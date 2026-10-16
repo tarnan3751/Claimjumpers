@@ -71,3 +71,23 @@ Five developer lanes on disjoint files, each a tier B brief with its own review:
 
 Every lane: no new footprint, the per-tier budgets, the height caps, the reach bound, the clash
 scenario clean, the comic style, and the visibility rule of `docs/reference/art-style.md`.
+
+## 3. What landed
+
+Five series, each with its own tier B review and the review's findings folded before landing:
+parts (5 commits, to 3c582d2), core (3, to 76062d5), defense (5, to d204552), army (11, to
+893923f), resources (8, to f11b8d4). Departures from §1 and §2, decided on the way:
+
+- The Command Center's two guards fly at scale 1.0 on r 1.39, between the tower's conduits
+  (r 1.13) and the dish pylon moved to the pad's edge (r 1.66 at their heights), with 0.01 to
+  spare each side; the L10 wing dish is built into the body and the L10 masts are lowered so the
+  low guard clears them. The guards are about 10 px at the widest zoom and clear at close zoom.
+- The metal silo's guard flies a tight round in the front gap at mid-height (no round about the
+  middle clears the twin tanks); the vault's flies over the pylon caps at 3.3.
+- The extractor's stacks keep 2 puffs below Chrome (the Base budget) and 4 from L6.
+- The dry dock's low welder arrives at L6 and the high one at L7, so L6 keeps a bold change.
+- The academy's L10 parade (troopers at scale 0.8) replaces the target posts; the plinth moves.
+- `Parts.puffs` defaults to 8×3 orbs so four puffs fit the fabricator's Base budget.
+
+Parked (memory, `model-feedback-leftovers`): a per-part RISE drift, the harness blind to RISE's
+climb and to black rendered frames, the HUD meter's steel blue against the models' teal metal.
