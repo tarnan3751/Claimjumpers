@@ -211,6 +211,15 @@ in one second at most (`Catalog.apply_dev_cheats`; `-- --no-cheats` for the real
   units, and a piloted machine needs no trained colonist. The roster's names and numbers are
   provisional until the maintainer has seen them.
 
+- **Deployed units are spent** (the maintainer, 2026-10-24): every unit deployed in a battle is
+  gone afterwards and the rest come home, Clash's model, so training is the steady drain that
+  expeditions pay for. The step 4 battle sim and its result command apply it.
+- **The roster stands** (the maintainer, 2026-10-24): the eleven unit types of `data/units.json` keep
+  their names and roles; numbers stay development-scale until the retune.
+- **The coordinator decides for the rest of Milestone 2** (the maintainer, 2026-10-24): […] Product calls that would otherwise go to the maintainer are
+  made by the coordinator, recorded here with that note, and the maintainer reviews them after the
+  milestone.
+
 ### 3.2 Open
 
 - **Economy validation on the server.** Either port the small economy rules to TypeScript,
