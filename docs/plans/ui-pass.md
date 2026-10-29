@@ -63,8 +63,6 @@ Reviewed and landed on main in this order:
 
 ## 5. Levers not pulled, and what is left
 
-- **Skin C's seams** in the rolled-out surfaces (the queue head's outlined text, the housing meter's
-  dark trough) are known and not fixed.
 - **The info panel's picture** is blank for the first frames after selecting a building whose picture
   is not made yet, then fills on its own; and it is the level-1 picture of the type.
 - **The result panel**: a fade at the scroll's bottom edge would say "more below" better than the bar.
@@ -78,7 +76,7 @@ Reviewed and landed on main in this order:
 
 ## 6. Seeing it again
 
-`tools/harness/run.sh hud_directions --rendered` (the three skins on five screens), `drone_meter
+`tools/harness/run.sh hud_directions --rendered` (the HUD's gallery: five screens), `drone_meter
 --rendered`, `icon_sheet --rendered`, and the surfaces' own scenarios: `hud_menu`, `hud_layout`,
 `place_and_build`, `train_units`, `make_abilities`, `expedition_flow`, `battle_view`. Rendered runs
 take the machine-wide lock and want `caffeinate -d -i -u`, with the window visible.
