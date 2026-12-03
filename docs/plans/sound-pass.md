@@ -21,14 +21,6 @@
   and the settings gear (Music and Sound sliders, Mute, kept in the settings file beside the save). On
   the way, the construction drone's release while the base view is out of the tree (the
   `!is_inside_tree()` error every battle had logged since the model pass) was fixed.
-- **The battle**: a shot per weapon kind with overrides per type, a landing per impact kind, hits by
-  what was hit, falls and collapses, deaths by class with their fireball, traps springing and blasting,
-  shields up and down, the EMP, the gravity well, the strike's whine and landing, the swarm, deploys by
-  class, the air units' hum, the attack HUD's stars, loot, timer warning, speed and End, the stings
-  redone (a C major arpeggio into a chorused chord with a sparkle; a slow A minor fall), a battle bed.
-  Every dated sound goes through `BattleEffects.sound(key, at)`, scheduled in real seconds divided by
-  the view's speed, and the ring is dropped when the battle ends, on a surrender and on Return, so
-  nothing in flight sounds over the result or the base.
 
 Each lane's review measured the files independently (ffmpeg and numpy, never ears): format, peak, DC,
 edge samples, gaps, durations against their use, loop seams against the ordinary step, the loudness
