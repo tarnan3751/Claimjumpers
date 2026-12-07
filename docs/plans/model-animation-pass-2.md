@@ -117,8 +117,6 @@ Before the evidence, and on the way, as the lanes found the tools blind:
   the level being built as a hologram turning solid from the ground as the build goes; an upgrade
   keeps the standing level above the reveal line and the new one below it, rather than rebuilding
   from an empty pad.
-- **Command Center sentries in place of the orbiting guard**: two sentries of its own pacing the
-  tower's face to the camera, swinging, never orbiting; the other storages' robots tailored to each.
 - **A lifted building holds its idle parts**: a dragged building or the ghost stops its motion,
   since its per-building clock would jump at every cell it crossed.
 - **The shots' zoom growth capped at ×2.1** (`BattleEffects.SHOT_SCALE_MAX`): a light bolt at the
