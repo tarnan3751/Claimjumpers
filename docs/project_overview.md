@@ -575,6 +575,11 @@ any of them can be reversed as a data or model change.
   per-round kicks or the body layer at a distance. A grav trap draws at most 24 pulls at once
   (`MAX_PULLS`). The extractor's L9 collar and the drone bay's rotors take no spin marks: the collar
   bobs and the rotors scroll, neither turns.
+- **4× MSAA on the main 3D view** (the maintainer, 2026-12-20, from the four levels rendered side by
+  side on the development Mac's GPU): `rendering/anti_aliasing/quality/msaa_3d` in `project.godot`.
+  On the Mac 2× and 4× each cost a small, even step and 8× more than the two together; the cost on
+  a phone is unmeasured, and the setting drops to 2× or off in one line if a device asks for it
+  (`docs/reference/art-style.md`, **Light and shading**).
 
 ### 3.2 Open
 

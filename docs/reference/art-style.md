@@ -50,6 +50,16 @@ a faceted primitive.
 left of the view (rotation −55°, −30°), casting one `SHADOW_ORTHOGONAL` split. There is no second
 light: bands are per light and add up, so a second light doubles the tones.
 
+**Antialiasing.** `project.godot` sets `rendering/anti_aliasing/quality/msaa_3d` to 4× for the
+main view, the base and the battle alike (the cards' pictures set 4× on viewports of their own,
+`hud.md`). MSAA is the antialiasing the Compatibility renderer has built in; it smooths the edges
+of the geometry, the ink outlines' included. The levels were compared on the development Mac
+(Apple M5, 2026-12-20): off, 2×, 4× and 8× each drew a different frame of the template base at
+camera sizes 44, 24 and 12, and at the widest zoom with vsync off 4× added 13% to the frame's
+time in a 1280×720 window, 15% at 1600×900 and 23% at 2560×1440, against 6%, 8% and 13% for 2×
+and 27%, 33% and 53% for 8×. Its cost on a phone is not measured (`testing-tools.md`,
+**Measuring on a phone**); the setting is one line to drop to 2× or off if a device asks for it.
+
 **The shadow.** The Compatibility renderer fits the directional shadow map to the camera's slice
 between its near and far planes (a bounding sphere, snapped to texels, so a pan does not make
 the edges crawl and a zoom re-fits it); with an orthographic camera
