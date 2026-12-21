@@ -1048,7 +1048,9 @@ strip. Each battle is surrendered and left before the next.
   in each of the six slams; the three deaths three different ones, each played out, each troop's
   travel as it falls (its feet; a jet trooper's middle) logged a frame and checked to start near
   rest (but the jet trooper's, which carries its flight on), never drop by more than a quarter of
-  its peak in a frame and end at rest; the squad deployed and fighting.
+  its peak in a frame and end at rest; a ranger and a breacher deployed between the silo and a
+  railgun on each side along the screen's width and killed by it, each falling away from it; the
+  squad deployed and fighting.
 - `scenarios/anim_units.gd` (long: `--timeout 900`): first every effect a unit's shot, landing or
   death draws is drawn once off the screen, so their shaders are compiled before any strip (a first
   blast compiled inside a strip held a frame 300 ms). Then every unit type at level 1 against a

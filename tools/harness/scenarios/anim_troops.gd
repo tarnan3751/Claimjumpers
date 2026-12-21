@@ -27,8 +27,9 @@ extends "res://tools/harness/scenarios/anim_units.gd"
 ## blow lands, reaches its target's drawn wall (BattleUnits._outline): no further than FACE_SLACK into
 ## it and no more than SLAM_SHORT short of it. The three staged
 ## deaths are three different deaths, each played and gone by its death's seconds, each body's
-## travel easing from rest (a jet trooper's from its flight) to rest without a step (_Travel); and
-## the squad walks and fights.
+## travel easing from rest (a jet trooper's from its flight) to rest without a step (_Travel); a
+## ranger and a breacher killed by a railgun on either side along the screen's width fall away from
+## it (_knocked); and the squad walks and fights.
 
 const STEP := 1.0 / 60.0
 const WALK_FRAMES := 24
@@ -51,6 +52,10 @@ const SLAM_FROM: Array[Vector2i] = [Vector2i(5, -5), Vector2i(6, 6), Vector2i(-7
 const SLAM_HEIGHTS: Array[float] = [0.3, 0.45, 0.6, 0.75]
 ## How far short of the drawn wall a dive on a footprint's square (no outlines) may stop.
 const FALLBACK_SHORT := 1.0
+## The knock-back's battle (_knocked): the railgun's and the troop's cells off the silo's, along the
+## screen's width.
+const KNOCK_TURRET := 11
+const KNOCK_UNIT := 5
 const TROOP_SQUAD := {"ranger": 8, "breacher": 3, "jet_trooper": 3, "dune_runner": 1, "hover_tank": 1}
 
 var _view: BattleView
@@ -65,6 +70,9 @@ func run(main: MainScript) -> void:
 		await _hit_t(main, unit)
 	for unit: String in TROOPS:
 		await _deaths(main, unit)
+	for unit: String in ["ranger", "breacher"]:
+		for side: int in [1, -1]:
+			await _knocked(main, unit, side)
 	for target: String in ["silo", "wall"]:
 		for k: int in SLAM_FROM.size():
 			await _slam(main, target, SLAM_FROM[k], k)
@@ -447,6 +455,37 @@ func _deaths(main: MainScript, unit: String) -> void:
 		else:
 			check(t.eased(true), "%s %d's fall travels from rest, gathers speed and eases to rest, never stepping (from %.2f, peak %.2f, worst step %.2f, last %.2f)"
 				% [unit, id, t.first(), t.peak(), t.worst_step(), t.last()])
+	await _leave(main)
+
+
+## A troop deployed between the silo and a railgun along the screen's width (the railgun on the
+## silo's right for `side` 1, its left for -1), killed by the railgun: it falls away from it, its
+## feet (the pivot of its topple) carried that way (on one of the two sides, against the way a fall
+## with no shot known would go: behind it).
+func _knocked(main: MainScript, unit: String, side: int) -> void:
+	var silo := {"id": 1, "type": TARGET, "level": TARGET_LEVEL, "cell": [TARGET_CELL.x, TARGET_CELL.y]}
+	var turret := {"id": 2, "type": DEATH_TURRET, "level": DEATH_TURRET_LEVEL,
+		"cell": [TARGET_CELL.x + side * KNOCK_TURRET, TARGET_CELL.y - side * KNOCK_TURRET]}
+	if not _open(main, [silo, turret], unit):
+		return
+	_view = main.battle
+	var view := _view
+	var cell := Vector2i(TARGET_CELL.x + side * KNOCK_UNIT, TARGET_CELL.y - side * KNOCK_UNIT)
+	var where := "right" if side > 0 else "left"
+	check(view.deploy(unit, cell) == "", "%s deployed between the silo and the railgun on its %s" % [unit, where])
+	await _until(view, func() -> bool: return view.units.drawn() > 0)
+	await _until(view, func() -> bool: return view.sim.unit_state(1) == BattleArmy.DEAD)
+	var from := view.units.drawn_transform(1).origin
+	await _stepped(main, "", ceili(view.units.death_seconds(1) / STEP) + 2, false)
+	var to := view.units.drawn_transform(1).origin
+	var across := Basis(Vector3.UP, deg_to_rad(IsoCamera.YAW_DEG)) * Vector3.RIGHT
+	var away := (from - view.building_centre(2)).dot(across)
+	var went := (to - from).dot(across)
+	say("%s between the silo and the railgun on its %s (%.2f across from the railgun) fell %.3f across"
+		% [unit, where, away, went])
+	check(view.sim.unit_state(1) == BattleArmy.DEAD and away * side < 0.0 and went * away > 0.0,
+		"%s killed by the railgun on the silo's %s falls away from it (%.2f from it, fell %.3f)"
+		% [unit, where, away, went])
 	await _leave(main)
 
 

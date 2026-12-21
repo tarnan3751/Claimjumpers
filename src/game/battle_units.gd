@@ -102,6 +102,9 @@ const LAND_DUST := 0.2
 ## skids to rest).
 const JET_LAND := 0.65
 const JET_KNOCK := 0.12
+## How long a troop's last shot or shell aimed at it sets the way it falls (seconds): one that dies
+## later (to a trap, or a shell's splash aimed at another) falls as one with none known (_fall_way).
+const KNOCK_FRESH := 1.5
 const WALKER_PITCH := 0.2094
 const WALKER_ROLL := 0.1047
 const LAND_SQUASH := 0.1
@@ -462,6 +465,11 @@ var _lies := PackedByteArray()
 ## Per unit, a jet trooper's velocity as last drawn alive (world x and z, a second), carried into its
 ## fall.
 var _drift := PackedVector2Array()
+## Per unit, a troop's: which way along the screen's width (_fall_way) it lies from the defence whose
+## shot or shell last came at it (_knock_from), 1 or -1, so it falls away from it if it dies within
+## KNOCK_FRESH of it; 0 none known; and when it came, on the view's clock.
+var _knock := PackedFloat32Array()
+var _knock_at := PackedFloat32Array()
 ## Per unit: a melee unit's offset from its place in the sim to where it is drawn standing (world x
 ## and z), and the offset it eases towards, worked out once a sim step (_step_near).
 var _offset := PackedVector2Array()
@@ -688,7 +696,8 @@ func shoot(id: int, to: Vector3, building: int, impact: float, now: float) -> vo
 
 ## Reads the units after a sim step, at `now` on the view's clock: those deployed in it start where
 ## they stand, each with its class's deploy sound, the rest move their last tick's place to the one
-## before; each unit that struck a blow in it is marked; a charging unit whose blow is due within
+## before; each unit that struck a blow in it is marked, and each troop a defence shot at in it keeps
+## the side the shot came from (_knock_from); a charging unit whose blow is due within
 ## CHARGE_DIVE (and before the next step's) begins its dive, dated to end on the step it is due.
 func after_step(now: float) -> void:
 	var events := _sim.events
@@ -741,11 +750,18 @@ func after_step(now: float) -> void:
 		_rise_at[u] = -1.0
 		_spent[u] = 0
 		_lies[u] = 0
+		_knock[u] = 0.0
+		_knock_at[u] = 0.0
 		_drift[u] = Vector2.ZERO
 		var air := _air[_type[u]] == 1
 		if air:
 			_air_count += 1
 		audio.play(&"deploy_air" if air else &"deploy_ground", DEPLOY_JITTER)
+	# After the units deployed in the step, which may be shot in it.
+	for i: int in events.count:
+		if (events.kind[i] == BattleEvents.SHOT or events.kind[i] == BattleEvents.SHELL) and events.target[i] >= 1 \
+				and events.target[i] <= _count:
+			_knock_from(events.target[i] - 1, events.source[i], now)
 
 
 ## Unit `id` was hit: it flashes from `now`.
@@ -1402,13 +1418,28 @@ func _landing(t: int, fallen: Transform3D, landed: float) -> Transform3D:
 
 
 ## The way figure `u` of type `t` falls, in its model's space: along the screen's width (the
-## battle camera's fixed yaw, IsoCamera.YAW_DEG), so it lies across the screen and reads as fallen,
-## on the side behind it rather than before it.
+## battle camera's fixed yaw, IsoCamera.YAW_DEG), so it lies across the screen and reads as fallen;
+## a troop away from the defence whose shot or shell last came at it within KNOCK_FRESH of its death
+## (_knock), any other figure, or a troop with none, on the side behind it rather than before it.
 func _fall_way(u: int, t: int) -> Vector3:
 	var across := Basis(Vector3.UP, deg_to_rad(IsoCamera.YAW_DEG)) * Vector3.RIGHT
 	var facing := Basis(Vector3.UP, _yaw[u] + _aim_yaw[t] * _aim[u])
+	if _knock[u] != 0.0 and _death_at[u] - _knock_at[u] <= KNOCK_FRESH:
+		return facing.inverse() * across * _knock[u]
 	var away := facing.inverse() * across
 	return -away if away.z > 0.0 else away
+
+
+## Troop `u` was shot at by defence `building` (a shot or a shell aimed at it) at `now`: which way
+## along the screen's width it lies from it, and when, the way it falls if it dies within
+## KNOCK_FRESH (_fall_way). A unit already dying keeps its own.
+func _knock_from(u: int, building: int, now: float) -> void:
+	if _style[_type[u]] < 0 or _death_at[u] >= 0.0 or not _centres.has(building):
+		return
+	var across := Basis(Vector3.UP, deg_to_rad(IsoCamera.YAW_DEG)) * Vector3.RIGHT
+	var from := _cur[u] - _centres[building]
+	_knock[u] = signf(from.x * across.x + from.y * across.z)
+	_knock_at[u] = now
 
 
 ## A charging unit `u` of type `t` `k` of the way through its dive (CHARGE_DIVE; its rig crouches,
@@ -1701,6 +1732,8 @@ func _resize(capacity: int) -> void:
 	_slam_gap.resize(capacity)
 	_lain.resize(capacity)
 	_lies.resize(capacity)
+	_knock.resize(capacity)
+	_knock_at.resize(capacity)
 	_drift.resize(capacity)
 	_offset.resize(capacity)
 	_stand_to.resize(capacity)

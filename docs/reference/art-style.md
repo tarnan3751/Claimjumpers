@@ -1533,7 +1533,7 @@ scenario reads back against `Rig`'s numbers).
   and one back, the gun fallen to a side), spun and dropped (crumpled to its knees, slumped to a
   side, the arms loose); a flop of the limbs as the body lands (`FLOP`) and a last twitch
   (`TWITCH`), so it is still for no more than a third of a second before its dust; the battle's fall
-  for each is its own, every one along the screen's width, its
+  for each is its own, every one along the screen's width, away from the shot that killed it, its
   travel following its topple into a skid and a settle (`battle-view.md`, **Units**). The jet trooper's three flail on top
   (`JET_FLAIL`), its flames sputtering out.
 - **The breacher's dive** (`TP_CROUCH`, `TP_LAUNCH`, `TP_FLY` over its progress): it crouches over

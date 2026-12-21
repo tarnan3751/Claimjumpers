@@ -297,7 +297,10 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   together: a figure is knocked back `KNOCK_BACK` as it topples (`TOPPLE`, 80 degrees) along the
   screen's width (the battle camera's fixed yaw), on the side behind it, so it lies across the
   screen, and bounces as it lands; a troop falls by its persona's death, as its rig poses it
-  (mod 3), every one along the screen's width so it lies across the screen: turned as it falls so
+  (mod 3), every one along the screen's width so it lies across the screen, away from the defence
+  whose shot or shell last came at it within `KNOCK_FRESH` (1.5 s) of its death (`_knock`, read
+  from the step's `SHOT` and `SHELL` events), or with none in that window (one killed later by a
+  trap or a splash, or a death staged through `die`) on the side behind it: turned as it falls so
   its back goes down that way (knocked back), its front (pitched forward, 72 degrees) or its side
   (spun `SPUN`, 1.3 radians, and dropped), kept off the ground by that death's own posed extreme
   points (`_hull_dead`, three a type; a jet trooper's posed at both ends of its limbs' flail). A
@@ -309,7 +312,7 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   high, its topple giving back `REBOUND` (0.12 radians), then a second contact `SETTLE_SECOND`
   (0.3) as high, and two puffs of dust `LAND_DUST` (0.2) across rise along its body on the frame
   it meets the ground (`BattleEffects.puff`, `Weapons.DUST`); the `anim_troops` scenario checks the
-  travel's speed a frame; a walker drops where it stands as its legs fold, pitched forward
+  travel's speed a frame and the side it falls to; a walker drops where it stands as its legs fold, pitched forward
   12 degrees and rolled 6 to a side, squashed as it lands; any other ground machine rolls over a
   side's bottom edge (the dune runner 110 degrees, onto its back, the hover tank 70, the rest 35; by its id's parity)
   and settles to the ground, a hovering one dropping first as its hover fails (`HOVER_FAIL`); an
@@ -317,7 +320,7 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   ground over its whole death; the jet trooper's jetpack fails over `DEATH_SECONDS` (0.85): a jolt
   up `JET_LURCH` as it sputters, easing into the fall, which brings its lowest point to the ground
   at `JET_LAND` (0.65) of its death, faster as it goes, its flight's velocity as last drawn carried
-  on and slowed evenly to rest by then (`_carried`), knocked back `JET_KNOCK` (0.12) as a troop is, and
+  on and slowed evenly to rest by then (`_carried`), knocked `JET_KNOCK` (0.12) as a troop is, and
   turning `JET_TURNS` (0.35), pitched and rolled with its travel, so its turns ease out as it skids
   to rest; it settles and raises dust as a troop does, its limbs flailing. The rest fall over the first `FALL_SHARE` (0.45),
   faster as they go, and lie where they fell. Throughout, it is kept so the lowest of its model's
