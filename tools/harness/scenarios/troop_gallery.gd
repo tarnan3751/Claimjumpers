@@ -2,8 +2,8 @@ extends HarnessScenario
 ## The human troops' gallery (docs/reference/art-style.md, **Figures** and **Units**): the ranger,
 ## the breacher and the jet trooper alone, for iterating on their models in well under two minutes.
 ## On the bare field, the base's own views hidden. It logs each troop's body triangles near and far
-## (UnitModels.meshes with `far`) at every tier and checks them against the infantry's budget
-## (BUDGET), and checks that every troop at every tier is on the screen in its shots.
+## (UnitModels.meshes with `far`) at every tier and checks them against the troops' budgets (BUDGET,
+## FAR_BUDGET), and checks that every troop at every tier is on the screen in its shots.
 ## The clock is held in a lamp's BLINK on phase throughout (LIT_CLOCK), so the breacher's fuse shows
 ## lit. Rendered, the screenshots, each a different frame:
 ## - "<type>-front-4", "<type>-back-4", "<type>-side-4": the troop at all five tiers in a row, Base
@@ -20,8 +20,9 @@ extends HarnessScenario
 const TROOPS: Array[String] = ["ranger", "breacher", "jet_trooper"]
 ## The machines the readability shot stands the troops beside.
 const MACHINES: Array[String] = ["dune_runner", "hover_tank"]
-## Body triangles a troop may have (unit_gallery's BUDGETS for the infantry).
-const BUDGET := 1800
+## Body triangles a troop may have, near (unit_gallery's BUDGETS for the human troops) and far.
+const BUDGET := 2000
+const FAR_BUDGET := 1150
 ## Degrees the troops are turned from facing the camera: a three-quarter view.
 const TURN := 25.0
 ## The space between two troops in a tier row, and between two units in the readability shot, and
@@ -61,7 +62,8 @@ func run(main: MainScript) -> void:
 			var near := UnitModels.build(type, tier).body.triangle_count()
 			var far := UnitModels.build(type, tier, UnitModels.FAR_DETAIL).body.triangle_count()
 			say("%s at %s: %d body triangles, %d far" % [type, _tier_name(tier), near, far])
-			check(near <= BUDGET, "%s at %s: %d triangles (budget %d)" % [type, _tier_name(tier), near, BUDGET])
+			check(near <= BUDGET and far <= FAR_BUDGET, "%s at %s: %d triangles (budget %d), %d far (budget %d)" % [type,
+				_tier_name(tier), near, BUDGET, far, FAR_BUDGET])
 
 	# [name suffix, turn in degrees past facing the camera]
 	var views: Array[Array] = [["front", TURN], ["back", TURN + 180.0], ["side", 90.0]]

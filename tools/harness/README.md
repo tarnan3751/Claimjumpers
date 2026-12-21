@@ -639,10 +639,10 @@ on-screen and clear-of-the-HUD check. No rival tint is shot: no unit is drawn ti
 **Figures** and **Units**), quick to iterate on (about fifteen seconds rendered): the ranger, the
 breacher and the jet trooper alone on the bare field, the base's own views hidden, the clock held
 in a lamp's BLINK on phase throughout so the breacher's fuse shows lit. In both modes it logs each
-troop's body triangles near and far (`UnitModels.build` at `FAR_DETAIL`) at every tier, checks the
-near count against the infantry's budget (1,800) and checks that every unit of each shot is on the
-screen, each shot widened where the window is too narrow for its row (a headless run's window is
-square). Rendered, it shoots each troop at all five tiers in a row, Base on the left, at camera size
+troop's body triangles near and far (`UnitModels.build` at `FAR_DETAIL`) at every tier, checks them
+against the troops' budgets (2,000 near, 1,150 far) and checks that every unit of each shot is on
+the screen, each shot widened where the window is too narrow for its row (a headless run's window
+is square). Rendered, it shoots each troop at all five tiers in a row, Base on the left, at camera size
 4 (set directly) from the front three-quarter, from behind and in profile
 (`<type>-front-4`, `-back-4`, `-side-4`); the readability shot, the three troops at Base with a dune
 runner and a hover tank beside them and a row of the same at Crown behind, at size 10 and 24 from

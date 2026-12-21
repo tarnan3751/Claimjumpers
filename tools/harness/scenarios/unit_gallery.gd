@@ -35,7 +35,7 @@ extends HarnessScenario
 
 ## Body and moving parts' triangles a unit may have (a study value; step 5 fixes the real one).
 const BUDGETS := {
-	"ranger": 1800, "breacher": 1800, "jet_trooper": 1800, "brawler": 1800,
+	"ranger": 2000, "breacher": 2000, "jet_trooper": 2000, "brawler": 1800,
 	"dune_runner": 2200, "skimmer": 2200, "hover_tank": 2200,
 	"siege_walker": 3000, "gunship": 2600, "bomber": 2600, "titan": 4500,
 }
@@ -43,9 +43,9 @@ const BUDGETS := {
 ## table; 0 where it gives none. A hovering unit's height is from its lowest point, its hover that
 ## lowest point over the ground.
 const SIZES := {
-	"ranger": [0.94, 0.0, 0.0, 0.0],
+	"ranger": [0.97, 0.0, 0.0, 0.0],
 	"breacher": [0.96, 0.0, 0.0, 0.0],
-	"jet_trooper": [0.9, 0.0, 0.0, 0.5],
+	"jet_trooper": [0.96, 0.0, 0.0, 0.5],
 	"brawler": [1.0, 0.0, 0.0, 0.0],
 	"dune_runner": [0.7, 0.6, 1.0, 0.0],
 	"skimmer": [0.0, 0.6, 0.6, 0.6],
