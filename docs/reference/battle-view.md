@@ -322,9 +322,11 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   out along its line in the furthest drawn part inside the corridor its body sweeps,
   `SLAM_HALF_WIDTH` either side, stands; the outline is the furthest of the building's drawn
   vertices 0.25 to 1.0 up in each of 64 sectors round its centre, a sector with none taking its
-  nearest neighbour's, made for every building as the battle opens, `prepare_outlines`, from its
-  view, or for a wall from the merged walls' mesh over its cell, and kept by type and level across
-  battles: about 60 ms on the maxed base as its first battle opens, nothing in the draw) less its
+  nearest neighbour's, made for every building as the battle opens when the army brings a charging
+  unit (none otherwise), `prepare_outlines`, from its view, or for a wall from the merged walls' mesh
+  over its cell, the views' kept by type and level across battles: about 65 ms on the maxed base as
+  its first such battle opens, about 17 ms of it the walls' pass, which each such battle pays again;
+  nothing in the draw; a building with none, the footprint's square) less its
   front's reach over the dive's end (`_dive_front`) and `CHARGE_FACE` (0.08), so the charge meets the
   wall rather than falling short or entering it (the `anim_troops` scenario checks it against the
   drawn triangles from three directions on a round building and on walls); BattleView draws the blast where it slams, on that outline

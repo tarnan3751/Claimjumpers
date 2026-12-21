@@ -341,7 +341,9 @@ practice setup on the template base, given the battle scenario's army at its top
 other than the base's (the field checked to stand in another landscape), is opened through
 `main.open_battle` (the base's view and input out of the tree, its HUD hidden, the `BattleHud` shown
 with the first card selected and the red zone up, its deploy tray across the screen's whole width on
-its bottom edge with no card cut without the strip's fade). Through the HUD: the Ranger's card, a tap
+its bottom edge with no card cut without the strip's fade; its army brings no charging unit, so it is
+checked to make no drawn outlines, `BattleUnits.prepare_outlines`, and the later battle with one of
+every type logs what they cost, the walls' pass apart). Through the HUD: the Ranger's card, a tap
 deploying one, a tap in the zone refused with "Can't deploy there", a drag over four cells deploying
 one a tick. The rest of the army goes down in the battle scenario's three groups from tick 60, each
 spread over the deploy cells within two of its point, sent live through `script_commands`; once it
@@ -1030,7 +1032,8 @@ strip. Each battle is surrendered and left before the next.
   "<unit>-deaths" (three of it two cells apart, killed at once in the view: three deaths); then the
   breacher slamming from three directions onto the silo (round) and onto a line of four walls
   (square), "breacher-slam-silo-0" and "-1" and "breacher-slam-wall-0" and "-1" its contact from the
-  first two; and last
+  first two, and once more on the silo with its outlines dropped (its footprint's square in their
+  place: its dive must stay out of the drawn wall and stop under a cell short); and last
   the squad, eight rangers, three breachers, three jet troopers, a dune runner and a hover tank on
   the defended silo: "squad-walk-24", "-10", "squad-fight-24", "-10" and "squad-deaths-24". Checks:
   each troop moved, banked (the jet), fired (the silo's hull drops) or charged; through its walk

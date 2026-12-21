@@ -48,6 +48,8 @@ const SLAM_SHORT := 0.12
 ## silo (round) and on a short line of walls (square); and the heights its drawn wall is cast at.
 const SLAM_FROM: Array[Vector2i] = [Vector2i(5, -5), Vector2i(6, 6), Vector2i(-7, 2)]
 const SLAM_HEIGHTS: Array[float] = [0.3, 0.45, 0.6, 0.75]
+## How far short of the drawn wall a dive on a footprint's square (no outlines) may stop.
+const FALLBACK_SHORT := 1.0
 const TROOP_SQUAD := {"ranger": 8, "breacher": 3, "jet_trooper": 3, "dune_runner": 1, "hover_tank": 1}
 
 var _view: BattleView
@@ -65,6 +67,7 @@ func run(main: MainScript) -> void:
 	for target: String in ["silo", "wall"]:
 		for k: int in SLAM_FROM.size():
 			await _slam(main, target, SLAM_FROM[k], k)
+	await _slam(main, "silo", SLAM_FROM[0], -1)
 	await _troop_squad(main)
 
 
@@ -310,7 +313,9 @@ func _slam_depth(view: BattleView, unit: String) -> float:
 
 ## The breacher deployed `from` (cells from the target) on the silo ("silo") or on a line of four walls
 ## ("wall"), checked as its blow lands to slam onto the drawn wall (_slam_depth); its contact shot
-## ("breacher-slam-<target>-<n>") from the first two directions, `n` being the direction's.
+## ("breacher-slam-<target>-<n>") from the first two directions, `n` being the direction's. With `n`
+## -1, the outlines are dropped first (BattleUnits reads its footprint's square in their place): its
+## dive must still not enter the drawn wall, and stop no more than a cell (FALLBACK_SHORT) short.
 func _slam(main: MainScript, target: String, from: Vector2i, n: int) -> void:
 	var buildings: Array = []
 	if target == "silo":
@@ -326,6 +331,8 @@ func _slam(main: MainScript, target: String, from: Vector2i, n: int) -> void:
 	var size := _catalog.size_of(TARGET) if target == "silo" else 1
 	var cell := TARGET_CELL + Vector2i(size / 2, size / 2) + from
 	check(view.deploy("breacher", cell) == "", "a breacher deployed %s of the %s" % [from, target])
+	if n < 0:
+		view.units._drawn_walls.clear()
 	view.frame_step = STEP
 	var blown := [false]
 	var depth := [0.0]
@@ -350,10 +357,16 @@ func _slam(main: MainScript, target: String, from: Vector2i, n: int) -> void:
 	await frames(2)
 	main.get_tree().process_frame.disconnect(watch)
 	view.frame_step = 0.0
-	say("breacher from %s on the %s: its front %.3f into the drawn wall at its blow" % [from, target, depth[0]])
-	check(blown[0] and depth[0] <= FACE_SLACK and depth[0] >= -SLAM_SHORT,
-		"the breacher from %s slams onto the %s's drawn wall, neither into it nor short of it (%.3f in)"
-		% [from, target, depth[0]])
+	say("breacher from %s on the %s%s: its front %.3f into the drawn wall at its blow" % [from, target,
+		" with no outlines" if n < 0 else "", depth[0]])
+	if n < 0:
+		check(blown[0] and depth[0] <= FACE_SLACK and depth[0] >= -FALLBACK_SHORT,
+			"with no outlines, the breacher's dive on the %s's footprint stays out of its drawn wall and short of it by under a cell (%.3f in)"
+			% [target, depth[0]])
+	else:
+		check(blown[0] and depth[0] <= FACE_SLACK and depth[0] >= -SLAM_SHORT,
+			"the breacher from %s slams onto the %s's drawn wall, neither into it nor short of it (%.3f in)"
+			% [from, target, depth[0]])
 	await _leave(main)
 
 

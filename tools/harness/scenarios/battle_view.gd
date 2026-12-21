@@ -129,7 +129,7 @@ func run(main: MainScript) -> void:
 	if error != "":
 		return
 	var view: BattleView = main.battle
-	say("the buildings' drawn outlines (BattleUnits.prepare_outlines) took %.2f ms as the battle opened"
+	check(view.units.outlines_usec == 0, "an army with no charging unit makes no drawn outlines (%.2f ms)"
 		% (view.units.outlines_usec / 1000.0))
 	var hud: BattleHud = main.battle_hud
 	view.finished.connect(func(_setup: Dictionary, result: Dictionary) -> void:
@@ -354,6 +354,8 @@ func run(main: MainScript) -> void:
 	wide["attacker"] = {"army": every, "unit_levels": {}, "abilities": three}
 	_finished = false
 	check(main.open_battle(wide, true) == "", "a battle with one of every type opens")
+	say("with a breacher in the army, the buildings' drawn outlines (BattleUnits.prepare_outlines) took %.2f ms as the battle opened, %.2f ms of it the walls' (paid again by every such battle; the views' are kept by model)"
+		% [main.battle.units.outlines_usec / 1000.0, main.battle.units.walls_usec / 1000.0])
 	await frames(4)
 	var safe := Hud.safe_area(main.get_viewport())
 	var strip := main.battle_hud.tray_strip()

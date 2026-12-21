@@ -383,8 +383,11 @@ var _dive_front := PackedFloat32Array()
 ## by building type and level, the drawn outlines measured so far, kept from battle to battle.
 var _drawn_walls: Dictionary[int, PackedFloat32Array] = {}
 static var _outlines_by_model: Dictionary[String, PackedFloat32Array] = {}
-## Harness hook, read by no game code: the microseconds prepare_outlines() took.
+## Harness hooks, read by no game code: the microseconds prepare_outlines() took, and of them its
+## pass over the walls (which every battle with a charging unit pays again; the views' outlines are
+## kept by model); 0 when it made none.
 var outlines_usec := 0
+var walls_usec := 0
 ## Per type: how long a burst's later rounds keep coming after a shot (0 for one round), and their gap.
 var _burst_for := PackedFloat32Array()
 var _burst_gap := PackedFloat32Array()
@@ -1327,9 +1330,13 @@ func _outline_at(id: int, angle: float) -> float:
 	return r[int(fposmod(angle / TAU, 1.0) * OUTLINE_SECTORS) % OUTLINE_SECTORS]
 
 
-## Building `id`'s drawn outline (prepare_outlines; a square footprint's for one it was not given).
+## Building `id`'s drawn outline (prepare_outlines), or for one it was not given its footprint's
+## square, made once and kept (a dive at a building prepare_outlines skipped: none can be made while
+## the army brings a charging unit, since it is made then for every building).
 func _outline(id: int) -> PackedFloat32Array:
-	return _drawn_walls[id] if _drawn_walls.has(id) else _square_outline(_sizes.get(id, 1) * 0.5)
+	if not _drawn_walls.has(id):
+		_drawn_walls[id] = _square_outline(_sizes.get(id, 1) * 0.5)
+	return _drawn_walls[id]
 
 
 ## Makes every building's drawn outline as the battle opens, so no dive measures one in the draw:
@@ -1339,14 +1346,21 @@ func _outline(id: int) -> PackedFloat32Array:
 ## neighbour's. Kept by type and level (`models`,
 ## by building id) from battle to battle, so a model is measured once. A wall (no view) is measured
 ## from the merged walls' mesh (`walls`), its vertices over its own cell, in one pass over the mesh;
-## any other building with no view takes its footprint's square.
+## any other building with no view takes its footprint's square. Nothing is made when the army
+## brings no charging unit (a weapon of Weapons.Kind.CHARGE: _charges), since only a dive reads them;
+## a building with none reads its footprint's square (_outline).
 func prepare_outlines(views: Dictionary, models: Dictionary[int, String], walls: MeshInstance3D) -> void:
+	outlines_usec = 0
+	walls_usec = 0
+	if not 1 in _charges:
+		return
 	var started := Time.get_ticks_usec()
 	var cells: Dictionary[Vector2i, int] = {}
 	for id: int in _centres:
 		if not views.has(id) and _sizes.get(id, 1) == 1:
 			cells[Vector2i(floori(_centres[id].x), floori(_centres[id].y))] = id
 	var walled := _measure_walls(walls, cells)
+	walls_usec = Time.get_ticks_usec() - started
 	for id: int in _centres:
 		var half: float = _sizes.get(id, 1) * 0.5
 		var view: Node3D = views.get(id)
