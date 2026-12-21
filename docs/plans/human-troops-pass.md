@@ -1,0 +1,161 @@
+# The human troops pass (2026-12-21)
+
+## 1. The critique it started from
+
+The coordinator rendered `unit_gallery`, `figures` and `anim_units` at `a0845e8` and read the
+stills and frame strips, enlarged. The animation was worse than the models.
+
+- **Models.** Legs as two short tubes pressed together, kneepad orbs clipping through them; the
+  shadow stipple turning the limbs to grey mush; a visor scribbled over by the glass layer's streak;
+  shoulder pads as balls bigger than the hands, unlit glowing blobs at Chrome and Obsidian; tiers
+  that repainted only the helmet and pads; the ranger's muzzle bell as big as its head; the
+  breacher a dark slab on legs from behind, the usual view; the jet trooper's wings two flat planks
+  and its gun arm one long limb; all three lost among the cream-and-orange machines.
+- **Animation.** Only the legs moved; the gait floated over its shadow; the ranger fired with both
+  arms locked straight and the gun at head height, and recoiled as one rigid plank; its flash floated
+  off the muzzle; from behind its firing was invisible; every death was the same toppled mannequin;
+  the breacher snapped to a pitch in one frame and clipped into its wall; the jet trooper was a
+  sliding statue. The root cause: a figure's rig was hips, knees and one arm group, two joints deep.
+
+## 2. How it ran
+
+Two developers in parallel, each in a clone of its own, on disjoint ownership: **lane M**, the
+models (the segment shapes and paints in `models/figures.gd`, the gear in `models/infantry.gd`,
+`UnitModels.crew_look`, the gallery), and **lane A**, the rig and every animation (`rig.gd`, the
+shaders' vertex side, `battle_units.gd`, the poses and the stamps). Lane M landed first each round
+and lane A rebased onto it. Every round went: delivery, the coordinator's own review from renders
+(its own clone, its own runs, crops enlarged), feedback to the same developer, an independent
+reviewer on the code, the findings folded, the fold's diff read, the series landed and pushed.
+
+| Series | Commits | What it did |
+| --- | --- | --- |
+| Models 1 | `f37da46`..`4a26401` (4) | `Surf.SOLID` for small figure parts; the `troop_gallery` scenario; the colonist's legs, knees, visor, pads and armour paint; the three troops reworked and grown |
+| Models 2 | `798eb0d`..`1ad51eb` (3) | The torso shaded solid; a helmet mark per troop, the blaster fattened back, the wings lowered, the nozzles tucked in; the other colonists shot in the gallery |
+| Animation 1 | `3ce43be`, `3614e19` | The troops' whole-body rig, four joints deep; the shouldered aim, the recoil in the arms, the in-mesh muzzle star, the hit flinch, three deaths, the dive, the jet's flight; the `anim_troops` scenario |
+| Animation 2 | `7120842`, `0d0196f` | The gait made a run with the visor kept in view; the breacher slammed onto the drawn wall; the deaths crumpled across the screen; the blaster outboard in the aim; the carry and the jet's bent gun arm; a turn lead; the jet's weave |
+| Animation 3 | `890912d`, `4ea6032` | The drawn outlines made only for an army with a charging unit; the jet trooper's wider leg kick |
+
+## 3. What changed
+
+**The figure** (`Figures.colonist`, so pilots, the patrol, the hologram cadet and the buildings'
+troopers share it): legs 0.36 of the height on hips set wider than the thighs, so a gap shows; a
+thigh, a knee orb inside the limbs under a curved knee plate, a calf, a greave on a dark sole; one
+dark visor band with one glint; glove-sized shoulder pads, lit at every tier; the limbs and the
+torso shaded solid (`Surf.SOLID`: the same bands, no dots; the helmet keeps the halftone, and the
+global stipple is untouched). `Figures.Look` dresses the armour, and `crew_look` climbs the helmet,
+pads, knee plates and boots up the ladder: orange, gold, chrome edged cyan, violet under an obsidian
+helmet, Crown's gold filigree. The suit stays cream and the chest, gloves and packs orange at every
+tier.
+
+**The troops.** The ranger 0.90 tall (0.97 to its antenna's bulb), the breacher 0.96, the jet
+trooper 0.90 (0.96 with its fin and flames), through the builders' scale only. The ranger: a fat
+comic blaster with a gun's parts in order and a muzzle just under half the helmet, a comms pod and
+stub antenna on the helmet, a cyan power cell on the pack. The breacher: pauldrons over lames, thigh
+plates, a blast collar, two banded hazard canisters on a frame below the helmet's height, a bright
+fuse. The jet trooper: swept tapered wings low on the pack, nozzles under its corners, a fin crest,
+the carbine carried across the body on a bent arm.
+
+**The rig** (`art-style.md`, **The troops' rig**). A troop vertex carries up to four joints
+(`CUSTOM1`, `2`, `0`, `3`, behind `Surf.RIG_DEEP`): torso, neck, shoulders, elbows, hips, knees,
+ankles, the gun hand, the flames. The poses are tables in `Rig` mirrored in `effects.gdshaderinc`,
+and the `rig` scenario parses the shader's tables and its 67 troop constants and checks them against
+`Rig`'s, so the CPU's sockets are where the drawn model has them. The instance state's z carries a
+persona (1 to 8 from the unit's id: it varies the gait and picks the death) and the hit; w below 0
+is a living troop's turn lead. Units are still MultiMesh instances, one body and one outline draw a
+type; no skeleton, no instance uniform, no allocation in the draw.
+
+**The motion.** A run whose lift and stride are solved per mesh from the planted sole (the ranger
+about 3.6 steps a second, the breacher a heavy jog of about 5, a short low flight, slide under 3
+cm), the torso twisting and the neck lifting so the visor stays toward the camera; the ranger braced
+side-on with the blaster shouldered outboard, so it shows beside the helmet from behind; the kick in
+the arms and shoulders; a cyan-white star in the mesh on the muzzle, the bolt leaving on the frame
+its shot is drawn; a flinch that reads at size 10; three deaths by persona, each falling across the
+screen and ending crumpled, with a flop and a last twitch; the breacher's run-in, coil, leap with
+the charge overhead and slam onto the wall the player sees, the blast drawn at the charge; the jet
+trooper weaving, kicking and working its free arm, hovering to fire, lurching and flailing as its
+jetpack fails.
+
+## 4. Budgets and the measured figures (the development Mac)
+
+- **Triangles** (body; Base and Gold / Chrome and up): ranger 1,774 / 1,814 near and 1,094 / 1,118
+  far; breacher 1,864 / 1,904 and 1,044 / 1,068; jet trooper 1,626 / 1,666 and 986 / 1,010. The
+  three troops' budget is 2,000 near and 1,150 far by the exception of §6; every other unit keeps
+  1,800. The seated colonist is 1,430 (966 without legs); the Cadet Academy and the hangar grew 68
+  a level and stay inside their limits (the tightest, academy 5, 2,864 of 3,000).
+- **A battle** (`battle_view`, 158 units at the widest zoom): 564 draw calls of 1,600, 1.95 million
+  primitives of 2.1 million (93%; 1.93 million before the pass's models), about 1 ms of render CPU of
+  6.
+- **The units' draw on the CPU** (`profile`, 51 units, tick 200): from 0.32 ms to 0.44 at the widest
+  zoom and from 0.29 to 0.40 at the start zoom, on a machine with other lanes running; the rise of
+  about 0.1 ms is the troops' lift, state and body layer. Draw calls unchanged.
+- **The dive's outlines**: nothing in a battle whose army brings no charging unit; with a breacher,
+  about 63 to 66 ms as the first such battle on the maxed base opens, 16 ms of it the walls' pass,
+  which every battle with a breacher pays again (the buildings' outlines are kept by type and level).
+- **The slam**, cast against the target's drawn triangles from three directions on a silo and on a
+  line of walls: between 7 cm short and 2.7 cm in.
+
+## 5. Decisions open to revision
+
+Calls the coordinator made, each reversible in the model or the view:
+
+- `PRIMARY_HEADS` 3.5 kept; the legs lengthened to 0.36 of the height; the troops grown about 12%.
+- Base armour stays army orange, so the troops still read as themselves; they part from the machines
+  by silhouette, size and each unit's mark, not by colour.
+- Obsidian plates are a lit lavender under a dark helmet, so no limb is dark.
+- The fixes to the shared colonist reach pilots and the buildings' figures.
+- The limbs and torso shaded solid; the fine halftone itself not retuned.
+- The helmet marks (comms pod, blast collar in hull-mid, fin crest), the ranger's cyan cell at every
+  tier, the breacher's canisters in place of its pack.
+- The troops run rather than walk; the ranger's side-on shouldered aim and its port-arms carry.
+- The muzzle flash as an in-mesh star (0.24 and 0.2 across at the colonist's size), in place of the
+  effects flash for the troops.
+- Kicks and flinches exaggerated for the play camera; a troop's flinch 0.3 s, other units' 0.22.
+- Three deaths; the jet trooper's 0.85 s with a lurch; the figure's still 0.75 s.
+- The dive 0.42 s before the blow, onto the drawn wall, the blast at the slam point.
+
+## 6. The geometry exception
+
+## 7. What review caught
+
+- **Models 1** (FAIL, then PASS): the wings' side walls twisted, since a helper reversed its
+  caller's packed array in place; the new gallery failing headless; a greave left open at its top;
+  the ranger over its height cap with a whip antenna.
+- **Models 2** (PASS WITH FIXES): two gallery shots framed behind a sign and in a line.
+- **Animation 1** (FAIL, then PASS): the flinch lengthened for every unit, not only the troops; a
+  `Drive` allocated every frame for each dying troop's sockets; a jet trooper's bank snapping out at
+  death; the breacher's state disagreeing with the CPU's lift while its gait eased; a muzzle check
+  that compared a value with itself; three checks loosened.
+- **Animation 2** (FAIL, then PASS): a late charge able to dive at a building it had given up on;
+  the jet's weave popping at death; the outlines measured inside the draw; and a slam check that
+  measured the outline against itself, which, once it cast rays at the drawn triangles, showed the
+  breacher stopping 0.3 to 1.4 short of round and thin walls.
+- **The coordinator's own rounds**: the first blaster overshot into a stick; a hair-thin whip
+  antenna; one head on three units; the wings an X from the front; the first charge reading as
+  tripping over, belly down a body length short; the jet still a statue; two deaths ending as the
+  old plank and as a foreshortened lump; the face lost in the run, the helmet's stripe where the
+  visor should be; the gun hidden from behind.
+
+## 8. What is left
+
+- **A phone.** The troops' vertex cost (four joints, three-angle turns), the units' draw on the CPU
+  and the outlines' setup are measured on the Mac only.
+- **A troop-only shader variant.** The troop tables and code are compiled into every toon, ink and
+  hologram material; a vertex of any other mesh pays one flag test. Keeping them out of the other
+  materials waits on a phone's compile times.
+- **The brawler and the buildings' figures** (the patrol, the hologram cadet, the marching troopers)
+  keep the old two-joint rows: the new legs and visor, the old walk.
+- **The aim and the carry are solved by hand** for the present arms and blaster; the `rig`
+  scenario's glove check fails if either changes, and they are re-solved then.
+- **The dive's outline is sampled** from drawn vertices in 64 sectors: on a building with thin parts
+  or an open frame a breacher can stop up to about a sector's error short.
+- **At the default zoom** a troop is about 30 pixels tall: the stars, the wings, the canisters and
+  the falls read; the torso's sway in the run does not.
+
+## 9. Seeing it again
+
+`tools/harness/run.sh troop_gallery --rendered` (about 15 s: every tier from the front, the back and
+the side, the three beside a dune runner and a hover tank at sizes 10 and 24, the far versions, the
+other colonists); `tools/harness/run.sh anim_troops --rendered` (about a minute: each troop's turn,
+run, stop, fire, hit, deaths and, for the breacher, its charge and six slams, close and from behind
+at sizes 10 and 24, and a mixed squad); `tools/harness/run.sh anim_units --rendered --timeout 900`
+for the whole army.

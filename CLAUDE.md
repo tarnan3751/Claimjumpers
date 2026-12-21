@@ -54,6 +54,11 @@ the HUD audited from its screenshots, four style directions mocked up, and the m
 and Action (slanted square boxes, ink borders, hard shadows, paper cards, halftone, starbursts; it
 supersedes skin A), built across every surface in four lanes: the theme on `InkBox`, the top bar and
 build panel, the attack HUD and result, the info and army panels, the settings, the sector map.
+**The human troops pass is built** (2026-12-21; `docs/plans/human-troops-pass.md`): the ranger, the
+breacher and the jet trooper critiqued, then reworked in two lanes over three rounds: the colonist's
+legs, visor, pads and tiered armour, each troop's gear, helmet mark and size, and a whole-body rig
+four joints deep that runs, aims from the shoulder, flinches, dies crumpled, slams the breacher onto
+its wall and flies the jet trooper, seen in the `troop_gallery` and `anim_troops` scenarios.
 `docs/project_overview.md` holds the roadmap (§2.2), the known limitations (§2.3) and the
 decisions (§3). The numbers in `data/` are the retune's real timers and economy
 (`docs/plans/retune.md`); a debug build's dev cheats make them free and one second at most.

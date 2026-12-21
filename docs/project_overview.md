@@ -118,6 +118,7 @@ in one second at most (`Catalog.apply_dev_cheats`; `-- --no-cheats` for the real
 | 6d | The sound pass: every sound effect generated in code at build time (`tools/gen_sounds.gd` from the recipes in `src/game/sounds.gd`, friendly comic synth, checked for peak, DC, clicks, silence, length and loudness), played by the `Audio` node (24 voices, buses, cooldowns, priority, loops, scheduled plays, music crossfades, stings, volume settings); free music chosen separately (`docs/reference/audio.md`) | Built (2026-10-29; `docs/plans/sound-pass.md`): 104 generated effects over every hook of the base, the sector map and the battle (every weapon's shot and landing, hits, falls, deaths, traps, shields, abilities, deploys, the attack HUD), the stings and the beds; the Gravity Turn pair as the base's and the battle's music; the settings gear (Music, Sound, Mute); the harness silent and every play checked; the maintainer's audition on the sound board pending |
 | 6e | The second model and animation pass (`docs/plans/model-animation-pass-2.md`): every model and animation inventoried and rendered, six independent critiques (102 findings), then seven lanes and a follow-up batch, each reviewed on its frames: defences, traps, walls and rubble; units, figures and the drone; a clock per building and the shared idles; the construction site; the battle's effects; core and resource buildings; army buildings; the units' motion | Built (2026-12-06): the findings worked through lane by lane, the partly closed ones listed in the record (§8), every model in its triangle budget (one mover-count exception approved), the maxed base and a battle within a dozen draw calls of their earlier figures and under their earlier primitives as each lane measured them (the maxed base 622 draw calls and 1.55 million primitives at the widest zoom before, 621 to 633 and 1.51 million after; a battle 557 and 1.92 million before, 569 and 1.89 million after the effects), the units' draw cost about 1.3 times its earlier figure; the harness's rendered runs hidden and force-drawn, the model gallery's extent and height checks real again after being blind since the fold |
 | 6f | The second UI pass (`docs/plans/ui-pass-2.md`): the HUD audited from 85 screenshots (one flat dark material over a lit world, panels cut round the Build button, clipped trays, default-looking controls, late or wrong pictures), four style directions mocked up at the HUD's own size from the game's art, the maintainer's choice of B, Ink and Action, then four lanes: the foundation (`InkBox`, the theme, the top bar, the buttons, the toast, the build panel), the attack HUD and result, the info and army panels with the settings and the pictures, the sector map | Built (2026-12-07): every surface in the one style, each box one draw call (a fresh base's build tabs from 79 to 97 of the HUD's own draws down to 64 to 79, the sector map's grid from 78 added draws to 50, the other surfaces within seven of their earlier figures), no HUD scroll bar showing, a cost row that always fits its card, card pictures read back only for the model asked for (`model_preview` scenario); the maintainer's review of the calls made is in the record (§5) |
+| 6g | The human troops pass (`docs/plans/human-troops-pass.md`): the ranger, the breacher and the jet trooper critiqued from fresh renders (the animation worse than the models), then two lanes in parallel over three rounds, each round reviewed by the coordinator from its own renders and by an independent reviewer on the code: the models (the colonist's legs, knees, visor, pads and armour paint; each troop's gear, helmet mark and size) and the rig and animation (a whole-body rig four joints deep, a run, a shouldered aim, deaths, the breacher's slam, the jet trooper's flight) | Built (2026-12-21): thirteen commits, nothing in `src/core` or `data/`; the three troops within 2,000 body triangles near and 1,150 far by an approved exception, a battle at 564 draw calls and 93% of the primitive ceiling, the units' draw up about 0.1 ms on the Mac; the calls made are in the record (§5), what is left in §8 |
 | 7 | Milestone 3, the online game — the server: Nakama with accounts, base storage, migration of the local save and command validation; battles verified by replaying them in headless Godot running the same `src/core` | Planned |
 | 8 | Async PvP: matchmaking, attacking saved bases, a defence log with replays, shields, revenge, a league ladder | Planned |
 | 9 | Milestone 4, the social game — alliances through the Alliance Beacon: membership, donations, later wars; then a distinct PvE faction and the store release | Planned |
@@ -169,6 +170,14 @@ in one second at most (`Catalog.apply_dev_cheats`; `-- --no-cheats` for the real
   target is spent pops for one frame, and at very low frame rates its dive jumps to 90%; three
   gunships close together in a gravity well read as one bundle of beams; the first use of the
   battle's effects compiles their shaders in one frame.
+- **Left by the human troops pass** (`docs/plans/human-troops-pass.md` §8): the troops' rig (four
+  joints and three-angle turns a vertex), the units' draw on the CPU and the breacher's wall
+  outlines (about 65 ms as the first battle with a breacher opens on the maxed base, 16 ms of it
+  every such battle) are measured on the Mac only; the troops' tables are compiled into every toon,
+  ink and hologram material, where any other mesh's vertex pays one flag test; the brawler and the
+  buildings' figures keep the old two-joint walk; the ranger's aim and carry are solved by hand for
+  its present arms and blaster (the `rig` scenario's glove check fails if they change); a breacher's
+  dive can stop a few centimetres short of a building with thin parts.
 
 ## 3. Decisions
 
@@ -580,6 +589,20 @@ any of them can be reversed as a data or model change.
   On the Mac 2× and 4× each cost a small, even step and 8× more than the two together; the cost on
   a phone is unmeasured, and the setting drops to 2× or off in one line if a device asks for it
   (`docs/reference/art-style.md`, **Light and shading**).
+- **The human troops pass** (the maintainer's ask of 2026-12-21: the troops to […],
+  their size and armour free to differ a little, the calls the coordinator's;
+  `docs/plans/human-troops-pass.md` §5): calls the maintainer may reverse, each a model or view change.
+  The figures stay 3.5 heads with legs 0.36 of the height, and the troops grow about 12% through
+  their builders' scale (ranger and jet trooper 0.90, breacher 0.96). Base armour stays army orange;
+  the helmet, pads, knee plates and boots climb the tier ladder, Obsidian's plates a lit lavender.
+  The shared colonist's fixes reach pilots and the buildings' figures. Limbs and torso are shaded
+  solid (`Surf.SOLID`); the fine halftone is not retuned. Each troop has a helmet mark (comms pod,
+  blast collar, fin crest); the ranger carries a cyan power cell, the breacher two canisters. The
+  troops run, the ranger aims side-on with the blaster shouldered outboard, the muzzle flash is a
+  star in the mesh, kicks and flinches are exaggerated for the play camera, deaths come in three
+  crumpled variants by the unit's id, and the breacher dives 0.42 s before its blow onto the wall
+  the player sees. The three troops' triangle budget is 2,000 near and 1,150 far by an approved
+  exception.
 
 ### 3.2 Open
 
