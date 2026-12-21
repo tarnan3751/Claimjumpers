@@ -26,8 +26,9 @@ extends "res://tools/harness/scenarios/anim_units.gd"
 ## shaders posing it alike, which the rig scenario checks). The breacher's body, posed as drawn as its
 ## blow lands, reaches its target's drawn wall (BattleUnits._outline): no further than FACE_SLACK into
 ## it and no more than SLAM_SHORT short of it. The three staged
-## deaths are three different deaths, each played and gone by its death's seconds; and the squad
-## walks and fights.
+## deaths are three different deaths, each played and gone by its death's seconds, each body's
+## travel easing from rest (a jet trooper's from its flight) to rest without a step (_Travel); and
+## the squad walks and fights.
 
 const STEP := 1.0 / 60.0
 const WALK_FRAMES := 24
@@ -420,19 +421,32 @@ func _deaths(main: MainScript, unit: String) -> void:
 		variants[Rig.persona_of(id) % 3] = true
 		view.units.die(id, view.clock())
 	var played := [0]
+	var travel: Array[_Travel] = [_Travel.new(), _Travel.new(), _Travel.new()]
 	var watch := func() -> void:
 		var n := 0
 		for id: int in range(1, 4):
 			if view.units.drawn_state(id).a > 0.0:
 				n += 1
+				# A jet trooper's middle, the pivot of its turns; a troop on foot's feet, the pivot of its topple.
+				travel[id - 1].sample(view.units.body_point(id) if unit == "jet_trooper" else view.units.drawn_transform(id).origin)
 		played[0] = maxi(played[0], n)
 	main.get_tree().process_frame.connect(watch)
 	await _stepped(main, "%s-deaths" % unit, DEATH_FRAMES_T * 3)
-	main.get_tree().process_frame.disconnect(watch)
 	await _stepped(main, "", ceili(view.units.death_seconds(1) / STEP), false)
+	main.get_tree().process_frame.disconnect(watch)
 	check(variants.size() == 3, "%s's three die three different deaths (%d)" % [unit, variants.size()])
 	check(played[0] == 3 and view.units.drawn() == 0, "%s's three deaths played out (%d played, %d drawn after)"
 		% [unit, played[0], view.units.drawn()])
+	for id: int in range(1, 4):
+		var t := travel[id - 1]
+		say("%s %d (death %d) travels %.3f, its speed a frame (world units a second): %s" % [unit, id,
+			Rig.persona_of(id) % 3, t.distance(), t.speeds()])
+		if unit == "jet_trooper":
+			check(t.eased(false), "%s %d's fall carries its flight on and eases to rest, never stepping (from %.2f, peak %.2f, worst step %.2f, last %.2f)"
+				% [unit, id, t.first(), t.peak(), t.worst_step(), t.last()])
+		else:
+			check(t.eased(true), "%s %d's fall travels from rest, gathers speed and eases to rest, never stepping (from %.2f, peak %.2f, worst step %.2f, last %.2f)"
+				% [unit, id, t.first(), t.peak(), t.worst_step(), t.last()])
 	await _leave(main)
 
 
@@ -490,6 +504,62 @@ func _troop_squad(main: MainScript) -> void:
 	frame_world(main, 24.0, _squad_middle(view))
 	await _stepped(main, "squad-deaths-24", STRIP_FRAMES * 3)
 	await _leave(main)
+
+
+## A dying troop's travel, the pivot of its fall (a troop on foot's feet, a jet trooper's middle,
+## so its fall's own turns are not in it) sampled each frame it is drawn dying: its horizontal speed
+## a frame, which must start near rest (TRAVEL_START of its peak at most on its first frame; a jet
+## trooper's carries its flight on instead), never drop by more than TRAVEL_STEP of its peak in a
+## frame, and end below TRAVEL_START of it.
+class _Travel:
+	extends RefCounted
+
+	const TRAVEL_START := 0.12
+	const TRAVEL_STEP := 0.25
+	var _at := PackedVector3Array()
+	var _speed := PackedFloat32Array()
+
+	func sample(origin: Vector3) -> void:
+		if not _at.is_empty():
+			var last := _at[_at.size() - 1]
+			_speed.append(Vector2(origin.x - last.x, origin.z - last.z).length() / STEP)
+		_at.append(origin)
+
+	func distance() -> float:
+		if _at.size() < 2:
+			return 0.0
+		var a := _at[0]
+		var b := _at[_at.size() - 1]
+		return Vector2(b.x - a.x, b.z - a.z).length()
+
+	func peak() -> float:
+		var top := 0.0
+		for v: float in _speed:
+			top = maxf(top, v)
+		return top
+
+	func first() -> float:
+		return _speed[0] if not _speed.is_empty() else 0.0
+
+	func last() -> float:
+		return _speed[_speed.size() - 1] if not _speed.is_empty() else 0.0
+
+	func worst_step() -> float:
+		var worst := 0.0
+		for i: int in range(1, _speed.size()):
+			worst = maxf(worst, _speed[i - 1] - _speed[i])
+		return worst
+
+	func eased(from_rest: bool) -> bool:
+		var top := peak()
+		return top > 0.0 and (first() <= TRAVEL_START * top or not from_rest) and worst_step() <= TRAVEL_STEP * top \
+			and last() <= TRAVEL_START * top
+
+	func speeds() -> String:
+		var parts := PackedStringArray()
+		for v: float in _speed:
+			parts.append("%.2f" % v)
+		return " ".join(parts)
 
 
 ## A troop's feet through its walk strip: its soles (the vertices on its ankles near the lowest)

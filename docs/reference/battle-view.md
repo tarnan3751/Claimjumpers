@@ -300,15 +300,26 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   (mod 3), every one along the screen's width so it lies across the screen: turned as it falls so
   its back goes down that way (knocked back), its front (pitched forward, 72 degrees) or its side
   (spun `SPUN`, 1.3 radians, and dropped), kept off the ground by that death's own posed extreme
-  points (`_hull_dead`, three a type; a jet trooper's posed at both ends of its limbs' flail), and
-  bounces as it lands; a walker drops where it stands as its legs fold, pitched forward
+  points (`_hull_dead`, three a type; a jet trooper's posed at both ends of its limbs' flail). A
+  troop falls from where it was drawn as it died, never carried on by the rest of its last step,
+  and its travel follows its fall (`_travel`): from rest, gathering speed with its topple until it
+  meets the ground, then skidding on, slowed evenly to rest over `SKID_SHARE` (0.2) of its death,
+  `TROOP_KNOCK` (0.12) knocked back, half that pitched forward (`PITCHED_TRAVEL`), 0.4 of it spun
+  (`SPUN_TRAVEL`); as it lands it settles (`_settle`, over `SETTLE_SHARE`, 0.18): a bounce `BOUNCE`
+  high, its topple giving back `REBOUND` (0.12 radians), then a second contact `SETTLE_SECOND`
+  (0.3) as high, and two puffs of dust `LAND_DUST` (0.2) across rise along its body on the frame
+  it meets the ground (`BattleEffects.puff`, `Weapons.DUST`); the `anim_troops` scenario checks the
+  travel's speed a frame; a walker drops where it stands as its legs fold, pitched forward
   12 degrees and rolled 6 to a side, squashed as it lands; any other ground machine rolls over a
   side's bottom edge (the dune runner 110 degrees, onto its back, the hover tank 70, the rest 35; by its id's parity)
   and settles to the ground, a hovering one dropping first as its hover fails (`HOVER_FAIL`); an
   aircraft spirals down `SPIRAL_TURNS` (1.5) turns, nose down 25 degrees and rolled 30, to the
-  ground over its whole death; the jet trooper's jetpack fails over `DEATH_SECONDS` (0.85), turning
-  only `JET_TURNS` (0.35) as it drops, lurching up `JET_LURCH` as its jetpack sputters, its limbs
-  flailing. The rest fall over the first `FALL_SHARE` (0.45),
+  ground over its whole death; the jet trooper's jetpack fails over `DEATH_SECONDS` (0.85): a jolt
+  up `JET_LURCH` as it sputters, easing into the fall, which brings its lowest point to the ground
+  at `JET_LAND` (0.65) of its death, faster as it goes, its flight's velocity as last drawn carried
+  on and slowed evenly to rest by then (`_carried`), knocked back `JET_KNOCK` (0.12) as a troop is, and
+  turning `JET_TURNS` (0.35), pitched and rolled with its travel, so its turns ease out as it skids
+  to rest; it settles and raises dust as a troop does, its limbs flailing. The rest fall over the first `FALL_SHARE` (0.45),
   faster as they go, and lie where they fell. Throughout, it is kept so the lowest of its model's
   extreme points (the vertices furthest along 26 directions, as built and as posed dead, in the
   share the rig has posed it) stays `GROUND_MARGIN` over the ground, so no part shows through it

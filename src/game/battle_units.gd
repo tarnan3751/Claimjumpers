@@ -81,6 +81,27 @@ const KNOCK_BACK := 0.16
 const SPUN := 1.3
 const BOUNCE := 0.05
 const BOUNCE_SHARE := 0.12
+## A human troop's fall (the ranger's and the breacher's, and the jet trooper's from the air): its
+## travel along its fall's way (_travel) gathers speed with its topple, from rest, until it meets the
+## ground, then skids on, slowed evenly as by friction, to rest over SKID_SHARE of its death; how far
+## a troop knocked back, pitched forward (PITCHED_TRAVEL of it) or spun and dropped (SPUN_TRAVEL of
+## it) goes. As it lands it settles (_settle, over SETTLE_SHARE, within the skid): a bounce BOUNCE
+## high, then a second contact SETTLE_SECOND as high, its body's topple giving back REBOUND (radians)
+## at the first; and two puffs of dust LAND_DUST across rise along it where it meets the ground.
+const SKID_SHARE := 0.2
+const TROOP_KNOCK := 0.12
+const PITCHED_TRAVEL := 0.5
+const SPUN_TRAVEL := 0.4
+const SETTLE_SHARE := 0.18
+const SETTLE_SPLIT := 0.64
+const SETTLE_SECOND := 0.3
+const REBOUND := 0.12
+const LAND_DUST := 0.2
+## The share of the jet trooper's death at which it meets the ground, brought down from its flight
+## (it travels JET_KNOCK as a troop does, its turns going with its travel, so they ease out as it
+## skids to rest).
+const JET_LAND := 0.65
+const JET_KNOCK := 0.12
 const WALKER_PITCH := 0.2094
 const WALKER_ROLL := 0.1047
 const LAND_SQUASH := 0.1
@@ -438,6 +459,9 @@ var _turning := PackedFloat32Array()
 ## kept, and whether it does.
 var _lain: Array[Transform3D] = []
 var _lies := PackedByteArray()
+## Per unit, a jet trooper's velocity as last drawn alive (world x and z, a second), carried into its
+## fall.
+var _drift := PackedVector2Array()
 ## Per unit: a melee unit's offset from its place in the sim to where it is drawn standing (world x
 ## and z), and the offset it eases towards, worked out once a sim step (_step_near).
 var _offset := PackedVector2Array()
@@ -717,6 +741,7 @@ func after_step(now: float) -> void:
 		_rise_at[u] = -1.0
 		_spent[u] = 0
 		_lies[u] = 0
+		_drift[u] = Vector2.ZERO
 		var air := _air[_type[u]] == 1
 		if air:
 			_air_count += 1
@@ -851,6 +876,15 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			else:
 				at = _throw_from[u].lerp(_cur[u], k)
 				lift = THROW_HEIGHT * 4.0 * k * (1.0 - k)
+		elif dying and _style[t] >= 0 and _charged[u] == 0:
+			# A dying troop falls from where it was drawn as it died: its fall's travel is its own
+			# (_travel), never the rest of its last step; a jet trooper's flight carries it on, slowing
+			# to rest as it meets the ground (_carried).
+			at = _shown[u]
+			if _style[t] == Rig.JET:
+				var lands := JET_LAND * _death_seconds[t]
+				var since := now - _death_at[u]
+				at += _drift[u] * (_carried(since, lands) - _carried(maxf(since - delta, 0.0), lands))
 		var state := _sim.unit_state(id)
 		var target := _sim.unit_target(id)
 		if _melee[t] == 1:
@@ -863,6 +897,8 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 					and (now - _dive_at[u] > CHARGE_DIVE + CHARGE_WAIT or target != _dive_for[u]):
 				_give_up_dive(u, now)
 		var moved := at.distance_to(_shown[u])
+		if _style[t] == Rig.JET and not dying and delta > 0.0:
+			_drift[u] = (at - _shown[u]) / delta
 		_shown[u] = at
 		var facing := Vector2.ZERO
 		var diving_at := _dive_for[u] if _dive_at[u] >= 0.0 and _dive_for[u] != 0 else target
@@ -936,6 +972,16 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			placed = placed * _fallen(u, t, fade)
 			if _charged[u] == 1:
 				dive = minf(fade, 1.0)
+			elif style >= 0:
+				# A troop's dust as it meets the ground, on the frame it does.
+				var lands := (JET_LAND if style == Rig.JET else FALL_SHARE) * _death_seconds[t]
+				var since := now - _death_at[u]
+				if since >= lands and since - delta < lands:
+					# Along its body as it lies, either side of its middle, so it shows past it.
+					var box := _box[t]
+					for k: int in 2:
+						var at_end := placed * (box.get_center() + Vector3(0.0, box.size.y * (0.7 * k - 0.35), 0.0))
+						effects.puff(Vector3(at_end.x, LAND_DUST * 0.5, at_end.z), LAND_DUST, Weapons.DUST, now, 0.45, 0.12)
 		elif _dive_at[u] >= 0.0 and now >= _dive_at[u]:
 			dive = minf((now - _dive_at[u]) / CHARGE_DIVE, 1.0)
 			placed = placed * _dive(u, t, dive)
@@ -1202,19 +1248,28 @@ func drawn() -> int:
 
 
 ## Unit `u` of type `t` `fade` of the way through its death, in its model's space: fallen as its
-## class falls (Fall) over FALL_SHARE of it (an aircraft over all of it), faster as it goes, a
-## hovering or flying one brought down to the ground (from its flight's lift, _altitude, too), and
-## lifted so the lowest of its extreme points is never below the ground: those as built and those
-## posed dead, in the share the rig has posed it dead (Rig.DIE_SPAN). A charging unit dives (_dive).
+## class falls (Fall) over FALL_SHARE of it (an aircraft over all of it, the jet trooper over
+## JET_LAND), faster as it goes, a hovering or flying one brought down to the ground (from its
+## flight's lift, _altitude, too), and lifted so the lowest of its extreme points is never below the
+## ground: those as built and those posed dead, in the share the rig has posed it dead
+## (Rig.DIE_SPAN). A human troop travels as it falls and skids to rest (_travel) and settles as it
+## lands (_settle). A charging unit dives (_dive).
 func _fallen(u: int, t: int, fade: float) -> Transform3D:
 	if _charged[u] == 1:
 		return _dive(u, t, fade)
-	var share := 1.0 if _fall[t] == Fall.AIRCRAFT else FALL_SHARE
+	var troop := _style[t] >= 0
+	var share := FALL_SHARE
+	if _style[t] == Rig.JET:
+		share = JET_LAND
+	elif _fall[t] == Fall.AIRCRAFT:
+		share = 1.0
 	var landed := clampf((fade - share) / BOUNCE_SHARE, 0.0, 1.0) if fade > share else 0.0
 	if _lies[u] == 1:
-		return _landing(t, _lain[u], landed)
+		return _lain[u] if troop else _landing(t, _lain[u], landed)
 	var lin := minf(fade / share, 1.0)
 	var fall := lin * lin
+	var travel := _travel(fade, share) if troop else 0.0
+	var settle := _settle(fade, share) if troop else 0.0
 	var box := _box[t]
 	var pivot := Vector3.ZERO
 	var turn := Basis.IDENTITY
@@ -1222,25 +1277,27 @@ func _fallen(u: int, t: int, fade: float) -> Transform3D:
 	var drop := 0.0
 	var side := 1.0 if u % 2 == 0 else -1.0
 	match _fall[t]:
-		Fall.FIGURE when _style[t] >= 0:
+		Fall.FIGURE when troop:
 			# A troop's three deaths (its persona's, as its rig poses it): knocked back onto its
 			# back, pitched forward onto its face, or spun and dropped to a side.
 			# Each falls along the screen's width (_fall_way), so it lies across the screen, never
 			# foreshortened along the view: turned first so its back (knocked back), its front
-			# (pitched forward) or its side (spun and dropped) goes down that way.
+			# (pitched forward) or its side (spun and dropped) goes down that way. Its topple gives
+			# back a little as it bounces.
 			var away := _fall_way(u, t)
 			var facing := atan2(away.x, away.z)
 			var axis := Vector3(away.z, 0.0, -away.x)
+			var rebound := REBOUND * settle
 			match _persona[u] % 3:
 				0:
-					turn = Basis(axis, TOPPLE * fall) * Basis(Vector3.UP, wrapf(facing + PI, -PI, PI) * smoothstep(0.0, 0.6, lin))
-					shift = away * KNOCK_BACK * lin
+					turn = Basis(axis, TOPPLE * fall - rebound) * Basis(Vector3.UP, wrapf(facing + PI, -PI, PI) * smoothstep(0.0, 0.6, lin))
+					shift = away * TROOP_KNOCK * travel
 				1:
-					turn = Basis(axis, TOPPLE * 0.9 * fall) * Basis(Vector3.UP, facing * smoothstep(0.0, 0.6, lin))
-					shift = away * KNOCK_BACK * 0.5 * lin
+					turn = Basis(axis, TOPPLE * 0.9 * fall - rebound) * Basis(Vector3.UP, facing * smoothstep(0.0, 0.6, lin))
+					shift = away * TROOP_KNOCK * PITCHED_TRAVEL * travel
 				_:
-					turn = Basis(axis, TOPPLE * 0.85 * fall) * Basis(Vector3.UP, SPUN * side * fall)
-					shift = away * KNOCK_BACK * 0.4 * lin
+					turn = Basis(axis, TOPPLE * 0.85 * fall - rebound) * Basis(Vector3.UP, SPUN * side * fall)
+					shift = away * TROOP_KNOCK * SPUN_TRAVEL * travel
 		Fall.FIGURE:
 			var away := _fall_way(u, t)
 			turn = Basis(Vector3(away.z, 0.0, -away.x), TOPPLE * fall)
@@ -1257,24 +1314,78 @@ func _fallen(u: int, t: int, fade: float) -> Transform3D:
 				roll *= roll
 			pivot = Vector3(side * box.end.x, 0.0, 0.0)
 			turn = Basis(Vector3.BACK, -side * _roll[t] * roll)
+		Fall.AIRCRAFT when troop:
+			# The jet trooper: its turns go with its travel, so they ease out as it skids to rest.
+			pivot = box.get_center()
+			turn = Basis(Vector3.UP, TAU * JET_TURNS * travel) * Basis(Vector3.RIGHT, DIVE_PITCH * travel) \
+				* Basis(Vector3.BACK, DIVE_ROLL * travel)
+			shift = _fall_way(u, t) * JET_KNOCK * travel
 		Fall.AIRCRAFT:
 			pivot = box.get_center()
-			var turns := JET_TURNS if _style[t] == Rig.JET else SPIRAL_TURNS
-			turn = Basis(Vector3.UP, TAU * turns * fall) * Basis(Vector3.RIGHT, DIVE_PITCH * fall) \
+			turn = Basis(Vector3.UP, TAU * SPIRAL_TURNS * fall) * Basis(Vector3.RIGHT, DIVE_PITCH * fall) \
 				* Basis(Vector3.BACK, DIVE_ROLL * fall)
 			drop = box.end.y * fall
-	if _style[t] == Rig.JET:
-		# Its jetpack fails: a lurch up as it sputters, then the fall.
-		shift.y += JET_LURCH * sin(PI * clampf(lin / JET_LURCH_SHARE, 0.0, 1.0))
 	var fallen := Transform3D(turn, pivot - turn * pivot + shift)
 	var dead := smoothstep(0.0, Rig.DIE_SPAN, fade)
 	var lowest := _lowest(fallen, _hull_dead[t * 3 + _persona[u] % 3] if dead >= 0.5 else _hull[t])
 	var altitude := _altitude[t]
-	fallen.origin.y += maxf(-drop - altitude * fall, GROUND_MARGIN * fall - lowest - altitude)
+	if _style[t] == Rig.JET:
+		# Its jetpack fails: a jolt up as it sputters (JET_LURCH at its height, a third of the way
+		# through, easing into the fall), then the fall, brought down so its lowest point meets the
+		# ground as it lands, faster as it goes; never below the ground on the way, whatever its
+		# pose (the two terms meet as it lands, so the floor adds no step there). Its lowest point
+		# steps as the dead hull takes over (dead 0.5, a fifth of the way through its death), the
+		# height by that step times the fall's share then (about 0.1): 0.003 for the jet trooper.
+		var lurch := clampf(fade / JET_LURCH_SHARE, 0.0, 1.0)
+		fallen.origin.y += maxf(JET_LURCH * 6.75 * lurch * (1.0 - lurch) * (1.0 - lurch)
+			- (altitude + lowest - GROUND_MARGIN) * fall, GROUND_MARGIN * fall - lowest - altitude)
+	else:
+		fallen.origin.y += maxf(-drop - altitude * fall, GROUND_MARGIN * fall - lowest - altitude)
+	if troop:
+		fallen.origin.y += BOUNCE * settle
+		# Its skid (and its settle, within it) over, it lies still.
+		if fade >= share + SKID_SHARE and dead >= 1.0:
+			_lain[u] = fallen
+			_lies[u] = 1
+		return fallen
 	if lin >= 1.0 and dead >= 1.0:
 		_lain[u] = fallen
 		_lies[u] = 1
 	return _landing(t, fallen, landed)
+
+
+## How far through its travel a troop falling over `share` of its death is at `fade`, 0 to 1: from
+## rest, its speed growing with its topple's (the travel as the square of the fall's progress) until
+## it meets the ground, then skidding on, slowed evenly to rest over SKID_SHARE, the speed it lands at
+## the speed its skid starts at, so it never steps.
+static func _travel(fade: float, share: float) -> float:
+	var fallen := share / (share + SKID_SHARE)
+	if fade < share:
+		var k := fade / share
+		return fallen * k * k
+	var skid := minf((fade - share) / SKID_SHARE, 1.0)
+	return fallen + (1.0 - fallen) * (1.0 - (1.0 - skid) * (1.0 - skid))
+
+
+## How far a jet trooper's flight has carried it `since` seconds into its death, landing at `lands`
+## (in seconds of its velocity as it died): at its flight's speed at first, slowed evenly to rest as
+## it meets the ground.
+static func _carried(since: float, lands: float) -> float:
+	if since >= lands:
+		return lands * 0.5
+	return since - since * since / (2.0 * lands)
+
+
+## A troop's settle at `fade` of its death, having met the ground at `share` of it: its height, as a
+## share of BOUNCE, over SETTLE_SHARE: a bounce over SETTLE_SPLIT of it, then a second contact
+## SETTLE_SECOND as high (as long as its height asks, for the same pull); 0 before and after.
+static func _settle(fade: float, share: float) -> float:
+	var k := (fade - share) / SETTLE_SHARE
+	if k <= 0.0 or k >= 1.0:
+		return 0.0
+	if k < SETTLE_SPLIT:
+		return sin(PI * k / SETTLE_SPLIT)
+	return SETTLE_SECOND * sin(PI * (k - SETTLE_SPLIT) / (1.0 - SETTLE_SPLIT))
 
 
 ## A fall `fallen` of type `t`, `landed` of the way through its landing: a figure bounces, a walker
@@ -1590,6 +1701,7 @@ func _resize(capacity: int) -> void:
 	_slam_gap.resize(capacity)
 	_lain.resize(capacity)
 	_lies.resize(capacity)
+	_drift.resize(capacity)
 	_offset.resize(capacity)
 	_stand_to.resize(capacity)
 	_gap_left.resize(capacity)
