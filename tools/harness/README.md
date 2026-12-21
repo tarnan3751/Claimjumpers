@@ -653,16 +653,19 @@ colonists, which share the troops' figure, each alone at size 3: the dune runner
 Academy's hologram cadet (`cadet-academy-3`) and a pair of escort troopers (`Parts.escort_troopers`,
 `troopers-3`).
 
-`scenarios/rig.gd` proves the part rig, sockets and defence aim (`docs/reference/art-style.md`,
+`scenarios/rig.gd` first checks the troops' tables in `effects.gdshaderinc` (between its `BEGIN`
+and `END TROOP TABLES` lines) against `Rig`'s numbers (`docs/reference/art-style.md`, **The troops'
+rig**). It proves the part rig, sockets and defence aim (`docs/reference/art-style.md`,
 **Rig** and **Sockets**; `docs/reference/battle-view.md`, **Aim and muzzles**) on the ranger and
 the laser turret. First a row of rangers on the field, the base's own views hidden, each an instance
 of one MultiMesh (the shaders read a pose from `INSTANCE_CUSTOM` only there) in a fixed state:
 standing, walking at three phases, aiming half and fully raised, and a shot's kick at two moments,
-in profile. In both modes it poses every vertex of the ranger's mesh on the CPU through `Rig`
-(the shaders' mirror) and checks that the forward leg is the one each walking phase says, that no
-point dips below the ground, and that the muzzle socket points up across the chest as built (port
-arms, on `Rig.PORT` under `Rig.AIM`), level
-when aimed and up at a kick. It also poses every unit type's model through `Rig` at walking (but
+in profile, in battle (persona 1). In both modes it poses every vertex of the ranger's mesh on the
+CPU through `Rig` (the shaders' mirror, its four joints a vertex) and checks that the forward leg is
+the one each walking phase says, that no point dips far below the ground (the battle lifts a troop
+onto its soles), that the muzzle socket points up across the chest as built (port arms, on the gun
+hand's wrist under the elbow, the shoulder and the torso), level when aimed and up at a kick, and
+that fully aimed and at the kick the left glove stays on the blaster (within 0.07 of its line). It also poses every unit type's model through `Rig` at walking (but
 for a hovering type, whose x is its bank), aimed, kicked on either side's turn, punching and banked
 states, and checks that a ground type stays above the ground (within a stepping foot's slack) and
 that every socket stays on its part, a slide's socket kicked back on its own side's turn only.
@@ -1013,6 +1016,24 @@ through `BattleView.deploy` and `cast` or `script_commands`, never a touch; each
 unit more than the scenario deploys, so a battle never ends and opens its result panel during a
 strip. Each battle is surrendered and left before the next.
 
+- `scenarios/anim_troops.gd`, the human troops' quick subset of `anim_units` (built on its battles
+  and helpers; about a minute rendered), every strip on the battle's clock (`BattleView.frame_step`,
+  1/60 s a frame, so the capture's pace never shows) and cropped to the window's centre half: for
+  the ranger, the breacher and the jet trooper, from anim_units' side deploy, "<unit>-close-turn" (the
+  jet's "-close-bank", checked to bank), "<unit>-close-walk" (two whole gait cycles), "<unit>-close-stop"
+  and "<unit>-close-fire" (the breacher's "-close-charge": its run-in, crouch, leap and blast); then
+  deployed down the screen of the silo, walking up it as the player sees an attack,
+  "<unit>-play-walk-24" and "-10" and "<unit>-play-fire-24" and "-10" (the breacher's
+  "-play-charge-10"); then "<unit>-hit" and "<unit>-deaths" (three of it, killed at once in the view:
+  three deaths); and last the squad, eight rangers, three breachers, three jet troopers, a dune runner
+  and a hover tank on the defended silo: "squad-walk-24", "-10", "squad-fight-24", "-10" and
+  "squad-deaths-24". Checks: each troop moved, banked (the jet), fired (the silo's hull drops) or
+  charged; through its walk strip, posing its soles on the CPU as it was drawn, its lowest sole within
+  0.02 of the ground and its weight-bearing foot within 0.05 of where it came down while it walks
+  straight (the rest is the heel rolling in and the toe pushing off); each bolt leaves on the frame
+  its shot is drawn (the troop drawn aiming at the start of its fire phase: kicked, its flash open); the breacher's body, posed as its blow lands, no further than 0.05 into
+  the silo's footprint; the three deaths (three of it two cells apart) three different ones, each played out; the squad deployed and
+  fighting.
 - `scenarios/anim_units.gd` (long: `--timeout 900`): first every effect a unit's shot, landing or
   death draws is drawn once off the screen, so their shaders are compiled before any strip (a first
   blast compiled inside a strip held a frame 300 ms). Then every unit type at level 1 against a
