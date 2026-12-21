@@ -647,7 +647,11 @@ is square). Rendered, it shoots each troop at all five tiers in a row, Base on t
 (`<type>-front-4`, `-back-4`, `-side-4`); the readability shot, the three troops at Base with a dune
 runner and a hover tank beside them and a row of the same at Crown behind, at size 10 and 24 from
 the front and from behind (`mix-front-10`, `mix-back-10`, `mix-front-24`, `mix-back-24`); and the
-same two rows from the far meshes at size 24 (`far-front-24`, `far-back-24`).
+same two rows from the far meshes at size 24 (`far-front-24`, `far-back-24`); and the other
+colonists, which share the troops' figure, each alone at size 3: the dune runner's driver
+(`pilot-dune_runner-3`), the level 1 hangar's patrol (`patrol-hangar-3`), the level 1 Cadet
+Academy's hologram cadet (`cadet-academy-3`) and a pair of escort troopers (`Parts.escort_troopers`,
+`troopers-3`).
 
 `scenarios/rig.gd` proves the part rig, sockets and defence aim (`docs/reference/art-style.md`,
 **Rig** and **Sockets**; `docs/reference/battle-view.md`, **Aim and muzzles**) on the ranger and

@@ -16,6 +16,10 @@ extends HarnessScenario
 ##   behind.
 ## - "far-front-24", "far-back-24": the same two rows from the far meshes, what the battle draws
 ##   from camera size 20 out, at size 24.
+## - "pilot-dune_runner-3", "patrol-hangar-3", "cadet-academy-3", "troopers-3": the other colonists,
+##   which share the troops' figure, close at size 3: the dune runner's driver, the level 1 hangar's
+##   patrol, the level 1 Cadet Academy's hologram cadet and a pair of escort troopers
+##   (Parts.escort_troopers) on the bare field, each turned off the camera.
 
 const TROOPS: Array[String] = ["ranger", "breacher", "jet_trooper"]
 ## The machines the readability shot stands the troops beside.
@@ -35,6 +39,10 @@ const CLOSE_MIDDLE := 0.62
 const MIX_MIDDLE := 0.5
 ## A clock (seconds) in a phase-0 BLINK's on phase (effects.gdshaderinc: lit 0.2 s of every 1.2 s).
 const LIT_CLOCK := 0.05
+## Degrees past facing the camera the academy and the escort troopers are turned for their close
+## shots (_colonists), so the cadet and both troopers stand in clear view.
+const ACADEMY_TURN := -40.0
+const TROOPERS_TURN := 100.0
 ## How far past the outermost unit's middle a shot reaches, each side, in world units.
 const FIT_MARGIN := 0.5
 const SETTLE_SECONDS := 0.4
@@ -99,8 +107,41 @@ func run(main: MainScript) -> void:
 			else:
 				await _shot(main, group, 10.0, middle, "mix-%s-10" % facing_name)
 				await _shot(main, group, 24.0, middle, "mix-%s-24" % facing_name)
+	await _colonists(main, root, facing)
 	release_clock()
 	root.queue_free()
+
+
+## The other colonists close: the dune runner's driver, the hangar's patrol, the academy's hologram
+## cadet and the escort troopers, each alone at size 3, turned off facing the camera so the figure
+## stands clear: the runner and the hangar TURN, the academy ACADEMY_TURN (its sign board and pole
+## stand before the cadet at TURN) and the troopers TROOPERS_TURN (at TURN they walk along the
+## camera's line, one behind the other).
+func _colonists(main: MainScript, root: Node3D, facing: float) -> void:
+	var turn := facing + deg_to_rad(TURN)
+	var runner := _group(root)
+	var unit := UnitModels.create("dune_runner", Parts.Tier.BASE)
+	unit.rotation.y = turn
+	runner.add_child(unit)
+	await _shot(main, runner, 3.0, Vector3(0, 0.45, 0), "pilot-dune_runner-3")
+	# [name, type, footprint, the figure's point in the building's space, degrees past facing]
+	var buildings: Array[Array] = [
+		["patrol-hangar-3", "hangar", 5, Vector3(0.95, 0.4, 0.2), TURN],
+		["cadet-academy-3", "cadet_academy", 3, Vector3(-0.55, 0.75, 0.85), ACADEMY_TURN],
+	]
+	for spec: Array in buildings:
+		var group := _group(root)
+		var building := BuildingModels.create(spec[1], 1, spec[2], Parts.Tier.BASE)
+		building.rotation.y = facing + deg_to_rad(float(spec[4]))
+		group.add_child(building)
+		await _shot(main, group, 3.0, building.transform * (spec[3] as Vector3), spec[0])
+	var pad := Parts.new()
+	Parts.escort_troopers(pad, 0.6, 0.0, 0.4)
+	var troopers := _group(root)
+	var node := BuildingModels.instantiate(pad)
+	node.rotation.y = facing + deg_to_rad(TROOPERS_TURN)
+	troopers.add_child(node)
+	await _shot(main, troopers, 3.0, node.transform * Vector3(0.6, 0.4, -0.25), "troopers-3")
 
 
 ## A new group of units under `root`, hidden until its shot.
