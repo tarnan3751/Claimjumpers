@@ -228,7 +228,9 @@ const AIM_READY := 0.9
 const DEPLOY_JITTER := 0.1
 ## The body layer (_body): a shot's kick on the whole body, per type, as (the pitch back, radians;
 ## the shove back, world units; the lift, world units; the seconds it takes to ease home), from the
-## shot (a burst's each round). A hovering type springs past its rest once on the way home.
+## shot (a burst's each round). A hovering type springs past its rest once on the way home. A troop
+## (the ranger, the jet trooper) kicks as its rig's arms do instead (Rig.troop_kick: risen over two
+## frames, eased home), so the two stay in step; its seconds go unused.
 const RECOIL := {
 	"ranger": Vector4(0.04, 0.05, 0.0, 0.14), "jet_trooper": Vector4(0.1, 0.2, 0.0, 0.3),
 	"dune_runner": Vector4(0.12, 0.06, 0.0, 0.1), "skimmer": Vector4(0.0, 0.12, 0.0, 0.18),
@@ -916,8 +918,8 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			# A walking troop's run-in share (the breacher's), eased.
 			var running := _lean_k[u] * _go[u] if walking and _charges[t] == 1 else 0.0
 			_run[u] = move_toward(_run[u], running, RUN_EASE * delta)
-		# A troop's shot leaves on the frame it is drawn kicked, from its muzzle as drawn kicked (its
-		# flash is on the muzzle, Surf.STAR); any other's after the frame, as before.
+		# A troop's shot leaves on the frame its kick starts, from its muzzle as drawn on it (its flash
+		# is on the muzzle, Surf.STAR); any other's after the frame, as before.
 		var fire_now := false
 		if style >= 0:
 			fire_now = _release(u, t, now, dying, aiming, effects)
@@ -972,7 +974,9 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			var fire := Rig.STRIKE_SECONDS
 			if _fired_at[u] >= 0.0:
 				var since := now - _fired_at[u]
-				if since < _burst_for[t]:
+				if style >= 0 and since < Rig.STRIKE_SECONDS:
+					fire = _kicked(t, since)
+				elif since < _burst_for[t]:
 					fire = fmod(since, _burst_gap[t])
 				elif since < Rig.STRIKE_SECONDS:
 					fire = since
@@ -1049,9 +1053,14 @@ func _body(u: int, t: int, now: float, moving: float) -> Transform3D:
 	var recoil := _recoil[t]
 	if recoil.w > 0.0 and _fired_at[u] >= 0.0:
 		var since := now - _fired_at[u]
-		if since < _burst_for[t]:
+		if _style[t] >= 0:
+			# A troop's body kicks as its rig's arms do (Rig.troop_kick), in step with them.
+			var kick := Rig.troop_kick(_kicked(t, since))
+			pitch -= recoil.x * kick
+			shove -= recoil.y * kick
+		elif since < _burst_for[t]:
 			since = fmod(since, _burst_gap[t])
-		if since < recoil.w:
+		if since < recoil.w and _style[t] < 0:
 			var x := since / recoil.w
 			var k := (1.0 - x) * (1.0 - x)
 			if _hovers[t] == 1:
@@ -1168,6 +1177,20 @@ func _fire_phase(u: int, t: int, now: float) -> float:
 		return since
 	var wind := clampf(1.0 - (_fire_seconds[t] - since) / Rig.WIND_SECONDS, 0.0, 1.0)
 	return Rig.STRIKE_SECONDS + Rig.WIND_SHARE * wind
+
+
+## A troop of type `t`'s seconds into its shot's kick (Rig.troop_kick), `since` seconds after its
+## burst's first round: a later round (`_burst_gap` apart) takes it back to its kick's height
+## (Rig.KICK_ATTACK), not to its start, so a burst holds the kick up and never drops it; its star,
+## reading the same phase, opens again smaller (about 0.6) and closes sooner. A
+## single-round weapon (_burst_for 0; its _burst_gap is the Weapons default, 0.07, never used) has
+## no later round.
+func _kicked(t: int, since: float) -> float:
+	since = maxf(since, 0.0)
+	if _burst_for[t] <= 0.0 or _burst_gap[t] <= 0.0:
+		return since
+	var again := minf(floorf(since / _burst_gap[t]) * _burst_gap[t], _burst_for[t] - _burst_gap[t])
+	return since - again + (Rig.KICK_ATTACK if again > 0.0 else 0.0)
 
 
 ## How many units are drawn this frame, every type.

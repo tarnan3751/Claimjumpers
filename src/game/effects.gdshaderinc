@@ -585,7 +585,9 @@ const float TROOP_RUN_LEAN = 0.42;
 const float TROOP_RUN_TWIST = 0.16;
 const float TROOP_RUN_RAISE = -0.5;
 const float TROOP_RUN_PUMP = 0.16;
-const float TROOP_KICK_SECONDS = 0.16;
+const float TROOP_KICK_ATTACK = 0.035;
+const float TROOP_KICK_SECONDS = 0.32;
+const float TROOP_DIVE_KICK_SECONDS = 0.16;
 const float TROOP_KICK_ARMS = 0.45;
 const float TROOP_KICK_TORSO = 0.2;
 const float TROOP_KICK_NECK = 0.1;
@@ -760,7 +762,8 @@ TroopDrive troop_drive(vec4 state, float clock) {
 	float fire = state.x - 2.0 * odd;
 	d.shot = min(fire, RIG_STRIKE_SECONDS);
 	d.wind = clamp((fire - RIG_STRIKE_SECONDS) / RIG_WIND_SHARE, 0.0, 1.0);
-	d.kick = d.aim * (1.0 - smoothstep(0.0, TROOP_KICK_SECONDS, d.shot));
+	d.kick = d.aim * smoothstep(0.0, TROOP_KICK_ATTACK, d.shot)
+		* (1.0 - smoothstep(TROOP_KICK_ATTACK, TROOP_KICK_ATTACK + TROOP_KICK_SECONDS, d.shot));
 	d.flinch = d.battle * hit * hit;
 	d.die = smoothstep(0.0, RIG_DIE_SPAN, state.w);
 	d.live = 1.0 - d.die;
@@ -885,6 +888,7 @@ vec3 troop_angles(int channel, TroopDrive d, float pivot_x) {
 	float breath = d.battle * sin(TAU * TROOP_BREATH_RATE * d.clock + d.persona * 1.7);
 	float dive = style == TROOP_BREACHER ? d.aim : 0.0;
 	float aim = style == TROOP_RANGER ? d.aim : 0.0;
+	float kick = style == TROOP_RANGER ? d.kick : d.aim * (1.0 - smoothstep(0.0, TROOP_DIVE_KICK_SECONDS, d.shot));
 	float walk = d.walk;
 	float run = d.run;
 	if (dive > 0.0) {
@@ -898,7 +902,7 @@ vec3 troop_angles(int channel, TroopDrive d, float pivot_x) {
 			-TROOP_SWAY_WALK[sw + 1] * lateral) * walk;
 		live.x += d.battle * (d.v2 - 0.5) * 0.1 + TROOP_BREATH * breath * (1.0 - walk);
 		live += troop_pose(style, TP_AIM, joint) * aim;
-		live.x += -TROOP_KICK_TORSO * d.kick - TROOP_FLINCH_TORSO * d.flinch;
+		live.x += -TROOP_KICK_TORSO * kick - TROOP_FLINCH_TORSO * d.flinch;
 		live.y += TROOP_FLINCH_TWIST * (d.v1 - 0.5) * d.flinch + TROOP_TURN_TORSO * d.turn;
 	} else if (joint == TJ_NECK) {
 		float twist = TROOP_SWAY_WALK[sw] * (0.8 + 0.4 * d.v1);
@@ -907,12 +911,12 @@ vec3 troop_angles(int channel, TroopDrive d, float pivot_x) {
 			TROOP_SWAY_WALK[sw + 6] * TROOP_SWAY_WALK[sw + 1] * lateral) * walk;
 		live.x -= TROOP_RUN_LEAN * run;
 		live += troop_pose(style, TP_AIM, joint) * aim;
-		live.x += TROOP_KICK_NECK * d.kick - TROOP_FLINCH_NECK * d.flinch - TROOP_BREATH * 0.5 * breath;
+		live.x += TROOP_KICK_NECK * kick - TROOP_FLINCH_NECK * d.flinch - TROOP_BREATH * 0.5 * breath;
 		live.y += TROOP_TURN_NECK * d.turn;
 	} else if (joint == TJ_SHOULDER_L || joint == TJ_SHOULDER_R) {
 		float lift = TROOP_SWAY_WALK[sw + 4] * cos(TAU * x - 0.6) * walk + (TROOP_RUN_RAISE + TROOP_RUN_PUMP * step) * run;
 		live = troop_pose(style, TP_AIM, joint) * aim;
-		live.x += lift - TROOP_KICK_ARMS * d.kick + TROOP_KICK_SETTLE * aim * d.wind + TROOP_FLINCH_ARMS * d.flinch
+		live.x += lift - TROOP_KICK_ARMS * kick + TROOP_KICK_SETTLE * aim * d.wind + TROOP_FLINCH_ARMS * d.flinch
 			+ TROOP_BREATH * 0.6 * breath;
 	} else if (joint == TJ_ELBOW_L || joint == TJ_ELBOW_R) {
 		live = troop_pose(style, TP_AIM, joint) * aim;

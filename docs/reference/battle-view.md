@@ -268,7 +268,10 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   past its rest once; the bomber lifts as its bomb leaves; a figure is also squashed by
   `KICK_SQUASH`, so its kick reads at the play camera, but for a troop, whose kick is in its arms and
   shoulders and its body only rocks a little: the ranger 0.04 radians, the jet trooper shoved back
-  0.2 in the air); a hit's flinch over `FLINCH_SECONDS`
+  0.2 in the air, neither squashed nor sprung, both on its rig's kick (`Rig.troop_kick`: risen over
+  two frames, eased home over 0.32 s), in step with its arms; a burst's later round, the jet
+  trooper's, takes its kick back to its height, not to its start, `_kicked`, so its star, reading the
+  same phase, opens again smaller, about 0.6); a hit's flinch over `FLINCH_SECONDS`
   (0.22: a figure squashed and shoved, a machine shoved and pitched back, an aircraft dropped too;
   a troop's over `TROOP_FLINCH_SECONDS`, 0.3, squashed only `TROOP_SQUASH`, its rig flinching); a
   troop's lift (above) and the jet trooper's bank and flight's weave (`JET_ROLL`, `JET_BOB`,
@@ -350,8 +353,8 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   so a charge always goes off at its dive's end.
 - **Shots**: a unit's hit (`UNIT_HIT`) that is a shot (**Weapons**: not a blow or a charge) goes
   through `BattleUnits.shoot`, which fires it on the next draw (the same frame; a troop's is released
-  before the troop is drawn, so the frame it leaves on draws its kick, and it leaves its muzzle as
-  drawn kicked, its flash the star on its muzzle, not the record's) through
+  before the troop is drawn, so the frame it leaves on is its kick's first, its flash open, and it
+  leaves its muzzle as drawn on it, its flash the star on its muzzle, not the record's) through
   `BattleEffects.fire` with its type's weapon record: from the record's sockets in turn, the shot's
   index from 0 picking one (`muzzle` on even shots and `muzzle_2` on odd ones for a twin weapon,
   the parity the rig's sides take turns on; the bomber's `bay`, the skimmer's `eye`), posed by the

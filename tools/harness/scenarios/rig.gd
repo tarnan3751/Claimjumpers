@@ -20,7 +20,8 @@ extends HarnessScenario
 ##
 ## Part 1b, the roster: every unit type's model drawn as built at a zero state (outside a battle,
 ## every row at rest, a flame's flicker too), and posed through Rig at ROSTER_STATES (walking at
-## both extremes but for a hovering type, aimed at the kick on either side's turn, punching,
+## both extremes but for a hovering type, aimed on either side's turn at the shot and just after it
+## (a machine at its kick on both, a troop rising from rest to kicked, Rig.troop_kick), punching,
 ## banked either way as far as BattleUnits banks its class). Checks: a ground type's posed points
 ## stay above the ground but for its rolling wheels' and stepping feet's slack (GROUND_SLACK,
 ## STEP_SLACK), and every socket stays on its part: its posed point within SOCKET_REACH of a
@@ -47,8 +48,8 @@ const POSES: Array[Array] = [
 	["walking, right leg forward", 1.0, 1.0],
 	["aim half raised", 1.0, -0.5],
 	["aimed", 1.0, -1.0],
-	["shot, at the kick", 0.0, -1.0],
-	["shot, easing back", 0.06, -1.0],
+	["shot, at the kick", Rig.KICK_ATTACK, -1.0],
+	["shot, easing back", Rig.KICK_ATTACK + 0.12, -1.0],
 ]
 const SPACING := 1.0
 const PROFILE := -90.0
@@ -62,7 +63,8 @@ const AIM_TOLERANCE := 10.0
 ## (BattleView.SHAKE) moves the turret after its shot, either way.
 const SOCKET_SLACK := 0.12
 ## The roster's states (Rig: x, y; with y 0, x the share of the class's bank; a hovering type, whose
-## x is its bank, is not posed walking), a stepping walker's foot's slack below the ground, and how
+## x is its bank, is not posed walking; aimed, x 0 and 2 the shot on either side's turn, where a
+## machine is at its kick and a troop at rest, and 0.1 and 2.1 just after, both kicked), a stepping walker's foot's slack below the ground, and how
 ## far a socket may be from its part's nearest vertex.
 const ROSTER_STATES: Array[Vector2] = [Vector2(0.5, 1.0), Vector2(1.5, 1.0), Vector2(0.0, -1.0), Vector2(2.0, -1.0),
 	Vector2(0.1, -1.0), Vector2(2.1, -1.0), Vector2(1.0, 0.0), Vector2(-1.0, 0.0)]

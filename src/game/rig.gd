@@ -413,10 +413,17 @@ const RUN_LEAN := 0.42
 const RUN_TWIST := 0.16
 const RUN_RAISE := -0.5
 const RUN_PUMP := 0.16
-## A shot's kick (the ranger's and the jet trooper's): over KICK_SECONDS, the gun arms up
-## (radians at both shoulders, the jet trooper's right), the torso rocked back and the head jolted;
-## the settle as the next shot comes; the flash's life (seconds) on the muzzle (Surf.STAR).
-const KICK_SECONDS := 0.16
+## A shot's kick (the ranger's and the jet trooper's, troop_kick): up to its height over KICK_ATTACK
+## (two frames at 60 a second, from the frame the shot leaves on), then eased home over KICK_SECONDS;
+## at its height the gun arms up (radians at both shoulders, the jet trooper's right), the torso
+## rocked back and the head jolted; the settle as the next shot comes; the flash's life (seconds) on
+## the muzzle (Surf.STAR).
+const KICK_ATTACK := 0.035
+const KICK_SECONDS := 0.32
+## The breacher has no shot, but its dive reads the kick it had before KICK_ATTACK, eased out over
+## DIVE_KICK_SECONDS from its gait's phase (its arms up and its torso back near the phase's start,
+## where BattleUnits poses its dive's tables), and its slam is placed by those: kept as it was.
+const DIVE_KICK_SECONDS := 0.16
 const KICK_ARMS := 0.45
 const KICK_TORSO := 0.2
 const KICK_NECK := 0.1
@@ -653,7 +660,7 @@ static func fill(d: Drive, state: Color, clock: float) -> Drive:
 	var fire := state.r - 2.0 * odd
 	d.shot = minf(fire, STRIKE_SECONDS)
 	d.wind = clampf((fire - STRIKE_SECONDS) / WIND_SHARE, 0.0, 1.0)
-	d.kick = d.aim * (1.0 - smoothstep(0.0, KICK_SECONDS, d.shot))
+	d.kick = d.aim * troop_kick(d.shot)
 	d.flinch = d.battle * hit * hit
 	d.die = smoothstep(0.0, DIE_SPAN, state.a)
 	d.live = 1.0 - d.die
@@ -662,6 +669,13 @@ static func fill(d: Drive, state: Color, clock: float) -> Drive:
 	d.v2 = fposmod(d.persona * 0.381966 + 0.27, 1.0)
 	d.turn = clampf((-state.a - 0.5) / 0.49, -1.0, 1.0) if state.a < 0.0 else 0.0
 	return d
+
+
+## A troop's kick (0 to 1) `shot` seconds after its shot: risen by KICK_ATTACK, home by KICK_ATTACK
+## plus KICK_SECONDS, both eased, so it leaves and comes back to rest without a jump (BattleUnits'
+## body layer kicks by it too, in step).
+static func troop_kick(shot: float) -> float:
+	return smoothstep(0.0, KICK_ATTACK, shot) * (1.0 - smoothstep(KICK_ATTACK, KICK_ATTACK + KICK_SECONDS, shot))
 
 
 ## A leg's gait at its cycle's share `u` (0 as its heel comes down) by `g` (GAIT_WALK, GAIT_RUN): (the
@@ -731,6 +745,7 @@ static func troop_angles(channel: int, d: Drive, pivot_x: float = 0.0) -> Vector
 	var breath := d.battle * sin(TAU * BREATH_RATE * d.clock + d.persona * 1.7)
 	var dive := d.aim if style == BREACHER else 0.0
 	var aim := d.aim if style == RANGER else 0.0
+	var kick := d.kick if style == RANGER else d.aim * (1.0 - smoothstep(0.0, DIVE_KICK_SECONDS, d.shot))
 	var walk := d.walk
 	var run := d.run
 	if dive > 0.0:
@@ -745,7 +760,7 @@ static func troop_angles(channel: int, d: Drive, pivot_x: float = 0.0) -> Vector
 			live = Vector3(SWAY_WALK[sw + 2] + SWAY_WALK[sw + 3] * bob + RUN_LEAN * run, twist * step, -SWAY_WALK[sw + 1] * lateral) * walk
 			live.x += d.battle * (d.v2 - 0.5) * 0.1 + BREATH * breath * (1.0 - walk)
 			live += _pose(style, TP_AIM, joint) * aim
-			live.x += -KICK_TORSO * d.kick - FLINCH_TORSO * d.flinch
+			live.x += -KICK_TORSO * kick - FLINCH_TORSO * d.flinch
 			live.y += FLINCH_TWIST * (d.v1 - 0.5) * d.flinch + TURN_TORSO * d.turn
 		TJ_NECK:
 			var twist := SWAY_WALK[sw] * (0.8 + 0.4 * d.v1)
@@ -753,14 +768,14 @@ static func troop_angles(channel: int, d: Drive, pivot_x: float = 0.0) -> Vector
 				+ (d.v1 - 0.5) * 0.3, SWAY_WALK[sw + 6] * SWAY_WALK[sw + 1] * lateral) * walk
 			live.x -= RUN_LEAN * run
 			live += _pose(style, TP_AIM, joint) * aim
-			live.x += KICK_NECK * d.kick - FLINCH_NECK * d.flinch - BREATH * 0.5 * breath
+			live.x += KICK_NECK * kick - FLINCH_NECK * d.flinch - BREATH * 0.5 * breath
 			live.y += TURN_NECK * d.turn
 		TJ_SHOULDER_L, TJ_SHOULDER_R:
 			# Both arms move as one about the shoulders' line (the same X outermost), so the hands stay
 			# on the gun or the charge.
 			var lift := SWAY_WALK[sw + 4] * cos(TAU * x - 0.6) * walk + (RUN_RAISE + RUN_PUMP * step) * run
 			live = _pose(style, TP_AIM, joint) * aim
-			live.x += lift - KICK_ARMS * d.kick + KICK_SETTLE * aim * d.wind + FLINCH_ARMS * d.flinch \
+			live.x += lift - KICK_ARMS * kick + KICK_SETTLE * aim * d.wind + FLINCH_ARMS * d.flinch \
 				+ BREATH * 0.6 * breath
 		TJ_ELBOW_L, TJ_ELBOW_R:
 			live = _pose(style, TP_AIM, joint) * aim

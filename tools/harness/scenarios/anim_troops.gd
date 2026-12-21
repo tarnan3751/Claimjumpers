@@ -22,7 +22,7 @@ extends "res://tools/harness/scenarios/anim_units.gd"
 ## SOLE_SLACK of the ground but in a stride's flight (FLIGHT_MAX at most), and a planted foot (its
 ## lowest point on the ground) kept within SLIDE_SLACK of where it came down while it stays planted.
 ## Firing, every bolt leaves on the frame its shot is drawn (the troop drawn aiming with its fire
-## phase at the shot: kicked, its flash open), so it starts at the muzzle as drawn (the CPU and the
+## phase at the shot: on its kick's first frame, its flash open), so it starts at the muzzle as drawn (the CPU and the
 ## shaders posing it alike, which the rig scenario checks). The breacher's body, posed as drawn as its
 ## blow lands, reaches its target's drawn wall (BattleUnits._outline): no further than FACE_SLACK into
 ## it and no more than SLAM_SHORT short of it. The three staged
@@ -557,7 +557,7 @@ class _Feet:
 
 
 ## A troop's bolts: each new one checked to leave on the frame its shot is drawn, unit 1 drawn
-## aiming in its fire phase's first frame (its kick at its height, its flash open), the most that
+## aiming in its fire phase's first frame (its kick's first, its flash open), the most that
 ## phase was past its shot as a bolt left kept.
 class _Muzzles:
 	extends RefCounted

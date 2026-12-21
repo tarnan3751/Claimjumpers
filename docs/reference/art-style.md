@@ -1517,7 +1517,10 @@ scenario reads back against `Rig`'s numbers).
   solved so both gloves stay on it, which the `rig` scenario checks); the jet trooper hovering
   upright, its legs swung under it, the carbine raised level, the free arm out. Each shot
   (the fire phase) kicks the gun arms up (`KICK_ARMS`), rocks the torso back (`KICK_TORSO`) and jolts
-  the head over `KICK_SECONDS`; the arms settle as the next comes; between shots the torso breathes
+  the head (`troop_kick`: from rest on the frame the shot leaves to its height over `KICK_ATTACK`,
+  0.035 s, two frames, then eased home over `KICK_SECONDS`, 0.32 s; a burst's later round takes it
+  back to its height, not to its start, so its star, on the same phase, opens again smaller, about
+  0.6); the arms settle as the next comes; between shots the torso breathes
   (`BREATH`). The muzzle flash is a star on the gun's muzzle (`LowPolyMesh.star`, `STAR`), opened
   facing the camera for `FLASH_LIFE` after each shot, so it is on the muzzle as drawn; unlit on the
   flat layer, never inked, and shut in the shadow pass (`IN_SHADOW_PASS`), so it casts nothing.
