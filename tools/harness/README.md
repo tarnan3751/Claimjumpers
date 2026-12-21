@@ -635,6 +635,20 @@ size 20 and 44 (`far-<tier>-20`, `-44`). Every shot, the far rows' included, goe
 on-screen and clear-of-the-HUD check. No rival tint is shot: no unit is drawn tinted for a rival
 (the rival colonies field no units).
 
+`scenarios/troop_gallery.gd` is the human troops' gallery (`docs/reference/art-style.md`,
+**Figures** and **Units**), quick to iterate on (about fifteen seconds rendered): the ranger, the
+breacher and the jet trooper alone on the bare field, the base's own views hidden, the clock held
+in a lamp's BLINK on phase throughout so the breacher's fuse shows lit. In both modes it logs each
+troop's body triangles near and far (`UnitModels.build` at `FAR_DETAIL`) at every tier, checks the
+near count against the infantry's budget (1,800) and checks that every unit of each shot is on the
+screen, each shot widened where the window is too narrow for its row (a headless run's window is
+square). Rendered, it shoots each troop at all five tiers in a row, Base on the left, at camera size
+4 (set directly) from the front three-quarter, from behind and in profile
+(`<type>-front-4`, `-back-4`, `-side-4`); the readability shot, the three troops at Base with a dune
+runner and a hover tank beside them and a row of the same at Crown behind, at size 10 and 24 from
+the front and from behind (`mix-front-10`, `mix-back-10`, `mix-front-24`, `mix-back-24`); and the
+same two rows from the far meshes at size 24 (`far-front-24`, `far-back-24`).
+
 `scenarios/rig.gd` proves the part rig, sockets and defence aim (`docs/reference/art-style.md`,
 **Rig** and **Sockets**; `docs/reference/battle-view.md`, **Aim and muzzles**) on the ranger and
 the laser turret. First a row of rangers on the field, the base's own views hidden, each an instance
