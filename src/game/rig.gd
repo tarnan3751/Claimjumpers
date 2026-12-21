@@ -455,7 +455,7 @@ const TURN_TORSO := 0.3
 ## legs' swing out with the bank, the torso's lean into it, the free arm's balance; its flames' growth
 ## with drag and their cut as it hovers; its flail dying (rates a second).
 const JET_TRAIL := 1.0
-const JET_FLUTTER := 0.7
+const JET_FLUTTER := 1.0
 const JET_FLUTTER_RATE := 1.6
 const JET_BANK_LEGS := 0.9
 const JET_BANK_TORSO := 0.5
