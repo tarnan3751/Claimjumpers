@@ -271,8 +271,8 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   0.2 in the air); a hit's flinch over `FLINCH_SECONDS`
   (0.22: a figure squashed and shoved, a machine shoved and pitched back, an aircraft dropped too;
   a troop's over `TROOP_FLINCH_SECONDS`, 0.3, squashed only `TROOP_SQUASH`, its rig flinching); a
-  troop's lift (above) and the jet trooper's bank, carried into its death and easing out as it
-  falls; a
+  troop's lift (above) and the jet trooper's bank and flight's weave (`JET_ROLL`, `JET_BOB`,
+  `JET_NOD`), carried with its lean into its death and easing out as it falls; a
   hovering type's rock as it sets off and stops and its lean into its flight (`ROCK`, `LEAN`: the
   jet trooper 25 degrees); an air unit with a fixed gun pitched down at the near face of what it
   shoots (`ATTACK_PITCH`: the gunship at most 46 degrees, the jet trooper 20); the brawler's lunge with each blow and its rock back on the wind-up (`LUNGE`,
@@ -294,15 +294,18 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   together: a figure is knocked back `KNOCK_BACK` as it topples (`TOPPLE`, 80 degrees) along the
   screen's width (the battle camera's fixed yaw), on the side behind it, so it lies across the
   screen, and bounces as it lands; a troop falls by its persona's death, as its rig poses it
-  (mod 3): knocked back onto its back, pitched forward onto its face (68 degrees), or spun
-  (`SPUN`, 1.3 radians) and dropped to a side, kept off the ground by that death's own posed extreme
-  points (`_hull_dead`, three a type), and bounces as it lands; a walker drops where it stands as its legs fold, pitched forward
+  (mod 3), every one along the screen's width so it lies across the screen: turned as it falls so
+  its back goes down that way (knocked back), its front (pitched forward, 72 degrees) or its side
+  (spun `SPUN`, 1.3 radians, and dropped), kept off the ground by that death's own posed extreme
+  points (`_hull_dead`, three a type; a jet trooper's posed at both ends of its limbs' flail), and
+  bounces as it lands; a walker drops where it stands as its legs fold, pitched forward
   12 degrees and rolled 6 to a side, squashed as it lands; any other ground machine rolls over a
   side's bottom edge (the dune runner 110 degrees, onto its back, the hover tank 70, the rest 35; by its id's parity)
   and settles to the ground, a hovering one dropping first as its hover fails (`HOVER_FAIL`); an
   aircraft spirals down `SPIRAL_TURNS` (1.5) turns, nose down 25 degrees and rolled 30, to the
   ground over its whole death; the jet trooper's jetpack fails over `DEATH_SECONDS` (0.85), turning
-  only `JET_TURNS` (0.35) as it drops, its limbs flailing. The rest fall over the first `FALL_SHARE` (0.45),
+  only `JET_TURNS` (0.35) as it drops, lurching up `JET_LURCH` as its jetpack sputters, its limbs
+  flailing. The rest fall over the first `FALL_SHARE` (0.45),
   faster as they go, and lie where they fell. Throughout, it is kept so the lowest of its model's
   extreme points (the vertices furthest along 26 directions, as built and as posed dead, in the
   share the rig has posed it) stays `GROUND_MARGIN` over the ground, so no part shows through it
@@ -313,9 +316,19 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   at the wall. A breacher dives onto its target over `CHARGE_DIVE` (0.42 s: its rig crouches it,
   launches it and flies it stretched out at the wall, `art-style.md`, **The troops' rig**; its y
   minus the dive's progress; pitched 70 degrees from `CHARGE_PITCH_FROM` of the way on, off the
-  ground from `Rig.LAUNCH_FROM` on an arc `CHARGE_HOP` high, its lowest point on the ground until
-  then, `_dive_low`; leaping forward its reach, `_dive_reach`, so its front ends at its reach of
-  the face, against it, never in the building), timed from the sim's steps, not from the frames drawn
+  ground from `Rig.LAUNCH_FROM`, rising `CHARGE_HOP` and held there, still in the air as it slams,
+  its lowest point on the ground until then, `_dive_low`; facing the wall it dives at and leaping to
+  the wall the player sees: each frame its gap to the building's drawn outline (`_wall_gap`: how far
+  out along its line in the furthest drawn part inside the corridor its body sweeps,
+  `SLAM_HALF_WIDTH` either side, stands; the outline is the furthest of the building's drawn
+  vertices 0.25 to 1.0 up in each of 64 sectors round its centre, a sector with none taking its
+  nearest neighbour's, made for every building as the battle opens, `prepare_outlines`, from its
+  view, or for a wall from the merged walls' mesh over its cell, and kept by type and level across
+  battles: about 60 ms on the maxed base as its first battle opens, nothing in the draw) less its
+  front's reach over the dive's end (`_dive_front`) and `CHARGE_FACE` (0.08), so the charge meets the
+  wall rather than falling short or entering it (the `anim_troops` scenario checks it against the
+  drawn triangles from three directions on a round building and on walls); BattleView draws the blast where it slams, on that outline
+  `SLAM_HEIGHT` up, `slam_point`), timed from the sim's steps, not from the frames drawn
   (`BattleUnits.after_step`, given the view's clock): each step dates its blow by the steps its
   speed takes to close its gap to its reach, plus `CHARGE_LAG` (0.15 s: the sim walks it to the
   middle of a cell in reach, round its path's corners, three ticks later than the straight line

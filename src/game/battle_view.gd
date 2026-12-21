@@ -477,6 +477,10 @@ func setup(battle_catalog: Catalog, setup_data: Dictionary, iso_camera: IsoCamer
 	units = BattleUnits.new()
 	units.audio = audio
 	units.setup(sim, catalog, attacker.get("army", {}), attacker.get("unit_levels", {}), grid, _centres, _sizes, area)
+	var models: Dictionary[int, String] = {}
+	for id: int in _views:
+		models[id] = "%s:%d" % [_types[id], _levels[id]]
+	units.prepare_outlines(_views, models, field.walls.body)
 	add_child(units)
 
 	input = WorldInput.new()
@@ -963,11 +967,11 @@ func _unit_hit(unit: int, building: int, x: int, y: int) -> void:
 			_blows[unit] = building
 			_blow_at[unit] = _clock + PUNCH_DELAY
 		Weapons.Kind.CHARGE:
-			# The unit dived onto it as it closed in (BattleUnits.charge); its body is gone under this.
+			# The unit dived onto it as it closed in (BattleUnits.charge) and slams its charge onto its
+			# drawn wall, where the blast goes off; its body is gone under this.
 			var size := maxf(weapon.impact_size, splash)
-			var side := near + (from - near).normalized() * BattleEffects.stand_off(weapon, size)
-			var at := Vector3(side.x, 0.3, side.y)
-			units.charge(unit, _clock)
+			units.charge(unit, _clock, building)
+			var at := units.slam_point(unit, building)
 			effects.land(weapon, at, size, _clock)
 			effects.debris(at, 4, 0.5, 0.1, _clock, MaterialKit.WALL, MaterialKit.HULL_DARK)
 			_on_arrived(building, 0, true)

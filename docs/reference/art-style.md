@@ -1484,9 +1484,13 @@ scenario reads back against `Rig`'s numbers).
 - **State.** As the legacy rows, but z is twice the persona plus the hit (above) and y over 1 is a
   run's share once the walk is full (the breacher's run-in: y = walk, then 1 + run); a breacher's y below 0 is minus its dive's
   progress, its x still its gait's phase; a jet trooper's y in flight is its drag, (drag + 1) / 3:
-  1 cruising, up to 2 as it sets off, down to -1 as it brakes (`BattleUnits`).
-- **The gait** (`Rig._gait`): per leg, over its cycle, planted for `GAIT_WALK`'s share (the ranger's
-  brisk march 0.48 of a cycle, the breacher's waddling trot 0.42, its run-in's bound `GAIT_RUN` 0.34)
+  1 cruising, up to 2 as it sets off, down to -1 as it brakes (`BattleUnits`). While it lives, w is
+  below 0: minus (0.5 plus 0.49 times its turn lead), the drawn heading's turn rate eased
+  (`BattleUnits.TURN_GAIN`, -1 to 1); dying, it is the fade as before.
+- **The gait** (`Rig._gait`): a run, the troops moving about two body heights a second: per leg,
+  over its cycle, planted for `GAIT_WALK`'s share (the ranger's run 0.38 of a cycle, about 3.6 steps
+  a second at its speed, the breacher's heavy jog 0.44, about 5, its run-in's bound `GAIT_RUN` 0.36),
+  the rest a short flight (the body rising `BattleUnits.FLIGHT_HOP` over it, both feet off),
   with the foot going back on a straight line under the hip (the hip's angle solved for the knee's
   bend, thigh and shin being equal, so the planted ankle keeps its line), the knee giving under the
   load, the heel rolling in at the strike and the toe pushing off; in the air the foot swings
@@ -1496,14 +1500,22 @@ scenario reads back against `Rig`'s numbers).
   step is what the planted ankle travels, so the foot does not slide; the bob comes from the legs.
 - **The upper body** walking (`SWAY_WALK` per style): the torso twists against the hips, sways over
   the planted foot, leans forward and dips at each footfall; the head takes back most of the twist
-  and the sway, so it stays steadier than the torso; the arms bounce twice a cycle (the ranger's
+  and the sway and all of the lean and the dip, lifted `NECK_LIFT` more, so it stays steadier than the
+  torso and its visor stays towards the play camera, which looks down on it; it leads a turn, the
+  head (`TURN_NECK`) and the torso (`TURN_TORSO`) turned into it by the turn lead in w; the arms bounce twice a cycle (the ranger's
   blaster at port arms, the breacher's charge, lugged with its elbows); the breacher waddles, its
   hips swinging out. Running in, the breacher leans into it (`RUN_LEAN`), raises the charge to its
   chest and pumps it. Each persona varies the twist, the lean and where the head looks.
-- **Aim and fire** (`TROOP_POSES`, `TP_AIM`): the ranger braced, the left foot forward, the torso
-  turned right and leaning into the blaster, shouldered with both elbows bent (the arms' and the
-  gun's angles solved so both gloves stay on it, which the `rig` scenario checks); the jet trooper
-  hovering upright, its legs swung under it, the carbine raised level, the free arm out. Each shot
+- **Carry** (the bake, `InfantryModels._low_ready`): port arms, the right hand at the grip by the
+  belly with its elbow bent, the left reaching up across to the shroud, the blaster up across the
+  chest to the left (the arms' angles solved so the left glove is on it), so from the front it reads
+  as two arms holding a gun; the jet trooper's gun arm bent at the elbow, the carbine carried forward
+  across the body, apart from the arm's line (`_flying`).
+- **Aim and fire** (`TROOP_POSES`, `TP_AIM`): the ranger braced side-on, the left foot forward, the
+  torso turned right and leaning into the blaster, the blaster shouldered outboard of the helmet on
+  the right with both elbows bent, so the player sees it from behind (the arms' and the gun's angles
+  solved so both gloves stay on it, which the `rig` scenario checks); the jet trooper hovering
+  upright, its legs swung under it, the carbine raised level, the free arm out. Each shot
   (the fire phase) kicks the gun arms up (`KICK_ARMS`), rocks the torso back (`KICK_TORSO`) and jolts
   the head over `KICK_SECONDS`; the arms settle as the next comes; between shots the torso breathes
   (`BREATH`). The muzzle flash is a star on the gun's muzzle (`LowPolyMesh.star`, `STAR`), opened
@@ -1512,19 +1524,24 @@ scenario reads back against `Rig`'s numbers).
 - **Hit**: the torso snapped back and to a side its persona picks, the head thrown back, the knees
   buckled, the arms jerked down, by the hit squared (`FLINCH_*`).
 - **Death**: three per style (`TP_DEATH` and the two after it), picked by the persona (mod 3), added
-  on top of the live pose as it fades out (`die`): knocked back (the knees buckled, the torso arched,
-  the arms flung up apart, the gun thrown off its line), pitched forward (folded at the hips and the
-  knees, the arms thrown forward unalike), spun and dropped (crumpled to its knees, slumped to a
-  side, the arms loose), with a flop of the limbs as the body lands (`FLOP`); the battle's fall for
-  each is its own (`battle-view.md`, **Units**). The jet trooper's three flail on top
+  on top of the live pose as it fades out (`die`), each ending crumpled: knocked back onto its back
+  (the knees drawn up and apart, the torso twisted, the arms flung out wide and bent unalike, the gun
+  thrown to a side), pitched forward onto its face (curled at the hips and the knees, one arm out
+  and one back, the gun fallen to a side), spun and dropped (crumpled to its knees, slumped to a
+  side, the arms loose); a flop of the limbs as the body lands (`FLOP`) and a last twitch
+  (`TWITCH`), so it is still for no more than a third of a second before its dust; the battle's fall
+  for each is its own, every one along the screen's width (`battle-view.md`, **Units**). The jet trooper's three flail on top
   (`JET_FLAIL`), its flames sputtering out.
 - **The breacher's dive** (`TP_CROUCH`, `TP_LAUNCH`, `TP_FLY` over its progress): it crouches over
   the charge (to `CROUCH_TO`), drives off the ground swinging the charge up over its head (from
   `LAUNCH_FROM`) and flies at the wall stretched out with the charge thrust ahead (from `FLY_FROM`),
-  taking over from the stride it was in.
-- **The jet trooper's flight**: its legs trail by its drag (`JET_TRAIL`), swing out with its bank,
-  flutter; its free arm balances; its flames grow with its drag and shorten as it hovers; its bank
-  is the battle's, on the whole instance.
+  taking over from the stride it was in; the battle carries it, still in the air, onto the drawn
+  wall (`battle-view.md`, **Units**).
+- **The jet trooper's flight**: its legs trail by its drag (`JET_TRAIL`), swing out with its bank
+  and scissor (`JET_FLUTTER`); its torso weaves (`JET_WEAVE`); its free arm works (`JET_ARM_WORK`)
+  and balances; its flames grow with its drag, surge with its weave (`JET_SURGE`) and shorten as it
+  hovers; its bank and its body's roll, bob and nod (`BattleUnits.JET_ROLL`, `JET_BOB`, `JET_NOD`)
+  are the battle's, on the whole instance, so its flight reads at camera size 10.
 
 At a zero state (outside a battle: the gallery, the cards) every troop channel is 0 and the model
 is drawn as built.

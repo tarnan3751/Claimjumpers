@@ -586,29 +586,39 @@ const float TROOP_RUN_TWIST = 0.16;
 const float TROOP_RUN_RAISE = -0.5;
 const float TROOP_RUN_PUMP = 0.16;
 const float TROOP_KICK_SECONDS = 0.16;
-const float TROOP_KICK_ARMS = 0.3;
-const float TROOP_KICK_TORSO = 0.12;
+const float TROOP_KICK_ARMS = 0.45;
+const float TROOP_KICK_TORSO = 0.2;
 const float TROOP_KICK_NECK = 0.1;
 const float TROOP_KICK_SETTLE = 0.05;
 const float TROOP_FLASH_LIFE = 0.09;
-const float TROOP_FLINCH_TORSO = 0.4;
-const float TROOP_FLINCH_TWIST = 0.5;
-const float TROOP_FLINCH_NECK = 0.35;
-const float TROOP_FLINCH_KNEE = 0.35;
-const float TROOP_FLINCH_ARMS = 0.3;
+const float TROOP_FLINCH_TORSO = 0.7;
+const float TROOP_FLINCH_TWIST = 0.8;
+const float TROOP_FLINCH_NECK = 0.6;
+const float TROOP_FLINCH_KNEE = 0.5;
+const float TROOP_FLINCH_ARMS = 0.5;
 const float TROOP_FLASH_SHARE = 0.4;
 const float TROOP_BREATH = 0.035;
 const float TROOP_BREATH_RATE = 0.9;
 const float TROOP_FLOP = 0.12;
 const float TROOP_FLOP_FROM = 0.42;
 const float TROOP_FLOP_SPAN = 0.18;
-const float JET_TRAIL = 0.4;
-const float JET_FLUTTER = 0.12;
-const float JET_FLUTTER_RATE = 1.3;
-const float JET_BANK_LEGS = 0.5;
-const float JET_BANK_TORSO = 0.3;
-const float JET_BALANCE = 0.4;
-const float JET_THRUST_DRAG = 0.3;
+const float TROOP_TWITCH = 0.1;
+const float TROOP_TWITCH_FROM = 0.66;
+const float TROOP_TWITCH_SPAN = 0.16;
+const float TROOP_TURN_NECK = 0.6;
+const float TROOP_NECK_LIFT = 0.12;
+const float TROOP_TURN_TORSO = 0.3;
+const float JET_WEAVE = 0.3;
+const float JET_WEAVE_RATE = 1.1;
+const float JET_ARM_WORK = 0.9;
+const float JET_SURGE = 0.45;
+const float JET_TRAIL = 1.0;
+const float JET_FLUTTER = 0.7;
+const float JET_FLUTTER_RATE = 1.6;
+const float JET_BANK_LEGS = 0.9;
+const float JET_BANK_TORSO = 0.5;
+const float JET_BALANCE = 0.9;
+const float JET_THRUST_DRAG = 0.9;
 const float JET_THRUST_HOVER = 0.25;
 const float JET_FLAIL = 0.8;
 const float JET_FLAIL_RATE = 2.6;
@@ -620,30 +630,30 @@ const float TROOP_FLY_FROM = 0.55;
 // END TROOP CONSTANTS
 // BEGIN TROOP TABLES (Rig.GAIT_WALK, GAIT_RUN, SWAY_WALK, TROOP_POSES; the rig scenario checks them)
 const float TROOP_GAIT_WALK[18] = float[](
-	0.68, 0.48, 1.25, 0.2, 0.35, 0.22,
-	0.66, 0.42, 1.2, 0.28, 0.3, 0.18,
+	0.64, 0.38, 1.45, 0.16, 0.4, 0.22,
+	0.78, 0.44, 1.3, 0.3, 0.3, 0.18,
 	0.0, 0.5, 0.0, 0.0, 0.0, 0.0
 );
 const float TROOP_GAIT_RUN[6] = float[](
-	0.85, 0.34, 1.7, 0.3, 0.5, 0.25
+	0.92, 0.36, 1.7, 0.32, 0.5, 0.25
 );
 const float TROOP_SWAY_WALK[21] = float[](
-	0.13, 0.07, 0.1, 0.05, 0.08, 0.7, 0.6,
-	0.07, 0.17, 0.16, 0.06, 0.12, 0.6, 0.7,
+	0.16, 0.06, 0.2, 0.07, 0.1, 0.7, 0.6,
+	0.1, 0.2, 0.2, 0.09, 0.14, 0.6, 0.7,
 	0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
 );
 const vec3 TROOP_POSES[294] = vec3[](
-	vec3(0.18, -0.6, 0.0), vec3(-0.08, 0.58, 0.0), vec3(0.156, 0.696, -0.062), vec3(-1.587, 1.408, -0.268),
-	vec3(-1.005, 0.0, 0.0), vec3(0.299, 0.0, 0.0), vec3(-0.42, 0.0, 0.06), vec3(0.32, 0.0, -0.06),
-	vec3(0.42, 0.0, 0.0), vec3(0.16, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(-0.48, 0.0, 0.0),
-	vec3(0.488, -0.938, -1.336), vec3(0.0, 0.0, 0.0), vec3(-0.45, 0.2, 0.1), vec3(-0.5, 0.3, 0.2),
-	vec3(-2.3, 0.3, 0.7), vec3(-1.4, -0.4, -1.0), vec3(0.3, 0.0, 0.0), vec3(-0.9, 0.0, 0.0),
-	vec3(-0.7, 0.0, 0.15), vec3(-0.2, 0.0, -0.2), vec3(1.1, 0.0, 0.0), vec3(0.5, 0.0, 0.0),
-	vec3(0.4, 0.0, 0.0), vec3(0.2, 0.0, 0.0), vec3(1.6, 0.8, 0.9), vec3(0.0, 0.0, 0.0),
-	vec3(0.75, -0.2, 0.1), vec3(0.5, -0.4, 0.0), vec3(-1.2, 0.2, 0.5), vec3(-0.5, 0.5, -0.4),
-	vec3(-0.3, 0.0, 0.0), vec3(-1.2, 0.0, 0.0), vec3(-1.1, 0.0, 0.15), vec3(-0.6, 0.0, -0.1),
-	vec3(1.6, 0.0, 0.0), vec3(1.1, 0.0, 0.0), vec3(0.3, 0.0, 0.0), vec3(0.5, 0.0, 0.0),
-	vec3(-1.2, -0.6, 0.4), vec3(0.0, 0.0, 0.0), vec3(0.55, 0.4, 0.35), vec3(0.4, 0.5, -0.4),
+	vec3(0.18, -1.196, 0.0), vec3(-0.08, 1.15, 0.0), vec3(0.238, 0.098, 0.543), vec3(-0.241, -0.249, 0.028),
+	vec3(-0.77, 0.0, 0.0), vec3(-0.251, 0.0, 0.0), vec3(-0.55, 0.0, 0.08), vec3(0.45, 0.0, -0.08),
+	vec3(0.6, 0.0, 0.0), vec3(0.25, 0.0, 0.0), vec3(-0.05, 0.0, 0.0), vec3(-0.7, 0.0, 0.0),
+	vec3(0.31, 0.341, -1.082), vec3(0.0, 0.0, 0.0), vec3(-0.3, 0.5, 0.2), vec3(-0.4, 0.4, 0.3),
+	vec3(-1.6, 0.4, 1.0), vec3(-0.6, -0.4, -1.3), vec3(-1.0, 0.0, 0.0), vec3(-1.3, 0.0, 0.0),
+	vec3(-1.2, 0.0, 0.2), vec3(-0.4, 0.0, -0.3), vec3(1.6, 0.0, 0.0), vec3(0.9, 0.0, 0.0),
+	vec3(0.4, 0.0, 0.0), vec3(0.2, 0.0, 0.0), vec3(1.8, 0.8, 0.9), vec3(0.0, 0.0, 0.0),
+	vec3(0.6, -0.4, 0.2), vec3(0.4, -0.6, 0.0), vec3(-0.4, 0.3, 0.9), vec3(0.6, -0.3, -0.7),
+	vec3(-1.3, 0.0, 0.0), vec3(-0.9, 0.0, 0.0), vec3(-1.1, 0.0, 0.15), vec3(-0.5, 0.0, -0.2),
+	vec3(1.7, 0.0, 0.0), vec3(1.2, 0.0, 0.0), vec3(0.3, 0.0, 0.0), vec3(0.5, 0.0, 0.0),
+	vec3(1.2, 1.0, 0.8), vec3(0.0, 0.0, 0.0), vec3(0.55, 0.4, 0.35), vec3(0.4, 0.5, -0.4),
 	vec3(-0.3, 0.0, 0.9), vec3(0.6, 0.0, -0.3), vec3(-0.8, 0.0, 0.0), vec3(0.6, 0.0, 0.0),
 	vec3(-1.3, 0.0, 0.25), vec3(-1.0, 0.0, -0.3), vec3(2.0, 0.0, 0.0), vec3(1.8, 0.0, 0.0),
 	vec3(0.6, 0.0, 0.0), vec3(0.5, 0.0, 0.0), vec3(0.9, 1.2, -0.6), vec3(0.0, 0.0, 0.0),
@@ -661,12 +671,12 @@ const vec3 TROOP_POSES[294] = vec3[](
 	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
 	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
 	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
-	vec3(-0.4, 0.15, 0.1), vec3(-0.5, 0.3, 0.2), vec3(-1.9, 0.2, 0.5), vec3(-1.6, -0.2, -0.4),
-	vec3(0.4, 0.0, 0.0), vec3(-0.2, 0.0, 0.0), vec3(-0.8, 0.0, 0.2), vec3(-0.3, 0.0, -0.25),
-	vec3(1.2, 0.0, 0.0), vec3(0.6, 0.0, 0.0), vec3(0.4, 0.0, 0.0), vec3(0.2, 0.0, 0.0),
-	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.8, -0.2, 0.05), vec3(0.45, -0.3, 0.0),
-	vec3(-0.9, 0.3, 0.6), vec3(-0.3, 0.4, -0.5), vec3(-0.2, 0.0, 0.0), vec3(-0.8, 0.0, 0.0),
-	vec3(-0.4, 0.0, 0.1), vec3(-1.0, 0.0, -0.1), vec3(1.4, 0.0, 0.0), vec3(0.8, 0.0, 0.0),
+	vec3(-0.3, 0.4, 0.2), vec3(-0.4, 0.4, 0.3), vec3(-1.5, 0.3, 0.9), vec3(-0.7, -0.3, -1.2),
+	vec3(-0.9, 0.0, 0.0), vec3(-1.2, 0.0, 0.0), vec3(-1.2, 0.0, 0.2), vec3(-0.5, 0.0, -0.3),
+	vec3(1.6, 0.0, 0.0), vec3(1.0, 0.0, 0.0), vec3(0.4, 0.0, 0.0), vec3(0.2, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.6, -0.3, 0.2), vec3(0.4, -0.5, 0.0),
+	vec3(-0.5, 0.3, 0.9), vec3(0.5, -0.3, -0.8), vec3(-1.2, 0.0, 0.0), vec3(-0.9, 0.0, 0.0),
+	vec3(-1.2, 0.0, 0.15), vec3(-0.6, 0.0, -0.2), vec3(1.8, 0.0, 0.0), vec3(1.3, 0.0, 0.0),
 	vec3(0.3, 0.0, 0.0), vec3(0.5, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
 	vec3(0.6, 0.4, 0.4), vec3(0.45, 0.5, -0.4), vec3(-0.2, 0.0, 1.0), vec3(0.5, 0.0, -0.4),
 	vec3(-0.6, 0.0, 0.0), vec3(0.5, 0.0, 0.0), vec3(-1.4, 0.0, 0.3), vec3(-1.1, 0.0, -0.3),
@@ -682,8 +692,8 @@ const vec3 TROOP_POSES[294] = vec3[](
 	vec3(-1.65, 0.0, 0.0), vec3(-1.65, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
 	vec3(0.45, 0.0, 0.1), vec3(0.2, 0.0, -0.1), vec3(0.9, 0.0, 0.0), vec3(0.4, 0.0, 0.0),
 	vec3(0.6, 0.0, 0.0), vec3(0.5, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
-	vec3(-0.12, 0.0, 0.0), vec3(0.15, 0.0, 0.0), vec3(0.1, 0.0, 0.35), vec3(-0.62, 0.0, 0.0),
-	vec3(0.0, 0.0, 0.0), vec3(0.12, 0.0, 0.0), vec3(-0.35, 0.0, 0.0), vec3(-0.15, 0.0, 0.0),
+	vec3(-0.12, 0.0, 0.0), vec3(0.15, 0.0, 0.0), vec3(0.1, 0.0, 0.35), vec3(-0.586, 0.45, -0.632),
+	vec3(0.0, 0.0, 0.0), vec3(0.612, 0.0, 0.0), vec3(-0.35, 0.0, 0.0), vec3(-0.15, 0.0, 0.0),
 	vec3(0.25, 0.0, 0.0), vec3(0.45, 0.0, 0.0), vec3(-0.2, 0.0, 0.0), vec3(-0.1, 0.0, 0.0),
 	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(-0.4, 0.3, 0.3), vec3(-0.5, 0.0, 0.3),
 	vec3(-1.8, 0.0, 0.8), vec3(-1.2, 0.0, -0.9), vec3(0.4, 0.0, 0.0), vec3(-0.5, 0.0, 0.0),
@@ -729,6 +739,7 @@ struct TroopDrive {
 	int variant;
 	float v1;
 	float v2;
+	float turn;
 };
 
 TroopDrive troop_drive(vec4 state, float clock) {
@@ -754,6 +765,7 @@ TroopDrive troop_drive(vec4 state, float clock) {
 	d.variant = int(d.persona) % 3;
 	d.v1 = fract(d.persona * 0.618034);
 	d.v2 = fract(d.persona * 0.381966 + 0.27);
+	d.turn = state.w < 0.0 ? clamp((-state.w - 0.5) / 0.49, -1.0, 1.0) : 0.0;
 	return d;
 }
 
@@ -807,17 +819,21 @@ vec3 troop_jet(int joint, int side, float sgn, TroopDrive d, float pivot_x) {
 	float aim = d.aim;
 	float flutter = sin(TAU * JET_FLUTTER_RATE * d.clock + PI * float(side) + d.persona);
 	float flail = sin(TAU * JET_FLAIL_RATE * d.clock + 2.1 * float(side) + float(joint));
+	float weave = sin(TAU * JET_WEAVE_RATE * d.clock + d.persona);
 	vec3 live = troop_pose(TROOP_JET, TP_AIM, joint) * aim;
 	if (joint == TJ_TORSO) {
-		live.z += -JET_BANK_TORSO * bank;
+		live.z += -JET_BANK_TORSO * bank + JET_WEAVE * weave * flying;
+		live.x += JET_WEAVE * 0.5 * cos(TAU * JET_WEAVE_RATE * 0.7 * d.clock + d.persona) * flying;
+		live.y += TROOP_TURN_TORSO * d.turn;
 		live.x += -TROOP_KICK_TORSO * d.kick - TROOP_FLINCH_TORSO * d.flinch;
 		live.y += TROOP_FLINCH_TWIST * (d.v1 - 0.5) * d.flinch;
 	} else if (joint == TJ_NECK) {
-		live.z += JET_BANK_TORSO * 0.6 * bank;
+		live.z += JET_BANK_TORSO * 0.6 * bank - JET_WEAVE * 0.6 * weave * flying;
 		live.x += TROOP_KICK_NECK * d.kick - TROOP_FLINCH_NECK * d.flinch;
+		live.y += TROOP_TURN_NECK * d.turn;
 	} else if (joint == TJ_SHOULDER_L) {
-		live.x += JET_BALANCE * (drag - 1.0) * flying;
-		live.z += JET_BALANCE * abs(bank) + 0.08 * flutter * d.battle;
+		live.x += JET_BALANCE * (drag - 1.0) * flying + JET_ARM_WORK * flutter * flying;
+		live.z += JET_BALANCE * abs(bank) + 0.08 * flutter * d.battle - JET_ARM_WORK * 0.5 * weave * flying;
 	} else if (joint == TJ_SHOULDER_R) {
 		live.x += -TROOP_KICK_ARMS * d.kick + TROOP_KICK_SETTLE * aim * d.wind + TROOP_FLINCH_ARMS * d.flinch;
 	} else if (joint == TJ_HIP_L || joint == TJ_HIP_L + 1) {
@@ -827,7 +843,8 @@ vec3 troop_jet(int joint, int side, float sgn, TroopDrive d, float pivot_x) {
 		live.x += 0.3 * max(drag - 1.0, 0.0) * flying + 0.6 * JET_FLUTTER * (1.0 + flutter) * d.battle;
 	} else if (joint == TJ_THRUST) {
 		float thrust = 1.0 + RIG_THRUST_FLUTTER * d.battle * sin(TAU * (RIG_THRUST_RATE * d.clock + 0.37 * pivot_x))
-			+ JET_THRUST_DRAG * clamp(abs(drag - 1.0), 0.0, 1.0) * flying - JET_THRUST_HOVER * aim;
+			+ JET_THRUST_DRAG * clamp(abs(drag - 1.0), 0.0, 1.0) * flying - JET_THRUST_HOVER * aim
+			+ JET_SURGE * (0.5 + 0.5 * weave) * flying;
 		float sputter = fract(d.clock * 7.0 + d.persona * 0.3) < 0.45 ? 1.0 : 0.2;
 		return vec3(thrust * d.live + 0.8 * sputter * d.die * (1.0 - smoothstep(0.5, 0.85, d.w)), 0.0, 0.0);
 	}
@@ -879,15 +896,16 @@ vec3 troop_angles(int channel, TroopDrive d, float pivot_x) {
 		live.x += d.battle * (d.v2 - 0.5) * 0.1 + TROOP_BREATH * breath * (1.0 - walk);
 		live += troop_pose(style, TP_AIM, joint) * aim;
 		live.x += -TROOP_KICK_TORSO * d.kick - TROOP_FLINCH_TORSO * d.flinch;
-		live.y += TROOP_FLINCH_TWIST * (d.v1 - 0.5) * d.flinch;
+		live.y += TROOP_FLINCH_TWIST * (d.v1 - 0.5) * d.flinch + TROOP_TURN_TORSO * d.turn;
 	} else if (joint == TJ_NECK) {
 		float twist = TROOP_SWAY_WALK[sw] * (0.8 + 0.4 * d.v1);
-		live = vec3(-(TROOP_SWAY_WALK[sw + 2] + TROOP_SWAY_WALK[sw + 3] * bob) * 0.6,
+		live = vec3(-(TROOP_SWAY_WALK[sw + 2] + TROOP_SWAY_WALK[sw + 3] * bob) - TROOP_NECK_LIFT,
 			-TROOP_SWAY_WALK[sw + 5] * twist * step + (d.v1 - 0.5) * 0.3,
 			TROOP_SWAY_WALK[sw + 6] * TROOP_SWAY_WALK[sw + 1] * lateral) * walk;
-		live.x -= TROOP_RUN_LEAN * run * 0.7;
+		live.x -= TROOP_RUN_LEAN * run;
 		live += troop_pose(style, TP_AIM, joint) * aim;
 		live.x += TROOP_KICK_NECK * d.kick - TROOP_FLINCH_NECK * d.flinch - TROOP_BREATH * 0.5 * breath;
+		live.y += TROOP_TURN_NECK * d.turn;
 	} else if (joint == TJ_SHOULDER_L || joint == TJ_SHOULDER_R) {
 		float lift = TROOP_SWAY_WALK[sw + 4] * cos(TAU * x - 0.6) * walk + (TROOP_RUN_RAISE + TROOP_RUN_PUMP * step) * run;
 		live = troop_pose(style, TP_AIM, joint) * aim;
@@ -925,8 +943,9 @@ vec3 troop_angles(int channel, TroopDrive d, float pivot_x) {
 		angles += troop_dive_pose(joint, dive);
 	}
 	if (die > 0.0) {
-		float flop = TROOP_FLOP * sin(PI * clamp((d.w - TROOP_FLOP_FROM) / TROOP_FLOP_SPAN, 0.0, 1.0));
-		angles += troop_pose(style, TP_DEATH + d.variant, joint) * (die + flop);
+		float settle = TROOP_FLOP * sin(PI * clamp((d.w - TROOP_FLOP_FROM) / TROOP_FLOP_SPAN, 0.0, 1.0))
+			- TROOP_TWITCH * sin(PI * clamp((d.w - TROOP_TWITCH_FROM) / TROOP_TWITCH_SPAN, 0.0, 1.0));
+		angles += troop_pose(style, TP_DEATH + d.variant, joint) * (die + settle);
 	}
 	return angles;
 }

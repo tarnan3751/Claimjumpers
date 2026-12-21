@@ -101,12 +101,34 @@ const CHARGE_DIVE := 0.42
 const CHARGE_PITCH := 1.2217
 const CHARGE_HOP := 0.16
 ## A troop's dive (the breacher's: Rig's TP_CROUCH to TP_FLY over its progress): it pitches from
-## CHARGE_PITCH_FROM of the dive on, and leaves the ground at Rig.LAUNCH_FROM; its front ends at its
-## reach (the sim blows it where it stands within its reach of its target's face: its reach worked
-## out from its posed body, _dive_reach), so it slams against the face rather than into the building.
+## CHARGE_PITCH_FROM of the dive on, and leaves the ground at Rig.LAUNCH_FROM, rising CHARGE_HOP by
+## its middle and still in the air as it slams; its front (the charge, thrust ahead) ends on the wall
+## the player sees (_wall_gap: the building's drawn outline, a wall's footprint), so it slams the
+## charge onto it rather than falling short or into the building.
 const CHARGE_PITCH_FROM := 0.4
+## A building's drawn outline (_outline): its body's vertices between OUTLINE_LOW and OUTLINE_HIGH
+## over the ground, the furthest from its centre in each of OUTLINE_SECTORS sectors round it; and the
+## height the charge slams at (slam_point), where its blast is drawn.
+const OUTLINE_SECTORS := 64
+const OUTLINE_LOW := 0.25
+const OUTLINE_HIGH := 1.0
+const SLAM_HEIGHT := 0.35
+## Half the width of the corridor a diving breacher's body sweeps (world units): a drawn part counts
+## as in its way only inside it (_wall_gap).
+const SLAM_HALF_WIDTH := 0.15
+## How far short of the drawn wall the charge's front stops (the outline's own sampling's slack), so
+## it meets the wall rather than entering it.
+const CHARGE_FACE := 0.08
 ## How fast a breacher's run-in share follows its closing on its target (a second).
 const RUN_EASE := 3.0
+## A troop's turn lead (Rig: its head and torso turned into a turn ahead of its body): its share per
+## radian a second of the drawn heading's turn, and how fast it follows (the share of the way a
+## second, as an exponential rate). Carried in the state's w while it lives (Rig.drive).
+const TURN_GAIN := 0.3
+const TURN_EASE := 12.0
+## How high a running troop's body rises in its stride's flight, both feet off the ground (world
+## units).
+const FLIGHT_HOP := 0.012
 ## The samples a troop's ground tables take over a gait cycle (two steps) and over a dive.
 const LIFT_SAMPLES := 32
 const DIVE_SAMPLES := 16
@@ -136,6 +158,17 @@ const DIVE_ROLL := 0.5236
 const DEATH_SECONDS := {"jet_trooper": 0.85}
 ## A jet trooper's fall: its turns about its own height as it drops (an aircraft spirals SPIRAL_TURNS).
 const JET_TURNS := 0.35
+## Its lurch up as its jetpack sputters (world units), over the first share of its fall.
+const JET_LURCH := 0.18
+## Its flight's weave on the whole instance (_body): its roll either way (radians) at its rate (a
+## second), and its bob (world units) and nod (radians) at twice the rate.
+const JET_ROLL := 0.22
+const JET_WEAVE_RATE := 0.9
+const JET_BOB := 0.06
+const JET_NOD := 0.08
+## The share of its death over which its weave eases out.
+const WEAVE_FADE := 0.3
+const JET_LURCH_SHARE := 0.3
 ## How fast the gait's share follows walking or standing (a second), and how fast a unit turns
 ## (the share of the way a second, as an exponential rate), per type and for any other: the infantry
 ## snap round, the heavy machines swing. A walker turning on the spot faster than TURN_STEPPING
@@ -337,14 +370,21 @@ var _kick_for := PackedFloat32Array()
 ## over a gait cycle (LIFT_SAMPLES, at the full walk and the breacher's full run) and fully aimed, so
 ## its lowest sole stands on the ground (the bob comes from its legs); its step walking and running
 ## (what its planted foot travels a step, so it does not slide); over its dive (DIVE_SAMPLES), the
-## lift that keeps its lowest point on the ground, and how far forward it reaches (_dive_reach).
+## lift that keeps its lowest point on the ground, and how far forward its front reaches over its
+## end, where its blow may land (_dive_front).
 var _style := PackedInt32Array()
 var _lift_walk: Array[PackedFloat32Array] = []
 var _lift_run: Array[PackedFloat32Array] = []
 var _lift_aim := PackedFloat32Array()
 var _run_stride := PackedFloat32Array()
 var _dive_low: Array[PackedFloat32Array] = []
-var _dive_reach := PackedFloat32Array()
+var _dive_front := PackedFloat32Array()
+## Each building's drawn outline (_outline), made by prepare_outlines() as the battle opens; and
+## by building type and level, the drawn outlines measured so far, kept from battle to battle.
+var _drawn_walls: Dictionary[int, PackedFloat32Array] = {}
+static var _outlines_by_model: Dictionary[String, PackedFloat32Array] = {}
+## Harness hook, read by no game code: the microseconds prepare_outlines() took.
+var outlines_usec := 0
 ## Per type: how long a burst's later rounds keep coming after a shot (0 for one round), and their gap.
 var _burst_for := PackedFloat32Array()
 var _burst_gap := PackedFloat32Array()
@@ -387,6 +427,8 @@ var _dive_at := PackedFloat32Array()
 ## run-in share (eased at RUN_EASE).
 var _persona := PackedInt32Array()
 var _run := PackedFloat32Array()
+## Per unit, a troop's turn lead (-1 to 1, TURN_GAIN).
+var _turning := PackedFloat32Array()
 ## Per unit: its fall once it has fallen and is posed dead (its landing's bounce or squash on top),
 ## kept, and whether it does.
 var _lain: Array[Transform3D] = []
@@ -405,6 +447,8 @@ var _dive_for := PackedInt32Array()
 var _charged := PackedByteArray()
 var _rise_at := PackedFloat32Array()
 var _spent := PackedByteArray()
+## Per unit, a diving breacher's gap to the wall it dives at, as last drawn (_wall_gap).
+var _slam_gap := PackedFloat32Array()
 ## Per unit: whether the last step brought it a blow (UNIT_HIT), not yet matched by a shot.
 var _blow := PackedByteArray()
 var _held_to := PackedVector3Array()
@@ -514,7 +558,7 @@ func setup(sim: BattleSim, catalog: Catalog, army: Dictionary, levels: Dictionar
 			_lift_aim.append(0.0)
 			_run_stride.append(_stride[_stride.size() - 1])
 			_dive_low.append(PackedFloat32Array())
-			_dive_reach.append(0.0)
+			_dive_front.append(0.0)
 		else:
 			_lift_walk.append(tables[0])
 			_lift_run.append(tables[1])
@@ -522,7 +566,7 @@ func setup(sim: BattleSim, catalog: Catalog, army: Dictionary, levels: Dictionar
 			_stride[_stride.size() - 1] = tables[3]
 			_run_stride.append(tables[4])
 			_dive_low.append(tables[5])
-			_dive_reach.append(_range[_range.size() - 1] - float(tables[6]))
+			_dive_front.append(float(tables[6]))
 		var recoil: Vector4 = RECOIL.get(unit, Vector4.ZERO)
 		_recoil.append(recoil)
 		_rock.append(float(ROCK.get(unit, 0.0)))
@@ -657,11 +701,13 @@ func after_step(now: float) -> void:
 		_dive_at[u] = -1.0
 		_persona[u] = Rig.persona_of(u + 1)
 		_run[u] = 0.0
+		_turning[u] = 0.0
 		_offset[u] = Vector2.ZERO
 		_stand_to[u] = Vector2.ZERO
 		_gap_left[u] = INF
 		_lean_k[u] = 0.0
 		_dive_for[u] = 0
+		_slam_gap[u] = 0.0
 		_charged[u] = 0
 		_rise_at[u] = -1.0
 		_spent[u] = 0
@@ -694,10 +740,12 @@ func death_seconds(id: int) -> float:
 ## CHARGE_LATE; one already over, run out between two frames at a low frame rate, is held at
 ## CHARGE_LAST, the same pose to the eye), and is gone under its blast over the rest of it (its
 ## death, which the sim brings on the same tick, runs from the dive), so the frame its blow is drawn
-## in always shows it diving, at any frame rate, and never further back than it was.
-func charge(id: int, now: float) -> void:
+## in always shows it diving, at any frame rate, and never further back than it was; at `building`,
+## the one its blow struck (the wall it dives at, whatever dive ran before).
+func charge(id: int, now: float, building: int) -> void:
 	if id >= 1 and id <= _count:
 		var u := id - 1
+		_dive_for[u] = building
 		var late := now - CHARGE_DIVE * CHARGE_LATE
 		_charged[u] = 1
 		_dive_at[u] = late if _dive_at[u] < 0.0 else maxf(minf(_dive_at[u], late), now - CHARGE_DIVE * CHARGE_LAST)
@@ -812,13 +860,18 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 		var moved := at.distance_to(_shown[u])
 		_shown[u] = at
 		var facing := Vector2.ZERO
-		if state == BattleArmy.ATTACKING and _centres.has(target):
+		var diving_at := _dive_for[u] if _dive_at[u] >= 0.0 and _dive_for[u] != 0 else target
+		if _charges[t] == 1 and (_dive_at[u] >= 0.0 or _charged[u] == 1) and _centres.has(diving_at):
+			# A diving breacher faces the wall it dives at and closes the gap to it (_dive).
+			_slam_gap[u] = _wall_gap(diving_at, at)
+			facing = _centres[diving_at] - at
+		elif state == BattleArmy.ATTACKING and _centres.has(target):
 			facing = _centres[target] - at
 		else:
 			var heading := _sim.unit_heading(id)
 			facing = Vector2(heading.x, heading.y)
 		var was := _yaw[u]
-		if facing.length_squared() > 0.0001 and not dying:
+		if facing.length_squared() > 0.0001 and (not dying or _charged[u] == 1):
 			_yaw[u] = lerp_angle(_yaw[u], atan2(facing.x, facing.y), _turn[t])
 		var stepping := false
 		if _leg[t] > 0.0:
@@ -828,7 +881,9 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 				moved += swung * _hip_out[t]
 		var aiming := _aims[t] == 1 and state == BattleArmy.ATTACKING and not dying
 		var walking := (moved > WALKING and lift == 0.0 and not dying and not aiming) or stepping
-		_gait[u] = move_toward(_gait[u], 1.0 if walking and _aim[u] == 0.0 else 0.0, ease_gait)
+		# A breacher's run-in eases out before its gait does (_run_shown shows a run only at a full gait).
+		var striding := (walking and _aim[u] == 0.0) or (_run[u] > 0.0 and not dying and _dive_at[u] < 0.0)
+		_gait[u] = move_toward(_gait[u], 1.0 if striding else 0.0, ease_gait)
 		var moving := 1.0 if walking else 0.0
 		if _hovers[t] == 1 or _charges[t] == 1:
 			_go[u] = lerpf(_go[u], moving, ease_go)
@@ -850,6 +905,10 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			var since := now - _flash_at[u]
 			hit = 1.0 - since / HIT_SPAN if since >= 0.0 and since < HIT_SPAN else 0.0
 		var style := _style[t]
+		if style >= 0 and delta > 0.0:
+			var rate := -angle_difference(was, _yaw[u]) / delta
+			_turning[u] = lerpf(_turning[u], clampf(rate * TURN_GAIN, -1.0, 1.0) if not dying else 0.0,
+				1.0 - exp(-TURN_EASE * delta))
 		if style >= 0 and _hovers[t] == 0:
 			# A walking troop's run-in share (the breacher's), eased.
 			var running := _lean_k[u] * _go[u] if walking and _charges[t] == 1 else 0.0
@@ -863,23 +922,25 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			Vector3(at.x, lift + _altitude[t], at.y))
 		var dive := -1.0
 		if dying:
-			if style == Rig.JET and _bank[u] != 0.0:
-				# Its bank as it was hit, easing out as it falls (_bank eases to 0 while it dies).
-				var roll := Basis(Vector3.BACK, _bank[u])
-				placed = placed * Transform3D(roll, _pivot[t] - roll * _pivot[t])
+			if style == Rig.JET:
+				# Its bank, its lean and its flight's weave as it was hit, easing out as it falls (_bank and
+				# _go ease to 0 while it dies, the weave over WEAVE_FADE of its death).
+				var weave := _weave(u, now, 1.0 - smoothstep(0.0, WEAVE_FADE, fade))
+				var roll := Basis(Vector3.RIGHT, weave.z + _lean[t] * _go[u]) * Basis(Vector3.BACK, _bank[u] + weave.x)
+				placed = placed * Transform3D(roll, _pivot[t] - roll * _pivot[t] + Vector3(0.0, weave.y, 0.0))
 			placed = placed * _fallen(u, t, fade)
 			if _charged[u] == 1:
 				dive = minf(fade, 1.0)
 		elif _dive_at[u] >= 0.0 and now >= _dive_at[u]:
 			dive = minf((now - _dive_at[u]) / CHARGE_DIVE, 1.0)
-			placed = placed * _dive(t, dive)
+			placed = placed * _dive(u, t, dive)
 		elif _rise_at[u] >= 0.0:
 			var up := (now - _rise_at[u]) / CHARGE_RISE
 			if up >= 1.0:
 				_rise_at[u] = -1.0
 			else:
 				dive = 1.0 - smoothstep(0.0, 1.0, up)
-				placed = placed * _dive(t, dive)
+				placed = placed * _dive(u, t, dive)
 		elif style >= 0 or now - _fired_at[u] < _kick_for[t] or now - _flash_at[u] < _flinch_seconds(t) \
 				or (_leg[t] > 0.0 and _gait[u] > 0.0) or (_melee[t] == 1 and _aim[u] > 0.0 and (now - _fired_at[u] < Rig.PUNCH_BACK
 					or now - _fired_at[u] > _fire_seconds[t] - Rig.WIND_SECONDS)) \
@@ -894,7 +955,8 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 		elif _fall[t] == Fall.WALKER:
 			x += Rig.HEAVY_BASE
 		var z := Rig.troop_z(_persona[u], hit)
-		var custom := Color(x, _gait[u] * _hop[t], z, fade)
+		# A living troop's w carries its turn lead (Rig.drive), below 0; its death's fade from 0 up.
+		var custom := Color(x, _gait[u] * _hop[t], z, fade if dying or style < 0 else -(0.5 + 0.49 * _turning[u]))
 		if style >= 0 and _hovers[t] == 0:
 			custom.g = _gait[u] + _run_shown(u)
 		elif style == Rig.JET:
@@ -913,7 +975,7 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 					fire = since
 				else:
 					fire += Rig.WIND_SHARE * clampf(1.0 - (_fire_seconds[t] - since) / Rig.WIND_SECONDS, 0.0, 1.0)
-			custom = Color(fire + 2.0 * ((_shots[u] + 1) % 2), -_aim[u], z, fade)
+			custom = Color(fire + 2.0 * ((_shots[u] + 1) % 2), -_aim[u], z, custom.a)
 		_state[u] = custom
 		_drawn_as[u] = Transform3D(basis, origin)
 		_buffers[t].put(_drawn[t], basis, origin, Color.WHITE, custom)
@@ -1033,6 +1095,11 @@ func _body(u: int, t: int, now: float, moving: float) -> Transform3D:
 		pitch += CHARGE_LEAN * _go[u] * _lean_k[u]
 	rise += _troop_lift(u, t)
 	var bank := _bank[u] if _style[t] == Rig.JET else 0.0
+	if _style[t] == Rig.JET and _aim[u] < 1.0:
+		var weave := _weave(u, now, 1.0)
+		bank += weave.x
+		rise += weave.y
+		pitch += weave.z
 	if pitch == 0.0 and shove == 0.0 and rise == 0.0 and squash == 0.0 and bank == 0.0:
 		return Transform3D.IDENTITY
 	var basis := Basis(Vector3.RIGHT, pitch)
@@ -1043,6 +1110,15 @@ func _body(u: int, t: int, now: float, moving: float) -> Transform3D:
 		basis = basis * Basis.from_scale(Vector3(1.0 + squash * 0.5, 1.0 - squash, 1.0 + squash * 0.5))
 	var pivot := _pivot[t]
 	return Transform3D(basis, pivot - basis * pivot + Vector3(0.0, rise, shove))
+
+
+## A jet trooper `u`'s flight weave at `now` in the share `k` (1 alive): a roll from side to side
+## and a bob and a nod twice as fast, out of step with the others (its persona), less as it settles
+## to fire, as (roll radians, bob world units, nod radians).
+func _weave(u: int, now: float, k: float) -> Vector3:
+	var weave := (1.0 - _aim[u]) * (0.4 + 0.6 * _go[u]) * k
+	var beat := TAU * JET_WEAVE_RATE * now + _persona[u]
+	return Vector3(JET_ROLL * sin(beat), JET_BOB * sin(2.0 * beat), JET_NOD * sin(2.0 * beat + 0.8)) * weave
 
 
 ## A walking troop `u` of type `t`'s lift (world units, down where negative): its ground tables'
@@ -1106,7 +1182,7 @@ func drawn() -> int:
 ## posed dead, in the share the rig has posed it dead (Rig.DIE_SPAN). A charging unit dives (_dive).
 func _fallen(u: int, t: int, fade: float) -> Transform3D:
 	if _charged[u] == 1:
-		return _dive(t, fade)
+		return _dive(u, t, fade)
 	var share := 1.0 if _fall[t] == Fall.AIRCRAFT else FALL_SHARE
 	var landed := clampf((fade - share) / BOUNCE_SHARE, 0.0, 1.0) if fade > share else 0.0
 	if _lies[u] == 1:
@@ -1123,16 +1199,21 @@ func _fallen(u: int, t: int, fade: float) -> Transform3D:
 		Fall.FIGURE when _style[t] >= 0:
 			# A troop's three deaths (its persona's, as its rig poses it): knocked back onto its
 			# back, pitched forward onto its face, or spun and dropped to a side.
+			# Each falls along the screen's width (_fall_way), so it lies across the screen, never
+			# foreshortened along the view: turned first so its back (knocked back), its front
+			# (pitched forward) or its side (spun and dropped) goes down that way.
+			var away := _fall_way(u, t)
+			var facing := atan2(away.x, away.z)
+			var axis := Vector3(away.z, 0.0, -away.x)
 			match _persona[u] % 3:
 				0:
-					turn = Basis(Vector3.RIGHT, -TOPPLE * fall)
-					shift = Vector3(0.0, 0.0, -KNOCK_BACK * lin)
+					turn = Basis(axis, TOPPLE * fall) * Basis(Vector3.UP, wrapf(facing + PI, -PI, PI) * smoothstep(0.0, 0.6, lin))
+					shift = away * KNOCK_BACK * lin
 				1:
-					turn = Basis(Vector3.RIGHT, TOPPLE * 0.95 * fall)
-					shift = Vector3(0.0, 0.0, KNOCK_BACK * 0.5 * lin)
+					turn = Basis(axis, TOPPLE * 0.9 * fall) * Basis(Vector3.UP, facing * smoothstep(0.0, 0.6, lin))
+					shift = away * KNOCK_BACK * 0.5 * lin
 				_:
-					var away := _fall_way(u, t)
-					turn = Basis(Vector3.UP, SPUN * side * fall) * Basis(Vector3(away.z, 0.0, -away.x), TOPPLE * 0.9 * fall)
+					turn = Basis(axis, TOPPLE * 0.85 * fall) * Basis(Vector3.UP, SPUN * side * fall)
 					shift = away * KNOCK_BACK * 0.4 * lin
 		Fall.FIGURE:
 			var away := _fall_way(u, t)
@@ -1156,6 +1237,9 @@ func _fallen(u: int, t: int, fade: float) -> Transform3D:
 			turn = Basis(Vector3.UP, TAU * turns * fall) * Basis(Vector3.RIGHT, DIVE_PITCH * fall) \
 				* Basis(Vector3.BACK, DIVE_ROLL * fall)
 			drop = box.end.y * fall
+	if _style[t] == Rig.JET:
+		# Its jetpack fails: a lurch up as it sputters, then the fall.
+		shift.y += JET_LURCH * sin(PI * clampf(lin / JET_LURCH_SHARE, 0.0, 1.0))
 	var fallen := Transform3D(turn, pivot - turn * pivot + shift)
 	var dead := smoothstep(0.0, Rig.DIE_SPAN, fade)
 	var lowest := _lowest(fallen, _hull_dead[t * 3 + _persona[u] % 3] if dead >= 0.5 else _hull[t])
@@ -1190,12 +1274,13 @@ func _fall_way(u: int, t: int) -> Vector3:
 	return -away if away.z > 0.0 else away
 
 
-## A charging unit of type `t` `k` of the way through its dive (CHARGE_DIVE; its rig crouches,
+## A charging unit `u` of type `t` `k` of the way through its dive (CHARGE_DIVE; its rig crouches,
 ## launches and flies it at its target, Rig): pitched forward about its feet from CHARGE_PITCH_FROM
-## of the way on (_dive_turn), off the ground from Rig.LAUNCH_FROM leaping forward its reach
-## (_dive_reach: its front ends on the face it slams into) and up on an arc, its
+## of the way on (_dive_turn), off the ground from Rig.LAUNCH_FROM, rising CHARGE_HOP by the middle
+## of its flight and held there, leaping forward to the wall it dives at (_slam_gap as last drawn,
+## less its front's reach, _dive_front), so its charge slams onto the wall while it is in the air; its
 ## lowest point (_dive_low) on the ground until it leaves it.
-func _dive(t: int, k: float) -> Transform3D:
+func _dive(u: int, t: int, k: float) -> Transform3D:
 	var low := _dive_low[t]
 	var lift := 0.0
 	if not low.is_empty():
@@ -1203,8 +1288,155 @@ func _dive(t: int, k: float) -> Transform3D:
 		var i := mini(int(at), DIVE_SAMPLES - 1)
 		lift = -lerpf(low[i], low[i + 1], at - i)
 	var air := clampf((k - Rig.LAUNCH_FROM) / (1.0 - Rig.LAUNCH_FROM), 0.0, 1.0)
-	var reach := _dive_reach[t] * smoothstep(0.0, 1.0, air)
-	return Transform3D(_dive_turn(k), Vector3(0.0, lift + GROUND_MARGIN + CHARGE_HOP * sin(PI * air), reach))
+	var reach := clampf(_slam_gap[u] - _dive_front[t] - CHARGE_FACE, -1.0, 3.0) * smoothstep(0.0, 1.0, air)
+	return Transform3D(_dive_turn(k), Vector3(0.0, lift + GROUND_MARGIN + CHARGE_HOP * smoothstep(0.0, 0.5, air), reach))
+
+
+## How far the ground point `at` is from building `id`'s drawn wall, along the line to its centre
+## (world units, 0 or less at it): its distance from the centre less how far out along that line the
+## furthest drawn part inside the corridor its body sweeps (SLAM_HALF_WIDTH either side) stands.
+func _wall_gap(id: int, at: Vector2) -> float:
+	var d := at - _centres[id]
+	var angle := atan2(d.y, d.x)
+	var r := _outline(id)
+	var reach := 0.0
+	for k: int in OUTLINE_SECTORS:
+		var off := angle_difference(angle, TAU * (k + 0.5) / OUTLINE_SECTORS)
+		if absf(off) < PI * 0.5 and absf(r[k] * sin(off)) <= SLAM_HALF_WIDTH:
+			reach = maxf(reach, r[k] * cos(off))
+	return d.length() - reach
+
+
+## Where unit `id`'s charge slams onto building `building` (BattleView draws its blast there): the
+## building's drawn wall towards the unit, SLAM_HEIGHT up.
+func slam_point(id: int, building: int) -> Vector3:
+	var u := id - 1
+	if u < 0 or u >= _count or not _centres.has(building):
+		return Vector3.ZERO
+	var centre := _centres[building]
+	var d := (_shown[u] - centre)
+	var away := d.normalized() if d.length_squared() > 0.0001 else Vector2.RIGHT
+	var wall := centre + away * _outline_at(building, atan2(away.y, away.x))
+	return Vector3(wall.x, SLAM_HEIGHT, wall.y)
+
+
+## Building `id`'s drawn outline's reach from its centre at the angle `angle` (radians, round world
+## +Y from +X towards +Z): its sector's (_outline).
+func _outline_at(id: int, angle: float) -> float:
+	var r := _outline(id)
+	return r[int(fposmod(angle / TAU, 1.0) * OUTLINE_SECTORS) % OUTLINE_SECTORS]
+
+
+## Building `id`'s drawn outline (prepare_outlines; a square footprint's for one it was not given).
+func _outline(id: int) -> PackedFloat32Array:
+	return _drawn_walls[id] if _drawn_walls.has(id) else _square_outline(_sizes.get(id, 1) * 0.5)
+
+
+## Makes every building's drawn outline as the battle opens, so no dive measures one in the draw:
+## per sector round its centre (OUTLINE_SECTORS), the furthest of its view's vertices (`views`, by
+## building id; every one, its moving parts included) between OUTLINE_LOW and OUTLINE_HIGH over the
+## ground, never past its footprint's square; a sector nothing is drawn in takes its nearest drawn
+## neighbour's. Kept by type and level (`models`,
+## by building id) from battle to battle, so a model is measured once. A wall (no view) is measured
+## from the merged walls' mesh (`walls`), its vertices over its own cell, in one pass over the mesh;
+## any other building with no view takes its footprint's square.
+func prepare_outlines(views: Dictionary, models: Dictionary[int, String], walls: MeshInstance3D) -> void:
+	var started := Time.get_ticks_usec()
+	var cells: Dictionary[Vector2i, int] = {}
+	for id: int in _centres:
+		if not views.has(id) and _sizes.get(id, 1) == 1:
+			cells[Vector2i(floori(_centres[id].x), floori(_centres[id].y))] = id
+	var walled := _measure_walls(walls, cells)
+	for id: int in _centres:
+		var half: float = _sizes.get(id, 1) * 0.5
+		var view: Node3D = views.get(id)
+		if view == null:
+			_drawn_walls[id] = _finish_outline(walled[id], half) if walled.has(id) else _square_outline(half)
+			continue
+		var key: String = models.get(id, "")
+		if not _outlines_by_model.has(key):
+			_outlines_by_model[key] = _measure_outline(view, half)
+		_drawn_walls[id] = _outlines_by_model[key]
+	outlines_usec = Time.get_ticks_usec() - started
+
+
+## A footprint's square outline, `half` its half side.
+static func _square_outline(half: float) -> PackedFloat32Array:
+	var r := PackedFloat32Array()
+	r.resize(OUTLINE_SECTORS)
+	for k: int in OUTLINE_SECTORS:
+		var angle := TAU * (k + 0.5) / OUTLINE_SECTORS
+		r[k] = half / maxf(absf(cos(angle)), absf(sin(angle)))
+	return r
+
+
+## The drawn outline of `view` (a building's, its origin on the ground at its centre) inside a square
+## of half side `half` (prepare_outlines), from its meshes' vertices in its own space.
+static func _measure_outline(view: Node3D, half: float) -> PackedFloat32Array:
+	var r := PackedFloat32Array()
+	r.resize(OUTLINE_SECTORS)
+	for child: Node in view.find_children("*", "MeshInstance3D", true, false):
+		var instance := child as MeshInstance3D
+		if instance.mesh == null:
+			continue
+		var xf := Transform3D.IDENTITY
+		var node: Node = instance
+		while node != view and node is Node3D:
+			xf = (node as Node3D).transform * xf
+			node = node.get_parent()
+		for surface: int in instance.mesh.get_surface_count():
+			var vertices: PackedVector3Array = instance.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+			for i: int in vertices.size():
+				var p := xf * vertices[i]
+				if p.y < OUTLINE_LOW or p.y > OUTLINE_HIGH:
+					continue
+				var sector := int(fposmod(atan2(p.z, p.x) / TAU, 1.0) * OUTLINE_SECTORS) % OUTLINE_SECTORS
+				r[sector] = maxf(r[sector], Vector2(p.x, p.z).length())
+	return _finish_outline(r, half)
+
+
+## The walls' outlines from the merged walls' mesh `walls` (world space), by wall: its vertices
+## between OUTLINE_LOW and OUTLINE_HIGH over its own cell (`cells`, the wall by its cell), the
+## furthest from the cell's middle in each sector, unfinished (_finish_outline).
+func _measure_walls(walls: MeshInstance3D, cells: Dictionary[Vector2i, int]) -> Dictionary[int, PackedFloat32Array]:
+	var out: Dictionary[int, PackedFloat32Array] = {}
+	if walls == null or walls.mesh == null or cells.is_empty():
+		return out
+	var xf := walls.transform
+	for surface: int in walls.mesh.get_surface_count():
+		var vertices: PackedVector3Array = walls.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+		for i: int in vertices.size():
+			var p := xf * vertices[i]
+			if p.y < OUTLINE_LOW or p.y > OUTLINE_HIGH:
+				continue
+			var id: int = cells.get(Vector2i(floori(p.x), floori(p.z)), 0)
+			if id == 0:
+				continue
+			if not out.has(id):
+				var fresh := PackedFloat32Array()
+				fresh.resize(OUTLINE_SECTORS)
+				out[id] = fresh
+			var d := Vector2(p.x - _centres[id].x, p.z - _centres[id].y)
+			var sector := int(fposmod(atan2(d.y, d.x) / TAU, 1.0) * OUTLINE_SECTORS) % OUTLINE_SECTORS
+			out[id][sector] = maxf(out[id][sector], d.length())
+	return out
+
+
+## A measured outline `r` (the furthest drawn point per sector, 0 where none) finished: never past
+## the footprint's square (`half` its half side), a sector with nothing drawn taking its nearest drawn
+## neighbour's (the square where nothing is drawn at all).
+static func _finish_outline(r: PackedFloat32Array, half: float) -> PackedFloat32Array:
+	var square := _square_outline(half)
+	var filled := PackedFloat32Array()
+	filled.resize(OUTLINE_SECTORS)
+	for k: int in OUTLINE_SECTORS:
+		var found := 0.0
+		for n: int in OUTLINE_SECTORS / 2 + 1:
+			found = maxf(r[(k + n) % OUTLINE_SECTORS], r[(k - n + OUTLINE_SECTORS) % OUTLINE_SECTORS])
+			if found > 0.0:
+				break
+		filled[k] = minf(found, square[k]) if found > 0.0 else square[k]
+	return filled
 
 
 ## A dive's pitch at `k` of the way through it (_dive).
@@ -1317,6 +1549,8 @@ func _resize(capacity: int) -> void:
 	_dive_at.resize(capacity)
 	_persona.resize(capacity)
 	_run.resize(capacity)
+	_turning.resize(capacity)
+	_slam_gap.resize(capacity)
 	_lain.resize(capacity)
 	_lies.resize(capacity)
 	_offset.resize(capacity)
@@ -1491,7 +1725,7 @@ static func _troop_tables(mesh: Mesh, style: int) -> Array:
 				after = (after + 1) % LIFT_SAMPLES
 			var span := (after - before + LIFT_SAMPLES) % LIFT_SAMPLES
 			var into := (k - before + LIFT_SAMPLES) % LIFT_SAMPLES
-			lifts[k] = lerpf(lifts[before], lifts[after], float(into) / span)
+			lifts[k] = lerpf(lifts[before], lifts[after], float(into) / span) + FLIGHT_HOP * sin(PI * into / span)
 		return lifts
 	var both: Array[int] = [0, 1]
 	var walk: PackedFloat32Array = cycle.call(1.0, Rig.GAIT_WALK[style * 6 + 1])
@@ -1520,7 +1754,7 @@ static func _troop_tables(mesh: Mesh, style: int) -> Array:
 			for i: int in range(0, all.size(), DEAD_SAMPLE):
 				var at := turn * _posed_vertex(all[i], joints, i, state, d)
 				low = minf(low, at.y)
-				if k == DIVE_SAMPLES:
+				if progress >= Rig.FLY_FROM + 0.3:
 					front = maxf(front, at.z)
 			dive_low.append(low)
 	var tables := [walk, run, aimed, walk_stride, run_stride, dive_low, front]

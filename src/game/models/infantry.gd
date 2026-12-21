@@ -217,9 +217,9 @@ static func build_brawler(p: Parts) -> void:
 ## left (PORT_ARMS), and breaks the figure's outline from the front and the back.
 static func _low_ready() -> Figures.Pose:
 	var pose := Figures.neutral()
-	pose.shoulder_swing = PackedFloat32Array([58.0, 15.0])
-	pose.shoulder_out = PackedFloat32Array([-40.0, -40.0])
-	pose.elbow = PackedFloat32Array([20.0, 95.0])
+	pose.shoulder_swing = PackedFloat32Array([82.0, 13.0])
+	pose.shoulder_out = PackedFloat32Array([-26.0, -30.5])
+	pose.elbow = PackedFloat32Array([11.0, 85.0])
 	return pose
 
 
@@ -241,9 +241,9 @@ static func _flying() -> Figures.Pose:
 	var pose := Figures.Pose.new()
 	pose.torso = Vector3(16, 4, 0)
 	pose.head = Vector3(-14, -6, 0)
-	pose.shoulder_swing = PackedFloat32Array([-12.0, 45.0])
-	pose.shoulder_out = PackedFloat32Array([26.0, -10.0])
-	pose.elbow = PackedFloat32Array([24.0, 28.0])
+	pose.shoulder_swing = PackedFloat32Array([-12.0, 18.0])
+	pose.shoulder_out = PackedFloat32Array([26.0, -12.0])
+	pose.elbow = PackedFloat32Array([24.0, 88.0])
 	pose.hip_swing = PackedFloat32Array([-14.0, -4.0])
 	pose.hip_out = PackedFloat32Array([5.0, 6.0])
 	pose.knee = PackedFloat32Array([38.0, 24.0])
