@@ -43,9 +43,9 @@ const BUDGETS := {
 ## table; 0 where it gives none. A hovering unit's height is from its lowest point, its hover that
 ## lowest point over the ground.
 const SIZES := {
-	"ranger": [0.8, 0.0, 0.0, 0.0],
-	"breacher": [0.85, 0.0, 0.0, 0.0],
-	"jet_trooper": [0.8, 0.0, 0.0, 0.5],
+	"ranger": [0.94, 0.0, 0.0, 0.0],
+	"breacher": [0.96, 0.0, 0.0, 0.0],
+	"jet_trooper": [0.9, 0.0, 0.0, 0.5],
 	"brawler": [1.0, 0.0, 0.0, 0.0],
 	"dune_runner": [0.7, 0.6, 1.0, 0.0],
 	"skimmer": [0.0, 0.6, 0.6, 0.6],

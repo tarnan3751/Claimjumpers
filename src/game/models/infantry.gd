@@ -6,36 +6,52 @@ extends RefCounted
 ## figures' thinner ink (Figures.FIGURE_INK), like the figure's limbs, but for the packs on their
 ## backs, in the figures' heavier line for their masses (Figures.FIGURE_INK_MASS), as the backpack.
 ## The tier repaints the trim, the glows and the brawler's armour (UnitModels.trim, UnitModels.glow,
-## UnitModels.hull), and each unit carries one tier piece the play camera sees: a colonist's helmet,
-## its stripe and its shoulder pads (UnitModels.crew_look), the breacher's pauldrons, the jet
-## trooper's wings and the brawler's shoulder plates (_plate); the suits keep the colonist's paint.
+## UnitModels.hull), and a colonist's armour (UnitModels.crew_look: its helmet, its stripe, its
+## pads, knee plates and boots, and what a unit adds of its own: the breacher's thigh plates, the jet
+## trooper's wings), and the brawler carries its shoulder plates (_plate); the suits keep the
+## colonist's cream and the packs the army's orange. Each troop has an armour weight of its own: the
+## ranger light (the colonist's own plates), the breacher heavy (pauldrons, lames, thigh plates), the
+## jet trooper a flight harness (a jetpack with wings).
 
 ## The ranger's blaster, held across the chest: how far it reaches behind the grip hand and past
-## it to the muzzle, the way it points as carried (port arms: up across the chest to the left, 61
-## degrees over level, brought down level as it aims: Rig.PORT about the grip under Rig.AIM, which
-## raises the arms; it then points 21 degrees to the left, and BattleUnits turns the ranger by as
-## much while it aims) and how far along it the fore hand holds it from the grip.
-const STOCK_LENGTH := 0.1
+## it to the muzzle at the colonist's size (times the unit's scale), and the way it points as
+## carried (port arms: up across the chest to the left, 61 degrees over level, brought down level as
+## it aims: Rig.PORT about the grip under Rig.AIM, which raises the arms; it then points 21 degrees
+## to the left, and BattleUnits turns the ranger by as much while it aims).
+const STOCK_LENGTH := 0.12
 const BARREL_LENGTH := 0.32
 const PORT_ARMS := Vector3(0.35, 0.8, 0.45)
-const FORE_SPAN := 0.05
 
-## The breacher's colonist scale (0.85 tall) and the brawler's automaton scale (about 1.0 tall to
-## its antenna, crouched).
-const BREACHER_SCALE := 0.85 / Figures.COLONIST_HEIGHT
+## The troops' colonist scales: the ranger and the jet trooper 0.9 tall, the breacher 0.96, all
+## under the brawler; and the brawler's automaton scale (about 1.0 tall to its antenna, crouched).
+const RANGER_SCALE := 0.9 / Figures.COLONIST_HEIGHT
+const BREACHER_SCALE := 0.96 / Figures.COLONIST_HEIGHT
+const JET_SCALE := 0.9 / Figures.COLONIST_HEIGHT
 const BRAWLER_SCALE := 1.08
+
+## How much broader the breacher's pauldrons are than the colonist's pads (Figures.Look.pad_size).
+const PAULDRON_SIZE := 1.4
+
+## How far the jet trooper's carbine points down from its forearm's line (degrees), so the arm
+## breaks at the fist and the gun reads apart from it.
+const CARBINE_TILT := 12.0
+
+## How far the jet trooper's wings are pitched back against its lean in flight (degrees, the
+## flying pose's torso lean), so they lie near level.
+const WING_PITCH := 16.0
 
 ## How high the jet trooper's lower sole hovers.
 const JET_HOVER := 0.5
 
-## The breacher's fuse lamp: blinking red, at every tier, since it says the pack is live. Its off
-## phase is BLINK's shared floor (0.35, effects.gdshaderinc), a dark red; brighter off phases wait on
-## that floor, not on the lamp's colour.
-static var FUSE := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.DEFENCE, 1.0, Surf.UNLIT | Surf.BLINK, true, false)
+## The breacher's fuse lamp: blinking a hot red, at every tier, since it says the pack is live. Its
+## off phase is BLINK's shared floor (0.35, effects.gdshaderinc), a dark red; brighter off phases
+## wait on that floor, not on the lamp's colour.
+static var FUSE := Surf.make(MaterialKit.Layer.GLOW, Color("ff1408"), 1.0, Surf.UNLIT | Surf.BLINK, true, false)
 ## The breacher's hazard paint: a solid hazard yellow on the flat layer and one ink-black band
 ## across each painted part, so its secondary colour reads yellow at the battle zoom (the hazard
 ## layer's fine stripes blended to khaki there) and the band still reads as a stripe close up.
 static var HAZARD_YELLOW := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HAZARD)
+static var HAZARD_ROUND := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HAZARD, 1.0, Surf.LIT, true)
 static var HAZARD_BAND := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.INK)
 ## The jet trooper's flames, fire rather than the tier's glow, the same at every tier (the tier's
 ## near-white glows above Chrome washed them out): a white-hot band at the nozzle's mouth and an
@@ -47,75 +63,88 @@ static var FLAME := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, S
 static var ORANGE_SMALL := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.ARMY)
 
 
-## The ranger: the colonist with a fat comic blaster carried at port arms, up across its chest, and
-## a pack over its backpack, rigged (Figures.walk_rig): its legs walk, its arms and the blaster are
-## one group on Rig.AIM, raised to aim and kicked by each shot, and the blaster turns on its grip on
-## Rig.PORT under them, brought down level to aim; the blaster's muzzle is its `muzzle` socket.
+## The ranger, the light trooper: the colonist at RANGER_SCALE in its light armour (the colonist's
+## own pads, knee plates and boots, the tier's: UnitModels.crew_look) with a fat comic blaster
+## carried at port arms, up across its chest, an orange pack over its backpack and a whip antenna
+## with an orange bulb over its shoulder, rigged (Figures.walk_rig): its legs walk, its arms and the
+## blaster are one group on Rig.AIM, raised to aim and kicked by each shot, and the blaster turns on
+## its grip on Rig.PORT under them, brought down level to aim; the blaster's muzzle is its `muzzle`
+## socket.
 static func build_ranger(p: Parts) -> void:
 	var m := p.body
 	var pose := _low_ready()
-	var j := Figures.joints(Vector3.ZERO, 0.0, pose)
+	var k := RANGER_SCALE
+	var j := Figures.joints(Vector3.ZERO, 0.0, pose, Figures.PRIMARY_HEADS, k)
 	var rigging := Figures.walk_rig(j, Rig.AIM)
-	Figures.colonist(m, Vector3.ZERO, 0.0, pose, Figures.PRIMARY_HEADS, 1.0, true, rigging, UnitModels.crew_look(p.tier))
+	Figures.colonist(m, Vector3.ZERO, 0.0, pose, Figures.PRIMARY_HEADS, k, true, rigging, UnitModels.crew_look(p.tier))
 	var ink := m.ink
 	m.ink = Figures.FIGURE_INK
-	var grip := _hand(j, 1, 1.0)
+	var grip := _hand(j, 1, k)
 	m.rig = Rig.part(Rig.PORT, grip)
 	m.rig2 = rigging.shoulders[1]
-	_rifle(m, grip, grip + PORT_ARMS.normalized() * FORE_SPAN, p.tier)
+	_rifle(m, grip, k, p.tier)
 	m.rig = Vector4.ZERO
 	m.rig2 = Vector4.ZERO
-	_ranger_pack(m, j.waist, _torso_top(j, 1.0))
+	_ranger_pack(m, j.waist, _torso_top(j, k), k)
 	m.ink = ink
 
 
-## The breacher: the colonist in a bulkier suit, 0.85 tall: plated shoulders and belly, heavy boots,
-## a hazard-banded charge held in both hands in front and a big charge pack on its back, its top
-## hazard-striped, its fuse blinking. Rigged (Figures.walk_rig): its legs walk, its arms and the
-## charge stay as they are.
+## The breacher, the heavy trooper: the colonist at BREACHER_SCALE in heavy blast armour of the
+## tier's plate (UnitModels.crew_look): broad layered pauldrons and plates down the fronts of its
+## thighs; a hazard-banded charge held in both hands in front,
+## and on its back a frame carrying two hazard-yellow charge canisters, banded black, under the
+## helmet's height, so the helmet and shoulders show over and beside them from behind, the fuse lamp
+## blinking red on a mast on the right one. Rigged (Figures.walk_rig): its legs walk, the thigh
+## plates with them, its arms and the charge stay as they are.
 static func build_breacher(p: Parts) -> void:
 	var m := p.body
 	var pose := _carry()
 	var k := BREACHER_SCALE
 	var j := Figures.joints(Vector3.ZERO, 0.0, pose, Figures.PRIMARY_HEADS, k)
 	var rigging := Figures.walk_rig(j)
-	Figures.colonist(m, Vector3.ZERO, 0.0, pose, Figures.PRIMARY_HEADS, k, true, rigging, UnitModels.crew_look(p.tier))
+	var look := UnitModels.crew_look(p.tier)
+	look.pad_size = PAULDRON_SIZE
+	look.backpack = false
+	Figures.colonist(m, Vector3.ZERO, 0.0, pose, Figures.PRIMARY_HEADS, k, true, rigging, look)
 	var ink := m.ink
 	m.ink = Figures.FIGURE_INK
 	var top := _torso_top(j, k)
-	_belly_plate(m, j.waist, top, k, p.tier)
 	for s: int in 2:
-		_pauldron(m, j.waist, j.shoulders[s].origin, k, Figures.SIDES[s], p.tier)
-		Figures.stamp(m, [rigging.knees[s], rigging.hips[s]])
-		_heavy_boot(m, j.ankles[s], k)
+		_lame(m, j.waist, j.shoulders[s].origin, k, Figures.SIDES[s])
+		Figures.stamp(m, [rigging.hips[s]])
+		_thigh_plate(m, j.hips[s], k, look)
 		Figures.stamp(m, [])
 	_charge(m, _hand(j, 1, k), _hand(j, 0, k), j.waist, k)
 	_charge_pack(m, j.waist, top, k)
 	m.ink = ink
 
 
-## The jet trooper: the colonist flying, legs trailing, 0.5 over the ground, a carbine in its right
-## hand, a jetpack on its back with two nozzles blowing flame cones and stub wings; every part bobs
-## together. Rigged: the whole figure banks (Rig.BANK, about its waist), the right arm and the
-## carbine are raised to aim (Rig.AIM, about the right shoulder) from a low carry, and the flames
-## flicker and shorten as it hovers to fire (Rig.THRUST); the carbine's muzzle is its `muzzle`
-## socket, the nozzles' mouths `exhaust` and `exhaust_2`.
+## The jet trooper: the colonist at JET_SCALE flying, legs trailing, 0.5 over the ground, in a
+## flight harness: a carbine in its right hand, angled down from the fist, and a jetpack on its back
+## with two swept, tapered wings out of its shoulders and two nozzles splayed out past its hips
+## blowing flame cones; every part bobs together. Rigged: the whole figure banks (Rig.BANK, about its
+## waist), the right arm and the carbine are raised to aim (Rig.AIM, about the right shoulder) from a
+## low carry, and the flames flicker and shorten as it hovers to fire (Rig.THRUST); the carbine's
+## muzzle is its `muzzle` socket, the nozzles' mouths `exhaust` and `exhaust_2`.
 static func build_jet_trooper(p: Parts) -> void:
 	var m := p.body
 	var pose := _flying()
+	var k := JET_SCALE
 	var foot := Vector3(0, JET_HOVER, 0)
 	m.flags = Surf.BOB
-	var j := Figures.joints(foot, 0.0, pose)
+	var j := Figures.joints(foot, 0.0, pose, Figures.PRIMARY_HEADS, k)
 	var rigging := Figures.Rigging.new()
 	rigging.body = Rig.part(Rig.BANK, j.waist.origin)
 	rigging.shoulders[1] = Rig.part(Rig.AIM, j.shoulders[1].origin)
-	Figures.colonist(m, foot, 0.0, pose, Figures.PRIMARY_HEADS, 1.0, true, rigging, UnitModels.crew_look(p.tier))
+	var look := UnitModels.crew_look(p.tier)
+	look.backpack = false
+	Figures.colonist(m, foot, 0.0, pose, Figures.PRIMARY_HEADS, k, true, rigging, look)
 	var ink := m.ink
 	m.ink = Figures.FIGURE_INK
 	Figures.stamp(m, [rigging.body])
-	_jetpack(m, j.waist, _torso_top(j, 1.0), p.tier, rigging.body)
+	_jetpack(m, j.waist, _torso_top(j, k), k, look, rigging.body)
 	Figures.stamp(m, [rigging.shoulders[1], rigging.body])
-	_carbine(m, j.wrists[1], p.tier)
+	_carbine(m, j.wrists[1], k, p.tier)
 	Figures.stamp(m, [])
 	m.ink = ink
 	m.flags = 0
@@ -221,81 +250,74 @@ static func _torso_top(j: Figures.Joints, k: float) -> float:
 
 # --- The ranger's ------------------------------------------------------------------------
 
-## The blaster from the grip hand `grip` past the fore hand `fore` to its muzzle (BARREL_LENGTH from
-## the grip): a comic blaster, not a scaled rifle. A fat gunmetal receiver between the hands, as
-## wide as the gloves, a gunmetal stock behind the grip, a dark magazine under it, a chunky shroud
-## over the fore end (cream at Base, against the orange gloves, the tier's trim above: _shroud) with
-## a band of the tier's glow round it, so the gun is not all dark and reads apart from the hands, a
-## short fat barrel (0.06) and a big muzzle bell glowing in the tier's glow, its mouth the `muzzle`
-## socket.
-static func _rifle(m: LowPolyMesh, grip: Vector3, fore: Vector3, tier: int) -> void:
-	var along := (fore - grip).normalized()
+## The blaster from the grip hand `grip` up across the chest (PORT_ARMS) to its muzzle (BARREL_LENGTH
+## from the grip), at `k` times the colonist's size: a comic blaster with a gun's parts in order, so it
+## reads as a gun and not a megaphone: a gunmetal stock behind the grip, a fat gunmetal receiver with
+## a sight block on top and a dark magazine under it, a chunky shroud (cream at Base, against the
+## orange gloves, the tier's trim above: _shroud) with a band of the tier's glow round it, a gunmetal
+## barrel and at its mouth a small flared muzzle glowing in the tier's glow, about a third of the
+## helmet across, its mouth the `muzzle` socket.
+static func _rifle(m: LowPolyMesh, grip: Vector3, k: float, tier: int) -> void:
+	var along := PORT_ARMS.normalized()
 	var under := (Vector3.DOWN - along * along.dot(Vector3.DOWN)).normalized()
-	Parts.beam(m, grip - along * 0.03, fore + along * 0.03, 0.11, Parts.GUNMETAL, 0.025)
-	Parts.beam(m, grip - along * STOCK_LENGTH, grip - along * 0.025, 0.075, Parts.GUNMETAL, 0.02)
-	var mag := grip + along * 0.04
-	Parts.beam(m, mag, mag + under * 0.09, 0.05, Parts.HULL_DARK, 0.014)
-	var shroud := fore + along * 0.17
-	Parts.beam(m, fore + along * 0.02, shroud, 0.14, _shroud(tier), 0.03)
-	Parts.beam(m, fore + along * 0.1, fore + along * 0.13, 0.148, UnitModels.glow(tier), 0.01)
-	var muzzle := grip + along * BARREL_LENGTH
-	var mouth := muzzle - along * 0.06
-	Parts.pipe(m, shroud, mouth, 0.06, Parts.GUNMETAL, 10, false)
-	m.lathe(PackedVector2Array([Vector2(0.06, 0.0), Vector2(0.095, 0.06), Vector2(0.0, 0.06)]), 10, mouth,
+	Parts.beam(m, grip - along * STOCK_LENGTH * k, grip - along * 0.02 * k, 0.058 * k, Parts.GUNMETAL, 0.018 * k)
+	Parts.beam(m, grip - along * 0.035 * k, grip + along * 0.1 * k, 0.084 * k, Parts.GUNMETAL, 0.022 * k)
+	var sight := grip - under * 0.046 * k
+	Parts.beam(m, sight, sight + along * 0.06 * k, 0.034 * k, _shroud(tier), 0.01 * k)
+	var mag := grip + along * 0.05 * k
+	Parts.beam(m, mag, mag + under * 0.085 * k, 0.04 * k, Parts.HULL_DARK, 0.012 * k)
+	var shroud := grip + along * 0.22 * k
+	Parts.beam(m, grip + along * 0.09 * k, shroud, 0.074 * k, _shroud(tier), 0.022 * k)
+	Parts.beam(m, grip + along * 0.15 * k, grip + along * 0.17 * k, 0.08 * k, UnitModels.glow(tier), 0.008 * k)
+	var muzzle := grip + along * BARREL_LENGTH * k
+	var mouth := muzzle - along * 0.045 * k
+	Parts.pipe(m, shroud, mouth, 0.024 * k, Parts.GUNMETAL, 10, false)
+	m.lathe(PackedVector2Array([Vector2(0.028 * k, 0.0), Vector2(0.042 * k, 0.045 * k), Vector2(0.0, 0.045 * k)]), 10, mouth,
 		UnitModels.glow(tier, Surf.PULSE), Parts.facing(along))
 	m.socket("muzzle", muzzle, along)
 
 
-## The paint of a weapon's light part (the ranger's shroud, the jet trooper's carbine's): cream at
-## Base on the flat layer, apart from the orange gloves holding it, and the tier's trim from Gold,
-## so every weapon has one part that is not dark and it carries the tier.
+## The paint of a weapon's light part (the ranger's shroud and sight, the jet trooper's carbine's):
+## cream at Base on the flat layer, apart from the orange gloves holding it, and the tier's trim
+## from Gold, so every weapon has one part that is not dark and it carries the tier.
 static func _shroud(tier: int) -> Surf:
 	return Figures.SUIT_FLAT if tier == Parts.Tier.BASE else UnitModels.trim(tier)
 
 
-## The ranger's pack on the waist `xf`'s back (the torso `top` high): a shell over the lower part
-## of the suit's backpack, under its tank, army orange at every tier, so the ranger shows the army's
-## colour from behind and from above.
-static func _ranger_pack(m: LowPolyMesh, xf: Transform3D, top: float) -> void:
+## The ranger's pack on the waist `xf`'s back (the torso `top` high, `k` times the colonist's size):
+## a shell over the lower part of the suit's backpack, under its tank, army orange at every tier, so
+## the ranger shows the army's colour from behind and from above, and a whip antenna rising from its
+## left corner, leaning back and out past the helmet, with an orange bulb, the ranger's mark from
+## behind.
+static func _ranger_pack(m: LowPolyMesh, xf: Transform3D, top: float, k: float) -> void:
 	var ink := m.ink
 	m.ink = Figures.FIGURE_INK_MASS
-	m.box_chamfered(Vector3(0.18, 0.17, 0.1), 0.035, xf * Vector3(0, top * 0.36 - 0.005, -0.1), ORANGE_SMALL,
-		UnitModels.euler(xf))
+	var pack := Vector3(0, top * 0.36 - 0.005 * k, -0.1 * k)
+	m.box_chamfered(Vector3(0.18, 0.17, 0.1) * k, 0.035 * k, xf * pack, ORANGE_SMALL, UnitModels.euler(xf))
 	m.ink = ink
+	var foot := pack + Vector3(0.07, 0.14, -0.04) * k
+	var turn := UnitModels.euler(xf, Vector3(-22, 0, 14))
+	m.lathe(PackedVector2Array([Vector2(0.009 * k, 0), Vector2(0.006 * k, 0.29 * k)]), 6, xf * foot, Parts.ROD, turn)
+	m.orb(0.024 * k, 8, 3, xf * foot + LowPolyMesh.turn(Vector3(0, 0.3 * k, 0), turn), Figures.BULB)
 
 
 # --- The breacher's ------------------------------------------------------------------------
 
-## The belly plate on the waist `xf` (the torso `top` high): a curved armour sector (_plate) over
-## the front of the suit between the belt and the chest plate.
-static func _belly_plate(m: LowPolyMesh, xf: Transform3D, top: float, k: float, tier: int) -> void:
+## The lame under a pauldron (the colonist's pad at PAULDRON_SIZE) over the shoulder joint
+## `shoulder` on side `side`: a wider, lower hull-mid dome under the pad's outer edge, so the
+## breacher's shoulder reads layered, heavy blast armour.
+static func _lame(m: LowPolyMesh, waist: Transform3D, shoulder: Vector3, k: float, side: float) -> void:
+	m.dome(0.086 * k, 0.03 * k, 10, 2, shoulder + waist.basis * Vector3(side * 0.04, -0.006, 0) * k, Figures.JOINT_LIMB,
+		UnitModels.euler(waist, Vector3(0, 0, -side * 40.0)))
+
+
+## A plate down the front of the thigh from the hip joint `xf`: a curved sector of `look`'s plate,
+## standing proud of the thigh, the breacher's tasset.
+static func _thigh_plate(m: LowPolyMesh, xf: Transform3D, k: float, look: Figures.Look) -> void:
 	m.lathe(PackedVector2Array([
-		Vector2(0.1 * k, top * 0.22), Vector2(0.104 * k, top * 0.36), Vector2(0.1 * k, top * 0.46),
-		Vector2(0.08 * k, top * 0.46), Vector2(0.084 * k, top * 0.36), Vector2(0.08 * k, top * 0.22),
-	]), 16, xf.origin, _plate(tier), UnitModels.euler(xf), 50.0, 130.0)
-
-
-## A pauldron over the shoulder joint `shoulder` on side `side`: a broad dome (_plate) over the
-## suit's orange pad, tilted out.
-static func _pauldron(m: LowPolyMesh, waist: Transform3D, shoulder: Vector3, k: float, side: float, tier: int) -> void:
-	m.dome(0.084 * k, 0.07 * k, 12, 2, shoulder + waist.basis * Vector3(side * 0.012, 0.014, 0) * k,
-		_plate(tier), UnitModels.euler(waist, Vector3(0, 0, -side * 30.0)))
-
-
-## The infantry's tier piece beside their helmets (UnitModels.crew_look): the breacher's pauldrons and
-## belly plate, the jet trooper's wings and the brawler's shoulder plates: orange at Base, the tier's
-## trim from Gold (gold, the cyan strip, the violet strip, Crown's filigree), so they stay bright on
-## the dark tiers.
-static func _plate(tier: int) -> Surf:
-	return Figures.ARMY_SMALL if tier == Parts.Tier.BASE else UnitModels.trim(tier, true)
-
-
-## A heavy boot over the boot on the ankle joint `xf`: a fatter shell round its shaft, over the
-## boot's dark sole.
-static func _heavy_boot(m: LowPolyMesh, xf: Transform3D, k: float) -> void:
-	var ankle := 0.055 * k
-	m.lathe(PackedVector2Array([Vector2(0.076 * k, -ankle + 0.02 * k), Vector2(0.07 * k, -ankle + 0.072 * k)]), 10,
-		xf.origin, Parts.HULL_MID_ROUND, UnitModels.euler(xf))
+		Vector2(0.062 * k, -0.01 * k), Vector2(0.066 * k, -0.05 * k), Vector2(0.058 * k, -0.095 * k),
+		Vector2(0.048 * k, -0.095 * k), Vector2(0.056 * k, -0.05 * k), Vector2(0.052 * k, -0.01 * k),
+	]), 12, xf.origin, look.plate, UnitModels.euler(xf), 25.0, 155.0)
 
 
 ## The charge held across between the hands `right` and `left`, in front of the waist `xf`: a fat
@@ -304,97 +326,158 @@ static func _heavy_boot(m: LowPolyMesh, xf: Transform3D, k: float) -> void:
 static func _charge(m: LowPolyMesh, right: Vector3, left: Vector3, xf: Transform3D, k: float) -> void:
 	var across := (left - right).normalized()
 	var centre := (left + right) * 0.5 + xf.basis * Vector3(0, 0, 0.012 * k)
-	var radius := 0.07 * k
-	var half := 0.1 * k
+	var radius := 0.064 * k
+	var half := 0.09 * k
 	var turn := Parts.facing(across)
 	m.lathe(PackedVector2Array([Vector2(radius, 0), Vector2(radius, half * 2.0)]), 10, centre - across * half,
 		HAZARD_YELLOW, turn)
-	m.lathe(PackedVector2Array([Vector2(radius + 0.004 * k, 0), Vector2(radius + 0.004 * k, 0.04 * k)]), 10,
-		centre - across * 0.02 * k, HAZARD_BAND, turn)
+	m.lathe(PackedVector2Array([Vector2(radius + 0.004 * k, 0), Vector2(radius + 0.004 * k, 0.036 * k)]), 10,
+		centre - across * 0.018 * k, HAZARD_BAND, turn)
 	for end: float in [-1.0, 1.0]:
 		m.lathe(PackedVector2Array([Vector2(radius + 0.006 * k, 0), Vector2(0, 0.03 * k)]), 8,
 			centre + across * end * (half - 0.004 * k), Parts.GUNMETAL, Parts.facing(across * end))
 
 
-## The charge pack on the waist `xf`'s back: a big dark chamfered pack over the suit's backpack,
-## rising behind the helmet so it shapes the breacher's outline, its top third a hazard-yellow cap
-## with a black band round it, a gunmetal detonator block on top and the fuse lamp on a short mast
-## on that.
+## The charge pack on the waist `xf`'s back (the torso `top` high): a gunmetal frame over the
+## suit's backpack carrying two upright charge canisters side by side, each hazard yellow with a
+## black band round it and gunmetal domed caps, their tops at the shoulders, under the helmet, so the
+## helmet and the pauldrons show over and beside them from behind; on the right one's cap the fuse
+## lamp on a short mast, blinking a hot red, standing beside the helmet.
 static func _charge_pack(m: LowPolyMesh, xf: Transform3D, top: float, k: float) -> void:
-	var pack := Vector3(0, top * 0.1, -0.175 * k)
-	var tall := 0.46 * k
-	var cap := 0.16 * k
 	var ink := m.ink
 	m.ink = Figures.FIGURE_INK_MASS
-	m.box_chamfered(Vector3(0.28 * k, tall - cap, 0.15 * k), 0.045 * k, xf * pack, Parts.HULL_DARK, UnitModels.euler(xf))
-	m.box_chamfered(Vector3(0.29 * k, cap, 0.16 * k), 0.045 * k, xf * (pack + Vector3(0, tall - cap, 0)), HAZARD_YELLOW,
-		UnitModels.euler(xf))
-	m.box(Vector3(0.296, 0.035, 0.166) * k, xf * (pack + Vector3(0, tall - cap * 0.62, 0)), HAZARD_BAND, UnitModels.euler(xf))
+	var frame := Vector3(0, top * 0.1, -0.12 * k)
+	m.box_chamfered(Vector3(0.24, 0.05, 0.07) * k, 0.018 * k, xf * frame, Parts.GUNMETAL, UnitModels.euler(xf))
+	var tall := top * 0.82
+	var radius := 0.06 * k
+	var up := UnitModels.euler(xf)
+	for side: float in Figures.SIDES:
+		var foot := frame + Vector3(side * 0.064 * k, 0.03 * k, -0.035 * k)
+		m.lathe(PackedVector2Array([Vector2(radius, 0), Vector2(radius, tall)]), 10, xf * foot, HAZARD_ROUND, up)
+		m.lathe(PackedVector2Array([Vector2(radius + 0.004 * k, 0), Vector2(radius + 0.004 * k, 0.034 * k)]), 10,
+			xf * (foot + Vector3(0, tall * 0.56, 0)), HAZARD_BAND, up)
+		m.dome(radius + 0.004 * k, 0.03 * k, 10, 2, xf * (foot + Vector3(0, tall, 0)), Parts.GUNMETAL, up)
 	m.ink = ink
-	m.box_chamfered(Vector3(0.16, 0.05, 0.09) * k, 0.018 * k, xf * (pack + Vector3(0, tall - 0.01 * k, 0)), Parts.GUNMETAL,
-		UnitModels.euler(xf))
-	var mast := pack + Vector3(0.045 * k, tall + 0.035 * k, 0)
-	m.lathe(PackedVector2Array([Vector2(0.012 * k, 0), Vector2(0.01 * k, 0.05 * k)]), 6, xf * mast, Parts.ROD,
-		UnitModels.euler(xf))
-	m.orb(0.04 * k, 8, 3, xf * (mast + Vector3(0, 0.07 * k, 0)), FUSE)
+	var mast := frame + Vector3(-0.064 * k, 0.03 * k + tall + 0.025 * k, -0.035 * k)
+	m.lathe(PackedVector2Array([Vector2(0.012 * k, 0), Vector2(0.01 * k, 0.05 * k)]), 6, xf * mast, Parts.ROD, up)
+	m.orb(0.036 * k, 8, 3, xf * (mast + Vector3(0, 0.07 * k, 0)), FUSE)
 
 
 # --- The jet trooper's ------------------------------------------------------------------------
 
-## The carbine in the hand on the wrist joint `wrist`, pointing along the hand: one-handed, the
-## ranger's blaster made shorter, held over the glove: a fat gunmetal receiver, a short gunmetal
-## stock behind the hand, a chunky shroud (_shroud), a fat barrel (0.045) and a muzzle bell in the
-## tier's glow, its mouth the `muzzle` socket.
-static func _carbine(m: LowPolyMesh, wrist: Transform3D, tier: int) -> void:
-	var along := -wrist.basis.y.normalized()
-	var grip := wrist * Vector3(0, -0.042, 0.05)
-	Parts.beam(m, grip - along * 0.04, grip + along * 0.06, 0.09, Parts.GUNMETAL, 0.022)
-	Parts.beam(m, grip - along * 0.1, grip - along * 0.035, 0.06, Parts.GUNMETAL, 0.016)
-	Parts.beam(m, grip + along * 0.05, grip + along * 0.13, 0.1, _shroud(tier), 0.025)
-	var muzzle := grip + along * 0.22
-	var mouth := muzzle - along * 0.04
-	Parts.pipe(m, grip + along * 0.13, mouth, 0.045, Parts.GUNMETAL, 10, false)
-	m.lathe(PackedVector2Array([Vector2(0.045, 0.0), Vector2(0.066, 0.04), Vector2(0.0, 0.04)]), 10, mouth,
+## The carbine in the hand on the wrist joint `wrist` (`k` times the colonist's size): one-handed, a
+## gun apart from the arm holding it: it points CARBINE_TILT down from the forearm's line, so the arm
+## breaks at the fist, its receiver sits over the glove with a dark magazine out under it ahead of
+## the fist and a short stock behind; a chunky shroud (_shroud), a gunmetal barrel and a flared
+## muzzle in the tier's glow, its mouth the `muzzle` socket.
+static func _carbine(m: LowPolyMesh, wrist: Transform3D, k: float, tier: int) -> void:
+	var arm := -wrist.basis.y.normalized()
+	var over := wrist.basis.z.normalized()
+	var tilt := deg_to_rad(CARBINE_TILT)
+	var along := (arm * cos(tilt) - over * sin(tilt)).normalized()
+	var up := (over - along * along.dot(over)).normalized()
+	var body := wrist * Vector3(0, -0.042 * k, 0) + up * 0.05 * k
+	Parts.beam(m, body - along * 0.05 * k, body + along * 0.07 * k, 0.07 * k, Parts.GUNMETAL, 0.02 * k)
+	Parts.beam(m, body - along * 0.12 * k, body - along * 0.045 * k, 0.05 * k, Parts.GUNMETAL, 0.015 * k)
+	var mag := body + along * 0.04 * k
+	Parts.beam(m, mag, mag - up * 0.08 * k, 0.034 * k, Parts.HULL_DARK, 0.01 * k)
+	var shroud := body + along * 0.15 * k
+	Parts.beam(m, body + along * 0.065 * k, shroud, 0.066 * k, _shroud(tier), 0.02 * k)
+	var muzzle := body + along * 0.24 * k
+	var mouth := muzzle - along * 0.035 * k
+	Parts.pipe(m, shroud, mouth, 0.02 * k, Parts.GUNMETAL, 10, false)
+	m.lathe(PackedVector2Array([Vector2(0.024 * k, 0.0), Vector2(0.034 * k, 0.035 * k), Vector2(0.0, 0.035 * k)]), 10, mouth,
 		UnitModels.glow(tier, Surf.PULSE), Parts.facing(along))
 	m.socket("muzzle", muzzle, along)
 
 
-## The jetpack on the waist `xf`'s back: a pack over the suit's backpack (army orange at every
-## tier), two gunmetal nozzles under its outer corners blowing pulsing flames down past
-## the legs, and two orange stub wings out of its sides, swept back.
-static func _jetpack(m: LowPolyMesh, xf: Transform3D, top: float, tier: int, body: Vector4) -> void:
-	var pack := Vector3(0, top * 0.22, -0.165)
+## The jetpack on the waist `xf`'s back (`k` times the colonist's size): a pack over the suit's
+## backpack (army orange at every tier), two swept wings out of its upper sides (_wing), and two
+## gunmetal nozzles on short arms under its outer corners, splayed out past the hips so both flames
+## show from most sides, blowing pulsing flames down past the legs.
+static func _jetpack(m: LowPolyMesh, xf: Transform3D, top: float, k: float, look: Figures.Look, body: Vector4) -> void:
+	var pack := Vector3(0, top * 0.22, -0.165 * k)
 	var ink := m.ink
 	m.ink = Figures.FIGURE_INK_MASS
-	m.box_chamfered(Vector3(0.24, 0.25, 0.11), 0.035, xf * pack, ORANGE_SMALL, UnitModels.euler(xf))
+	m.box_chamfered(Vector3(0.22, 0.25, 0.11) * k, 0.035 * k, xf * pack, ORANGE_SMALL, UnitModels.euler(xf))
 	m.ink = ink
 	for side: float in Figures.SIDES:
-		_nozzle(m, xf * Transform3D(Basis.from_euler(Vector3(deg_to_rad(-20), 0, deg_to_rad(side * 14))),
-			pack + Vector3(side * 0.105, 0.01, -0.01)), body, "exhaust" if side > 0.0 else "exhaust_2")
-		_stub_wing(m, xf * Transform3D(Basis.IDENTITY, pack + Vector3(side * 0.11, 0.17, 0)), side, tier)
+		var arm := pack + Vector3(side * 0.1, 0.04, -0.01) * k
+		var bell := arm + Vector3(side * 0.11, -0.03, 0) * k
+		Parts.beam(m, xf * arm, xf * bell, 0.04 * k, Parts.GUNMETAL, 0.01 * k)
+		_nozzle(m, xf * Transform3D(Basis.from_euler(Vector3(deg_to_rad(-18), 0, deg_to_rad(side * 32))), bell), k, body,
+			"exhaust" if side > 0.0 else "exhaust_2")
+		_wing(m, xf, pack + Vector3(side * 0.09, 0.19, 0.0) * k, side, k, look)
 
 
 ## A nozzle hanging from `xf` along its -Y, on the figure's `body` joint: a gunmetal bell and a fat
-## flame out of its mouth, 0.075 across at its base and 0.3 long, the same at every tier: its first
-## third white-hot (FLAME_CORE), the rest a cyan cone (FLAME), both on Rig.THRUST about the mouth,
-## the socket `exhaust`.
-static func _nozzle(m: LowPolyMesh, xf: Transform3D, body: Vector4, exhaust: String) -> void:
+## flame out of its mouth, 0.075 across at its base and 0.3 long at the colonist's size, the same at
+## every tier: its first third white-hot (FLAME_CORE), the rest a cyan cone (FLAME), both on
+## Rig.THRUST about the mouth, the socket `exhaust`.
+static func _nozzle(m: LowPolyMesh, xf: Transform3D, k: float, body: Vector4, exhaust: String) -> void:
 	var down := UnitModels.euler(xf, Vector3(180, 0, 0))
-	m.lathe(PackedVector2Array([Vector2(0.036, 0.0), Vector2(0.07, 0.08)]), 10, xf.origin, Parts.GUNMETAL, down)
-	var mouth := xf * Vector3(0, -0.075, 0)
+	m.lathe(PackedVector2Array([Vector2(0.036 * k, 0.0), Vector2(0.066 * k, 0.08 * k)]), 10, xf.origin, Parts.GUNMETAL, down)
+	var mouth := xf * Vector3(0, -0.075 * k, 0)
 	Figures.stamp(m, [Rig.part(Rig.THRUST, mouth), body])
-	m.lathe(PackedVector2Array([Vector2(0.075, 0.0), Vector2(0.062, 0.09)]), 10, mouth, FLAME_CORE, down)
-	m.cone(0.062, 0.21, 10, xf * Vector3(0, -0.165, 0), FLAME, down)
+	m.lathe(PackedVector2Array([Vector2(0.07 * k, 0.0), Vector2(0.058 * k, 0.09 * k)]), 10, mouth, FLAME_CORE, down)
+	m.cone(0.058 * k, 0.21 * k, 10, xf * Vector3(0, -0.165 * k, 0), FLAME, down)
 	m.socket(exhaust, mouth, xf.basis * Vector3.DOWN)
 	Figures.stamp(m, [body])
 
 
-## A stub wing from `xf` out along its X to side `side`: a narrow plate of the tier piece (_plate)
-## swept back 40 degrees and angled up 20, so the pair reads as swept wings from the camera, not one
-## plank across the shoulders.
-static func _stub_wing(m: LowPolyMesh, xf: Transform3D, side: float, tier: int) -> void:
-	m.box_chamfered(Vector3(0.26, 0.03, 0.08), 0.012, xf * Vector3(side * 0.09, 0.02, -0.06), _plate(tier),
-		UnitModels.euler(xf, Vector3(0, side * 40.0, side * 20.0)))
+## A wing out of the jetpack's side `side` from `root` in the waist `xf`'s space: a swept, tapered
+## slab of the tier's plate (`look`'s, orange at Base), its root chord 0.18 and its tip 0.08, 0.26
+## out at the colonist's size, its trailing edge swept back, pitched back against the figure's lean
+## (WING_PITCH) so it lies near level in flight and the camera sees its top, and tilted up 12
+## degrees, so the pair reads as wings from the play camera, not a plank or a cross.
+static func _wing(m: LowPolyMesh, xf: Transform3D, root: Vector3, side: float, k: float, look: Figures.Look) -> void:
+	var lift := deg_to_rad(12.0)
+	var level := Basis.from_euler(Vector3(deg_to_rad(-WING_PITCH), 0, 0))
+	var out := level * Vector3(side * cos(lift), sin(lift), 0)
+	var up := level * Vector3(-side * sin(lift), cos(lift), 0)
+	var back := level * Vector3(0, 0, -1)
+	var span := 0.26 * k
+	_slab(m, xf, PackedVector3Array([
+		root + back * -0.05 * k, root + back * 0.13 * k,
+		root + out * span + back * 0.22 * k, root + out * span + back * 0.14 * k,
+	]), up * 0.026 * k, look.plate)
+
+
+## A flat slab in the waist `xf`'s space: the convex outline `corners` (in order round it), `thick`
+## through along the offset given, its faces wound outward.
+static func _slab(m: LowPolyMesh, xf: Transform3D, corners: PackedVector3Array, thick: Vector3, surface: Surf) -> void:
+	var n := corners.size()
+	var top := PackedVector3Array()
+	var under := PackedVector3Array()
+	for c: Vector3 in corners:
+		top.append(xf * (c + thick * 0.5))
+		under.append(xf * (c - thick * 0.5))
+	var centre := Vector3.ZERO
+	for c: Vector3 in top:
+		centre += c
+	for c: Vector3 in under:
+		centre += c
+	centre /= float(n * 2)
+	_outward(m, top, centre, surface)
+	_outward(m, under, centre, surface)
+	for i: int in n:
+		var a := (i + 1) % n
+		_outward(m, PackedVector3Array([top[i], top[a], under[a], under[i]]), centre, surface)
+
+
+## The convex face `corners`, wound so it faces away from `centre`. A packed array is shared with
+## the caller, so it is reversed on a copy, never in place.
+static func _outward(m: LowPolyMesh, corners: PackedVector3Array, centre: Vector3, surface: Surf) -> void:
+	var normal := (corners[1] - corners[0]).cross(corners[2] - corners[0])
+	var middle := Vector3.ZERO
+	for c: Vector3 in corners:
+		middle += c
+	middle /= float(corners.size())
+	var face := corners
+	if normal.dot(middle - centre) < 0.0:
+		face = corners.duplicate()
+		face.reverse()
+	m.polygon(face, surface)
 
 
 # --- The brawler's ------------------------------------------------------------------------
@@ -405,6 +488,12 @@ static func _girdle(m: LowPolyMesh, xf: Transform3D, top: float, k: float, tier:
 	m.lathe(PackedVector2Array([
 		Vector2(0.104 * k, top * 0.2), Vector2(0.118 * k, top * 0.32), Vector2(0.108 * k, top * 0.46),
 	]), 12, xf.origin, UnitModels.hull(tier, true), UnitModels.euler(xf))
+
+
+## The brawler's tier piece: orange at Base, the tier's trim from Gold (gold, the cyan strip, the
+## violet strip, Crown's filigree), so its shoulder plates stay bright on the dark tiers.
+static func _plate(tier: int) -> Surf:
+	return Figures.ARMY_SMALL if tier == Parts.Tier.BASE else UnitModels.trim(tier, true)
 
 
 ## A broad shoulder plate over the shoulder joint `shoulder` on side `side`, tilted out, a strip
