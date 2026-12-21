@@ -39,6 +39,8 @@ const int FLAG_MARCH = 16384;
 const int FLAG_SPREAD = 32768;
 const int FLAG_SWELL = 65536;
 const int FLAG_RIBBON = 131072;
+const int FLAG_RIG_DEEP = 524288;
+const int FLAG_STAR = 1048576;
 
 // PULSE: the colour swells between PULSE_LOW and 1 on a sine of PULSE_PERIOD seconds, and towards
 // the top of the swell up to PULSE_WHITE of white is mixed in, so the trough stays the part's own
@@ -247,8 +249,9 @@ int move_after_flags(int flags) {
 
 // The battle's per-instance state (BattleUnits and BattleEffects draw from MultiMeshes whose
 // custom data reaches the shaders as INSTANCE_CUSTOM): x the gait's phase, in steps; y how much of
-// the gait shows, 0 standing (or hovering) to 1 striding; z the hit flash, 0 to 1; w the fade, 0 to
-// 1. While a rigged unit aims, y is minus the aim's share and x the fire phase instead (RIG,
+// the gait shows, 0 standing (or hovering) to 1 striding; z twice the unit's persona plus its hit
+// (rig_hit_flash: the toon shader whitens the hit's first TROOP_FLASH_SHARE; troop_drive); w the
+// fade, 0 to 1 (below 0 a living troop's turn lead, troop_drive). While a rigged unit aims, y is minus the aim's share and x the fire phase instead (RIG,
 // below), and the gait shows nothing. Every other instance reads zeros, so nothing here changes it.
 //
 // The gait (effect_gait) is the Clash hop: once a step the model lifts GAIT_HOP off the ground on
@@ -549,10 +552,438 @@ void rig_move(inout vec3 v, inout vec3 n, vec4 joint, vec4 state) {
 	n = n * c + cross(k, n) * s + k * dot(k, n) * (1.0 - c);
 }
 
+// The troops' rig (Rig, **the troops' rig**: the ranger, the breacher and the jet trooper): a
+// vertex flagged RIG_DEEP carries four joints (CUSTOM1, CUSTOM2, CUSTOM0, CUSTOM3: its own first),
+// each a joint of the figure on a channel of its style (RIG_TROOP_BASE + style * RIG_TROOP_STRIDE +
+// joint) turned by three angles, X outermost, then Y, then Z (troop_angles), or scaled (the
+// thrust). Its state's z is 2 persona + hit (troop_drive). The functions mirror Rig's exactly, the
+// tables (TROOP_*) are its numbers: change both together; the rig scenario reads these tables back.
+// BEGIN TROOP CONSTANTS (Rig's, the rig scenario checks them)
+const int RIG_TROOP_BASE = 64;
+const int RIG_TROOP_STRIDE = 16;
+const int TROOP_JOINTS = 14;
+const int TROOP_POSE_COUNT = 7;
+const int TROOP_RANGER = 0;
+const int TROOP_BREACHER = 1;
+const int TROOP_JET = 2;
+const int TJ_TORSO = 0;
+const int TJ_NECK = 1;
+const int TJ_SHOULDER_L = 2;
+const int TJ_SHOULDER_R = 3;
+const int TJ_ELBOW_L = 4;
+const int TJ_ELBOW_R = 5;
+const int TJ_HIP_L = 6;
+const int TJ_ANKLE_R = 11;
+const int TJ_GUN = 12;
+const int TJ_THRUST = 13;
+const int TP_AIM = 0;
+const int TP_DEATH = 1;
+const int TP_CROUCH = 4;
+const int TP_LAUNCH = 5;
+const int TP_FLY = 6;
+const float TROOP_RUN_LEAN = 0.42;
+const float TROOP_RUN_TWIST = 0.16;
+const float TROOP_RUN_RAISE = -0.5;
+const float TROOP_RUN_PUMP = 0.16;
+const float TROOP_KICK_SECONDS = 0.16;
+const float TROOP_KICK_ARMS = 0.3;
+const float TROOP_KICK_TORSO = 0.12;
+const float TROOP_KICK_NECK = 0.1;
+const float TROOP_KICK_SETTLE = 0.05;
+const float TROOP_FLASH_LIFE = 0.09;
+const float TROOP_FLINCH_TORSO = 0.4;
+const float TROOP_FLINCH_TWIST = 0.5;
+const float TROOP_FLINCH_NECK = 0.35;
+const float TROOP_FLINCH_KNEE = 0.35;
+const float TROOP_FLINCH_ARMS = 0.3;
+const float TROOP_FLASH_SHARE = 0.4;
+const float TROOP_BREATH = 0.035;
+const float TROOP_BREATH_RATE = 0.9;
+const float TROOP_FLOP = 0.12;
+const float TROOP_FLOP_FROM = 0.42;
+const float TROOP_FLOP_SPAN = 0.18;
+const float JET_TRAIL = 0.4;
+const float JET_FLUTTER = 0.12;
+const float JET_FLUTTER_RATE = 1.3;
+const float JET_BANK_LEGS = 0.5;
+const float JET_BANK_TORSO = 0.3;
+const float JET_BALANCE = 0.4;
+const float JET_THRUST_DRAG = 0.3;
+const float JET_THRUST_HOVER = 0.25;
+const float JET_FLAIL = 0.8;
+const float JET_FLAIL_RATE = 2.6;
+const float TROOP_CROUCH_TO = 0.25;
+// A muzzle flash is built this share of its size (LowPolyMesh.STAR_BUILT), so its bounds stay the gun's.
+const float STAR_BUILT = 0.02;
+const float TROOP_LAUNCH_FROM = 0.3;
+const float TROOP_FLY_FROM = 0.55;
+// END TROOP CONSTANTS
+// BEGIN TROOP TABLES (Rig.GAIT_WALK, GAIT_RUN, SWAY_WALK, TROOP_POSES; the rig scenario checks them)
+const float TROOP_GAIT_WALK[18] = float[](
+	0.68, 0.48, 1.25, 0.2, 0.35, 0.22,
+	0.66, 0.42, 1.2, 0.28, 0.3, 0.18,
+	0.0, 0.5, 0.0, 0.0, 0.0, 0.0
+);
+const float TROOP_GAIT_RUN[6] = float[](
+	0.85, 0.34, 1.7, 0.3, 0.5, 0.25
+);
+const float TROOP_SWAY_WALK[21] = float[](
+	0.13, 0.07, 0.1, 0.05, 0.08, 0.7, 0.6,
+	0.07, 0.17, 0.16, 0.06, 0.12, 0.6, 0.7,
+	0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
+);
+const vec3 TROOP_POSES[294] = vec3[](
+	vec3(0.18, -0.6, 0.0), vec3(-0.08, 0.58, 0.0), vec3(0.156, 0.696, -0.062), vec3(-1.587, 1.408, -0.268),
+	vec3(-1.005, 0.0, 0.0), vec3(0.299, 0.0, 0.0), vec3(-0.42, 0.0, 0.06), vec3(0.32, 0.0, -0.06),
+	vec3(0.42, 0.0, 0.0), vec3(0.16, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(-0.48, 0.0, 0.0),
+	vec3(0.488, -0.938, -1.336), vec3(0.0, 0.0, 0.0), vec3(-0.45, 0.2, 0.1), vec3(-0.5, 0.3, 0.2),
+	vec3(-2.3, 0.3, 0.7), vec3(-1.4, -0.4, -1.0), vec3(0.3, 0.0, 0.0), vec3(-0.9, 0.0, 0.0),
+	vec3(-0.7, 0.0, 0.15), vec3(-0.2, 0.0, -0.2), vec3(1.1, 0.0, 0.0), vec3(0.5, 0.0, 0.0),
+	vec3(0.4, 0.0, 0.0), vec3(0.2, 0.0, 0.0), vec3(1.6, 0.8, 0.9), vec3(0.0, 0.0, 0.0),
+	vec3(0.75, -0.2, 0.1), vec3(0.5, -0.4, 0.0), vec3(-1.2, 0.2, 0.5), vec3(-0.5, 0.5, -0.4),
+	vec3(-0.3, 0.0, 0.0), vec3(-1.2, 0.0, 0.0), vec3(-1.1, 0.0, 0.15), vec3(-0.6, 0.0, -0.1),
+	vec3(1.6, 0.0, 0.0), vec3(1.1, 0.0, 0.0), vec3(0.3, 0.0, 0.0), vec3(0.5, 0.0, 0.0),
+	vec3(-1.2, -0.6, 0.4), vec3(0.0, 0.0, 0.0), vec3(0.55, 0.4, 0.35), vec3(0.4, 0.5, -0.4),
+	vec3(-0.3, 0.0, 0.9), vec3(0.6, 0.0, -0.3), vec3(-0.8, 0.0, 0.0), vec3(0.6, 0.0, 0.0),
+	vec3(-1.3, 0.0, 0.25), vec3(-1.0, 0.0, -0.3), vec3(2.0, 0.0, 0.0), vec3(1.8, 0.0, 0.0),
+	vec3(0.6, 0.0, 0.0), vec3(0.5, 0.0, 0.0), vec3(0.9, 1.2, -0.6), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(-0.4, 0.15, 0.1), vec3(-0.5, 0.3, 0.2), vec3(-1.9, 0.2, 0.5), vec3(-1.6, -0.2, -0.4),
+	vec3(0.4, 0.0, 0.0), vec3(-0.2, 0.0, 0.0), vec3(-0.8, 0.0, 0.2), vec3(-0.3, 0.0, -0.25),
+	vec3(1.2, 0.0, 0.0), vec3(0.6, 0.0, 0.0), vec3(0.4, 0.0, 0.0), vec3(0.2, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.8, -0.2, 0.05), vec3(0.45, -0.3, 0.0),
+	vec3(-0.9, 0.3, 0.6), vec3(-0.3, 0.4, -0.5), vec3(-0.2, 0.0, 0.0), vec3(-0.8, 0.0, 0.0),
+	vec3(-0.4, 0.0, 0.1), vec3(-1.0, 0.0, -0.1), vec3(1.4, 0.0, 0.0), vec3(0.8, 0.0, 0.0),
+	vec3(0.3, 0.0, 0.0), vec3(0.5, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.6, 0.4, 0.4), vec3(0.45, 0.5, -0.4), vec3(-0.2, 0.0, 1.0), vec3(0.5, 0.0, -0.4),
+	vec3(-0.6, 0.0, 0.0), vec3(0.5, 0.0, 0.0), vec3(-1.4, 0.0, 0.3), vec3(-1.1, 0.0, -0.3),
+	vec3(2.1, 0.0, 0.0), vec3(1.9, 0.0, 0.0), vec3(0.6, 0.0, 0.0), vec3(0.5, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.55, 0.0, 0.0), vec3(-0.35, 0.0, 0.0),
+	vec3(0.35, 0.0, 0.0), vec3(0.35, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(-0.95, 0.0, 0.06), vec3(-0.75, 0.0, -0.06), vec3(1.5, 0.0, 0.0), vec3(1.3, 0.0, 0.0),
+	vec3(-0.55, 0.0, 0.0), vec3(-0.55, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.2, 0.0, 0.0), vec3(-0.55, 0.0, 0.0), vec3(-2.3, 0.0, 0.0), vec3(-2.3, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.3, 0.0, 0.0), vec3(-0.2, 0.0, 0.0),
+	vec3(0.2, 0.0, 0.0), vec3(0.9, 0.0, 0.0), vec3(0.5, 0.0, 0.0), vec3(0.1, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(-0.1, 0.0, 0.0), vec3(-0.75, 0.0, 0.0),
+	vec3(-1.65, 0.0, 0.0), vec3(-1.65, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.45, 0.0, 0.1), vec3(0.2, 0.0, -0.1), vec3(0.9, 0.0, 0.0), vec3(0.4, 0.0, 0.0),
+	vec3(0.6, 0.0, 0.0), vec3(0.5, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(-0.12, 0.0, 0.0), vec3(0.15, 0.0, 0.0), vec3(0.1, 0.0, 0.35), vec3(-0.62, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.12, 0.0, 0.0), vec3(-0.35, 0.0, 0.0), vec3(-0.15, 0.0, 0.0),
+	vec3(0.25, 0.0, 0.0), vec3(0.45, 0.0, 0.0), vec3(-0.2, 0.0, 0.0), vec3(-0.1, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(-0.4, 0.3, 0.3), vec3(-0.5, 0.0, 0.3),
+	vec3(-1.8, 0.0, 0.8), vec3(-1.2, 0.0, -0.9), vec3(0.4, 0.0, 0.0), vec3(-0.5, 0.0, 0.0),
+	vec3(-0.6, 0.0, 0.3), vec3(0.2, 0.0, -0.3), vec3(0.9, 0.0, 0.0), vec3(0.3, 0.0, 0.0),
+	vec3(0.2, 0.0, 0.0), vec3(0.3, 0.0, 0.0), vec3(1.2, 0.5, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.6, -0.3, -0.3), vec3(0.5, 0.0, -0.2), vec3(-0.6, 0.0, 1.2), vec3(-2.0, 0.0, -0.5),
+	vec3(-0.6, 0.0, 0.0), vec3(0.2, 0.0, 0.0), vec3(0.3, 0.0, 0.4), vec3(-0.5, 0.0, -0.4),
+	vec3(0.4, 0.0, 0.0), vec3(1.0, 0.0, 0.0), vec3(0.4, 0.0, 0.0), vec3(0.1, 0.0, 0.0),
+	vec3(-1.0, -0.4, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.2, 0.6, 0.5), vec3(0.3, 0.4, -0.5),
+	vec3(-1.0, 0.0, 1.4), vec3(-0.8, 0.0, -1.3), vec3(0.6, 0.0, 0.0), vec3(0.6, 0.0, 0.0),
+	vec3(-0.9, 0.0, 0.5), vec3(-0.2, 0.0, -0.5), vec3(1.2, 0.0, 0.0), vec3(1.3, 0.0, 0.0),
+	vec3(0.5, 0.0, 0.0), vec3(0.4, 0.0, 0.0), vec3(0.8, 1.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0),
+	vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0)
+);
+// END TROOP TABLES
+
+struct TroopDrive {
+	float x;
+	float y;
+	float w;
+	float clock;
+	float persona;
+	float battle;
+	float walk;
+	float run;
+	float aim;
+	float shot;
+	float wind;
+	float kick;
+	float flinch;
+	float die;
+	float live;
+	int variant;
+	float v1;
+	float v2;
+};
+
+TroopDrive troop_drive(vec4 state, float clock) {
+	TroopDrive d;
+	d.x = state.x;
+	d.y = state.y;
+	d.w = state.w;
+	d.clock = clock;
+	d.persona = floor(state.z * 0.5);
+	float hit = state.z - 2.0 * d.persona;
+	d.battle = d.persona >= 1.0 ? 1.0 : 0.0;
+	d.walk = clamp(state.y, 0.0, 1.0);
+	d.run = clamp(state.y - 1.0, 0.0, 1.0);
+	d.aim = max(-state.y, 0.0);
+	float odd = state.x >= 2.0 ? 1.0 : 0.0;
+	float fire = state.x - 2.0 * odd;
+	d.shot = min(fire, RIG_STRIKE_SECONDS);
+	d.wind = clamp((fire - RIG_STRIKE_SECONDS) / RIG_WIND_SHARE, 0.0, 1.0);
+	d.kick = d.aim * (1.0 - smoothstep(0.0, TROOP_KICK_SECONDS, d.shot));
+	d.flinch = d.battle * hit * hit;
+	d.die = smoothstep(0.0, RIG_DIE_SPAN, state.w);
+	d.live = 1.0 - d.die;
+	d.variant = int(d.persona) % 3;
+	d.v1 = fract(d.persona * 0.618034);
+	d.v2 = fract(d.persona * 0.381966 + 0.27);
+	return d;
+}
+
+// The toon shader's white flash from a battle instance's z (2 persona + hit): the hit's first
+// TROOP_FLASH_SHARE, 0 outside a battle.
+float rig_hit_flash(float z) {
+	float hit = z - 2.0 * floor(z * 0.5);
+	return clamp((hit - (1.0 - TROOP_FLASH_SHARE)) / TROOP_FLASH_SHARE, 0.0, 1.0);
+}
+
+// A leg's gait at its cycle's share u by the six numbers of a TROOP_GAIT_* row from `at`: the hip's
+// swing, the knee's bend, the ankle's pitch (Rig._gait).
+vec3 troop_gait(float u, float theta, float duty, float swing, float stance, float push, float toe) {
+	float s;
+	float knee;
+	float pitch;
+	if (u < duty) {
+		float p = u / duty;
+		s = 1.0 - 2.0 * p;
+		knee = stance * sin(PI * p);
+		pitch = push * smoothstep(0.6, 1.0, p) - toe * (1.0 - smoothstep(0.0, 0.2, p));
+	} else {
+		float t = (u - duty) / (1.0 - duty);
+		float m = -2.0 * (1.0 - duty) / duty;
+		float t2 = t * t;
+		float t3 = t2 * t;
+		s = -(2.0 * t3 - 3.0 * t2 + 1.0) + (t3 - 2.0 * t2 + t) * m + (-2.0 * t3 + 3.0 * t2) + (t3 - t2) * m;
+		knee = swing * sin(PI * t);
+		pitch = mix(push, -toe, smoothstep(0.0, 0.45, t));
+	}
+	float hip = -asin(clamp(sin(theta) * s / cos(knee * 0.5), -0.95, 0.95)) - knee * 0.5;
+	return vec3(hip, knee, pitch - hip - knee);
+}
+
+vec3 troop_pose(int style, int pose, int joint) {
+	return TROOP_POSES[(style * TROOP_POSE_COUNT + pose) * TROOP_JOINTS + joint];
+}
+
+vec3 troop_dive_pose(int joint, float k) {
+	float crouch = smoothstep(0.0, TROOP_CROUCH_TO, k) * (1.0 - smoothstep(TROOP_LAUNCH_FROM, 0.5, k));
+	float launch = smoothstep(TROOP_LAUNCH_FROM, 0.5, k) * (1.0 - smoothstep(TROOP_FLY_FROM, 0.8, k));
+	float fly = smoothstep(TROOP_FLY_FROM, 0.8, k);
+	return troop_pose(TROOP_BREACHER, TP_CROUCH, joint) * crouch + troop_pose(TROOP_BREACHER, TP_LAUNCH, joint) * launch
+		+ troop_pose(TROOP_BREACHER, TP_FLY, joint) * fly;
+}
+
+vec3 troop_jet(int joint, int side, float sgn, TroopDrive d, float pivot_x) {
+	float flying = d.y >= 0.0 ? d.battle : 0.0;
+	float drag = (d.y * 3.0 - 1.0) * flying + (1.0 - flying);
+	float bank = (d.x - RIG_BANK_BASE) * flying;
+	float aim = d.aim;
+	float flutter = sin(TAU * JET_FLUTTER_RATE * d.clock + PI * float(side) + d.persona);
+	float flail = sin(TAU * JET_FLAIL_RATE * d.clock + 2.1 * float(side) + float(joint));
+	vec3 live = troop_pose(TROOP_JET, TP_AIM, joint) * aim;
+	if (joint == TJ_TORSO) {
+		live.z += -JET_BANK_TORSO * bank;
+		live.x += -TROOP_KICK_TORSO * d.kick - TROOP_FLINCH_TORSO * d.flinch;
+		live.y += TROOP_FLINCH_TWIST * (d.v1 - 0.5) * d.flinch;
+	} else if (joint == TJ_NECK) {
+		live.z += JET_BANK_TORSO * 0.6 * bank;
+		live.x += TROOP_KICK_NECK * d.kick - TROOP_FLINCH_NECK * d.flinch;
+	} else if (joint == TJ_SHOULDER_L) {
+		live.x += JET_BALANCE * (drag - 1.0) * flying;
+		live.z += JET_BALANCE * abs(bank) + 0.08 * flutter * d.battle;
+	} else if (joint == TJ_SHOULDER_R) {
+		live.x += -TROOP_KICK_ARMS * d.kick + TROOP_KICK_SETTLE * aim * d.wind + TROOP_FLINCH_ARMS * d.flinch;
+	} else if (joint == TJ_HIP_L || joint == TJ_HIP_L + 1) {
+		live.x += (JET_TRAIL * (drag - 1.0) * flying + JET_FLUTTER * flutter * d.battle) + TROOP_FLINCH_KNEE * d.flinch;
+		live.z += JET_BANK_LEGS * bank;
+	} else if (joint == TJ_HIP_L + 2 || joint == TJ_HIP_L + 3) {
+		live.x += 0.3 * max(drag - 1.0, 0.0) * flying + 0.6 * JET_FLUTTER * (1.0 + flutter) * d.battle;
+	} else if (joint == TJ_THRUST) {
+		float thrust = 1.0 + RIG_THRUST_FLUTTER * d.battle * sin(TAU * (RIG_THRUST_RATE * d.clock + 0.37 * pivot_x))
+			+ JET_THRUST_DRAG * clamp(abs(drag - 1.0), 0.0, 1.0) * flying - JET_THRUST_HOVER * aim;
+		float sputter = fract(d.clock * 7.0 + d.persona * 0.3) < 0.45 ? 1.0 : 0.2;
+		return vec3(thrust * d.live + 0.8 * sputter * d.die * (1.0 - smoothstep(0.5, 0.85, d.w)), 0.0, 0.0);
+	}
+	vec3 angles = live * d.live;
+	if (d.die > 0.0) {
+		vec3 pose = troop_pose(TROOP_JET, TP_DEATH + d.variant, joint);
+		if (joint >= TJ_SHOULDER_L && joint <= TJ_ANKLE_R) {
+			pose.x += JET_FLAIL * flail;
+		}
+		angles += pose * d.die;
+	}
+	return angles;
+}
+
+// The angles (X, Y, Z radians; a thrust's scale in x) of the troop channel `channel` driven by `d`
+// (Rig.troop_angles).
+vec3 troop_angles(int channel, TroopDrive d, float pivot_x) {
+	int c = channel - RIG_TROOP_BASE;
+	int style = c / RIG_TROOP_STRIDE;
+	int joint = c - style * RIG_TROOP_STRIDE;
+	int side = joint % 2;
+	float sgn = 1.0 - 2.0 * float(side);
+	if (style == TROOP_JET) {
+		return troop_jet(joint, side, sgn, d, pivot_x);
+	}
+	float x = d.x;
+	vec3 live = vec3(0.0);
+	float die = d.die;
+	int sw = style * 7;
+	int gw = style * 6;
+	float step = cos(PI * x);
+	float bob = cos(TAU * x);
+	float duty = TROOP_GAIT_WALK[gw + 1];
+	float lateral = cos(PI * (x - duty));
+	float breath = d.battle * sin(TAU * TROOP_BREATH_RATE * d.clock + d.persona * 1.7);
+	float dive = style == TROOP_BREACHER ? d.aim : 0.0;
+	float aim = style == TROOP_RANGER ? d.aim : 0.0;
+	float walk = d.walk;
+	float run = d.run;
+	if (dive > 0.0) {
+		die = 0.0;
+		walk = 1.0 - smoothstep(0.0, TROOP_CROUCH_TO, dive);
+		run = walk;
+	}
+	if (joint == TJ_TORSO) {
+		float twist = TROOP_SWAY_WALK[sw] * (0.8 + 0.4 * d.v1) * mix(1.0, TROOP_RUN_TWIST / max(TROOP_SWAY_WALK[sw], 0.001), run);
+		live = vec3(TROOP_SWAY_WALK[sw + 2] + TROOP_SWAY_WALK[sw + 3] * bob + TROOP_RUN_LEAN * run, twist * step,
+			-TROOP_SWAY_WALK[sw + 1] * lateral) * walk;
+		live.x += d.battle * (d.v2 - 0.5) * 0.1 + TROOP_BREATH * breath * (1.0 - walk);
+		live += troop_pose(style, TP_AIM, joint) * aim;
+		live.x += -TROOP_KICK_TORSO * d.kick - TROOP_FLINCH_TORSO * d.flinch;
+		live.y += TROOP_FLINCH_TWIST * (d.v1 - 0.5) * d.flinch;
+	} else if (joint == TJ_NECK) {
+		float twist = TROOP_SWAY_WALK[sw] * (0.8 + 0.4 * d.v1);
+		live = vec3(-(TROOP_SWAY_WALK[sw + 2] + TROOP_SWAY_WALK[sw + 3] * bob) * 0.6,
+			-TROOP_SWAY_WALK[sw + 5] * twist * step + (d.v1 - 0.5) * 0.3,
+			TROOP_SWAY_WALK[sw + 6] * TROOP_SWAY_WALK[sw + 1] * lateral) * walk;
+		live.x -= TROOP_RUN_LEAN * run * 0.7;
+		live += troop_pose(style, TP_AIM, joint) * aim;
+		live.x += TROOP_KICK_NECK * d.kick - TROOP_FLINCH_NECK * d.flinch - TROOP_BREATH * 0.5 * breath;
+	} else if (joint == TJ_SHOULDER_L || joint == TJ_SHOULDER_R) {
+		float lift = TROOP_SWAY_WALK[sw + 4] * cos(TAU * x - 0.6) * walk + (TROOP_RUN_RAISE + TROOP_RUN_PUMP * step) * run;
+		live = troop_pose(style, TP_AIM, joint) * aim;
+		live.x += lift - TROOP_KICK_ARMS * d.kick + TROOP_KICK_SETTLE * aim * d.wind + TROOP_FLINCH_ARMS * d.flinch
+			+ TROOP_BREATH * 0.6 * breath;
+	} else if (joint == TJ_ELBOW_L || joint == TJ_ELBOW_R) {
+		live = troop_pose(style, TP_AIM, joint) * aim;
+		if (style == TROOP_BREACHER) {
+			live.x += -0.08 * bob * walk - 0.35 * run;
+		}
+	} else if (joint >= TJ_HIP_L && joint <= TJ_ANKLE_R) {
+		float u = fract(x * 0.5 + 0.5 * float(side));
+		vec3 g = troop_gait(u, TROOP_GAIT_WALK[gw], TROOP_GAIT_WALK[gw + 1], TROOP_GAIT_WALK[gw + 2],
+			TROOP_GAIT_WALK[gw + 3], TROOP_GAIT_WALK[gw + 4], TROOP_GAIT_WALK[gw + 5]);
+		if (run > 0.0) {
+			g = mix(g, troop_gait(u, TROOP_GAIT_RUN[0], TROOP_GAIT_RUN[1], TROOP_GAIT_RUN[2], TROOP_GAIT_RUN[3],
+				TROOP_GAIT_RUN[4], TROOP_GAIT_RUN[5]), run);
+		}
+		int part = (joint - TJ_HIP_L) / 2;
+		live.x = g[part] * walk;
+		if (part == 0 && style == TROOP_BREACHER) {
+			live.z = 0.06 * sgn * lateral * walk;
+		}
+		live += troop_pose(style, TP_AIM, joint) * aim;
+		if (part == 1) {
+			live.x += TROOP_FLINCH_KNEE * d.flinch;
+		} else if (part == 2) {
+			live.x -= TROOP_FLINCH_KNEE * d.flinch;
+		}
+	} else if (joint == TJ_GUN) {
+		live = troop_pose(style, TP_AIM, joint) * aim;
+	}
+	vec3 angles = live * d.live;
+	if (dive > 0.0) {
+		angles += troop_dive_pose(joint, dive);
+	}
+	if (die > 0.0) {
+		float flop = TROOP_FLOP * sin(PI * clamp((d.w - TROOP_FLOP_FROM) / TROOP_FLOP_SPAN, 0.0, 1.0));
+		angles += troop_pose(style, TP_DEATH + d.variant, joint) * (die + flop);
+	}
+	return angles;
+}
+
+// The muzzle flash's size (0 to 1) for `d` (Rig.flash_amount).
+float troop_flash(TroopDrive d) {
+	return d.aim * d.live * (1.0 - smoothstep(0.0, TROOP_FLASH_LIFE, d.shot));
+}
+
+// `v` and `n` moved by the troop joint `joint` (pivot xyz, channel): turned X outermost, then Y,
+// then Z, about the pivot, as Rig.troop_basis turns them, or scaled (the thrust); a legacy joint as
+// rig_move moves it.
+void troop_move(inout vec3 v, inout vec3 n, vec4 joint, vec4 state, TroopDrive d) {
+	int channel = int(joint.w + 0.5);
+	if (channel == 0) {
+		return;
+	}
+	if (channel < RIG_TROOP_BASE) {
+		rig_move(v, n, joint, state);
+		return;
+	}
+	vec3 a = troop_angles(channel, d, joint.x);
+	if ((channel - RIG_TROOP_BASE) % RIG_TROOP_STRIDE == TJ_THRUST) {
+		v = joint.xyz + (v - joint.xyz) * a.x;
+		return;
+	}
+	float cx = cos(a.x);
+	float sx = sin(a.x);
+	float cy = cos(a.y);
+	float sy = sin(a.y);
+	float cz = cos(a.z);
+	float sz = sin(a.z);
+	mat3 r = mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, cx, sx), vec3(0.0, -sx, cx))
+		* mat3(vec3(cy, 0.0, -sy), vec3(0.0, 1.0, 0.0), vec3(sy, 0.0, cy))
+		* mat3(vec3(cz, sz, 0.0), vec3(-sz, cz, 0.0), vec3(0.0, 0.0, 1.0));
+	v = joint.xyz + r * (v - joint.xyz);
+	n = r * n;
+}
+
 // A rigged vertex and its normal posed: by its own joint, then by its parent's (on the clock's
-// march under MARCH at a zero state, on `clock`).
-void effect_rig(int flags, vec4 joint, vec4 parent, vec4 state, float clock, inout vec3 v, inout vec3 n) {
+// march under MARCH at a zero state, on `clock`); a troop's (RIG_DEEP) by its four, `third` and
+// `fourth` after the parent; a muzzle flash's (STAR) corners first put on its centre (their offsets
+// are their UVs, `uv`), which effect_star opens again.
+void effect_rig(int flags, vec4 joint, vec4 parent, vec4 third, vec4 fourth, vec4 state, float clock, vec2 uv,
+		inout vec3 v, inout vec3 n) {
 	if (!has_flag(flags, FLAG_RIG)) {
+		return;
+	}
+	if (has_flag(flags, FLAG_RIG_DEEP)) {
+		if (has_flag(flags, FLAG_STAR)) {
+			v -= vec3(uv, 0.0) * STAR_BUILT;
+		}
+		TroopDrive d = troop_drive(state, clock);
+		troop_move(v, n, joint, state, d);
+		troop_move(v, n, parent, state, d);
+		troop_move(v, n, third, state, d);
+		troop_move(v, n, fourth, state, d);
 		return;
 	}
 	vec4 posed = state;
@@ -561,6 +992,20 @@ void effect_rig(int flags, vec4 joint, vec4 parent, vec4 state, float clock, ino
 	}
 	rig_move(v, n, joint, posed);
 	rig_move(v, n, parent, posed);
+}
+
+// A muzzle flash's corner (STAR), its centre posed at `v` in the mesh's space: opened by its offset
+// `uv` in the camera's plane (`inv_view`'s right and up), as far as the shot's flash says, and drawn a
+// little towards the camera, out of the muzzle's bell. `model` scales uniformly.
+vec3 effect_star(vec3 v, vec2 uv, vec4 state, float clock, mat4 model, mat4 inv_view) {
+	float amount = troop_flash(troop_drive(state, clock));
+	vec3 out_world = (inv_view[0].xyz * uv.x + inv_view[1].xyz * uv.y + inv_view[2].xyz * 0.08) * amount;
+	return v + transpose(mat3(model)) * out_world / dot(model[0].xyz, model[0].xyz);
+}
+
+// The gait (effect_gait), but on a troop's vertex (RIG_DEEP), whose body moves by its rig.
+vec3 effect_gait_of(int flags, vec3 vertex, vec4 custom, float clock, vec3 origin) {
+	return has_flag(flags, FLAG_RIG_DEEP) ? vertex : effect_gait(vertex, custom, clock, origin);
 }
 
 // How far through its climb a RISE part is at `clock`, 0 to 1.

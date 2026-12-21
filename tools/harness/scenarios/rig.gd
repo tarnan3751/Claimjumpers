@@ -2,15 +2,21 @@ extends HarnessScenario
 ## The part rig, sockets and defence aim (docs/reference/art-style.md, **Rig** and **Sockets**;
 ## docs/reference/battle-view.md, **Aim and muzzles**), proven on the ranger and the laser turret.
 ##
+## Part 0, the troops' rig (Rig, **the troops' rig**): its scalar constants and its tables in
+## effects.gdshaderinc (between its BEGIN and END TROOP CONSTANTS and TROOP TABLES lines) hold Rig's
+## numbers, within TABLE_SLACK.
+##
 ## Part 1, the poses: a row of rangers on the field, the base's own views hidden, each one instance
 ## of one MultiMesh (the shaders read a pose from INSTANCE_CUSTOM only there) given a fixed state
-## (POSES): standing, walking at three phases, aiming half and fully raised, and a shot's kick at
-## two moments; turned in profile, facing the screen's left, so the stride and the raise show.
-## Checks on the CPU, through Rig's mirror of the shaders' angles, posing every vertex of the mesh
-## (its CUSTOM1 and CUSTOM2): at each walking phase the forward leg is the one the phase says and
-## no point dips below the ground; the muzzle socket points up across the chest as built (port arms,
-## more than PORT_UP up and to the left), within AIM_SLACK of level and forward fully aimed, and
-## kicked up by a shot.
+## (POSES, in battle: persona 1): standing, walking at three phases, aiming half and fully raised,
+## and a shot's kick at two moments; turned in profile, facing the screen's left, so the stride and
+## the raise show. Checks on the CPU, through Rig's mirror of the shaders' angles, posing every
+## vertex of the mesh (its four joints, BattleUnits._joint_arrays): at each walking phase the forward
+## leg is the one the phase says and no point dips below its soles (which the battle stands on the
+## ground); the muzzle socket points up
+## across the chest as built (port arms, more than PORT_UP up and to the left), within AIM_SLACK of
+## level and forward fully aimed, and kicked up by a shot; and fully aimed, at the kick and walking,
+## the left glove stays on the blaster (its middle within HAND_SLACK of the blaster's line).
 ##
 ## Part 1b, the roster: every unit type's model drawn as built at a zero state (outside a battle,
 ## every row at rest, a flame's flicker too), and posed through Rig at ROSTER_STATES (walking at
@@ -36,9 +42,9 @@ extends HarnessScenario
 ## [label, x, y]: the instance state (Rig) of each ranger in the row.
 const POSES: Array[Array] = [
 	["standing", 0.0, 0.0],
-	["walking, left leg forward", 0.5, 1.0],
-	["walking, legs passing", 1.0, 1.0],
-	["walking, right leg forward", 1.5, 1.0],
+	["walking, left leg forward", 0.0, 1.0],
+	["walking, legs passing", 0.5, 1.0],
+	["walking, right leg forward", 1.0, 1.0],
 	["aim half raised", 1.0, -0.5],
 	["aimed", 1.0, -1.0],
 	["shot, at the kick", 0.0, -1.0],
@@ -48,7 +54,9 @@ const SPACING := 1.0
 const PROFILE := -90.0
 const GROUND_SLACK := 0.005
 const AIM_SLACK := 0.12
-const PORT_UP := 0.8
+const PORT_UP := 0.7
+const HAND_SLACK := 0.07
+const TABLE_SLACK := 0.0001
 const AIM_TOLERANCE := 10.0
 ## How far a turret's bolt may start from the muzzle socket it left: the shake of a hit
 ## (BattleView.SHAKE) moves the turret after its shot, either way.
@@ -80,9 +88,80 @@ var _last_shooter := 0
 
 
 func run(main: MainScript) -> void:
+	_constants()
+	_tables()
 	_roster(main)
 	await _poses(main)
 	await _battle(main)
+
+
+## The troops' scalar constants in effects.gdshaderinc (between its BEGIN and END TROOP CONSTANTS
+## lines) against Rig's: each shader name read as Rig's own, or without its RIG_ or TROOP_ prefix
+## (STAR_BUILT is LowPolyMesh's).
+func _constants() -> void:
+	var text := FileAccess.get_file_as_string("res://src/game/effects.gdshaderinc")
+	var from := text.find("// BEGIN TROOP CONSTANTS")
+	var to := text.find("// END TROOP CONSTANTS")
+	check(from >= 0 and to > from, "effects.gdshaderinc marks the troops' constants")
+	if from < 0 or to <= from:
+		return
+	var rig: Dictionary = (Rig as Script).get_script_constant_map()
+	var mesh: Dictionary = (LowPolyMesh as Script).get_script_constant_map()
+	var checked := 0
+	var astray := PackedStringArray()
+	for line: String in text.substr(from, to - from).split("\n"):
+		var parts := line.strip_edges().split(" ", false)
+		if parts.size() < 5 or parts[0] != "const":
+			continue
+		var name := parts[2]
+		var value := parts[4].trim_suffix(";").to_float()
+		var ours: Variant = null
+		for candidate: String in [name, name.trim_prefix("RIG_"), name.trim_prefix("TROOP_")]:
+			if rig.has(candidate):
+				ours = rig[candidate]
+				break
+		if ours == null and mesh.has(name):
+			ours = mesh[name]
+		if ours == null or absf(float(ours) - value) > TABLE_SLACK:
+			astray.append("%s %s (Rig: %s)" % [name, value, ours])
+		checked += 1
+	check(checked > 40 and astray.is_empty(), "the shaders' %d troop constants are Rig's (%s)" % [checked,
+		"; ".join(astray)])
+
+
+## The troops' tables in effects.gdshaderinc against Rig's.
+func _tables() -> void:
+	var text := FileAccess.get_file_as_string("res://src/game/effects.gdshaderinc")
+	var from := text.find("// BEGIN TROOP TABLES")
+	var to := text.find("// END TROOP TABLES")
+	check(from >= 0 and to > from, "effects.gdshaderinc holds the troops' tables")
+	if from < 0 or to <= from:
+		return
+	var block := text.substr(text.find("\n", from), to - text.find("\n", from))
+	var lists: Dictionary[String, PackedFloat32Array] = {}
+	for name: String in ["TROOP_GAIT_WALK", "TROOP_GAIT_RUN", "TROOP_SWAY_WALK", "TROOP_POSES"]:
+		var at := block.find("const ", block.find(name) - 12)
+		var open := block.find("(", block.find("](", at) + 1)
+		var close := block.find(");", open)
+		var numbers := PackedFloat32Array()
+		var body := block.substr(open + 1, close - open - 1).replace("vec3", " ").replace("(", " ").replace(")", " ")
+		for item: String in body.split(",", false):
+			if item.strip_edges() != "":
+				numbers.append(item.strip_edges().to_float())
+		lists[name] = numbers
+	var want: Dictionary[String, PackedFloat32Array] = {
+		"TROOP_GAIT_WALK": PackedFloat32Array(Rig.GAIT_WALK), "TROOP_GAIT_RUN": PackedFloat32Array(Rig.GAIT_RUN),
+		"TROOP_SWAY_WALK": PackedFloat32Array(Rig.SWAY_WALK), "TROOP_POSES": PackedFloat32Array(),
+	}
+	for v: Vector3 in Rig.TROOP_POSES:
+		want["TROOP_POSES"].append_array(PackedFloat32Array([v.x, v.y, v.z]))
+	for name: String in want:
+		var got := lists[name]
+		var worst := 0.0 if got.size() == want[name].size() else INF
+		for i: int in mini(got.size(), want[name].size()):
+			worst = maxf(worst, absf(got[i] - want[name][i]))
+		check(worst <= TABLE_SLACK, "the shaders' %s is Rig's (%d numbers, %d in Rig; worst %.6f)" % [name, got.size(),
+			want[name].size(), worst])
 
 
 func _roster(main: MainScript) -> void:
@@ -95,18 +174,20 @@ func _roster(main: MainScript) -> void:
 			continue
 		var inner: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM1]
 		var outer: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM2]
+		var joints := BattleUnits._joint_arrays(meshes.body)
 		var ground := main.catalog.unit_class(unit) == "ground"
 		var lowest := INF
 		var astray := PackedStringArray()
 		var bank := BattleUnits.BANK_MAX_GROUND if ground else BattleUnits.BANK_MAX
 		var hovers := false
 		for i: int in range(3, inner.size(), 4):
-			hovers = hovers or roundi(inner[i]) == Rig.BANK or roundi(outer[i]) == Rig.BANK
+			hovers = hovers or roundi(inner[i]) == Rig.BANK or roundi(outer[i]) == Rig.BANK \
+				or Rig.troop_style(roundi(inner[i])) == Rig.JET
 		var off_rest := 0.0
+		var rest := Color(0, 0, 0, 0)
+		var rest_drive := Rig.drive(rest, 0.0)
 		for i: int in vertices.size():
-			var rig := Vector4(inner[i * 4], inner[i * 4 + 1], inner[i * 4 + 2], inner[i * 4 + 3])
-			var rig2 := Vector4(outer[i * 4], outer[i * 4 + 1], outer[i * 4 + 2], outer[i * 4 + 3])
-			off_rest = maxf(off_rest, Rig.posed(vertices[i], rig, rig2, Color(0, 0, 0, 0)).distance_to(vertices[i]))
+			off_rest = maxf(off_rest, BattleUnits._posed_vertex(vertices[i], joints, i, rest, rest_drive).distance_to(vertices[i]))
 		check(off_rest < 0.00001, "%s: drawn as built at a zero state (%.6f moved at most)" % [unit, off_rest])
 		for xy: Vector2 in ROSTER_STATES:
 			if hovers and xy.y > 0.0:
@@ -116,18 +197,17 @@ func _roster(main: MainScript) -> void:
 				state.r = Rig.BANK_BASE + xy.x * bank if hovers else xy.x
 			var posed := PackedVector3Array()
 			posed.resize(vertices.size())
+			var d := Rig.drive(state, 0.0)
 			for i: int in vertices.size():
-				var rig := Vector4(inner[i * 4], inner[i * 4 + 1], inner[i * 4 + 2], inner[i * 4 + 3])
-				var rig2 := Vector4(outer[i * 4], outer[i * 4 + 1], outer[i * 4 + 2], outer[i * 4 + 3])
-				posed[i] = Rig.posed(vertices[i], rig, rig2, state)
+				posed[i] = BattleUnits._posed_vertex(vertices[i], joints, i, state, d)
 				lowest = minf(lowest, posed[i].y)
 			for name: String in meshes.sockets:
 				var socket: LowPolyMesh.Socket = meshes.sockets[name]
-				var at := Rig.posed(socket.position, socket.rig, socket.rig2, state)
+				var at := Rig.posed(socket.position, socket.rig, socket.rig2, state, socket.rig3, socket.rig4, d)
 				var near := INF
 				for i: int in vertices.size():
-					if Vector4(inner[i * 4], inner[i * 4 + 1], inner[i * 4 + 2], inner[i * 4 + 3]) == socket.rig \
-							and Vector4(outer[i * 4], outer[i * 4 + 1], outer[i * 4 + 2], outer[i * 4 + 3]) == socket.rig2:
+					if BattleUnits._joint_at(joints, 0, i) == socket.rig and BattleUnits._joint_at(joints, 1, i) == socket.rig2 \
+							and BattleUnits._joint_at(joints, 2, i) == socket.rig3 and BattleUnits._joint_at(joints, 3, i) == socket.rig4:
 						near = minf(near, posed[i].distance_to(at))
 				if near > SOCKET_REACH:
 					astray.append("%s at %s (%.3f)" % [name, xy, near])
@@ -150,38 +230,60 @@ func _poses(main: MainScript) -> void:
 	var meshes := UnitModels.meshes("ranger", Parts.Tier.BASE)
 	var arrays := meshes.body.surface_get_arrays(0)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	check(arrays[Mesh.ARRAY_CUSTOM1] != null and arrays[Mesh.ARRAY_CUSTOM2] != null,
-		"the ranger's mesh carries its rig in CUSTOM1 and CUSTOM2")
-	var inner: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM1]
-	var outer: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM2]
+	check(arrays[Mesh.ARRAY_CUSTOM1] != null and arrays[Mesh.ARRAY_CUSTOM0] != null,
+		"the ranger's mesh carries its troop rig in CUSTOM1, CUSTOM2, CUSTOM0 and CUSTOM3")
+	var joints := BattleUnits._joint_arrays(meshes.body)
 	var socket: LowPolyMesh.Socket = meshes.sockets.get("muzzle")
 	check(socket != null, "the ranger has a muzzle socket")
-	if socket == null or inner.size() != vertices.size() * 4:
+	if socket == null or arrays[Mesh.ARRAY_CUSTOM0] == null:
 		return
-	check(roundi(socket.rig.w) == Rig.PORT and roundi(socket.rig2.w) == Rig.AIM,
-		"its muzzle turns on its grip (PORT) under the aim group")
+	var gun := Rig.troop(Rig.RANGER, Rig.TJ_GUN)
+	check(roundi(socket.rig.w) == gun and roundi(socket.rig2.w) == Rig.troop(Rig.RANGER, Rig.TJ_ELBOW_R)
+		and roundi(socket.rig4.w) == Rig.troop(Rig.RANGER, Rig.TJ_TORSO),
+		"its muzzle turns with its gun hand (the wrist, the elbow, the shoulder and the torso)")
+	var knees: Array[int] = [Rig.troop(Rig.RANGER, Rig.TJ_KNEE_L), Rig.troop(Rig.RANGER, Rig.TJ_KNEE_R)]
+	var ankles: Array[int] = [Rig.troop(Rig.RANGER, Rig.TJ_ANKLE_L), Rig.troop(Rig.RANGER, Rig.TJ_ANKLE_R)]
+	var left_hand := Rig.troop(Rig.RANGER, Rig.TJ_ELBOW_L)
+	var scale: float = UnitModels.InfantryModels.RANGER_SCALE
+	var bake := Figures.joints(Vector3.ZERO, 0.0, UnitModels.InfantryModels._low_ready(), Figures.PRIMARY_HEADS, scale)
+	var glove := bake.wrists[0] * Vector3(0, -0.042 * scale, 0)
 
 	for spec: Array in POSES:
-		var state := Color(spec[1], spec[2], 0, 0)
+		var state := Color(spec[1], spec[2], Rig.troop_z(1, 0.0), 0)
+		var d := Rig.drive(state, 0.0)
 		var lowest := INF
+		var soles := INF
 		var knee_z := [0.0, 0.0]
 		var knee_n := [0, 0]
+		var hand := Vector3.ZERO
+		var hand_n := 0
 		for i: int in vertices.size():
-			var rig := Vector4(inner[i * 4], inner[i * 4 + 1], inner[i * 4 + 2], inner[i * 4 + 3])
-			var rig2 := Vector4(outer[i * 4], outer[i * 4 + 1], outer[i * 4 + 2], outer[i * 4 + 3])
-			var at := Rig.posed(vertices[i], rig, rig2, state)
+			var at := BattleUnits._posed_vertex(vertices[i], joints, i, state, d)
 			lowest = minf(lowest, at.y)
-			var channel := roundi(rig.w)
-			if channel == Rig.KNEE_L or channel == Rig.KNEE_R:
-				var s := 0 if channel == Rig.KNEE_L else 1
+			var channel := roundi(BattleUnits._joint_at(joints, 0, i).w)
+			if channel in ankles:
+				soles = minf(soles, at.y)
+			if channel in knees:
+				var s := knees.find(channel)
 				knee_z[s] += at.z
 				knee_n[s] += 1
-		var direction := Rig.posed_direction(socket.direction, socket.rig, socket.rig2, state)
+			# The left glove: its vertices round the hand's middle as built.
+			if channel == left_hand and vertices[i].distance_to(glove) < 0.075 * scale:
+				hand += at
+				hand_n += 1
+		hand /= maxi(hand_n, 1)
+		var direction := Rig.posed_direction(socket.direction, socket.rig, socket.rig2, state, socket.rig3, socket.rig4, d)
+		var muzzle := Rig.posed(socket.position, socket.rig, socket.rig2, state, socket.rig3, socket.rig4, d)
+		var along := direction.normalized()
+		var off_line := (hand - muzzle).cross(along).length()
 		var left_z: float = knee_z[0] / maxi(1, knee_n[0])
 		var right_z: float = knee_z[1] / maxi(1, knee_n[1])
-		say("%s: lowest %.4f, shins' mean z left %.3f right %.3f, muzzle direction %s" % [spec[0], lowest, left_z,
-			right_z, direction])
-		check(lowest >= -GROUND_SLACK, "%s: no point below the ground (%.4f)" % [spec[0], lowest])
+		say("%s: lowest %.4f, shins' mean z left %.3f right %.3f, muzzle direction %s, left glove %.3f off the blaster's line"
+			% [spec[0], lowest, left_z, right_z, direction, off_line])
+		# The battle lifts a troop onto its lowest sole (BattleUnits' ground tables): nothing may dip
+		# below its soles.
+		check(lowest - soles >= -GROUND_SLACK, "%s: no point below its soles, which the battle stands on the ground (%.4f)"
+			% [spec[0], lowest - soles])
 		match spec[0]:
 			"walking, left leg forward":
 				check(left_z > right_z + 0.05, "%s: the left leg is ahead" % spec[0])
@@ -193,8 +295,10 @@ func _poses(main: MainScript) -> void:
 					% carried)
 			"aimed":
 				check(absf(direction.y) < AIM_SLACK and direction.z > 0.9, "aimed: the rifle is level and forward")
+				check(off_line < HAND_SLACK, "aimed: the left glove is on the blaster (%.3f off its line)" % off_line)
 			"shot, at the kick":
 				check(direction.y > AIM_SLACK, "at the kick: the rifle is kicked up")
+				check(off_line < HAND_SLACK, "at the kick: the left glove stays on the blaster (%.3f off its line)" % off_line)
 
 	var root := Node3D.new()
 	main.add_child(root)
@@ -213,7 +317,7 @@ func _poses(main: MainScript) -> void:
 		for k: int in POSES.size():
 			multimesh.set_instance_transform(k, Transform3D(Basis(Vector3.UP, yaw), across * (first + SPACING * k)))
 			multimesh.set_instance_color(k, Color.WHITE)
-			multimesh.set_instance_custom_data(k, Color(POSES[k][1], POSES[k][2], 0, 0))
+			multimesh.set_instance_custom_data(k, Color(POSES[k][1], POSES[k][2], Rig.troop_z(1, 0.0), 0))
 		var instance := MultiMeshInstance3D.new()
 		instance.multimesh = multimesh
 		root.add_child(instance)

@@ -205,15 +205,26 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   the spot faster than `TURN_STEPPING` steps through the turn (its phase moves by the arc its hips
   turn through) and aims only once it faces its target. Every unit is
   deployed facing `DEPLOY_YAW` and turns onto its course from there. While a unit aims, a type whose
-  aimed `muzzle` (on `Rig.AIM`, as its own joint or its parent's) does not point straight ahead (the
-  ranger's blaster, 21 degrees to its left once brought down from port arms) turns further by the
-  yaw of the muzzle's level direction off +Z at full
-  aim, times the aim's share, so the muzzle points at its target; the yaw is derived from the
+  aimed `muzzle` (on `Rig.AIM`, as its own joint or its parent's, or on a troop's joints) does not
+  point straight ahead turns further by the yaw of the muzzle's level direction off +Z at full
+  aim, times the aim's share (the ranger's shouldered blaster points within a degree of ahead), so the muzzle points at its target; the yaw is derived from the
   socket, not a constant, and a muzzle within `AIM_YAW_VERTICAL` (30 degrees) of vertical, or not on
   `AIM` (the brawler's fists), gives none.
 - **Custom data** (`INSTANCE_CUSTOM`, read by the toon, ink and hologram shaders through
-  `effects.gdshaderinc`): x the gait's phase in steps walked, y the gait's share, z the hit flash, w
-  the death's fade. A walking ground unit hops once a step (a step is `STRIDE`, 0.45, of its model's
+  `effects.gdshaderinc`): x the gait's phase in steps walked, y the gait's share, z twice the unit's
+  persona plus its hit (`Rig.troop_z`: the persona 1 to 8 from its id, `Rig.persona_of`, which varies
+  a troop's gait and picks its death; the hit 1 as a shot lands, 0 `HIT_SPAN` (0.3 s) on, the
+  toon shader whitening its first 0.12 s), w the death's fade. A human troop (the ranger, the
+  breacher, the jet trooper: `art-style.md`, **The troops' rig**) does not hop: its legs walk it,
+  its step is what its planted ankle travels a step (from its mesh, `_troop_tables`), so the foot
+  does not slide, and its body's lift on the instance (its ground tables: over a gait cycle, walking
+  and running, and aimed) stands its planted sole on the ground, so it bobs with its stride; the
+  breacher's y is its walk's share, and once that is full 1 plus its run-in's (`_run_shown`: `_run`,
+  eased at `RUN_EASE` towards its lean's share as it closes on its target), so what the shaders
+  decode (walk up to 1, run over 1) is what its lift and its step use; it runs in on a longer,
+  bounding stride; the jet
+  trooper's y in flight is its drag (its moving share and how far that lags its moving), which swings
+  its legs, and its bank is on its instance (about its middle), not its rig. A walking ground unit hops once a step (a step is `STRIDE`, 0.45, of its model's
   height), leans forward and sways, the shear growing with the vertex's height; the share follows
   walking or standing at `GAIT_EASE` a second. A walker (the siege walker, the titan: on the heavy
   hips) steps what its legs reach instead, twice its hip's height times the sine of its hips' swing
@@ -229,7 +240,7 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   flight from the zero state of a model outside a battle, and a flame flickers only in battle): its
   drawn heading's turn rate times `BANK_GAIN` (0.2), at most `BANK_MAX` (25 degrees) in the air and
   `BANK_MAX_GROUND` (12) for a ground unit hovering low, eased at `BANK_EASE` (10) a second. A hit
-  (a defence's shot arriving, a lightning strike) whitens it over `HIT_SECONDS` (0.12). A rigged
+  (a defence's shot arriving, a lightning strike) whitens it over the first 0.12 s of its hit in z. A rigged
   type walks with its legs while the gait shows (the hip and knee channels read x and y as above). A
   type whose mesh carries a channel that reads the aim (`Rig.AIMING`: the ranger's and the jet
   trooper's arms, the ranger's gun on its grip, the brawler's punch, a slide's recoil (the dune
@@ -255,8 +266,13 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   (`RECOIL`, per type: pitched back about its feet, or a hovering or flying unit's middle, and
   shoved back, instantly, easing home; a burst's each round kicks again; a hovering type springs
   past its rest once; the bomber lifts as its bomb leaves; a figure is also squashed by
-  `KICK_SQUASH`, so its kick reads at the play camera); a hit's flinch over `FLINCH_SECONDS`
-  (0.22: a figure squashed and shoved, a machine shoved and pitched back, an aircraft dropped too); a
+  `KICK_SQUASH`, so its kick reads at the play camera, but for a troop, whose kick is in its arms and
+  shoulders and its body only rocks a little: the ranger 0.04 radians, the jet trooper shoved back
+  0.2 in the air); a hit's flinch over `FLINCH_SECONDS`
+  (0.22: a figure squashed and shoved, a machine shoved and pitched back, an aircraft dropped too;
+  a troop's over `TROOP_FLINCH_SECONDS`, 0.3, squashed only `TROOP_SQUASH`, its rig flinching); a
+  troop's lift (above) and the jet trooper's bank, carried into its death and easing out as it
+  falls; a
   hovering type's rock as it sets off and stops and its lean into its flight (`ROCK`, `LEAN`: the
   jet trooper 25 degrees); an air unit with a fixed gun pitched down at the near face of what it
   shoots (`ATTACK_PITCH`: the gunship at most 46 degrees, the jet trooper 20); the brawler's lunge with each blow and its rock back on the wind-up (`LUNGE`,
@@ -277,12 +293,16 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   `art-style.md`, **Rig**). The fall is the instance's transform, so every part and the outline go
   together: a figure is knocked back `KNOCK_BACK` as it topples (`TOPPLE`, 80 degrees) along the
   screen's width (the battle camera's fixed yaw), on the side behind it, so it lies across the
-  screen, and bounces as it lands; a walker drops where it stands as its legs fold, pitched forward
+  screen, and bounces as it lands; a troop falls by its persona's death, as its rig poses it
+  (mod 3): knocked back onto its back, pitched forward onto its face (68 degrees), or spun
+  (`SPUN`, 1.3 radians) and dropped to a side, kept off the ground by that death's own posed extreme
+  points (`_hull_dead`, three a type), and bounces as it lands; a walker drops where it stands as its legs fold, pitched forward
   12 degrees and rolled 6 to a side, squashed as it lands; any other ground machine rolls over a
   side's bottom edge (the dune runner 110 degrees, onto its back, the hover tank 70, the rest 35; by its id's parity)
   and settles to the ground, a hovering one dropping first as its hover fails (`HOVER_FAIL`); an
-  aircraft (the jet trooper too) spirals down `SPIRAL_TURNS` (1.5) turns, nose down 25 degrees and
-  rolled 30, to the ground over its whole death. The rest fall over the first `FALL_SHARE` (0.45),
+  aircraft spirals down `SPIRAL_TURNS` (1.5) turns, nose down 25 degrees and rolled 30, to the
+  ground over its whole death; the jet trooper's jetpack fails over `DEATH_SECONDS` (0.85), turning
+  only `JET_TURNS` (0.35) as it drops, its limbs flailing. The rest fall over the first `FALL_SHARE` (0.45),
   faster as they go, and lie where they fell. Throughout, it is kept so the lowest of its model's
   extreme points (the vertices furthest along 26 directions, as built and as posed dead, in the
   share the rig has posed it) stays `GROUND_MARGIN` over the ground, so no part shows through it
@@ -290,10 +310,16 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   drawn, under its exit (**Weapons**: a figure's cloud of dust, a wreck's fireball, a crash's or a
   blast's explosion as it hits the ground); the fade (w) thins its outline only over its last
   0.15, so a fallen body keeps its line; a dying brawler keeps its stand-off (**Body**), so it falls
-  at the wall. A breacher dives onto its target over `CHARGE_DIVE` (0.12 s: pitched 70 degrees,
-  leaping forward and up), timed from the sim's steps, not from the frames drawn
+  at the wall. A breacher dives onto its target over `CHARGE_DIVE` (0.42 s: its rig crouches it,
+  launches it and flies it stretched out at the wall, `art-style.md`, **The troops' rig**; its y
+  minus the dive's progress; pitched 70 degrees from `CHARGE_PITCH_FROM` of the way on, off the
+  ground from `Rig.LAUNCH_FROM` on an arc `CHARGE_HOP` high, its lowest point on the ground until
+  then, `_dive_low`; leaping forward its reach, `_dive_reach`, so its front ends at its reach of
+  the face, against it, never in the building), timed from the sim's steps, not from the frames drawn
   (`BattleUnits.after_step`, given the view's clock): each step dates its blow by the steps its
-  speed takes to close its gap to its reach, and once that is due within `CHARGE_DIVE` of the next
+  speed takes to close its gap to its reach, plus `CHARGE_LAG` (0.15 s: the sim walks it to the
+  middle of a cell in reach, round its path's corners, three ticks later than the straight line
+  says), and once that is due within `CHARGE_DIVE` of the next
   step's end the dive begins, dated to end on the blow's step and never before the step, so the
   sim's blow, whose blast BattleView draws on its tick, comes as the dive ends; the blow poses it
   between `CHARGE_LATE` (0.9) and `CHARGE_LAST` (0.99) of the way through the dive at once (a timed
@@ -308,7 +334,9 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   dies a figure's death, with its dust; a blow that comes as it gets up poses it diving again (above),
   so a charge always goes off at its dive's end.
 - **Shots**: a unit's hit (`UNIT_HIT`) that is a shot (**Weapons**: not a blow or a charge) goes
-  through `BattleUnits.shoot`, which fires it on the next draw (the same frame) through
+  through `BattleUnits.shoot`, which fires it on the next draw (the same frame; a troop's is released
+  before the troop is drawn, so the frame it leaves on draws its kick, and it leaves its muzzle as
+  drawn kicked, its flash the star on its muzzle, not the record's) through
   `BattleEffects.fire` with its type's weapon record: from the record's sockets in turn, the shot's
   index from 0 picking one (`muzzle` on even shots and `muzzle_2` on odd ones for a twin weapon,
   the parity the rig's sides take turns on; the bomber's `bay`, the skimmer's `eye`), posed by the

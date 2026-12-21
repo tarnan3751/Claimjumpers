@@ -66,6 +66,14 @@ const RIBBON := 131072
 ## limbs, hands and feet and their plates, a few pixels wide at the play camera, where the 4 px dots
 ## and the shadow map's texels broke a part into grey speckle.
 const SOLID := 262144
+## A troop's part (LowPolyMesh.deep): with RIG, its vertices carry four joints, not two (Rig, **the
+## troops' rig**), and the gait's hop and sway leave it alone, its body moving by its rig. Set by
+## LowPolyMesh, never by a Surf.
+const RIG_DEEP := 524288
+## A muzzle flash on a troop's gun (LowPolyMesh.star): a star collapsed onto its centre, posed with
+## its part and opened facing the camera by the shot's flash (Rig.flash_amount). Set by star(), never
+## by a Surf.
+const STAR := 1048576
 ## The flags whose parts are never outlined, whatever `outline` says.
 const NO_OUTLINE := FLICKER | JITTER | HOLO
 

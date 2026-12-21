@@ -6,7 +6,8 @@ extends Node3D
 ##
 ## Each instance's transform carries where the unit is and which way it faces, its custom data
 ## (INSTANCE_CUSTOM, effects.gdshaderinc) what the shaders animate: x the gait's phase in steps
-## walked, y how much of the gait shows, z the hit flash, w the death's fade. A hovering type's x
+## walked, y how much of the gait shows, z twice the unit's persona plus its hit (Rig.troop_z), w the
+## death's fade. A hovering type's x
 ## is Rig.BANK_BASE plus its bank in radians instead (Rig.BANK): its turn rate (the drawn
 ## heading's change a second) times BANK_GAIN, at most BANK_MAX, eased at BANK_EASE. A type whose mesh carries a channel that
 ## reads the aim (Rig.AIMING: the ranger's arms, a gun's slide, the brawler's punch, the bomber's bay)
@@ -33,7 +34,8 @@ extends Node3D
 ## the same, so the brawler's fists punch in turn; socket_point() gives any of its
 ## sockets (`muzzle`, `muzzle_2`, `bay`, `exhaust`, …) as last drawn. An aiming unit's shot is held
 ## until its aim's share reaches AIM_READY, so a bolt never leaves a rifle still rising. A hit
-## flashes it for HIT_SECONDS and flinches it (_body, the body layer: a shot's kick, a hit's flinch,
+## flashes it (the hit in its state, over HIT_SPAN: the toon shader whitens its first share) and
+## flinches it (_body, the body layer: a shot's kick, a hit's flinch,
 ## a hovering type's rock and lean, a melee blow's lunge, all on the instance's transform). A death
 ## plays over its class's seconds (death_seconds(): FIGURE_DEATH, MACHINE_DEATH), the rig posing the
 ## model dying from its fade (w), and at its end the unit is drawn no more; the fall is the
@@ -75,6 +77,8 @@ const FALL_SHARE := 0.45
 ## aircraft's spin (turns), nose-down pitch (25) and roll (30) on its way down.
 const TOPPLE := 1.3963
 const KNOCK_BACK := 0.16
+## A troop spun and dropped (its third death) turns this far about its height as it falls.
+const SPUN := 1.3
 const BOUNCE := 0.05
 const BOUNCE_SHARE := 0.12
 const WALKER_PITCH := 0.2094
@@ -86,25 +90,39 @@ const HOVER_FAIL := 0.35
 ## timed from the sim's steps (after_step), not from the frames that happen to be drawn, to end on
 ## the step its blow (the sim's, whose blast BattleView draws at once) is due, the ticks its speed
 ## takes to bring it within its reach; CHARGE_DIVE seconds, pitching CHARGE_PITCH (70 degrees) as it
-## leaps CHARGE_REACH forward and CHARGE_HOP up, its body gone under its blast. A dive given up
+## leaps at the wall and CHARGE_HOP up (_dive), its body gone under its blast. A dive given up
 ## (below) is not begun again on the same target. Its blow poses it at least CHARGE_LATE of the way
 ## through the dive at once, whatever was running, never back (charge()), so the frame its blow is
 ## drawn in always shows it diving, never upright, at any frame rate: at most CHARGE_LAST of the way
 ## through, so the dive's own end (its body gone, its death over) never comes before that frame.
-const CHARGE_LEAN := 0.35
+const CHARGE_LEAN := 0.12
 const CHARGE_RUN_IN := 1.5
-const CHARGE_DIVE := 0.12
+const CHARGE_DIVE := 0.42
 const CHARGE_PITCH := 1.2217
-const CHARGE_REACH := 0.3
-const CHARGE_HOP := 0.12
+const CHARGE_HOP := 0.16
+## A troop's dive (the breacher's: Rig's TP_CROUCH to TP_FLY over its progress): it pitches from
+## CHARGE_PITCH_FROM of the dive on, and leaves the ground at Rig.LAUNCH_FROM; its front ends at its
+## reach (the sim blows it where it stands within its reach of its target's face: its reach worked
+## out from its posed body, _dive_reach), so it slams against the face rather than into the building.
+const CHARGE_PITCH_FROM := 0.4
+## How fast a breacher's run-in share follows its closing on its target (a second).
+const RUN_EASE := 3.0
+## The samples a troop's ground tables take over a gait cycle (two steps) and over a dive.
+const LIFT_SAMPLES := 32
+const DIVE_SAMPLES := 16
 const CHARGE_LATE := 0.9
 const CHARGE_LAST := 0.99
 ## A dive whose blow has not come CHARGE_WAIT after it ended (another breacher's blast took its wall,
 ## or its target changed) is given up: the breacher gets back up over CHARGE_RISE and walks on.
 const CHARGE_WAIT := 0.1
+## How much later than its straight-line estimate a charging unit's blow comes (the sim walks it
+## to the middle of a cell in reach, round its path's corners): three ticks, as the bunch measures.
+const CHARGE_LAG := 0.15
 const CHARGE_RISE := 0.25
 ## Every how many vertices one is posed for a model's extreme points posed dead (_dead_extremes).
 const DEAD_SAMPLE := 3
+## A troop's soles: its ankles' vertices within this of the lowest of them (_troop_tables).
+const SOLE_BAND := 0.03
 ## How far over the ground a fallen model's lowest extreme point is kept (its extreme points are a
 ## few vertices, so a vertex between them may lie a little lower).
 const GROUND_MARGIN := 0.03
@@ -113,7 +131,11 @@ const DEATH_ROLL_DEFAULT := 0.6109
 const SPIRAL_TURNS := 1.5
 const DIVE_PITCH := 0.4363
 const DIVE_ROLL := 0.5236
-const HIT_SECONDS := 0.12
+## A death's seconds per type, over its class's (a jet trooper's jetpack failing takes longer than an
+## aircraft's crash: it flails as it falls).
+const DEATH_SECONDS := {"jet_trooper": 0.85}
+## A jet trooper's fall: its turns about its own height as it drops (an aircraft spirals SPIRAL_TURNS).
+const JET_TURNS := 0.35
 ## How fast the gait's share follows walking or standing (a second), and how fast a unit turns
 ## (the share of the way a second, as an exponential rate), per type and for any other: the infantry
 ## snap round, the heavy machines swing. A walker turning on the spot faster than TURN_STEPPING
@@ -175,7 +197,7 @@ const DEPLOY_JITTER := 0.1
 ## the shove back, world units; the lift, world units; the seconds it takes to ease home), from the
 ## shot (a burst's each round). A hovering type springs past its rest once on the way home.
 const RECOIL := {
-	"ranger": Vector4(0.32, 0.2, 0.0, 0.14), "jet_trooper": Vector4(0.22, 0.1, 0.0, 0.22),
+	"ranger": Vector4(0.04, 0.05, 0.0, 0.14), "jet_trooper": Vector4(0.1, 0.2, 0.0, 0.3),
 	"dune_runner": Vector4(0.12, 0.06, 0.0, 0.1), "skimmer": Vector4(0.0, 0.12, 0.0, 0.18),
 	"siege_walker": Vector4(0.18, 0.12, 0.0, 0.32), "hover_tank": Vector4(0.25, 0.22, 0.0, 0.5),
 	"titan": Vector4(0.12, 0.12, 0.0, 0.42), "gunship": Vector4(0.2, 0.05, 0.0, 0.25),
@@ -184,11 +206,18 @@ const RECOIL := {
 ## A hit's flinch over FLINCH_SECONDS, eased out: a figure squashes by FLINCH_SQUASH (and widens
 ## half as much) and is shoved back FLINCH_SHOVE; a machine is shoved back and pitched back by
 ## FLINCH_PITCH; an aircraft drops FLINCH_DROP as well.
+## A troop's flinch is its rig's (Rig.FLINCH_*), over TROOP_FLINCH_SECONDS, with only TROOP_SQUASH
+## of a squash here. Every unit's state carries its hit over HIT_SPAN, 1 as the shot lands and 0
+## HIT_SPAN on (Rig.troop_z): the toon shader whitens its first Rig.FLASH_SHARE (0.12 s), a troop's
+## rig flinches by it.
 const FLINCH_SECONDS := 0.22
+const TROOP_FLINCH_SECONDS := 0.3
+const HIT_SPAN := 0.3
 ## A figure's kick also squashes it this much (and widens it half as much), so it reads at the play
-## camera's 25 pixels.
+## camera's 25 pixels; a troop's kick is in its arms and shoulders (Rig.KICK_*), not squashed.
 const KICK_SQUASH := 0.2
 const FLINCH_SQUASH := 0.2
+const TROOP_SQUASH := 0.06
 const FLINCH_SHOVE := 0.1
 const FLINCH_PITCH := 0.1
 const FLINCH_DROP := 0.1
@@ -279,9 +308,13 @@ var _death_seconds := PackedFloat32Array()
 var _roll := PackedFloat32Array()
 var _box: Array[AABB] = []
 var _hull: Array[PackedVector3Array] = []
+## Per type, its extreme points posed dead, for each of the three deaths (Rig's variants; every
+## one the same but on a troop), type * 3 + variant.
 var _hull_dead: Array[PackedVector3Array] = []
-## The extreme points posed dead, by mesh, kept from battle to battle (_dead_extremes).
-static var _dead_hulls: Dictionary[Mesh, PackedVector3Array] = {}
+## The extreme points posed dead, by mesh, kept from battle to battle (_dead_extremes): three each.
+static var _dead_hulls: Dictionary[Mesh, Array] = {}
+## A troop mesh's ground tables (_troop_tables), kept from battle to battle.
+static var _troop_cache: Dictionary[Mesh, Array] = {}
 var _charges := PackedByteArray()
 ## Per type: whether it strikes in melee, its fist's reach forward at a punch's full stretch, and its
 ## reach in the sim (world units).
@@ -300,6 +333,18 @@ var _attack_pitch := PackedFloat32Array()
 ## (CHARGE_RUN_IN), from a corner of the biggest footprint (0 for any other type); its speed (world
 ## units a second).
 var _kick_for := PackedFloat32Array()
+## Per type, a troop's (Rig, **the troops' rig**): its style (-1 for any other type); its body's lift
+## over a gait cycle (LIFT_SAMPLES, at the full walk and the breacher's full run) and fully aimed, so
+## its lowest sole stands on the ground (the bob comes from its legs); its step walking and running
+## (what its planted foot travels a step, so it does not slide); over its dive (DIVE_SAMPLES), the
+## lift that keeps its lowest point on the ground, and how far forward it reaches (_dive_reach).
+var _style := PackedInt32Array()
+var _lift_walk: Array[PackedFloat32Array] = []
+var _lift_run: Array[PackedFloat32Array] = []
+var _lift_aim := PackedFloat32Array()
+var _run_stride := PackedFloat32Array()
+var _dive_low: Array[PackedFloat32Array] = []
+var _dive_reach := PackedFloat32Array()
 ## Per type: how long a burst's later rounds keep coming after a shot (0 for one round), and their gap.
 var _burst_for := PackedFloat32Array()
 var _burst_gap := PackedFloat32Array()
@@ -338,6 +383,10 @@ var _held_at := PackedFloat32Array()
 ## began its dive (-1 none).
 var _go := PackedFloat32Array()
 var _dive_at := PackedFloat32Array()
+## Per unit: its persona (Rig.persona_of: its gait's and its death's variety), and a breacher's
+## run-in share (eased at RUN_EASE).
+var _persona := PackedInt32Array()
+var _run := PackedFloat32Array()
 ## Per unit: its fall once it has fallen and is posed dead (its landing's bounce or squash on top),
 ## kept, and whether it does.
 var _lain: Array[Transform3D] = []
@@ -418,10 +467,12 @@ func setup(sim: BattleSim, catalog: Catalog, army: Dictionary, levels: Dictionar
 		_altitude.append(altitude)
 		_top.append(box.end.y + altitude)
 		_middle.append(box.get_center().y + altitude)
+		var style := _troop_style(meshes.body)
+		_style.append(style)
 		var fall := Fall.MACHINE
 		if not ground:
 			fall = Fall.AIRCRAFT
-		elif _has_channel(meshes.body, Rig.HIP_L):
+		elif _has_channel(meshes.body, Rig.HIP_L) or style == Rig.RANGER or style == Rig.BREACHER:
 			fall = Fall.FIGURE
 		elif _has_channel(meshes.body, Rig.HIP_HEAVY_L):
 			fall = Fall.WALKER
@@ -437,13 +488,15 @@ func setup(sim: BattleSim, catalog: Catalog, army: Dictionary, levels: Dictionar
 			_stride.append(2.0 * leg * sin(Rig.HEAVY_HIP * _hop[_hop.size() - 1]))
 		else:
 			_stride.append(float(WHEEL_STRIDE.get(unit, STRIDE * box.size.y)))
-		_death_seconds.append(FIGURE_DEATH if fall == Fall.FIGURE else MACHINE_DEATH)
+		_death_seconds.append(float(DEATH_SECONDS.get(unit, FIGURE_DEATH if fall == Fall.FIGURE else MACHINE_DEATH)))
 		_roll.append(float(DEATH_ROLL.get(unit, DEATH_ROLL_DEFAULT)))
 		_box.append(box)
 		_hull.append(_extremes(meshes.body))
-		# Only a walking type's legs fold dying, so only its lowest point moves.
-		_hull_dead.append(_dead_extremes(meshes.body) if fall == Fall.FIGURE or fall == Fall.WALKER \
-			else _hull[_hull.size() - 1])
+		# Only a walking type's legs (or a troop's limbs) fold dying, so only its lowest point moves.
+		var deads: Array = _dead_extremes(meshes.body) if fall == Fall.FIGURE or fall == Fall.WALKER or style >= 0 \
+			else [_hull[_hull.size() - 1], _hull[_hull.size() - 1], _hull[_hull.size() - 1]]
+		for variant: int in 3:
+			_hull_dead.append(deads[variant])
 		_charges.append(1 if _weapons[_weapons.size() - 1].kind == Weapons.Kind.CHARGE else 0)
 		var melee := _weapons[_weapons.size() - 1].kind == Weapons.Kind.MELEE and muzzle != null
 		_melee.append(1 if melee else 0)
@@ -454,6 +507,22 @@ func setup(sim: BattleSim, catalog: Catalog, army: Dictionary, levels: Dictionar
 		_near_from.append((_range[_range.size() - 1] + STAND_RAMP if melee else CHARGE_RUN_IN) + widest * 0.7072
 			if melee or charging else 0.0)
 		_speed.append(catalog.unit_speed(unit) / 1000.0)
+		var tables: Array = _troop_tables(meshes.body, style) if style == Rig.RANGER or style == Rig.BREACHER else []
+		if tables.is_empty():
+			_lift_walk.append(PackedFloat32Array())
+			_lift_run.append(PackedFloat32Array())
+			_lift_aim.append(0.0)
+			_run_stride.append(_stride[_stride.size() - 1])
+			_dive_low.append(PackedFloat32Array())
+			_dive_reach.append(0.0)
+		else:
+			_lift_walk.append(tables[0])
+			_lift_run.append(tables[1])
+			_lift_aim.append(tables[2])
+			_stride[_stride.size() - 1] = tables[3]
+			_run_stride.append(tables[4])
+			_dive_low.append(tables[5])
+			_dive_reach.append(_range[_range.size() - 1] - float(tables[6]))
 		var recoil: Vector4 = RECOIL.get(unit, Vector4.ZERO)
 		_recoil.append(recoil)
 		_rock.append(float(ROCK.get(unit, 0.0)))
@@ -521,7 +590,7 @@ func socket_point(id: int, name: String) -> Vector3:
 	var drawn := _drawn_as[u]
 	if socket == null:
 		return Vector3(drawn.origin.x, _middle[_type[u]], drawn.origin.z)
-	return drawn * Rig.posed(socket.position, socket.rig, socket.rig2, _state[u])
+	return drawn * Rig.posed(socket.position, socket.rig, socket.rig2, _state[u], socket.rig3, socket.rig4)
 
 
 ## Whether unit `id`'s model has the socket `name`.
@@ -586,6 +655,8 @@ func after_step(now: float) -> void:
 		_blow[u] = 0
 		_go[u] = 0.0
 		_dive_at[u] = -1.0
+		_persona[u] = Rig.persona_of(u + 1)
+		_run[u] = 0.0
 		_offset[u] = Vector2.ZERO
 		_stand_to[u] = Vector2.ZERO
 		_gap_left[u] = INF
@@ -648,7 +719,7 @@ func _time_dive(u: int, t: int, now: float) -> void:
 	if _spent[u] == 1 and target == _dive_for[u]:
 		return
 	var steps := ceilf(maxf(_gap_left[u], 0.0) / (_speed[t] * BattleView.TICK_SECONDS))
-	var blow := now + steps * BattleView.TICK_SECONDS
+	var blow := now + steps * BattleView.TICK_SECONDS + CHARGE_LAG
 	if blow - CHARGE_DIVE <= now + BattleView.TICK_SECONDS:
 		_dive_at[u] = maxf(blow - CHARGE_DIVE, now)
 		_dive_for[u] = target
@@ -764,7 +835,7 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 		if _aims[t] == 1 or _attack_pitch[t] > 0.0:
 			var attacking := state == BattleArmy.ATTACKING and not dying
 			_aim[u] = move_toward(_aim[u], 1.0 if attacking and _gait[u] == 0.0 and _bank[u] == 0.0 else 0.0, ease_aim)
-		_phase[u] = fmod(_phase[u] + moved / _stride[t], 2.0)
+		_phase[u] = fmod(_phase[u] + moved / lerpf(_stride[t], _run_stride[t], _run_shown(u)), 2.0)
 		if _wheeled[t] == 1 and aiming and _gait[u] > 0.0:
 			_phase[u] = move_toward(_phase[u], roundf(_phase[u]), ROLL_OUT * delta)
 		if _hovers[t] == 1 and delta > 0.0:
@@ -774,23 +845,42 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 				var turned := -angle_difference(was, _yaw[u]) / delta
 				var banking := clampf(turned * BANK_GAIN, -_bank_max[t], _bank_max[t])
 				_bank[u] = lerpf(_bank[u], banking, ease_bank)
-		var flash := 0.0
+		var hit := 0.0
 		if _flash_at[u] >= 0.0:
 			var since := now - _flash_at[u]
-			flash = 1.0 - since / HIT_SECONDS if since >= 0.0 and since < HIT_SECONDS else 0.0
+			hit = 1.0 - since / HIT_SPAN if since >= 0.0 and since < HIT_SPAN else 0.0
+		var style := _style[t]
+		if style >= 0 and _hovers[t] == 0:
+			# A walking troop's run-in share (the breacher's), eased.
+			var running := _lean_k[u] * _go[u] if walking and _charges[t] == 1 else 0.0
+			_run[u] = move_toward(_run[u], running, RUN_EASE * delta)
+		# A troop's shot leaves on the frame it is drawn kicked, from its muzzle as drawn kicked (its
+		# flash is on the muzzle, Surf.STAR); any other's after the frame, as before.
+		var fire_now := false
+		if style >= 0:
+			fire_now = _release(u, t, now, dying, aiming, effects)
 		var placed := Transform3D(Basis(Vector3.UP, _yaw[u] + _aim_yaw[t] * _aim[u]),
 			Vector3(at.x, lift + _altitude[t], at.y))
+		var dive := -1.0
 		if dying:
+			if style == Rig.JET and _bank[u] != 0.0:
+				# Its bank as it was hit, easing out as it falls (_bank eases to 0 while it dies).
+				var roll := Basis(Vector3.BACK, _bank[u])
+				placed = placed * Transform3D(roll, _pivot[t] - roll * _pivot[t])
 			placed = placed * _fallen(u, t, fade)
+			if _charged[u] == 1:
+				dive = minf(fade, 1.0)
 		elif _dive_at[u] >= 0.0 and now >= _dive_at[u]:
-			placed = placed * _dive(t, minf((now - _dive_at[u]) / CHARGE_DIVE, 1.0))
+			dive = minf((now - _dive_at[u]) / CHARGE_DIVE, 1.0)
+			placed = placed * _dive(t, dive)
 		elif _rise_at[u] >= 0.0:
 			var up := (now - _rise_at[u]) / CHARGE_RISE
 			if up >= 1.0:
 				_rise_at[u] = -1.0
 			else:
-				placed = placed * _dive(t, 1.0 - smoothstep(0.0, 1.0, up))
-		elif now - _fired_at[u] < _kick_for[t] or now - _flash_at[u] < FLINCH_SECONDS \
+				dive = 1.0 - smoothstep(0.0, 1.0, up)
+				placed = placed * _dive(t, dive)
+		elif style >= 0 or now - _fired_at[u] < _kick_for[t] or now - _flash_at[u] < _flinch_seconds(t) \
 				or (_leg[t] > 0.0 and _gait[u] > 0.0) or (_melee[t] == 1 and _aim[u] > 0.0 and (now - _fired_at[u] < Rig.PUNCH_BACK
 					or now - _fired_at[u] > _fire_seconds[t] - Rig.WIND_SECONDS)) \
 				or (_charges[t] == 1 and _lean_k[u] > 0.0 and _go[u] > 0.0) or (_attack_pitch[t] > 0.0 and _aim[u] > 0.0) \
@@ -803,7 +893,15 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			x = Rig.BANK_BASE + _bank[u]
 		elif _fall[t] == Fall.WALKER:
 			x += Rig.HEAVY_BASE
-		var custom := Color(x, _gait[u] * _hop[t], flash, fade)
+		var z := Rig.troop_z(_persona[u], hit)
+		var custom := Color(x, _gait[u] * _hop[t], z, fade)
+		if style >= 0 and _hovers[t] == 0:
+			custom.g = _gait[u] + _run_shown(u)
+		elif style == Rig.JET:
+			# Its flight's drag: cruising 1, more as it sets off, less as it brakes (Rig).
+			custom.g = clampf((_go[u] + 1.5 * (moving - _go[u]) + 1.0) / 3.0, 0.0, 1.0)
+		if dive >= 0.0:
+			custom.g = -dive
 		if _aims[t] == 1 and _aim[u] > 0.0:
 			# The fire phase (_fire_phase), inline: the seconds since the shot, else the wind-up.
 			var fire := Rig.STRIKE_SECONDS
@@ -815,28 +913,16 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 					fire = since
 				else:
 					fire += Rig.WIND_SHARE * clampf(1.0 - (_fire_seconds[t] - since) / Rig.WIND_SECONDS, 0.0, 1.0)
-			custom = Color(fire + 2.0 * ((_shots[u] + 1) % 2), -_aim[u], flash, fade)
+			custom = Color(fire + 2.0 * ((_shots[u] + 1) % 2), -_aim[u], z, fade)
 		_state[u] = custom
 		_drawn_as[u] = Transform3D(basis, origin)
 		_buffers[t].put(_drawn[t], basis, origin, Color.WHITE, custom)
-		if _blow[u] == 1:
-			_blow[u] = 0
-			if _held_at[u] < 0.0:
-				_fired_at[u] = now
-				_shots[u] += 1
-		if _held_at[u] >= 0.0 and dying:
-			# Held as it died (its blow and its death on one tick, or its aim still rising): no shot
-			# leaves a dying unit, but the sim's hit stands, so the building is flashed and heard.
-			_held_at[u] = -1.0
-			if effects.arrived.is_valid() and _held_building[u] != 0:
-				effects.arrived.call(_held_building[u], 0, false)
-		elif _held_at[u] >= 0.0 and (_aims[t] == 0 or _aim[u] >= AIM_READY or not aiming):
-			_held_at[u] = -1.0
-			_fired_at[u] = now
-			_shots[u] += 1
+		if style < 0:
+			fire_now = _release(u, t, now, dying, aiming, effects)
+		if fire_now:
 			var from := _muzzle_at(u, basis, origin)
 			effects.fire(_weapons[t], from, _held_to[u], _held_building[u], 0, _held_impact[u], now,
-				_socket_of(u) != null, 0.0, id)
+				_socket_of(u) != null and style < 0, 0.0, id)
 		_drawn[t] += 1
 		if not dying:
 			var whole := float(_sim.unit_max_hp(id))
@@ -855,6 +941,30 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 		_outlines[t].visible_instance_count = _drawn[t]
 	if Profile.enabled:
 		Profile.since(&"units_upload", started)
+
+
+## Unit `u` of type `t`'s blow and held shot at `now`: a blow no shot follows (a melee unit's)
+## starts its fire phase; a shot held as it died is dropped, its hit reported (`effects.arrived`); a
+## held shot whose aim is ready (AIM_READY, or not `aiming`) is released, its fire phase started.
+## Whether a shot is to be fired now (from its muzzle as drawn).
+func _release(u: int, t: int, now: float, dying: bool, aiming: bool, effects: BattleEffects) -> bool:
+	if _blow[u] == 1:
+		_blow[u] = 0
+		if _held_at[u] < 0.0:
+			_fired_at[u] = now
+			_shots[u] += 1
+	if _held_at[u] >= 0.0 and dying:
+		# Held as it died (its blow and its death on one tick, or its aim still rising): no shot
+		# leaves a dying unit, but the sim's hit stands, so the building is flashed and heard.
+		_held_at[u] = -1.0
+		if effects.arrived.is_valid() and _held_building[u] != 0:
+			effects.arrived.call(_held_building[u], 0, false)
+	elif _held_at[u] >= 0.0 and (_aims[t] == 0 or _aim[u] >= AIM_READY or not aiming):
+		_held_at[u] = -1.0
+		_fired_at[u] = now
+		_shots[u] += 1
+		return true
+	return false
 
 
 ## Unit `u` of type `t`'s body layer at `now`, `moving` 1 while it walks or flies, else 0: a
@@ -883,18 +993,19 @@ func _body(u: int, t: int, now: float, moving: float) -> Transform3D:
 				k *= cos(2.5 * PI * x)
 			pitch -= recoil.x * k
 			shove -= recoil.y * k
-			if _fall[t] == Fall.FIGURE:
+			if _fall[t] == Fall.FIGURE and _style[t] < 0:
 				squash += KICK_SQUASH * k
 			rise += recoil.z * smoothstep(0.0, 0.25, x) * (1.0 - smoothstep(0.25, 1.0, x))
 	if _flash_at[u] >= 0.0:
 		var since := now - _flash_at[u]
-		if since >= 0.0 and since < FLINCH_SECONDS:
-			var k := 1.0 - since / FLINCH_SECONDS
+		var flinch := _flinch_seconds(t)
+		if since >= 0.0 and since < flinch:
+			var k := 1.0 - since / flinch
 			k *= k
 			shove -= FLINCH_SHOVE * k
 			match _fall[t]:
 				Fall.FIGURE:
-					squash += FLINCH_SQUASH * k
+					squash += TROOP_SQUASH * k if _style[t] >= 0 else FLINCH_SQUASH * k
 				Fall.AIRCRAFT:
 					rise -= FLINCH_DROP * k
 					pitch -= FLINCH_PITCH * k
@@ -920,13 +1031,47 @@ func _body(u: int, t: int, now: float, moving: float) -> Transform3D:
 		pitch += (LUNGE_PITCH * strike - WIND_PITCH * wind) * _aim[u]
 	if _charges[t] == 1:
 		pitch += CHARGE_LEAN * _go[u] * _lean_k[u]
-	if pitch == 0.0 and shove == 0.0 and rise == 0.0 and squash == 0.0:
+	rise += _troop_lift(u, t)
+	var bank := _bank[u] if _style[t] == Rig.JET else 0.0
+	if pitch == 0.0 and shove == 0.0 and rise == 0.0 and squash == 0.0 and bank == 0.0:
 		return Transform3D.IDENTITY
 	var basis := Basis(Vector3.RIGHT, pitch)
+	if bank != 0.0:
+		# A jet trooper banks as a whole (its rig has no BANK): about its middle, under its pitch.
+		basis = basis * Basis(Vector3.BACK, bank)
 	if squash != 0.0:
 		basis = basis * Basis.from_scale(Vector3(1.0 + squash * 0.5, 1.0 - squash, 1.0 + squash * 0.5))
 	var pivot := _pivot[t]
 	return Transform3D(basis, pivot - basis * pivot + Vector3(0.0, rise, shove))
+
+
+## A walking troop `u` of type `t`'s lift (world units, down where negative): its ground tables'
+## at its phase, walking and running in their shares, and aimed in its aim's share, so its lowest
+## sole stands on the ground as its legs walk, brace or run (none for any other type).
+func _troop_lift(u: int, t: int) -> float:
+	var walk := _lift_walk[t]
+	if walk.is_empty():
+		return 0.0
+	var at := _phase[u] * 0.5 * LIFT_SAMPLES
+	var i := int(at) % LIFT_SAMPLES
+	var k := at - floorf(at)
+	var j := (i + 1) % LIFT_SAMPLES
+	var run := _lift_run[t]
+	var walked := lerpf(walk[i], walk[j], k)
+	var ran := lerpf(run[i], run[j], k)
+	return _gait[u] * lerpf(walked, ran, _run_shown(u)) + _aim[u] * _lift_aim[t]
+
+
+## A walking troop `u`'s run share as its state shows it: none until its gait is full, then its
+## run-in's (_run). Its state's y is its gait plus this, so the shaders' walk (y up to 1) and run
+## (y over 1) are its gait and this exactly, and its lift and its step follow the same.
+func _run_shown(u: int) -> float:
+	return _run[u] if _gait[u] >= 1.0 else 0.0
+
+
+## How long a hit's flinch on type `t` runs: a troop's (TROOP_FLINCH_SECONDS), any other's.
+func _flinch_seconds(t: int) -> float:
+	return TROOP_FLINCH_SECONDS if _style[t] >= 0 else FLINCH_SECONDS
 
 
 ## Unit `u` of type `t`'s fire phase at `now` (Rig): the seconds since its last shot (a burst's
@@ -975,6 +1120,20 @@ func _fallen(u: int, t: int, fade: float) -> Transform3D:
 	var drop := 0.0
 	var side := 1.0 if u % 2 == 0 else -1.0
 	match _fall[t]:
+		Fall.FIGURE when _style[t] >= 0:
+			# A troop's three deaths (its persona's, as its rig poses it): knocked back onto its
+			# back, pitched forward onto its face, or spun and dropped to a side.
+			match _persona[u] % 3:
+				0:
+					turn = Basis(Vector3.RIGHT, -TOPPLE * fall)
+					shift = Vector3(0.0, 0.0, -KNOCK_BACK * lin)
+				1:
+					turn = Basis(Vector3.RIGHT, TOPPLE * 0.95 * fall)
+					shift = Vector3(0.0, 0.0, KNOCK_BACK * 0.5 * lin)
+				_:
+					var away := _fall_way(u, t)
+					turn = Basis(Vector3.UP, SPUN * side * fall) * Basis(Vector3(away.z, 0.0, -away.x), TOPPLE * 0.9 * fall)
+					shift = away * KNOCK_BACK * 0.4 * lin
 		Fall.FIGURE:
 			var away := _fall_way(u, t)
 			turn = Basis(Vector3(away.z, 0.0, -away.x), TOPPLE * fall)
@@ -993,12 +1152,13 @@ func _fallen(u: int, t: int, fade: float) -> Transform3D:
 			turn = Basis(Vector3.BACK, -side * _roll[t] * roll)
 		Fall.AIRCRAFT:
 			pivot = box.get_center()
-			turn = Basis(Vector3.UP, TAU * SPIRAL_TURNS * fall) * Basis(Vector3.RIGHT, DIVE_PITCH * fall) \
+			var turns := JET_TURNS if _style[t] == Rig.JET else SPIRAL_TURNS
+			turn = Basis(Vector3.UP, TAU * turns * fall) * Basis(Vector3.RIGHT, DIVE_PITCH * fall) \
 				* Basis(Vector3.BACK, DIVE_ROLL * fall)
 			drop = box.end.y * fall
 	var fallen := Transform3D(turn, pivot - turn * pivot + shift)
 	var dead := smoothstep(0.0, Rig.DIE_SPAN, fade)
-	var lowest := _lowest(fallen, _hull_dead[t] if dead >= 0.5 else _hull[t])
+	var lowest := _lowest(fallen, _hull_dead[t * 3 + _persona[u] % 3] if dead >= 0.5 else _hull[t])
 	var altitude := _altitude[t]
 	fallen.origin.y += maxf(-drop - altitude * fall, GROUND_MARGIN * fall - lowest - altitude)
 	if lin >= 1.0 and dead >= 1.0:
@@ -1030,13 +1190,26 @@ func _fall_way(u: int, t: int) -> Vector3:
 	return -away if away.z > 0.0 else away
 
 
-## A charging unit of type `t` `k` of the way through its dive (CHARGE_DIVE): pitched forward about
-## its feet onto its target, leaping forward and up on an arc.
+## A charging unit of type `t` `k` of the way through its dive (CHARGE_DIVE; its rig crouches,
+## launches and flies it at its target, Rig): pitched forward about its feet from CHARGE_PITCH_FROM
+## of the way on (_dive_turn), off the ground from Rig.LAUNCH_FROM leaping forward its reach
+## (_dive_reach: its front ends on the face it slams into) and up on an arc, its
+## lowest point (_dive_low) on the ground until it leaves it.
 func _dive(t: int, k: float) -> Transform3D:
-	var turn := Basis(Vector3.RIGHT, CHARGE_PITCH * smoothstep(0.0, 1.0, k))
-	var dived := Transform3D(turn, Vector3(0.0, CHARGE_HOP * sin(PI * k), CHARGE_REACH * k))
-	dived.origin.y += maxf(0.0, GROUND_MARGIN - _lowest(dived, _hull[t]))
-	return dived
+	var low := _dive_low[t]
+	var lift := 0.0
+	if not low.is_empty():
+		var at := k * DIVE_SAMPLES
+		var i := mini(int(at), DIVE_SAMPLES - 1)
+		lift = -lerpf(low[i], low[i + 1], at - i)
+	var air := clampf((k - Rig.LAUNCH_FROM) / (1.0 - Rig.LAUNCH_FROM), 0.0, 1.0)
+	var reach := _dive_reach[t] * smoothstep(0.0, 1.0, air)
+	return Transform3D(_dive_turn(k), Vector3(0.0, lift + GROUND_MARGIN + CHARGE_HOP * sin(PI * air), reach))
+
+
+## A dive's pitch at `k` of the way through it (_dive).
+static func _dive_turn(k: float) -> Basis:
+	return Basis(Vector3.RIGHT, CHARGE_PITCH * smoothstep(CHARGE_PITCH_FROM, 1.0, k))
 
 
 ## The lowest of `points` (a model's extreme points) moved by `by`.
@@ -1063,7 +1236,7 @@ func _muzzle_at(u: int, basis: Basis, origin: Vector3) -> Vector3:
 	var socket := _socket_of(u)
 	if socket == null:
 		return Vector3(origin.x, _middle[_type[u]], origin.z)
-	return origin + basis * Rig.posed(socket.position, socket.rig, socket.rig2, _state[u])
+	return origin + basis * Rig.posed(socket.position, socket.rig, socket.rig2, _state[u], socket.rig3, socket.rig4)
 
 
 ## Where a melee unit of type `t`, at the ground point `at`, with `target` its target, is drawn
@@ -1142,6 +1315,8 @@ func _resize(capacity: int) -> void:
 	_held_at.resize(capacity)
 	_go.resize(capacity)
 	_dive_at.resize(capacity)
+	_persona.resize(capacity)
+	_run.resize(capacity)
 	_lain.resize(capacity)
 	_lies.resize(capacity)
 	_offset.resize(capacity)
@@ -1173,33 +1348,184 @@ static func _has_flag(mesh: Mesh, flag: int) -> bool:
 ## ahead: minus its level direction's angle off +Z, or 0 for none, or within AIM_YAW_VERTICAL of
 ## vertical.
 static func _muzzle_yaw(muzzle: LowPolyMesh.Socket) -> float:
-	if muzzle == null or (roundi(muzzle.rig.w) != Rig.AIM and roundi(muzzle.rig2.w) != Rig.AIM):
+	if muzzle == null:
 		return 0.0
-	var ahead := Rig.posed_direction(muzzle.direction, muzzle.rig, muzzle.rig2, Color(1, -1, 0, 0)).normalized()
+	var troop := Rig.troop_style(roundi(muzzle.rig.w)) >= 0 or Rig.troop_style(roundi(muzzle.rig2.w)) >= 0
+	if not troop and roundi(muzzle.rig.w) != Rig.AIM and roundi(muzzle.rig2.w) != Rig.AIM:
+		return 0.0
+	var aimed := Color(Rig.STRIKE_SECONDS, -1, 0, 0) if troop else Color(1, -1, 0, 0)
+	var ahead := Rig.posed_direction(muzzle.direction, muzzle.rig, muzzle.rig2, aimed, muzzle.rig3, muzzle.rig4).normalized()
 	if absf(ahead.y) > cos(AIM_YAW_VERTICAL):
 		return 0.0
 	return -atan2(ahead.x, ahead.z)
 
 
 ## A mesh's extreme points (_extremes) posed dead (the rig's death pose at its end, Rig), from every
-## DEAD_SAMPLE-th vertex: worked out once a mesh and kept (_dead_hulls), since they depend on the
-## mesh alone.
-static func _dead_extremes(mesh: Mesh) -> PackedVector3Array:
+## DEAD_SAMPLE-th vertex, for each of the three deaths (a troop's personas, Rig.persona_for_death; any
+## other's are one): worked out once a mesh and kept (_dead_hulls), since they depend on the mesh
+## alone.
+static func _dead_extremes(mesh: Mesh) -> Array:
 	if _dead_hulls.has(mesh):
 		return _dead_hulls[mesh]
 	var arrays := mesh.surface_get_arrays(0)
 	var all: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var vertices := PackedVector3Array()
-	var inner: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM1]
-	var outer: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM2]
-	var dead := Color(0, 0, 0, 1)
-	for i: int in range(0, all.size(), DEAD_SAMPLE):
-		var rig := Vector4(inner[i * 4], inner[i * 4 + 1], inner[i * 4 + 2], inner[i * 4 + 3])
-		var rig2 := Vector4(outer[i * 4], outer[i * 4 + 1], outer[i * 4 + 2], outer[i * 4 + 3])
-		vertices.append(Rig.posed(all[i], rig, rig2, dead) if rig.w != 0.0 or rig2.w != 0.0 else all[i])
-	var points := _extremes_of(vertices)
-	_dead_hulls[mesh] = points
-	return points
+	var joints := _joint_arrays(mesh)
+	var troop := _troop_style(mesh) >= 0
+	var hulls := []
+	for variant: int in 3:
+		if variant > 0 and not troop:
+			hulls.append(hulls[0])
+			continue
+		var dead := Color(0, 0, Rig.troop_z(Rig.persona_for_death(variant), 0.0) if troop else 0.0, 1)
+		var vertices := PackedVector3Array()
+		# A jet trooper's limbs flail dying (Rig.JET_FLAIL, on the clock): posed at both ends of the
+		# flail, so neither swing shows through the ground.
+		for clock: float in [0.0, 0.5 / Rig.JET_FLAIL_RATE]:
+			var d := Rig.drive(dead, clock)
+			for i: int in range(0, all.size(), DEAD_SAMPLE):
+				vertices.append(_posed_vertex(all[i], joints, i, dead, d))
+		hulls.append(_extremes_of(vertices))
+	_dead_hulls[mesh] = hulls
+	return hulls
+
+
+## A mesh's joints a vertex: its CUSTOM1 and CUSTOM2 and, on a troop's (Surf.RIG_DEEP), its CUSTOM0
+## and CUSTOM3, in that order (Rig.posed's rig to rig4); empty arrays where it has none.
+static func _joint_arrays(mesh: Mesh) -> Array[PackedFloat32Array]:
+	var arrays := mesh.surface_get_arrays(0)
+	var joints: Array[PackedFloat32Array] = []
+	var deep := _has_flag(mesh, Surf.RIG_DEEP)
+	for slot: int in [Mesh.ARRAY_CUSTOM1, Mesh.ARRAY_CUSTOM2, Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM3]:
+		var custom: PackedFloat32Array = PackedFloat32Array()
+		if arrays[slot] != null and (deep or slot == Mesh.ARRAY_CUSTOM1 or slot == Mesh.ARRAY_CUSTOM2):
+			custom = arrays[slot]
+		joints.append(custom)
+	return joints
+
+
+## Vertex `i`'s joint at `level` (0 to 3) of `joints` (_joint_arrays), zero where it has none.
+static func _joint_at(joints: Array[PackedFloat32Array], level: int, i: int) -> Vector4:
+	var custom := joints[level]
+	if custom.size() <= i * 4 + 3:
+		return Vector4.ZERO
+	return Vector4(custom[i * 4], custom[i * 4 + 1], custom[i * 4 + 2], custom[i * 4 + 3])
+
+
+## `point`, vertex `i` of a mesh with `joints`, posed for `state` (its drive `d`).
+static func _posed_vertex(point: Vector3, joints: Array[PackedFloat32Array], i: int, state: Color, d: Rig.Drive) -> Vector3:
+	var rig := _joint_at(joints, 0, i)
+	var rig2 := _joint_at(joints, 1, i)
+	if rig.w == 0.0 and rig2.w == 0.0:
+		return point
+	return Rig.posed(point, rig, rig2, state, _joint_at(joints, 2, i), _joint_at(joints, 3, i), d)
+
+
+## The troop style of a mesh (Rig.troop_style of its first troop joint), -1 for none.
+static func _troop_style(mesh: Mesh) -> int:
+	var arrays := mesh.surface_get_arrays(0)
+	if arrays[Mesh.ARRAY_CUSTOM1] == null:
+		return -1
+	var joints: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM1]
+	for i: int in range(3, joints.size(), 4):
+		var style := Rig.troop_style(roundi(joints[i]))
+		if style >= 0:
+			return style
+	return -1
+
+
+## A walking troop's ground tables (_lift_walk and the rest), from its mesh posed through Rig: its
+## soles (the vertices on its ankles within SOLE_BAND of the lowest) posed over a gait cycle, walking
+## and running (the breacher's), and aimed, each lift the one that stands the lowest sole on the
+## ground; its step walking and running, the left ankle's travel back over its stance (Rig.GAIT_WALK's
+## share of the cycle) a step; and over its dive, pitched as _dive pitches it, the lift that keeps its
+## lowest sampled point on the ground and, at its end, how far forward it reaches. Kept by mesh.
+static func _troop_tables(mesh: Mesh, style: int) -> Array:
+	if _troop_cache.has(mesh):
+		return _troop_cache[mesh]
+	var arrays := mesh.surface_get_arrays(0)
+	var all: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var joints := _joint_arrays(mesh)
+	var ankles: Array[int] = [Rig.troop(style, Rig.TJ_ANKLE_L), Rig.troop(style, Rig.TJ_ANKLE_R)]
+	var lowest := INF
+	for i: int in all.size():
+		if roundi(_joint_at(joints, 0, i).w) in ankles:
+			lowest = minf(lowest, all[i].y)
+	var soles: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array()]
+	var ankle := Vector4.ZERO
+	var ankle_i := -1
+	for i: int in all.size():
+		var own := roundi(_joint_at(joints, 0, i).w)
+		for s: int in 2:
+			if own == ankles[s] and all[i].y < lowest + SOLE_BAND:
+				soles[s].append(i)
+		if own == ankles[0] and ankle_i < 0:
+			ankle_i = i
+			ankle = _joint_at(joints, 0, i)
+	# The lift that stands the lowest sole of the feet `on` (both, or the planted ones) on the ground.
+	var lift := func(state: Color, on: Array[int]) -> float:
+		var d := Rig.drive(state, 0.0)
+		var low := INF
+		for s: int in on:
+			for i: int in soles[s]:
+				low = minf(low, _posed_vertex(all[i], joints, i, state, d).y)
+		return -low if low < INF else NAN
+	# Over a cycle, the planted feet's lift; in a stride's flight (no foot planted, a run's) the
+	# lift goes straight from its take-off's to its landing's.
+	var cycle := func(y: float, duty: float) -> PackedFloat32Array:
+		var lifts := PackedFloat32Array()
+		for k: int in LIFT_SAMPLES:
+			var x := 2.0 * k / LIFT_SAMPLES
+			var on: Array[int] = []
+			for s: int in 2:
+				if fposmod(x * 0.5 + 0.5 * s, 1.0) < duty:
+					on.append(s)
+			lifts.append(lift.call(Color(x, y, 0.0, 0.0), on))
+		for k: int in LIFT_SAMPLES:
+			if not is_nan(lifts[k]):
+				continue
+			var before := k
+			var after := k
+			while is_nan(lifts[before]):
+				before = (before + LIFT_SAMPLES - 1) % LIFT_SAMPLES
+			while is_nan(lifts[after]):
+				after = (after + 1) % LIFT_SAMPLES
+			var span := (after - before + LIFT_SAMPLES) % LIFT_SAMPLES
+			var into := (k - before + LIFT_SAMPLES) % LIFT_SAMPLES
+			lifts[k] = lerpf(lifts[before], lifts[after], float(into) / span)
+		return lifts
+	var both: Array[int] = [0, 1]
+	var walk: PackedFloat32Array = cycle.call(1.0, Rig.GAIT_WALK[style * 6 + 1])
+	var run: PackedFloat32Array = cycle.call(2.0, Rig.GAIT_RUN[1]) if style == Rig.BREACHER else walk
+	var aimed: float = lift.call(Color(Rig.STRIKE_SECONDS, -1.0, 0.0, 0.0), both) if style == Rig.RANGER else 0.0
+	var pivot := Vector3(ankle.x, ankle.y, ankle.z)
+	var travel := func(y: float, duty: float) -> float:
+		if ankle_i < 0:
+			return 0.01
+		var start := Color(0.0, y, 0.0, 0.0)
+		var end := Color(2.0 * duty, y, 0.0, 0.0)
+		var from := Rig.posed(pivot, Vector4.ZERO, _joint_at(joints, 1, ankle_i), start, _joint_at(joints, 2, ankle_i))
+		var to := Rig.posed(pivot, Vector4.ZERO, _joint_at(joints, 1, ankle_i), end, _joint_at(joints, 2, ankle_i))
+		return maxf((from.z - to.z) / (2.0 * duty), 0.01)
+	var walk_stride: float = travel.call(1.0, Rig.GAIT_WALK[style * 6 + 1])
+	var run_stride: float = travel.call(2.0, Rig.GAIT_RUN[1]) if style == Rig.BREACHER else walk_stride
+	var dive_low := PackedFloat32Array()
+	var front := 0.0
+	if style == Rig.BREACHER:
+		for k: int in DIVE_SAMPLES + 1:
+			var progress := float(k) / DIVE_SAMPLES
+			var state := Color(0.0, -progress, 0.0, 0.0)
+			var d := Rig.drive(state, 0.0)
+			var turn := _dive_turn(progress)
+			var low := INF
+			for i: int in range(0, all.size(), DEAD_SAMPLE):
+				var at := turn * _posed_vertex(all[i], joints, i, state, d)
+				low = minf(low, at.y)
+				if k == DIVE_SAMPLES:
+					front = maxf(front, at.z)
+			dive_low.append(low)
+	var tables := [walk, run, aimed, walk_stride, run_stride, dive_low, front]
+	_troop_cache[mesh] = tables
+	return tables
 
 
 ## The vertices of a mesh furthest along each of the 26 directions to a cube's faces, edges and

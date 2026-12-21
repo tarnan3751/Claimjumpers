@@ -61,6 +61,13 @@ static var FLAME := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, S
 ## The ranger's power cell, its signature from behind: a bright ENERGY cyan, the same at every tier
 ## (the tier's glows turn magenta and white-hot above Chrome), unlit, pulsing.
 static var CELL := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.UNLIT | Surf.PULSE, true)
+## The muzzle flashes on the troops' guns (LowPolyMesh.star): a white-hot star tinted the shot's
+## cyan, unlit on the flat layer (the glow layer's stripes banded it), never inked, casting no shadow, opened facing the camera only as a shot leaves (Rig.flash_amount); its
+## radius on the ranger's blaster and the jet trooper's carbine, big enough to read at camera size 24.
+static var FLASH_STAR := Surf.make(MaterialKit.Layer.FLAT, Color("c8fbff"), 1.0, Surf.UNLIT, false, false)
+const RANGER_FLASH := 0.24
+const JET_FLASH := 0.2
+const FLASH_POINTS := 8
 ## The army orange on the flat layer, for the infantry's small orange gear (none over 0.25 across),
 ## where the plate layer's panel seams would cut a part into quarters.
 static var ORANGE_SMALL := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.ARMY)
@@ -70,28 +77,31 @@ static var ORANGE_SMALL := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.ARMY)
 ## own pads, knee plates and boots, the tier's: UnitModels.crew_look) with a fat comic blaster
 ## carried at port arms, up across its chest, a comms pod with a stub antenna on its helmet's left
 ## (its helmet's mark) and an orange pack over its backpack carrying a cyan power cell (its
-## signature from behind), rigged (Figures.walk_rig): its legs walk, its arms and the
-## blaster are one group on Rig.AIM, raised to aim and kicked by each shot, and the blaster turns on
-## its grip on Rig.PORT under them, brought down level to aim; the blaster's muzzle is its `muzzle`
-## socket.
+## signature from behind), on the troops' rig (Figures.troop_rig, Rig.RANGER): it walks with its
+## whole body, the blaster in its right hand (on the hand's wrist, Rig.TJ_GUN), shouldered to aim and
+## kicked by each shot, a muzzle flash on its muzzle (LowPolyMesh.star); the blaster's muzzle is its
+## `muzzle` socket.
 static func build_ranger(p: Parts) -> void:
 	var m := p.body
 	var pose := _low_ready()
 	var k := RANGER_SCALE
 	var j := Figures.joints(Vector3.ZERO, 0.0, pose, Figures.PRIMARY_HEADS, k)
-	var rigging := Figures.walk_rig(j, Rig.AIM)
+	var rigging := Figures.troop_rig(j, Rig.RANGER)
+	m.deep = true
 	Figures.colonist(m, Vector3.ZERO, 0.0, pose, Figures.PRIMARY_HEADS, k, true, rigging, UnitModels.crew_look(p.tier))
 	var ink := m.ink
 	m.ink = Figures.FIGURE_INK
 	var grip := _hand(j, 1, k)
-	m.rig = Rig.part(Rig.PORT, grip)
-	m.rig2 = rigging.shoulders[1]
+	Figures.stamp(m, [rigging.hands[1], rigging.elbows[1], rigging.shoulders[1], rigging.torso])
 	_rifle(m, grip, k, p.tier)
-	m.rig = Vector4.ZERO
-	m.rig2 = Vector4.ZERO
+	m.star(m.sockets["muzzle"].position, RANGER_FLASH * k, FLASH_POINTS, FLASH_STAR)
+	Figures.stamp(m, [rigging.neck, rigging.torso])
 	_comms_pod(m, j.neck, k, UnitModels.crew_look(p.tier))
+	Figures.stamp(m, [rigging.torso])
 	_ranger_pack(m, j.waist, _torso_top(j, k), k)
+	Figures.stamp(m, [])
 	m.ink = ink
+	m.deep = false
 
 
 ## The breacher, the heavy trooper: the colonist at BREACHER_SCALE in heavy blast armour of the
@@ -99,14 +109,17 @@ static func build_ranger(p: Parts) -> void:
 ## helmet's mark), broad layered pauldrons and plates down the fronts of its thighs; a hazard-banded charge held in both hands in front,
 ## and on its back a frame carrying two hazard-yellow charge canisters, banded black, under the
 ## helmet's height, so the helmet and shoulders show over and beside them from behind, the fuse lamp
-## blinking red on a mast on the right one. Rigged (Figures.walk_rig): its legs walk, the thigh
-## plates with them, its arms and the charge stay as they are.
+## blinking red on a mast on the right one. On the troops' rig (Figures.troop_rig, Rig.BREACHER): it
+## lugs the charge in a heavy waddle, runs in on its target and dives on it, the charge held in both
+## hands (on the right forearm; both arms move as one while it lives, so the hands stay on it), the
+## thigh plates with its hips.
 static func build_breacher(p: Parts) -> void:
 	var m := p.body
 	var pose := _carry()
 	var k := BREACHER_SCALE
 	var j := Figures.joints(Vector3.ZERO, 0.0, pose, Figures.PRIMARY_HEADS, k)
-	var rigging := Figures.walk_rig(j)
+	var rigging := Figures.troop_rig(j, Rig.BREACHER)
+	m.deep = true
 	var look := UnitModels.crew_look(p.tier)
 	look.pad_size = PAULDRON_SIZE
 	look.backpack = false
@@ -114,25 +127,33 @@ static func build_breacher(p: Parts) -> void:
 	var ink := m.ink
 	m.ink = Figures.FIGURE_INK
 	var top := _torso_top(j, k)
+	Figures.stamp(m, [rigging.neck, rigging.torso])
 	_blast_collar(m, j.neck, k)
+	Figures.stamp(m, [rigging.torso])
 	for s: int in 2:
+		Figures.stamp(m, [rigging.torso])
 		_lame(m, j.waist, j.shoulders[s].origin, k, Figures.SIDES[s])
 		Figures.stamp(m, [rigging.hips[s]])
 		_thigh_plate(m, j.hips[s], k, look)
-		Figures.stamp(m, [])
+	Figures.stamp(m, [rigging.elbows[1], rigging.shoulders[1], rigging.torso])
 	_charge(m, _hand(j, 1, k), _hand(j, 0, k), j.waist, k)
+	Figures.stamp(m, [rigging.torso])
 	_charge_pack(m, j.waist, top, k)
+	Figures.stamp(m, [])
 	m.ink = ink
+	m.deep = false
 
 
 ## The jet trooper: the colonist at JET_SCALE flying, legs trailing, 0.5 over the ground, in a
 ## flight harness: a swept fin crest along its helmet's stripe (its helmet's mark), a carbine in its
 ## right hand, angled down from the fist, and a jetpack on its back with two swept, tapered wings
 ## framing its shoulders and two nozzles under the pack's corners blowing flame cones; every part
-## bobs together. Rigged: the whole figure banks (Rig.BANK, about its
-## waist), the right arm and the carbine are raised to aim (Rig.AIM, about the right shoulder) from a
-## low carry, and the flames flicker and shorten as it hovers to fire (Rig.THRUST); the carbine's
-## muzzle is its `muzzle` socket, the nozzles' mouths `exhaust` and `exhaust_2`.
+## bobs together. On the troops' rig (Figures.troop_rig, Rig.JET; its bank is the battle's, on the
+## whole instance): its legs swing with its flight, its free arm balances, the right arm raises the
+## carbine to fire as it hovers and kicks with each shot (a muzzle flash on the muzzle), and the
+## flames (Rig.TJ_THRUST) flicker, grow as it sets off or brakes, shorten as it hovers and sputter
+## out as it dies; the carbine's muzzle is its `muzzle` socket, the nozzles' mouths `exhaust` and
+## `exhaust_2`.
 static func build_jet_trooper(p: Parts) -> void:
 	var m := p.body
 	var pose := _flying()
@@ -140,22 +161,24 @@ static func build_jet_trooper(p: Parts) -> void:
 	var foot := Vector3(0, JET_HOVER, 0)
 	m.flags = Surf.BOB
 	var j := Figures.joints(foot, 0.0, pose, Figures.PRIMARY_HEADS, k)
-	var rigging := Figures.Rigging.new()
-	rigging.body = Rig.part(Rig.BANK, j.waist.origin)
-	rigging.shoulders[1] = Rig.part(Rig.AIM, j.shoulders[1].origin)
+	var rigging := Figures.troop_rig(j, Rig.JET)
+	m.deep = true
 	var look := UnitModels.crew_look(p.tier)
 	look.backpack = false
 	Figures.colonist(m, foot, 0.0, pose, Figures.PRIMARY_HEADS, k, true, rigging, look)
 	var ink := m.ink
 	m.ink = Figures.FIGURE_INK
-	Figures.stamp(m, [rigging.body])
+	Figures.stamp(m, [rigging.neck, rigging.torso])
 	_fin_crest(m, j.neck, k, look)
-	_jetpack(m, j.waist, _torso_top(j, k), k, look, rigging.body)
-	Figures.stamp(m, [rigging.shoulders[1], rigging.body])
+	Figures.stamp(m, [rigging.torso])
+	_jetpack(m, j.waist, _torso_top(j, k), k, look, rigging.torso)
+	Figures.stamp(m, [rigging.hands[1], rigging.elbows[1], rigging.shoulders[1], rigging.torso])
 	_carbine(m, j.wrists[1], k, p.tier)
+	m.star(m.sockets["muzzle"].position, JET_FLASH * k, FLASH_POINTS, FLASH_STAR)
 	Figures.stamp(m, [])
 	m.ink = ink
 	m.flags = 0
+	m.deep = false
 
 
 ## The brawler: the automaton made heavier, crouched low with its guard up: big orange fists, a
@@ -201,12 +224,13 @@ static func _low_ready() -> Figures.Pose:
 
 
 ## Standing straight (Figures.neutral, the pose the rig walks from) with both hands forward at the
-## belly, a little apart, holding the charge across.
+## belly, a little apart, holding the charge across: the two arms alike, so the rig moves them as one
+## and the hands stay on the charge (Rig, **the troops' rig**).
 static func _carry() -> Figures.Pose:
 	var pose := Figures.neutral()
-	pose.shoulder_swing = PackedFloat32Array([10.0, 0.0])
-	pose.shoulder_out = PackedFloat32Array([-10.0, 4.0])
-	pose.elbow = PackedFloat32Array([82.0, 92.0])
+	pose.shoulder_swing = PackedFloat32Array([6.0, 6.0])
+	pose.shoulder_out = PackedFloat32Array([-4.0, -4.0])
+	pose.elbow = PackedFloat32Array([88.0, 88.0])
 	return pose
 
 
@@ -472,12 +496,12 @@ static func _jetpack(m: LowPolyMesh, xf: Transform3D, top: float, k: float, look
 ## A nozzle hanging from `xf` along its -Y, on the figure's `body` joint: a gunmetal bell and a fat
 ## flame out of its mouth, 0.056 across at its base and 0.24 long at the colonist's size (a fifth
 ## under a leg's length), the same at every tier: its first third white-hot (FLAME_CORE), the rest a cyan cone (FLAME), both on
-## Rig.THRUST about the mouth, the socket `exhaust`.
+## the jet trooper's thrust (Rig.TJ_THRUST) about the mouth, the socket `exhaust`.
 static func _nozzle(m: LowPolyMesh, xf: Transform3D, k: float, body: Vector4, exhaust: String) -> void:
 	var down := UnitModels.euler(xf, Vector3(180, 0, 0))
 	m.lathe(PackedVector2Array([Vector2(0.034 * k, 0.0), Vector2(0.058 * k, 0.07 * k)]), 10, xf.origin, Parts.GUNMETAL, down)
 	var mouth := xf * Vector3(0, -0.066 * k, 0)
-	Figures.stamp(m, [Rig.part(Rig.THRUST, mouth), body])
+	Figures.stamp(m, [Rig.part(Rig.troop(Rig.JET, Rig.TJ_THRUST), mouth), body])
 	m.lathe(PackedVector2Array([Vector2(0.056 * k, 0.0), Vector2(0.046 * k, 0.072 * k)]), 10, mouth, FLAME_CORE, down)
 	m.cone(0.046 * k, 0.168 * k, 10, xf * Vector3(0, -0.138 * k, 0), FLAME, down)
 	m.socket(exhaust, mouth, xf.basis * Vector3.DOWN)

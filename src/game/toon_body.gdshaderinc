@@ -35,10 +35,14 @@ void vertex() {
 	float phase = surf_phase(COLOR);
 	clock = effect_clock(flags, MODEL_MATRIX);
 	effect_move(flags, CUSTOM0, CUSTOM3, move_clock(MOVE_HOLD, clock), clock, phase, UV.y, VERTEX, NORMAL);
-	effect_rig(flags, CUSTOM1, CUSTOM2, INSTANCE_CUSTOM, clock, VERTEX, NORMAL);
-	VERTEX = effect_vertex(effect_gait(VERTEX, INSTANCE_CUSTOM, clock, MODEL_MATRIX[3].xyz), NORMAL, UV.y, move_after_flags(flags), phase,
+	effect_rig(flags, CUSTOM1, CUSTOM2, CUSTOM0, CUSTOM3, INSTANCE_CUSTOM, clock, UV, VERTEX, NORMAL);
+	VERTEX = effect_vertex(effect_gait_of(flags, VERTEX, INSTANCE_CUSTOM, clock, MODEL_MATRIX[3].xyz), NORMAL, UV.y, move_after_flags(flags), phase,
 		MODEL_MATRIX, clock);
-	hit_flash = INSTANCE_CUSTOM.z;
+	// A muzzle flash opens in the colour pass only: in the shadow pass it stays shut, casting nothing.
+	if (has_flag(flags, FLAG_STAR) && !IN_SHADOW_PASS) {
+		VERTEX = effect_star(VERTEX, UV, INSTANCE_CUSTOM, clock, MODEL_MATRIX, INV_VIEW_MATRIX);
+	}
+	hit_flash = rig_hit_flash(INSTANCE_CUSTOM.z);
 #ifdef GHOST_OVER
 	VERTEX = ghost_lifted(VERTEX, MODEL_MATRIX, INV_VIEW_MATRIX[2].xyz);
 #endif

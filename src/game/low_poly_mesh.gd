@@ -40,7 +40,10 @@ extends RefCounted
 ## joint (pivot x, y, z, channel), rig2 the joint it hangs from, so a shin turns about the knee and
 ## then, with the thigh, about the hip. They go into CUSTOM1 and CUSTOM2 (four floats a vertex
 ## each) on the body and the outline, which a mesh with no rigged part leaves out; the shaders turn
-## the part by the angle its channel takes from the battle instance's state (INSTANCE_CUSTOM).
+## the part by the angle its channel takes from the battle instance's state (INSTANCE_CUSTOM). A
+## part added while `deep` is set (a troop's figure: Rig, **the troops' rig**) carries Surf.RIG_DEEP
+## and up to four joints, `rig3` and `rig4` the next two it hangs from, in CUSTOM0 and CUSTOM3, so a
+## deep mesh moves no part by a Motion (the channels are the same).
 ##
 ## A socket (socket()) is a named point with a direction on the model, in the mesh's own space (a
 ## moving part's own, for a socket on a moving part), carrying the rig stamps current when it was
@@ -66,6 +69,10 @@ const SCREEN_HEIGHT := 1080.0
 const SAGITTA_PX := 0.5
 const SMOOTH_FLOOR := 10
 const FLAT_FLOOR := 8
+## A muzzle flash's inner corners, the share of its radius (star()), and the share of its size it is
+## built at (its corners' offsets are whole in its UVs), so it adds nothing to the model's bounds.
+const INNER_STAR := 0.42
+const STAR_BUILT := 0.02
 ## Corners closer than this (world units) are one point when normals are averaged.
 const WELD := 0.001
 ## The custom vertex channels and their format shifts, in step.
@@ -104,8 +111,8 @@ var _move_of := PackedByteArray()
 var _move_list := PackedVector4Array()
 ## Per triangle: SEEN, UNDER or HIDDEN, whether the body leaves it out (the outline never does).
 var _unseen := PackedByteArray()
-## Per triangle: 0, or 1 + the index in _rig_list of the pair (rig, rig2) it was added with; the
-## list holds each pair as two entries.
+## Per triangle: 0, or 1 + the index in _rig_list of the joints (rig, rig2, rig3, rig4) it was
+## added with; the list holds each as four entries.
 var _rig_of := PackedByteArray()
 var _rig_list := PackedVector4Array()
 
@@ -130,6 +137,13 @@ var _motion_pivot := Vector3.ZERO
 ## nothing.
 var rig: Vector4 = Vector4.ZERO
 var rig2: Vector4 = Vector4.ZERO
+## On a deep mesh (`deep`), the next two joints a part hangs from, after rig2.
+var rig3: Vector4 = Vector4.ZERO
+var rig4: Vector4 = Vector4.ZERO
+## Whether the parts added from now on are a troop's (Surf.RIG_DEEP: four joints a vertex, in CUSTOM1,
+## CUSTOM2, CUSTOM0 and CUSTOM3), as `ink` is kept; and whether any part was added so.
+var deep: bool = false
+var _deep_used := false
 ## The share of their sides and rings round parts are built with; set before the first part.
 var detail: float = 1.0
 ## The closest camera size (IsoCamera, orthographic: world units on the screen's height) the mesh
@@ -172,6 +186,8 @@ class Socket:
 	var direction := Vector3.FORWARD
 	var rig := Vector4.ZERO
 	var rig2 := Vector4.ZERO
+	var rig3 := Vector4.ZERO
+	var rig4 := Vector4.ZERO
 
 
 ## Adds the socket `name` at `position` facing `direction`, turning with the rig set now.
@@ -181,6 +197,8 @@ func socket(name: String, position: Vector3, direction: Vector3) -> void:
 	s.direction = direction.normalized()
 	s.rig = rig
 	s.rig2 = rig2
+	s.rig3 = rig3 if deep else Vector4.ZERO
+	s.rig4 = rig4 if deep else Vector4.ZERO
 	sockets[name] = s
 
 
@@ -302,6 +320,9 @@ func format() -> int:
 	if not _rig_list.is_empty():
 		bits |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
 		bits |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT
+		if _deep_used:
+			bits |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+			bits |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT
 	return bits
 
 
@@ -483,24 +504,24 @@ static func append_arrays(into: Array, more: Array) -> Array:
 
 
 ## The CUSTOM1 and CUSTOM2 channels for vertices of the triangles `triangles` (one entry a
-## vertex), into `arrays`: each triangle's rig and rig2, zeros where it is not rigged. Nothing when
-## no part is rigged.
+## vertex), into `arrays`: each triangle's rig and rig2, zeros where it is not rigged, and on a deep
+## mesh its rig3 and rig4 in CUSTOM0 and CUSTOM3. Nothing when no part is rigged.
 func _add_rigs(arrays: Array, triangles: PackedInt32Array) -> void:
 	if _rig_list.is_empty():
 		return
-	var inner := PackedFloat32Array()
-	var outer := PackedFloat32Array()
-	inner.resize(triangles.size() * 4)
-	outer.resize(triangles.size() * 4)
-	for i: int in triangles.size():
-		var k := _rig_of[triangles[i]]
-		var a := _rig_list[(k - 1) * 2] if k > 0 else Vector4.ZERO
-		var b := _rig_list[(k - 1) * 2 + 1] if k > 0 else Vector4.ZERO
-		for c: int in 4:
-			inner[i * 4 + c] = a[c]
-			outer[i * 4 + c] = b[c]
-	arrays[Mesh.ARRAY_CUSTOM1] = inner
-	arrays[Mesh.ARRAY_CUSTOM2] = outer
+	assert(not _deep_used or _move_list.is_empty(), "a deep rig's CUSTOM0 and CUSTOM3 are its joints: no part moves")
+	var slots: Array[int] = [Mesh.ARRAY_CUSTOM1, Mesh.ARRAY_CUSTOM2]
+	if _deep_used:
+		slots.append_array([Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM3])
+	for level: int in slots.size():
+		var channel := PackedFloat32Array()
+		channel.resize(triangles.size() * 4)
+		for i: int in triangles.size():
+			var k := _rig_of[triangles[i]]
+			var joint := _rig_list[(k - 1) * 4 + level] if k > 0 else Vector4.ZERO
+			for c: int in 4:
+				channel[i * 4 + c] = joint[c]
+		arrays[slots[level]] = channel
 
 
 ## Whether any part is a hologram.
@@ -546,6 +567,29 @@ static func turn(offset: Vector3, rot: Vector3) -> Vector3:
 
 
 # --- Faces -----------------------------------------------------------------------
+
+## A muzzle flash: a star of `points` points `radius` across round `centre`, its inner corners
+## INNER_STAR of the way out, built flat in the mesh's XY plane with each corner's offset from the
+## centre in its UV (built STAR_BUILT of its size), flagged Surf.STAR: the shaders put every corner on the centre, pose the centre
+## with its part and open the star by its offsets facing the camera, as far as the shot's flash says
+## (nothing between shots). Never outlined; give it an unlit surface.
+func star(centre: Vector3, radius: float, points: int, surf: Surf) -> void:
+	var own := flags
+	flags |= Surf.STAR
+	for k: int in points:
+		var tip := TAU * k / points
+		for half: float in [-1.0, 1.0]:
+			var inner := tip + half * PI / points
+			var a := Vector2(cos(inner), sin(inner)) * radius * INNER_STAR
+			var b := Vector2(cos(tip), sin(tip)) * radius
+			if half > 0.0:
+				var swap := a
+				a = b
+				b = swap
+			_emit(centre, centre + Vector3(a.x, a.y, 0.0) * STAR_BUILT, centre + Vector3(b.x, b.y, 0.0) * STAR_BUILT,
+				Vector2.ZERO, a, b, Vector3.BACK, surf, true)
+	flags = own
+
 
 ## One face. Corners are counter-clockwise seen from the front. Built directly, with no arrays
 ## along the way, for meshes made of many single faces (the scenery's rocks); the UVs are the
@@ -971,8 +1015,9 @@ func _emit(a: Vector3, b: Vector3, c: Vector3, uv_a: Vector2, uv_b: Vector2, uv_
 	_normals.append(normal)
 	_normals.append(normal)
 	var moving := _motion != null
-	var rigged := rig.w != 0.0 or rig2.w != 0.0
-	var uv2 := Vector2(surf.layer, surf.flags | flags | (Surf.MOVE if moving else 0) | (Surf.RIG if rigged else 0))
+	var rigged := rig.w != 0.0 or rig2.w != 0.0 or (deep and (rig3.w != 0.0 or rig4.w != 0.0))
+	var uv2 := Vector2(surf.layer, surf.flags | flags | (Surf.MOVE if moving else 0) | (Surf.RIG if rigged else 0)
+		| (Surf.RIG_DEEP if deep else 0))
 	_uv2s.append(uv2)
 	_uv2s.append(uv2)
 	_uv2s.append(uv2)
@@ -1010,15 +1055,21 @@ func _emit(a: Vector3, b: Vector3, c: Vector3, uv_a: Vector2, uv_b: Vector2, uv_
 		_move_of.append(0)
 	if rigged:
 		var found := -1
-		for k: int in _rig_list.size() / 2:
-			if _rig_list[k * 2] == rig and _rig_list[k * 2 + 1] == rig2:
+		var third := rig3 if deep else Vector4.ZERO
+		var fourth := rig4 if deep else Vector4.ZERO
+		_deep_used = _deep_used or deep
+		for k: int in _rig_list.size() / 4:
+			if _rig_list[k * 4] == rig and _rig_list[k * 4 + 1] == rig2 and _rig_list[k * 4 + 2] == third \
+					and _rig_list[k * 4 + 3] == fourth:
 				found = k
 				break
 		if found < 0:
-			assert(_rig_list.size() / 2 < 255, "a mesh has at most 255 rigs")
+			assert(_rig_list.size() / 4 < 255, "a mesh has at most 255 rigs")
 			_rig_list.append(rig)
 			_rig_list.append(rig2)
-			found = _rig_list.size() / 2 - 1
+			_rig_list.append(third)
+			_rig_list.append(fourth)
+			found = _rig_list.size() / 4 - 1
 		_rig_of.append(found + 1)
 	else:
 		_rig_of.append(0)

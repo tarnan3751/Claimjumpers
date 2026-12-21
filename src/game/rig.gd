@@ -110,10 +110,6 @@ const KNEE_HEAVY_R := 21
 const THRUST := 22
 const PORT := 23
 
-## The channels that read the aim's share or the fire phase: a model with any of them aims while
-## it attacks (BattleUnits).
-const AIMING: Array[int] = [AIM, SHOULDER_L, SHOULDER_R, ELBOW_L, ELBOW_R, SLIDE, BAY_L, BAY_R, SLIDE_L,
-	SLIDE_R, THRUST, PORT]
 
 ## Radians, as effects.gdshaderinc has them: the hips' swing either way (44 degrees), the knee's
 ## bend (70), the aim's raise (30, the arms brought up to aim) and a shot's kick (24); an arm's
@@ -291,21 +287,37 @@ static func axis(channel: int) -> Vector3:
 
 
 ## `point` (the model's space, as built) posed as the shaders pose a vertex rigged with `rig` and
-## `rig2` for the instance state `state`.
-static func posed(point: Vector3, rig: Vector4, rig2: Vector4, state: Color) -> Vector3:
-	return _move(_move(point, rig, state, true), rig2, state, true)
+## `rig2` (and on a troop, Surf.RIG_DEEP, `rig3` and `rig4`) for the instance state `state`; `d`, the
+## state's drive (drive()) where the caller has it, else worked out here when a troop's joint needs it.
+static func posed(point: Vector3, rig: Vector4, rig2: Vector4, state: Color, rig3: Vector4 = Vector4.ZERO,
+		rig4: Vector4 = Vector4.ZERO, d: Drive = null) -> Vector3:
+	if d == null and maxf(maxf(rig.w, rig2.w), maxf(rig3.w, rig4.w)) >= TROOP_BASE - 0.5:
+		d = fill(_scratch, state, Motion.clock())
+	return _move(_move(_move(_move(point, rig, state, true, d), rig2, state, true, d), rig3, state, true, d), rig4,
+		state, true, d)
 
 
 ## `direction` turned as posed() turns a point, its pivots left out.
-static func posed_direction(direction: Vector3, rig: Vector4, rig2: Vector4, state: Color) -> Vector3:
-	return _move(_move(direction, rig, state, false), rig2, state, false)
+static func posed_direction(direction: Vector3, rig: Vector4, rig2: Vector4, state: Color, rig3: Vector4 = Vector4.ZERO,
+		rig4: Vector4 = Vector4.ZERO, d: Drive = null) -> Vector3:
+	if d == null and maxf(maxf(rig.w, rig2.w), maxf(rig3.w, rig4.w)) >= TROOP_BASE - 0.5:
+		d = fill(_scratch, state, Motion.clock())
+	return _move(_move(_move(_move(direction, rig, state, false, d), rig2, state, false, d), rig3, state, false, d),
+		rig4, state, false, d)
 
 
-static func _move(v: Vector3, joint: Vector4, state: Color, point: bool) -> Vector3:
+static func _move(v: Vector3, joint: Vector4, state: Color, point: bool, d: Drive) -> Vector3:
 	var channel := roundi(joint.w)
 	if channel == 0:
 		return v
 	var pivot := Vector3(joint.x, joint.y, joint.z)
+	if channel >= TROOP_BASE:
+		var angles := troop_angles(channel, d, joint.x)
+		if (channel - TROOP_BASE) % TROOP_STRIDE == TJ_THRUST:
+			return pivot + (v - pivot) * angles.x if point else v
+		if not point:
+			pivot = Vector3.ZERO
+		return pivot + troop_basis(angles) * (v - pivot)
 	var a := angle(channel, state, joint.x)
 	if channel == SLIDE or channel == SLIDE_L or channel == SLIDE_R:
 		return v + pivot * a if point else v
@@ -314,3 +326,492 @@ static func _move(v: Vector3, joint: Vector4, state: Color, point: bool) -> Vect
 	if not point:
 		pivot = Vector3.ZERO
 	return pivot + Basis(axis(channel), a) * (v - pivot)
+
+
+# --- The troops' rig ------------------------------------------------------------------
+#
+# The human troops (the ranger, the breacher and the jet trooper: models/infantry.gd) carry a
+# deeper rig of their own: every vertex up to four joints (LowPolyMesh.rig, rig2, rig3, rig4;
+# CUSTOM1, CUSTOM2, CUSTOM0 and CUSTOM3, Surf.RIG_DEEP), each a joint of the figure's skeleton
+# (TJ_TORSO to TJ_THRUST) on a channel of its own per style (troop()), turned by three angles
+# (X, then Y, then Z outermost first: Basis(X, a.x) * Basis(Y, a.y) * Basis(Z, a.z)) about its
+# pivot, or scaled (TJ_THRUST). A troop's state reads more than the legacy rows':
+#   x   the gait's phase in steps (two a cycle) while y >= 0; the fire phase plus 2 on an odd shot
+#       while y < 0 (as the legacy rows); a jet trooper's BANK_BASE plus its bank while it flies
+#   y   the walk's share (0 to 1), and once that is full 1 plus a run's share (the breacher's
+#       run-in); minus the aim's share while < 0 (a breacher's: minus its dive's progress); a jet
+#       trooper's flight drag while it flies, (drag + 1) / 3, drag 1 cruising, up to 2 as it sets
+#       off and down to -1 as it brakes, so its legs swing with its inertia
+#   z   2 persona + hit: the persona 1 to 8 from the unit's id (0 outside a battle, so a zero state
+#       is the model as built), which varies its gait and picks its death (persona mod 3); the
+#       hit 1 as a shot lands, falling to 0 over BattleUnits.FLINCH_SECONDS (a flinch; the toon
+#       shader's white flash is its first FLASH_SHARE)
+#   w   the death's fade, as the legacy rows
+# The poses are tables (TROOP_POSES: per style, its aim and its three deaths, the breacher's dive
+# in three keys), the gait a function (_gait) and the rest terms of the drive (troop_angles); the
+# same tables and functions are in effects.gdshaderinc (troop_angles there), which the rig
+# scenario checks against these numbers. Change both together.
+
+const TROOP_BASE := 64
+const TROOP_STRIDE := 16
+const TROOP_JOINTS := 14
+## The styles.
+const RANGER := 0
+const BREACHER := 1
+const JET := 2
+const STYLES := 3
+## The channels that read the aim's share or the fire phase: a model with any of them aims while
+## it attacks (BattleUnits). The last two are the ranger's and the jet trooper's gun shoulders
+## (troop(RANGER, TJ_SHOULDER_R), troop(JET, TJ_SHOULDER_R)).
+const AIMING: Array[int] = [AIM, SHOULDER_L, SHOULDER_R, ELBOW_L, ELBOW_R, SLIDE, BAY_L, BAY_R, SLIDE_L,
+	SLIDE_R, THRUST, PORT, TROOP_BASE + 3, TROOP_BASE + 2 * TROOP_STRIDE + 3]
+## The joints: a channel is troop(style, joint).
+const TJ_TORSO := 0
+const TJ_NECK := 1
+const TJ_SHOULDER_L := 2
+const TJ_SHOULDER_R := 3
+const TJ_ELBOW_L := 4
+const TJ_ELBOW_R := 5
+const TJ_HIP_L := 6
+const TJ_HIP_R := 7
+const TJ_KNEE_L := 8
+const TJ_KNEE_R := 9
+const TJ_ANKLE_L := 10
+const TJ_ANKLE_R := 11
+const TJ_GUN := 12
+const TJ_THRUST := 13
+## The poses of TROOP_POSES, per style: its aim (a ranger's stance, a jet trooper's hover), its three
+## deaths, and the breacher's dive: crouched, launching and flying at its target.
+const TP_AIM := 0
+const TP_DEATH := 1
+const TP_CROUCH := 4
+const TP_LAUNCH := 5
+const TP_FLY := 6
+const TROOP_POSE_COUNT := 7
+## The gait (_gait) per style, walking and the breacher's run: the hips' half swing, the stance's
+## share of a cycle, the knee's bend in the swing and under load, the foot's push off and its toe up
+## (radians, shares).
+## Six numbers a style.
+const GAIT_WALK: Array[float] = [
+	0.68, 0.48, 1.25, 0.2, 0.35, 0.22,
+	0.66, 0.42, 1.2, 0.28, 0.3, 0.18,
+	0.0, 0.5, 0.0, 0.0, 0.0, 0.0,
+]
+const GAIT_RUN: Array[float] = [0.85, 0.34, 1.7, 0.3, 0.5, 0.25]
+## The upper body's walk per style: the torso's twist against the hips, its sway over the planted
+## foot, its lean forward and its dip at each footfall; the arms' bounce twice a cycle (the ranger's
+## blaster, the breacher's charge), the head's share of the twist and the sway it takes back.
+## Seven numbers a style.
+const SWAY_WALK: Array[float] = [
+	0.13, 0.07, 0.1, 0.05, 0.08, 0.7, 0.6,
+	0.07, 0.17, 0.16, 0.06, 0.12, 0.6, 0.7,
+	0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+]
+## The breacher's run: its torso's lean, its twist, the charge raised (both shoulders, radians) and
+## its pump with the stride.
+const RUN_LEAN := 0.42
+const RUN_TWIST := 0.16
+const RUN_RAISE := -0.5
+const RUN_PUMP := 0.16
+## A shot's kick (the ranger's and the jet trooper's): over KICK_SECONDS, the gun arms up
+## (radians at both shoulders, the jet trooper's right), the torso rocked back and the head jolted;
+## the settle as the next shot comes; the flash's life (seconds) on the muzzle (Surf.STAR).
+const KICK_SECONDS := 0.16
+const KICK_ARMS := 0.3
+const KICK_TORSO := 0.12
+const KICK_NECK := 0.1
+const KICK_SETTLE := 0.05
+const FLASH_LIFE := 0.09
+## A hit's flinch (hit squared): the torso snapped back, swung to a side the persona picks, the
+## head thrown back, the knees buckled, the arms jerked down.
+const FLINCH_TORSO := 0.4
+const FLINCH_TWIST := 0.5
+const FLINCH_NECK := 0.35
+const FLINCH_KNEE := 0.35
+const FLINCH_ARMS := 0.3
+## The toon shader's white flash: the first FLASH_SHARE of a hit's flinch.
+const FLASH_SHARE := 0.4
+## Breathing between shots (radians) and its rate (a second).
+const BREATH := 0.035
+const BREATH_RATE := 0.9
+## A death's landing: the limbs flop FLOP more of their death pose, from the fade FLOP_FROM over
+## FLOP_SPAN, as the body lands.
+const FLOP := 0.12
+const FLOP_FROM := 0.42
+const FLOP_SPAN := 0.18
+## The jet trooper: its legs' swing per drag (radians), their flutter and its rate (a second), the
+## legs' swing out with the bank, the torso's lean into it, the free arm's balance; its flames' growth
+## with drag and their cut as it hovers; its flail dying (rates a second).
+const JET_TRAIL := 0.4
+const JET_FLUTTER := 0.12
+const JET_FLUTTER_RATE := 1.3
+const JET_BANK_LEGS := 0.5
+const JET_BANK_TORSO := 0.3
+const JET_BALANCE := 0.4
+const JET_THRUST_DRAG := 0.3
+const JET_THRUST_HOVER := 0.25
+const JET_FLAIL := 0.8
+const JET_FLAIL_RATE := 2.6
+## The breacher's dive keys over its progress (0 to 1): crouched to CROUCH_TO, launching from
+## LAUNCH_FROM, flying from FLY_FROM.
+const CROUCH_TO := 0.25
+const LAUNCH_FROM := 0.3
+const FLY_FROM := 0.55
+
+## The poses, (style * TROOP_POSE_COUNT + pose) * TROOP_JOINTS + joint, Euler radians (X, Y, Z;
+## a thrust's scale in x). Each death is added at the death's share on top of the live pose fading
+## out; the aim at the aim's share. The same numbers are in effects.gdshaderinc's TROOP_POSES.
+const TROOP_POSES: Array[Vector3] = [
+	# The ranger. Its aim: braced, the left foot forward, the torso turned right and leaning into
+	# the blaster, shouldered with both elbows bent (the arms' and the gun's angles solved so both
+	# gloves stay on it; the rig scenario checks the fore hand).
+	Vector3(0.18, -0.6, 0.0), Vector3(-0.08, 0.58, 0.0), Vector3(0.156, 0.696, -0.062), Vector3(-1.587, 1.408, -0.268),
+	Vector3(-1.005, 0, 0), Vector3(0.299, 0, 0), Vector3(-0.42, 0.0, 0.06), Vector3(0.32, 0.0, -0.06),
+	Vector3(0.42, 0, 0), Vector3(0.16, 0, 0), Vector3(0.0, 0, 0), Vector3(-0.48, 0, 0),
+	Vector3(0.488, -0.938, -1.336), Vector3(0, 0, 0),
+	# Knocked back: the knees buckled, the torso arched, the arms flung up and apart, the blaster
+	# thrown off its line.
+	Vector3(-0.45, 0.2, 0.1), Vector3(-0.5, 0.3, 0.2), Vector3(-2.3, 0.3, 0.7), Vector3(-1.4, -0.4, -1.0),
+	Vector3(0.3, 0, 0), Vector3(-0.9, 0, 0), Vector3(-0.7, 0.0, 0.15), Vector3(-0.2, 0.0, -0.2),
+	Vector3(1.1, 0, 0), Vector3(0.5, 0, 0), Vector3(0.4, 0, 0), Vector3(0.2, 0, 0),
+	Vector3(1.6, 0.8, 0.9), Vector3(0, 0, 0),
+	# Pitched forward: folded at the waist, the head down, the arms thrown forward unalike, the
+	# knees giving.
+	Vector3(0.75, -0.2, 0.1), Vector3(0.5, -0.4, 0.0), Vector3(-1.2, 0.2, 0.5), Vector3(-0.5, 0.5, -0.4),
+	Vector3(-0.3, 0, 0), Vector3(-1.2, 0, 0), Vector3(-1.1, 0.0, 0.15), Vector3(-0.6, 0.0, -0.1),
+	Vector3(1.6, 0, 0), Vector3(1.1, 0, 0), Vector3(0.3, 0, 0), Vector3(0.5, 0, 0),
+	Vector3(-1.2, -0.6, 0.4), Vector3(0, 0, 0),
+	# Spun and dropped: crumpled on its knees, slumped and bent to a side, the arms loose.
+	Vector3(0.55, 0.4, 0.35), Vector3(0.4, 0.5, -0.4), Vector3(-0.3, 0.0, 0.9), Vector3(0.6, 0.0, -0.3),
+	Vector3(-0.8, 0, 0), Vector3(0.6, 0, 0), Vector3(-1.3, 0.0, 0.25), Vector3(-1.0, 0.0, -0.3),
+	Vector3(2.0, 0, 0), Vector3(1.8, 0, 0), Vector3(0.6, 0, 0), Vector3(0.5, 0, 0),
+	Vector3(0.9, 1.2, -0.6), Vector3(0, 0, 0),
+	Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO,
+	Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO,
+	Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO,
+	Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO,
+	Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO,
+	Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO,
+	# The breacher. No aim.
+	Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO,
+	Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO,
+	# Knocked back.
+	Vector3(-0.4, 0.15, 0.1), Vector3(-0.5, 0.3, 0.2), Vector3(-1.9, 0.2, 0.5), Vector3(-1.6, -0.2, -0.4),
+	Vector3(0.4, 0, 0), Vector3(-0.2, 0, 0), Vector3(-0.8, 0.0, 0.2), Vector3(-0.3, 0.0, -0.25),
+	Vector3(1.2, 0, 0), Vector3(0.6, 0, 0), Vector3(0.4, 0, 0), Vector3(0.2, 0, 0),
+	Vector3(0, 0, 0), Vector3(0, 0, 0),
+	# Pitched forward onto its charge.
+	Vector3(0.8, -0.2, 0.05), Vector3(0.45, -0.3, 0.0), Vector3(-0.9, 0.3, 0.6), Vector3(-0.3, 0.4, -0.5),
+	Vector3(-0.2, 0, 0), Vector3(-0.8, 0, 0), Vector3(-0.4, 0.0, 0.1), Vector3(-1.0, 0.0, -0.1),
+	Vector3(1.4, 0, 0), Vector3(0.8, 0, 0), Vector3(0.3, 0, 0), Vector3(0.5, 0, 0),
+	Vector3(0, 0, 0), Vector3(0, 0, 0),
+	# Spun and dropped.
+	Vector3(0.6, 0.4, 0.4), Vector3(0.45, 0.5, -0.4), Vector3(-0.2, 0.0, 1.0), Vector3(0.5, 0.0, -0.4),
+	Vector3(-0.6, 0, 0), Vector3(0.5, 0, 0), Vector3(-1.4, 0.0, 0.3), Vector3(-1.1, 0.0, -0.3),
+	Vector3(2.1, 0, 0), Vector3(1.9, 0, 0), Vector3(0.6, 0, 0), Vector3(0.5, 0, 0),
+	Vector3(0, 0, 0), Vector3(0, 0, 0),
+	# Crouched: knees deep, the torso folded over the charge, the charge pulled in under it.
+	Vector3(0.55, 0.0, 0.0), Vector3(-0.35, 0.0, 0.0), Vector3(0.35, 0, 0), Vector3(0.35, 0, 0),
+	Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(-0.95, 0.0, 0.06), Vector3(-0.75, 0.0, -0.06),
+	Vector3(1.5, 0, 0), Vector3(1.3, 0, 0), Vector3(-0.55, 0, 0), Vector3(-0.55, 0, 0),
+	Vector3(0, 0, 0), Vector3(0, 0, 0),
+	# Launching: the legs driving it off the ground, the charge swung up over the head.
+	Vector3(0.2, 0.0, 0.0), Vector3(-0.55, 0.0, 0.0), Vector3(-2.3, 0, 0), Vector3(-2.3, 0, 0),
+	Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0.3, 0.0, 0.0), Vector3(-0.2, 0.0, 0.0),
+	Vector3(0.2, 0, 0), Vector3(0.9, 0, 0), Vector3(0.5, 0, 0), Vector3(0.1, 0, 0),
+	Vector3(0, 0, 0), Vector3(0, 0, 0),
+	# Flying at the wall: stretched out, the charge thrust ahead at arm's length, the legs trailing.
+	Vector3(-0.1, 0.0, 0.0), Vector3(-0.75, 0.0, 0.0), Vector3(-1.65, 0, 0), Vector3(-1.65, 0, 0),
+	Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0.45, 0.0, 0.1), Vector3(0.2, 0.0, -0.1),
+	Vector3(0.9, 0, 0), Vector3(0.4, 0, 0), Vector3(0.6, 0, 0), Vector3(0.5, 0, 0),
+	Vector3(0, 0, 0), Vector3(0, 0, 0),
+	# The jet trooper. Its hover to fire: upright, the legs swung under it with the knees bent, the
+	# carbine raised level, the free arm out.
+	Vector3(-0.12, 0.0, 0.0), Vector3(0.15, 0.0, 0.0), Vector3(0.1, 0.0, 0.35), Vector3(-0.62, 0.0, 0.0),
+	Vector3(0, 0, 0), Vector3(0.12, 0, 0), Vector3(-0.35, 0.0, 0.0), Vector3(-0.15, 0.0, 0.0),
+	Vector3(0.25, 0, 0), Vector3(0.45, 0, 0), Vector3(-0.2, 0, 0), Vector3(-0.1, 0, 0),
+	Vector3(0, 0, 0), Vector3(0, 0, 0),
+	# Its deaths: the jetpack failing, every limb thrown out (the flail rides on top).
+	Vector3(-0.4, 0.3, 0.3), Vector3(-0.5, 0.0, 0.3), Vector3(-1.8, 0.0, 0.8), Vector3(-1.2, 0.0, -0.9),
+	Vector3(0.4, 0, 0), Vector3(-0.5, 0, 0), Vector3(-0.6, 0.0, 0.3), Vector3(0.2, 0.0, -0.3),
+	Vector3(0.9, 0, 0), Vector3(0.3, 0, 0), Vector3(0.2, 0, 0), Vector3(0.3, 0, 0),
+	Vector3(1.2, 0.5, 0.0), Vector3(0, 0, 0),
+	Vector3(0.6, -0.3, -0.3), Vector3(0.5, 0.0, -0.2), Vector3(-0.6, 0.0, 1.2), Vector3(-2.0, 0.0, -0.5),
+	Vector3(-0.6, 0, 0), Vector3(0.2, 0, 0), Vector3(0.3, 0.0, 0.4), Vector3(-0.5, 0.0, -0.4),
+	Vector3(0.4, 0, 0), Vector3(1.0, 0, 0), Vector3(0.4, 0, 0), Vector3(0.1, 0, 0),
+	Vector3(-1.0, -0.4, 0.0), Vector3(0, 0, 0),
+	Vector3(0.2, 0.6, 0.5), Vector3(0.3, 0.4, -0.5), Vector3(-1.0, 0.0, 1.4), Vector3(-0.8, 0.0, -1.3),
+	Vector3(0.6, 0, 0), Vector3(0.6, 0, 0), Vector3(-0.9, 0.0, 0.5), Vector3(-0.2, 0.0, -0.5),
+	Vector3(1.2, 0, 0), Vector3(1.3, 0, 0), Vector3(0.5, 0, 0), Vector3(0.4, 0, 0),
+	Vector3(0.8, 1.0, 0.0), Vector3(0, 0, 0),
+	Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO,
+	Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO,
+	Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO,
+	Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO,
+	Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO,
+	Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO,
+]
+
+
+## What a troop's channels are driven by, worked out once a state (drive()), as the shaders work it
+## out once a vertex.
+class Drive:
+	extends RefCounted
+	var x := 0.0
+	var y := 0.0
+	var w := 0.0
+	var clock := 0.0
+	var persona := 0.0
+	var battle := 0.0
+	var walk := 0.0
+	var run := 0.0
+	var aim := 0.0
+	var shot := 0.0
+	var wind := 0.0
+	var kick := 0.0
+	var flinch := 0.0
+	var die := 0.0
+	var live := 1.0
+	var variant := 0
+	var v1 := 0.0
+	var v2 := 0.0
+
+
+## The drive posed() and posed_direction() fill when their caller passes none.
+static var _scratch := Drive.new()
+
+
+## The channel of `joint` in `style`.
+static func troop(style: int, joint: int) -> int:
+	return TROOP_BASE + style * TROOP_STRIDE + joint
+
+
+## The style of a troop's channel, -1 for any other.
+static func troop_style(channel: int) -> int:
+	if channel < TROOP_BASE or channel >= TROOP_BASE + STYLES * TROOP_STRIDE:
+		return -1
+	return (channel - TROOP_BASE) / TROOP_STRIDE
+
+
+## The persona of a battle's unit `id`, 1 to 8 (so units deployed one after another take the three
+## deaths in turn), and the state's z for it with `hit` (0 to 1).
+static func persona_of(id: int) -> int:
+	return 1 + id % 8
+
+
+static func troop_z(persona: int, hit: float) -> float:
+	return 2.0 * persona + clampf(hit, 0.0, 0.999)
+
+
+## A persona whose death is `variant` (0 to 2).
+static func persona_for_death(variant: int) -> int:
+	return 3 + variant
+
+
+## The drive of the state `state` at `clock` (the animation clock), a new one.
+static func drive(state: Color, clock: float) -> Drive:
+	return fill(Drive.new(), state, clock)
+
+
+## `d` made the drive of the state `state` at `clock`, in place (no allocation: posed() fills its
+## own scratch drive so, for a socket posed every frame).
+static func fill(d: Drive, state: Color, clock: float) -> Drive:
+	d.x = state.r
+	d.y = state.g
+	d.w = state.a
+	d.clock = clock
+	d.persona = floorf(state.b * 0.5)
+	var hit := state.b - 2.0 * d.persona
+	d.battle = 1.0 if d.persona >= 1.0 else 0.0
+	d.walk = clampf(state.g, 0.0, 1.0)
+	d.run = clampf(state.g - 1.0, 0.0, 1.0)
+	d.aim = maxf(-state.g, 0.0)
+	var odd := 1.0 if state.r >= 2.0 else 0.0
+	var fire := state.r - 2.0 * odd
+	d.shot = minf(fire, STRIKE_SECONDS)
+	d.wind = clampf((fire - STRIKE_SECONDS) / WIND_SHARE, 0.0, 1.0)
+	d.kick = d.aim * (1.0 - smoothstep(0.0, KICK_SECONDS, d.shot))
+	d.flinch = d.battle * hit * hit
+	d.die = smoothstep(0.0, DIE_SPAN, state.a)
+	d.live = 1.0 - d.die
+	d.variant = int(d.persona) % 3
+	d.v1 = fposmod(d.persona * 0.618034, 1.0)
+	d.v2 = fposmod(d.persona * 0.381966 + 0.27, 1.0)
+	return d
+
+
+## A leg's gait at its cycle's share `u` (0 as its heel comes down) by `g` (GAIT_WALK, GAIT_RUN): (the
+## hip's swing, the knee's bend, the ankle's pitch). Planted, the foot goes back in a straight line
+## under the hip (the hip's sine linear in the cycle), the knee giving under the load and the heel
+## rising at the end as the toe pushes off; in the air it swings forward on a curve that leaves and
+## meets the ground's pace, the knee bent to clear the ground and the toe raised to land on its heel.
+## The ankle keeps the foot flat while it is planted; the hip allows for the knee's bend, so the
+## planted ankle keeps its straight line.
+static func _gait(u: float, g: Array[float], at: int) -> Vector3:
+	var duty := g[at + 1]
+	var s := 0.0
+	var knee := 0.0
+	var pitch := 0.0
+	if u < duty:
+		var p := u / duty
+		s = 1.0 - 2.0 * p
+		knee = g[at + 3] * sin(PI * p)
+		pitch = g[at + 4] * smoothstep(0.6, 1.0, p) - g[at + 5] * (1.0 - smoothstep(0.0, 0.2, p))
+	else:
+		var t := (u - duty) / (1.0 - duty)
+		var m := -2.0 * (1.0 - duty) / duty
+		var t2 := t * t
+		var t3 := t2 * t
+		s = -(2.0 * t3 - 3.0 * t2 + 1.0) + (t3 - 2.0 * t2 + t) * m + (-2.0 * t3 + 3.0 * t2) + (t3 - t2) * m
+		knee = g[at + 2] * sin(PI * t)
+		pitch = lerpf(g[at + 4], -g[at + 5], smoothstep(0.0, 0.45, t))
+	# The ankle's reach forward is the thigh's and the shin's (equal: Figures._body) together,
+	# 2 sin(hip + knee / 2) cos(knee / 2) of a segment: the hip that puts it on the straight line
+	# whatever the knee's bend.
+	var hip := -asin(clampf(sin(g[at]) * s / cos(knee * 0.5), -0.95, 0.95)) - knee * 0.5
+	return Vector3(hip, knee, pitch - hip - knee)
+
+
+## One of TROOP_POSES.
+static func _pose(style: int, pose: int, joint: int) -> Vector3:
+	return TROOP_POSES[(style * TROOP_POSE_COUNT + pose) * TROOP_JOINTS + joint]
+
+
+## The breacher's dive at its progress `k`: crouched, launching, flying (TP_CROUCH to TP_FLY).
+static func _dive_pose(joint: int, k: float) -> Vector3:
+	var crouch := smoothstep(0.0, CROUCH_TO, k) * (1.0 - smoothstep(LAUNCH_FROM, 0.5, k))
+	var launch := smoothstep(LAUNCH_FROM, 0.5, k) * (1.0 - smoothstep(FLY_FROM, 0.8, k))
+	var fly := smoothstep(FLY_FROM, 0.8, k)
+	return _pose(BREACHER, TP_CROUCH, joint) * crouch + _pose(BREACHER, TP_LAUNCH, joint) * launch \
+		+ _pose(BREACHER, TP_FLY, joint) * fly
+
+
+## The angles (X, Y, Z radians; a thrust's scale in x) of the troop's channel `channel` driven by
+## `d`; `pivot_x`, its pivot's x (a flame's flicker).
+static func troop_angles(channel: int, d: Drive, pivot_x: float = 0.0) -> Vector3:
+	var c := channel - TROOP_BASE
+	var style := c / TROOP_STRIDE
+	var joint := c % TROOP_STRIDE
+	var side := joint % 2
+	var sgn := 1.0 - 2.0 * side
+	var x := d.x
+	var live := Vector3.ZERO
+	var die := d.die
+	if style == JET:
+		return _jet(joint, side, sgn, d, pivot_x)
+	var sw := style * 7
+	var step := cos(PI * x)
+	var bob := cos(TAU * x)
+	var duty: float = GAIT_WALK[style * 6 + 1]
+	var lateral := cos(PI * (x - duty))
+	var breath := d.battle * sin(TAU * BREATH_RATE * d.clock + d.persona * 1.7)
+	var dive := d.aim if style == BREACHER else 0.0
+	var aim := d.aim if style == RANGER else 0.0
+	var walk := d.walk
+	var run := d.run
+	if dive > 0.0:
+		# The dive takes over from the stride it began in (x keeps the gait's phase): no death pose
+		# under it, since a breacher that dives dies by its blast.
+		die = 0.0
+		walk = 1.0 - smoothstep(0.0, CROUCH_TO, dive)
+		run = walk
+	match joint:
+		TJ_TORSO:
+			var twist := SWAY_WALK[sw] * (0.8 + 0.4 * d.v1) * lerpf(1.0, RUN_TWIST / maxf(SWAY_WALK[sw], 0.001), run)
+			live = Vector3(SWAY_WALK[sw + 2] + SWAY_WALK[sw + 3] * bob + RUN_LEAN * run, twist * step, -SWAY_WALK[sw + 1] * lateral) * walk
+			live.x += d.battle * (d.v2 - 0.5) * 0.1 + BREATH * breath * (1.0 - walk)
+			live += _pose(style, TP_AIM, joint) * aim
+			live.x += -KICK_TORSO * d.kick - FLINCH_TORSO * d.flinch
+			live.y += FLINCH_TWIST * (d.v1 - 0.5) * d.flinch
+		TJ_NECK:
+			var twist := SWAY_WALK[sw] * (0.8 + 0.4 * d.v1)
+			live = Vector3(-(SWAY_WALK[sw + 2] + SWAY_WALK[sw + 3] * bob) * 0.6, -SWAY_WALK[sw + 5] * twist * step + (d.v1 - 0.5) * 0.3,
+				SWAY_WALK[sw + 6] * SWAY_WALK[sw + 1] * lateral) * walk
+			live.x -= RUN_LEAN * run * 0.7
+			live += _pose(style, TP_AIM, joint) * aim
+			live.x += KICK_NECK * d.kick - FLINCH_NECK * d.flinch - BREATH * 0.5 * breath
+		TJ_SHOULDER_L, TJ_SHOULDER_R:
+			# Both arms move as one about the shoulders' line (the same X outermost), so the hands stay
+			# on the gun or the charge.
+			var lift := SWAY_WALK[sw + 4] * cos(TAU * x - 0.6) * walk + (RUN_RAISE + RUN_PUMP * step) * run
+			live = _pose(style, TP_AIM, joint) * aim
+			live.x += lift - KICK_ARMS * d.kick + KICK_SETTLE * aim * d.wind + FLINCH_ARMS * d.flinch \
+				+ BREATH * 0.6 * breath
+		TJ_ELBOW_L, TJ_ELBOW_R:
+			live = _pose(style, TP_AIM, joint) * aim
+			if style == BREACHER:
+				live.x += -0.08 * bob * walk - 0.35 * run
+		TJ_HIP_L, TJ_HIP_R, TJ_KNEE_L, TJ_KNEE_R, TJ_ANKLE_L, TJ_ANKLE_R:
+			var u := fposmod(x * 0.5 + 0.5 * side, 1.0)
+			var g := _gait(u, GAIT_WALK, style * 6)
+			if run > 0.0:
+				g = g.lerp(_gait(u, GAIT_RUN, 0), run)
+			var part := (joint - TJ_HIP_L) / 2
+			live.x = g[part] * walk
+			if part == 0 and style == BREACHER:
+				live.z = 0.06 * sgn * lateral * walk
+			live += _pose(style, TP_AIM, joint) * aim
+			if part == 1:
+				live.x += FLINCH_KNEE * d.flinch
+			elif part == 2:
+				live.x -= FLINCH_KNEE * d.flinch
+		TJ_GUN:
+			live = _pose(style, TP_AIM, joint) * aim
+	var angles := live * d.live
+	if dive > 0.0:
+		angles += _dive_pose(joint, dive)
+	if die > 0.0:
+		var flop := FLOP * sin(PI * clampf((d.w - FLOP_FROM) / FLOP_SPAN, 0.0, 1.0))
+		angles += _pose(style, TP_DEATH + d.variant, joint) * (die + flop)
+	return angles
+
+
+## The jet trooper's channels (troop_angles).
+static func _jet(joint: int, side: int, sgn: float, d: Drive, pivot_x: float) -> Vector3:
+	var flying := d.battle if d.y >= 0.0 else 0.0
+	var drag := (d.y * 3.0 - 1.0) * flying + (1.0 - flying)
+	var bank := (d.x - BANK_BASE) * flying
+	var aim := d.aim
+	var flutter := sin(TAU * JET_FLUTTER_RATE * d.clock + PI * side + d.persona)
+	var flail := sin(TAU * JET_FLAIL_RATE * d.clock + 2.1 * side + float(joint))
+	var live := _pose(JET, TP_AIM, joint) * aim
+	match joint:
+		TJ_TORSO:
+			live.z += -JET_BANK_TORSO * bank
+			live.x += -KICK_TORSO * d.kick - FLINCH_TORSO * d.flinch
+			live.y += FLINCH_TWIST * (d.v1 - 0.5) * d.flinch
+		TJ_NECK:
+			live.z += JET_BANK_TORSO * 0.6 * bank
+			live.x += KICK_NECK * d.kick - FLINCH_NECK * d.flinch
+		TJ_SHOULDER_L:
+			live.x += JET_BALANCE * (drag - 1.0) * flying
+			live.z += JET_BALANCE * absf(bank) + 0.08 * flutter * d.battle
+		TJ_SHOULDER_R:
+			live.x += -KICK_ARMS * d.kick + KICK_SETTLE * aim * d.wind + FLINCH_ARMS * d.flinch
+		TJ_HIP_L, TJ_HIP_R:
+			live.x += (JET_TRAIL * (drag - 1.0) * flying + JET_FLUTTER * flutter * d.battle) + FLINCH_KNEE * d.flinch
+			live.z += JET_BANK_LEGS * bank
+		TJ_KNEE_L, TJ_KNEE_R:
+			live.x += 0.3 * maxf(drag - 1.0, 0.0) * flying + 0.6 * JET_FLUTTER * (1.0 + flutter) * d.battle
+		TJ_THRUST:
+			var thrust := 1.0 + THRUST_FLUTTER * d.battle * sin(TAU * (THRUST_RATE * d.clock + 0.37 * pivot_x)) \
+				+ JET_THRUST_DRAG * clampf(absf(drag - 1.0), 0.0, 1.0) * flying - JET_THRUST_HOVER * aim
+			var sputter := 1.0 if fposmod(d.clock * 7.0 + d.persona * 0.3, 1.0) < 0.45 else 0.2
+			return Vector3(thrust * d.live + 0.8 * sputter * d.die * (1.0 - smoothstep(0.5, 0.85, d.w)), 0.0, 0.0)
+	var angles := live * d.live
+	if d.die > 0.0:
+		var pose := _pose(JET, TP_DEATH + d.variant, joint)
+		if joint >= TJ_SHOULDER_L and joint <= TJ_ANKLE_R:
+			pose.x += JET_FLAIL * flail
+		angles += pose * d.die
+	return angles
+
+
+## The rotation of the troop angles `a`: X outermost, then Y, then Z.
+static func troop_basis(a: Vector3) -> Basis:
+	return Basis(Vector3.RIGHT, a.x) * Basis(Vector3.UP, a.y) * Basis(Vector3.BACK, a.z)
+
+
+## The muzzle flash's size (0 to 1) on a troop's muzzle (Surf.STAR) for the drive `d`.
+static func flash_amount(d: Drive) -> float:
+	return d.aim * d.live * (1.0 - smoothstep(0.0, FLASH_LIFE, d.shot))

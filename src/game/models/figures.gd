@@ -150,12 +150,20 @@ class Body:
 ## also the parent of a segment with one joint of its own. A segment carries the first two of its
 ## chain's stamps that are set (a shin: knee, hip, body), so `body` reaches only segments with at
 ## most one joint of their own. Pairs are [left, right].
+## A troop's rigging (troop_rig) also sets the torso (the parent of the head, the arms and what the
+## torso carries), the neck (the head's), the ankles (the feet's, under the knees) and a hand's wrist
+## (the gun hand's, which carries the gun), and its mesh takes four joints a vertex
+## (LowPolyMesh.deep), so a glove hangs from its wrist, elbow, shoulder and the torso.
 class Rigging:
 	extends RefCounted
 	var hips: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO]
 	var knees: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO]
+	var ankles: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO]
 	var shoulders: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO]
 	var elbows: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO]
+	var hands: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO]
+	var torso := Vector4.ZERO
+	var neck := Vector4.ZERO
 	var body := Vector4.ZERO
 
 
@@ -241,6 +249,25 @@ static func walk_rig(j: Joints, arm_channel: int = 0, hip: int = Rig.HIP_L, knee
 	return rigging
 
 
+## The troops' rig of a figure posed as `j` (Rig, **the troops' rig**) in `style` (Rig.RANGER,
+## BREACHER, JET): every joint of the skeleton on its channel of the style, the gun hand's wrist
+## (the right's) but for the breacher, whose charge is held in both hands. The builder sets its
+## mesh's `deep` before adding the figure.
+static func troop_rig(j: Joints, style: int) -> Rigging:
+	var r := Rigging.new()
+	r.torso = Rig.part(Rig.troop(style, Rig.TJ_TORSO), j.waist.origin)
+	r.neck = Rig.part(Rig.troop(style, Rig.TJ_NECK), j.neck.origin)
+	for s: int in 2:
+		r.shoulders[s] = Rig.part(Rig.troop(style, Rig.TJ_SHOULDER_L + s), j.shoulders[s].origin)
+		r.elbows[s] = Rig.part(Rig.troop(style, Rig.TJ_ELBOW_L + s), j.elbows[s].origin)
+		r.hips[s] = Rig.part(Rig.troop(style, Rig.TJ_HIP_L + s), j.hips[s].origin)
+		r.knees[s] = Rig.part(Rig.troop(style, Rig.TJ_KNEE_L + s), j.knees[s].origin)
+		r.ankles[s] = Rig.part(Rig.troop(style, Rig.TJ_ANKLE_L + s), j.ankles[s].origin)
+	if style != Rig.BREACHER:
+		r.hands[1] = Rig.part(Rig.troop(style, Rig.TJ_GUN), j.wrists[1].origin)
+	return r
+
+
 ## The swinging arms of a rigging (walk_rig) for a figure posed as `j`: each upper arm on its
 ## SHOULDER channel and each forearm on its ELBOW channel, so they counter-swing as it walks (and
 ## punch as it attacks: Rig).
@@ -301,20 +328,23 @@ static func colonist(m: LowPolyMesh, foot: Vector3, yaw: float, pose: Pose, head
 		look = Look.new()
 	var ink := m.ink
 	m.ink = FIGURE_INK
-	_rig_none(m, rigging)
+	_rig_head(m, rigging)
 	_helmet(m, j.neck, b, look)
+	_rig_none(m, rigging)
 	_suit_torso(m, j.waist, b, look)
 	for s: int in 2:
 		_rig_upper_arm(m, rigging, s)
 		_suit_upper_arm(m, j.shoulders[s], b)
 		_rig_forearm(m, rigging, s)
 		_suit_forearm(m, j.elbows[s], b)
+		_rig_hand(m, rigging, s)
 		_glove(m, j.wrists[s], b)
 		if legs:
 			_rig_thigh(m, rigging, s)
 			_suit_thigh(m, j.hips[s], b)
 			_rig_shin(m, rigging, s)
 			_suit_shin(m, j.knees[s], b, look)
+			_rig_foot(m, rigging, s)
 			_boot(m, j.ankles[s], b, look)
 		_rig_none(m, rigging)
 	m.ink = ink
@@ -361,12 +391,17 @@ static func joints(foot: Vector3, yaw: float, pose: Pose, heads: float = PRIMARY
 
 static func _rig_upper_arm(m: LowPolyMesh, rigging: Rigging, s: int) -> void:
 	if rigging != null:
-		stamp(m, [rigging.shoulders[s], rigging.body])
+		stamp(m, [rigging.shoulders[s], rigging.torso, rigging.body])
 
 
 static func _rig_forearm(m: LowPolyMesh, rigging: Rigging, s: int) -> void:
 	if rigging != null:
-		stamp(m, [rigging.elbows[s], rigging.shoulders[s], rigging.body])
+		stamp(m, [rigging.elbows[s], rigging.shoulders[s], rigging.torso, rigging.body])
+
+
+static func _rig_hand(m: LowPolyMesh, rigging: Rigging, s: int) -> void:
+	if rigging != null:
+		stamp(m, [rigging.hands[s], rigging.elbows[s], rigging.shoulders[s], rigging.torso, rigging.body])
 
 
 static func _rig_thigh(m: LowPolyMesh, rigging: Rigging, s: int) -> void:
@@ -379,22 +414,35 @@ static func _rig_shin(m: LowPolyMesh, rigging: Rigging, s: int) -> void:
 		stamp(m, [rigging.knees[s], rigging.hips[s], rigging.body])
 
 
+static func _rig_foot(m: LowPolyMesh, rigging: Rigging, s: int) -> void:
+	if rigging != null:
+		stamp(m, [rigging.ankles[s], rigging.knees[s], rigging.hips[s], rigging.body])
+
+
+static func _rig_head(m: LowPolyMesh, rigging: Rigging) -> void:
+	if rigging != null:
+		stamp(m, [rigging.neck, rigging.torso, rigging.body])
+
+
 static func _rig_none(m: LowPolyMesh, rigging: Rigging) -> void:
 	if rigging != null:
-		stamp(m, [rigging.body])
+		stamp(m, [rigging.torso, rigging.body])
 
 
-## Sets `m`'s rig and rig2 to the first two of `chain` (a segment's own joint first, then the ones
-## it hangs from) that are set, zero where there are fewer.
+## Sets `m`'s rig, rig2, rig3 and rig4 to the first four of `chain` (a segment's own joint first,
+## then the ones it hangs from) that are set, zero where there are fewer. Only a deep mesh
+## (LowPolyMesh.deep, a troop's) keeps the third and fourth; any other turns by the first two.
 static func stamp(m: LowPolyMesh, chain: Array[Vector4]) -> void:
-	var found: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO]
+	var found: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
 	var n := 0
 	for joint: Vector4 in chain:
-		if joint.w != 0.0 and n < 2:
+		if joint.w != 0.0 and n < 4:
 			found[n] = joint
 			n += 1
 	m.rig = found[0]
 	m.rig2 = found[1]
+	m.rig3 = found[2]
+	m.rig4 = found[3]
 
 
 # --- The skeleton ----------------------------------------------------------------

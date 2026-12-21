@@ -840,7 +840,9 @@ even proportions with no neck, no joints, no taper and no hands or feet.
   channel and each forearm and hand on its `ELBOW` channel under it instead; the rigging's `body`
   stamp (a flying figure's `BANK`) carries the head and the torso and is the parent of any segment
   with one joint of its own. A segment carries the first two stamps of its chain that are set
-  (`Figures.stamp`: a shin's knee, hip, body), since a vertex has two joints (**Rig**). Without a
+  (`Figures.stamp`: a shin's knee, hip, body), since a vertex has two joints (**Rig**); a human troop
+takes `Figures.troop_rig(joints, style)` instead, every joint of the skeleton on its own channel
+and four joints a vertex (**The troops' rig**). Without a
   rigging (the study poses, the seated pilot) nothing is rigged. Three poses: `stance()` (feet about shoulder width apart,
   knees a little bent, the torso a few degrees forward and twisted, the elbows bent and the arms a
   little out, the sides unalike), `stride()` (walking upright: the left leg reaching forward
@@ -932,7 +934,7 @@ unit is built at its height over that point. One cell is one unit. A unit has no
 one of its outline (`battle-view.md`, **Units**); what turns is a part tagged with
 `LowPolyMesh.set_motion`, which the shaders spin, what moves is a part tagged with `LowPolyMesh.rig`,
 which the shaders turn (**Rig**: every unit's legs, arms, wheels, guns, bank and bay doors), and
-the hop, the lean, the aim, the bank, the hit flash and the death are the battle's per-instance
+the hop, the lean, the aim, the bank, the hit and the death are the battle's per-instance
 data (**Surface effects**; `battle-view.md`, **Units**). A unit's muzzles, bay and exhausts are
 sockets (**Sockets**), which the battle fires its shots from.
 
@@ -1088,9 +1090,9 @@ sockets (**Sockets**), which the battle fires its shots from.
 
 | Type | Model | Size (world units) | Triangles |
 | --- | --- | --- | --- |
-| `ranger` | the light trooper: the colonist at `RANGER_SCALE` (0.9 tall) in its own light armour (the tier's pads, knee plates and boots), rigged (`neutral` with the arms carrying the blaster across the chest: the right hand at the grip in front of the chest, its elbow bent hard, the left forearm across the chest beside it), a fat comic blaster carried at port arms, up across the chest to the left, 61° over level (`PORT_ARMS`), brought down level to aim, when it points 21° to the left (the battle turns the ranger by as much while it aims), with a gun's parts in order, at the colonist's size times the scale, the second thing the eye finds after the helmet: a hull-mid stock (0.12 behind the grip, lighter than the belt and glove), a gunmetal receiver (0.11) with a sight block on top (cream at Base, the tier's trim above) and a dark magazine under it, a chunky shroud 0.13 across (cream on the flat layer at Base, apart from the orange gloves, the tier's trim above) with a band of the tier's glow round it, a 0.045 gunmetal barrel and a flared muzzle 0.11 across its mouth in the tier's glow (under half the helmet), its `muzzle` socket 0.32 from the grip; its helmet's mark, a comms pod of the tier's plate on the helmet's left with a stub antenna (0.13 long, 0.024 thick) ending in an orange bulb; a pack over the backpack, army orange at every tier, carrying across its back a power cell glowing `ENERGY` cyan at every tier (pulsing, in gunmetal end caps), the ranger's bright mark from behind; in battle its legs walk, and to aim its arms rise and its blaster turns down level on its grip (`PORT`), its front leg braced, and kicks on each shot (**Rig**) | 0.90 tall, 0.97 to the antenna's bulb | 1,774 (1,814 from Chrome); far 1,094 (1,118) |
-| `breacher` | the heavy trooper: the colonist at `BREACHER_SCALE` (0.96 tall) in heavy blast armour of the tier's plate: its helmet's mark, a blast collar of hull-mid armour round the back and sides of the helmet's lower half up to the cheeks, open in front, framing the visor; pauldrons 1.4 times the colonist's pads (`Look.pad_size`) over hull-mid lames, wider and lower, and curved plates down the fronts of its thighs (on the hip channels, walking with them); a fat hazard-yellow charge with one black band round its middle and gunmetal end cones, held across in both hands in front; on its back (the suit's backpack left out) a gunmetal frame carrying two upright charge canisters side by side, hazard yellow (smooth) with a black band and gunmetal domed caps, their tops at the shoulders, under the helmet, so the helmet and the pauldrons show over and beside them from behind, and on the right one a red fuse lamp on a short mast (`FF1408`, blinking at every tier: the pack is live; lit, BLINK's white makes it a hot pink-red, and its off phase is the shared BLINK floor, a dark red); posed on `neutral`, its legs walk (`walk_rig`), its arms and the charge still; no socket | 0.96 tall | 1,864 (1,904 from Chrome); far 1,044 (1,068) |
-| `jet_trooper` | the colonist at `JET_SCALE` (0.9 tall) flying in a flight harness, leaning in with the legs trailing and the toes pointed: its helmet's mark, a swept fin crest of the tier's plate along the stripe, low over the visor and raked past the nape; its right hand forward with a one-handed carbine pointing `CARBINE_TILT` (12°) down from the forearm's line, so the arm breaks at the fist (a gunmetal receiver over the glove, a short gunmetal stock, a dark magazine out under it ahead of the fist, a shroud cream at Base and the tier's trim above, a 0.02 barrel and a flared muzzle in the tier's glow, its `muzzle` socket); a jetpack (army orange at every tier; the suit's backpack left out) with two swept, tapered wings of the tier's plate out of its sides at the shoulder blades (root chord 0.18, tip 0.09, 0.22 out, tilted up 6° and pitched back `WING_PITCH`, 16°, against the lean so they lie near level and frame the shoulders, the far one not standing up behind the head from the front), and two gunmetal nozzles tucked under the pack's outer corners, splayed 16°, blowing flames 0.056 across and 0.24 long at the colonist's size (a fifth under a leg), the same at every tier (a white-hot band at the mouth, then an `ENERGY` cyan cone, unlit, PULSE, not inked), both showing from behind; every part bobs and banks (`BANK` about the waist), the right arm and carbine carried low and raised to aim (`AIM` about the right shoulder), the flames flickering and shortening as it hovers to fire (`THRUST` about the nozzles' mouths, its `exhaust` and `exhaust_2` sockets) | 0.96 tall from its flames' tips, 0.70 across the wings, flames to 0.42 up | 1,626 (1,666 from Chrome); far 986 (1,010) |
+| `ranger` | the light trooper: the colonist at `RANGER_SCALE` (0.9 tall) in its own light armour (the tier's pads, knee plates and boots), rigged (`neutral` with the arms carrying the blaster across the chest: the right hand at the grip in front of the chest, its elbow bent hard, the left forearm across the chest beside it), a fat comic blaster carried at port arms, up across the chest to the left, 61° over level (`PORT_ARMS`), shouldered level to aim, with a gun's parts in order, at the colonist's size times the scale, the second thing the eye finds after the helmet: a hull-mid stock (0.12 behind the grip, lighter than the belt and glove), a gunmetal receiver (0.11) with a sight block on top (cream at Base, the tier's trim above) and a dark magazine under it, a chunky shroud 0.13 across (cream on the flat layer at Base, apart from the orange gloves, the tier's trim above) with a band of the tier's glow round it, a 0.045 gunmetal barrel and a flared muzzle 0.11 across its mouth in the tier's glow (under half the helmet), its `muzzle` socket 0.32 from the grip; its helmet's mark, a comms pod of the tier's plate on the helmet's left with a stub antenna (0.13 long, 0.024 thick) ending in an orange bulb; a pack over the backpack, army orange at every tier, carrying across its back a power cell glowing `ENERGY` cyan at every tier (pulsing, in gunmetal end caps), the ranger's bright mark from behind; on the troops' rig (**Rig**, **The troops' rig**): in battle it marches with its whole body, the blaster bobbing at port arms in both hands; to aim it braces with its left foot forward, turned side-on, and shoulders the blaster with both elbows bent, pointing straight ahead; each shot kicks the blaster and its arms up and rocks it back, and a muzzle flash opens on the muzzle (`LowPolyMesh.star`, `RANGER_FLASH` 0.24 at the colonist's size) | 0.90 tall, 0.97 to the antenna's bulb | 1,774 (1,814 from Chrome); far 1,094 (1,118) |
+| `breacher` | the heavy trooper: the colonist at `BREACHER_SCALE` (0.96 tall) in heavy blast armour of the tier's plate: its helmet's mark, a blast collar of hull-mid armour round the back and sides of the helmet's lower half up to the cheeks, open in front, framing the visor; pauldrons 1.4 times the colonist's pads (`Look.pad_size`) over hull-mid lames, wider and lower, and curved plates down the fronts of its thighs (on the hip channels, walking with them); a fat hazard-yellow charge with one black band round its middle and gunmetal end cones, held across in both hands in front; on its back (the suit's backpack left out) a gunmetal frame carrying two upright charge canisters side by side, hazard yellow (smooth) with a black band and gunmetal domed caps, their tops at the shoulders, under the helmet, so the helmet and the pauldrons show over and beside them from behind, and on the right one a red fuse lamp on a short mast (`FF1408`, blinking at every tier: the pack is live; lit, BLINK's white makes it a hot pink-red, and its off phase is the shared BLINK floor, a dark red); posed on `neutral` with both arms alike (`_carry`), on the troops' rig: it lugs the charge in a heavy waddle, breaks into a bounding run on its target and dives on it (crouch, launch, a stretched leap with the charge thrust ahead), its hands on the charge throughout; no socket | 0.96 tall | 1,864 (1,904 from Chrome); far 1,044 (1,068) |
+| `jet_trooper` | the colonist at `JET_SCALE` (0.9 tall) flying in a flight harness, leaning in with the legs trailing and the toes pointed: its helmet's mark, a swept fin crest of the tier's plate along the stripe, low over the visor and raked past the nape; its right hand forward with a one-handed carbine pointing `CARBINE_TILT` (12°) down from the forearm's line, so the arm breaks at the fist (a gunmetal receiver over the glove, a short gunmetal stock, a dark magazine out under it ahead of the fist, a shroud cream at Base and the tier's trim above, a 0.02 barrel and a flared muzzle in the tier's glow, its `muzzle` socket); a jetpack (army orange at every tier; the suit's backpack left out) with two swept, tapered wings of the tier's plate out of its sides at the shoulder blades (root chord 0.18, tip 0.09, 0.22 out, tilted up 6° and pitched back `WING_PITCH`, 16°, against the lean so they lie near level and frame the shoulders, the far one not standing up behind the head from the front), and two gunmetal nozzles tucked under the pack's outer corners, splayed 16°, blowing flames 0.056 across and 0.24 long at the colonist's size (a fifth under a leg), the same at every tier (a white-hot band at the mouth, then an `ENERGY` cyan cone, unlit, PULSE, not inked), both showing from behind; every part bobs; on the troops' rig its legs swing with its flight (trailing as it sets off, swinging forward as it brakes, out with its bank, fluttering), its free arm balances, it settles into a hover to fire with the carbine raised and kicked by each round, a muzzle flash on the muzzle (`JET_FLASH` 0.2 at the colonist's size), its flames (`Rig.TJ_THRUST` about the nozzles' mouths, its `exhaust` and `exhaust_2` sockets) flickering, growing as it sets off or brakes, shorter as it hovers, sputtering out as it falls; the battle banks it as a whole | 0.96 tall from its flames' tips, 0.70 across the wings, flames to 0.42 up | 1,626 (1,666 from Chrome); far 986 (1,010) |
 | `brawler` | the automaton at 1.08 scale crouched with its guard up: big army-orange fists at every tier (0.088 across at 1.0, nearly twice its hands) with knuckle bands cream at Base and of the tier's trim above, a boxer's yoke of broad shoulder plates (0.22 by 0.2), hull mid at Base (apart from the orange fists) and the tier's trim above, each edged with an orange strip, a thick girdle of the tier's hull round its middle; the legs alike, walking (`walk_rig`), the arms counter-swinging and punching in turn (`swing_arms`), the fists' fronts its `muzzle` (left) and `muzzle_2` (right) | 1.06 tall | 1,668 |
 | `dune_runner` | an open buggy: a cream chamfered hull, deck plates on a long fender along each side over the wheels and round the engine block, an orange bonnet, a bumper of the tier's trim with two warm white headlamps (`FFF1C4`, unlit, at every tier), an engine block of the tier's panels with two glowing exhausts behind, four chunky dark tyres (`RUNNER_WHEEL` 0.15) with broad flat hub caps of the tier's trim, an orange bar across each cap, rolling on `WHEEL`, the colonist driver seated behind the dash at a steering wheel, an orange roll cage carrying a pintle twin gun (a gunmetal receiver, an ammo drum of the tier's trim on its left, a gun shield cream at Base and the tier's trim above, both barrels in one long gunmetal shroud, one gun mass, their short ends past its mouth with dark bores that do not glow, so the pair never reads as two eyes; `muzzle` the left, `muzzle_2` the right) | 0.90 long, 0.64 wide, 0.80 tall | 1,994 (2,024 from Gold) |
 | `skimmer` | a lens-shaped saucer 0.7 across, its underside the tier's hull and its top `veined`, a rim of the tier's trim and a second trim ring round its crown, the crown inside it army orange, four glow slots round a glass sensor dome whose eye is its weapon (a fat gunmetal lens barrel 0.07 in radius out of the dome's front, a collar of the tier's trim and a dark iris round its mouth, the pupil glowing in its bore), a tall orange heading fin, and a glowing ring under it (PULSE); its lowest point 0.62 up, bobbing and banking; the pupil `eye`, where its beam leaves (it has no `muzzle`), the ring's rear `exhaust` (right) and `exhaust_2` | 0.70 across | 764 |
@@ -1191,8 +1193,9 @@ rounds or truncates, and `surf_phase()` in `effects.gdshaderinc` reads round(alp
 so 0.5 (a FLOW part standing still) is exact. There are no per-instance uniforms (a held building
 wears its own material copies, **Folded parts**): every instance of a mesh animates alike, but for a
 held building and for the battle's MultiMesh instances, whose custom data
-(`INSTANCE_CUSTOM`) carries their own state: x a gait's phase in steps, y its share, z a hit
-flash, w a fade (`battle-view.md`, **Units**); while a rigged unit aims, y is minus the aim's share
+(`INSTANCE_CUSTOM`) carries their own state: x a gait's phase in steps, y its share, z twice the
+unit's persona plus its hit (`Rig.troop_z`: the hit 1 as a shot lands, 0 `BattleUnits.FLINCH_SECONDS`
+on; the persona 1 to 8, 0 outside a battle), w a fade (`battle-view.md`, **Units**); while a rigged unit aims, y is minus the aim's share
 and x the fire phase instead (**Rig**), and the gait shows only the breath. The toon and ink shaders apply the gait
 (`effect_gait`: once a step a hop of `GAIT_HOP` 0.09 on a half sine, landing squashed by
 `GAIT_SQUASH`, a forward lean `GAIT_LEAN` and a sway `GAIT_SWAY` to either side in turn, each a
@@ -1203,7 +1206,8 @@ of `GAIT_BREATH` (2%) of each vertex's height on a 0.9 Hz sine and a sway at hal
 aim's share, on a phase from where the instance stands, so no unit stands frozen between shots)
 before the surface effects; the
 toon shader whitens by the flash (`FLASH_WHITE`, 0.75 at its height), the ink shader thins the line
-by the fade's last 0.15 (`INK_FADE_FROM`) and the hologram shader its alpha by the fade. Every other instance reads zeros there, so nothing
+by the fade's last 0.15 (`INK_FADE_FROM`); the white flash is the hit's first `FLASH_SHARE` (0.4,
+`rig_hit_flash`, the first 0.12 s) and the hologram shader its alpha by the fade. Every other instance reads zeros there, so nothing
 changes for it; the Compatibility renderer passes the custom data through (verified on the
 development Mac by the `battle_view` scenario's shots).
 
@@ -1223,7 +1227,9 @@ development Mac by the `battle_view` scenario's shots).
 | `RIBBON` | 131072 | the part is a lightning arc's ribbon (`LowPolyMesh.ribbon`, which only `Parts.arc` makes): with LIGHTNING, its shake keyed on its texture V and a white-hot core across it (the LIGHTNING row); set by `ribbon()`, never by a `Surf` |
 | `SPREAD` | 32768 | the part is a building's: its effects and its folded moves run on its building's own clock (**A clock per building**); stamped on a building's model, never set by a `Surf` |
 | `MOVE` | 4096 | the part moves about its pivot as its `Motion` says, on the clock or at its instance's hold: it spins, swings or slides, eased, its pivot and motion per vertex in `CUSTOM0` and `CUSTOM3` (**Folded parts**), exactly as `Motion.transform_at` poses a node; its normals turn with it. A part of the model's one mesh, so it costs no draw: a building's idle parts, the gunship's rotors |
-| `RIG` | 8192 | the part turns with a rig channel about its joints, both per vertex in `CUSTOM1` and `CUSTOM2` (`LowPolyMesh.rig`), by the battle instance's state (**Rig**); its normals turn with it. A part of the model's one mesh, so it costs no draw: the ranger's legs, arms and rifle |
+| `RIG` | 8192 | the part turns with a rig channel about its joints, both per vertex in `CUSTOM1` and `CUSTOM2` (`LowPolyMesh.rig`), by the battle instance's state (**Rig**); its normals turn with it. A part of the model's one mesh, so it costs no draw: the brawler's limbs, the machines' wheels, legs, guns and banks |
+| `RIG_DEEP` | 524288 | a human troop's part (`LowPolyMesh.deep`): with `RIG`, four joints a vertex, its last two in `CUSTOM0` and `CUSTOM3` (**The troops' rig**), and the gait's hop and sway leave it alone; set by `LowPolyMesh`, never by a `Surf` |
+| `STAR` | 1048576 | a muzzle flash on a troop's gun (`LowPolyMesh.star`): its corners put on its centre, posed with its part and opened facing the camera by the shot's flash (`Rig.flash_amount`), nothing between shots; set by `star()`, never by a `Surf` |
 | `MARCH` | 16384 | with `RIG`, at a zero instance state (a building's model, the gallery, a card): the rig walks on the clock instead, as at the gait's x = 2 fract(`MARCH_RATE` 0.6 × `anim_time`) and y = 1, a full stride of 1.2 steps a second; under a battle's instance state it does nothing (**Rig**). The hangar's patrolling trooper and the academy's hologram cadet |
 | `RISE` | 2048 | the part climbs 0.7 along world Y (`RISE_HEIGHT`) over 3 s (`RISE_PERIOD`) from its phase, eased out (the climb is 1 − (1 − t)², fast off the mouth and hanging at the top), drifting (0.12, 0, 0.08) world units sideways by the top (`RISE_DRIFT`) along a straight line, then starts again. A hologram-surface effect: on HOLO, `holo.gdshader` fades the part in over the first 12 % of the climb and out over its top half, so the restart never shows; the toon shader has no transparency, so on an opaque part the snap back shows. Rising smoke (`Parts.puffs`, with SWELL), the nanite foundry's bubbles |
 | `SWELL` | 65536 | with RISE, smoke: the part swells as it climbs, each vertex pushed out along its normal by up to 0.1 world units (`SWELL_GROW`) with the climb (a puff, whose normals `Parts.puffs` points out from its centre, grows round itself as one ball: one of 0.07 to about 2.4 times), and instead of `RISE_DRIFT` drifts 0.16 (`SWELL_DRIFT`) by the top in a direction of its own, turned about Y by its phase times 2.4 turns (`SWELL_TURN`), growing with the climb squared, so the puffs of one stack fan out at the top. On HOLO it is denser than a hologram, at 0.65 (`SMOKE_ALPHA` in `holo.gdshader`), fading in over the first 8 % of the climb and out over its top 40 %. `Parts.puffs` adds it |
@@ -1449,15 +1455,79 @@ model. `Rig.AIMING` lists the channels that read the aim: a type whose mesh carr
 it attacks.
 
 The figures carry it through `Figures.walk_rig` and `swing_arms` (**Figures**); the machines stamp
-their parts themselves. Per unit: the ranger's legs walk and its arms and rifle are one group on
-`AIM` about the shoulders' midpoint, so the hands never leave the rifle, which turns on its grip
-under them on `PORT`, carried up across the chest and brought down level to aim; the breacher's legs walk;
-the jet trooper banks as a whole, its right arm and carbine on `AIM` about the right shoulder and its
-flames on `THRUST`; the brawler walks with its arms swinging and punches in turn; the dune runner's
+their parts themselves; the human troops carry the troops' rig (below). Per unit: the ranger, the
+breacher and the jet trooper as **The troops' rig** says; the brawler walks with its arms swinging and punches in turn; the dune runner's
 wheels roll and its twin gun's barrels recoil on `SLIDE`; the siege walker and the titan step on the heavy channels and recoil in turn; the
 hover tank banks and its barrel recoils; the skimmer and the gunship bank; the bomber banks and
-opens its bay (**Units**). The `rig` harness scenario (`tools/harness/README.md`) poses a row of
-rangers, poses every type through `Rig` to check its sockets and the ground, and drives a battle.
+opens its bay (**Units**). The `rig` harness scenario (`tools/harness/README.md`) checks the
+troops' tables, poses a row of rangers, poses every type through `Rig` to check its sockets and the
+ground, and drives a battle; `anim_troops` shoots the troops' strips.
+
+#### The troops' rig
+
+The legacy rows give a figure hips, knees and one arm group, two joints deep, so a whole body could
+not take part: the human troops (the ranger, the breacher, the jet trooper) carry a rig of their own
+(`Rig`, its second half; `troop_angles` and its tables in `effects.gdshaderinc`, which the `rig`
+scenario reads back against `Rig`'s numbers).
+
+- **Joints.** `Figures.troop_rig(joints, style)` puts every joint of the skeleton on a channel of its
+  style (`Rig.troop(style, joint)`, from `TROOP_BASE` 64, 16 a style: `RANGER`, `BREACHER`, `JET`):
+  the torso about the waist, the neck, each shoulder, elbow, hip, knee and ankle, the gun hand's
+  wrist (`TJ_GUN`, the ranger's and the jet trooper's right) and the flames (`TJ_THRUST`). The
+  builder sets its mesh's `deep`, so every part carries `RIG_DEEP` and up to four joints, its own
+  first (`Figures.stamp` takes the first four of a chain): a boot hangs from its ankle, knee and
+  hip; a glove from its wrist, elbow, shoulder and the torso; the head from the neck and the torso;
+  the packs and plates from the torso. A troop's joint turns by three angles, X outermost, then Y,
+  then Z (`Rig.troop_basis`), or scales (the flames). The gun is rigid in the right hand; the
+  ranger's left hand and the breacher's charge stay on by moving both arms as one while alive (the
+  same X outermost at both shoulders, whose pivots lie on one line across the torso).
+- **State.** As the legacy rows, but z is twice the persona plus the hit (above) and y over 1 is a
+  run's share once the walk is full (the breacher's run-in: y = walk, then 1 + run); a breacher's y below 0 is minus its dive's
+  progress, its x still its gait's phase; a jet trooper's y in flight is its drag, (drag + 1) / 3:
+  1 cruising, up to 2 as it sets off, down to -1 as it brakes (`BattleUnits`).
+- **The gait** (`Rig._gait`): per leg, over its cycle, planted for `GAIT_WALK`'s share (the ranger's
+  brisk march 0.48 of a cycle, the breacher's waddling trot 0.42, its run-in's bound `GAIT_RUN` 0.34)
+  with the foot going back on a straight line under the hip (the hip's angle solved for the knee's
+  bend, thigh and shin being equal, so the planted ankle keeps its line), the knee giving under the
+  load, the heel rolling in at the strike and the toe pushing off; in the air the foot swings
+  forward on a curve that leaves and meets the ground's pace, the knee bent to clear it. The ankle
+  keeps a planted foot flat. The body's height is not the rig's: `BattleUnits` lifts the instance so
+  the planted sole stands on the ground (its ground tables, **Units** in `battle-view.md`), and its
+  step is what the planted ankle travels, so the foot does not slide; the bob comes from the legs.
+- **The upper body** walking (`SWAY_WALK` per style): the torso twists against the hips, sways over
+  the planted foot, leans forward and dips at each footfall; the head takes back most of the twist
+  and the sway, so it stays steadier than the torso; the arms bounce twice a cycle (the ranger's
+  blaster at port arms, the breacher's charge, lugged with its elbows); the breacher waddles, its
+  hips swinging out. Running in, the breacher leans into it (`RUN_LEAN`), raises the charge to its
+  chest and pumps it. Each persona varies the twist, the lean and where the head looks.
+- **Aim and fire** (`TROOP_POSES`, `TP_AIM`): the ranger braced, the left foot forward, the torso
+  turned right and leaning into the blaster, shouldered with both elbows bent (the arms' and the
+  gun's angles solved so both gloves stay on it, which the `rig` scenario checks); the jet trooper
+  hovering upright, its legs swung under it, the carbine raised level, the free arm out. Each shot
+  (the fire phase) kicks the gun arms up (`KICK_ARMS`), rocks the torso back (`KICK_TORSO`) and jolts
+  the head over `KICK_SECONDS`; the arms settle as the next comes; between shots the torso breathes
+  (`BREATH`). The muzzle flash is a star on the gun's muzzle (`LowPolyMesh.star`, `STAR`), opened
+  facing the camera for `FLASH_LIFE` after each shot, so it is on the muzzle as drawn; unlit on the
+  flat layer, never inked, and shut in the shadow pass (`IN_SHADOW_PASS`), so it casts nothing.
+- **Hit**: the torso snapped back and to a side its persona picks, the head thrown back, the knees
+  buckled, the arms jerked down, by the hit squared (`FLINCH_*`).
+- **Death**: three per style (`TP_DEATH` and the two after it), picked by the persona (mod 3), added
+  on top of the live pose as it fades out (`die`): knocked back (the knees buckled, the torso arched,
+  the arms flung up apart, the gun thrown off its line), pitched forward (folded at the hips and the
+  knees, the arms thrown forward unalike), spun and dropped (crumpled to its knees, slumped to a
+  side, the arms loose), with a flop of the limbs as the body lands (`FLOP`); the battle's fall for
+  each is its own (`battle-view.md`, **Units**). The jet trooper's three flail on top
+  (`JET_FLAIL`), its flames sputtering out.
+- **The breacher's dive** (`TP_CROUCH`, `TP_LAUNCH`, `TP_FLY` over its progress): it crouches over
+  the charge (to `CROUCH_TO`), drives off the ground swinging the charge up over its head (from
+  `LAUNCH_FROM`) and flies at the wall stretched out with the charge thrust ahead (from `FLY_FROM`),
+  taking over from the stride it was in.
+- **The jet trooper's flight**: its legs trail by its drag (`JET_TRAIL`), swing out with its bank,
+  flutter; its free arm balances; its flames grow with its drag and shorten as it hovers; its bank
+  is the battle's, on the whole instance.
+
+At a zero state (outside a battle: the gallery, the cards) every troop channel is 0 and the model
+is drawn as built.
 
 ### Sockets
 
@@ -2110,8 +2180,9 @@ mipmaps too, and the ground and the terrain share it; the terrain's rock texture
 RGBA8 image, is about 1.4 MB with its mipmaps. The terrain's shader has two samplers (the field
 texture and the rock texture) and takes three texture reads a fragment (the field's marks and
 the rock texture along x and along z), with five value noises. A rigged vertex (**Rig**) carries
-two more vec4 attributes (32 bytes; the ranger's near and far meshes and their outlines only) and
-costs two axis turns in `vertex()`, in the colour pass, the shadow pass and the outline's, and no
+two more vec4 attributes (32 bytes), a troop's four (64 bytes; the three troops' near and far meshes
+and their outlines: **The troops' rig**), and costs two axis turns in `vertex()` (a troop's four
+three-angle turns, its drive worked out once a vertex), in the colour pass, the shadow pass and the outline's, and no
 draw; every other vertex of the shared materials pays one flag test. Keep `_process` free of
 allocation, and keep every building to its eight instances, ten at Crown (**Animation**); a busy building adds
 its construction drone's four. The shader effects cost a few integer tests and a sine or two a
