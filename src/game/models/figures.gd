@@ -81,7 +81,8 @@ static var VISOR_BAND := Surf.make(MaterialKit.Layer.FLAT, VISOR_TINT, 1.0, Surf
 static var VISOR_SHINE := Surf.make(MaterialKit.Layer.FLAT, Color("c8f8ff"), 1.0, Surf.UNLIT, true, false)
 ## The colonist's limbs and boots on the flat layer: cream sleeves and legs, hull-mid elbows and
 ## toe caps, a few pixels wide at the play camera, where the hull layer's halftone and seams read as
-## dirt; the masses (the helmet, the torso, the backpack) keep the hull layer.
+## dirt; the masses (the helmet, the torso, the backpack) keep the hull layer, the torso solid shaded
+## (SUIT_TORSO).
 static var SUIT_FLAT := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HULL_LIGHT, 1.0, Surf.LIT, true)
 static var JOINT_FLAT := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HULL_MID, 1.0, Surf.LIT, true)
 ## The colonist's limbs, hands and feet and their plates, solid shaded (Surf.SOLID: no halftone, no
@@ -93,6 +94,10 @@ static var SUIT_LIMB := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HULL_LIGHT
 static var JOINT_LIMB := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HULL_MID, 1.0, Surf.SOLID, true)
 static var ARMY_LIMB := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.ARMY, 1.0, Surf.SOLID, true)
 static var SOLE := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HULL_DARK, 1.0, Surf.SOLID, true)
+## The colonist's torso: the suit's cream on the hull layer, as the masses are, solid shaded too,
+## since the halftone's dots on it read as a grey mesh beside the clean limbs, from the side most of
+## all; the helmet, the biggest mass, keeps the dots.
+static var SUIT_TORSO := Surf.make(MaterialKit.Layer.HULL, MaterialKit.HULL_LIGHT, 1.0, Surf.SOLID, true)
 static var LAMP_SMALL := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.UNLIT, true, false)
 static var BULB := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ARMY, 1.0, Surf.UNLIT, true, false)
 
@@ -549,7 +554,7 @@ static func _suit_torso(m: LowPolyMesh, xf: Transform3D, b: Body, look: Look) ->
 		Vector2(0.086 * k, -0.05 * k), Vector2(0.094 * k, -0.01 * k), Vector2(0.08 * k, top * 0.2),
 		Vector2(0.104 * k, top * 0.62), Vector2(0.098 * k, top * 0.86), Vector2(0.07 * k, top * 0.98),
 		Vector2(0, top),
-	]), 12, xf.origin, Parts.HULL_LIGHT_ROUND, _rot(xf))
+	]), 12, xf.origin, SUIT_TORSO, _rot(xf))
 	m.ink = ink
 	m.lathe(PackedVector2Array([
 		Vector2(0.088 * k, top * 0.12), Vector2(0.088 * k, top * 0.25), Vector2(0.06 * k, top * 0.27),

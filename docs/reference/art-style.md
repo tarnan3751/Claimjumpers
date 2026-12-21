@@ -105,7 +105,7 @@ toe makes the shadow a little darker.
   pixel's width in grid cells is known), not with `fwidth`: derivatives inside `light()` are not
   safe, since it can run in non-uniform control flow. It is a screen-space pattern, so the dots
   are the same size at every zoom. Print grain, not polka dots. A part whose surface carries
-  `Surf.SOLID` (a figure's limbs, hands, feet and their plates, **Figures**) takes no dots: its
+  `Surf.SOLID` (a figure's torso, limbs, hands, feet and their plates, **Figures**) takes no dots: its
   shadow band is the flat tone, and a cast shadow over it ramps in between 0.35 and 0.65 of the
   shadow's share (`SOLID_SHADE_LOW`, `_HIGH`) rather than through the dot screen, since on a part a
   few pixels wide the 4 px dots and the shadow map's texels read as grey speckle.
@@ -871,10 +871,13 @@ even proportions with no neck, no joints, no taper and no hands or feet.
   ring shows (the greave), and a cream domed toe cap (0.07), so the figure
   has feet at camera size 24; a `HULL_MID` backpack with a gunmetal tank lying across its top,
   capped orange at both ends, so the figure reads from behind. The suit is `HULL_LIGHT`: its
-  masses (the helmet's orb, the torso) on the hull layer; its limbs, hands and feet and their
-  plates solid shaded on the flat layer (`Figures.SUIT_LIMB`, `JOINT_LIMB`, `ARMY_LIMB`, `SOLE`,
-  each `Surf.SOLID`): a limb is a few pixels wide at the play camera, where the hull layer's seams
-  and the halftone's dots read as dirt and grey speckle. The small orange parts on the masses (the
+  masses (the helmet's orb, the torso) on the hull layer, the torso solid shaded
+  (`Figures.SUIT_TORSO`, `Surf.SOLID`: with the dots it read as a grey mesh beside the clean limbs
+  at camera size 4, from the side most of all, and the same as without them at 10 and 24), the
+  helmet, the biggest mass, keeping the dots; its limbs, hands and feet and their plates solid
+  shaded on the flat layer (`Figures.SUIT_LIMB`, `JOINT_LIMB`, `ARMY_LIMB`, `SOLE`, each
+  `Surf.SOLID`): a limb is a few pixels wide at the play camera, where the hull layer's seams and
+  the halftone's dots read as dirt and grey speckle. The small orange parts on the masses (the
   chest plate, the stripe, the tank's caps) are the army orange on the flat layer too, since the
   plate layer's panel seams cut a part that size into quarters (at one repeat a seam crossed it
   through the middle, at three a cross did); `ARMY_PLATE`, the plate layer, is the machines'.
