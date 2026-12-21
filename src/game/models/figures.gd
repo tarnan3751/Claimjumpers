@@ -35,6 +35,12 @@ const COLONIST_HEIGHT := 0.8
 const AUTOMATON_HEIGHT := 0.9
 const PRIMARY_HEADS := 3.5
 
+## The share of the height the legs take (to the hip joints, standing straight) at PRIMARY_HEADS:
+## the colonist's long enough for a thigh, a knee, a shin and a boot to read at camera size 10, the
+## torso shorter for it; the automaton's as it was.
+const COLONIST_LEGS := 0.36
+const AUTOMATON_LEGS := 0.3
+
 ## The share of the full ink width a figure is outlined at: about 25 pixels tall at the gameplay
 ## zoom, it would drown in the buildings' line. FIGURE_INK on the limbs, hands, feet and small
 ## parts; FIGURE_INK_MASS on the big masses (the helmet's orb, the torso, the backpack), whose line
@@ -67,11 +73,26 @@ static var ARMY_PLATE := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.ARMY, 1.
 static var ARMY_SMALL := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.ARMY, 1.0, Surf.LIT, true)
 static var VISOR := Surf.make(MaterialKit.Layer.GLASS, VISOR_TINT, 1.0, Surf.GLOSSY, true)
 static var VISOR_GLINT := Surf.make(MaterialKit.Layer.GLASS, MaterialKit.ENERGY, 1.0, Surf.GLOSSY, true, false)
+## The colonist's visor: the same deep blue-black on the flat layer, glossy, so it is one clean dark
+## band lit only by its specular disc (the glass layer's streak and emission scribbled over it at the
+## play camera), and its one glint, a pale cyan bar, unlit, not inked. VISOR and VISOR_GLINT stay
+## for the parts that use them elsewhere.
+static var VISOR_BAND := Surf.make(MaterialKit.Layer.FLAT, VISOR_TINT, 1.0, Surf.GLOSSY, true)
+static var VISOR_SHINE := Surf.make(MaterialKit.Layer.FLAT, Color("c8f8ff"), 1.0, Surf.UNLIT, true, false)
 ## The colonist's limbs and boots on the flat layer: cream sleeves and legs, hull-mid elbows and
 ## toe caps, a few pixels wide at the play camera, where the hull layer's halftone and seams read as
 ## dirt; the masses (the helmet, the torso, the backpack) keep the hull layer.
 static var SUIT_FLAT := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HULL_LIGHT, 1.0, Surf.LIT, true)
 static var JOINT_FLAT := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HULL_MID, 1.0, Surf.LIT, true)
+## The colonist's limbs, hands and feet and their plates, solid shaded (Surf.SOLID: no halftone, no
+## dot screen at a cast shadow's edge), since at the play camera a limb is a few pixels wide and the
+## dots broke it into grey speckle: the cream suit, the hull-mid elbows, the army orange (gloves,
+## knee plates, boots, the stripe, the chest plate and the pads at Base) and the dark soles.
+## SUIT_FLAT, JOINT_FLAT and ARMY_SMALL stay as they were for the automaton and the brawler.
+static var SUIT_LIMB := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HULL_LIGHT, 1.0, Surf.SOLID, true)
+static var JOINT_LIMB := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HULL_MID, 1.0, Surf.SOLID, true)
+static var ARMY_LIMB := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.ARMY, 1.0, Surf.SOLID, true)
+static var SOLE := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HULL_DARK, 1.0, Surf.SOLID, true)
 static var LAMP_SMALL := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.UNLIT, true, false)
 static var BULB := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ARMY, 1.0, Surf.UNLIT, true, false)
 
@@ -133,14 +154,21 @@ class Rigging:
 	var body := Vector4.ZERO
 
 
-## What a colonist wears on its head and shoulders, for a caller that repaints them (a unit's tier,
-## UnitModels): the helmet's shell, the stripe over its crown and the two shoulder pads. Without one
-## a colonist wears its own paint (the cream helmet, the orange stripe and pads).
+## What a colonist's armour is painted, for a caller that repaints it (a unit's tier, UnitModels):
+## the helmet's shell, the stripe over its crown, the plates (the shoulder pads, the knee plates and
+## the boots' shafts), and the edge round the pads' rims, none without one; and for a unit that wears
+## gear of its own over them, how broad the pads are (`pad_size` times their own) and whether the
+## suit's backpack is built (a jetpack or a charge frame that covers it leaves it out). Without a
+## Look a colonist wears its own paint: the cream helmet, the orange stripe and plates, no edge, its
+## own pads and backpack.
 class Look:
 	extends RefCounted
 	var helmet: Surf = Parts.HULL_LIGHT_ROUND
-	var crest: Surf = Figures.ARMY_SMALL
-	var pads: Surf = Figures.ARMY_SMALL
+	var crest: Surf = Figures.ARMY_LIMB
+	var plate: Surf = Figures.ARMY_LIMB
+	var edge: Surf = null
+	var pad_size := 1.0
+	var backpack := true
 
 
 ## A posed skeleton: a Transform3D per joint, in the mesh's space. Each pair is [left, right].
@@ -252,13 +280,14 @@ static func seated() -> Pose:
 	return pose
 
 
-## A colonist in a spacesuit, `heads` tall: a round helmet with a dark curved visor and an orange
-## stripe on a ring collar, a broad suit tapering to a belt, orange shoulder pads and chest plate
-## with a glowing lamp, round-jointed tapered limbs with calves and orange kneepads, big orange
-## gloves, chunky boots on dark soles, a backpack with a tank capped orange.
+## A colonist in a spacesuit, `heads` tall: a round helmet with a dark visor band and one glint and
+## an orange stripe on a ring collar, a broad suit tapering to a belt, shoulder pads and an orange
+## chest plate with a glowing lamp, tapered limbs, long legs set apart, each with a thigh, a knee
+## plate over the knee, a shin swelling to a calf and a chunky boot on a dark sole, big orange
+## gloves, a backpack with a tank capped orange.
 ## Without `legs`, the thighs, shins and boots are left out (the legs still set where it sits): a
 ## pilot whose legs are hidden in its machine's hull. With `rigging` (walk_rig) its segments carry
-## their rig stamps. With `look` its helmet, stripe and shoulder pads take that paint.
+## their rig stamps. With `look` its helmet, stripe and plates take that paint.
 static func colonist(m: LowPolyMesh, foot: Vector3, yaw: float, pose: Pose, heads: float = PRIMARY_HEADS,
 		scale: float = 1.0, legs: bool = true, rigging: Rigging = null, look: Look = null) -> void:
 	var b := _colonist_body(heads, scale)
@@ -280,8 +309,8 @@ static func colonist(m: LowPolyMesh, foot: Vector3, yaw: float, pose: Pose, head
 			_rig_thigh(m, rigging, s)
 			_suit_thigh(m, j.hips[s], b)
 			_rig_shin(m, rigging, s)
-			_suit_shin(m, j.knees[s], b)
-			_boot(m, j.ankles[s], b)
+			_suit_shin(m, j.knees[s], b, look)
+			_boot(m, j.ankles[s], b, look)
 		_rig_none(m, rigging)
 	m.ink = ink
 
@@ -365,31 +394,33 @@ static func stamp(m: LowPolyMesh, chain: Array[Vector4]) -> void:
 
 # --- The skeleton ----------------------------------------------------------------
 
-## The colonist's lengths at `heads` and `scale`, its soles' reach included.
+## The colonist's lengths at `heads` and `scale`, its soles' reach included, its hips set wider
+## than the automaton's so a gap shows between its legs.
 static func _colonist_body(heads: float, scale: float) -> Body:
-	var b := _body(COLONIST_HEIGHT * scale, heads)
-	b.sole_back = 0.062 * b.k
-	b.sole_front = 0.111 * b.k
+	var b := _body(COLONIST_HEIGHT * scale, heads, COLONIST_LEGS)
+	b.hip_x = 0.06 * b.k
+	b.sole_back = 0.064 * b.k
+	b.sole_front = 0.118 * b.k
 	return b
 
 
 ## The automaton's lengths at `heads` and `scale`, its foot pads' reach included.
 static func _automaton_body(heads: float, scale: float) -> Body:
-	var b := _body(AUTOMATON_HEIGHT * scale, heads)
+	var b := _body(AUTOMATON_HEIGHT * scale, heads, AUTOMATON_LEGS)
 	b.sole_back = 0.06 * b.k
 	b.sole_front = 0.12 * b.k
 	return b
 
 
 ## The lengths of a figure `height` tall and `heads` head units: the legs (to the hip joints,
-## standing straight) 0.3 of the height at PRIMARY_HEADS, shorter with a bigger head, longer with a
-## smaller one; the head unit the top 0.925 of a head over the neck; the torso between; the arms
-## and the widths the same at any proportion.
-static func _body(height: float, heads: float) -> Body:
+## standing straight) `legs_share` of the height at PRIMARY_HEADS, shorter with a bigger head,
+## longer with a smaller one; the head unit the top 0.925 of a head over the neck; the torso
+## between; the arms and the widths the same at any proportion.
+static func _body(height: float, heads: float, legs_share: float) -> Body:
 	var b := Body.new()
 	b.k = height / COLONIST_HEIGHT
 	b.head = height / heads
-	var legs := height * (0.3 + (heads - PRIMARY_HEADS) * 0.06)
+	var legs := height * (legs_share + (heads - PRIMARY_HEADS) * 0.06)
 	b.neck_y = height - b.head * 0.925 - legs
 	b.shoulder_y = b.neck_y - 0.06 * b.k
 	b.ankle = 0.055 * b.k
@@ -483,8 +514,8 @@ static func _shell(m: LowPolyMesh, xf: Transform3D, centre: Vector3, radius: flo
 # --- The colonist's segments -------------------------------------------------------
 
 ## The helmet on the neck joint `xf`: a ring collar, the round helmet sitting on it, a dark curved
-## visor across its front with a cyan glint, and an orange stripe over its crown front to back
-## (the helmet and the stripe in `look`'s paint).
+## visor band across its front (VISOR_BAND) with one pale glint bar high on its left, and an orange
+## stripe over its crown front to back (the helmet and the stripe in `look`'s paint).
 static func _helmet(m: LowPolyMesh, xf: Transform3D, b: Body, look: Look) -> void:
 	var k := b.k
 	var r := b.head * 0.5
@@ -497,8 +528,8 @@ static func _helmet(m: LowPolyMesh, xf: Transform3D, b: Body, look: Look) -> voi
 	m.ink = FIGURE_INK_MASS
 	m.orb(r, 16, 6, xf * centre, look.helmet, _rot(xf))
 	m.ink = ink
-	_shell(m, xf, centre, r * 1.03, r * 0.08, -32.0, 26.0, 38.0, 142.0, VISOR, 2)
-	_shell(m, xf, centre, r * 1.045, r * 0.02, 12.0, 19.0, 62.0, 98.0, VISOR_GLINT, 1)
+	_shell(m, xf, centre, r * 1.03, r * 0.08, -30.0, 26.0, 36.0, 144.0, VISOR_BAND, 2)
+	_shell(m, xf, centre, r * 1.045, r * 0.02, 9.0, 17.0, 100.0, 124.0, VISOR_SHINE, 1)
 	# The stripe: a band round the helmet's X axis, from the nape over the crown to the visor's top.
 	var half := 0.024 * k
 	m.tube(r * 0.9, r * 1.025, half * 2.0, 12, xf * (centre + Vector3(half, 0, 0)), look.crest,
@@ -506,8 +537,8 @@ static func _helmet(m: LowPolyMesh, xf: Transform3D, b: Body, look: Look) -> voi
 
 
 ## The torso on the waist joint `xf`: the suit broad at the chest, in at the waist and out again
-## at the hips, a gunmetal belt, the orange chest plate with a glowing lamp, orange shoulder pads
-## over the arm joints (in `look`'s paint), and the backpack with its gunmetal tank, capped orange at
+## at the hips, a gunmetal belt, the orange chest plate with a glowing lamp, shoulder pads over the
+## arm joints (_pad, in `look`'s paint), and the backpack with its gunmetal tank, capped orange at
 ## both ends.
 static func _suit_torso(m: LowPolyMesh, xf: Transform3D, b: Body, look: Look) -> void:
 	var k := b.k
@@ -515,7 +546,7 @@ static func _suit_torso(m: LowPolyMesh, xf: Transform3D, b: Body, look: Look) ->
 	var ink := m.ink
 	m.ink = FIGURE_INK_MASS
 	m.lathe(PackedVector2Array([
-		Vector2(0.078 * k, -0.06 * k), Vector2(0.088 * k, -0.015 * k), Vector2(0.078 * k, top * 0.2),
+		Vector2(0.086 * k, -0.05 * k), Vector2(0.094 * k, -0.01 * k), Vector2(0.08 * k, top * 0.2),
 		Vector2(0.104 * k, top * 0.62), Vector2(0.098 * k, top * 0.86), Vector2(0.07 * k, top * 0.98),
 		Vector2(0, top),
 	]), 12, xf.origin, Parts.HULL_LIGHT_ROUND, _rot(xf))
@@ -527,19 +558,20 @@ static func _suit_torso(m: LowPolyMesh, xf: Transform3D, b: Body, look: Look) ->
 	m.lathe(PackedVector2Array([
 		Vector2(0.094 * k, top * 0.42), Vector2(0.11 * k, top * 0.62), Vector2(0.103 * k, top * 0.86),
 		Vector2(0.083 * k, top * 0.86), Vector2(0.09 * k, top * 0.62), Vector2(0.074 * k, top * 0.42),
-	]), 16, xf.origin, ARMY_SMALL, _rot(xf), 45.0, 135.0)
+	]), 16, xf.origin, ARMY_LIMB, _rot(xf), 45.0, 135.0)
 	m.orb(0.024 * k, 8, 3, xf * Vector3(0.036 * k, top * 0.66, 0.104 * k), LAMP_SMALL, _rot(xf))
 	for side: float in SIDES:
-		m.dome(0.066 * k, 0.056 * k, 12, 2, xf * Vector3(side * b.shoulder_x, b.shoulder_y + 0.008 * k, 0), look.pads,
-			_rot(xf, Vector3(0, 0, -side * 28.0)))
-	var pack := Vector3(0, top * 0.36, -0.1 * k)
+		_pad(m, xf, Vector3(side * (b.shoulder_x + 0.006 * k), b.shoulder_y + 0.016 * k, 0), side, k, look)
+	if not look.backpack:
+		return
+	var pack := Vector3(0, top * 0.3, -0.1 * k)
 	m.ink = FIGURE_INK_MASS
-	m.box_chamfered(Vector3(0.17, 0.21, 0.09) * k, 0.035 * k, xf * pack, Parts.HULL_MID_ROUND, _rot(xf))
+	m.box_chamfered(Vector3(0.17, 0.18, 0.09) * k, 0.035 * k, xf * pack, Parts.HULL_MID_ROUND, _rot(xf))
 	# The tank: a capsule lying across the top of the pack, its rounded ends orange caps.
 	var length := 0.18 * k
 	var tank_radius := 0.036 * k
 	var cap := tank_radius * 0.7
-	var tank := xf * (pack + Vector3(length * 0.5, 0.21 * k + tank_radius * 0.6, -0.01 * k))
+	var tank := xf * (pack + Vector3(length * 0.5, 0.18 * k + tank_radius * 0.6, -0.01 * k))
 	var along := _rot(xf, Vector3(0, 0, 90))
 	m.lathe(PackedVector2Array([Vector2(0, 0), Vector2(tank_radius, cap)]), 10, tank, ARMY_SMALL, along)
 	m.lathe(PackedVector2Array([Vector2(tank_radius, cap), Vector2(tank_radius, length - cap)]), 10, tank, Parts.GUNMETAL,
@@ -548,53 +580,71 @@ static func _suit_torso(m: LowPolyMesh, xf: Transform3D, b: Body, look: Look) ->
 	m.ink = ink
 
 
-## The upper arm from the shoulder joint `xf`: a puffy tapered sleeve, its top under the shoulder
-## pad.
+## A shoulder pad over the arm joint at `at` on the waist `xf`'s side `side`: a low dome of `look`'s
+## plate, about the size of the glove, tilted out over the arm, and round its rim a band of `look`'s
+## edge where there is one (the tier's trim), so a pad on a dark tier keeps a bright edge.
+static func _pad(m: LowPolyMesh, xf: Transform3D, at: Vector3, side: float, k: float, look: Look) -> void:
+	var r := 0.056 * k * look.pad_size
+	var turn := _rot(xf, Vector3(0, 0, -side * 30.0))
+	m.dome(r, 0.036 * k * look.pad_size, 10, 2, xf * (at + Vector3(side * r * 0.25, 0, 0)), look.plate, turn)
+	if look.edge != null:
+		m.lathe(PackedVector2Array([Vector2(r + 0.003 * k, -0.006 * k), Vector2(r + 0.003 * k, 0.008 * k)]), 10,
+			xf * (at + Vector3(side * r * 0.25, 0, 0)), look.edge, turn)
+
+
+## The upper arm from the shoulder joint `xf`: a tapered sleeve, its top under the shoulder pad.
 static func _suit_upper_arm(m: LowPolyMesh, xf: Transform3D, b: Body) -> void:
-	_limb(m, xf, b.upper_arm, 0.052 * b.k, 0.046 * b.k, SUIT_FLAT, 12)
+	_limb(m, xf, b.upper_arm, 0.046 * b.k, 0.041 * b.k, SUIT_LIMB, 10)
 
 
 ## The forearm from the elbow joint `xf`: the elbow's joint orb and a sleeve flaring into a cuff
 ## over the glove.
 static func _suit_forearm(m: LowPolyMesh, xf: Transform3D, b: Body) -> void:
-	m.orb(0.05 * b.k, 8, 3, xf.origin, JOINT_FLAT)
-	_limb(m, xf, b.forearm, 0.044 * b.k, 0.048 * b.k, SUIT_FLAT, 12)
+	m.orb(0.044 * b.k, 8, 3, xf.origin, JOINT_LIMB)
+	_limb(m, xf, b.forearm, 0.04 * b.k, 0.047 * b.k, SUIT_LIMB, 10)
 
 
 ## The glove from the wrist joint `xf`: a chunky rounded orange mitt, fatter than the cuff.
 static func _glove(m: LowPolyMesh, xf: Transform3D, b: Body) -> void:
 	var k := b.k
 	_hang(m, xf, PackedVector2Array([
-		Vector2(0.046 * k, -0.012 * k), Vector2(0.064 * k, 0.032 * k), Vector2(0.048 * k, 0.08 * k), Vector2(0, 0.092 * k),
-	]), 10, ARMY_SMALL)
+		Vector2(0.044 * k, -0.012 * k), Vector2(0.06 * k, 0.03 * k), Vector2(0.046 * k, 0.076 * k), Vector2(0, 0.088 * k),
+	]), 10, ARMY_LIMB)
 
 
-## The thigh from the hip joint `xf`: a rounded hip and a puffy tapered leg.
+## The thigh from the hip joint `xf`: a rounded hip and a tapered thigh, narrower than the hips are
+## apart, so the legs stand with a gap between them.
 static func _suit_thigh(m: LowPolyMesh, xf: Transform3D, b: Body) -> void:
-	m.orb(0.066 * b.k, 8, 3, xf.origin, SUIT_FLAT)
-	_limb(m, xf, b.thigh, 0.07 * b.k, 0.06 * b.k, SUIT_FLAT, 12)
+	m.orb(0.054 * b.k, 8, 3, xf.origin, SUIT_LIMB)
+	_limb(m, xf, b.thigh, 0.056 * b.k, 0.045 * b.k, SUIT_LIMB, 10)
 
 
-## The shin from the knee joint `xf`: an orange kneepad over the knee and a leg swelling to a calf
-## and in again to the boot.
-static func _suit_shin(m: LowPolyMesh, xf: Transform3D, b: Body) -> void:
-	m.orb(0.064 * b.k, 8, 3, xf.origin, ARMY_SMALL)
-	_hang(m, xf, PackedVector2Array([
-		Vector2(0.054 * b.k, 0), Vector2(0.06 * b.k, b.shin * 0.4), Vector2(0.048 * b.k, b.shin),
-	]), 12, SUIT_FLAT)
-
-
-## The boot on the ankle joint `xf`: one chunky army-orange shape, a round shaft to the ground on a
-## dark sole band, and a light domed toe cap in front of it, a size up from the ankle, so the
-## figure has feet at the play camera.
-static func _boot(m: LowPolyMesh, xf: Transform3D, b: Body) -> void:
+## The shin from the knee joint `xf`: a cream knee orb inside the limbs, filling the bend, a curved
+## knee plate of `look`'s plate over the knee's front (a sector standing proud of the limbs, not an
+## orb through them), and a leg swelling to a calf and in again to the boot.
+static func _suit_shin(m: LowPolyMesh, xf: Transform3D, b: Body, look: Look) -> void:
 	var k := b.k
-	var sole := -b.ankle + 0.02 * k
-	m.lathe(PackedVector2Array([Vector2(0.068 * k, -b.ankle), Vector2(0.072 * k, sole)]), 10, xf.origin,
-		Parts.HULL_DARK_ROUND, _rot(xf))
-	m.lathe(PackedVector2Array([Vector2(0.072 * k, sole), Vector2(0.06 * k, 0.012 * k), Vector2(0, 0.012 * k)]), 10,
-		xf.origin, ARMY_SMALL, _rot(xf))
-	m.dome(0.074 * k, 0.062 * k, 10, 2, xf * Vector3(0, -b.ankle, 0.047 * k), SUIT_FLAT, _rot(xf))
+	m.orb(0.044 * k, 6, 2, xf.origin, SUIT_LIMB)
+	m.lathe(PackedVector2Array([
+		Vector2(0.044 * k, -0.05 * k), Vector2(0.056 * k, -0.016 * k), Vector2(0.054 * k, 0.026 * k),
+		Vector2(0.044 * k, 0.026 * k), Vector2(0.046 * k, -0.016 * k), Vector2(0.036 * k, -0.05 * k),
+	]), 12, xf.origin, look.plate, _rot(xf), 40.0, 140.0)
+	_hang(m, xf, PackedVector2Array([
+		Vector2(0.044 * k, 0), Vector2(0.05 * k, b.shin * 0.38), Vector2(0.037 * k, b.shin),
+	]), 10, SUIT_LIMB)
+
+
+## The boot on the ankle joint `xf`: a chunky shaft of `look`'s plate (the greave) rising over the
+## ankle round the shin, its top edge drawn in under the shin's surface so no open ring shows, on a
+## dark sole band, and a cream domed toe cap in front of it, a size up from the ankle, so the figure
+## has feet at the play camera.
+static func _boot(m: LowPolyMesh, xf: Transform3D, b: Body, look: Look) -> void:
+	var k := b.k
+	var sole := -b.ankle + 0.018 * k
+	m.lathe(PackedVector2Array([Vector2(0.066 * k, -b.ankle), Vector2(0.068 * k, sole)]), 10, xf.origin, SOLE, _rot(xf))
+	m.lathe(PackedVector2Array([Vector2(0.068 * k, sole), Vector2(0.058 * k, 0.03 * k), Vector2(0.041 * k, 0.056 * k)]),
+		10, xf.origin, look.plate, _rot(xf))
+	m.dome(0.07 * k, 0.056 * k, 10, 2, xf * Vector3(0, -b.ankle, 0.05 * k), SUIT_LIMB, _rot(xf))
 
 
 # --- The automaton's segments ------------------------------------------------------

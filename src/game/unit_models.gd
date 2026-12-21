@@ -72,6 +72,15 @@ static var VEINS_ROUND := Surf.make(MaterialKit.Layer.VEINS, VEIN_TINT, VEIN_REP
 const OBSIDIAN_REPEAT := 0.3
 static var OBSIDIAN := Surf.make(MaterialKit.Layer.OBSIDIAN, Parts.OBSIDIAN_TINT, OBSIDIAN_REPEAT, Surf.GLOSSY)
 static var OBSIDIAN_ROUND := Surf.make(MaterialKit.Layer.OBSIDIAN, Parts.OBSIDIAN_TINT, OBSIDIAN_REPEAT, Surf.GLOSSY, true)
+## The infantry's armour plates by tier (crew_look): gold, chrome, Obsidian's violet (the veins'
+## tint, lit, so the limbs it plates stay light), the obsidian of its helmet and Crown's gold filigree, smooth and solid shaded (Surf.SOLID) as the figures' limbs are, since the plates sit on
+## them a few pixels wide. The crew's obsidian is not glossy: the specular disc on a dark helmet read
+## as a grey blotch.
+static var CREW_GOLD := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.CORE_GOLD, 1.0, Surf.GLOSSY | Surf.SOLID, true)
+static var CREW_CHROME := Surf.make(MaterialKit.Layer.CHROME, Parts.CHROME_TINT, 1.0, Surf.GLOSSY | Surf.SOLID, true)
+static var CREW_OBSIDIAN := Surf.make(MaterialKit.Layer.OBSIDIAN, Parts.OBSIDIAN_TINT, OBSIDIAN_REPEAT, Surf.SOLID, true)
+static var CREW_VIOLET := Surf.make(MaterialKit.Layer.FLAT, VEIN_TINT, 1.0, Surf.SOLID, true)
+static var CREW_FILIGREE := Surf.make(MaterialKit.Layer.BANDS, MaterialKit.CORE_GOLD, 5.0, Surf.GLOSSY | Surf.SOLID, true)
 ## Obsidian's trim: a violet light strip, the glow layer in the veins' violet, unlit and steady, as
 ## Chrome's cyan strip (Parts.CYAN_STRIP) is a light: chrome trim on obsidian read as grey.
 static var OBSIDIAN_TRIM := Surf.make(MaterialKit.Layer.GLOW, VEIN_TINT, 1.0, Surf.UNLIT, true)
@@ -171,7 +180,7 @@ static func build(type: String, tier: int, detail: float = 1.0) -> Parts:
 # Base and Gold, chrome at Chrome, obsidian at Obsidian and Crown; its panels hull mid, then violet
 # veins from Obsidian; its trim hull mid, gold, cyan strips, violet strips on the obsidian, and gold
 # filigree at Crown. The pilots keep the colonist's paint; the infantry wear the tier on their
-# helmets and shoulder pads (crew_look).
+# armour (crew_look).
 
 ## The main hull of `tier` (plates, chassis, fuselage, armour); `smooth` for the smooth version.
 static func hull(tier: int, smooth: bool = false) -> Surf:
@@ -240,30 +249,37 @@ static func trim(tier: int, smooth: bool = false) -> Surf:
 	return Parts.HULL_MID_ROUND if smooth else Parts.HULL_MID
 
 
-## The tier piece of a colonist in the infantry (Figures.Look): its helmet, the stripe over it and
-## its shoulder pads, the biggest things the play camera sees on a figure, so the ladder reads on a
-## unit with no hull. Base keeps the colonist's cream helmet and orange stripe and pads; Gold a gold
-## helmet and pads under the orange stripe; Chrome a chrome helmet, its stripe and pads cyan light
-## strips; Obsidian a veined helmet, its stripe and pads violet light strips; Crown an obsidian
-## helmet under a gold stripe and gold filigree pads. The suit stays cream at every tier.
+## The tier piece of a colonist in the infantry (Figures.Look): its armour, the helmet, the stripe
+## over it, the plates (shoulder pads, knee plates, boots) and the edge round the pads, so the ladder
+## reads on the whole figure at the play camera, not only its head; the cloth suit stays cream and
+## the chest plate, gloves and packs army orange at every tier. Base keeps the colonist's cream
+## helmet and orange stripe and plates; Gold a gold helmet and gold plates under the orange stripe;
+## Chrome chrome, its stripe and the pads' edges cyan light strips; Obsidian a helmet of the crew's
+## obsidian (CREW_OBSIDIAN) under a violet light strip and violet plates (CREW_VIOLET, light, as a
+## limb's plate must be) edged in the obsidian; Crown an obsidian helmet under a gold
+## stripe, gold filigree plates (CREW_FILIGREE) edged in the obsidian. No plate is a light strip:
+## a glowing pad read as a flat blob.
 static func crew_look(tier: int) -> Figures.Look:
 	var look := Figures.Look.new()
 	match tier:
 		Parts.Tier.GOLD:
 			look.helmet = Parts.GOLD_ROUND
-			look.pads = Parts.GOLD_ROUND
+			look.plate = CREW_GOLD
 		Parts.Tier.CHROME:
 			look.helmet = Parts.CHROME_ROUND
 			look.crest = Parts.CYAN_STRIP
-			look.pads = Parts.CYAN_STRIP
+			look.plate = CREW_CHROME
+			look.edge = Parts.CYAN_STRIP
 		Parts.Tier.OBSIDIAN:
-			look.helmet = VEINS_ROUND
+			look.helmet = CREW_OBSIDIAN
 			look.crest = OBSIDIAN_TRIM
-			look.pads = OBSIDIAN_TRIM
+			look.plate = CREW_VIOLET
+			look.edge = CREW_OBSIDIAN
 		Parts.Tier.CROWN:
-			look.helmet = OBSIDIAN_ROUND
+			look.helmet = CREW_OBSIDIAN
 			look.crest = Parts.GOLD_ROUND
-			look.pads = CROWN_TRIM_ROUND
+			look.plate = CREW_FILIGREE
+			look.edge = CREW_OBSIDIAN
 	return look
 
 

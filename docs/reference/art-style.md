@@ -815,9 +815,12 @@ even proportions with no neck, no joints, no taper and no hands or feet.
   little under half a Base-tier 3×3.
 - **Proportions**, in head units (the height over the head: the helmet's diameter, the automaton's
   neck and head block): `PRIMARY_HEADS` 3.5, the helmet 0.23 across at 0.8 tall, the biggest
-  single mass. The legs (to the hip joints, standing straight) are 0.3 of the height at 3.5 heads,
-  shorter with a bigger head and longer with a smaller one, by 0.06 of the height a head unit; the
-  arms and the widths stay the same at every proportion. The study renders the colonist at 3, 3.5
+  single mass. The legs (to the hip joints, standing straight) are `COLONIST_LEGS` (0.36) of the
+  colonist's height at 3.5 heads and `AUTOMATON_LEGS` (0.3) of the automaton's, shorter with a
+  bigger head and longer with a smaller one, by 0.06 of the height a head unit, the torso taking
+  the rest: at 0.3 the colonist's legs were two short tubes with no knee at camera size 10. The
+  arms and the widths stay the same at every proportion; the colonist's hips are set 0.06 apart
+  each side (the automaton's 0.05), wider than its thighs, so a gap shows between its legs. The study renders the colonist at 3, 3.5
   and 4.25 heads.
 - **Joint structure**: a `Figures.Pose` is the joint angles (the torso's lean and twist, the
   head's nod and turn, and per side the shoulder's swing and out, the elbow's bend, the hip's
@@ -849,27 +852,39 @@ even proportions with no neck, no joints, no taper and no hands or feet.
   scale, robot)` hands a caller the posed skeleton, to add to a figure (a rifle between its hands)
   or seat it (the pelvis is where its seat goes); `colonist(..., legs = false)` leaves the
   thighs, shins and boots out, for a pilot whose legs are hidden in its machine.
-- **The colonist**: a round helmet on a ring collar (its neck); a dark glossy visor band curving
-  across the helmet's front (glass layer, `1F2A4D`) with an `ENERGY` glint streak; an `ARMY`
+- **The colonist**: a round helmet on a ring collar (its neck); a dark visor band curving across
+  the helmet's front, one clean dark shape (`Figures.VISOR_BAND`: `1F2A4D` on the flat layer,
+  glossy) with one glint, a short pale cyan bar high on its left (`VISOR_SHINE`, unlit, not inked):
+  on the glass layer its streak and its emission read as scribbles at the play camera, and
+  `VISOR` and `VISOR_GLINT` stay as they were for the parts that use them elsewhere; an `ARMY`
   stripe over the crown, nape to visor; a suit lathe broad at the chest, in at the waist and out
   at the hips, round a gunmetal belt; an orange chest plate curving over the chest, a small
-  `ENERGY` chest lamp on it (the one emissive element); orange half-dome shoulder pads over the
-  arm joints; tapered limbs, two segments each: a puffy sleeve (0.052 at the shoulder), a forearm
-  flaring into a cuff (0.048) over the glove, a thick thigh (0.07 to 0.06) and a shin swelling to
-  a calf (0.06) and in to the boot; hull-mid joint orbs at the elbows and orange kneepads (orbs)
-  over the knees; big orange mitts (0.064); chunky army-orange boots, one clear shape, a round
-  shaft (0.072) on a `HULL_DARK` sole band 0.02 tall and a light cream domed toe cap (0.074), so
-  the figure has feet at camera size 24; a `HULL_MID` backpack with a gunmetal tank
-  lying across its top, capped orange at both ends, so the figure reads from behind. The suit is
-  `HULL_LIGHT`: its masses (the helmet's orb, the torso) on the hull layer, its limbs, elbows and
-  toe caps on the flat layer (`Figures.SUIT_FLAT`, `JOINT_FLAT`), since the hull layer's halftone
-  and seams on parts a few pixels wide read as dirt on the lower legs. Its small orange parts (the chest plate, the shoulder pads, the stripe, the
-  gloves, the kneepads, the tank's caps), all under 0.2 across, are the army orange on the flat
-  layer (`Figures.ARMY_SMALL`), since the plate layer's panel seams cut a part that size into
-  quarters (at one repeat a seam crossed it through the middle, at three a cross did);
-  `ARMY_PLATE`, the plate layer, is the machines'. A caller may repaint the helmet, its stripe
-  and the shoulder pads with a `Figures.Look` (`colonist(..., look)`), as the infantry's tiers do
-  (**Units**); without one the colonist wears the paint above.
+  `ENERGY` chest lamp on it (the one emissive element); low domed shoulder pads (0.056 across the
+  rim, about the glove's size, tilted out 30 degrees), with a band of the tier's edge round the
+  rim where the `Look` gives one; tapered limbs, two segments each: a sleeve (0.046 at the
+  shoulder), a forearm flaring into a cuff (0.047) over the glove, a thigh (0.056 to 0.045), a
+  cream knee orb inside the limbs filling the bend, a curved knee plate over the knee's front (a
+  sector standing proud of the limbs, 100 degrees round, not an orb through them), and a shin
+  swelling to a calf (0.05) and in to the boot; hull-mid elbow orbs; big orange mitts (0.06);
+  chunky boots, one clear shape: a dark sole band 0.018 tall, a shaft of the armour's plate rising
+  0.056 over the ankle round the shin, its top edge drawn in under the shin's surface so no open
+  ring shows (the greave), and a cream domed toe cap (0.07), so the figure
+  has feet at camera size 24; a `HULL_MID` backpack with a gunmetal tank lying across its top,
+  capped orange at both ends, so the figure reads from behind. The suit is `HULL_LIGHT`: its
+  masses (the helmet's orb, the torso) on the hull layer; its limbs, hands and feet and their
+  plates solid shaded on the flat layer (`Figures.SUIT_LIMB`, `JOINT_LIMB`, `ARMY_LIMB`, `SOLE`,
+  each `Surf.SOLID`): a limb is a few pixels wide at the play camera, where the hull layer's seams
+  and the halftone's dots read as dirt and grey speckle. The small orange parts on the masses (the
+  chest plate, the stripe, the tank's caps) are the army orange on the flat layer too, since the
+  plate layer's panel seams cut a part that size into quarters (at one repeat a seam crossed it
+  through the middle, at three a cross did); `ARMY_PLATE`, the plate layer, is the machines'.
+  `SUIT_FLAT`, `JOINT_FLAT` and `ARMY_SMALL` (not solid) stay for the automaton and the brawler.
+  A caller dresses the colonist with a `Figures.Look` (`colonist(..., look)`): `helmet`, `crest`
+  (the stripe), `plate` (the pads, the knee plates and the boots' shafts) and `edge` (the band
+  round the pads' rims, none by default), as the infantry's tiers do (**Units**); `pad_size`, how
+  broad the pads are (the breacher's pauldrons), and `backpack`, off for a unit whose own pack
+  covers the suit's (the breacher's charge frame, the jet trooper's jetpack). Without one the
+  colonist wears the paint above: a cream helmet, the orange stripe and plates, no edge.
 - **The automaton**: a cream sensor block for a head with a dark visor band and one wide glowing
   `ENERGY` slit, gunmetal sensor ears and a short antenna with an orange bulb: friendly, not
   menacing; gunmetal joint orbs at the neck, shoulders, elbows, hips and knees; a gunmetal
@@ -893,10 +908,9 @@ even proportions with no neck, no joints, no taper and no hands or feet.
   value back after, so a figure in a building's mesh (the escort troopers) is thin and the rest of
   that mesh keeps the full line.
 - **Budget**: a study value, not the unit budget, which step 5 fixes after the phone measurement:
-  at most 1,500 body triangles a figure. In a unit the colonist is 1,432 (seated, as `unit_gallery`
-  logs it) and 1,000 without its legs; standing in the study, upright (**`LowPolyMesh`**, **Unseen
-  faces**), it is 1,247 to 1,275 by proportion, its round parts' sides following their size, and
-  the automaton 1,334.
+  at most 1,500 body triangles a figure. In a unit the colonist is 1,430 (seated, as `unit_gallery`
+  logs it) and 966 without its legs; standing in the study at 3.5 heads it is 1,331, its round
+  parts' sides following their size, and the automaton 1,334.
 
 ### Units
 
@@ -981,21 +995,27 @@ sockets (**Sockets**), which the battle fires its shots from.
   surfaces (`Parts.surf("orange")`, `Figures.ARMY_PLATE`), and the crews' paint: the colonists'
   suits stay cream. **The tier piece:** every unit shows its tier on one bold part the play
   camera sees, so the ladder reads at camera size 24 on the infantry too, which have no hull. A
-  colonist in the infantry wears `UnitModels.crew_look(tier)` (a `Figures.Look`: its helmet, the
-  stripe over the helmet and its shoulder pads): Base the colonist's cream helmet under the orange
-  stripe and pads; Gold a gold helmet and pads (`GOLD_ROUND`) under the orange stripe; Chrome a
-  chrome helmet, its stripe and pads `CYAN_STRIP`; Obsidian a veined helmet (`VEINS_ROUND`), its
-  stripe and pads `OBSIDIAN_TRIM`; Crown an obsidian helmet under a gold stripe, its pads
-  `CROWN_TRIM_ROUND`. The infantry's own plates are the same piece (`_plate`: orange at Base, the
-  tier's trim from Gold): the breacher's pauldrons and belly plate, the jet trooper's wings and the
-  brawler's shoulder plates from Gold (at Base they are hull mid, apart from its orange fists and
-  thigh plates), each with an orange outer edge strip at every tier. The
-  brawler's girdle is the tier's hull.
+  colonist in the infantry wears `UnitModels.crew_look(tier)` (a `Figures.Look`), its armour, so
+  the tier reads on the whole figure and not only its head; the cloth suit stays cream and the
+  chest plate, the gloves and the packs army orange at every tier. Base: the colonist's cream
+  helmet under the orange stripe, orange plates (pads, knee plates, boots), no edge. Gold: a gold
+  helmet (`GOLD_ROUND`) under the orange stripe, gold plates (`CREW_GOLD`). Chrome: a chrome
+  helmet, its stripe `CYAN_STRIP`, chrome plates (`CREW_CHROME`) with the pads edged `CYAN_STRIP`.
+  Obsidian: a helmet of the crew's obsidian (`CREW_OBSIDIAN`: the obsidian layer at
+  `OBSIDIAN_REPEAT`, not glossy, since the specular disc on a dark helmet read as a grey blotch)
+  under an `OBSIDIAN_TRIM` stripe, violet plates (`CREW_VIOLET`, the veins' `C9A2FF` lit on the
+  flat layer, so the limbs they plate stay light) edged in the obsidian. Crown: an obsidian helmet
+  under a gold stripe, gold filigree plates (`CREW_FILIGREE`) edged in the obsidian. The plates
+  are smooth and solid shaded (`Surf.SOLID`), as the limbs are. No plate is a light strip: a
+  glowing pad read as a flat blob. The breacher's thigh plates and the jet trooper's wings take
+  the same plate; the brawler's shoulder plates are its tier piece (`_plate`: hull mid at Base,
+  apart from its orange fists and thigh plates, the tier's trim from Gold), each with an orange
+  outer edge strip at every tier. The brawler's girdle is the tier's hull.
   **The orange rule** (the coordinator's call, open to veto, in one commit of its own): a unit's
   tier never takes its army orange, so an attacker always reads as the army's against any base, a
   Crown army against a black-and-gold Crown base included. Every unit keeps a large share of
   army orange on what the play camera sees (about a quarter of a machine's top) at every tier: the
-  infantry's packs (the ranger's pack and the jet trooper's jetpack) and the brawler's fists and
+  infantry's chest plates, gloves and packs (the ranger's pack and the jet trooper's jetpack) and the brawler's fists and
   plate edges; the dune runner's bonnet and roll cage; the skimmer's crown inside its trim ring;
   the siege walker's chest band, the block behind its pilot and its deck there (`deck(..., plate)`,
   orange under the tier's strip, half its width at every tier) and its gun pods' top plates; the
@@ -1078,7 +1098,8 @@ sockets (**Sockets**), which the battle fires its shots from.
 "Cream" in the table is the tier's hull (`hull()`), "hull mid" its panels (`panel()`). The counts
 are the body's triangles as `unit_gallery` logs them, the unseen faces left out (**`LowPolyMesh`**),
 the same at every tier, since a tier only swaps surfaces, but for a deck plate's trim strip (ten
-more from Gold; thirty on the dune runner) and a belt (thirty more from Gold). The `unit_gallery` harness scenario
+more from Gold; thirty on the dune runner), a belt (thirty more from Gold) and the infantry's pad edges
+(forty more from Chrome). The `unit_gallery` harness scenario
 renders every type at every tier, a row a tier, and checks each against the budget, the
 instances, the kit's layers, the size table above within 20%, the hover heights and the ground,
 and every shot for units under the HUD's buttons (`tools/harness/README.md`); its size-24 shot is
