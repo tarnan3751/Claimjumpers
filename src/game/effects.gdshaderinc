@@ -610,11 +610,13 @@ const float TROOP_NECK_LIFT = 0.12;
 const float TROOP_TURN_TORSO = 0.3;
 const float JET_WEAVE = 0.3;
 const float JET_WEAVE_RATE = 1.1;
-const float JET_ARM_WORK = 0.9;
+const float JET_ARM_WORK = 0.36;
+const float JET_ARM_RATE = 0.43;
 const float JET_SURGE = 0.45;
 const float JET_TRAIL = 1.0;
-const float JET_FLUTTER = 1.0;
-const float JET_FLUTTER_RATE = 1.6;
+const float JET_FLUTTER = 0.4;
+const float JET_FLUTTER_RATE = 0.6;
+const float JET_FLUTTER_SPLIT = 2.4;
 const float JET_BANK_LEGS = 0.9;
 const float JET_BANK_TORSO = 0.5;
 const float JET_BALANCE = 0.9;
@@ -817,7 +819,8 @@ vec3 troop_jet(int joint, int side, float sgn, TroopDrive d, float pivot_x) {
 	float drag = (d.y * 3.0 - 1.0) * flying + (1.0 - flying);
 	float bank = (d.x - RIG_BANK_BASE) * flying;
 	float aim = d.aim;
-	float flutter = sin(TAU * JET_FLUTTER_RATE * d.clock + PI * float(side) + d.persona);
+	float flutter = sin(TAU * JET_FLUTTER_RATE * d.clock + JET_FLUTTER_SPLIT * float(side) + d.persona);
+	float beat = sin(TAU * JET_ARM_RATE * d.clock + d.persona + 1.0);
 	float flail = sin(TAU * JET_FLAIL_RATE * d.clock + 2.1 * float(side) + float(joint));
 	float weave = sin(TAU * JET_WEAVE_RATE * d.clock + d.persona);
 	vec3 live = troop_pose(TROOP_JET, TP_AIM, joint) * aim;
@@ -832,8 +835,8 @@ vec3 troop_jet(int joint, int side, float sgn, TroopDrive d, float pivot_x) {
 		live.x += TROOP_KICK_NECK * d.kick - TROOP_FLINCH_NECK * d.flinch;
 		live.y += TROOP_TURN_NECK * d.turn;
 	} else if (joint == TJ_SHOULDER_L) {
-		live.x += JET_BALANCE * (drag - 1.0) * flying + JET_ARM_WORK * flutter * flying;
-		live.z += JET_BALANCE * abs(bank) + 0.08 * flutter * d.battle - JET_ARM_WORK * 0.5 * weave * flying;
+		live.x += JET_BALANCE * (drag - 1.0) * flying + JET_ARM_WORK * beat * flying;
+		live.z += JET_BALANCE * abs(bank) + 0.08 * beat * d.battle - JET_ARM_WORK * 0.5 * weave * flying;
 	} else if (joint == TJ_SHOULDER_R) {
 		live.x += -TROOP_KICK_ARMS * d.kick + TROOP_KICK_SETTLE * aim * d.wind + TROOP_FLINCH_ARMS * d.flinch;
 	} else if (joint == TJ_HIP_L || joint == TJ_HIP_L + 1) {

@@ -451,12 +451,14 @@ const TURN_NECK := 0.6
 ## back (radians): its visor stays towards the play camera, which looks down on it.
 const NECK_LIFT := 0.12
 const TURN_TORSO := 0.3
-## The jet trooper: its legs' swing per drag (radians), their flutter and its rate (a second), the
+## The jet trooper: its legs' swing per drag (radians), their slow drift and its rate (a second),
+## the phase between the two legs (radians: short of PI, so they are never mirror images), the
 ## legs' swing out with the bank, the torso's lean into it, the free arm's balance; its flames' growth
 ## with drag and their cut as it hovers; its flail dying (rates a second).
 const JET_TRAIL := 1.0
-const JET_FLUTTER := 1.0
-const JET_FLUTTER_RATE := 1.6
+const JET_FLUTTER := 0.4
+const JET_FLUTTER_RATE := 0.6
+const JET_FLUTTER_SPLIT := 2.4
 const JET_BANK_LEGS := 0.9
 const JET_BANK_TORSO := 0.5
 const JET_BALANCE := 0.9
@@ -465,10 +467,12 @@ const JET_THRUST_HOVER := 0.25
 const JET_FLAIL := 0.8
 const JET_FLAIL_RATE := 2.6
 ## The jet trooper's weave in flight: its torso rolling and pitching (radians) at its rate (a second),
-## its free arm working, and its flames stretching with each surge.
+## its free arm steadying on a beat of its own (radians, and its rate a second, which the legs' never
+## locks to), and its flames stretching with each surge.
 const JET_WEAVE := 0.3
 const JET_WEAVE_RATE := 1.1
-const JET_ARM_WORK := 0.9
+const JET_ARM_WORK := 0.36
+const JET_ARM_RATE := 0.43
 const JET_SURGE := 0.45
 ## The breacher's dive keys over its progress (0 to 1): crouched to CROUCH_TO, launching from
 ## LAUNCH_FROM, flying from FLY_FROM.
@@ -798,7 +802,8 @@ static func _jet(joint: int, side: int, sgn: float, d: Drive, pivot_x: float) ->
 	var drag := (d.y * 3.0 - 1.0) * flying + (1.0 - flying)
 	var bank := (d.x - BANK_BASE) * flying
 	var aim := d.aim
-	var flutter := sin(TAU * JET_FLUTTER_RATE * d.clock + PI * side + d.persona)
+	var flutter := sin(TAU * JET_FLUTTER_RATE * d.clock + JET_FLUTTER_SPLIT * side + d.persona)
+	var beat := sin(TAU * JET_ARM_RATE * d.clock + d.persona + 1.0)
 	var flail := sin(TAU * JET_FLAIL_RATE * d.clock + 2.1 * side + float(joint))
 	var weave := sin(TAU * JET_WEAVE_RATE * d.clock + d.persona)
 	var live := _pose(JET, TP_AIM, joint) * aim
@@ -814,8 +819,8 @@ static func _jet(joint: int, side: int, sgn: float, d: Drive, pivot_x: float) ->
 			live.x += KICK_NECK * d.kick - FLINCH_NECK * d.flinch
 			live.y += TURN_NECK * d.turn
 		TJ_SHOULDER_L:
-			live.x += JET_BALANCE * (drag - 1.0) * flying + JET_ARM_WORK * flutter * flying
-			live.z += JET_BALANCE * absf(bank) + 0.08 * flutter * d.battle - JET_ARM_WORK * 0.5 * weave * flying
+			live.x += JET_BALANCE * (drag - 1.0) * flying + JET_ARM_WORK * beat * flying
+			live.z += JET_BALANCE * absf(bank) + 0.08 * beat * d.battle - JET_ARM_WORK * 0.5 * weave * flying
 		TJ_SHOULDER_R:
 			live.x += -KICK_ARMS * d.kick + KICK_SETTLE * aim * d.wind + FLINCH_ARMS * d.flinch
 		TJ_HIP_L, TJ_HIP_R:
