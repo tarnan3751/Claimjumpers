@@ -1017,23 +1017,32 @@ unit more than the scenario deploys, so a battle never ends and opens its result
 strip. Each battle is surrendered and left before the next.
 
 - `scenarios/anim_troops.gd`, the human troops' quick subset of `anim_units` (built on its battles
-  and helpers; about a minute rendered), every strip on the battle's clock (`BattleView.frame_step`,
-  1/60 s a frame, so the capture's pace never shows) and cropped to the window's centre half: for
-  the ranger, the breacher and the jet trooper, from anim_units' side deploy, "<unit>-close-turn" (the
-  jet's "-close-bank", checked to bank), "<unit>-close-walk" (two whole gait cycles), "<unit>-close-stop"
-  and "<unit>-close-fire" (the breacher's "-close-charge": its run-in, crouch, leap and blast); then
-  deployed down the screen of the silo, walking up it as the player sees an attack,
+  and helpers; about a minute and a half rendered), every strip on the battle's clock
+  (`BattleView.frame_step`, 1/60 s a frame, so the capture's pace never shows) and cropped to the
+  window's centre half: for the ranger, the breacher and the jet trooper, from anim_units' side
+  deploy, "<unit>-close-turn" (the jet's "-close-bank", checked to bank), "<unit>-close-walk" (two
+  whole gait cycles, framed wider on the middle of its path), "<unit>-close-stop" and
+  "<unit>-close-fire" (the breacher's "-close-charge": its run-in, crouch, leap and blast); then
+  deployed down the screen of the silo, running up it as the player sees an attack,
   "<unit>-play-walk-24" and "-10" and "<unit>-play-fire-24" and "-10" (the breacher's
-  "-play-charge-10"); then "<unit>-hit" and "<unit>-deaths" (three of it, killed at once in the view:
-  three deaths); and last the squad, eight rangers, three breachers, three jet troopers, a dune runner
-  and a hover tank on the defended silo: "squad-walk-24", "-10", "squad-fight-24", "-10" and
-  "squad-deaths-24". Checks: each troop moved, banked (the jet), fired (the silo's hull drops) or
-  charged; through its walk strip, posing its soles on the CPU as it was drawn, its lowest sole within
-  0.02 of the ground and its weight-bearing foot within 0.05 of where it came down while it walks
-  straight (the rest is the heel rolling in and the toe pushing off); each bolt leaves on the frame
-  its shot is drawn (the troop drawn aiming at the start of its fire phase: kicked, its flash open); the breacher's body, posed as its blow lands, no further than 0.05 into
-  the silo's footprint; the three deaths (three of it two cells apart) three different ones, each played out; the squad deployed and
-  fighting.
+  "-play-charge-10"); then deployed up the screen of the silo, running at the camera so its face
+  shows, "<unit>-front-run" (close) and "<unit>-front-run-10"; then "<unit>-hit" and
+  "<unit>-deaths" (three of it two cells apart, killed at once in the view: three deaths); then the
+  breacher slamming from three directions onto the silo (round) and onto a line of four walls
+  (square), "breacher-slam-silo-0" and "-1" and "breacher-slam-wall-0" and "-1" its contact from the
+  first two; and last
+  the squad, eight rangers, three breachers, three jet troopers, a dune runner and a hover tank on
+  the defended silo: "squad-walk-24", "-10", "squad-fight-24", "-10" and "squad-deaths-24". Checks:
+  each troop moved, banked (the jet), fired (the silo's hull drops) or charged; through its walk
+  strip, posing its soles on the CPU as it was drawn, its soles never more than 0.02 under the
+  ground and off it only in a stride's flight (0.06 at most), and its weight-bearing foot within 0.05
+  of where it came down while it runs straight (the rest is the heel rolling in and the toe pushing
+  off); each bolt leaves on the frame its shot is drawn (the troop drawn aiming at the start of its
+  fire phase: kicked, its flash open); the breacher's body, posed as its blow lands, on the silo's
+  drawn wall: no further than 0.05 into it and no more than 0.12 short of it, measured apart from the
+  dive's own outline by rays cast along its line in, at four heights and its body's half width
+  either side, against the building's drawn triangles (its view's, or the merged walls'), there and
+  in each of the six slams; the three deaths three different ones, each played out; the squad deployed and fighting.
 - `scenarios/anim_units.gd` (long: `--timeout 900`): first every effect a unit's shot, landing or
   death draws is drawn once off the screen, so their shaders are compiled before any strip (a first
   blast compiled inside a strip held a frame 300 ms). Then every unit type at level 1 against a

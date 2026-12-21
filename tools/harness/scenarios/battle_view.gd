@@ -129,6 +129,8 @@ func run(main: MainScript) -> void:
 	if error != "":
 		return
 	var view: BattleView = main.battle
+	say("the buildings' drawn outlines (BattleUnits.prepare_outlines) took %.2f ms as the battle opened"
+		% (view.units.outlines_usec / 1000.0))
 	var hud: BattleHud = main.battle_hud
 	view.finished.connect(func(_setup: Dictionary, result: Dictionary) -> void:
 		_result = result

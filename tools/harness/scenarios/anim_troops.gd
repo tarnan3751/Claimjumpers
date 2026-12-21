@@ -24,7 +24,8 @@ extends "res://tools/harness/scenarios/anim_units.gd"
 ## Firing, every bolt leaves on the frame its shot is drawn (the troop drawn aiming with its fire
 ## phase at the shot: kicked, its flash open), so it starts at the muzzle as drawn (the CPU and the
 ## shaders posing it alike, which the rig scenario checks). The breacher's body, posed as drawn as its
-## blow lands, reaches no further than FACE_SLACK into its target's footprint. The three staged
+## blow lands, reaches its target's drawn wall (BattleUnits._outline): no further than FACE_SLACK into
+## it and no more than SLAM_SHORT short of it. The three staged
 ## deaths are three different deaths, each played and gone by its death's seconds; and the squad
 ## walks and fights.
 
@@ -41,6 +42,12 @@ const SLIDE_SLACK := 0.05
 ## How far into its fire phase a troop may be drawn as its bolt leaves (seconds): its first frame.
 const SHOT_FRAME := 0.001
 const FACE_SLACK := 0.05
+## How far short of the drawn wall the breacher's nearest point may be as its blow lands.
+const SLAM_SHORT := 0.12
+## The slams: the breacher deployed from each of these directions (cells, from the target) on the
+## silo (round) and on a short line of walls (square); and the heights its drawn wall is cast at.
+const SLAM_FROM: Array[Vector2i] = [Vector2i(5, -5), Vector2i(6, 6), Vector2i(-7, 2)]
+const SLAM_HEIGHTS: Array[float] = [0.3, 0.45, 0.6, 0.75]
 const TROOP_SQUAD := {"ranger": 8, "breacher": 3, "jet_trooper": 3, "dune_runner": 1, "hover_tank": 1}
 
 var _view: BattleView
@@ -55,6 +62,9 @@ func run(main: MainScript) -> void:
 		await _hit_t(main, unit)
 	for unit: String in TROOPS:
 		await _deaths(main, unit)
+	for target: String in ["silo", "wall"]:
+		for k: int in SLAM_FROM.size():
+			await _slam(main, target, SLAM_FROM[k], k)
 	await _troop_squad(main)
 
 
@@ -107,7 +117,8 @@ func _troop(main: MainScript, unit: String) -> void:
 	var at := view.units.aim_point(1)
 	var goal := view.building_centre(1)
 	var heading := Vector3(goal.x - at.x, 0.0, goal.z - at.z).normalized()
-	frame_world(main, close, at + heading * speed * WALK_FRAMES * STEP * 0.5)
+	var cycle_guess := 2.0 * view.units.stride(1) / speed
+	frame_world(main, close * 1.6, at + heading * speed * clampf(2.0 * cycle_guess, WALK_FRAMES * STEP, 0.8) * 0.5)
 	var feet := _Feet.new(unit)
 	var watch := func() -> void:
 		feet.sample(view)
@@ -152,6 +163,32 @@ func _troop(main: MainScript, unit: String) -> void:
 		% [unit, muzzles.bolts, muzzles.worst])
 	await _leave(main)
 	await _from_behind(main, unit)
+	await _from_front(main, unit)
+
+
+## The troop running at the camera (deployed up the screen of the silo), so its face shows: close
+## ("<unit>-front-run") and at the closest play zoom ("<unit>-front-run-10").
+func _from_front(main: MainScript, unit: String) -> void:
+	var target := {"id": 1, "type": TARGET, "level": TARGET_LEVEL, "cell": [TARGET_CELL.x, TARGET_CELL.y]}
+	if not _open(main, [target], unit):
+		return
+	_view = main.battle
+	var view := _view
+	var reach := int(_catalog.unit_level_stats(unit, LEVEL).get("range_units", 0))
+	var steps := maxi(1, ceili((reach + 5000) / 1000.0))
+	var cell := Vector2i(TARGET_CELL.x - 1 - steps / 2, TARGET_CELL.y - 1 - steps)
+	check(view.deploy(unit, cell) == "", "%s deployed up the screen of the silo" % unit)
+	await _until(view, func() -> bool: return view.units.drawn() > 0)
+	await _stepped(main, "", 40, false)
+	var speed := _catalog.unit_speed(unit) / 1000.0
+	var at := view.units.aim_point(1)
+	var goal := view.building_centre(1)
+	var heading := Vector3(goal.x - at.x, 0.0, goal.z - at.z).normalized()
+	frame_world(main, _close_zoom(unit) * 1.4, at + heading * speed * STRIP_FRAMES * STEP)
+	await _stepped(main, "%s-front-run" % unit, STRIP_FRAMES * 2)
+	frame_world(main, 10.0, view.units.aim_point(1) + heading * speed * STRIP_FRAMES * STEP * 0.5)
+	await _stepped(main, "%s-front-run-10" % unit, STRIP_FRAMES)
+	await _leave(main)
 
 
 ## The troop as the player sees it: deployed down the screen of the silo, walking up it and firing
@@ -210,32 +247,114 @@ func _charge_t(main: MainScript, unit: String) -> void:
 		if blown[0] or not view.units.charging(1):
 			return
 		blown[0] = true
-		worst[0] = _into_target(view, unit)
+		worst[0] = _slam_depth(view, unit)
 	main.get_tree().process_frame.connect(watch)
 	await _stepped(main, "%s-close-charge" % unit, 48)
 	await _until(view, func() -> bool: return view.sim.unit_state(1) == BattleArmy.DEAD)
 	main.get_tree().process_frame.disconnect(watch)
 	check(blown[0], "the breacher's charge went off")
-	check(worst[0] <= FACE_SLACK, "the breacher slams against the silo's face, not into it (%.3f in)" % worst[0])
+	check(worst[0] <= FACE_SLACK and worst[0] >= -SLAM_SHORT,
+		"the breacher slams onto the silo's drawn wall, neither into it nor short of it (%.3f in, cast against its triangles)"
+		% worst[0])
 
 
-## How far (world units) the furthest posed point of unit 1 reaches into building 1's footprint, as
-## drawn now (negative: short of it).
-func _into_target(view: BattleView, unit: String) -> float:
+## How far (world units) unit 1's charge reaches into the wall it slams onto, as drawn now
+## (negative: short of it), measured apart from the dive's own outline: along the line from its drawn
+## origin to the building its blow struck, its body's furthest posed point against the nearest of
+## that building's drawn triangles a ray meets at SLAM_HEIGHTS, down the line and BattleUnits.
+## SLAM_HALF_WIDTH either side of it (the building's view's meshes, or for a wall the merged walls'),
+## each ray cast from a unit behind the origin.
+func _slam_depth(view: BattleView, unit: String) -> float:
+	var building: int = view.units._dive_for[0]
+	var meshes: Array[MeshInstance3D] = []
+	if view._views.has(building):
+		for child: Node in view._views[building].find_children("*", "MeshInstance3D", true, false):
+			meshes.append(child as MeshInstance3D)
+	else:
+		meshes.append(view.field.walls.body)
+	var xf := view.units.drawn_transform(1)
+	var origin := Vector3(xf.origin.x, 0.0, xf.origin.z)
+	var centre := view.building_centre(building)
+	var along := Vector3(centre.x - origin.x, 0.0, centre.z - origin.z).normalized()
+	var surface := INF
+	for instance: MeshInstance3D in meshes:
+		if instance == null or instance.mesh == null:
+			continue
+		var world := instance.global_transform
+		for surface_index: int in instance.mesh.get_surface_count():
+			var arrays := instance.mesh.surface_get_arrays(surface_index)
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+			var count := indices.size() if not indices.is_empty() else vertices.size()
+			for t: int in range(0, count - 2, 3):
+				var a := world * vertices[indices[t] if not indices.is_empty() else t]
+				var b := world * vertices[indices[t + 1] if not indices.is_empty() else t + 1]
+				var c := world * vertices[indices[t + 2] if not indices.is_empty() else t + 2]
+				for ray: int in SLAM_HEIGHTS.size() * 3:
+					var height: float = SLAM_HEIGHTS[ray / 3]
+					var aside := Vector3(-along.z, 0.0, along.x) * BattleUnits.SLAM_HALF_WIDTH * (ray % 3 - 1)
+					var from := origin - along + aside + Vector3(0.0, height, 0.0)
+					var hit: Variant = Geometry3D.ray_intersects_triangle(from, along, a, b, c)
+					if hit != null:
+						surface = minf(surface, (hit as Vector3).distance_to(from) - 1.0)
 	var mesh := UnitModels.meshes(unit, Parts.Tier.BASE).body
 	var all: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var joints := BattleUnits._joint_arrays(mesh)
 	var state := view.units.drawn_state(1)
 	var d := Rig.drive(state, Motion.clock())
-	var xf := view.units.drawn_transform(1)
-	var centre := view.building_centre(1)
-	var half := _catalog.size_of(TARGET) * 0.5
-	var deepest := -INF
+	var front := -INF
 	for i: int in range(0, all.size(), 4):
-		var p := xf * BattleUnits._posed_vertex(all[i], joints, i, state, d)
-		var inside := minf(half - absf(p.x - centre.x), half - absf(p.z - centre.z))
-		deepest = maxf(deepest, inside)
-	return deepest
+		front = maxf(front, (xf * BattleUnits._posed_vertex(all[i], joints, i, state, d) - origin).dot(along))
+	return front - surface
+
+
+## The breacher deployed `from` (cells from the target) on the silo ("silo") or on a line of four walls
+## ("wall"), checked as its blow lands to slam onto the drawn wall (_slam_depth); its contact shot
+## ("breacher-slam-<target>-<n>") from the first two directions, `n` being the direction's.
+func _slam(main: MainScript, target: String, from: Vector2i, n: int) -> void:
+	var buildings: Array = []
+	if target == "silo":
+		buildings.append({"id": 1, "type": TARGET, "level": TARGET_LEVEL, "cell": [TARGET_CELL.x, TARGET_CELL.y]})
+	else:
+		buildings.append({"id": 1, "type": TARGET, "level": TARGET_LEVEL, "cell": [TARGET_CELL.x - 12, TARGET_CELL.y - 12]})
+		for k: int in 4:
+			buildings.append({"id": 2 + k, "type": "barrier_wall", "level": 1, "cell": [TARGET_CELL.x + k, TARGET_CELL.y]})
+	if not _open(main, buildings, "breacher"):
+		return
+	_view = main.battle
+	var view := _view
+	var size := _catalog.size_of(TARGET) if target == "silo" else 1
+	var cell := TARGET_CELL + Vector2i(size / 2, size / 2) + from
+	check(view.deploy("breacher", cell) == "", "a breacher deployed %s of the %s" % [from, target])
+	view.frame_step = STEP
+	var blown := [false]
+	var depth := [0.0]
+	var watch := func() -> void:
+		if blown[0] or not view.units.charging(1):
+			return
+		blown[0] = true
+		depth[0] = _slam_depth(view, "breacher")
+	main.get_tree().process_frame.connect(watch)
+	if n < 2:
+		await _until(view, func() -> bool: return view.units.drawn() > 0)
+		await _until(view, func() -> bool:
+			return view.units._dive_at[0] >= 0.0 or view.sim.unit_state(1) == BattleArmy.DEAD)
+		var at := view.units.aim_point(1)
+		var slam := view.units.slam_point(1, view.sim.unit_target(1))
+		frame_world(main, 3.6, Vector3((at.x + slam.x) * 0.5, 0.4, (at.z + slam.z) * 0.5))
+		var started := Engine.get_process_frames()
+		await strip("breacher-slam-%s-%d" % [target, n], 24, 1, true)
+		while Engine.get_process_frames() - started < 25:
+			await main.get_tree().process_frame
+	await _until(view, func() -> bool: return blown[0] or view.sim.unit_state(1) == BattleArmy.DEAD)
+	await frames(2)
+	main.get_tree().process_frame.disconnect(watch)
+	view.frame_step = 0.0
+	say("breacher from %s on the %s: its front %.3f into the drawn wall at its blow" % [from, target, depth[0]])
+	check(blown[0] and depth[0] <= FACE_SLACK and depth[0] >= -SLAM_SHORT,
+		"the breacher from %s slams onto the %s's drawn wall, neither into it nor short of it (%.3f in)"
+		% [from, target, depth[0]])
+	await _leave(main)
 
 
 ## A railgun's shots landing on the troop, close.
@@ -282,7 +401,7 @@ func _deaths(main: MainScript, unit: String) -> void:
 	await _until(view, func() -> bool: return view.units.drawn() >= 3)
 	await _stepped(main, "", 20, false)
 	var middle := (view.units.aim_point(1) + view.units.aim_point(2) + view.units.aim_point(3)) / 3.0
-	frame_world(main, _close_zoom(unit) * 2.6, Vector3(middle.x, 0.3, middle.z))
+	frame_world(main, _close_zoom(unit) * 3.6, Vector3(middle.x, 0.3, middle.z))
 	var variants: Dictionary[int, bool] = {}
 	for id: int in range(1, 4):
 		variants[Rig.persona_of(id) % 3] = true
