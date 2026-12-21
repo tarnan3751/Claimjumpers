@@ -159,3 +159,22 @@ other colonists); `tools/harness/run.sh anim_troops --rendered` (about a minute:
 run, stop, fire, hit, deaths and, for the breacher, its charge and six slams, close and from behind
 at sizes 10 and 24, and a mixed squad); `tools/harness/run.sh anim_units --rendered --timeout 900`
 for the whole army.
+
+## 10. The first review (2026-12-21)
+
+Three lanes ran at once, one Opus developer each, each series reviewed by the coordinator from its
+own recordings and by an independent reviewer, then landed in order (the later lanes rebased; none
+conflicted):
+
+| Commit | What changed |
+| --- | --- |
+| `8ee3323` Slow the jet trooper's legs and free arm in flight | the legs' drift from 1.6 to 0.6 cycles a second (a 1.67 s cycle) and from 1.0 to 0.4 radians at the hip, the knees with it; the two legs 2.4 radians apart, no longer exact opposites; the free arm on a beat of its own (0.43 a second, 0.36 radians from 0.9) |
+| `eb29c24` Ease the troops' shot kick and keep the body in step with it | the kick rises over 0.035 s (two frames; it was whole on the shot's frame) and eases home over 0.32 s (from 0.16), its height unchanged; the body's recoil follows the same curve (the judder: the body sprang home in three frames while the arms still hung, a double beat); a burst's later round holds the kick up, so the jet trooper's pose no longer drops a frame after its burst |
+| `29f5914` Ease the troops' death falls into a skid and a settle | a dying troop falls from where it was drawn (it was carried on by the sim's place: the rest of its last tick in a battle, a walk's speed in a staged death); its travel grows with its topple from rest, then skids to rest over a fifth of the death (0.12, 0.06 and 0.048 by variant, from 0.16, 0.08 and 0.064); a bounce, a second contact and the topple giving back 0.12 radians; two puffs of dust as it lands; the jet trooper carries its flight into the fall, slowing to rest as it lands at 0.65 of its death, its turns easing out with its skid |
+| `2e2f44f` Knock a dying troop away from the defence that shot it | still across the screen's width, but to the side away from the defence whose shot or shell was last aimed at it within 1.5 s of its death; none in that window, the old rule |
+
+**What review caught**: the burst's phase came out right only by how a `min` clamped it; the knock's
+side had no age, so a troop shot early and killed much later by a trap fell away from a far turret;
+the jet trooper's fall had lost the floor that keeps its lowest point over the ground; comments in
+two scenarios describing the troop as kicked on the shot's frame.
+
