@@ -61,6 +61,11 @@ const SWELL := 65536
 ## its texture V, the length along the arc, so the ribbons' corners shake together, and it is
 ## whitened towards its middle across U. Set by ribbon(), never by a Surf.
 const RIBBON := 131072
+## A small part shaded in solid tones: its shadow band and the cast shadow over it without the
+## halftone's dots, the cast shadow's edge a short ramp rather than a dot screen. For a figure's
+## limbs, hands and feet and their plates, a few pixels wide at the play camera, where the 4 px dots
+## and the shadow map's texels broke a part into grey speckle.
+const SOLID := 262144
 ## The flags whose parts are never outlined, whatever `outline` says.
 const NO_OUTLINE := FLICKER | JITTER | HOLO
 

@@ -39,6 +39,12 @@ const float HALFTONE_DARKEN = 0.245;
 const float PENUMBRA_DARK = 0.0;
 const float PENUMBRA_LIT = 1.0;
 
+// Surf.SOLID: a small part shaded without the halftone. The cast shadow over it ramps from lit to
+// shadowed between these two values of the shadow's share instead of through the dot screen.
+const int FLAG_SOLID = 262144;
+const float SOLID_SHADE_LOW = 0.35;
+const float SOLID_SHADE_HIGH = 0.65;
+
 // Cel specular: the threshold on NdotH, and the strength of the white disc.
 const float SPECULAR_EDGE = 0.92;
 const float SPECULAR_STRENGTH = 0.35;
@@ -144,17 +150,20 @@ float shadow_cover(vec2 frag_coord, float viewport_height, float shade) {
 // shadow (ATTENUATION, filtered across the shadow map's texels) does not scale NdotL, which would
 // leave a fringe of the mid band along every shadow's edge: the bands are worked out from NdotL
 // alone, and the shadow band, with its halftone, is laid over them through shadow_cover()'s dots.
+// A Surf.SOLID part takes the same bands with no dots, and the cast shadow over a short ramp.
 void light() {
 	if (!is_unlit(UV2)) {
+		bool solid = has_flag(surf_flags(UV2), FLAG_SOLID);
 		float ndl = dot(NORMAL, LIGHT);
 		float half_soft = BAND_SOFTNESS * 0.5;
 		float mid = smoothstep(SHADOW_EDGE - half_soft, SHADOW_EDGE + half_soft, ndl);
 		float lit = smoothstep(LIT_EDGE - half_soft, LIT_EDGE + half_soft, ndl);
-		float dots = halftone(FRAGCOORD.xy, VIEWPORT_SIZE.y);
+		float dots = solid ? 0.0 : halftone(FRAGCOORD.xy, VIEWPORT_SIZE.y);
 		vec3 band = mix(mix(BAND_SHADOW, BAND_MID, mid), BAND_LIT, lit);
 		band *= 1.0 - HALFTONE_DARKEN * (1.0 - mid) * dots;
 		float shade = clamp((PENUMBRA_LIT - ATTENUATION) / (PENUMBRA_LIT - PENUMBRA_DARK), 0.0, 1.0);
-		float cover = shadow_cover(FRAGCOORD.xy, VIEWPORT_SIZE.y, shade);
+		float cover = solid ? smoothstep(SOLID_SHADE_LOW, SOLID_SHADE_HIGH, shade)
+			: shadow_cover(FRAGCOORD.xy, VIEWPORT_SIZE.y, shade);
 		band = mix(band, BAND_SHADOW * (1.0 - HALFTONE_DARKEN * dots), cover);
 		DIFFUSE_LIGHT += band * LIGHT_COLOR / PI;
 		if (has_flag(surf_flags(UV2), FLAG_GLOSSY)) {

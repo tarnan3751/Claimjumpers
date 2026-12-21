@@ -104,7 +104,11 @@ toe makes the shadow a little darker.
   cell, each darkening the band by 0.12 of its tone. Its edge is antialiased analytically (one
   pixel's width in grid cells is known), not with `fwidth`: derivatives inside `light()` are not
   safe, since it can run in non-uniform control flow. It is a screen-space pattern, so the dots
-  are the same size at every zoom. Print grain, not polka dots.
+  are the same size at every zoom. Print grain, not polka dots. A part whose surface carries
+  `Surf.SOLID` (a figure's limbs, hands, feet and their plates, **Figures**) takes no dots: its
+  shadow band is the flat tone, and a cast shadow over it ramps in between 0.35 and 0.65 of the
+  shadow's share (`SOLID_SHADE_LOW`, `_HIGH`) rather than through the dot screen, since on a part a
+  few pixels wide the 4 px dots and the shadow map's texels read as grey speckle.
 - **The penumbra**: the cast shadow's filtered term (`ATTENUATION`) never scales `NdotL`, which
   would grey its edge and fringe it with the mid band. Its complement, linearly between
   `PENUMBRA_DARK` (0) and `PENUMBRA_LIT` (1), thresholds the halftone's own dot grid
@@ -320,7 +324,8 @@ phase = 0.0)` says how a part is painted: a `MaterialKit.Layer`, an sRGB tint, t
 per world unit, the flags, whether the part is smooth shaded, whether it is outlined, and the
 phase of its animation. The flags are bits, combined with `|`: `Surf.LIT` (0), `Surf.UNLIT` (1,
 emissive), `Surf.GLOSSY` (2, with the cel specular), and the effects in **Animation** (`PULSE`,
-`BLINK`, `FLICKER`, `FLOW`, `FLOW_U`, `BOB`, `JITTER`, `HOLO`, `LIGHTNING`, `RISE`). A `Surf` is
+`BLINK`, `FLICKER`, `FLOW`, `FLOW_U`, `BOB`, `JITTER`, `HOLO`, `LIGHTNING`, `RISE`), and `Surf.SOLID`
+(262144), a small part shaded without the halftone (**Light and shading**). A `Surf` is
 shared and never changed once made: make one per look, keep it in a `static var`, and pass it to
 every part that looks so; `surf.phased(phase)` returns a copy with another phase, for lamps that
 chase or sparks that flicker apart. A phase is stored at 1/254 steps (**Animation**).
