@@ -5,7 +5,7 @@ extends HarnessScenario
 ## The spread, on a copy of the game's base, for SEEDS sector seeds at each of EPOCHS epochs (10,000
 ## systems of five to seven fields, every count among them), and on catalogs made from the real one
 ## with exactly FIXED fields an epoch (1,000 systems each, so the code stays general): every target
-## an outpost in field-index order, its id "o:<epoch>:<index>", its owner "Rival colony" and its name two parts of the word
+## an outpost in field-index order, its id "o:<seed>:<epoch>:<index>", its owner "Rival colony" and its name two parts of the word
 ## lists, none shared within a system (the names seen and those stepped on from a clash logged); its
 ## radius its planet's (PlanetModels.target_radius, or the smallest size where nothing had room);
 ## every planet's reach (PlanetModels.target_reach, the home planet's HOME_REACH) at least
@@ -24,7 +24,8 @@ extends HarnessScenario
 ## MANY fields still place them all with the gaps held, saying how many went past the bound; eight
 ## of the largest planets (the seeds of the widest reach among LARGEST_SEEDS) placed for
 ## LARGEST_SYSTEMS epochs, saying how many fit inside the bound at their own size, how many shrank
-## and how many went past it. Last, SCANS scans of main.state's sector, five to seven fields each,
+## and how many went past it; another sector at the same epoch and count, on the open map, builds its
+## planets anew. Last, SCANS scans of main.state's sector, five to seven fields each,
 ## opened on the system map: the whole-system framing holds every planet's reach inside the room
 ## under the header, the planets' sizes on screen logged, whole and the smallest selected; rendered,
 ## each is shot (`scan-<n>-<count>`) and the pass runs again on a 20:9 window (`wide-scan-…`). main.state's sector is
@@ -67,6 +68,7 @@ func run(main: MainScript) -> void:
 	for count: int in MANY:
 		_check_crowded(count)
 	_check_largest()
+	await _check_other_sector(main, catalog, state)
 	await _check_scans(main, catalog, state)
 
 
@@ -125,7 +127,7 @@ func _check_spread(catalog: Catalog, state: BaseState, seeds: int, epochs: int, 
 				problems.append("%d targets for %d fields" % [targets.size(), count])
 			for i: int in targets.size():
 				var target := targets[i]
-				if target.kind != RaidTarget.OUTPOST or target.index != i or target.id != "o:%d:%d" % [epoch, i]:
+				if target.kind != RaidTarget.OUTPOST or target.index != i or target.id != "o:%d:%d:%d" % [state.sector.sector_seed, epoch, i]:
 					problems.append("target %d is %s %s %d" % [i, target.id, target.kind, target.index])
 				if target.owner != RaidTargets.OUTPOST_OWNER or target.name.split(" ").size() != 2 \
 						or not RaidTargets.NAME_FIRST.has(target.name.split(" ")[0]) \
@@ -285,6 +287,43 @@ func _check_largest() -> void:
 		% [LARGEST_SYSTEMS, worst])
 	say("eight of the widest (reach %.2f to %.2f): %d of %d systems inside the bound at their own size; %d planets shrunk, %d past the bound"
 		% [reaches[seeds[7]], reaches[seeds[0]], inside, LARGEST_SYSTEMS, shrunk, past])
+
+
+## Another sector at the same epoch with the same count (Reset or Template base): the map, open,
+## builds the planets anew, their seeds the new targets'; the sector is put back after.
+func _check_other_sector(main: MainScript, catalog: Catalog, state: BaseState) -> void:
+	var map: SystemMap = main.system_map
+	map.instant = true
+	var kept := state.sector.to_dict()
+	var count := state.sector.field_count(catalog)
+	var other := state.sector.sector_seed
+	while other == state.sector.sector_seed or Sector.field_count_of(catalog, other, state.sector.epoch) != count:
+		other = Sector.mix(Sector.SEED_SALT, other)
+	main.open_system_map()
+	while map.view().is_changing():
+		await frames(1)
+	var before := map.view().planets.duplicate()
+	state.sector.sector_seed = other
+	state.changed.emit()
+	map.refresh(state)
+	map.view().finish_change()
+	while map.view().is_changing():
+		await frames(1)
+	await frames(2)
+	var after := map.view().planets
+	var anew := after.size() == count and before.size() == count
+	for k: int in mini(after.size(), before.size()):
+		anew = anew and after[k] != null and after[k] != before[k]
+	var seeds := true
+	for k: int in map.view().targets.size():
+		seeds = seeds and map.view().targets[k].seed == state.sector.field_seed(k)
+	check(anew and seeds, "another sector at epoch %d with %d fields builds its planets anew, its own seeds" % [
+		state.sector.epoch, count])
+	map.close()
+	await frames(2)
+	state.sector = Sector.from_dict(catalog, kept, state.now)
+	state.changed.emit()
+	await frames(1)
 
 
 ## SCANS scans of the game's sector, five to seven fields each (each count SCANS / 3 times), opened

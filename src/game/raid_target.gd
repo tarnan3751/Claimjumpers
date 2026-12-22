@@ -9,7 +9,8 @@ const OUTPOST := "outpost"
 ## Reserved for Milestone 3; nothing makes one yet.
 const PLAYER := "player"
 
-## Stable within an epoch: "o:<epoch>:<index>" for an outpost.
+## Stable within an epoch of one sector: "o:<sector seed>:<epoch>:<index>" for an outpost, so another
+## sector (another base) at the same epoch never shares a target's id.
 var id: String
 var kind: String
 ## The sector's field index for an outpost, -1 otherwise.

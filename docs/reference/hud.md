@@ -957,7 +957,8 @@ its sheet turns cleared.
 (`RaidTarget`, `raid_target.gd`; `RaidTargets.of(catalog, state)`, `raid_targets.gd`): today one
 provider makes them, an outpost (`RaidTarget.OUTPOST`) per field of the sector, in field-index order,
 from the field's summary (`OutpostGenerator.summary`, no layout). A target carries its `id`
-(`"o:<epoch>:<index>"` for an outpost, stable within an epoch), `kind`, `index` (the field's, -1 for
+(`"o:<sector seed>:<epoch>:<index>"` for an outpost, stable within an epoch of one sector, so
+another base's sector at the same epoch never shares one and its planets are built anew), `kind`, `index` (the field's, -1 for
 anything not an outpost), `name` (the colony's, below) and `owner` ("Rival colony" for every
 outpost, `OUTPOST_OWNER`), `band`, `cc`, `loot` (the targets by resource), `seed` (the field's) and `cleared`, and its `place`
 (a `Vector2` on the system's plane, world units, the home planet at the origin) and `radius` (world

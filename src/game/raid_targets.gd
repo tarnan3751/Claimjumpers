@@ -69,7 +69,7 @@ static func of(catalog: Catalog, state: BaseState) -> Array[RaidTarget]:
 	for index: int in sector.field_count(catalog):
 		var summary := OutpostGenerator.summary(catalog, sector, index)
 		var target := RaidTarget.new()
-		target.id = "o:%d:%d" % [sector.epoch, index]
+		target.id = "o:%d:%d:%d" % [sector.sector_seed, sector.epoch, index]
 		target.kind = RaidTarget.OUTPOST
 		target.index = index
 		target.owner = OUTPOST_OWNER

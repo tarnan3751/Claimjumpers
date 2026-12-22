@@ -467,7 +467,9 @@ names seen and those stepped on from a clash, and the average cost of one `RaidT
 (about 1.2 ms on the development Mac). A catalog with no expedition gives no targets; catalogs of
 12, 48 and 72 fields still place every one with the gaps held, over 10 seeds each, and log how many
 shrank or went past `SYSTEM_RADIUS`; eight of the widest planets (from 20,000 seeds) placed 200
-times keep the gaps, and it logs how often they fit inside the bound at their own size. Last,
+times keep the gaps, and it logs how often they fit inside the bound at their own size; another
+sector seed at the same epoch with the same count, on the open map, builds every planet anew from
+the new targets' seeds (the ids carry the seed). Last,
 twelve scans of the game's sector, five to seven fields each (four of each count), are opened on the system map: the
 whole-system framing must keep every planet's reach inside the room under the header; it logs each
 target's body across at that framing and the smallest target's when selected beside its sheet, and,

@@ -574,7 +574,7 @@ func _system_targets() -> Array[RaidTarget]:
 	var targets: Array[RaidTarget] = []
 	for k: int in SYSTEM_BODIES.size():
 		var target := RaidTarget.new()
-		target.id = "o:0:%d" % k
+		target.id = "o:0:0:%d" % k
 		target.kind = RaidTarget.OUTPOST
 		target.index = k
 		target.band = SYSTEM_BANDS[k]
