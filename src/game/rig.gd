@@ -464,7 +464,7 @@ const TURN_TORSO := 0.3
 ## with drag and their cut as it hovers; its flail dying (rates a second).
 const JET_TRAIL := 1.0
 const JET_FLUTTER := 0.4
-const JET_FLUTTER_RATE := 0.6
+const JET_FLUTTER_RATE := 1.2
 const JET_FLUTTER_SPLIT := 2.4
 const JET_BANK_LEGS := 0.9
 const JET_BANK_TORSO := 0.5
@@ -479,7 +479,7 @@ const JET_FLAIL_RATE := 2.6
 const JET_WEAVE := 0.05
 const JET_WEAVE_RATE := 0.5
 const JET_ARM_WORK := 0.36
-const JET_ARM_RATE := 0.43
+const JET_ARM_RATE := 0.86
 const JET_SURGE := 0.45
 ## The breacher's dive keys over its progress (0 to 1): crouched to CROUCH_TO, launching from
 ## LAUNCH_FROM, flying from FLY_FROM.

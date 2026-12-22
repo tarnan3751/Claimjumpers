@@ -1542,10 +1542,10 @@ scenario reads back against `Rig`'s numbers).
   taking over from the stride it was in; the battle carries it, still in the air, onto the drawn
   wall (`battle-view.md`, **Units**).
 - **The jet trooper's flight**: its legs trail by its drag (`JET_TRAIL`), swing out with its bank
-  and drift slowly under it (`JET_FLUTTER`, 0.4 radians at the hip, `JET_FLUTTER_RATE` 0.6 a
+  and drift slowly under it (`JET_FLUTTER`, 0.4 radians at the hip, `JET_FLUTTER_RATE` 1.2 a
   second), never mirror images (`JET_FLUTTER_SPLIT`, 2.4 radians between them); its torso weaves
   (`JET_WEAVE`, 0.05 radians at `JET_WEAVE_RATE` 0.5 a second); its free arm steadies on a beat of
-  its own (`JET_ARM_WORK`, `JET_ARM_RATE` 0.43 a second, which the legs' never lock to), sways a
+  its own (`JET_ARM_WORK`, `JET_ARM_RATE` 0.86 a second, which the legs' never lock to), sways a
   quarter of `JET_ARM_WORK` with the weave and balances; its flames grow with its drag, surge with its weave (`JET_SURGE`) and shorten as it
   hovers; its bank and its body's roll, bob and nod (`BattleUnits.JET_ROLL`, 0.035 radians, `JET_BOB`,
   `JET_NOD`) are the battle's, on the whole instance, so its flight reads at camera size 10; the
