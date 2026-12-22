@@ -951,7 +951,9 @@ marker** (`SystemMap.SelectionMarker`) frames it: four comic corner brackets, ea
 under a 4.5 px stroke of the band's colour (it reads on space and on a nebula plate), round a square 10 px outside the planet's reach
 (`MARKER_GAP`), drawn in code and placed by the labels' loop: it fades in over 0.15 s closing in from
 120 % of its size (`MARKER_SCALE`), fades out over 0.12 s where it was when the selection ends, and
-glides from planet to planet over 0.2 s when another target is selected. Empty
+when another target is selected fades out where it is and then in at the new planet (a glide
+between them would cross a screen the camera's ease sweeps, the new planet often far off it at the
+ease's start). Empty
 space deselects (`deselect()`), as does the sheet's Back; the camera stays.
 
 **A scan.** The planets change over: the old shrink out while the new set builds off the main thread,

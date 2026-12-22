@@ -29,8 +29,8 @@ extends Control
 ##     to appear than to stay, and rests REST after any change before it changes again (held on its
 ##     side meanwhile, inside the room); during the camera's eases it does not turn; it turns near at
 ##     NEAR_PX and far again only under NEAR_BACK of it, cross-fading its two looks (LOOK_SECONDS);
-##     the marker fades in and out and glides from planet to planet. A cut of the view (the way in,
-##     show_whole, a resize) places them afresh;
+##     the marker fades in and out, out at one planet and in at the next on a reselection. A cut
+##     of the view (the way in, show_whole, a resize) places them afresh;
 ##   the TargetSheet, on a screen panel docked at the right (SHEET_SHARE of the width), the safe
 ##     area's full height, while a target is selected: waiting for its field (OutpostLayouts, a child
 ##     of the screen, laying it out off the main thread) and then with Attack, or cleared; its Back
@@ -119,12 +119,12 @@ const TAP_MIN := 72.0
 ## The selection marker's room outside the planet's reach, pixels.
 const MARKER_GAP := 10.0
 ## The labels' moves, in seconds: a fade in and out, the cross-fade between the far and near looks,
-## the glide round to another side (and the marker's from planet to planet), the least a label rests
-## after a change (shown, hidden or on a side) before it changes again; the share of NEAR_PX under
-## which a near label turns far again; the room, pixels, a hidden label needs past a place to appear
-## in it, from other labels and planets, and more from the screen's edges, the header and the sheet
-## (EDGE_ROOM, and how far its planet moves in REST at the speed it moves now); the scale a label
-## grows from as it fades in, from its planet's side, and the marker's, which closes in on it.
+## the glide round to another side, the least a label rests after a change (shown, hidden or on a
+## side) before it changes again; the share of NEAR_PX under which a near label turns far again; the
+## room, pixels, a hidden label needs past a place to appear in it, from other labels and planets,
+## and more from the screen's edges, the header and the sheet (EDGE_ROOM, and how far its planet
+## moves in REST at the speed it moves now); the scale a label grows from as it fades in, from its
+## planet's side, and the marker's, which closes in on it.
 const FADE_IN := 0.15
 const FADE_OUT := 0.12
 const LOOK_SECONDS := 0.18
@@ -252,15 +252,9 @@ var _clamped: PackedByteArray = PackedByteArray()
 ## Per label, whether it is held on its side at the last layout (it changed a moment ago and has lost
 ## its place).
 var _holding: PackedByteArray = PackedByteArray()
-## The marker's moves: its planet (-1 for none), its alpha, its glide from the planet before (its
-## centre's offset from its planet and its side when the glide began, and as last drawn).
+## The marker's moves: its planet (-1 for none) and its alpha.
 var _marker_k: int = -1
 var _marker_alpha: float = 0.0
-var _marker_glide: float = 1.0
-var _marker_from: Vector2 = Vector2.ZERO
-var _marker_from_side: float = 0.0
-var _marker_offset: Vector2 = Vector2.ZERO
-var _marker_side: float = 0.0
 ## Whether a label or the marker is still moving (the next frame lays them out again), and whether
 ## the next layout is a cut (every label placed afresh, nothing glides).
 var _moving: bool = false
@@ -1192,41 +1186,31 @@ func _hide_label(k: int) -> void:
 
 
 ## The selection marker, just outside its planet's reach, while the sheet shows a target: fading in
-## and out (a deselected planet's fading where it was), gliding from planet to planet over
-## GLIDE_SECONDS, closing in from MARKER_SCALE as it fades in.
+## and out (a deselected planet's fading where it was), closing in from MARKER_SCALE as it fades in.
+## Another target selected while it shows, it fades out where it is and then in at the new planet
+## (a glide between them would cross a screen the camera's ease is sweeping, the new planet often
+## thousands of pixels off it as the ease begins).
 func _lay_out_marker(count: int, delta: float, to_local: Transform2D) -> void:
 	var on := marker_shown()
-	if on and _selected + 1 != _marker_k:
-		_marker_glide = 0.0 if _marker_alpha > 0.0 and _marker_k >= 0 and _marker_k < count else 1.0
-		if _marker_glide < 1.0:
-			_marker_from = _centres[_marker_k] + _marker_offset - _centres[_selected + 1]
-			_marker_from_side = _marker_side
-		_marker_k = _selected + 1
 	if _marker_k >= count:
 		_marker_k = -1
 		_marker_alpha = 0.0
-	var wanted := 1.0 if on else 0.0
+	if on and _marker_alpha <= 0.0:
+		_marker_k = _selected + 1
+	var wanted := 1.0 if on and _marker_k == _selected + 1 else 0.0
 	if _marker_alpha < wanted:
 		_marker_alpha = minf(_marker_alpha + delta / FADE_IN, wanted)
 	else:
 		_marker_alpha = maxf(_marker_alpha - delta / FADE_OUT, wanted)
-	_marker_glide = minf(_marker_glide + delta / GLIDE_SECONDS, 1.0)
 	if _marker_alpha <= 0.0 and not on:
 		_marker_k = -1
 	_marker.visible = _marker_alpha > 0.0 and _marker_k >= 0
-	if _marker_alpha != wanted or _marker_glide < 1.0:
+	if _marker_alpha != wanted or (on and _marker_k != _selected + 1):
 		_moving = true
 	if not _marker.visible:
 		return
 	var side := 2.0 * (_reaches[_marker_k] + MARKER_GAP)
-	var offset := Vector2.ZERO
-	if _marker_glide < 1.0:
-		var t := 1.0 - (1.0 - _marker_glide) * (1.0 - _marker_glide)
-		offset = _marker_from.lerp(Vector2.ZERO, t)
-		side = lerpf(_marker_from_side, side, t)
-	_marker_offset = offset
-	_marker_side = side
-	_marker.position = to_local * (_centres[_marker_k] + offset - Vector2.ONE * side * 0.5)
+	_marker.position = to_local * (_centres[_marker_k] - Vector2.ONE * side * 0.5)
 	_marker.size = Vector2(side, side)
 	_marker.pivot_offset = _marker.size * 0.5
 	_marker.modulate.a = _marker_alpha
