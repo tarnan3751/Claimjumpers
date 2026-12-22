@@ -209,3 +209,57 @@ home planet dominating a selection on a short screen.
 look study), `tools/harness/run.sh system_map --rendered` (the screen at every state and safe
 area, the way in as a strip), `tools/harness/run.sh expedition_flow --rendered` (the loop through
 it), `tools/harness/run.sh planet_budget --timeout 900` (the swept budgets).
+
+## 9. The first review (2026-12-22)
+
+Four Opus developers in parallel, each in a clone of its own, each series reviewed by an independent
+reviewer and by the coordinator from its renders; nineteen commits.
+
+| Lane | Tier | Commits | What landed |
+| --- | --- | --- | --- |
+| Labels | B | `8c9cf72`..`36e5bf0` (3), `0aef971`, `3f10833`, `d24ab98`..`97cdc19` (3) | the labels laid out after the camera has moved (`process_priority`), on the planet's projection of that frame; a label keeps its side and glides round to another over 0.2 s, fades in over 0.15 s and out over 0.12 s, cross-fades its near and far looks with a hysteresis, appears only where it will stay, and rests 0.4 s after any change, held on its side inside the room meanwhile; during the camera's own eases it does not turn; the selection's brackets fade between planets; the `system_labels` and `system_labels_sweep` scenarios |
+| Planets | B | `f4bba7b`, `cd35fa9` (2) | `plan(seed)`: ten bodies (rock, desert, ocean, jungle, giant, ice, molten, crystal, shattered, fungal), five palette families free of the loot, a radius of 0.45 to 1.25, rings on a quarter, a debris belt, one moon on about 30 % and two on about 15 %, a tilt up to 25 degrees, clouds as inked streaks, polar caps; 2,200 triangles a target at most (2,198 seen), three draws |
+| Sky | B | `18735a9`..`53f672e` (4) | `SpaceBackdrop` and `backdrop.gdshader`: one quad and one pass, five depth planes below the system (far patches, a star river on about two skies in three, galaxies and a ringed silhouette; deep clouds; middle clouds, krackle, a comet, stars; wisps; near sparkle stars) that slide against each other under a pan, inked three-tone clouds with halftone, a generated tiling noise texture, a sky of its own for every scan; the `system_sky` scenario |
+| Count and places | A | `6653cdb`..`68662a6` (5) | the sector's field count from the data, five to seven a scan, every band one to three; the targets scattered freely round the home planet; the sector's seed in an outpost target's id |
+
+**The places** (`RaidTargets`): the widest reach placed first, each target up to forty tries of a
+random angle and a distance from its band's range (easy 3.0 to 6.0, even 3.4 to 6.8, hard 4.2 to
+7.6, overlapping on purpose, so difficulty is a tendency and no longer a ring), reaches 0.25 apart,
+inside a radius of 9.7 stretched 1.4 along the screen's width. Over 10,000 systems the reviewer
+found no overlap and none outside the ellipse.
+
+**Measured on the development Mac**: the sky about 0.15 to 0.22 ms a frame more than the old
+backdrop, the open map's draw calls unchanged at 62; the layers' rates against the planets' under a
+pan near 0.87, wisps 0.72, middle 0.56, deep 0.39, far 0.18, within 0.01 of the geometry's; in the
+label sweep (24 systems, selections and pans) the least time between two changes of one label
+0.40 s.
+
+**What review caught.** Sky: checks that could not fail, a scenario leaking 6,085 objects, far
+patches that read as rectangles, loop bounds the shader compiler could not see. Labels: a 168 px
+jump on a fading label's last frame at eight targets and some 1,400 engine errors a run from a rect
+grown inside out, both shown up by the bigger planets; under the free scatter, a label hidden 0.33 s
+after it appeared, and one turning and whipping 500 px round its planet inside a selection's ease;
+a held label that could be left at the room's edge when the view stopped. Planets: the shattered
+world's second chunk on a period that does not divide the hour clock (a 72 degree jump at the wrap;
+it no longer spins, and every period is now checked). Count: the labels' scenario failing headless
+under the new scatter, stale docs, and a target id that two sectors could share. The coordinator's
+own, from the renders: molten and crystal worlds too dark, moons too small to read, the shattered
+world unreadable at the map's size, clouds as blobs, the sky's calm middle not following the
+opening view.
+
+**Left by it.**
+- A held label can stand at the room's edge, away from its planet, for up to 0.4 s; one fading out
+  under a sheet that just opened can show a sliver beside it for the fade's 0.12 s.
+- A label and its planet can differ by half a pixel while both move (the HUD snaps controls to
+  pixels); left alone.
+- The label checks do not judge a step within six frames of a frame the label was unseen in, and
+  the sweep runs at one screen shape.
+- At the whole system's view a moon is a few pixels across; it reads from a selection's zoom in.
+- A phone is still unmeasured: the sky's five planes are one pass, but a full-screen one.
+- `sim_battles` and `sim_matrix.sh` fight a band's first field (`--band=<id>`), since a field's
+  index no longer names its band.
+
+**Seeing it again**: `tools/harness/run.sh system_sky --rendered` (the sky's layers, their parallax,
+two scans), `tools/harness/run.sh system_labels --rendered` and `system_labels_sweep` (the labels
+under every gesture), `tools/harness/run.sh planet_gallery --rendered` (the ten bodies and their
+modifiers), `tools/harness/run.sh raid_targets --rendered` (the scatter over many scans).

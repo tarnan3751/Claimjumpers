@@ -119,7 +119,7 @@ in one second at most (`Catalog.apply_dev_cheats`; `-- --no-cheats` for the real
 | 6e | The second model and animation pass (`docs/plans/model-animation-pass-2.md`): every model and animation inventoried and rendered, six independent critiques (102 findings), then seven lanes and a follow-up batch, each reviewed on its frames: defences, traps, walls and rubble; units, figures and the drone; a clock per building and the shared idles; the construction site; the battle's effects; core and resource buildings; army buildings; the units' motion | Built (2026-12-06): the findings worked through lane by lane, the partly closed ones listed in the record (§8), every model in its triangle budget (one mover-count exception approved), the maxed base and a battle within a dozen draw calls of their earlier figures and under their earlier primitives as each lane measured them (the maxed base 622 draw calls and 1.55 million primitives at the widest zoom before, 621 to 633 and 1.51 million after; a battle 557 and 1.92 million before, 569 and 1.89 million after the effects), the units' draw cost about 1.3 times its earlier figure; the harness's rendered runs hidden and force-drawn, the model gallery's extent and height checks real again after being blind since the fold |
 | 6f | The second UI pass (`docs/plans/ui-pass-2.md`): the HUD audited from 85 screenshots (one flat dark material over a lit world, panels cut round the Build button, clipped trays, default-looking controls, late or wrong pictures), four style directions mocked up at the HUD's own size from the game's art, the maintainer's choice of B, Ink and Action, then four lanes: the foundation (`InkBox`, the theme, the top bar, the buttons, the toast, the build panel), the attack HUD and result, the info and army panels with the settings and the pictures, the sector map | Built (2026-12-07): every surface in the one style, each box one draw call (a fresh base's build tabs from 79 to 97 of the HUD's own draws down to 64 to 79, the sector map's grid from 78 added draws to 50, the other surfaces within seven of their earlier figures), no HUD scroll bar showing, a cost row that always fits its card, card pictures read back only for the model asked for (`model_preview` scenario); the maintainer's review of the calls made is in the record (§5) |
 | 6g | The human troops pass (`docs/plans/human-troops-pass.md`): the ranger, the breacher and the jet trooper critiqued from fresh renders (the animation worse than the models), then two lanes in parallel over three rounds, each round reviewed by the coordinator from its own renders and by an independent reviewer on the code: the models (the colonist's legs, knees, visor, pads and armour paint; each troop's gear, helmet mark and size) and the rig and animation (a whole-body rig four joints deep, a run, a shouldered aim, deaths, the breacher's slam, the jet trooper's flight) | Built (2026-12-21): thirteen commits, nothing in `src/core` or `data/`; the three troops within 2,000 body triangles near and 1,150 far by an approved exception, a battle at 564 draw calls and 93% of the primitive ceiling, the units' draw up about 0.1 ms on the Mac; the calls made are in the record (§5), what is left in §8; the maintainer's first review the same day named three faults (the jet trooper's legs too fast, the ranger's shot sharp, the deaths' slide), fixed in three lanes and four commits (§10); the second found the recordings playing the animation clock two to 3.6 times too fast, and from true-speed clips cut the jet trooper's rolls to about a sixth, set its legs to 1.2 cycles a second and halved its flail in the fall, with the harness's stepped strips now holding that clock (§11) |
-| 6h | The planetary system screen (`docs/plans/planetary-system.md`, the maintainer's ask of 2026-12-22): the raid selection screen reworked into a pannable, zoomable 3D system of comic planets round a persistent home planet that grows with the Command Center, the raid targets as random planets showing who can be raided and what they hold, drawn from a list of raid targets that Milestone 3's players will join; three lanes (the planets, the targets, the system view) | Built (2026-12-22): sixteen commits, nothing in `src/core`, `data/` or the save; the planets 20% bigger and more detailed at the maintainer's word on the first renders; the scene 21 draw calls and 23,000 primitives, the open map 62 draw calls against the sector map's 595; the calls made and what is left (a planet's colour is not yet information: every field of a sector holds the same mix) are in the record (§8) |
+| 6h | The planetary system screen (`docs/plans/planetary-system.md`, the maintainer's ask of 2026-12-22): the raid selection screen reworked into a pannable, zoomable 3D system of comic planets round a persistent home planet that grows with the Command Center, the raid targets as random planets showing who can be raided and what they hold, drawn from a list of raid targets that Milestone 3's players will join; three lanes (the planets, the targets, the system view) | Built (2026-12-22): sixteen commits, nothing in `src/core`, `data/` or the save; the planets 20% bigger and more detailed at the maintainer's word on the first renders; the scene 21 draw calls and 23,000 primitives, the open map 62 draw calls against the sector map's 595; the calls made and what is left are in the record (§8). The maintainer's first review the same day (§9, nineteen commits in four lanes): a layered comic sky with parallax, a new one each scan; labels that ease, fade and rest instead of jumping; target planets of ten bodies with free colours, sizes, rings, belts and moons; five to seven targets a scan, every band one to three (tier A, in `Sector` and `rules.json`), scattered freely round the home planet |
 | 7 | Milestone 3, the online game — the server: Nakama with accounts, base storage, migration of the local save and command validation; battles verified by replaying them in headless Godot running the same `src/core` | Planned |
 | 8 | Async PvP: matchmaking, attacking saved bases, a defence log with replays, shields, revenge, a league ladder | Planned |
 | 9 | Milestone 4, the social game — alliances through the Alliance Beacon: membership, donations, later wars; then a distinct PvE faction and the store release | Planned |
@@ -182,12 +182,13 @@ in one second at most (`Catalog.apply_dev_cheats`; `-- --no-cheats` for the real
   review (§10): the breacher's dive keeps the shot's old kick curve, its slam being placed by tables
   posed with it; the machines with bursts drop their kick partway a frame after the burst; the
   rule that drops a stale knock side is unchecked by the harness.
-- **Left by the planetary system screen** (`docs/plans/planetary-system.md` §8): a planet's accent
-  colour is variety, not information, until fields differ in what they hold (a per-field loot bias
-  in core, the maintainer's to decide); the backdrop's full-screen shader, the perspective scene and
-  the planets' build are measured on the Mac only; the target sheet scrolls under a safe area about
-  600 px tall; `hud_menu`'s rendered glint-timing check fails on the development Mac, before this
-  step too.
+- **Left by the planetary system screen** (`docs/plans/planetary-system.md` §8 and §9): a planet's
+  colour is variety, not information (since the maintainer's first review it does not follow the loot at
+  all; the sheet says what a target holds); the sky's full-screen shader, the perspective scene and
+  the planets' build are measured on the Mac only; a label that has just changed can stand at the
+  room's edge for up to 0.4 s while its planet moves off; a moon is a few pixels across at the whole
+  system's view; the target sheet scrolls under a safe area about 600 px tall; `hud_menu`'s rendered
+  glint-timing check fails on the development Mac, before this step too.
 
 ## 3. Decisions
 
@@ -327,7 +328,8 @@ any of them can be reversed as a data or model change.
   step under 5 ms a tick. The phone measurement needs a device and stays with the maintainer
   (`docs/reference/testing-tools.md`, **Measuring on a phone**).
 - **Expeditions in core** (the coordinator under the maintainer's mandate, 2026-10-24; the step 6
-  core plan; `docs/reference/expeditions.md`): the sector is renewable: six fields from
+  core plan; `docs/reference/expeditions.md`): the sector is renewable: six fields (five to
+  seven since 2026-12-22, **The planetary system screen** below) from
   `(sector seed, epoch, index)`, a field raided once an epoch (a star clears it, none leaves it
   open), a `scan` starting the next epoch on a cooldown from the last, the first free (epoch 0);
   the sector seed comes from the base's creation time, or a migrated save's `now`; the fields are
@@ -361,7 +363,8 @@ any of them can be reversed as a data or model change.
 - **The expedition flow and the faction tint** (the coordinator under the maintainer's mandate,
   2026-10-24; `docs/reference/hud.md`, **Sector map**; `docs/reference/battle-view.md`,
   **Expeditions**): an Expedition button at the bottom left of the base HUD, opposite Build, with
-  a badge of the open fields, opens the sector map, a full panel over the base: six field cards
+  a badge of the open fields, opens the sector map (the planetary system screen since 2026-12-22), a full panel over
+  the base: six field cards
   (the band as a word and a colour, the outpost's Command Center, the loot targets; a cleared field
   stamped and dimmed), Scan with its countdown, a hint to scan when the Command Center has grown,
   each card with a thumbnail of its outpost (the six laid out on worker threads when the map
@@ -613,6 +616,19 @@ any of them can be reversed as a data or model change.
   crumpled variants by the unit's id, and the breacher dives 0.42 s before its blow onto the wall
   the player sees. The three troops' triangle budget is 2,000 near and 1,150 far by an approved
   exception.
+
+- **The planetary system screen** (the maintainer's asks of 2026-12-22, the calls the coordinator's;
+  `docs/plans/planetary-system.md` §6, §8 and §9): the raid selection screen is a 3D system of
+  comic planets round a persistent purple home planet that grows with the Command Center, the way
+  in and out; the raid targets are a list (`RaidTargets`) that Milestone 3's players join. After
+  the maintainer's first review: a scan holds five to seven fields, every band one to three, by the
+  maintainer's word (`rules.json`'s `expedition`: a total drawn from the sector's seed and the epoch,
+  each band started at its least and the rest dealt one at a time; no save version bump, an old
+  save's current scan derived again once); the targets are scattered freely, a band a tendency in
+  distance and no longer a ring; a target planet's body, colour, size, rings, belt and moons are
+  variety and say nothing of its loot, which the sheet states; every scan has a sky of its own, in
+  five layers that slide against each other; a label that has just changed rests 0.4 s before it
+  changes again. Each is a view or data change the maintainer may reverse.
 
 ### 3.2 Open
 
