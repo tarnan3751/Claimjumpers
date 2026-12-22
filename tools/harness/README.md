@@ -748,11 +748,11 @@ Academy's hologram cadet (`cadet-academy-3`) and a pair of escort troopers (`Par
 `troopers-3`).
 
 `scenarios/planet_gallery.gd` is the planets' look study (`docs/reference/art-style.md`,
-**Planets**), about two minutes rendered: `PlanetModels`' home planet, target planets and backdrop
-away from the base (its views and the HUD hidden), under a camera of the scenario's own looking 60
+**Planets**), about two minutes rendered: `PlanetModels`' home planet and target planets and
+`SpaceBackdrop`'s backdrop away from the base (its views and the HUD hidden), under a camera of the scenario's own looking 60
 degrees down from +Z (orthographic, or perspective at a 30 degree field) and the base's key light
 turned along `PlanetModels.SUN`, the clock held but for the moon strip. It first calls
-`PlanetModels.warm` on its camera and logs the two frames after against two without. In both modes
+`SpaceBackdrop.warm` on its camera and logs the two frames after against two without. In both modes
 it logs each planet's body triangles, draws (its body's surfaces and its outline) and reach and
 checks them against the budgets (3,000 for the home planet, 2,200 for a target, four draws a planet,
 two for the backdrop) and the reach against its cap (`PlanetModels.HOME_REACH`, `target_reach` for a

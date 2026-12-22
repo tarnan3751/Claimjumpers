@@ -23,7 +23,8 @@ camera and the views' wiring are in `input-camera.md`.
 | `src/game/building_models.gd`, `src/game/models/` | the dispatcher and one model file per category, `Parts` in `models/parts.gd` |
 | `src/game/construction_drone.gd`, `src/game/models/drone.gd` | the builder drone over a busy site, its flight and its laser (**Construction drone**) |
 | `src/game/models/rubble.gd` | the heap a building leaves when it falls in battle, per footprint size, accent and variant, and a fallen wall's strip (`battle-view.md`) |
-| `src/game/planet_models.gd`, `src/game/models/planets.gd`, `src/game/backdrop.gdshader` | `PlanetModels`: the system screen's planets, their builders and the space behind them (**Planets**) |
+| `src/game/planet_models.gd`, `src/game/models/planets.gd` | `PlanetModels`: the system screen's planets and their builders (**Planets**) |
+| `src/game/space_backdrop.gd`, `src/game/backdrop.gdshader` | `SpaceBackdrop`: the space behind the system's planets (**Planets**) |
 | `src/game/models/figures.gd` | `Figures`: the colonist and the automaton, posed (**Figures**) |
 | `src/game/unit_models.gd`, `src/game/models/infantry.gd`, `vehicles.gd`, `aircraft.gd` | `UnitModels`: the army's unit models, their dispatcher, tier palette and shared helpers, and their builders (**Units**) |
 | `assets/textures/kit/` | the twenty layers, committed PNGs |
@@ -2138,7 +2139,8 @@ unmeasured. Nothing runs per frame beyond the shaders.
 
 The planetary system screen's planets (`docs/plans/planetary-system.md`, §3.2): `PlanetModels`
 (`src/game/planet_models.gd`) makes them as nodes, the builders in `src/game/models/planets.gd`
-make their parts, `backdrop.gdshader` draws the space behind them. Three calls return a node at the
+make their parts; `SpaceBackdrop` (`src/game/space_backdrop.gd`) makes the space behind them, drawn
+by `backdrop.gdshader`. Three calls return a node at the
 origin, pole up (+Y; a target's tilted), its body and its ink outline set with their materials, and
 two say what a target planet will be without building it:
 
@@ -2148,12 +2150,12 @@ two say what a target planet will be without building it:
 | `target(seed, radius, band, kind, cleared)` | a raid target's planet of `radius` (the screen passes `target_radius(seed)`; clamped to `TARGET_RADII`, 0.4 to 1.3, the range the kit is drawn for, everything on it, the colony included, keeping its proportion to the radius across it), its look from `seed`, fortified by `band` (`"easy"`, `"even"`, `"hard"`), dark and smoking when `cleared`; `kind` (`"outpost"`, `"player"`) draws the same for now. What it holds is not drawn: its label and sheet say it |
 | `target_radius(seed)` | the radius the seed's planet is drawn at, world units, 0.45 to 1.25 (`TARGET_SIZES`) |
 | `target_reach(seed, radius)` | how far anything of that planet at `radius` reaches from its centre over its whole motion, world units (below) |
-| `backdrop(seed, extent)` | the starfield and nebula plates on one plane `BACKDROP_DEPTH` (6) below the system's, `extent` units from the origin each way along x and z |
+| `SpaceBackdrop.make(seed, extent)` | the starfield and nebula plates on one plane `SpaceBackdrop.DEPTH` (6) below the system's, `extent` units from the origin each way along x and z |
 
 `SUN` is the direction the system's one light shines along (0.55, −0.60, −0.58): from the upper left
 of a camera looking down from +Z and from behind it, so the side of a planet the camera sees is lit,
 its pole in the lit band, and its terminator a crescent of the mid and shadow bands down its right
-side, the shadow band's halftone in it. `SPACE` (`27234F`) is the colour of empty space, the
+side, the shadow band's halftone in it. `SpaceBackdrop.SPACE` (`27234F`) is the colour of empty space, the
 backdrop's and the one the system view clears to.
 
 **Reach.** Every node carries `REACH_META`, how far from its centre anything of it reaches over its
@@ -2289,13 +2291,13 @@ plumes of opaque, inked comic smoke puffs over it, still, within 1.335 radii wit
 lighter than the ink so the planets' outlines show against it, unlike the base's near-black sky, up
 to seven nebula plates from the seed (lobed shapes in deep magenta, teal and blue, none in the home
 planet's violet and none brighter than value 0.45, an ink edge and a halftone of their own lighter
-tone thickening towards their upper left), kept outside `BACKDROP_CLEAR` (3 units) of the origin so
+tone thickening towards their upper left), kept outside `CLEAR` (3 units) of the origin so
 the home planet always sits on plain space, and a sparse starfield (dots and four-pointed sparkles,
 thinning where a pixel covers more of the plane, far up a perspective view). Its line, dots and stars
 are sized in pixels, so they hold at every zoom. It is the one new shader the planets bring: the
 planets draw with the kit's toon, ink and hologram shaders (the outline on a material of the ink
 shader with `grounded` 0, the colony on the rival material), which are no new variants.
-`warm(parent)` draws the backdrop's material once on a quad a thousandth of a unit across in front of
+`SpaceBackdrop.warm(parent)` draws the backdrop's material once on a quad a thousandth of a unit across in front of
 `parent` (the camera) and frees it 0.2 s later, so the shader compiles before the screen opens: on
 the development Mac the two frames after it took about 72 ms against 3.2 ms without, the compile's
 cost, to be spent where a hitch does not show.

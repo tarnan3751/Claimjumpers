@@ -2,7 +2,7 @@ extends HarnessScenario
 ## The planets' look study (docs/reference/art-style.md, **Planets**): PlanetModels' home planet,
 ## target planets and backdrop, away from the base (its views and the HUD hidden), under a camera of
 ## the scenario's own looking down PITCH degrees from +Z and the base's key light turned along
-## PlanetModels.SUN, after PlanetModels.warm on the camera (the two frames after it logged against
+## PlanetModels.SUN, after SpaceBackdrop.warm on the camera (the two frames after it logged against
 ## two before). It logs each planet's body triangles and draws and checks them against the budgets
 ## (HOME_BUDGET, TARGET_BUDGET, DRAW_BUDGET, the backdrop's BACKDROP_DRAWS) and its reach against its
 ## cap (PlanetModels.target_reach for a target), checks that a seed builds the same planet twice,
@@ -110,14 +110,14 @@ func run(main: MainScript) -> void:
 	var before := Time.get_ticks_usec()
 	await frames(2)
 	var idle := (Time.get_ticks_usec() - before) / 1000.0
-	PlanetModels.warm(_camera)
+	SpaceBackdrop.warm(_camera)
 	before = Time.get_ticks_usec()
 	await frames(2)
 	say("warm(): two frames %.1f ms against %.1f ms without it" % [(Time.get_ticks_usec() - before) / 1000.0, idle])
 	_root = Node3D.new()
 	main.add_child(_root)
 	fix_clock(CLOCK)
-	var backdrop := PlanetModels.backdrop(BACKDROP_SEED, BACKDROP_EXTENT)
+	var backdrop := SpaceBackdrop.make(BACKDROP_SEED, BACKDROP_EXTENT)
 	_root.add_child(backdrop)
 	_check_backdrop(backdrop)
 	_check_constants()
@@ -630,7 +630,7 @@ func _system(main: MainScript) -> void:
 	at = Time.get_ticks_usec()
 	for data: PlanetModels.PlanetData in datas:
 		PlanetModels.node(data).free()
-	PlanetModels.backdrop(BACKDROP_SEED + 1, BACKDROP_EXTENT).free()
+	SpaceBackdrop.make(BACKDROP_SEED + 1, BACKDROP_EXTENT).free()
 	var cold := (Time.get_ticks_usec() - at) / 1000.0
 	say("system build, one thread: the arrays %.1f ms (%s); the meshes and nodes of the seven and the backdrop %.1f ms" % [
 		arrays_ms, ", ".join(pieces), cold])
@@ -730,7 +730,7 @@ func _measure(planet: Node3D, what: String, budget: int) -> void:
 
 
 ## The backdrop's draws, its plates' colours (out of the home planet's violet, darker than PLATE_VALUE)
-## and its clear middle (every plate's lobes outside PlanetModels.BACKDROP_CLEAR).
+## and its clear middle (every plate's lobes outside SpaceBackdrop.CLEAR).
 func _check_backdrop(backdrop: Node3D) -> void:
 	var draws := 0
 	for child: Node in backdrop.get_children():
@@ -738,7 +738,7 @@ func _check_backdrop(backdrop: Node3D) -> void:
 			draws += (child as MeshInstance3D).mesh.get_surface_count()
 	say("backdrop: %d draws" % draws)
 	check(draws <= BACKDROP_DRAWS, "backdrop: %d draws (budget %d)" % [draws, BACKDROP_DRAWS])
-	for colour: Color in PlanetModels.PLATE_COLOURS:
+	for colour: Color in SpaceBackdrop.PLATE_COLOURS:
 		check(not _purple(colour) and colour.v <= PLATE_VALUE, "nebula plate %s: out of the violet, value %.2f" % [
 			colour.to_html(false), colour.v])
 	var material := (backdrop.get_child(0) as MeshInstance3D).mesh.surface_get_material(0) as ShaderMaterial
@@ -747,7 +747,7 @@ func _check_backdrop(backdrop: Node3D) -> void:
 	for plate: Vector4 in plates:
 		if plate.z > 0.0:
 			nearest = minf(nearest, Vector2(plate.x, plate.y).length() - 1.29 * plate.z)
-	check(nearest >= PlanetModels.BACKDROP_CLEAR, "the backdrop's middle clear of plates: nearest lobe %.2f from the origin" % nearest)
+	check(nearest >= SpaceBackdrop.CLEAR, "the backdrop's middle clear of plates: nearest lobe %.2f from the origin" % nearest)
 
 
 func _purple(colour: Color) -> bool:

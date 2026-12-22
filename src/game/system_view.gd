@@ -2,11 +2,11 @@ class_name SystemView
 extends Node3D
 ## The planetary system's scene (docs/reference/input-camera.md, **The system view**): swapped into
 ## the main viewport in the base's place while the system map is open, as a battle is
-## (main._show_system). It holds the backdrop (PlanetModels.backdrop), one sun light along
+## (main._show_system). It holds the backdrop (SpaceBackdrop), one sun light along
 ## PlanetModels.SUN, the home planet (PlanetModels.home_data at the base's Command Center level) at
 ## the origin, a planet a raid target (PlanetModels.target_data) at its place on the system's plane
 ## (y = 0; a target's place.x on world x, place.y on world z), its camera (SystemCamera, with an
-## environment of its own: the base's, clearing to PlanetModels.SPACE) and its own WorldInput, the
+## environment of its own: the base's, clearing to SpaceBackdrop.SPACE) and its own WorldInput, the
 ## gestures the screen (SystemMap) turns into pans, zooms and taps.
 ##
 ## The planets are built off the main thread: show_planets() hands the array work (PlanetModels.home_data,
@@ -95,13 +95,13 @@ func setup() -> void:
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	_sun.directional_shadow_max_distance = SHADOW_REACH
 	add_child(_sun)
-	add_child(PlanetModels.backdrop(BACKDROP_SEED, BACKDROP_EXTENT))
+	add_child(SpaceBackdrop.make(BACKDROP_SEED, BACKDROP_EXTENT))
 	input = WorldInput.new()
 	add_child(input)
 
 
 ## The first time in the world, the camera takes the world's environment (the base's: its ambient
-## light and tonemap) clearing to PlanetModels.SPACE in place of its sky, which is drawn for the
+## light and tonemap) clearing to SpaceBackdrop.SPACE in place of its sky, which is drawn for the
 ## base's fixed orthographic angle. A copy of it, not an environment built anew: the planets then
 ## draw with the shader variants the base has compiled, where a new one cost a frame of about 85 ms.
 func _enter_tree() -> void:
@@ -109,7 +109,7 @@ func _enter_tree() -> void:
 		return
 	var environment := get_world_3d().environment.duplicate() as Environment
 	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = PlanetModels.SPACE
+	environment.background_color = SpaceBackdrop.SPACE
 	camera.environment = environment
 
 

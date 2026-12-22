@@ -536,14 +536,14 @@ func show_whole() -> void:
 	_lay_out_labels()
 
 
-## Compiles the planets' one new shader (PlanetModels.warm, about 70 ms) where its hitch does not
+## Compiles the system screen's one new shader (SpaceBackdrop.warm, about 70 ms) where its hitch does not
 ## show: main.gd calls it once at boot. The quad goes under the base's camera at its focus's depth,
 ## inside its near and far planes, so it draws.
 func warm() -> void:
 	var holder := Node3D.new()
 	base_camera.add_child(holder)
 	holder.position = Vector3(0.0, 0.0, 1.0 - IsoCamera.DISTANCE)
-	PlanetModels.warm(holder)
+	SpaceBackdrop.warm(holder)
 	get_tree().create_timer(0.3).timeout.connect(holder.queue_free)
 
 

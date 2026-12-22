@@ -88,8 +88,8 @@ asks for the world when its way in has pulled back from the base (`world_swapped
 hides the base's key light (`_sun`; the view has its own); `world_swapped(false)` puts them back.
 `closed` shows the HUD's base parts and puts the input back. The base's camera is the map's to pull
 back and put back as it was (its size and focus). At the end of `_ready` main calls
-`system_map.warm()`, which compiles the planets' one new shader in the boot's slow frames
-(`PlanetModels.warm`).
+`system_map.warm()`, which compiles the system screen's one new shader in the boot's slow frames
+(`SpaceBackdrop.warm`).
 
 **A battle.** `open_battle(setup, practice, expedition = {})` runs a `BattleView` in the base's
 place: the base's `BaseView` and `WorldInput` leave the tree, the HUD is hidden, the camera is
@@ -183,13 +183,13 @@ a battle's view is. It holds:
 
 - its `camera`, a `SystemCamera` (below), whose `environment` is, from the view's first entry into
   the world, a copy of the world's (the base's ambient light and tonemap) clearing to
-  `PlanetModels.SPACE` instead of the base's sky, which is drawn for the base's orthographic angle. A
+  `SpaceBackdrop.SPACE` instead of the base's sky, which is drawn for the base's orthographic angle. A
   copy, not a new `Environment`: the planets then draw with the shader variants the base compiled,
   where a new environment cost a first frame of about 85 ms;
 - one `DirectionalLight3D` along `PlanetModels.SUN`, as strong as the base's key light, with a
   shadow as the base's has (a light with none cost another 85 ms compile), though nothing casts one:
   every planet's body has its casting turned off as it comes;
-- the backdrop (`PlanetModels.backdrop(7, 45)`), past what the camera sees below the plane at the
+- the backdrop (`SpaceBackdrop.make(7, 45)`), past what the camera sees below the plane at the
   widest zoom with the focus anywhere in the pan's bounds;
 - the home planet at the origin and a planet a raid target at its place (`place.x` on world x,
   `place.y` on world z, `place_of`; `reach_of` is a target's reach, `PlanetModels.target_reach`);
