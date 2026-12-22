@@ -46,7 +46,11 @@ const BACK_SIZE := Vector2(170, 72)
 ## and the rest, and the minimap's least side (its scan plate's look below BOLD's).
 const WIDE_MIN := 820.0
 const NARROW_GAP := 12
-const NARROW_MINIMAP_MIN := 120.0
+const NARROW_MINIMAP_MIN := 64.0
+## Stacked, a minimap under this side leaves its band's strip off (it would cover most of the plan):
+## the band and its skulls show on a tag in the name's row instead; the tag's skulls' size.
+const RIBBON_MIN := 130.0
+const TAG_SKULL := 20.0
 ## What the minimap draws, by the role of the building: its colour and its legend's word.
 const WALL_COLOR := MaterialKit.HULL_MID
 const DEFENCE_COLOR := MaterialKit.DEFENCE
@@ -77,6 +81,12 @@ var _field: Dictionary = {}
 var _minimap: Minimap
 var _name: Label
 var _cc: Label
+## The band's tag in the name's row (shown while the minimap is too small for its strip), its word,
+## its skulls, and a box a band (_band_box).
+var _band_tag: PanelContainer
+var _band_word: Label
+var _band_skull_icons: Array[HudIcon] = []
+var _band_boxes: Dictionary[String, InkBox] = {}
 ## Per resource, the loot chip (shown while its target is above 0) and its amount.
 var _chips: Dictionary[String, Control] = {}
 var _loot: Dictionary[String, Label] = {}
@@ -159,6 +169,21 @@ func setup(catalog: Catalog) -> void:
 	var chip := _chip(chip_room, 12.0)
 	_cc = _label(chip, "", &"SectorChip")
 	art.add_slab(chip, Hud.PAPER, 3.0, Vector2(4, 4), Vector2.ZERO)
+	_band_tag = PanelContainer.new()
+	_band_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_band_tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_band_tag.visible = false
+	title.add_child(_band_tag)
+	var tag_row := _row(_band_tag, 2)
+	_band_word = _label(tag_row, "", &"SectorChip")
+	for k: int in _band_skulls.size():
+		var skull := HudIcon.new()
+		skull.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		skull.custom_minimum_size = Vector2.ONE * TAG_SKULL
+		skull.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		skull.kind = "skull"
+		tag_row.add_child(skull)
+		_band_skull_icons.append(skull)
 	_label(side, "LOOT", &"SectorHeading")
 	var loot := HFlowContainer.new()
 	loot.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -228,8 +253,7 @@ func setup(catalog: Catalog) -> void:
 ## while `field` is {}.
 func show_target(target: RaidTarget, field: Dictionary = {}) -> void:
 	_target = target
-	_minimap.show_band(target.band.to_upper(), BAND_COLORS.get(target.band, Hud.ACCENT),
-		int(_band_skulls.get(target.band, 0)))
+	_show_band()
 	_name.text = target.name
 	_cc.text = "CC %d" % target.cc
 	var any := false
@@ -269,6 +293,11 @@ func field() -> Dictionary:
 ## Whether a target shows without its field yet.
 func is_waiting() -> bool:
 	return _target != null and _field.is_empty()
+
+
+## The band's tag in the name's row (shown, stacked, while the minimap is under RIBBON_MIN).
+func band_tag() -> Control:
+	return _band_tag
 
 
 func minimap() -> Minimap:
@@ -321,6 +350,35 @@ func _fit() -> void:
 	var side := clampf(floorf(room), least, MINIMAP_MAX)
 	if _minimap.custom_minimum_size.x != side:
 		_minimap.custom_minimum_size = Vector2(side, side)
+		_show_band()
+
+
+## The target's band: on the minimap's strip, or, stacked with the minimap under RIBBON_MIN, on the
+## tag in the name's row (the minimap keeping the band's colour for its frame alone).
+func _show_band() -> void:
+	if _target == null:
+		return
+	var color: Color = BAND_COLORS.get(_target.band, Hud.ACCENT)
+	var skulls := int(_band_skulls.get(_target.band, 0))
+	var tagged := _narrow and _minimap.custom_minimum_size.x < RIBBON_MIN
+	_minimap.show_band("" if tagged else _target.band.to_upper(), color, skulls)
+	_band_tag.visible = tagged
+	if tagged:
+		_band_word.text = _target.band.to_upper()
+		for k: int in _band_skull_icons.size():
+			_band_skull_icons[k].visible = k < skulls
+		if not _band_boxes.has(_target.band):
+			var box := InkBox.new()
+			box.fill = color
+			box.border = 3.0
+			box.shadow = Vector2(3, 3)
+			box.slant = Hud.SLANT
+			box.content_margin_left = 10.0
+			box.content_margin_right = 13.0
+			box.content_margin_top = 2.0
+			box.content_margin_bottom = 5.0
+			_band_boxes[_target.band] = box
+		_band_tag.add_theme_stylebox_override("panel", _band_boxes[_target.band])
 
 
 ## The columns stacked (`narrow`) or side by side: the page and the minimap's block turned, the
@@ -336,6 +394,7 @@ func _arrange(narrow: bool) -> void:
 	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL if narrow else Control.SIZE_FILL
 	_attack_button.custom_minimum_size = Vector2(0, ATTACK_SIZE.y) if narrow else ATTACK_SIZE
 	_attack_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL if narrow else Control.SIZE_FILL
+	_show_band()
 
 
 ## What a field holds, for the tiles, a figure and its word each: its defences, walls, storages
