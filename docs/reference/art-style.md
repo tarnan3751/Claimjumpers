@@ -29,6 +29,7 @@ camera and the views' wiring are in `input-camera.md`.
 | `src/game/unit_models.gd`, `src/game/models/infantry.gd`, `vehicles.gd`, `aircraft.gd` | `UnitModels`: the army's unit models, their dispatcher, tier palette and shared helpers, and their builders (**Units**) |
 | `assets/textures/kit/` | the twenty layers, committed PNGs |
 | `assets/textures/field.png` | the field texture, a committed PNG |
+| `assets/textures/space_noise.png` | the system screen's backdrop's noise, a committed PNG (**Planets**) |
 | `assets/textures/terrain_rock.png` | the terrain's rock texture, a committed PNG |
 | `tools/gen_textures.gd` | the generator that draws them |
 
@@ -306,8 +307,8 @@ zoom. A large, plain area can ask for a smaller `uv_scale`.
 mipmaps (the Compatibility renderer makes none for a layered texture) and calls
 `create_from_images`. That takes about 12 ms on the development Mac, once.
 
-**Regenerating.** `tools/gen_textures.gd` draws every layer, and then the field texture and the
-terrain's rock texture (**Environment**), with its own wrapped line, disc, ring, polygon, lean and
+**Regenerating.** `tools/gen_textures.gd` draws every layer, and then the field texture, the
+terrain's rock texture (**Environment**) and the system screen's space noise (**Planets**), with its own wrapped line, disc, ring, polygon, lean and
 value-noise helpers, each image from its own seed through `SeededRng`, so two runs write
 byte-identical PNGs. After an import (the gate does one):
 

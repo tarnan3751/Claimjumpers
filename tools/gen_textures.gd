@@ -3,7 +3,9 @@ extends SceneTree
 ## painted from (docs/reference/art-style.md, **The material kit**), saved as
 ## assets/textures/kit/<index>_<name>.png; the field texture the buildable ground and the terrain's
 ## marks are drawn from, assets/textures/field.png (**The field**); and the rock texture the
-## terrain's steep faces are drawn from, assets/textures/terrain_rock.png (**Environment**). Run it
+## terrain's steep faces are drawn from, assets/textures/terrain_rock.png (**Environment**); and the
+## noise the system screen's backdrop shapes its clouds and its star band from,
+## assets/textures/space_noise.png (**Planets**). Run it
 ## after an import (tools/gates.sh does one), from the project root:
 ##
 ##   $GODOT --headless --path . -s res://tools/gen_textures.gd
@@ -13,7 +15,8 @@ extends SceneTree
 ## colours for the fixed ones (hazard, solar). A is the emission mask: 0 on plain surfaces, up to
 ## 1 where the surface glows. The field texture is FIELD_SIZE square, an atlas of four tiles,
 ## and holds weights, not colours (_draw_field); the rock texture is ROCK_SIZE square, a single
-## tile in the same channels (_draw_terrain_rock).
+## tile in the same channels (_draw_terrain_rock); the space noise is NOISE_SIZE square, four
+## octave sums of value noise, one a channel (_draw_space_noise).
 ##
 ## Everything is drawn from SEED with SeededRng, so a run gives byte-identical PNGs. Every
 ## primitive wraps modulo the image's size, so every layer and the rock texture tile seamlessly;
@@ -66,6 +69,20 @@ const STRATA_TOP := 7.0
 const STRATA_UNDER := 9.0
 const ROCK_CRACKS := Vector2i(3, 5)
 const ROCK_PLATES := Vector2i(2, 3)
+## The space noise: one tile, drawn after the rock from its own seed. Per channel (R, G, B, A), the
+## lattice cells of its octaves, in pixels, and their weights: smooth billows a quarter of the tile
+## across, then finer ones, then broad ones a quarter of the tile across with more detail in them
+## (the far plane's deep patches: a coarser lattice made one straight-sided blob a tile), then a fine
+## grain.
+const NOISE_PATH := "res://assets/textures/space_noise.png"
+const NOISE_SIZE := 256
+const NOISE_SEED := SEED + 18
+const NOISE_CHANNELS: Array[Array] = [
+	[[64, 32, 16], [0.55, 0.3, 0.15]],
+	[[32, 16, 8], [0.55, 0.3, 0.15]],
+	[[64, 32, 16, 8], [0.55, 0.25, 0.12, 0.08]],
+	[[16, 8, 4, 2], [0.45, 0.3, 0.15, 0.1]],
+]
 ## The layers, in array order. MaterialKit.LAYERS must match.
 const LAYERS := [
 	"flat", "hull", "hull_dense", "plate", "vent", "pipe", "grating", "concrete",
@@ -106,6 +123,10 @@ func _initialize() -> void:
 	_begin(ROCK_SIZE, ROCK_SIZE, ROCK_SEED)
 	_draw_terrain_rock()
 	if not _save(ROCK_PATH):
+		return
+	_begin(NOISE_SIZE, NOISE_SIZE, NOISE_SEED)
+	_draw_space_noise()
+	if not _save(NOISE_PATH):
 		return
 	quit(0)
 
@@ -788,6 +809,25 @@ func _draw_terrain_rock() -> void:
 	for i: int in _rgb.size():
 		_rgb[i] = Color(lean[i].r, lean[i].g, ink[i], 1.0)
 		_mask[i] = tone[i]
+
+
+## The space noise: in each channel the octaves of NOISE_CHANNELS summed, then stretched to fill 0 to
+## 1, so the backdrop's thresholds fall across the whole range. Tiles, as every octave wraps.
+func _draw_space_noise() -> void:
+	var fields: Array[PackedFloat32Array] = []
+	for channel: Array in NOISE_CHANNELS:
+		var field := _noise_field(channel[0], channel[1])
+		var low := 1.0
+		var high := 0.0
+		for value: float in field:
+			low = minf(low, value)
+			high = maxf(high, value)
+		for i: int in field.size():
+			field[i] = (field[i] - low) / maxf(high - low, 0.001)
+		fields.append(field)
+	for i: int in _width * _height:
+		_rgb[i] = Color(fields[0][i], fields[1][i], fields[2][i])
+		_mask[i] = fields[3][i]
 
 
 ## The height of a band's top edge (its corners, as _draw_terrain_rock keeps them) at `x`.
