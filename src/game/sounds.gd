@@ -37,7 +37,7 @@ const E6 := 1318.51
 const G6 := 1567.98
 
 const TABLE := {
-	# UI and base: the taps by the kind of button (Hud._button, SectorMap._button), soft attacks,
+	# UI and base: the taps by the kind of button (Hud._button, SystemMap._button), soft attacks,
 	# sine and triangle blips, and a refusal's low buzz; the build and army panels sliding.
 	"ui_tap": {"category": "ui", "seconds": 0.09, "layers": [
 		{"wave": "sine", "hz": [1250, 880], "glide": 0.04, "a": 0.002, "d": 0.07},
@@ -220,7 +220,7 @@ const TABLE := {
 		{"wave": "sine", "hz": 110, "a": 0.0, "s": 1.0, "len": 20.1, "vibrato": [0.1, 6.0], "db": -16},
 		{"wave": "sine", "hz": 165, "a": 0.0, "s": 1.0, "len": 20.1, "vibrato": [0.15, 5.0], "db": -22}]},
 
-	# The sector map: open and closed, a scan's radar sweep and ping, a field's detail opened.
+	# The system map: open and closed, a scan's radar sweep and ping, a target's sheet opened.
 	"map_open": {"category": "ui", "seconds": 0.42, "max": 0.45, "rms_db": -18.0, "layers": [
 		{"wave": "pink", "a": 0.12, "d": 0.25, "filter": {"type": "bp", "hz": [300, 3000], "q": 2.0}},
 		{"wave": "sine", "hz": [400, 1200], "a": 0.05, "d": 0.3, "db": -8},

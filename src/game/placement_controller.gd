@@ -6,7 +6,7 @@ extends Node
 ## cell the finger crosses. The ground's cell grid shows only during these (_show_grid).
 ## It also applies the army's commands the HUD's panels ask for: train, cancel_training,
 ## research, and the Foundry's make, cancel_making and research_ability; and the expedition's: the
-## sector map's scan, and an expedition battle's raid_result. This is the only game-layer code that
+## system map's scan, and an expedition battle's raid_result. This is the only game-layer code that
 ## calls BaseState.apply().
 ##
 ## While the ghost, a building or the wall brush is dragged with the finger near the
@@ -276,7 +276,7 @@ func research_ability(ability: String) -> String:
 
 # --- Expeditions -----------------------------------------------------------------
 
-## Starts the sector's next epoch. Returns the error code: the sector map toasts it.
+## Starts the sector's next epoch. Returns the error code: main.gd toasts it.
 func scan() -> String:
 	return state.apply({"op": "scan"}, clock.call())
 

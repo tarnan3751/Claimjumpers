@@ -1,6 +1,6 @@
 class_name OutpostLayouts
 extends Node
-## The expedition fields laid out off the main thread (docs/reference/hud.md, **Sector map**,
+## The expedition fields laid out off the main thread (docs/reference/hud.md, **System map**,
 ## **Layouts**), for a screen that shows them: a node the screen adds under itself, asked for a
 ## state's sector (request) and told when that is no longer wanted (release).
 ##

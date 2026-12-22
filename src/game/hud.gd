@@ -38,7 +38,7 @@ signal make_pressed(id: int, ability: String)
 signal cancel_making_pressed(id: int, ability: String)
 ## An ability's research card: research `ability`'s next level.
 signal research_ability_pressed(ability: String)
-## The Expedition button: open the sector map.
+## The Expedition button: open the system map.
 signal expedition_pressed
 
 ## What the army panel shows: nothing (closed or closing), a producer's training, the lab's
@@ -81,8 +81,8 @@ const SHADOW := Color("0d0a1a")
 const PANEL := Color("2b2080")
 ## Cards, unselected tabs, secondary buttons (Cancel, Close), the gear, a meter's icon disc.
 const PAPER := Color("fffdf3")
-## The dark card the army panel's cards and queue, the sector map's fields and the battle's cards
-## take, and its disabled fill.
+## The dark card the army panel's cards and queue and the battle's cards take, and its disabled
+## fill.
 const CARD := Color("3b3670")
 const CARD_DISABLED := Color("2e2b55")
 ## Text on the dark panel, and its dim text; text on paper is ink, its dim text INK_DIM.
@@ -1173,15 +1173,13 @@ func show_error(code: String) -> void:
 	show_message(error_text(code), ToastKind.REFUSAL)
 
 
-## Adds a full screen over the base's parts (the sector map, the system map): under the root, so it
+## Adds a full screen over the base's parts (the system map): under the root, so it
 ## sits on the safe area and takes the theme, and under the toast, which shows over it where the
 ## screen keeps a place clear for it (the screen's toast_zone_changed).
 func add_screen(screen: Control) -> void:
 	_root.add_child(screen)
 	_root.move_child(_toast, -1)
-	if screen is SectorMap:
-		(screen as SectorMap).toast_zone_changed.connect(place_toast)
-	elif screen is SystemMap:
+	if screen is SystemMap:
 		(screen as SystemMap).toast_zone_changed.connect(place_toast)
 
 
@@ -3158,7 +3156,7 @@ func _cost_fit(cost: Dictionary, room: float) -> Array:
 	return COST_FITS[COST_FITS.size() - 1]
 
 
-## Puts the close mark on `button`, a CloseButton (the panels', the sector map's): the `cross` in
+## Puts the close mark on `button`, a CloseButton (the panels', the system map's): the `cross` in
 ## paper, centred, sinking with the button while it is pressed.
 static func add_cross(button: Button) -> void:
 	var body := Control.new()
@@ -3352,7 +3350,7 @@ func _keep_volumes() -> void:
 	audio.set_volume(&"UI", _sound_slider.value / 100.0)
 
 
-## Bottom left, opposite Build: opens the sector map, with a starburst of the open fields on its top
+## Bottom left, opposite Build: opens the system map, with a starburst of the open fields on its top
 ## right corner. The burst takes no touch.
 func _build_expedition_button() -> void:
 	_expedition_button = _button("EXPEDITION", EXPEDITION_SIZE, &"ExpeditionButton")
@@ -4159,8 +4157,8 @@ func _make_theme() -> Theme:
 	toast.content_margin_right = 22
 	ui.set_type_variation(&"ToastPanel", &"PanelContainer")
 	ui.set_stylebox("panel", &"ToastPanel", toast)
-	# A full screen over the base (the sector map, add_screen): the panel's fill, opaque, the ink
-	# border and the halftone, with room inside for the cards' and the big buttons' shadows.
+	# A screen panel (the system map's sheet): the panel's fill, opaque, the ink border and the
+	# halftone, with room inside for the cards' and the big buttons' shadows.
 	var screen := _ink(PANEL, Color.TRANSPARENT, 0.0, BORDER_BIG, Vector2.ZERO, Vector2(20, 14))
 	screen.halftone = true
 	screen.content_margin_right = 20 + SHADOW_BIG.x / 2.0
@@ -4336,31 +4334,27 @@ func _make_theme() -> Theme:
 	for item: String in ["pressed", "hover_pressed"]:
 		ui.set_stylebox(item, &"MutedButton", muted)
 
-	# Sector map (SectorMap): the title in yellow on its slanted ink caption box; Scan, the cyan
-	# confirm button with room at its left for its mark; the hint, a yellow caption strip.
+	# The system map (SystemMap): the title in ink on a slanted paper slab with an ink border and a
+	# hard shadow, which reads on the dark of space; Scan, the cyan confirm button with room at its
+	# left for its mark; the hint, a yellow caption strip.
 	ui.set_type_variation(&"SectorTitleBox", &"PanelContainer")
-	var caption := _ink(INK, Color.TRANSPARENT, SLANT, 0.0, Vector2.ZERO, Vector2(20, 0))
-	caption.turn = SectorMap.TITLE_TURN
+	var caption := _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL, Vector2(16, 0))
+	caption.turn = SystemMap.TITLE_TURN
 	ui.set_stylebox("panel", &"SectorTitleBox", caption)
-	_label_variation(ui, &"SectorTitle", 44, GOLD, 0, wide)
+	_label_variation(ui, &"SectorTitle", 44, INK, 0, wide)
 	var scan := _ink(ACCENT, ACCENT_BAND, SLANT, BORDER_BIG, SHADOW_BIG, big)
-	scan.content_margin_left = SectorMap.SCAN_MARK_LEFT + SectorMap.SCAN_MARK + SectorMap.SCAN_MARK_GAP
+	scan.content_margin_left = SystemMap.SCAN_MARK_LEFT + SystemMap.SCAN_MARK + SystemMap.SCAN_MARK_GAP
 	_ink_button(ui, &"ScanButton", scan, wide, BAR_TEXT, 0, INK)
 	ui.set_type_variation(&"SectorHint", &"PanelContainer")
 	var hint := _ink(GOLD, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL, Vector2(16, 3))
-	hint.turn = SectorMap.HINT_TURN
+	hint.turn = SystemMap.HINT_TURN
 	ui.set_stylebox("panel", &"SectorHint", hint)
 	_label_variation(ui, &"SectorHintText", 22, INK, 0, spaced)
-	# The field cards: paper with a header block in the band's colour, upright; a cleared one takes
-	# the locked build card's look, grey with a grey block. Their words: the band's in paper on its
-	# ink strip (InkCardName, as the outpost's name), the Command Center's in ink on its paper chip,
-	# the loot in ink (InkCardCost), the stamp's in ink on yellow.
-	for band: String in SectorMap.BAND_COLORS.keys() + [""]:
-		_ink_card(ui, SectorMap.card_variation(band), PAPER, SectorMap.BAND_COLORS.get(band, ACCENT), 0.0, 0.0,
-			SectorMap.CARD_HEADER, true)
+	# The target sheet (TargetSheet): the Command Center's words in ink on its paper chip, the
+	# stamp's in ink on yellow.
 	_label_variation(ui, &"SectorChip", 22, INK, 0, DISPLAY_FONT)
 	_label_variation(ui, &"SectorStamp", 34, INK, 0, wide)
-	# The detail: the band's word in ink on its strip over the minimap's corner; the outpost's name
+	# The sheet's detail: the band's word in ink on its strip over the minimap's corner; the outpost's name
 	# large in yellow; the headings; the stat tiles' figures in ink, their words dim; the legend's words
 	# in paper on its dark chips. Its loot chips are the battle result's (BattleLootChip).
 	_label_variation(ui, &"SectorRibbon", 26, INK, 0, DISPLAY_FONT)
@@ -4477,8 +4471,7 @@ static func _ink_states(ui: Theme, type: StringName, box: InkBox) -> void:
 ## A card's variation: `face` with a header block `header` px tall of `tint` and its band, turned
 ## `turn` degrees and `drop` px lower (a build card's, card_variation, one way or the other); pressed
 ## it sinks onto its shadow. Disabled it looks as it does enabled (a card that cannot be built is not
-## dimmed), unless `locked`, when it takes the locked card's face and block, without the band (the
-## sector map's cleared fields).
+## dimmed), unless `locked`, when it takes the locked card's face and block, without the band.
 static func _ink_card(ui: Theme, variation: StringName, face: Color, tint: Color, turn: float, drop: float,
 		header: float = CARD_HEADER, locked: bool = false) -> void:
 	var box := _ink(face, Color.TRANSPARENT, 0.0, BORDER, SHADOW_CARD, Vector2.ZERO)

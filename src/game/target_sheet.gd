@@ -1,9 +1,9 @@
 class_name TargetSheet
 extends Control
-## A raid target's sheet (docs/reference/hud.md, **Sector map**, **Target sheet**): what the raid
+## A raid target's sheet (docs/reference/hud.md, **System map**, **Target sheet**): what the raid
 ## screen shows of the target chosen, built in code and styled by the HUD's theme. It reads the
 ## target (RaidTarget) and its laid-out field, and reports its two buttons as signals; it changes
-## nothing. The sector map shows it as its detail page.
+## nothing. The system map docks it beside the planets.
 ##
 ## Two columns: on the left the minimap of the target's field on a trough tile, with its band on a
 ## strip over its corner, and the legend under it, a row of swatch chips; on the right the colony's
@@ -64,7 +64,7 @@ const LEGEND := [["Command Center", HQ_COLOR], ["Defences", DEFENCE_COLOR], ["St
 const WAITING := "?"
 ## Over the buttons while the target is cleared.
 const CLEARED_LINE := "CLEARED. A SCAN BRINGS NEW TARGETS"
-## The cleared stamp (_stamp, the sector map's cards' too): its star, its turn, and the room kept
+## The cleared stamp (_stamp): its star, its turn, and the room kept
 ## between its turned box and the edge of the plate it lies on.
 const STAMP_STAR := 48.0
 const STAMP_TURN := -8.0
@@ -428,7 +428,7 @@ func _holds(field: Dictionary) -> PackedStringArray:
 
 ## The cleared stamp, hidden until the field is cleared: "CLEARED" in ink on a yellow strip led by
 ## a gold star, turned STAMP_TURN degrees, centred in a room of `body` that its owner puts over the
-## plate (SectorMap._lay_out_card, _place_stamp), scaled down to fit inside it.
+## plate (_place_stamp), scaled down to fit inside it.
 static func _stamp(body: Control) -> Control:
 	# A plain room, not a container, which would undo the stamp's turn and scale.
 	var centre := Control.new()

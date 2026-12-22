@@ -10,8 +10,8 @@ extends HarnessScenario
 ## system's bound after it (|x| <= STRETCH * SYSTEM_RADIUS, |y| <= SYSTEM_RADIUS); the angles spread on the screen (with six or more
 ## targets no wedge of WEDGE degrees about the home planet empty, with three or more no half-plane);
 ## the same inputs giving the same places, and the next epoch others. The worst gap, the bounding
-## box, the widest empty angle and what one call of RaidTargets.of costs are logged. The sector map, opened on the game's base, shows each
-## target's band, name and Command Center on its card. A catalog with no expedition gives no
+## box, the widest empty angle and what one call of RaidTargets.of costs are logged. The system map, opened on the game's base, shows each
+## target's name, Command Center and band's skulls on its planet's label. A catalog with no expedition gives no
 ## targets; catalogs of MANY fields still place them all with the gaps held, and say how many went
 ## outside their band's ring or the system's bound. Headless; no screenshots. main.state is only
 ## read: the spread runs on a copy.
@@ -39,18 +39,23 @@ func run(main: MainScript) -> void:
 		_check_crowded(per_band)
 
 
-## The sector map's cards say what the targets say.
+## The system map's labels say what the targets say: a label a target, after the home planet's,
+## with its name, its owner and Command Center, and its band's skulls.
 func _check_cards(main: MainScript, catalog: Catalog, state: BaseState) -> void:
-	main.open_sector_map()
+	var map: SystemMap = main.system_map
+	map.instant = true
+	main.open_system_map()
 	await frames(2)
-	var map: SectorMap = main.sector_map
 	var targets := RaidTargets.of(catalog, state)
-	check(targets.size() == map.card_count() and targets.size() == catalog.expedition_field_count(),
-		"a target per field and per card (%d, %d cards)" % [targets.size(), map.card_count()])
-	for target: RaidTarget in targets:
-		var lines := map.card_lines(target.index)
-		check(lines[0] == target.band.to_upper() and lines[1] == "%s · CC %d" % [target.name, target.cc],
-			"card %d shows %s's band, name and Command Center (%s)" % [target.index, target.id, lines])
+	var skulls := TargetSheet.band_skulls(catalog)
+	check(targets.size() == map.view().targets.size() and targets.size() == catalog.expedition_field_count(),
+		"a target per field and per planet (%d, %d planets)" % [targets.size(), map.view().targets.size()])
+	for i: int in targets.size():
+		var target := targets[i]
+		var lines := map.label_lines(i + 1)
+		check(lines[0] == target.name.to_upper() and lines[1] == "%s · CC %d" % [target.owner, target.cc]
+			and lines[2] == "%d skulls" % int(skulls.get(target.band, 0)),
+			"label %d shows %s's name, owner, Command Center and band (%s)" % [i + 1, target.id, lines])
 	map.close()
 	await frames(1)
 

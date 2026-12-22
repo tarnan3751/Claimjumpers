@@ -26,7 +26,7 @@ var _dragging: bool = false
 var _multi_touch: bool = false
 
 
-## Out of the tree (main.gd takes it out for the sector map and for a battle) it hears no event,
+## Out of the tree (main.gd takes it out for the system map and for a battle) it hears no event,
 ## so a finger down when it left would never be released: it forgets every finger on leaving and
 ## on coming back, and the first touch after is a gesture of its own.
 func _enter_tree() -> void:

@@ -35,7 +35,7 @@ const LIMIT_DB := -0.3
 const DUCK_DB := -8.0
 const DUCK_DOWN := 0.1
 const DUCK_UP := 0.5
-## A button tap's pitch variation (Hud._button, SectorMap._button, tap_buttons).
+## A button tap's pitch variation (Hud._button, SystemMap._button, tap_buttons).
 const TAP_JITTER := 0.03
 
 ## Where the volumes are kept; main points it beside the save when the run has its own.

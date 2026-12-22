@@ -1,33 +1,41 @@
 extends HarnessScenario
-## (The sounds of the map are checked as they play, Audio.play_count: the Expedition tap and the
-## map's sweep open, a scan's radar, a refused scan's buzz, a card's press and the detail's hum,
-## Attack's tap alone, the map's close, the toast of a field's end.)
-## The expedition flow in the game (docs/reference/hud.md, **Sector map**; battle-view.md,
+## The expedition flow in the game (docs/reference/hud.md, **System map**; battle-view.md,
 ## **Expeditions**) on the debug build's Template base (Command Center 10), pressed through its
-## button. The Expedition button opens the sector map over the base (the world's input out of the
-## tree), its badge counting six open fields; the first scan is free and starts epoch 1, the next
-## is refused with "The scanner is still cooling down" and, the cooldown passed (advance), Scan is
-## ready again; each card shows its field's band and outpost. The easy
-## field's detail lays the field out (the minimap draws every building but the walls and traps,
-## and every wall apart); Attack with the Hangars empty is refused with "Train some units first".
-## Then, given the battle scenario's army at its top levels, one of the first ability in stock and
-## half of every storage, Attack opens the battle as a rival colony, bringing the army and the stock: the field's seed the landscape's, every defender building and the
-## merged walls on MaterialKit.rival, nothing else (units, outlines, rubble, scenery) tinted. The
-## army is deployed from the middles of the four edges in four waves, sent through
-## BattleView.script_commands, and run at 2x to its end; the result panel's Return leaves it. Back
-## on the base: the raid applied with the
-## field's inputs logged, the field cleared exactly when a star was taken, the units deployed spent,
-## the loot banked up to storage, the toast, and the map open again with the stamp; a cleared
-## field's detail does not open and its result applied again is refused ("That field has
-## changed"). A finger held on the world while Expedition is pressed, and lifted while the map is
-## open, does not stop the first tap on the world after Close. Then the green faction at Command
-## Center 10: the even field's battle opened and shot at its start, framed on its buildings' middle,
-## then an EMP burst (one in stock) cast on a defence: the disabled defences grey on disabled_rival
-## and every body still rival, and again once they wake; then left by End; the practice raid on the template base (Crown) shot the same way, untinted
-## everywhere; rendered, the share of the shots' middles in the green band (GREEN_HUES, saturated)
-## must be at least GREEN_RATIO times the practice's and GREEN_MARGIN above it, both logged.
-## Screenshots: the map (its thumbnails all in), the detail, the battle at tick 300 framed on the
-## outpost, the map after it, the even field tinted and the practice beside it.
+## button, the system map's way in and out completed at once (`instant`; the system_map scenario
+## drives them for real). The sounds are checked as they play (Audio.play_count): the Expedition tap
+## and the map opening, a scan's radar, a refused scan's buzz, a selection's hum, Attack's tap alone,
+## the map's close, the toast of a field's end.
+##
+## The Expedition button, its badge counting six open fields, opens the system map in the base's
+## place (the world's input out of the tree), every planet built off the main thread; the first scan
+## is free and starts epoch 1, the next is refused with "The scanner is still cooling down" and, the
+## cooldown passed (advance), Scan is ready again; each planet's label shows its target's name, owner
+## and Command Center and its band's skulls. A real touch down on a planet and up off it selects
+## nothing. A tap on the easy
+## field's planet selects it: the sheet waits for the field, then shows it laid out (the minimap draws
+## every building but the walls and traps, and every wall apart); Attack with the Hangars empty is
+## refused with "Train some units first". Then, given the battle scenario's army at its top levels,
+## one of the first ability in stock and half of every storage, Attack opens the battle as a rival
+## colony, bringing the army and the stock: the field's seed the landscape's, every defender building
+## and the merged walls on MaterialKit.rival, nothing else (units, outlines, rubble, scenery) tinted.
+## The army is deployed from the middles of the four edges in four waves, sent through
+## BattleView.script_commands, and run at 2x to its end; the result panel's Return leaves it. Back on
+## the base: the raid applied with the field's inputs logged, the field cleared exactly when a star
+## was taken, the units deployed spent, the loot banked up to storage, the toast, and the map open
+## again, straight into the system, the planet's label stamped; a cleared field's sheet shows it
+## cleared with Attack off, and its result applied again is refused. The hint shows while the
+## snapshot is below the base. A finger held on the world while Expedition is pressed, and lifted
+## while the map is open, does not stop the first tap on the world after Close. Then the green
+## faction at Command Center 10: the even field's battle opened and shot at its start, framed on its
+## buildings' middle, then an EMP burst (one in stock) cast on a defence: the disabled defences grey
+## on disabled_rival and every body still rival, and again once they wake; then left by End; the
+## practice raid on the template base (Crown) shot the same way, untinted everywhere; rendered, the
+## share of the shots' middles in the green band (GREEN_HUES, saturated) must be at least
+## GREEN_RATIO times the practice's and GREEN_MARGIN above it, both logged. Last, under a notch-like
+## safe area: the planets on screen under the header, the longest toast in the header's room, and a
+## hard field's sheet with Back and Attack whole on screen.
+## Screenshots: the map, the sheet, the battle at tick 300 framed on the outpost, the map after it,
+## the hint, the even field tinted and the practice beside it, the narrow map and its sheet.
 ##
 ## The army, the stock, the storages and the sector's seed are set on main.state directly, as the expedition scenario sets its
 ## copy's: the dev cheats are off in the harness, and training 167 units would take its real time.
@@ -72,8 +80,9 @@ var _finished: bool = false
 
 func run(main: MainScript) -> void:
 	var hud: Hud = main.hud
-	var map: SectorMap = main.sector_map
+	var map: SystemMap = main.system_map
 	var catalog: Catalog = main.catalog
+	map.instant = true
 	hud.template_button().pressed.emit()
 	await frames(2)
 	var state: BaseState = main.state
@@ -94,36 +103,29 @@ func run(main: MainScript) -> void:
 	await frames(3)
 	_touch(main, 1, world_point, false)
 	await frames(2)
-	check(map.is_open() and not map.is_detail_open() and not main.world_input.is_inside_tree()
-		and map.mouse_filter == Control.MOUSE_FILTER_STOP,
-		"the map opened over the base on its fields, the world's input out of the tree")
+	check(map.is_open() and not map.is_moving() and map.view().is_inside_tree() and not main.base_view.is_inside_tree()
+		and not main.world_input.is_inside_tree(), "the system map opened in the base's place, the world's input out of the tree")
 	check(map.hint_shown() == (state.sector.cc < state.cc_level()),
 		"the scan hint shows exactly while the snapshot (CC %d) is below the base (CC %d)" % [state.sector.cc, state.cc_level()])
-
-	while not map.layouts_done():
-		await frames(1)
-	var thumbs := true
-	for i: int in count:
-		thumbs = thumbs and map.card_thumbnail(i).drawn() > 0
-	check(thumbs, "every card shows its outpost's thumbnail")
-	_check_fill(map, 3, "the map")
+	await _settle(map)
+	check(map.view().home != null and not map.view().planets.has(null) and map.view().planets.size() == count,
+		"every planet is built (%d targets)" % map.view().planets.size())
 	await screenshot("map")
-	# A card held: lighter, sunk onto its shadow; let go off it, it opens nothing.
-	var held := map.card(1).get_global_rect()
-	_touch(main, 0, held.get_center(), true)
-	await frames(4)
-	check(map.card(1).is_pressed(), "a held card shows pressed")
-	await screenshot("card-held")
-	var off := Vector2(held.end.x + SectorMap.GAP / 2.0, held.get_center().y)
+	# A real touch that goes down on a planet and comes up off it (dragged there) selects nothing.
+	var over := map.planet_centre(1)
+	_touch(main, 0, over, true)
+	await frames(1)
 	var drag := InputEventScreenDrag.new()
 	drag.index = 0
-	drag.position = main.get_viewport().get_final_transform() * off
-	drag.relative = drag.position - main.get_viewport().get_final_transform() * held.get_center()
+	drag.position = main.get_viewport().get_final_transform() * (over + Vector2(90, 0))
+	drag.relative = main.get_viewport().get_final_transform().basis_xform(Vector2(90, 0))
 	Input.parse_input_event(drag)
 	await frames(1)
-	_touch(main, 0, off, false)
+	_touch(main, 0, over + Vector2(90, 0), false)
 	await frames(2)
-	check(not map.is_detail_open(), "a card let go off it opens nothing")
+	check(map.selected() == -1 and not map.is_sheet_open(),
+		"a touch down on a planet and up off it selects nothing")
+	map.show_whole()
 	var epoch := state.sector.epoch
 	check(not map.scan_button().disabled and map.scan_button().text == "SCAN", "the first scan is free")
 	heard = heard_counts(main)
@@ -146,25 +148,24 @@ func run(main: MainScript) -> void:
 	await main.get_tree().create_timer(1.2).timeout
 	check(not map.scan_button().disabled and map.scan_button().text == "SCAN",
 		"once the cooldown has passed, Scan is ready again: '%s'" % map.scan_button().text)
+	await _settle(map)
 	var fields := state.sector_fields()
 	var targets := RaidTargets.of(catalog, state)
+	var skulls := TargetSheet.band_skulls(catalog)
 	for i: int in count:
-		var lines := map.card_lines(i)
-		say("expedition_flow: card %d: %s" % [i, " | ".join(lines)])
-		check(lines[0] == str(fields[i]["band"]).to_upper() and lines[1] == "%s · CC %d" % [targets[i].name, int(fields[i]["cc"])]
-			and not map.card_cleared(i) and not map.card(i).disabled,
-			"card %d shows its %s field, open" % [i, fields[i]["band"]])
+		var lines := map.label_lines(i + 1)
+		say("expedition_flow: label %d: %s" % [i, " | ".join(lines)])
+		check(lines[0] == targets[i].name.to_upper() and lines[1] == "Rival colony · CC %d" % int(fields[i]["cc"])
+			and lines[2] == "%d skulls" % int(skulls.get(str(fields[i]["band"]), 0)) and not map.label_cleared(i + 1),
+			"planet %d shows its %s field, open" % [i, fields[i]["band"]])
 
 	heard = heard_counts(main)
-	map.card(FIELD).pressed.emit()
-	await frames(3)
-	check_heard(main, heard, &"card_press", 1, "the easy card pressed")
-	check_heard(main, heard, &"field_open", 1, "the easy card pressed")
-	var field := map.detail_field()
-	check(map.is_detail_open() and map.detail_index() == FIELD and not map.scan_button().visible,
-		"the easy card opened its detail")
+	await _select(main, map, FIELD, true)
+	check_heard(main, heard, &"field_open", 1, "the easy planet tapped")
+	var field := map.selected_field()
+	check(map.is_sheet_open() and map.sheet().target().index == FIELD, "the easy planet's tap opened its sheet")
 	check(JSON.stringify(field) == JSON.stringify(OutpostGenerator.generate(catalog, state, FIELD)),
-		"the detail's field is the field's layout")
+		"the sheet's field is the field's layout")
 	var shown := 0
 	var walls := 0
 	for entry: Variant in (field["defender"] as Dictionary)["buildings"]:
@@ -176,21 +177,24 @@ func run(main: MainScript) -> void:
 				pass
 			_:
 				shown += 1
-	check(map.minimap().drawn() == shown and map.minimap().walls_drawn() == walls,
-		"the minimap draws %d buildings (%d) and %d walls (%d), no trap" % [shown, map.minimap().drawn(), walls,
-		map.minimap().walls_drawn()])
-	# The toast of the refused scan fades first, so the shot shows the detail's header.
+	var minimap := map.sheet().minimap()
+	check(minimap.drawn() == shown and minimap.walls_drawn() == walls,
+		"the minimap draws %d buildings (%d) and %d walls (%d), no trap" % [shown, minimap.drawn(), walls,
+		minimap.walls_drawn()])
+	# The toast of the refused scan fades first, so the shot shows the header.
 	while hud.toast_text() != "":
 		await frames(1)
-	_check_actions(map, "the detail")
+	_check_actions(main, map, "the sheet")
 	await screenshot("detail")
-	map.attack_button().pressed.emit()
+	map.sheet().attack_button().pressed.emit()
 	await frames(1)
-	check(main.battle == null and map.is_detail_open() and hud.toast_text() == "Train some units first",
+	check(main.battle == null and map.is_sheet_open() and hud.toast_text() == "Train some units first",
 		"Attack with the Hangars empty is refused: '%s'" % hud.toast_text())
 	await frames(2)
 	_check_toast(hud, map, "a refused Attack")
 
+	# The easy planet's place, for its label after the battle.
+	var at := _position_of(map, FIELD)
 	for unit: String in ARMY:
 		state.army[unit] = int(ARMY[unit])
 		state.unit_levels[unit] = mini(LEVEL, catalog.unit_max_level(unit))
@@ -203,7 +207,7 @@ func run(main: MainScript) -> void:
 	# Past the tap's cooldown, which the refused Attack started.
 	await main.get_tree().create_timer(0.1).timeout
 	heard = heard_counts(main)
-	map.attack_button().pressed.emit()
+	map.sheet().attack_button().pressed.emit()
 	await frames(2)
 	check_heard(main, heard, &"ui_tap", 1, "Attack pressed")
 	check_heard(main, heard, &"map_close", 0, "Attack pressed")
@@ -292,22 +296,20 @@ func run(main: MainScript) -> void:
 	var recent := main.audio.recent_plays()
 	check(recent.has(Hud.TOAST_SOUNDS[kind]) and recent.has(&"map_open"),
 		"back, the toast sounded (%s) and the map opened again (map_open): %s" % [Hud.TOAST_SOUNDS[kind], recent.slice(-6)])
-	check(main.battle == null and hud.visible and map.is_open() and not map.is_detail_open()
-		and not main.world_input.is_inside_tree(), "the map opened again over the base")
-	check(map.card_cleared(FIELD) == starred and map.card(FIELD).disabled == starred,
-		"the easy card is stamped and dimmed exactly when cleared")
-	if starred:
-		_check_stamp(map, FIELD, "three columns")
+	check(main.battle == null and hud.visible and map.is_open() and not map.is_moving() and not map.is_sheet_open()
+		and not main.world_input.is_inside_tree(), "the map opened again, straight into the system")
+	await _settle(map)
+	check(map.label_cleared(at + 1) == starred, "the easy planet's label is stamped exactly when cleared")
 	_check_toast(hud, map, "the field's end")
 	await screenshot("back")
 	# The hint, while the sector's snapshot is of a lower Command Center than the base's: a strip
-	# under the header, the cards still filling the panel under it.
+	# under the header, the planets still on screen under it.
 	var snapshot := state.sector.cc
 	state.sector.cc = state.cc_level() - 1
 	state.changed.emit()
 	await frames(3)
 	check(map.hint_shown(), "the hint shows while the snapshot (CC %d) is below the base" % state.sector.cc)
-	_check_fill(map, 3, "the map under the hint")
+	_check_planets(main, map, "the map under the hint")
 	await screenshot("hint")
 	state.sector.cc = snapshot
 	state.changed.emit()
@@ -315,7 +317,9 @@ func run(main: MainScript) -> void:
 	check(map.hint_shown() == (state.sector.cc < state.cc_level()), "the hint follows the snapshot back")
 
 	if starred:
-		check(not map.show_field(FIELD) and not map.is_detail_open(), "a cleared field's detail does not open")
+		check(map.select(at) and map.sheet().attack_button().disabled and map.sheet().cleared_line().is_visible_in_tree(),
+			"a cleared field's sheet shows it cleared, Attack off")
+		map.deselect()
 		var again := main.placement.raid_result(_setup, _result, {"epoch": state.sector.epoch, "index": FIELD})
 		check(again == BaseState.ERR_BAD_EXPEDITION and Hud.error_text(again) == "That expedition does not add up",
 			"the cleared field's result again is refused: '%s'" % Hud.error_text(again))
@@ -324,7 +328,8 @@ func run(main: MainScript) -> void:
 	heard = heard_counts(main)
 	map.close_button().pressed.emit()
 	await frames(2)
-	check(not map.is_open() and main.world_input.is_inside_tree(), "Close gave the world its input back")
+	check(not map.is_open() and main.world_input.is_inside_tree() and main.base_view.is_inside_tree(),
+		"Close gave the world its input back")
 	check_heard(main, heard, &"map_close", 1, "the map's close pressed")
 	taps[0] = 0
 	_touch(main, 0, world_point, true)
@@ -341,9 +346,8 @@ func run(main: MainScript) -> void:
 	state.ability_stock[EMP] = 1
 	hud.expedition_button().pressed.emit()
 	await frames(2)
-	map.card(TOP_FIELD).pressed.emit()
-	await frames(2)
-	map.attack_button().pressed.emit()
+	await _select(main, map, TOP_FIELD)
+	map.sheet().attack_button().pressed.emit()
 	await frames(2)
 	var top: BattleView = main.battle
 	check(top != null and top.rival, "the even field's battle opened tinted")
@@ -404,23 +408,19 @@ func run(main: MainScript) -> void:
 		await _return(main)
 		await frames(2)
 
-	# Two columns, under a notch-like safe area that narrows the map (hud_layout's): the cards fill
-	# its width, the third row showing under the two that fill its height, and the detail's actions
-	# at its bottom right.
+	# Under a notch-like safe area (hud_layout's): the planets on screen under the header, the
+	# longest toast in the header's room, a hard field's sheet with its actions whole.
 	var full := main.get_viewport().get_visible_rect()
 	hud.apply_safe_area(full.grow_individual(-NOTCH_SIDE, -NOTCH_TOP, -NOTCH_SIDE, -NOTCH_BOTTOM))
 	await frames(2)
 	hud.expedition_button().pressed.emit()
-	await wait_seconds(main, 0.3)
-	while not map.layouts_done():
-		await frames(1)
-	await frames(2)
-	_check_fill(map, 2, "the narrow map")
-	if map.card_cleared(FIELD):
-		_check_stamp(map, FIELD, "two columns")
+	await frames(3)
+	await _settle(map)
+	map.show_whole()
+	_check_planets(main, map, "the narrow map")
 	await screenshot("narrow")
 	# The worst case for the toast: Scan counting down (its widest), the hint showing, the longest
-	# reward the data can bring home; on the map and on the detail it keeps to the header.
+	# reward the data can bring home; on the map and with the sheet open it keeps to the header.
 	if not map.scan_button().disabled:
 		map.scan_button().pressed.emit()
 		await frames(2)
@@ -428,21 +428,18 @@ func run(main: MainScript) -> void:
 	state.sector.cc = state.cc_level() - 1
 	state.changed.emit()
 	await frames(3)
-	while not map.layouts_done():
-		await frames(1)
-	await frames(2)
+	await _settle(map)
 	check(map.scan_button().disabled and map.hint_shown(), "the narrow map counts Scan down under the hint")
 	hud.show_message(LONG_TOAST, Hud.ToastKind.REWARD)
 	await frames(3)
 	_check_toast(hud, map, "the longest reward, on the narrow map")
 	await screenshot("narrow-toast")
-	map.card(HARD_FIELD).pressed.emit()
-	await frames(3)
-	check(map.is_detail_open(), "a hard field's detail opens on the narrow map")
-	_check_actions(map, "the narrow detail")
+	await _select(main, map, HARD_FIELD)
+	check(map.is_sheet_open(), "a hard field's sheet opens on the narrow map")
+	_check_actions(main, map, "the narrow sheet")
 	hud.show_message(LONG_TOAST, Hud.ToastKind.REWARD)
 	await frames(3)
-	_check_toast(hud, map, "the longest reward, on the narrow detail")
+	_check_toast(hud, map, "the longest reward, with the narrow sheet")
 	await screenshot("narrow-detail")
 	map.close_button().pressed.emit()
 	await frames(2)
@@ -561,82 +558,76 @@ func _return(main: MainScript) -> void:
 		await frames(1)
 
 
-## The map's panel's content area: the panel inside its style's margins.
-func _content(map: SectorMap) -> Rect2:
-	var box := map.get_theme_stylebox("panel")
-	var panel := map.get_global_rect()
-	return Rect2(panel.position + Vector2(box.get_margin(SIDE_LEFT), box.get_margin(SIDE_TOP)),
-		panel.size - box.get_minimum_size())
+## Waits until the system's planets are built and any change-over is done.
+func _settle(map: SystemMap) -> void:
+	while map.view().is_changing():
+		await frames(1)
+	await frames(2)
 
 
-## The cards fill the area they are laid out in, which spans the panel's content area across and
-## down to its bottom: `columns` to a row, GAP apart each way, the first row at the area's top and
-## the outer cards at its sides (to within a gutter, the shadows' room with it); in three columns
-## the second row at its bottom, in two the third row starting inside it, so it shows.
-func _check_fill(map: SectorMap, columns: int, what: String) -> void:
-	var content := _content(map)
-	var area := map.fields_area().get_global_rect()
-	var gutter := float(SectorMap.GAP + SectorMap.SHADOW_ROOM)
-	var cards: Array[Rect2] = []
-	for i: int in map.card_count():
-		cards.append(map.card(i).get_global_rect())
-	var spans := absf(area.position.x - content.position.x) <= 1.0 and absf(area.end.x - content.end.x) <= 1.0 \
-		and absf(area.end.y - content.end.y) <= 1.0
-	var sides := cards[0].position.x - area.position.x <= gutter and cards[0].position.y - area.position.y <= gutter \
-		and area.end.x - cards[columns - 1].end.x <= gutter and absf(cards[columns].position.x - cards[0].position.x) < 1.0
-	var gaps := absf(cards[1].position.x - cards[0].end.x - SectorMap.GAP) <= 1.0 \
-		and absf(cards[columns].position.y - cards[0].end.y - SectorMap.GAP) <= 1.0
-	var bottom := false
-	var last := cards[cards.size() - 1]
-	if columns == 3:
-		bottom = area.end.y - last.end.y <= gutter and last.end.y <= area.end.y
+## Selects field `index`'s planet, by a real tap at its centre when `tap` (the whole system shown
+## first), else through select(); then waits for its field to be laid out.
+func _select(main: MainScript, map: SystemMap, index: int, tap: bool = false) -> void:
+	var at := _position_of(map, index)
+	if tap:
+		map.show_whole()
+		await frames(2)
+		await tap_screen(main, map.planet_centre(at + 1))
 	else:
-		var third := cards[2 * columns]
-		bottom = third.position.y < area.end.y - SectorMap.PEEK / 2.0 and third.end.y > area.end.y
-	check(spans and sides and gaps and bottom,
-		"%s: %d columns of cards fill the panel (area %s in %s; cards from %s to %s)" % [what, columns, area, content,
-		cards[0], last])
+		map.select(at)
+	for i: int in 120:
+		if not map.sheet().is_waiting():
+			break
+		await frames(1)
+	while map.view().camera.is_easing():
+		await frames(1)
+	await frames(2)
 
 
-## While the map is open the toast keeps clear of the header's controls and of everything shown
-## under the header: the hint, and the fields or the detail.
-func _check_toast(hud: Hud, map: SectorMap, what: String) -> void:
+## Field `index`'s target's place in the view's list, -1 for none.
+func _position_of(map: SystemMap, index: int) -> int:
+	for i: int in map.view().targets.size():
+		if map.view().targets[i].index == index:
+			return i
+	return -1
+
+
+## Every planet's centre on screen, under the header's controls and the hint.
+func _check_planets(main: MainScript, map: SystemMap, what: String) -> void:
+	map.show_whole()
+	var screen := main.get_viewport().get_visible_rect()
+	var top := map.hint_strip().get_global_rect().end.y if map.hint_shown() else 0.0
+	for control: Control in map.header_controls():
+		top = maxf(top, control.get_global_rect().end.y)
+	var bad := PackedStringArray()
+	for k: int in map.planet_count():
+		var centre := map.planet_centre(k)
+		if not screen.has_point(centre) or centre.y < top:
+			bad.append("%d %s" % [k, centre])
+	check(bad.is_empty(), "%s: every planet on screen under the header (off: %s)" % [what, ", ".join(bad)])
+
+
+## While the map is open the toast keeps clear of the header's controls, the hint and the sheet.
+func _check_toast(hud: Hud, map: SystemMap, what: String) -> void:
 	var toast := hud.toast_rect()
 	var clear := toast.has_area()
-	var below: Array[Control] = [map.hint_strip(), map.fields_area(), map.detail_page()]
-	for control: Control in map.header_controls() + below:
+	var others: Array[Control] = [map.hint_strip(), map.sheet_panel()]
+	for control: Control in map.header_controls() + others:
 		if control.is_visible_in_tree() and control.get_global_rect().intersects(toast):
 			clear = false
-	check(clear, "the toast of %s (%s, %s) clears the header's controls, the hint and the page under them"
+	check(clear, "the toast of %s (%s, %s) clears the header's controls, the hint and the sheet"
 		% [what, toast, hud.toast_text().replace("\n", " / ")])
 
 
-## A cleared card's stamp lies on its plate's tile, its turned box inside the tile and over none of
-## the card's words (the outpost's name, the loot amounts).
-func _check_stamp(map: SectorMap, index: int, what: String) -> void:
-	var stamp := map.card_stamp(index)
-	var place := stamp.get_global_transform()
-	var box := Rect2(place * Vector2.ZERO, Vector2.ZERO)
-	for corner: Vector2 in [Vector2(stamp.size.x, 0), stamp.size, Vector2(0, stamp.size.y)]:
-		box = box.expand(place * corner)
-	var tile := map.card_thumbnail(index).get_global_rect()
-	var covers := false
-	for word: Control in map.card_words(index):
-		covers = covers or word.get_global_rect().intersects(box)
-	check(stamp.visible and tile.encloses(box) and not covers,
-		"%s: the cleared stamp %s lies on its tile %s, over none of the card's words" % [what, box, tile])
-
-
-## The detail's Back and ATTACK, 72 tall, side by side at the panel's content area's bottom right.
-func _check_actions(map: SectorMap, what: String) -> void:
-	var content := _content(map)
-	var attack := map.attack_button().get_global_rect()
-	var back := map.back_button().get_global_rect()
-	var margin := Hud.SHADOW_BIG.x + 2.0
-	check(content.encloses(attack) and content.end.x - attack.end.x <= margin and content.end.y - attack.end.y <= margin
-		and back.end.x < attack.position.x and absf(back.get_center().y - attack.get_center().y) < 1.0
-		and attack.size.y >= 72.0 and back.size.y >= 72.0,
-		"%s: Back %s and ATTACK %s at the bottom right of %s" % [what, back, attack, content])
+## The sheet's Back and ATTACK, 72 tall, side by side, inside the sheet's panel and on screen.
+func _check_actions(main: MainScript, map: SystemMap, what: String) -> void:
+	var panel := map.sheet_panel().get_global_rect()
+	var screen := main.get_viewport().get_visible_rect()
+	var attack := map.sheet().attack_button().get_global_rect()
+	var back := map.sheet().back_button().get_global_rect()
+	check(panel.encloses(attack) and panel.encloses(back) and screen.encloses(panel) and back.end.x <= attack.position.x
+		and absf(back.get_center().y - attack.get_center().y) < 1.0 and attack.size.y >= 72.0 and back.size.y >= 72.0,
+		"%s: Back %s and ATTACK %s side by side in the sheet %s" % [what, back, attack, panel])
 
 
 ## Whether `node` is part of a defender building's view.

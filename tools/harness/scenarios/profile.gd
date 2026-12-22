@@ -1,7 +1,7 @@
 extends HarnessScenario
 ## A performance profile on the development Mac, to re-run after every change made for cost: the
 ## template base (Template base, pressed through the HUD: Command Center 10, every building at its
-## top level) idle at camera sizes BASE_SIZES, the sector map open over it, the training panel
+## top level) idle at camera sizes BASE_SIZES, the system map open in its place, the training panel
 ## open, and the practice raid on it with a full army (ARMY, 280 housing, every unit type at its
 ## top level) deployed in three groups spread over the deploy cells round POINTS from tick 1, as
 ## the battle_view scenario deploys, sampled live at camera sizes BATTLE_SIZES round each of
@@ -28,7 +28,7 @@ extends HarnessScenario
 ## BuildingView._process over every view, BattleView._process and its sections, the sim's step,
 ## BattleUnits' buffer uploads, BattleEffects.draw by list group). The HUD's refresh, BaseView.sync
 ## and the whole `changed` chain (state.changed emitted, as a command does; then a second of
-## production paid through it, advance(1)) are timed here, REPEATS calls each, as are the save's JSON, each of the sector map's outposts laid out
+## production paid through it, advance(1)) are timed here, REPEATS calls each, as are the save's JSON, each of the system map's outposts laid out
 ## by OutpostGenerator.generate called directly (the map itself lays them out on worker threads)
 ## and MultiMesh buffer uploads of the effect lists' sizes (UPLOAD_SIZES instances).
 ##
@@ -52,6 +52,8 @@ extends HarnessScenario
 const MEASURE := Vector2i(1600, 900)
 const SETTLE_SECONDS := 1.0
 const SAMPLE_SECONDS := 3.0
+## The sector's seed of the system map's sample, system_map's.
+const SYSTEM_SEED := 20261222
 ## The settle after the shadow is turned off: the shaders' variants without it compile first.
 const SHADOW_SETTLE_SECONDS := 3.0
 ## The share of a sample's frames, in percent, whose drawing must have finished (frame_post_draw
@@ -156,14 +158,19 @@ func _profile(main: MainScript) -> void:
 	_time_save(main)
 	_time_uploads()
 
-	# The sector map over the base, then the training panel.
+	# The system map in the base's place (its way in completed at once, its planets built), then the
+	# training panel.
 	frame_world(main, IsoCamera.START_ZOOM_SIZE, Vector3.ZERO)
+	main.system_map.instant = true
+	# The sector's seed fixed, as system_map fixes it, so the sample's targets (and how many of their
+	# labels are near) are the same every run.
+	state.sector.sector_seed = SYSTEM_SEED
 	main.hud.expedition_button().pressed.emit()
 	await frames(3)
-	check(main.sector_map.is_open(), "the Expedition button opened the sector map")
+	check(main.system_map.is_open(), "the Expedition button opened the system map")
 	_time_outposts(main)
-	await _sample(main, "sector map")
-	main.sector_map.close()
+	await _sample(main, "system map")
+	main.system_map.close()
 	await frames(3)
 	var producer := _first(state, PRODUCER)
 	main.placement.select(producer.id)
@@ -395,7 +402,7 @@ func _time_save(main: MainScript) -> void:
 
 
 ## Each field of the sector laid out by OutpostGenerator.generate, called directly on the main thread:
-## the generator's own cost, which the sector map pays on worker threads (SectorMap.LayoutJob).
+## the generator's own cost, which the system map pays on worker threads (OutpostLayouts).
 func _time_outposts(main: MainScript) -> void:
 	var parts := PackedStringArray()
 	for index: int in main.catalog.expedition_field_count():

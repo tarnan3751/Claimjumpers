@@ -21,15 +21,16 @@ extends Node3D
 ## A battle (BattleView) takes the base's place while it runs: open_battle() takes the base's view
 ## and input out of the tree, hides the HUD and adds the battle and its attack HUD (BattleHud) in
 ## their place; when it finishes (the result panel's Return), the base comes back. An expedition
-## starts from the sector map (SectorMap, over the base while it is open, the world's input out of
-## the tree): the chosen field's outpost (OutpostGenerator) raided by the army in the Hangars,
-## drawn as a rival colony; its result is applied through PlacementController.raid_result, and the
-## map opens again on the base. The debug build's Practice raid (practice_setup) raids the
+## starts from the system map (SystemMap, its planetary system's scene, SystemView, swapped into the
+## base's place while it is open, the world's input out of the tree and the HUD's base parts
+## hidden): the chosen target's outpost (OutpostGenerator) raided by the army in the Hangars, drawn
+## as a rival colony; its result is applied through PlacementController.raid_result, and the map
+## opens again, straight into the system. The debug build's Practice raid (practice_setup) raids the
 ## template base instead, and its result is never applied, so the save and the real base are
 ## untouched by it.
 ##
 ## The sounds (Audio, main.audio) are wired in _wire_audio: the base's events through their
-## signals, the HUD and the sector map by handing them the node, which their buttons play their
+## signals, the HUD and the system map by handing them the node, which their buttons play their
 ## taps on; the attack HUD's buttons through Audio.tap_buttons, and the battle's sounds by
 ## handing the node to the battle view (its opening's stab in open_battle). main plays the boot's
 ## sting, hears the base's completions by counting (_hear_completions) and keeps the base's
@@ -46,14 +47,14 @@ const QUIT_FRAMES_ARG := "--quit-frames="
 ## playback on a later frame, so 0.1 s leaked in rendered runs. As the harness driver waits.
 const QUIT_SETTLE_SECONDS := 0.3
 const SAVE_EVERY_TICKS := 10
-## The base's ambience (base_bed): how far a panel or the sector map ducks it (dB), and how long its
+## The base's ambience (base_bed): how far a panel or the system map ducks it (dB), and how long its
 ## fades take (seconds).
 const BED_DUCK_DB := -8.0
 const BED_FADE := 0.6
 ## The HUD's pictures start rendering in idle frames this long after boot.
 const PRERENDER_AFTER := 1.0
 
-## How the base's ambience plays: not at all (in a battle), ducked under a panel or the sector
+## How the base's ambience plays: not at all (in a battle), ducked under a panel or the system
 ## map, or full.
 enum Bed { OFF, DUCKED, FULL }
 
@@ -69,16 +70,18 @@ var camera: IsoCamera
 var world_input: WorldInput
 var placement: PlacementController
 var hud: Hud
-## The expeditions' screen, over the base while it is open.
-var sector_map: SectorMap
+## The raid selection screen, its planetary system in the base's place while it is open.
+var system_map: SystemMap
 ## The battle running in the base's place and its HUD; null when there is none.
 var battle: BattleView
 var battle_hud: BattleHud
 ## Plays the sounds.
 var audio: Audio
+## The base's key light, off while the system map's scene, with its own, is in the base's place.
+var _sun: DirectionalLight3D
 var _ticks: int = 0
 ## What a state change or the tick left to redraw, serviced once at the end of the frame's
-## _process: the base's view, the ghost and the HUD; and the sector map's cards while it is open.
+## _process: the base's view, the ghost and the HUD; and the system map while it is open.
 var _dirty: bool = false
 var _sector_dirty: bool = false
 ## Seconds since boot, counted up to PRERENDER_AFTER; and whether the HUD's pictures are rendering
@@ -144,9 +147,10 @@ func _ready() -> void:
 	hud.cheats = cheats
 	add_child(hud)
 	hud.setup(catalog)
-	sector_map = SectorMap.new()
-	sector_map.setup(catalog)
-	hud.add_screen(sector_map)
+	system_map = SystemMap.new()
+	system_map.base_camera = camera
+	system_map.setup(catalog)
+	hud.add_screen(system_map)
 
 	placement = PlacementController.new()
 	placement.base_view = base_view
@@ -169,10 +173,11 @@ func _ready() -> void:
 	hud.make_pressed.connect(_on_make_pressed)
 	hud.cancel_making_pressed.connect(_on_cancel_making_pressed)
 	hud.research_ability_pressed.connect(_on_research_ability_pressed)
-	hud.expedition_pressed.connect(open_sector_map)
-	sector_map.closed.connect(_on_sector_map_closed)
-	sector_map.scan_pressed.connect(_on_scan_pressed)
-	sector_map.attack_pressed.connect(_on_attack_pressed)
+	hud.expedition_pressed.connect(open_system_map)
+	system_map.closed.connect(_on_system_map_closed)
+	system_map.world_swapped.connect(_show_system)
+	system_map.scan_pressed.connect(_on_scan_pressed)
+	system_map.attack_pressed.connect(_on_attack_pressed)
 	placement.selection_changed.connect(_refresh_hud)
 	placement.placing_changed.connect(_on_placing_changed)
 	placement.command_failed.connect(hud.show_error)
@@ -187,14 +192,16 @@ func _ready() -> void:
 	tick.timeout.connect(_on_tick)
 	add_child(tick)
 	audio.music(&"base")
+	# The planets' one new shader compiled now, in the boot's slow frames, not as the map opens.
+	system_map.warm()
 
 
 ## The sounds of the base and its HUD (docs/reference/audio.md, **Hooks**): a building tapped and
-## a construction started (PlacementController), finished (BaseView); the HUD and the sector map
+## a construction started (PlacementController), finished (BaseView); the HUD and the system map
 ## play their own (their buttons' taps, the panels).
 func _wire_audio() -> void:
 	hud.audio = audio
-	sector_map.audio = audio
+	system_map.audio = audio
 	placement.sound = _base_sound
 	base_view.sound = _base_sound
 	base_view.building_finished.connect(func(_id: int) -> void: _base_sound(&"build_done", 0.0))
@@ -206,7 +213,7 @@ func ambience() -> int:
 
 
 ## The base's ambience to `bed`: started (faded in) from the first frame, ducked under a panel or the
-## sector map, stopped while a battle runs in the base's place and started again after it.
+## system map, stopped while a battle runs in the base's place and started again after it.
 func _set_bed(bed: Bed) -> void:
 	_bed = bed
 	if bed == Bed.OFF:
@@ -247,12 +254,13 @@ func _process(delta: float) -> void:
 		RenderingServer.global_shader_parameter_set(&"anim_spread", _spread)
 	if _booted < PRERENDER_AFTER:
 		_booted += delta
-	var idle := _booted >= PRERENDER_AFTER and state != null and battle == null and not sector_map.visible \
+	var idle := _booted >= PRERENDER_AFTER and state != null and battle == null and not system_map.is_open() \
 		and not placement.is_placing() and not placement.is_dragging()
 	if idle != _prerendering:
 		_prerendering = idle
 		hud.prerender(idle)
-	var bed := Bed.OFF if battle != null else (Bed.DUCKED if sector_map.visible or hud.is_panel_open() else Bed.FULL)
+	var bed := Bed.OFF if battle != null else (Bed.DUCKED if system_map.is_open() or hud.is_panel_open()
+		else Bed.FULL)
 	if bed != _bed:
 		_set_bed(bed)
 	if _dirty:
@@ -262,8 +270,8 @@ func _process(delta: float) -> void:
 		_refresh_hud()
 	if _sector_dirty:
 		_sector_dirty = false
-		if sector_map.visible:
-			sector_map.refresh(state)
+		if system_map.is_open():
+			system_map.refresh(state)
 
 
 func _notification(what: int) -> void:
@@ -295,8 +303,8 @@ func _on_tick() -> void:
 	# Timer labels change every second even when nothing else did.
 	_dirty = true
 	hud.fit_safe_area()
-	if sector_map.visible:
-		sector_map.tick(state)
+	if system_map.is_open():
+		system_map.tick(state)
 	_ticks += 1
 	if _ticks % SAVE_EVERY_TICKS == 0:
 		_save()
@@ -468,18 +476,33 @@ func practice_setup() -> Dictionary:
 	}
 
 
-## Opens the sector map over the base, its world input out of the tree so no tap reaches the base;
-## nothing while a battle runs or the map is open.
-func open_sector_map() -> void:
-	if battle != null or sector_map.visible:
+## Opens the system map: the world's input out of the tree and the HUD's base parts hidden while it
+## is open; nothing while a battle runs or a map is open. `quick` (back from a battle) goes straight
+## into the system, without the pull-back from the base.
+func open_system_map(quick: bool = false) -> void:
+	if battle != null or system_map.is_open():
 		return
 	placement.cancel_place()
 	placement.select(0)
 	remove_child(world_input)
-	sector_map.open(state)
+	hud.show_base(false)
+	system_map.open(state, quick)
 
 
-func _on_sector_map_closed() -> void:
+## The system map's scene in the base's place, with its own light, or the base back.
+func _show_system(shown: bool) -> void:
+	var view := system_map.view()
+	if shown:
+		remove_child(base_view)
+		add_child(view)
+	else:
+		remove_child(view)
+		add_child(base_view)
+	_sun.visible = not shown
+
+
+func _on_system_map_closed() -> void:
+	hud.show_base(true)
 	if not world_input.is_inside_tree():
 		add_child(world_input)
 
@@ -509,11 +532,11 @@ func _on_attack_pressed(index: int, field: Dictionary) -> void:
 		if state.ability_stock[ability] > 0:
 			abilities[ability] = state.ability_stock[ability]
 	var setup := OutpostGenerator.battle_setup(field, army, state.unit_levels, abilities, state.ability_levels)
-	sector_map.close()
+	system_map.close()
 	var error := open_battle(setup, false, {"epoch": state.sector.epoch, "index": index})
 	if error != "":
 		hud.show_error(error)
-		open_sector_map()
+		open_system_map(true)
 
 
 ## Runs the battle of `setup` in the base's place: "" or why the setup was refused. `practice`:
@@ -599,7 +622,7 @@ func _apply_expedition(setup: Dictionary, result: Dictionary, expedition: Dictio
 			text += "\n" + ", ".join(gains)
 		# A field cleared, or anything brought home, is a reward.
 		hud.show_message(text, Hud.ToastKind.REWARD if stars >= 1 or not gains.is_empty() else Hud.ToastKind.INFO)
-	open_sector_map()
+	open_system_map(true)
 
 
 func _load_or_create() -> BaseState:
@@ -671,6 +694,7 @@ func _build_environment() -> void:
 	add_child(world_environment)
 
 	var sun := DirectionalLight3D.new()
+	_sun = sun
 	sun.rotation_degrees = Vector3(-55.0, -30.0, 0.0)
 	sun.light_color = MaterialKit.SUN
 	sun.light_energy = 1.0

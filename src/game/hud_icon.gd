@@ -12,7 +12,7 @@ extends Control
 ## a little past it. A control draws only when it is built or resized, and the whole icon is one
 ## triangle array, so one draw call (`Pen`).
 
-## The box the Pen's own shapes are laid out in (fit(): the sector map's minimap), its outline, the
+## The box the Pen's own shapes are laid out in (fit(): the target sheet's minimap), its outline, the
 ## edge between two facets and the offset of a shape's shadow, in units.
 const BOX := 40.0
 const OUTLINE := 2.5
