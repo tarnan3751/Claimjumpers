@@ -8,7 +8,7 @@ extends PanelContainer
 ##
 ## One header (the title on its ink caption box, Scan with its mark and countdown, the close
 ## button) over one of two pages:
-##   the fields: a paper card per field of state.sector_fields(), three to a row in two rows that
+##   the fields: a paper card per field, from its raid target (RaidTargets.of), three to a row in two rows that
 ##     fill the panel (two to a row, scrolling, when a safe-area inset narrows the map), each its
 ##     band's header block with the band on a strip and the outpost's Command Center on a chip,
 ##     its outpost's scan plate on a turned trough tile, the outpost's name on an ink strip, its
@@ -138,10 +138,10 @@ var _field: Dictionary = {}
 var _scan_seconds: int = -1
 ## Each band's skulls: its place in the catalog's order of bands, from 1.
 var _band_skulls: Dictionary[String, int] = {}
-## The fields' summaries (OutpostGenerator.summary, without "cleared"), kept for the sector's
-## snapshot they were made from (_summaries_key: its seed, epoch, Command Center and capacity).
-var _summaries: Array[Dictionary] = []
-var _summaries_key: Array = []
+## The raid targets (RaidTargets.of), kept for the sector's snapshot they were made from and its
+## cleared fields (_targets_key: its seed, epoch, Command Center, capacity and cleared fields).
+var _targets: Array[RaidTarget] = []
+var _targets_key: Array = []
 ## The fields laid out off the main thread.
 var _layouts: OutpostLayouts
 
@@ -343,21 +343,22 @@ func _place_toast() -> void:
 	toast_zone_changed.emit(Rect2(left, header.position.y, maxf(right - left, 0.0), header.size.y))
 
 
-## Fills every card from the state (a scan, a cleared field), and the header. A detail whose field
+## Fills every card from the state's raid targets (a scan, a cleared field), and the header. A detail whose field
 ## is no longer open (cleared, or the epoch moved on) goes back to the fields.
 func refresh(state: BaseState) -> void:
 	_state = state
-	var fields := _summaries_of(state.sector)
-	for i: int in mini(fields.size(), _cards.size()):
-		_fill(_cards[i], fields[i])
-		var cleared := state.sector.is_cleared(i)
-		_cards[i].button.disabled = cleared
-		_cards[i].art.material = _greyed if cleared else null
-		_cards[i].thumbnail.material = _greyed if cleared else null
-		if cleared and not _cards[i].stamp.visible:
-			_cards[i].stamp.visible = true
-			_lay_out_card(_cards[i])
-		_cards[i].stamp.visible = cleared
+	for target: RaidTarget in _targets_of(state):
+		if target.kind != RaidTarget.OUTPOST or target.index < 0 or target.index >= _cards.size():
+			continue
+		var field_card := _cards[target.index]
+		_fill(field_card, target)
+		field_card.button.disabled = target.cleared
+		field_card.art.material = _greyed if target.cleared else null
+		field_card.thumbnail.material = _greyed if target.cleared else null
+		if target.cleared and not field_card.stamp.visible:
+			field_card.stamp.visible = true
+			_lay_out_card(field_card)
+		field_card.stamp.visible = target.cleared
 	if _detail_index >= 0 and (state.sector.epoch != _detail_epoch or state.sector.is_cleared(_detail_index)):
 		_show_fields()
 	_show_hint()
@@ -374,17 +375,23 @@ func _show_hint() -> void:
 	_hint.visible = _state != null and _detail_index < 0 and _state.sector.cc < _state.cc_level()
 
 
-## The fields' summaries for `sector`, as state.sector_fields() gives them less "cleared": made
-## again only when the snapshot they come from has changed (a scan, another base), not on every
-## open and refresh.
-func _summaries_of(sector: Sector) -> Array[Dictionary]:
-	var key := [sector.sector_seed, sector.epoch, sector.cc, sector.capacity.duplicate()]
-	if key != _summaries_key:
-		_summaries_key = key
-		_summaries.clear()
-		for index: int in _cards.size():
-			_summaries.append(OutpostGenerator.summary(_catalog, sector, index))
-	return _summaries
+## The raid targets of `state`: made again only when the sector's snapshot or its cleared fields
+## have changed (a scan, another base, a raid), not on every open and refresh.
+func _targets_of(state: BaseState) -> Array[RaidTarget]:
+	var sector := state.sector
+	var key := [sector.sector_seed, sector.epoch, sector.cc, sector.capacity.duplicate(), sector.cleared.duplicate()]
+	if key != _targets_key:
+		_targets_key = key
+		_targets = RaidTargets.of(_catalog, state)
+	return _targets
+
+
+## The outpost of field `index` among the raid targets, null for none.
+func _outpost(index: int) -> RaidTarget:
+	for target: RaidTarget in _targets_of(_state):
+		if target.kind == RaidTarget.OUTPOST and target.index == index:
+			return target
+	return null
 
 
 ## The 1 s tick: Scan's countdown, its mark dimmed with its text while it cannot be pressed.
@@ -401,14 +408,17 @@ func tick(state: BaseState) -> void:
 ## Opens field `index`'s detail, laying the field out once: false, and nothing changes, for a
 ## field that is not open (cleared, or not a field).
 func show_field(index: int) -> bool:
-	if _state == null or index < 0 or index >= _cards.size() or _state.sector.is_cleared(index):
+	if _state == null or index < 0 or index >= _cards.size():
+		return false
+	var target := _outpost(index)
+	if target == null or target.cleared:
 		return false
 	_field = _layouts.field_now(index)
 	if _field.is_empty():
 		return false
 	_detail_index = index
 	_detail_epoch = _state.sector.epoch
-	_fill_detail(_summaries_of(_state.sector)[index])
+	_fill_detail(target)
 	_minimap.show_field(_catalog, _field)
 	var holds := _holds(_field)
 	for i: int in _detail_figures.size():
@@ -857,29 +867,28 @@ func _fit_detail() -> void:
 		_minimap.custom_minimum_size = Vector2(side, side)
 
 
-## A card's band, Command Center and loot from a field's summary (OutpostGenerator.summary, with or
-## without "cleared"); its band never changes, as the field's place in the sector sets it.
-func _fill(field_card: FieldCard, field: Dictionary) -> void:
-	field_card.cc.text = "CC %d" % int(field.get("cc", 0))
-	var loot: Dictionary = field.get("loot", {})
+## A card's outpost, Command Center and loot from its raid target; its band never changes, as the
+## field's place in the sector sets it.
+func _fill(field_card: FieldCard, target: RaidTarget) -> void:
+	field_card.colony.text = target.name
+	field_card.cc.text = "CC %d" % target.cc
 	var any := false
 	for res: String in field_card.loot:
-		var amount := int(loot.get(res, 0))
+		var amount: int = target.loot.get(res, 0)
 		field_card.loot_rows[res].visible = amount > 0
 		field_card.loot[res].text = Format.amount(amount)
 		any = any or amount > 0
 	field_card.no_loot.visible = not any
 
 
-## The detail's band, Command Center and loot from the field's summary.
-func _fill_detail(field: Dictionary) -> void:
-	var band := str(field.get("band", ""))
-	_minimap.show_band(band.to_upper(), BAND_COLORS.get(band, Hud.ACCENT), int(_band_skulls.get(band, 0)))
-	_detail_cc.text = "CC %d" % int(field.get("cc", 0))
-	var loot: Dictionary = field.get("loot", {})
+## The detail's band, outpost, Command Center and loot from the field's raid target.
+func _fill_detail(target: RaidTarget) -> void:
+	_minimap.show_band(target.band.to_upper(), BAND_COLORS.get(target.band, Hud.ACCENT), int(_band_skulls.get(target.band, 0)))
+	_detail_name.text = target.name
+	_detail_cc.text = "CC %d" % target.cc
 	var any := false
 	for res: String in _detail_loot:
-		var amount := int(loot.get(res, 0))
+		var amount: int = target.loot.get(res, 0)
 		_detail_chips[res].visible = amount > 0
 		_detail_loot[res].text = Format.amount(amount)
 		any = any or amount > 0
