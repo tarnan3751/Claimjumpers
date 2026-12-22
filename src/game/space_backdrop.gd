@@ -11,20 +11,20 @@ extends RefCounted
 ## count, planes, sizes, shapes, places and colours, whether a star river crosses it and where, the far
 ## features (spiral galaxies, a ringed world's silhouette), the comet, and the shift of every
 ## layer's stars and noise. The same seed and opening view always give the same sky; set_seed() turns a backdrop to
-## another seed's sky by setting its uniforms alone.
+## another seed's sky by setting its uniforms alone (the system view does at every scan).
 ##
 ## Places are in each plane's own coordinates (backdrop.gdshader's) and measured from its clear
 ## middle (clear_middle()): where the ray from the opening view's camera through the home planet meets
 ## the plane. The clouds keep MID_CLEAR (on the middle plane; scaled by PLANE_SCALE on the others)
 ## from it and the far features FAR_CLEAR, so the home planet at the opening framing sits on open
-## stars wherever that framing looks, given the opening view (set_seed()'s `eye`).
+## stars wherever that framing looks; the system view passes the opening view (set_seed()'s `eye`).
 ## The quad's reach follows what the camera can see (reach_for(), cover()).
 
 ## How far below the system's plane the quad lies.
 const DEPTH := 6.0
 const SHADER := preload("res://src/game/backdrop.gdshader")
 ## The depths of the sky's planes below the system's, mirroring backdrop.gdshader's NEAR_DEPTH,
-## WISP_DEPTH, MID_DEPTH, DEEP_DEPTH and FAR_DEPTH: on the
+## WISP_DEPTH, MID_DEPTH, DEEP_DEPTH and FAR_DEPTH (the system_sky scenario checks they agree): on the
 ## screen a plane D deep moves h / (h + D) as far as the planets do, h the camera's height.
 const LAYER_DEPTHS: Array[float] = [3.0, 8.0, 16.0, 32.0, 90.0]
 const LAYER_NAMES: Array[String] = ["near", "wisps", "middle", "deep", "far"]

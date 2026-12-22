@@ -2291,7 +2291,7 @@ plumes of opaque, inked comic smoke puffs over it, still, within 1.335 radii wit
 **The backdrop** (`SpaceBackdrop`) is a comic splash page's sky: one quad `DEPTH` (6) below the
 system on `backdrop.gdshader` (unshaded, casting nothing, one draw, one pass), which paints five
 planes stacked at five depths below the system, 3, 8, 16, 32 and 90 units (`LAYER_DEPTHS`, which
-mirror the shader's). Each pixel follows the camera's ray past the
+the `system_sky` scenario checks against the shader's). Each pixel follows the camera's ray past the
 quad to each plane and draws it in the plane's own coordinates (its origin the point straight behind
 the system's origin down the camera's 60-degree axis), so as the view pans and zooms each plane
 slides at its own rate, a plane D deep moving h / (h + D) as far as the planets on the screen, h the
@@ -2330,13 +2330,14 @@ under the tilt), and the edges of the stars and their spikes are a pixel and a h
 light barely changes as they move between pixels: nothing crawls or flickers as the view pans. The
 home planet sits on open stars at the opening framing wherever it looks: every plane's places are
 measured from its clear middle (`clear_middle(eye, depth)`), where the ray from the opening view's
-camera (`set_seed`'s `eye`) through
+camera (`set_seed`'s `eye`, which the system view takes from the map's whole-system framing) through
 the home planet meets the plane, and the clouds keep `MID_CLEAR` (5.5 units on the middle plane,
 scaled on the others) from it, the bright krackle 7 on the middle plane, the far features
 `FAR_CLEAR` (16) on the far plane and the big near stars 3.6 on the near one. The quad's reach is
 worked out from what the camera can see (`reach_for`: the widest zoom with the focus at each corner
 of the pan's bounds, on a screen as wide as the one shown or 2.4:1, whichever is wider, every screen
-corner's ray meeting the quad with 6 units to spare) and set by `cover`. The shapes come from `assets/textures/space_noise.png`, a 256-pixel tiling noise of four
+corner's ray meeting the quad with 6 units to spare) and set by `cover` whenever the map frames the
+system. The shapes come from `assets/textures/space_noise.png`, a 256-pixel tiling noise of four
 octave sums, a channel each, made by `tools/gen_textures.gd` and loaded as an image with its
 mipmaps: one read for the far plane and one for each cloud plane (the wisps' only on a sky with
 wisps), three or four a pixel; everything else is arithmetic.
@@ -2344,7 +2345,9 @@ wisps), three or four a pixel; everything else is arithmetic.
 Everything that differs from sky to sky (the clouds' count, kinds, places, shapes and colours, the
 river, the far features, the comet, the shift of every layer's stars and noise) comes from a seed
 through `SeededRng`; the same seed and opening view always give the same sky. `make(seed, extent)` builds it;
-`set_seed(backdrop, seed)` turns a backdrop to another seed's sky by its uniforms alone. On the development Mac, in a 1,600×900 window with vsync off, the
+`set_seed(backdrop, seed)` turns a backdrop to another seed's sky by its uniforms alone. The system
+view shows each scan's own sky (`SystemView.sky_seed`, input-camera.md). The `system_sky` scenario
+checks it (`tools/harness/README.md`). On the development Mac, in a 1,600×900 window with vsync off, the
 backdrop itself cost about 0.47 ms a frame against the old single-plane sky's 0.24 (the open map's
 frame with it shown against hidden, both measured in turn), with no draw call added.
 

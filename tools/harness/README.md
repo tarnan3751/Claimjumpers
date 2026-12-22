@@ -142,7 +142,7 @@ through the game layer as the player would, and read the state through `BaseStat
 | `main.hud` queries | `build_button()`, `is_menu_open()`, `build_panel()`, `close_button()`, `tab_button(category)`, `entry_button(type)`, `entry_status(type)`, `entry_preview(type)`, `previews_done()`, `entry_strip()`, `resource_panel(res)`, `resource_fill(res)`, `place_button()`, `drones_panel()` (the `DroneRing`: `free_count()`, `total_count()`, `count_rect()`, `slot_rects()`, `trough_rect()`), `reset_button()`, `template_button()`, `practice_button()`, `action_button()`, `army_panel()`, `is_training_open()`, `is_research_open()`, `army_close_button()`, `army_title()`, `housing_text()`, `housing_bar()`, `housing_fill()`, `train_card(unit)`, `train_card_info(unit)`, `train_card_chip(unit)`, `queue_shown()`, `queue_entry(index)`, `queue_head_status()`, `research_card(unit)`, `research_card_lines(unit)`, `research_line()`, `research_fill()`, `is_making_open()`, `make_card(ability)`, `make_card_info(ability)`, `research_ability_card(ability)`, `research_ability_card_lines(ability)`, `army_card_cost_row(card)`, `queue_card(index)`, `queue_scroll()`, `info_detail()`, `info_panel()`, `info_picture_key()`, `info_picture()`, `move_button()`, `upgrade_content()`, `upgrade_button()`, `upgrade_progress()`, `upgrade_fill()`, `info_maxed()`, `gear_button()`, `settings_open()`, `settings_values()`, `music_slider()`, `sound_slider()`, `mute_button()`, `settings_close_button()`, `is_panel_open()`, `toast_text()`, `toast_rect()`, `toast_kind()`, `expedition_button()`, `expedition_badge()` (`docs/reference/hud.md`); `apply_safe_area(inset)` to try a notch-like inset, `place_toast(zone)` to give the toast a place (the system map does) |
 | `main.state` | the `BaseState`: `buildings`, `resources`, `capacity()`, `builders_free()`, `seconds_left(id)`, `check_*` |
 | `main.camera`, `main.base_view` | `IsoCamera` and `BaseView`, for cell and screen mapping |
-| `main.system_map` | the `SystemMap`: `open(state, quick = false)`, `close()`, `leave()`, `instant` (set it so the way in and out complete at once), `finish_transition()`, `is_open()`, `is_moving()`, `phase()`, `show_whole()`, `select(i)`, `deselect()`, `selected()`, `selected_field()`, `pick(point)`, `is_sheet_open()`, `sheet()` (the `TargetSheet`: `attack_button()`, `back_button()`, `is_waiting()`, `minimap()`, `cleared_line()`, `target()`), `sheet_panel()`, `view()` (the `SystemView`: `camera`, `input`, `targets`, `planets`, `home`, `is_changing()`, `finish_change()`), `planet_count()`, `planet_centre(k)`, `planet_radius(k)`, `planet_reach(k)`, `marker()`, `marker_shown()`, `label(k)`, `label_shown(k)` (true while it shows or fades in), `label_rect(k)` (where it heads), `label_drawn_rect(k)`, `label_near(k)`, `label_side(k)`, `label_alpha(k)`, `label_room()`, `label_cleared(k)`, `label_lines(k)`, `whole_framing()`, `room(with_sheet)`, `scan_button()`, `close_button()`, `header_controls()`, `hint_shown()`, `hint_strip()`, its signals `scan_pressed`, `attack_pressed`, `closed`; `main.open_system_map(quick = false)` (`docs/reference/hud.md`, **System map**) |
+| `main.system_map` | the `SystemMap`: `open(state, quick = false)`, `close()`, `leave()`, `instant` (set it so the way in and out complete at once), `finish_transition()`, `is_open()`, `is_moving()`, `phase()`, `show_whole()`, `select(i)`, `deselect()`, `selected()`, `selected_field()`, `pick(point)`, `is_sheet_open()`, `sheet()` (the `TargetSheet`: `attack_button()`, `back_button()`, `is_waiting()`, `minimap()`, `cleared_line()`, `target()`), `sheet_panel()`, `view()` (the `SystemView`: `camera`, `input`, `targets`, `planets`, `home`, `backdrop`, `is_changing()`, `finish_change()`), `planet_count()`, `planet_centre(k)`, `planet_radius(k)`, `planet_reach(k)`, `marker()`, `marker_shown()`, `label(k)`, `label_shown(k)` (true while it shows or fades in), `label_rect(k)` (where it heads), `label_drawn_rect(k)`, `label_near(k)`, `label_side(k)`, `label_alpha(k)`, `label_room()`, `label_cleared(k)`, `label_lines(k)`, `whole_framing()`, `room(with_sheet)`, `scan_button()`, `close_button()`, `header_controls()`, `hint_shown()`, `hint_strip()`, its signals `scan_pressed`, `attack_pressed`, `closed`; `main.open_system_map(quick = false)` (`docs/reference/hud.md`, **System map**) |
 | `main.audio` | the `Audio` node: `play(key)`, `schedule(key, delay)`, `loop(key)`, `stop(id)`, `music(key)`, `sting(key)`, `set_volume(bus, linear, keep)`, `volume(bus)`, `set_muted(on)`, `is_muted()`, `set_loop_volume(id, db)`, `silence()`, `shut_down()`; its queries `recent_plays()`, `recent_times()`, `play_count(key)`, `playing_count()`, `scheduled_count()`, `keys()`, `stream(key)`, `loop_level(id)`, `current_music()`, `music_playing()`; `main.ambience()`, the base's ambience's loop id (0 off) (`docs/reference/audio.md`) |
 | `main.open_battle(setup, practice, expedition = {})`, `main.practice_setup()`, `main.battle`, `main.battle_hud` | a battle in the base's place and its `BattleView` while it runs: `sim` (read only), `script_commands(list)`, `deploy(unit, cell)`, `select_unit(unit)`, `surrender()`, `leave()`, `speed`, `deploy_unit`, `is_masked(cell)`, `input` (its own `WorldInput`), `field` (its `BaseView`, `deploy_strength()`), `units`, `step_ms()`, `slowest_tick()`, `clock()`, `finished` (`docs/reference/battle-view.md`); and its `BattleHud`'s queries (`docs/reference/hud.md`, **Battle HUD**) |
 
@@ -335,6 +335,46 @@ practice's and 0.03 above it; both are logged. Screenshots: the map, Scan counti
 refused scan's toast in the header, the sheet, the battle at tick 300 framed on the outpost's
 Command Center, the map after it (the field's end's toast), the hint, the even field tinted, the
 practice, and the narrow map, the same with the longest toast, and the narrow sheet with it.
+
+`scenarios/system_sky.gd` checks the system screen's sky (`docs/reference/art-style.md`, **Planets**:
+the backdrop) on the Template base, the system map open (`instant`), its sector seed 20261222, the
+clock held. Both modes: the backdrop is one draw; its sky is the target set's
+(`SystemView.sky_seed`), laid out for the opening view the map framed (`whole_framing`); a scan (the
+sector's seed and epoch moved on, the state's `changed` emitted) brings another sky, and the first
+scan again the first sky; the same seed sets every seed-made uniform the same and another seed
+changes them, and `set_seed` turns a backdrop to a seed's sky; over 300 seeds every cloud's reach at
+least 5 units (the middle plane's) from its plane's clear middle and every far feature's at least 8
+from the far plane's (the scenario's own bounds), one or two far features a sky, a river on some
+skies and not all, the clouds varying in count and kind, every sky with deep and middle clouds and
+some with wisps (all logged), every cloud tone out of the home planet's violet and between the ink's
+value and 0.45, the star tints at most 0.86; the planes' depths strictly increasing and the
+shader's; at the widest zoom with the focus at each corner of the pan's bounds (at 16:9 and 20:9
+rendered, the window's shape headless), every screen corner's ray meeting the quad inside it and
+inside the camera's far plane. Rendered, measured from the frames: the clouds' share of the screen
+at the opening framing (the frame against the same frame with the clouds taken out, the HUD hidden,
+as its labels ease while the view settles) at most 36 % on
+six scans, at 20:9 and with the opening view pushed 3 units to each side (the sky laid out for it),
+and at least 85 % open sky on each side of the home planet (a quarter of the disc four radii round
+it; measured 97 to 100 %; both logged); the parallax, over a 2-unit pan with the planets and the HUD
+hidden: a pure green probe cloud on each cloud plane and the ringed world on the far plane (its ink
+made green), put under the screen's middle, each moving on the screen within 0.05 of h / (h + depth)
+of the home planet's move and each at least 0.08 slower than the plane before it (logged: wisps 0.72,
+middle 0.56, deep 0.39, far 0.19 at the opening framing); no gap, the clear colour made magenta, at
+the widest zoom in each corner of the pan's bounds at 20:9 and 16:9; another scan's sky differing
+over at least 20 % of the screen, the first scan's again the first picture to the pixel (both
+without the HUD); and no
+shimmer: with the planets, the HUD, the clouds and the comet hidden, a slow pan of 40 frames (0.01
+units a frame on the system's plane) changes the stars' summed light over the screen's middle
+480×320 smoothly, no frame out of line with the frames either side of it (its second difference) by
+over 1.5 % of the mean (logged; the old single-plane sky measured 2.15 %, this one about 0.8 %).
+Also logged: each plane's rate worked out at the opening framing and the closest zoom. It closes the
+map at the end. Screenshots: the whole system, another scan's, a corner of the pan's bounds at the
+widest zoom at 20:9 and 16:9, a pan from one bound of the pan to the other and a zoom from the whole
+system to the closest (seven frames each: the planets slide over the wisps, the wisps over the
+middle clouds, those over the deep ones, the far stars hardly move), the palest and the darkest
+target at the closest zoom with a cloud put right behind it (their ink line against a cloud's core)
+and the most colourful one on a magenta and on a teal cloud,
+the closest zoom, a selection, 20:9 and a notched safe area.
 
 `scenarios/system_map.gd` drives the system map (`docs/reference/hud.md`, **System map**;
 `docs/reference/input-camera.md`, **SystemCamera**, **The system view**) on the Template base, its

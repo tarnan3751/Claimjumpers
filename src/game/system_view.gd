@@ -2,7 +2,9 @@ class_name SystemView
 extends Node3D
 ## The planetary system's scene (docs/reference/input-camera.md, **The system view**): swapped into
 ## the main viewport in the base's place while the system map is open, as a battle is
-## (main._show_system). It holds the backdrop (SpaceBackdrop), one sun light along
+## (main._show_system). It holds the backdrop (SpaceBackdrop, its sky the targets' set's: sky_seed,
+## its calm round the home planet and its reach set by the system's framing: frame_sky),
+## one sun light along
 ## PlanetModels.SUN, the home planet (PlanetModels.home_data at the base's Command Center level) at
 ## the origin, a planet a raid target (PlanetModels.target_data) at its place on the system's plane
 ## (y = 0; a target's place.x on world x, place.y on world z), its camera (SystemCamera, with an
@@ -28,9 +30,8 @@ extends Node3D
 ## The scene's light: as strong as the base's key light; how far its (empty) shadow reaches.
 const SUN_ENERGY := 1.0
 const SHADOW_REACH := 80.0
-## The backdrop's seed and how far it spreads from the origin each way: past what the camera sees
-## below the system's plane at the widest zoom with the focus anywhere in the pan's bounds (about 34
-## units at 20:9), with room.
+## The backdrop's seed until targets are shown, and its reach each way from the origin until the
+## system is framed (frame_sky).
 const BACKDROP_SEED := 7
 const BACKDROP_EXTENT := 45.0
 ## A scan's change-over: the old set's shrink and the new set's pop, seconds.
@@ -43,6 +44,10 @@ var input: WorldInput
 var targets: Array[RaidTarget] = []
 var planets: Array[Node3D] = []
 var home: Node3D
+var backdrop: Node3D
+## The sky's seed for the targets shown, and whether it has been laid out for their opening view yet.
+var _sky_seed: int = BACKDROP_SEED
+var _sky_framed: bool = false
 var _home_level: int = -1
 var _sun: DirectionalLight3D
 ## The planets shrinking out, freed when their tween ends.
@@ -95,7 +100,8 @@ func setup() -> void:
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	_sun.directional_shadow_max_distance = SHADOW_REACH
 	add_child(_sun)
-	add_child(SpaceBackdrop.make(BACKDROP_SEED, BACKDROP_EXTENT))
+	backdrop = SpaceBackdrop.make(BACKDROP_SEED, BACKDROP_EXTENT)
+	add_child(backdrop)
 	input = WorldInput.new()
 	add_child(input)
 
@@ -121,7 +127,8 @@ func _notification(what: int) -> void:
 ## Shows the home planet at Command Center `cc_level` and `new_targets`: a planet a target, the ones
 ## whose id and cleared flag stand kept, the rest built off the main thread (collect). A set of other
 ## ids (a scan, another base) changes over when `animate`: the old planets shrink out and the new
-## pop in; otherwise the old go at once. True when the planets changed.
+## pop in; otherwise the old go at once. A set of other ids brings its own sky (sky_seed), at once.
+## True when the planets changed.
 func show_planets(cc_level: int, new_targets: Array[RaidTarget], animate: bool) -> bool:
 	var same_set := new_targets.size() == targets.size()
 	for i: int in mini(new_targets.size(), targets.size()):
@@ -151,6 +158,10 @@ func show_planets(cc_level: int, new_targets: Array[RaidTarget], animate: bool) 
 			else:
 				planet.queue_free()
 		targets = new_targets
+		if not targets.is_empty():
+			_sky_seed = sky_seed(targets)
+			_sky_framed = false
+			SpaceBackdrop.set_seed(backdrop, _sky_seed)
 		planets.clear()
 		planets.resize(targets.size())
 		_pop = animate
@@ -260,6 +271,29 @@ func finish_change() -> void:
 	for planet: Node3D in planets:
 		if planet != null:
 			planet.scale = Vector3.ONE
+
+
+## The system's framing, from the screen (SystemMap, whenever it frames the system): the whole
+## system's view at `focus` from `distance`, the camera's pan bounds and widest zoom as set up, on a
+## screen of `view` pixels. The first framing of a set of targets lays its sky out round the home
+## planet as that opening view sees it (SpaceBackdrop.set_seed's eye), the uniforms alone; later ones
+## (the hint, a turned screen) leave the sky where it is. Every one sizes the quad to what the camera
+## can see (SpaceBackdrop.reach_for).
+func frame_sky(focus: Vector3, distance: float, view: Vector2) -> void:
+	if not _sky_framed and not targets.is_empty():
+		SpaceBackdrop.set_seed(backdrop, _sky_seed, SpaceBackdrop.eye_of(focus, distance))
+		_sky_framed = true
+	SpaceBackdrop.cover(backdrop, SpaceBackdrop.reach_for(camera.bounds, camera.max_distance, view.x / maxf(view.y, 1.0)))
+
+
+## The sky of a set of targets: their seeds (which the sector's seed and epoch made) folded in
+## order, so a scan's set always takes the same seed and another scan's another (laid out for its
+## first framing: frame_sky).
+static func sky_seed(set_of: Array[RaidTarget]) -> int:
+	var seed := 0
+	for target: RaidTarget in set_of:
+		seed = (seed * 31 + target.seed) & 0x7FFFFFFF
+	return seed
 
 
 ## A target's planet centre in the world.

@@ -798,6 +798,7 @@ func _frame_system() -> void:
 	_whole = camera.fit(centres, radii, room, get_viewport_rect().size, LABEL_GAP + FAR_LABEL_ROOM)
 	bounds = bounds.expand(Vector2(_whole.x, _whole.z))
 	camera.setup(bounds, camera.min_distance, maxf(_whole.w, camera.min_distance))
+	_view.frame_sky(Vector3(_whole.x, 0.0, _whole.z), _whole.w, get_viewport_rect().size)
 
 
 ## The room the planets are framed in, in screen pixels: under the header (and the hint when it

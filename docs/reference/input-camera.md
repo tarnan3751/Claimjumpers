@@ -189,8 +189,14 @@ a battle's view is. It holds:
 - one `DirectionalLight3D` along `PlanetModels.SUN`, as strong as the base's key light, with a
   shadow as the base's has (a light with none cost another 85 ms compile), though nothing casts one:
   every planet's body has its casting turned off as it comes;
-- the backdrop (`SpaceBackdrop.make(7, 45)`), past what the camera sees below the plane at the
-  widest zoom with the focus anywhere in the pan's bounds;
+- the backdrop (`backdrop`, `SpaceBackdrop.make(7, 45)`); a new set of targets (a scan) turns it to
+  that set's own sky (`sky_seed(targets)`, the targets' seeds folded in order, which the sector's
+  seed and epoch made; `SpaceBackdrop.set_seed`, its uniforms alone), at once as the change-over
+  starts, so a scan always takes the same seed and another scan another, laid out for its first
+  framing (below); `frame_sky(focus, distance,
+  view)`, which the map calls whenever it frames the whole system, lays the set's sky out round the
+  home planet as that first opening view sees it (later framings leave it be) and sizes the quad to
+  what the camera can see at its widest zoom anywhere in the pan's bounds (`SpaceBackdrop.reach_for`);
 - the home planet at the origin and a planet a raid target at its place (`place.x` on world x,
   `place.y` on world z, `place_of`; `reach_of` is a target's reach, `PlanetModels.target_reach`);
 - its own `WorldInput`, `input`, whose gestures the map turns into pans, zooms and taps, so the
