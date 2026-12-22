@@ -32,8 +32,13 @@ the save holds only `{seed, epoch, cleared, last_scan, cc, capacity}`.
   at each scan). Fields are laid out against them, not against the live base, so a field stays
   the same while the base grows, a battle's defender can be laid out again to check it, and the
   server can lay it out from the save.
-- **The fields**: `rules.expedition.bands` in order, each covering `fields` indices (two easy, two
-  even, two hard in the shipped data); `Catalog.expedition_field_count()` is their sum.
+- **The fields**: `rules.expedition.bands` in order (`Catalog.expedition_bands()`), each covering
+  `fields` indices (two easy, two even, two hard in the shipped data). The sector answers for an
+  epoch: `Sector.band_fields_of(catalog, seed, epoch, band_index)` is one band's count,
+  `field_count_of(catalog, seed, epoch)` their sum and `band_of(catalog, seed, epoch, index)` the
+  band of a field (the shared empty dictionary out of range); `field_count(catalog)` and
+  `band(catalog, index)` ask the same of the sector's own seed and epoch.
+  `Catalog.expedition_max_fields()` is the most fields an epoch can have, for pools sized once.
 - `cleared` is sorted; `clear_field(i)` keeps it so. `from_dict(catalog, data, now)` cleans a
   loaded sector: the level clamped into the Command Center's, cleared entries kept only when
   they are whole field indices (0 to the field count less one), once each, capacity for the
@@ -103,7 +108,8 @@ wall rings, inner first, each with the middle cell of every gap; `dropped` count
 
 ### The plan
 
-- **Band**: `catalog.expedition_band(index)`.
+- **Band**: `Sector.band_of(catalog, sector_seed, epoch, index)`; an index that has none is not a
+  field, and the generator gives `{}`.
 - **Outpost Command Center**: the player's (`cc`) plus the band's `cc_offset`, clamped to 1..the
   top level (`outpost_cc`).
 - **Counts** (`plan`): one Command Center; every other type `density_pct` of its `max_count` at

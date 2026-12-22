@@ -354,7 +354,7 @@ func setup(catalog: Catalog) -> void:
 	_marker = SelectionMarker.new()
 	_labels_holder.add_child(_marker)
 	_labels.append(_build_home_label())
-	for index: int in catalog.expedition_field_count():
+	for index: int in catalog.expedition_max_fields():
 		_labels.append(_build_label())
 	_size_label_moves()
 

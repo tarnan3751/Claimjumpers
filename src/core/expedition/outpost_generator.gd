@@ -75,10 +75,11 @@ static func generate(catalog: Catalog, state: BaseState, index: int) -> Dictiona
 ## a field.
 static func generate_field(catalog: Catalog, sector_seed: int, epoch: int, index: int,
 		player_cc: int, capacity: Dictionary[String, int]) -> Dictionary:
-	if index < 0 or index >= catalog.expedition_field_count():
+	var band := Sector.band_of(catalog, sector_seed, epoch, index)
+	if band.is_empty():
 		return {}
 	var generator := OutpostGenerator.new()
-	return generator._generate(catalog, Sector.field_seed_of(sector_seed, epoch, index), index,
+	return generator._generate(catalog, Sector.field_seed_of(sector_seed, epoch, index), index, band,
 		player_cc, capacity)
 
 
@@ -99,9 +100,9 @@ static func battle_setup(field: Dictionary, army: Dictionary, unit_levels: Dicti
 ## What the sector map shows of a field without laying it out:
 ## {"index", "band", "cc", "loot": {res: n}, "seed"}; {} for an index that is not a field.
 static func summary(catalog: Catalog, sector: Sector, index: int) -> Dictionary:
-	if index < 0 or index >= catalog.expedition_field_count():
+	var band := sector.band(catalog, index)
+	if band.is_empty():
 		return {}
-	var band := catalog.expedition_band(index)
 	var cc := outpost_cc(catalog, band, sector.cc)
 	var counts := plan(catalog, band, cc)
 	var held := PackedStringArray()
@@ -156,7 +157,7 @@ static func loot_targets(catalog: Catalog, band: Dictionary, capacity: Dictionar
 
 # --- Internals -----------------------------------------------------------------
 
-func _generate(catalog: Catalog, field_seed: int, index: int, player_cc: int,
+func _generate(catalog: Catalog, field_seed: int, index: int, band: Dictionary, player_cc: int,
 		capacity: Dictionary[String, int]) -> Dictionary:
 	_catalog = catalog
 	_rng = SeededRng.new(field_seed)
@@ -170,7 +171,6 @@ func _generate(catalog: Catalog, field_seed: int, index: int, player_cc: int,
 	_gap_cells = rules["wall_gap_cells"]
 	var slack: int = rules["slack_pct"]
 	var jitter: int = rules["jitter"]
-	var band := catalog.expedition_band(index)
 	var gaps: int = band["wall_gaps"]
 	var cc := outpost_cc(catalog, band, player_cc)
 

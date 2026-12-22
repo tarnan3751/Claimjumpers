@@ -56,7 +56,7 @@ func _init() -> void:
 		return
 	var outpost := int(options.get("outpost", "-1"))
 	var cc := clampi(int(options.get("cc", "5")), 1, catalog.max_cc_level())
-	if outpost >= catalog.expedition_field_count():
+	if outpost >= catalog.expedition_max_fields():
 		printerr("sim_battles: %d is not a field" % outpost)
 		quit(1)
 		return

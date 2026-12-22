@@ -717,7 +717,7 @@ func scan_seconds_left() -> int:
 ## it builds a new Array, so it is for the map when it opens, not per frame.
 func sector_fields() -> Array[Dictionary]:
 	var fields: Array[Dictionary] = []
-	for index: int in catalog.expedition_field_count():
+	for index: int in sector.field_count(catalog):
 		var field := OutpostGenerator.summary(catalog, sector, index)
 		field["cleared"] = sector.is_cleared(index)
 		fields.append(field)
@@ -1199,7 +1199,7 @@ func _check_expedition(data: Variant, battle: Dictionary) -> String:
 	var expedition: Dictionary = data
 	var epoch := BattleMath.whole(expedition.get("epoch"))
 	var index := BattleMath.whole(expedition.get("index"))
-	if epoch != sector.epoch or index < 0 or index >= catalog.expedition_field_count() \
+	if epoch != sector.epoch or index < 0 or index >= sector.field_count(catalog) \
 			or sector.is_cleared(index):
 		return ERR_BAD_EXPEDITION
 	var field := OutpostGenerator.generate(catalog, self, index)

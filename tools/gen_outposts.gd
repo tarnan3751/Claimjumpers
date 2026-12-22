@@ -33,7 +33,7 @@ func _init() -> void:
 	if options.has("index"):
 		indices.append(int(options["index"]))
 	else:
-		for i: int in catalog.expedition_field_count():
+		for i: int in Sector.field_count_of(catalog, sector_seed, epoch):
 			indices.append(i)
 	var fields := []
 	var total_ms := 0

@@ -93,7 +93,7 @@ func run(main: MainScript) -> void:
 	var world_point := main.get_viewport().get_visible_rect().size * Vector2(0.5, 0.45)
 	_touch(main, 1, world_point, true)
 	await frames(2)
-	var count := catalog.expedition_field_count()
+	var count := state.sector.field_count(catalog)
 	check(hud.expedition_button().is_visible_in_tree() and hud.expedition_badge() == str(count),
 		"the Expedition button shows with %d open fields on its badge ('%s')" % [count, hud.expedition_badge()])
 	var heard := heard_counts(main)

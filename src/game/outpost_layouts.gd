@@ -36,7 +36,8 @@ var _state: BaseState
 ## one field wanted, -1 for all.
 var _wanted: bool = false
 var _only: int = -1
-## The fields laid out, by index ({} until laid out), for the sector's seed and epoch below.
+## The fields laid out, by index ({} until laid out), one per field of the sector's seed and epoch
+## below.
 var _layouts: Array[Dictionary] = []
 var _layouts_seed: int = -1
 var _layouts_epoch: int = -1
@@ -63,8 +64,6 @@ class LayoutJob:
 
 func setup(catalog: Catalog) -> void:
 	_catalog = catalog
-	for index: int in catalog.expedition_field_count():
-		_layouts.append({})
 	set_process(false)
 
 
@@ -79,6 +78,7 @@ func request(state: BaseState, index: int = -1) -> bool:
 	if changed:
 		_layouts_seed = state.sector.sector_seed
 		_layouts_epoch = state.sector.epoch
+		_layouts.resize(state.sector.field_count(_catalog))
 		for i: int in _layouts.size():
 			_layouts[i] = {}
 	set_process(not _jobs.is_empty() or _layouts.has({}))

@@ -28,7 +28,7 @@ func run(main: MainScript) -> void:
 
 	var started := Time.get_ticks_usec()
 	var fields: Array[Dictionary] = []
-	for index: int in catalog.expedition_field_count():
+	for index: int in base.sector.field_count(catalog):
 		var field_started := Time.get_ticks_usec()
 		var field := OutpostGenerator.generate(catalog, base, index)
 		var ms := (Time.get_ticks_usec() - field_started) / 1000

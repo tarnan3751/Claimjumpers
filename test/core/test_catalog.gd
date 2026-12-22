@@ -694,22 +694,20 @@ func test_expedition_rules_and_bands() -> void:
 	var catalog := Fixtures.expedition_catalog()
 	assert_eq(catalog.load_error, "")
 	assert_eq(catalog.scan_seconds, 60)
-	assert_eq(catalog.expedition_field_count(), 6)
+	assert_eq(catalog.expedition_max_fields(), 6)
 	var bands := PackedStringArray()
-	for index: int in 6:
-		bands.append(str(catalog.expedition_band(index)["id"]))
-	assert_eq(bands, PackedStringArray(["easy", "easy", "even", "even", "hard", "hard"]))
-	assert_true(catalog.expedition_band(6).is_empty(), "no band past the last field")
-	assert_true(catalog.expedition_band(-1).is_empty(), "no band before the first")
-	assert_eq(catalog.expedition_band(4)["cc_offset"], 1)
+	for band: Dictionary in catalog.expedition_bands():
+		bands.append(str(band["id"]))
+	assert_eq(bands, PackedStringArray(["easy", "even", "hard"]))
+	assert_eq(catalog.expedition_bands()[2]["cc_offset"], 1)
 
 
 func test_no_expedition_rules_is_no_fields() -> void:
 	var catalog := Fixtures.catalog()
 	assert_eq(catalog.load_error, "")
-	assert_eq(catalog.expedition_field_count(), 0)
+	assert_eq(catalog.expedition_max_fields(), 0)
 	assert_eq(catalog.scan_seconds, 0)
-	assert_true(catalog.expedition_band(0).is_empty())
+	assert_true(catalog.expedition_bands().is_empty())
 
 
 func test_validation_reports_bad_expedition_rules() -> void:
@@ -746,13 +744,13 @@ func test_validation_reports_bad_expedition_rules() -> void:
 	for message: String in cases:
 		var catalog := Fixtures.expedition_catalog(cases[message])
 		assert_true(catalog.load_error.contains(message), "%s: %s" % [message, catalog.load_error])
-		assert_eq(catalog.expedition_field_count(), 0, "%s: a refused block gives no fields" % message)
+		assert_eq(catalog.expedition_max_fields(), 0, "%s: a refused block gives no fields" % message)
 
 
 func test_shipped_expedition_rules() -> void:
 	var catalog := Catalog.load_default()
 	assert_eq(catalog.load_error, "")
-	assert_eq(catalog.expedition_field_count(), 6)
+	assert_eq(catalog.expedition_max_fields(), 6)
 	assert_true(catalog.scan_seconds > 0)
 
 

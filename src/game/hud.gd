@@ -1044,7 +1044,7 @@ func refresh(state: BaseState, selected_id: int, placing: bool, ghost_ok: bool, 
 	# A bottom panel (the build panel, the army panel) owns the bottom edge while it is open: Build
 	# hides, and comes back as the panel closes.
 	_build_button.visible = not placing and not _menu_open and _army_page == ArmyPage.NONE
-	var open_fields := _catalog.expedition_field_count() - state.sector.cleared.size()
+	var open_fields := state.sector.field_count(_catalog) - state.sector.cleared.size()
 	if open_fields != _open_fields:
 		_open_fields = open_fields
 		_expedition_count.text = str(open_fields)

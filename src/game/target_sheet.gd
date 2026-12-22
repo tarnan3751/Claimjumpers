@@ -325,10 +325,8 @@ func back_button() -> Button:
 ## Each band's skulls, its place in the catalog's order of bands from 1, for the band's strip.
 static func band_skulls(catalog: Catalog) -> Dictionary[String, int]:
 	var skulls: Dictionary[String, int] = {}
-	for index: int in catalog.expedition_field_count():
-		var band := str(catalog.expedition_band(index).get("id", ""))
-		if not skulls.has(band):
-			skulls[band] = skulls.size() + 1
+	for band: Dictionary in catalog.expedition_bands():
+		skulls[str(band["id"])] = skulls.size() + 1
 	return skulls
 
 

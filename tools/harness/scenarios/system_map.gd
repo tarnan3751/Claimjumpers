@@ -653,7 +653,7 @@ func _check_cost(main: MainScript) -> void:
 ## may show at its triangle budget and the home planet at its, each twice (body and outline), and
 ## PRIMITIVE_SLACK for the backdrop and the rest.
 func _primitive_budget(main: MainScript) -> int:
-	var targets: int = main.catalog.expedition_field_count()
+	var targets: int = main.catalog.expedition_max_fields()
 	return (targets * PlanetModels.Builders.TARGET_TRIANGLES + PlanetModels.Builders.HOME_TRIANGLES) * 2 + PRIMITIVE_SLACK
 
 

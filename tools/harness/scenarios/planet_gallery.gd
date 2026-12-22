@@ -537,7 +537,7 @@ func _cleared(main: MainScript) -> void:
 ## each and checks that no row comes out all one body.
 func _real_targets(main: MainScript) -> void:
 	var catalog: Catalog = main.catalog
-	var even := catalog.expedition_band(2)
+	var even: Dictionary = catalog.expedition_bands()[1]
 	var group: Array[Node3D] = []
 	for row: int in REAL_CCS.size():
 		var cc := REAL_CCS[row]
@@ -554,7 +554,7 @@ func _real_targets(main: MainScript) -> void:
 		sector.epoch = 4
 		sector.snapshot(cc, capacity)
 		var kinds: Dictionary[int, int] = {}
-		var count := catalog.expedition_field_count()
+		var count := sector.field_count(catalog)
 		for index: int in count:
 			var field := OutpostGenerator.summary(catalog, sector, index)
 			var seed: int = field["seed"]
@@ -564,7 +564,7 @@ func _real_targets(main: MainScript) -> void:
 			planet.position = Vector3((index - (count - 1) * 0.5) * CELL.x, 0, (row - 1) * CELL.y)
 			group.append(planet)
 		check(kinds.size() > 1, "real targets at Command Center %d: %d bodies" % [cc, kinds.size()])
-	await _shot(main, group, false, Vector3.ZERO, _grid_size(catalog.expedition_field_count(), REAL_CCS.size()),
+	await _shot(main, group, false, Vector3.ZERO, _grid_size(catalog.expedition_max_fields(), REAL_CCS.size()),
 		"real-targets", [] as Array[Node3D], false, false)
 	_drop(group)
 

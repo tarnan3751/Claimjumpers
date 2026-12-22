@@ -25,6 +25,23 @@ func test_every_field_has_its_own_seed() -> void:
 	assert_eq(sector.field_seed(3), Sector.field_seed_of(99, 1, 3))
 
 
+func test_the_bands_cover_the_fields_in_order() -> void:
+	var catalog := Fixtures.expedition_catalog()
+	var sector := Sector.new()
+	sector.sector_seed = 99
+	sector.epoch = 2
+	assert_eq(sector.field_count(catalog), 6)
+	assert_eq(Sector.field_count_of(catalog, 99, 2), 6)
+	var bands := PackedStringArray()
+	for index: int in 6:
+		bands.append(str(sector.band(catalog, index)["id"]))
+	assert_eq(bands, PackedStringArray(["easy", "easy", "even", "even", "hard", "hard"]))
+	assert_true(sector.band(catalog, 6).is_empty(), "no band past the last field")
+	assert_true(sector.band(catalog, -1).is_empty(), "no band before the first")
+	assert_eq(sector.band(catalog, 4)["cc_offset"], 1)
+	assert_eq(Sector.field_count_of(Fixtures.catalog(), 99, 2), 0, "no fields without rules.expedition")
+
+
 func test_cleared_fields_stay_sorted_and_unique() -> void:
 	var sector := Sector.new()
 	sector.clear_field(4)

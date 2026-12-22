@@ -405,7 +405,7 @@ func _time_save(main: MainScript) -> void:
 ## the generator's own cost, which the system map pays on worker threads (OutpostLayouts).
 func _time_outposts(main: MainScript) -> void:
 	var parts := PackedStringArray()
-	for index: int in main.catalog.expedition_field_count():
+	for index: int in main.state.sector.field_count(main.catalog):
 		var started := Time.get_ticks_usec()
 		OutpostGenerator.generate(main.catalog, main.state, index)
 		parts.append("%.1f" % ((Time.get_ticks_usec() - started) / 1000.0))

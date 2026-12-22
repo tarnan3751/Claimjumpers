@@ -200,24 +200,20 @@ func battle_class(type: String) -> String:
 	return CLASS_OTHER
 
 
-## The sector's field count: the sum of the bands' `fields`; 0 without rules.expedition.
-func expedition_field_count() -> int:
+## The bands of rules.expedition in field order (the validated dictionaries, shared: read them,
+## never change them); empty without the block. How many fields each has in an epoch is the
+## sector's to say (Sector.band_fields_of).
+func expedition_bands() -> Array:
+	return _bands()
+
+
+## The most fields an epoch can have: the sum of the bands' `fields`; 0 without rules.expedition.
+## For pools sized once.
+func expedition_max_fields() -> int:
 	var total := 0
 	for band: Dictionary in _bands():
 		total += int(band["fields"])
 	return total
-
-
-## The band of field `index` (the bands cover the fields in order); the shared empty Dictionary
-## for an index out of range.
-func expedition_band(index: int) -> Dictionary:
-	var first := 0
-	for band: Dictionary in _bands():
-		var fields: int = band["fields"]
-		if index >= first and index < first + fields:
-			return band
-		first += fields
-	return _NONE
 
 
 ## The percent of the defender's stored `res` a raid can take (rules.battle.loot_pct); 0 when unset.

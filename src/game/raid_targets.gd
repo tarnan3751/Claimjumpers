@@ -67,7 +67,7 @@ static func of(catalog: Catalog, state: BaseState) -> Array[RaidTarget]:
 	var targets: Array[RaidTarget] = []
 	var sector := state.sector
 	var names: Dictionary[String, bool] = {}
-	for index: int in catalog.expedition_field_count():
+	for index: int in sector.field_count(catalog):
 		var summary := OutpostGenerator.summary(catalog, sector, index)
 		var target := RaidTarget.new()
 		target.id = "o:%d:%d" % [sector.epoch, index]

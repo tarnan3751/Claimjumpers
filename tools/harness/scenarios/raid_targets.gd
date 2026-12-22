@@ -48,7 +48,7 @@ func _check_cards(main: MainScript, catalog: Catalog, state: BaseState) -> void:
 	await frames(2)
 	var targets := RaidTargets.of(catalog, state)
 	var skulls := TargetSheet.band_skulls(catalog)
-	check(targets.size() == map.view().targets.size() and targets.size() == catalog.expedition_field_count(),
+	check(targets.size() == map.view().targets.size() and targets.size() == state.sector.field_count(catalog),
 		"a target per field and per planet (%d, %d planets)" % [targets.size(), map.view().targets.size()])
 	for i: int in targets.size():
 		var target := targets[i]
@@ -66,7 +66,7 @@ func _check_spread(catalog: Catalog, state: BaseState) -> void:
 	var worst_gap := INF
 	var box := Rect2()
 	var widest := 0.0
-	var count := catalog.expedition_field_count()
+	var count := catalog.expedition_max_fields()
 	var spent := 0
 	var names: Dictionary[String, bool] = {}
 	var renamed := 0
@@ -154,7 +154,7 @@ func _check_empty() -> void:
 	rules.erase("expedition")
 	var catalog := _catalog_from(rules)
 	var state := BaseState.new(catalog)
-	check(catalog.expedition_field_count() == 0 and RaidTargets.of(catalog, state).is_empty(),
+	check(catalog.expedition_max_fields() == 0 and RaidTargets.of(catalog, state).is_empty(),
 		"a catalog with no expedition has no raid targets")
 
 
@@ -185,7 +185,7 @@ func _check_crowded(per_band: int) -> void:
 				out_of_ring += 1
 			if distance + reach > RaidTargets.SYSTEM_RADIUS + EPSILON:
 				out_of_bound += 1
-	check(catalog.expedition_field_count() == 3 * per_band and placed == 30 * per_band and worst >= RaidTargets.GAP - EPSILON,
+	check(catalog.expedition_max_fields() == 3 * per_band and placed == 30 * per_band and worst >= RaidTargets.GAP - EPSILON,
 		"%d fields: all placed in 10 systems, the worst gap %.3f" % [3 * per_band, worst])
 	say("%d fields: %d of %d outside their band's ring, %d past SYSTEM_RADIUS, the furthest reach %.2f before the stretch"
 		% [3 * per_band, out_of_ring, placed, out_of_bound, furthest])

@@ -3,8 +3,9 @@ extends RefCounted
 ## A base's sector (docs/reference/expeditions.md): the fields an expedition can raid. Pure logic,
 ## like all of src/core: no clock, integers only.
 ##
-## The fields are derived, never stored: field `index` of `epoch` is laid out by OutpostGenerator
-## from field_seed(index), with the band rules.expedition gives the index, against the player's
+## The fields are derived, never stored: how many an epoch has and the band of each (band_of: the
+## bands of rules.expedition in order, easy first) come from the seed and the epoch, and field
+## `index` of `epoch` is laid out by OutpostGenerator from field_seed(index), with its band, against the player's
 ## Command Center level and storage capacity as they were at the epoch's scan (`cc`, `capacity`),
 ## so a field stays the same however the base grows until the next scan, and the server can lay it
 ## out again from the save. A field is raided once an epoch: a raid with a star clears it. A scan
@@ -24,6 +25,8 @@ var last_scan: int = 0
 ## The player's Command Center level and storage capacity at the epoch's scan.
 var cc: int = 1
 var capacity: Dictionary[String, int] = {}
+
+const _NONE := {}
 
 
 ## The sector seed of a base created (or first loaded with no sector) at unix time `time`.
@@ -45,6 +48,42 @@ static func field_seed_of(sector_seed_value: int, epoch_value: int, index: int) 
 
 func field_seed(index: int) -> int:
 	return field_seed_of(sector_seed, epoch, index)
+
+
+## How many fields band `band_index` (its place in catalog.expedition_bands()) has in an epoch.
+static func band_fields_of(catalog: Catalog, _sector_seed_value: int, _epoch_value: int, band_index: int) -> int:
+	var band: Dictionary = catalog.expedition_bands()[band_index]
+	return int(band["fields"])
+
+
+## How many fields an epoch has: the sum of its bands'; 0 without rules.expedition.
+static func field_count_of(catalog: Catalog, sector_seed_value: int, epoch_value: int) -> int:
+	var total := 0
+	for b: int in catalog.expedition_bands().size():
+		total += band_fields_of(catalog, sector_seed_value, epoch_value, b)
+	return total
+
+
+## The band of field `index` of an epoch (the bands cover its fields in order); the shared empty
+## Dictionary for an index that is not one of its fields.
+static func band_of(catalog: Catalog, sector_seed_value: int, epoch_value: int, index: int) -> Dictionary:
+	if index < 0:
+		return _NONE
+	var bands := catalog.expedition_bands()
+	var first := 0
+	for b: int in bands.size():
+		first += band_fields_of(catalog, sector_seed_value, epoch_value, b)
+		if index < first:
+			return bands[b]
+	return _NONE
+
+
+func field_count(catalog: Catalog) -> int:
+	return field_count_of(catalog, sector_seed, epoch)
+
+
+func band(catalog: Catalog, index: int) -> Dictionary:
+	return band_of(catalog, sector_seed, epoch, index)
 
 
 func is_cleared(index: int) -> bool:
@@ -89,9 +128,10 @@ static func from_dict(catalog: Catalog, data: Dictionary, now: int) -> Sector:
 	sector.cc = clampi(int(data.get("cc", 1)), 1, maxi(1, catalog.max_cc_level()))
 	var cleared_data: Variant = data.get("cleared", [])
 	if typeof(cleared_data) == TYPE_ARRAY:
+		var count := sector.field_count(catalog)
 		for value: Variant in cleared_data:
 			var index := BattleMath.whole(value)
-			if index >= 0 and index < catalog.expedition_field_count():
+			if index >= 0 and index < count:
 				sector.clear_field(index)
 	var capacity_data: Variant = data.get("capacity", {})
 	var capacity_dict: Dictionary = capacity_data if typeof(capacity_data) == TYPE_DICTIONARY else {}

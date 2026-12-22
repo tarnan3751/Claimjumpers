@@ -38,7 +38,7 @@ func test_an_index_that_is_not_a_field_gives_nothing() -> void:
 
 func test_every_band_at_every_level_is_a_valid_outpost() -> void:
 	for cc: int in range(1, 11):
-		for index: int in catalog.expedition_field_count():
+		for index: int in Sector.field_count_of(catalog, 7, 0):
 			var field := _field(index, cc)
 			_check_valid(catalog, field, "cc %d field %d" % [cc, index])
 			assert_eq(field["dropped"], 0, "cc %d field %d drops nothing" % [cc, index])
@@ -55,9 +55,9 @@ func test_the_outpost_level_follows_the_band_and_is_clamped() -> void:
 
 func test_walls_ring_the_compound_closed_or_gapped_by_band() -> void:
 	for cc: int in range(2, 11):
-		for index: int in catalog.expedition_field_count():
+		for index: int in Sector.field_count_of(catalog, 7, 0):
 			var field := _field(index, cc)
-			var band := catalog.expedition_band(index)
+			var band := Sector.band_of(catalog, 7, 0, index)
 			var rings: Array = field["rings"]
 			assert_true(not rings.is_empty(), "cc %d field %d has a ring" % [cc, index])
 			var walls := _wall_cells(catalog, field)
@@ -80,9 +80,9 @@ func test_a_ring_short_of_walls_is_left_open_rather_than_overlapping() -> void:
 
 func test_deposits_and_hazards_stand_outside_the_walls() -> void:
 	for cc: int in [3, 6, 10]:
-		for index: int in catalog.expedition_field_count():
+		for index: int in Sector.field_count_of(catalog, 7, 0):
 			var field := _field(index, cc)
-			var band := catalog.expedition_band(index)
+			var band := Sector.band_of(catalog, 7, 0, index)
 			var deposits: Array = field["deposits"]
 			var hazards: Array = field["hazards"]
 			assert_eq(deposits.size(), int(band["deposits"]), "cc %d field %d deposits" % [cc, index])
@@ -127,9 +127,9 @@ func test_traps_hide_inside_the_rings_and_on_the_gaps() -> void:
 func test_the_loot_is_what_a_full_raid_takes() -> void:
 	for cc: int in [1, 4, 10]:
 		var capacity := _capacity(cc)
-		for index: int in catalog.expedition_field_count():
+		for index: int in Sector.field_count_of(catalog, 7, 0):
 			var field := _field(index, cc)
-			var band := catalog.expedition_band(index)
+			var band := Sector.band_of(catalog, 7, 0, index)
 			var defender: Dictionary = field["defender"]
 			var stored: Dictionary = defender["resources"]
 			var loot: Dictionary = field["loot"]
@@ -160,7 +160,7 @@ func test_the_summary_agrees_with_the_field() -> void:
 	var sector := Sector.new()
 	sector.sector_seed = 7
 	sector.snapshot(6, _capacity(6))
-	for index: int in catalog.expedition_field_count():
+	for index: int in Sector.field_count_of(catalog, 7, 0):
 		var field := _field(index, 6)
 		var summary := OutpostGenerator.summary(catalog, sector, index)
 		assert_eq(summary["band"], field["band"], "field %d" % index)
@@ -176,7 +176,7 @@ func test_walls_and_traps_hold_no_loot_in_the_summary_or_the_field() -> void:
 	var capacity: Dictionary[String, int] = {"metal": 4000, "crystal": 4000, "antimatter": 500}
 	for cc: int in [1, 2]:
 		sector.snapshot(cc, capacity)
-		for index: int in catalog.expedition_field_count():
+		for index: int in Sector.field_count_of(catalog, 7, 0):
 			var field := OutpostGenerator.generate_field(catalog, 7, 0, index, cc, capacity)
 			var summary := OutpostGenerator.summary(catalog, sector, index)
 			assert_eq(summary["loot"], field["loot"], "cc %d field %d" % [cc, index])
@@ -225,7 +225,7 @@ func test_a_crowded_field_still_ends_and_stays_valid() -> void:
 	assert_eq(small.load_error, "")
 	var field := OutpostGenerator.generate_field(small, 7, 0, 5, 10, _capacity(10))
 	_check_valid(small, field, "crowded")
-	var band := small.expedition_band(5)
+	var band := Sector.band_of(small, 7, 0, 5)
 	var planned := 0
 	var counts := OutpostGenerator.plan(small, band, 10)
 	for type: String in counts:
@@ -242,7 +242,7 @@ func test_shipped_data_lays_out_every_field() -> void:
 	assert_eq(shipped.load_error, "")
 	var capacity: Dictionary[String, int] = {"metal": 100000, "crystal": 100000, "antimatter": 1000}
 	for cc: int in range(1, shipped.max_cc_level() + 1):
-		for index: int in shipped.expedition_field_count():
+		for index: int in Sector.field_count_of(shipped, 11, 0):
 			var field := OutpostGenerator.generate_field(shipped, 11, 0, index, cc, capacity)
 			var label := "shipped cc %d field %d" % [cc, index]
 			_check_valid(shipped, field, label)
@@ -296,7 +296,7 @@ func _check_valid(on: Catalog, field: Dictionary, label: String) -> void:
 
 ## Counts within max_count at the outpost's level, and every level the band's.
 func _check_counts_and_levels(field: Dictionary, player_cc: int, label: String) -> void:
-	var band := catalog.expedition_band(int(field["index"]))
+	var band := Sector.band_of(catalog, 7, 0, int(field["index"]))
 	var cc := clampi(player_cc + int(band["cc_offset"]), 1, 10)
 	assert_eq(field["cc"], cc, label)
 	var counts := {}
