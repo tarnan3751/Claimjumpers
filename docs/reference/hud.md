@@ -924,7 +924,7 @@ targets than the catalog's fields (`_fill_labels`); the loop runs no more once e
 marker have stopped and the camera is still. Queries: `label_shown(k)` (true while it shows or fades
 in), `label_rect(k)` (the rect it heads for), `label_drawn_rect(k)` (as drawn, scaled), `label_near(k)` (the look it
 heads for), `label_side(k)` (0 below, 1 right, 2 left, 3 above, -1 none), `label_alpha(k)`,
-`label_room()`, `marker_shown()`.
+`label_room()`, `marker_shown()`. The `system_labels` scenario checks it frame by frame (`tools/harness/README.md`).
 
 **Picking.** A tap (the scene's `WorldInput`, so a drag never picks) picks the planet whose screen
 disc, grown to 72 px across (`TAP_MIN`), holds it, a label showing or fading in counting as its planet

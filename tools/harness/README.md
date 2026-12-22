@@ -380,6 +380,32 @@ Screenshots: the way in (a strip), the whole system, the closest zoom, the pinch
 edge, the selection, a cleared target and its sheet, the scan (a strip), the hint, 20:9 and its
 sheet, the narrow safe area, its sheet open and cleared, back on the base, the quick open (a strip).
 
+`scenarios/system_labels.gd` drives the system map's labels through the gestures a player makes
+(`docs/reference/hud.md`, **System map**, **Labels**) on the Template base, sector seed 20261222,
+held at 60 frames a second (`Engine.max_fps`, put back after; a hidden rendered run otherwise draws
+a thousand). Each phase drives the map's `WorldInput` signals a frame at a time, starting and ending
+with everything at rest: a slow pan round a path zoomed in 1.7 times, slow pans zoomed in 2.2 times
+that carry labels off each edge and back, a slow zoom in through the near/far threshold and out, a quick pinch about
+a planet, three flings caught by their glides, a selection, another and a deselection through the
+camera's eases. At the start of every frame (what the frame before drew) it samples, per label, its
+alpha as drawn (its root's modulate, 0 hidden), its centre less its planet's centre as the camera
+projects it that frame (`Camera3D.unproject_position`), its side, its look and whether it shows,
+and the marker's alpha and centre. Per phase it checks: no jump (no frame's step of a label's
+offset over 6 px is more than half of what it moves over the 6 frames either side; a step within 6
+frames of the phase's start or end is not judged), no pop (the same of its alpha and the marker's,
+over 0.1), no chatter (no label changes side, look or showing twice within 0.35 s) and no lag (every
+planet's centre in the map's layout within 0.5 px of the camera's projection that frame), logging
+the frames, the changes, the largest step's share and the worst lag; in the two pans also that no
+label showing is drawn (scaled as drawn) more than 3 px outside the labels' room (`label_room()`), one
+fading out no farther than that and its planet's travel since it last showed, and that none hides
+under 0.3 s after it showed (the farthest out and the shortest showing logged). The phases run with the game's six targets and with eight (the catalog's bands given 3,
+3 and 2 fields, the sector's seed moved, then put back), headless (whose window is 1280×1280, its
+planets always near) and rendered on 16:9 and 20:9. Rendered, with the checks off (a capture's long
+frame is a jump of its own), strips of a slow pan, pans carrying labels off the right and left
+edges and off the bottom and top and back (`edges-x`, `edges-y`), the near/far switch and a label
+giving way to the sheet and coming back, with six and eight targets on both shapes. The checks fail on the
+labels as they were before they eased (`2190d15`). About a minute and a half headless, four rendered (inside the 300 s watchdog).
+
 `scenarios/raid_targets.gd` checks the raid targets and their places in the planetary system
 (`docs/reference/hud.md`, **Raid targets**), which game-layer code has no unit tests for. On the
 game's new base, the system map's labels show each target's name, Command Center and band's skulls. On a copy,
