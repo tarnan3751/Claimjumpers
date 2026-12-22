@@ -677,6 +677,51 @@ colonists, which share the troops' figure, each alone at size 3: the dune runner
 Academy's hologram cadet (`cadet-academy-3`) and a pair of escort troopers (`Parts.escort_troopers`,
 `troopers-3`).
 
+`scenarios/planet_gallery.gd` is the planets' look study (`docs/reference/art-style.md`,
+**Planets**), about a minute rendered: `PlanetModels`' home planet, target planets and backdrop away
+from the base (its views and the HUD hidden), under a camera of the scenario's own looking 60
+degrees down from +Z (orthographic, or perspective at a 30 degree field) and the base's key light
+turned along `PlanetModels.SUN`, the clock held, after `PlanetModels.setup` with the game's catalog.
+It first calls `PlanetModels.warm` on its camera and logs the two frames after against two without.
+In both modes it logs each planet's body triangles, draws
+(its body's surfaces and its outline) and reach and checks them against the budgets (3,000 for the
+home planet, 1,800 for a target, four draws a planet, two for the backdrop) and the reach against
+its cap (`PlanetModels.HOME_REACH`, `TARGET_REACH` times a target's radius), checks the target
+palettes and the nebula plates out of the home planet's violet (and the plates dark) and the
+backdrop's middle clear of plates, checks `PlanetModels`' radius and reaches equal to `RaidTargets`'
+and its `BOB_HEIGHT` equal to `effects.gdshaderinc`'s, checks that every
+archetype's seed builds the same planet twice, cleared and live, in every array of every surface and
+its reach (and the home planet likewise), logs the composed system's build time (each planet's
+arrays on one thread, the main thread's meshes and nodes, which it checks under 20 ms, and the
+arrays of all seven on the `WorkerThreadPool`, which it checks all came back) and checks that every
+planet a shot frames is whole on the screen (its centre and its reach across the view), each shot's
+frame its own, chosen for a 16:9 window and widened by the window's shape alone where it is narrower.
+The planets' triangle budgets across many seeds are `planet_budget`'s.
+Rendered, it shoots the home planet at Command Center 1 to 10 in two rows (`home-ladder`) and each
+level alone, close (`home-<cc>`); each archetype at one seed three times, its dominant loot metal,
+crystal and antimatter (`<archetype>-loot`); a hard, an even and an easy target live and cleared
+(`cleared`); real targets, the six fields of a sector of the shipped catalog
+(`OutpostGenerator.summary`) laid out against a colony at Command Center 3, 6 and 10 with every
+storage it may have, a row each, each target's loot and accent logged and each row checked for more
+than one accent in both modes (`real-targets`); the home planet and six targets at the system
+screen's distances over the backdrop, framed on
+the home planet and the easy targets, orthographic and perspective (`system-ortho`,
+`system-persp`), and the whole system with a radius 0.75 target about 60 px across (`system-far`);
+and the system and a close trio in each of `PlanetModels.Look`'s three looks (`look-<look>`,
+`look-<look>-close`; the chosen look's system shot is `system-ortho` again and may repeat).
+
+`scenarios/planet_budget.gd` sweeps the planets' budget and reach (`docs/reference/art-style.md`,
+**Planets**), headless, no shots, run with `--timeout 900` (about five minutes): `PlanetModels.target_data`
+for seeds 1 to 2,000 (about a sixth of them each archetype) at every band, cleared and live, at radius
+0.55 and 0.95 in the chosen look, the hard band on 500 seeds in the two other looks, the hard and
+cleared band on 200 at the radius's ends (0.4, 1.3), and `home_data` at all ten levels in all three
+looks. Each set logs its most triangles by archetype and the seed that gave it, and the largest reach
+as a share of its cap; it checks every target within 1,800 triangles and every home planet within
+3,000, every reach within `PlanetModels.TARGET_REACH` times the radius (`HOME_REACH` for the home
+planet), and on every twentieth seed and every home planet that no vertex of any surface, the
+outline's included, lies beyond the reach posed at its motion's extreme (every motion a spin about the
+centre, a bobbing part risen its height) and that the culling box (`PlanetModels.bounds_of`) holds it.
+
 `scenarios/rig.gd` first checks the troops' tables in `effects.gdshaderinc` (between its `BEGIN`
 and `END TROOP TABLES` lines) against `Rig`'s numbers (`docs/reference/art-style.md`, **The troops'
 rig**). It proves the part rig, sockets and defence aim (`docs/reference/art-style.md`,

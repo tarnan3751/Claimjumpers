@@ -23,6 +23,7 @@ camera and the views' wiring are in `input-camera.md`.
 | `src/game/building_models.gd`, `src/game/models/` | the dispatcher and one model file per category, `Parts` in `models/parts.gd` |
 | `src/game/construction_drone.gd`, `src/game/models/drone.gd` | the builder drone over a busy site, its flight and its laser (**Construction drone**) |
 | `src/game/models/rubble.gd` | the heap a building leaves when it falls in battle, per footprint size, accent and variant, and a fallen wall's strip (`battle-view.md`) |
+| `src/game/planet_models.gd`, `src/game/models/planets.gd`, `src/game/backdrop.gdshader` | `PlanetModels`: the system screen's planets, their builders and the space behind them (**Planets**) |
 | `src/game/models/figures.gd` | `Figures`: the colonist and the automaton, posed (**Figures**) |
 | `src/game/unit_models.gd`, `src/game/models/infantry.gd`, `vehicles.gd`, `aircraft.gd` | `UnitModels`: the army's unit models, their dispatcher, tier palette and shared helpers, and their builders (**Units**) |
 | `assets/textures/kit/` | the twenty layers, committed PNGs |
@@ -2132,6 +2133,182 @@ each measured side by side; the kit's build and the field and rock textures' loa
 included; the mesas' fillets, rough walls and jagged rims left it about the same), the terrain 59
 to 66 ms of it (45 to 49 before), the perimeter about 25 and the rubble about 5; phones are
 unmeasured. Nothing runs per frame beyond the shaders.
+
+## Planets
+
+The planetary system screen's planets (`docs/plans/planetary-system.md`, §3.2): `PlanetModels`
+(`src/game/planet_models.gd`) makes them as nodes, the builders in `src/game/models/planets.gd`
+make their parts, `backdrop.gdshader` draws the space behind them. `setup(catalog)`, called once by
+the screen before any planet is built, takes the resources' colours and scales from the catalog
+(without it the first target loads the shipped catalog). Three calls, each returning a node at the
+origin, pole up (+Y), its body and its ink outline set with their materials:
+
+| Call | What |
+| --- | --- |
+| `home(cc_level)` | the home planet, radius `HOME_RADIUS` (1.2), at Command Center 1 to 10 (clamped) |
+| `target(seed, radius, loot, band, kind, cleared)` | a raid target's planet of `radius` (the screen's run 0.55 to 0.95; clamped to `TARGET_RADII`, 0.4 to 1.3, the range the kit is drawn for, everything on it, the colony included, keeping its proportion to the radius across it), its look from `seed`, its accent from `loot` (`{resource: amount}`), fortified by `band` (`"easy"`, `"even"`, `"hard"`), dark and smoking when `cleared`; `kind` (`"outpost"`, `"player"`) draws the same for now |
+| `backdrop(seed, extent)` | the starfield and nebula plates on one plane `BACKDROP_DEPTH` (6) below the system's, `extent` units from the origin each way along x and z |
+
+`SUN` is the direction the system's one light shines along (0.55, −0.60, −0.58): from the upper left
+of a camera looking down from +Z and from behind it, so the side of a planet the camera sees is lit,
+its pole in the lit band, and its terminator a crescent of the mid and shadow bands down its right
+side, the shadow band's halftone in it. `SPACE` (`27234F`) is the colour of empty space, the
+backdrop's and the one the system view clears to.
+
+**Reach.** Every node carries `REACH_META`, how far from its centre anything of it reaches over its
+whole motion, worked out from its vertices (every part turns about the centre; a bobbing part, the
+halo, counts its 0.08 rise). It is capped, and placement spaces planets by the caps: a target's at
+`TARGET_REACH` (1.35) times its radius (its ring, its moonlets' orbits, its colony and smoke), the home
+planet's at `HOME_REACH` (1.92 world units: its ring, satellites and halo). The planets' instances are
+bounded by their reach (`custom_aabb`, `bounds_of(reach)`: the cube round that sphere
+`BOX_MARGIN`, 0.2, wider for the ink line), so nothing orbiting is culled. The `planet_budget`
+scenario checks it on thousands of planets: no vertex of any surface past the reach posed at its
+motion's extreme, every reach within its cap (at most 0.993 of it on a target, 0.995 at home). The same arguments always give
+the same planet: every random choice comes from `SeededRng` on the seed (the home planet's on a fixed
+seed of its own), never `randf`.
+
+**The shell.** A planet is a geodesic shell: the icosahedron's twenty faces cut into `frequency`²
+triangles each and pushed onto the sphere (frequency 6 at home, 720 faces; 5 on a target, 500; 2 on
+a moonlet), each face painted on its own on the flat layer from the archetype's palette by the
+features over its middle, so colours meet along facet edges: the geometric comic look, flat-shaded,
+a normal a facet. A rocky shell's corners are pushed in and out a few hundredths of its radius by a
+field of a few plane waves from the seed, the same for every face sharing a corner, so it stays
+closed. Within 30 degrees of the north pole (`PLATEAU_DEGREES`) the ground is level: the colony
+stands there. Everything on the planet turns with it about +Y once in 120 s (`SPIN_SECONDS`) as one
+folded motion (`Surf.MOVE`, **Folded parts**): the colony turns in place round the pole and stays in
+view of a camera looking down from 45 degrees or more, and the terminator stays put as the ground
+turns under it. Rings drift about their own axes (90 s a turn) and moonlets and satellites orbit
+about theirs (24 to 45 s), each a folded motion too, every period dividing the clock's hour. No script
+runs per frame. The home planet is built at radius 1 and its arrays scaled to `HOME_RADIUS`.
+
+**The home planet.** Its ground is the base's: the shell in `TERRAIN` with patches of `FIELD_LIGHT`
+and `FIELD_DARK`, craters with `TERRAIN_DARK` floors pressed in and `TERRAIN_LIGHT` rims, mesas in
+`ROCK` and `ROCK_LIT` raised, and the base's three outcrops (crystal, metal and antimatter shards)
+out on the plains; it alone wears the violet as its body colour, and it alone has a built ring.
+Round its pole the colony, in the tier of its Command Center level (`BuildingModels.tier_for_cc`),
+and round it what it has built; each level adds a step that reads when the planet is small:
+
+| Level | Tier | Step |
+| --- | --- | --- |
+| 1 | Base | the Command Center's tower at the pole with its gold ring round its dome, one dome (the player's orange on a cream drum) and a landing pad |
+| 2 | Base | the pad's beacon, a tall cone of cyan light; a second dome and a shed |
+| 3 | Base | the first satellite; a third dome and tubes linking them |
+| 4 | Base | the orbital dock: an orange arc of ring under construction with its first module; a mast, two sheds, a ring of eight lamps chasing round the colony, the tower taller |
+| 5 | Gold | the whole orbital ring, gold, five station modules and six running lights chasing round it; gold drums, the beacon gold |
+| 6 | Chrome | chrome domes on cyan strips, the tower taller again, the ring chrome with a cyan band of light; a second satellite; two more sheds |
+| 7 | Chrome | two more domes out on the plain |
+| 8 | Obsidian | violet veins on the drums; the halo hovering over the pole, bobbing; the ring's band broad and bright violet |
+| 9 | Obsidian | the orbital cannon riding the ring; a gold spire on the tower |
+| 10 | Crown | gold domes on filigree, the violet core crowned on the tower, a second ring of gold filigree inside the first and crossing it, with bright beads; a third satellite |
+
+The colony stays bright on the violet ground at every tier (orange, chrome and gold domes, cyan,
+gold and light violet bands), as **Tiers** asks of the buildings.
+
+**Target planets.** Six archetypes, picked by the seed, each with palettes of its own (none in the
+home planet's violet, hues 0.64 to 0.80, which the `planet_gallery` scenario checks), the palette,
+feature counts and places, ring tilt and moonlets varied by the seed:
+
+| Archetype | Body | Standout features, in the accent |
+| --- | --- | --- |
+| Rock | patched ochre, rust, sage or rose sand, relief, two or three small dry craters | four or five craters, each a raised rim round a glowing pool |
+| Giant | seven to nine wavering bands of cream and orange, mint and teal, peach and coral or butter and tangerine | three storms, a great one and two smaller, glowing in rims of its tones |
+| Ice | glossy white, mint or pale sky, polar caps, cracks | five or six clusters of two or three ice shards |
+| Molten | maroon, ember or rust crust, cracked and pooled with lava glowing a hot orange | three or four volcanoes, their calderas and the plumes over them glowing, and two magma lakes |
+| Ringed | soft pastel bands, and a natural ring of dust and ice in two bands of the body's own tones with a gap, tilted by the seed | a great storm |
+| Crystal | teal, sand or rust rock veined in its dark tone | four or five clusters of three or four crystal spires |
+
+Zero to two moonlets orbit a target near its equator (none round a ringed world), as many as the
+triangle budget leaves room for once the planet and its colony are built.
+
+**The accent.** A target's accent resource (`PlanetModels.dominant(loot, seed)`) colours only its
+standout features, in that resource's own colour from the catalog (`Catalog.resource_color`: metal
+`7FB2EE`, crystal `D05CFF`, antimatter `6B5BFF`; one without a colour, or empty loot, takes
+`NEUTRAL_ACCENT`, hazard yellow); never its body paint and never a ring, so no target wears the home
+planet's violet as a body or ring colour, the antimatter accent lighting only small glowing features.
+The accent resource is the one with the largest amount over its scale, what the fullest colony holds
+of it (every storage type at its top level and its most at the top Command Center level: 3.84 million
+metal and crystal, 67,200 antimatter in the shipped data); where others come within 10 % of it
+(`RICH_TIE`) the seed picks among them. In the shipped data every target's loot is a fixed share of
+the player's own storage, metal and crystal equal and antimatter at the scale's own proportion from
+Command Center 5 or so, so a sector's targets tie and the seed spreads the three colours over them:
+**the accent is variety, not information**, and the labels carry the amounts (a per-field loot bias in
+`src/core`, which would make it information, is a later decision). A target truly richer in one
+resource shows that one. The standout features stand between 34 and 66 degrees from the pole
+(`FEATURE_CLEAR`, `FEATURE_LIMIT`), the band a camera looking down sees all round, above the moonlets'
+orbits, so they stay in view as the planet turns. A palette whose base lies within 0.08 of the
+accent's hue is passed over for the next.
+
+**The rival colony** stands round a target's pole: on an easy target two domes, a mast and two sheds;
+on an even one three domes, the tower with the gold ring, the sheds, a landing pad and a turret; on a
+hard one three red turrets and a hazard-striped defence ring round them as well. It is built in the
+Base tier's paint (orange domes on cream drums) in the body mesh's second surface on
+`MaterialKit.rival()`, which tints it the rival faction's teal and verdigris as the outposts wear it.
+Cleared, it is dark (hull dark domes, gunmetal drums, its lamps gone) under a scorched cap, with two
+plumes of opaque, inked comic smoke puffs over it, still, within the reach's cap (`Parts.puffs`
+climbs a fixed 0.7 units, more than a small planet's radius).
+
+**The backdrop** is one quad on `backdrop.gdshader` (unshaded, casting nothing): `SPACE`, well
+lighter than the ink so the planets' outlines show against it, unlike the base's near-black sky, up
+to seven nebula plates from the seed (lobed shapes in deep magenta, teal and blue, none in the home
+planet's violet and none brighter than value 0.45, an ink edge and a halftone of their own lighter
+tone thickening towards their upper left), kept outside `BACKDROP_CLEAR` (3 units) of the origin so
+the home planet always sits on plain space, and a sparse starfield (dots and four-pointed sparkles,
+thinning where a pixel covers more of the plane, far up a perspective view). Its line, dots and stars
+are sized in pixels, so they hold at every zoom. It is the one new shader the planets bring: the
+planets draw with the kit's toon, ink and hologram shaders (the outline on a material of the ink
+shader with `grounded` 0, the colony on the rival material), which are no new variants.
+`warm(parent)` draws the backdrop's material once on a quad a thousandth of a unit across in front of
+`parent` (the camera) and frees it 0.2 s later, so the shader compiles before the screen opens: on
+the development Mac the two frames after it took about 72 ms against 3.2 ms without, the compile's
+cost, to be spent where a hitch does not show.
+
+**Looks.** `PlanetModels.Look` names three looks, the study's record (the `planet_gallery`
+scenario); `INKED` (`LOOK`) is the chosen one and every call's default, a trailing `look` parameter
+of `home`, `target`, `home_data` and `target_data` the study passes its variants by, so nothing a
+worker thread runs reads mutable state for it: the facets above with the full line (the parts on
+the planet at 0.7 of it). `HEAVY` has fewer and larger facets (home 4, target 3) and a line 1.8 times
+as heavy; `SMOOTH` the same facets of paint shaded as a smooth sphere (normals out from the centre),
+a thinner line (0.75), a clean curved terminator. The home planet's cache is per look.
+
+**Under a perspective camera** the toon light and the halftone hold as they are: the bands come from
+the normals and the light, the dots are screen space at 4 px whatever the depth (nothing in
+`toon_common.gdshaderinc`, `toon_body.gdshaderinc` or `effects.gdshaderinc` reads the projection;
+the toon body reads only the inverse view's directions, to face a muzzle flash to the camera and lift
+an invalid ghost towards it, both the same under either projection). The ink outline did not: its
+width was the orthographic one, at one unit from a perspective camera, so at the system's distances
+the line all but vanished; it now scales with depth (**Ink outlines**) and keeps its 2.2 px. The
+orthographic views draw pixel for pixel as before.
+
+**Building and threads.** A target's arrays take about 6 to 10 ms on the development Mac, the home
+planet's about 20 at its fullest, the backdrop nothing: some 70 ms for a system of seven, too much for
+a frame. `home_data()` and `target_data()` do that array work and touch no node or resource, so they
+run on a worker thread; `node(data)` makes the meshes and the node on the main thread, about 1.8 ms
+for all seven and the backdrop. `home()` and `target()` are the two in turn; `home()` keeps the home
+planet's data and meshes a level and look, so after the first it costs only its node. On the
+`WorkerThreadPool` the seven builds took nearly the same wall time as on one thread (58 ms): they do
+not run in parallel, so a screen runs them as one background task over a few frames, not as a group
+to wait on.
+
+**Budgets** (`docs/plans/planetary-system.md`, §4, raised a fifth for the maintainer's ask of more detail):
+a target at most 1,800 body triangles with everything on it (`TARGET_TRIANGLES`), the home planet at
+most 3,000. The `planet_budget` scenario sweeps them: over seeds 1 to 2,000 at every band, cleared and
+live, at radius 0.55 and 0.95 in the chosen look, the most triangles were 1,376 (easy, live), 1,502
+(easy, cleared), 1,670 (even, live), 1,762 (even, cleared), 1,798 (hard, live: a rock, seed 12) and
+1,790 (hard, cleared: a giant, an ice world and a crystal world); in the other two looks at the hard
+band 1,798 at most; at the radius's ends the same as at 0.55 and 0.95 (no count depends on the
+radius). The home planet runs from 1,148 at level 1 to 2,946 at level 10 (2,546 in the heavy look).
+Moonlets are added only while there is room, which is what holds the richest seeds at the budget. The
+builders assert a target's planet and colony within 1,800 before its moonlets and the home planet
+within 3,000 (`TARGET_TRIANGLES`, `HOME_TRIANGLES`), so an art change that breaks a budget fails at
+once in a debug build. A
+planet is at most four draws, its body's surfaces (the planet; a target's colony) and its outline,
+counted without a shadow pass: a planet casting a shadow draws its body's surfaces again into the
+shadow map, and the system view has its planets cast none; the backdrop one. The gallery's
+perspective view of its system (seven planets and the backdrop, framed on the home planet and the
+easy targets, the far ones running off the screen), with the clock held, drew 35 to 36 draw calls and
+33,300 to 36,600 primitives in a frame (35 and 33,316 on the development Mac at delivery, 36 and
+36,590 in the review's run), counting the gallery's shadow pass, which the base's key light casts;
+the system view casts no planet shadows, so it draws fewer.
 
 ## HUD
 
