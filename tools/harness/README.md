@@ -399,7 +399,10 @@ planet's centre in the map's layout within 0.5 px of the camera's projection tha
 the frames, the changes, the largest step's share and the worst lag; in the two pans also that no
 label showing is drawn (scaled as drawn) more than 3 px outside the labels' room (`label_room()`), one
 fading out no farther than that and its planet's travel since it last showed, and that none hides
-under 0.3 s after it showed (the farthest out and the shortest showing logged). The phases run with the game's six targets and with eight (the catalog's bands given 3,
+under 0.3 s after it showed (the farthest out and the shortest showing logged). Over the whole run
+it also counts every engine error and warning logged (a `Logger` on `OS.add_logger`, which sees the
+engine's own `ERROR:` lines that `run.sh`'s grep for `SCRIPT ERROR` does not) and checks there are
+none, quoting the first few. The phases run with the game's six targets and with eight (the catalog's bands given 3,
 3 and 2 fields, the sector's seed moved, then put back), headless (whose window is 1280×1280, its
 planets always near) and rendered on 16:9 and 20:9. Rendered, with the checks off (a capture's long
 frame is a jump of its own), strips of a slow pan, pans carrying labels off the right and left

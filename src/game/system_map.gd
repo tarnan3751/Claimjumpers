@@ -1035,7 +1035,9 @@ func _place_label(k: int, box: Vector2, screen: Rect2, view: Rect2, fresh: bool)
 		side = _first_fit(k, box, screen, 0.0, 0.0)
 	elif _since[k] >= REST and not _view.camera.is_easing():
 		var edge := EDGE_ROOM + _speeds[k] * REST
-		if view.grow(-edge).has_point(_centres[k]):
+		# At a speed that leaves no room inside that margin, it does not appear (and the rects are
+		# never grown inside out).
+		if 2.0 * edge < minf(screen.size.x, screen.size.y) and view.grow(-edge).has_point(_centres[k]):
 			side = _first_fit(k, box, screen.grow(-edge), ROOM_MARGIN, ROOM_MARGIN, edge)
 	if side < 0:
 		if _shown[k] == 1:

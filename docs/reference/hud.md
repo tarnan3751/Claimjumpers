@@ -912,7 +912,8 @@ where it will stay a while: its place 6 px clear of other labels (`ROOM_MARGIN`,
 showing label needs) and clear of the room's edges and of the planets by 24 px (`EDGE_ROOM`) and by how
 far its planet moves in 0.4 s at the speed its centre and reach move on screen now, its planet's centre
 as far inside the screen, and not while the camera eases (a selection's framing, a relax); so a label
-drifting off an edge does not fade in only to fade out. A target's label turns near at
+drifting off an edge does not fade in only to fade out. At a speed whose margin leaves no room in the
+screen, no label appears. A target's label turns near at
 `NEAR_PX` and far again only under 88 % of it (`NEAR_BACK`), cross-fading its two looks over 0.18 s
 (`LOOK_SECONDS`): each look is a column of its box over its own CLEARED stamp, laid against its
 planet's side in a box easing between the two looks' sizes, and the layout decides with the size the

@@ -23,6 +23,7 @@ extends HarnessScenario
 ##       the labels' room (SystemMap.label_room: under the header, left of the sheet, on screen), one
 ##       fading out no farther than that and how far its planet has moved since it last showed; and
 ##       none hides under SHOWN_LEAST after it showed.
+## And over the whole run no engine error or warning is logged (an ErrorLog on OS.add_logger).
 ## The phases run with the game's targets (six), then eight (the catalog's bands given 3, 3 and 2
 ## fields), on the 16:9 window, and rendered on a 20:9 one too; then, rendered, frame strips of a
 ## slow pan, pans carrying labels off the right and left edges and off the bottom and top, the
@@ -33,6 +34,8 @@ extends HarnessScenario
 ## fraction of a second and every move spread over hundreds of frames.
 
 const SECTOR_SEED := 20261222
+## The engine's errors and warnings kept in full, of all logged while it runs.
+const ERRORS_KEPT := 6
 ## The bounds of the checks above.
 const JUMP_FLOOR := 6.0
 const POP_FLOOR := 0.1
@@ -64,6 +67,24 @@ const PINCH_FRAMES := 40
 const FLING_STEP := 70.0
 ## The bands' fields for the eight targets.
 const EIGHT := [3, 3, 2]
+
+## Every engine error and warning logged while the scenario runs (OS.add_logger; a logger may be
+## called from any thread): how many, and the first ERRORS_KEPT in full.
+class ErrorLog:
+	extends Logger
+
+	var count: int = 0
+	var lines: PackedStringArray = PackedStringArray()
+	var _lock: Mutex = Mutex.new()
+
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String,
+			_editor_notify: bool, _error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		_lock.lock()
+		count += 1
+		if lines.size() < ERRORS_KEPT:
+			lines.append("%s:%d %s: %s %s" % [file, line, function, code, rationale])
+		_lock.unlock()
+
 
 var _main: MainScript
 var _map: SystemMap
@@ -108,6 +129,8 @@ func run(main: MainScript) -> void:
 		_fields.append(int((band as Dictionary)["fields"]))
 	var max_fps := Engine.max_fps
 	Engine.max_fps = FPS
+	var errors := ErrorLog.new()
+	OS.add_logger(errors)
 	main.hud.template_button().pressed.emit()
 	await frames(2)
 	main.state.sector.sector_seed = SECTOR_SEED
@@ -137,6 +160,9 @@ func run(main: MainScript) -> void:
 	_map.close()
 	await frames(2)
 	Engine.max_fps = max_fps
+	OS.remove_logger(errors)
+	check(errors.count == 0, "no engine error or warning logged while the labels moved (%d: %s)"
+		% [errors.count, " | ".join(errors.lines)])
 
 
 ## Every phase, each checked.
