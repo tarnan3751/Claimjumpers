@@ -141,16 +141,19 @@ a fix pass; informational, see the README.
 
 ```
 $GODOT --headless --path . -s res://tools/sim_battles.gd -- [--seeds=10] \
-    [--army=ranger:100,brawler:40] [--level=3] [--cc=5] [--outpost=2] [--strategy=random] \
+    [--army=ranger:100,brawler:40] [--level=3] [--cc=5] [--band=even | --outpost=2] [--strategy=random] \
     [--abilities=repair_swarm:2,emp_burst:1] [--layout=<save.json>] [--out=<file.csv>]
 ```
 
 A headless `SceneTree` script, run after an import, for balance (`battle.md`): N seeds of a
 scripted attack on the shipped data against the template base (`TemplateBase`), the layout and
-resources of a save file, which it only reads, or, with `--outpost=<index>`, that expedition field
-laid out for each seed (sector seed = the seed, epoch 0) by `OutpostGenerator` against a player of
+resources of a save file, which it only reads, or, with `--band=<id>`, that band's first expedition
+field, or with `--outpost=<index>` that field (one or the other), laid out for each seed (sector
+seed = the seed, epoch 0) by `OutpostGenerator` against a player of
 Command Center `--cc` (5 by default) holding the capacity of every storage at its count and top
-allowed level, as `gen_outposts.gd` does. `--cc` also sets every unit's and ability's level to the
+allowed level, as `gen_outposts.gd` does. An epoch's field count and the band of an index vary
+with the seed (`expeditions.md`), so a seed whose epoch 0 has no such field is skipped and the
+summary line says how many were. `--cc` also sets every unit's and ability's level to the
 highest a base of that level can have researched (its best Research Lab's) unless `--level` gives
 one level for all (3 by default; clamped to each). `--strategy` picks the attack, every draw from
 the tool's own `SeededRng`:
@@ -180,7 +183,7 @@ tools/sim_matrix.sh [--seeds=20] [--out=<dir>] [cc ...]
 ```
 
 Runs `sim_battles.gd` against the expedition fields for each Command Center level given (3, 5, 7
-and 10 by default), each band (field 0 easy, 2 even, 4 hard) and each strategy (edge, two_edges,
+and 10 by default), each band (`--band`: its first field in each seed's sector) and each strategy (edge, two_edges,
 waves, then random), with a full army of that level (its Hangars' housing, written in the script)
 at its researched levels and no abilities, and prints the summary line of each run; the CSVs go to
 `--out` (`tools/harness/out/sim_matrix/` by default, gitignored). The acceptance rules it is read

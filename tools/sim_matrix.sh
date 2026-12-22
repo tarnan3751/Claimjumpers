@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The beatability matrix (docs/plans/retune.md): tools/sim_battles.gd against the expedition
-# fields for each Command Center level given, each band (field 0 easy, 2 even, 4 hard) and each
+# fields for each Command Center level given, each band (its first field in each seed's sector) and each
 # deploy strategy, with a full army of that level at its researched levels and no abilities.
 # Prints sim_battles' summary line per run; the CSVs go to <out>. Run after an import
 # (tools/gates.sh does one), from anywhere:
@@ -48,15 +48,14 @@ army() {
 
 status=0
 for cc in "${levels[@]}"; do
-  for band in 0:easy 2:even 4:hard; do
-    index="${band%%:*}"
+  for band in easy even hard; do
     for strategy in edge two_edges waves random; do
-      csv="$out/cc${cc}_${band#*:}_${strategy}.csv"
+      csv="$out/cc${cc}_${band}_${strategy}.csv"
       line="$("$GODOT" --headless --path . -s res://tools/sim_battles.gd -- --seeds="$seeds" \
-        --outpost="$index" --cc="$cc" --strategy="$strategy" --army="$(army "$cc")" \
+        --band="$band" --cc="$cc" --strategy="$strategy" --army="$(army "$cc")" \
         --out="$csv" 2>&1 >/dev/null | grep "^sim_battles:")"
       [ -z "$line" ] && status=1
-      echo "CC $cc ${band#*:} ${line#sim_battles: }"
+      echo "CC $cc $band ${line#sim_battles: }"
     done
   done
 done
