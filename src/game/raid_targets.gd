@@ -27,9 +27,10 @@ const HOME_REACH := 1.92
 const TARGET_REACH := 1.35
 ## No target's centre distance plus its reach lies beyond it, before the stretch; after it, every
 ## target's reach lies inside the ellipse of semi-axes STRETCH * SYSTEM_RADIUS along x and
-## SYSTEM_RADIUS along y (|x| <= 11.2, |y| <= 8). Only a sector too full for its rings goes past
+## SYSTEM_RADIUS along y (|x| <= 13.58, |y| <= 9.7): the hard ring's outer edge with room past it
+## for a target's reach of up to 2.75 world units. Only a sector too full for its rings goes past
 ## it (place_all).
-const SYSTEM_RADIUS := 8.0
+const SYSTEM_RADIUS := 9.7
 ## Every outpost's owner, as the cards have always shown it.
 const OUTPOST_OWNER := "Rival colony"
 ## A colony's name, two parts drawn from its field's seed (colony_name): a first and a second, 400
@@ -48,8 +49,8 @@ const RADIUS_MIN := 0.55
 const RADIUS_MAX := 0.95
 ## By band, how far a planet's centre lies from the home planet's, before the stretch; a band not
 ## listed (a player's, later) takes ANY_RING.
-const RINGS := {"easy": Vector2(3.4, 4.1), "even": Vector2(4.4, 5.3), "hard": Vector2(5.6, 6.6)}
-const ANY_RING := Vector2(3.4, 6.6)
+const RINGS := {"easy": Vector2(3.4, 4.6), "even": Vector2(4.7, 5.7), "hard": Vector2(5.8, 6.9)}
+const ANY_RING := Vector2(3.4, 6.9)
 ## A slot's share of its angle the jitter keeps a planet in, either side kept clear.
 const JITTER := Vector2(0.15, 0.85)
 ## The random draws a planet gets in its band's ring and slot before the search (place_all); the
@@ -113,8 +114,8 @@ static func colony_name(seed_value: int, shift: int = 0) -> String:
 ## in SEARCH_STEPS distances by SEARCH_ANGLES angles from its slot round, then the whole of
 ## ANY_RING, then both again at RADIUS_MIN; then rings OVERFLOW_STEP apart past ANY_RING's edge,
 ## until one has room, so placing always ends. Measured (the raid_targets scenario): six fields
-## always land in their band's ring; twelve keep their rings; at 48 most leave them and many go
-## past SYSTEM_RADIUS.
+## always land in their band's ring; twelve keep their rings; at 48 more than half leave them,
+## and at 72 some go past SYSTEM_RADIUS.
 static func place_all(targets: Array[RaidTarget], sector_seed: int, epoch: int) -> void:
 	var count := targets.size()
 	if count == 0:
