@@ -80,8 +80,12 @@ func run(main: MainScript) -> void:
 	await _troop_squad(main)
 
 
-## Runs the battle `frames` frames at STEP a frame, shooting them as `name` when `shot`.
+## Runs the battle `frames` frames at STEP a frame, shooting them as `name` when `shot`, and checks
+## that the animation clock kept step with the battle's through the strip (the driver's hold), so
+## the strip shows the rig at the game's speed.
 func _stepped(main: MainScript, name: String, count: int, shot: bool = true) -> void:
+	var anim_from := Motion.clock()
+	var battle_from := _view.clock()
 	_view.frame_step = STEP
 	if shot:
 		var started := Engine.get_process_frames()
@@ -91,6 +95,11 @@ func _stepped(main: MainScript, name: String, count: int, shot: bool = true) -> 
 	else:
 		await frames(count)
 	_view.frame_step = 0.0
+	if shot:
+		var anim := fposmod(Motion.clock() - anim_from, float(Motion.WRAP_SECONDS))
+		var battle := (_view.clock() - battle_from) / maxi(_view.speed, 1)
+		check(absf(anim - battle) <= STEP, "%s: the animation clock kept step with the battle's (%.3f s against %.3f s)" % [
+			name, anim, battle])
 
 
 ## The deploy cell down the screen of the silo, `units` field units beyond its reach.

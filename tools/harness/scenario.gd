@@ -64,10 +64,12 @@ func strip(name: String, count: int, step_ms: int, crop: bool = false) -> void:
 ## next frame on, so a shot shows every moving part and surface effect at that moment, the same in
 ## every run; release_clock() lets it run again.
 func fix_clock(time: float) -> void:
+	harness.clock_held = time >= 0.0
 	Motion.fix_clock(time)
 
 
 func release_clock() -> void:
+	harness.clock_held = false
 	Motion.fix_clock(-1.0)
 
 

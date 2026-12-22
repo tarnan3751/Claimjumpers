@@ -58,6 +58,9 @@ var _screenshots: int = 0
 ## The last check()'s message, for the watchdog's report.
 var _last_check: String = ""
 var _ended: bool = false
+## Whether a scenario holds the animation clock itself (HarnessScenario.fix_clock), which the
+## stepped battle's hold (ClockHold) leaves alone.
+var clock_held: bool = false
 
 
 func _initialize() -> void:
@@ -127,6 +130,7 @@ func _run(scenario_path: String) -> void:
 		_end(1)
 		return
 	scenario.harness = self
+	root.add_child(ClockHold.new(self))
 	say("harness: run %s" % scenario_name)
 	create_timer(timeout_seconds).timeout.connect(_on_timeout)
 	await scenario.run(_main)
@@ -134,6 +138,49 @@ func _run(scenario_path: String) -> void:
 	_main.audio.shut_down()
 	await create_timer(SILENCE_SECONDS).timeout
 	_finish()
+
+
+## While a scenario steps the battle (BattleView.frame_step: each frame a fixed step of battle however
+## slow the capture), holds the animation clock (Motion.clock(), the shaders' anim_time) in step
+## with it, a step a frame, so a strip shows the rigs, flames and idle parts, which run on the
+## animation clock, at the game's real speed against the battle's. Its node processes first in the
+## frame, after the scenario has set the step and before main.gd ticks the clock and the battle
+## takes its step, so the two clocks move together from the first stepped frame to the last. A clock
+## a scenario holds itself (fix_clock) is left alone; the clock runs free again when the stepping
+## stops. As under fix_clock, the buildings' spread (Motion.spread()) is 0 while the hold is on, so
+## for the length of a stepped strip every building's idle parts run on one clock (identical
+## buildings in lockstep, each one's idle phase jumping by up to Motion.SPREAD_SECONDS as the hold
+## starts and ends). Headless, the held clock runs ahead of wall time, so Motion.clock() steps back
+## when the hold ends: nothing may time across a stepped section with Motion.clock().
+class ClockHold extends Node:
+	var _driver: HarnessDriver
+	var _stepping: bool = false
+	var _clock: float = 0.0
+
+
+	func _init(driver: HarnessDriver) -> void:
+		_driver = driver
+
+
+	func _ready() -> void:
+		process_priority = -(1 << 30)
+		process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+	func _process(_delta: float) -> void:
+		var main := _driver._main
+		var step := 0.0
+		if not _driver.clock_held and main != null and is_instance_valid(main.battle):
+			step = main.battle.frame_step
+		if step > 0.0:
+			var from := _clock if _stepping else Motion.clock()
+			_clock = fposmod(from + step, float(Motion.WRAP_SECONDS))
+			_stepping = true
+			Motion.fix_clock(_clock)
+		elif _stepping:
+			_stepping = false
+			if not _driver.clock_held:
+				Motion.fix_clock(-1.0)
 
 
 ## Draws a frame whenever the engine's main loop did not draw the one before: it skips drawing while

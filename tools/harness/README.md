@@ -181,7 +181,14 @@ Helpers on `HarnessScenario`:
   frame shows that many seconds of battle whatever it took to draw and capture, at most four ticks
   (200 ms) a frame, and `strip(name, count, 1)` takes every frame, so the frames are evenly spaced in
   the battle (the `anim_defences` and `anim_effects` scenarios' `_battle_strip`, which also waits the
-  frames headless and logs the step).
+  frames headless and logs the step). While the battle is stepped the driver holds the animation
+  clock (`Motion.clock()`, the shaders' `anim_time`) in step with it, a step a frame (`ClockHold`,
+  first in the frame, before `main.gd` ticks it; wrapped as `Motion` wraps it), so the rigs, flames and idle
+  parts, which run on the animation clock, show at the game's real speed against the battle; it
+  lets the clock run free again when the stepping stops, and leaves a clock the scenario holds
+  itself (`fix_clock`) alone. The buildings' spread is 0 meanwhile, as under `fix_clock`, and the
+  clock steps back when the hold ends where it ran ahead of wall time (headless), so nothing may
+  time across a stepped section with `Motion.clock()`.
 - `fix_clock(time)`, `release_clock()` — holds the animation clock (`Motion.clock()`, and through
   `main.gd` the shaders' `anim_time`) at `time` seconds from the next frame on, so every moving
   part and surface effect stands at that moment, the same in every run and on every tree: two
@@ -1020,7 +1027,8 @@ strip. Each battle is surrendered and left before the next.
 
 - `scenarios/anim_troops.gd`, the human troops' quick subset of `anim_units` (built on its battles
   and helpers; about a minute and a half rendered), every strip on the battle's clock
-  (`BattleView.frame_step`, 1/60 s a frame, so the capture's pace never shows) and cropped to the
+  (`BattleView.frame_step`, 1/60 s a frame, so the capture's pace never shows, the animation clock
+  held in step with it and checked to have kept step through each strip) and cropped to the
   window's centre half: for the ranger, the breacher and the jet trooper, from anim_units' side
   deploy, "<unit>-close-turn" (the jet's "-close-bank", checked to bank), "<unit>-close-walk" (two
   whole gait cycles, framed wider on the middle of its path), "<unit>-close-stop" and
