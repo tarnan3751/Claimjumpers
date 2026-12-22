@@ -898,18 +898,29 @@ difficulty; a card's plate takes the colour alone, its band being on the card's 
 kept (**Known cost**).
 
 **Layouts.** The fields are laid out (`OutpostGenerator.generate_field`, up to 25 ms for a hard
-field, about 100 ms for the six at Command Center 10) off the main thread: one `WorkerThreadPool`
-task per field (`SectorMap.LayoutJob`), started the frame after the map opens, handed the sector's
-seed, epoch, Command Center and a copy of its capacity (never the `BaseState`), and collected in
-`_process` as they finish, one a frame, each card's plate drawn as its field arrives. The
-generator touches only its own state, its own `SeededRng` and the `Catalog`, which nothing writes
-after loading, so a layout is the same, byte for byte, as on the main thread. The fields are kept
-for the sector's seed and epoch: a scan or another base (Reset, Template) lays them out again, and
-a task of an older epoch is collected and dropped. The detail opened before its field arrived
-waits for that field's task, or lays the field out at once when none runs. Closing the map leaves
-the tasks to finish and be collected (none starts while it is closed); leaving the tree waits for
-every one, so quitting with tasks in flight is safe. Once all six are in, processing stops and
-nothing is laid out or drawn per frame.
+field, about 100 ms for the six at Command Center 10) off the main thread by `OutpostLayouts`
+(`outpost_layouts.gd`), a node the map adds under itself: one `WorkerThreadPool` task per field
+(`OutpostLayouts.LayoutJob`), started the frame after the map opens, handed the sector's seed, epoch,
+Command Center and a copy of its capacity (never the `BaseState`), and collected in `_process` as
+they finish, one a frame, each card's plate drawn as its field arrives. The generator touches only
+its own state, its own `SeededRng` and the `Catalog`, which nothing writes after loading, so a layout
+is the same, byte for byte, as on the main thread. The fields are kept for the sector's seed and
+epoch: a scan or another base (Reset, Template) lays them out again, and a task of an older epoch is
+collected and dropped. The detail opened before its field arrived waits for that field's task, or
+lays the field out at once when none runs. Closing the map leaves the tasks to finish and be
+collected (none starts while it is closed); leaving the tree waits for every one, so quitting with
+tasks in flight is safe. Once all six are in, processing stops and nothing is laid out or drawn per
+frame. Its API, for any screen: `setup(catalog)`; `request(state, index = -1)`, wanting the fields of the
+state's sector, all of them or field `index` alone (true when its seed or epoch changed and the
+fields kept were dropped); `release()`, no more tasks until the next request; `field(index)`, the
+field kept or {}; `field_now(index)`, the field at once (its task waited for, or laid out then);
+`is_done()`; and the signal `field_ready(index)` as each field is kept, so a caller never polls. The
+fields kept outlast a release: a screen closed and opened again within an epoch finds them laid out.
+Every call and the signal are on the main thread, the node in the tree; a field handed out is the
+one kept and shared, read and never changed. A sector that moved on (a scan, another base) is not
+followed until the next request: while its seed or epoch differs from the last request's no task
+starts and `field_now` gives {}. Leaving the tree waits for every task and drops its result,
+emitting nothing.
 
 **Known cost.** Every drawing the map holds is kept: a plate or the minimap keeps its `HudIcon.Pen`
 and builds it again only when its field, its band or its size changes (showing the field
