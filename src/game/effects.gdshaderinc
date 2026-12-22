@@ -625,7 +625,7 @@ const float JET_BALANCE = 0.9;
 const float JET_THRUST_DRAG = 0.9;
 const float JET_THRUST_HOVER = 0.25;
 const float JET_FLAIL = 0.8;
-const float JET_FLAIL_RATE = 2.6;
+const float JET_FLAIL_RATE = 1.3;
 const float TROOP_CROUCH_TO = 0.25;
 // A muzzle flash is built this share of its size (LowPolyMesh.STAR_BUILT), so its bounds stay the gun's.
 const float STAR_BUILT = 0.02;

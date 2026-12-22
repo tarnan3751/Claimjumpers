@@ -472,7 +472,7 @@ const JET_BALANCE := 0.9
 const JET_THRUST_DRAG := 0.9
 const JET_THRUST_HOVER := 0.25
 const JET_FLAIL := 0.8
-const JET_FLAIL_RATE := 2.6
+const JET_FLAIL_RATE := 1.3
 ## The jet trooper's weave in flight: its torso rolling and pitching (radians) at its rate (a second),
 ## its free arm steadying on a beat of its own (radians, and its rate a second, which the legs' never
 ## locks to), and its flames stretching with each surge.

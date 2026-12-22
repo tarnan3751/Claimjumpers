@@ -1535,7 +1535,8 @@ scenario reads back against `Rig`'s numbers).
   (`TWITCH`), so it is still for no more than a third of a second before its dust; the battle's fall
   for each is its own, every one along the screen's width, away from the shot that killed it, its
   travel following its topple into a skid and a settle (`battle-view.md`, **Units**). The jet trooper's three flail on top
-  (`JET_FLAIL`), its flames sputtering out.
+  (`JET_FLAIL`, at `JET_FLAIL_RATE` 1.3 a second: about one swing through its 0.85 s fall), its
+  flames sputtering out.
 - **The breacher's dive** (`TP_CROUCH`, `TP_LAUNCH`, `TP_FLY` over its progress): it crouches over
   the charge (to `CROUCH_TO`), drives off the ground swinging the charge up over its head (from
   `LAUNCH_FROM`) and flies at the wall stretched out with the charge thrust ahead (from `FLY_FROM`),
