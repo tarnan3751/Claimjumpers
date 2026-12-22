@@ -8,16 +8,15 @@ extends PanelContainer
 ##
 ## One header (the title on its ink caption box, Scan with its mark and countdown, the close
 ## button) over one of two pages:
-##   the fields: a paper card per field, from its raid target (RaidTargets.of), three to a row in two rows that
-##     fill the panel (two to a row, scrolling, when a safe-area inset narrows the map), each its
+##   the fields: a paper card per field, from its raid target (RaidTargets.of), three to a row in
+##     two rows that fill the panel (two to a row, scrolling, when a safe-area inset narrows the map), each its
 ##     band's header block with the band on a strip and the outpost's Command Center on a chip,
 ##     its outpost's scan plate on a turned trough tile, the outpost's name on an ink strip, its
 ##     loot targets and a chevron; a cleared field is grey under a CLEARED stamp and cannot be
 ##     pressed;
-##   a field's detail, opened from its card: the minimap of the outpost on a trough tile with its
-##     band on a strip over its corner and the legend under it; the outpost's name with its Command
-##     Center, its loot on paper chips, what it holds on four paper tiles; Back and Attack at the
-##     panel's bottom right.
+##   a field's detail, opened from its card: the field's target sheet (TargetSheet: the minimap
+##     of the outpost and its legend; the outpost's name with its Command Center, its loot, what it
+##     holds; Back and Attack at the panel's bottom right).
 ## The fields are laid out off the main thread by an OutpostLayouts under the map, wanted while it
 ## is open: each card's thumbnail is drawn as its field arrives (field_ready), and the detail takes
 ## the field kept (waiting for its task, or laying it out then if none is running).
@@ -38,8 +37,8 @@ signal attack_pressed(index: int, field: Dictionary)
 ## first button, in the HUD's coordinates; a rect with no area once the map has closed.
 signal toast_zone_changed(zone: Rect2)
 
-## Each band's colour; a band not listed takes the HUD's accent.
-const BAND_COLORS := {"easy": MaterialKit.ENERGY, "even": MaterialKit.ARMY, "hard": MaterialKit.DEFENCE}
+## Each band's colour (the target sheet's); a band not listed takes the HUD's accent.
+const BAND_COLORS := TargetSheet.BAND_COLORS
 const HINT := "Scan to refresh: your Command Center has grown"
 ## The header: its height, room for a toast of two lines between the title and Scan, and the room
 ## kept clear either side of the toast; the turns of the title's box and of the hint's strip (their
@@ -75,30 +74,14 @@ const CHEVRON := 30.0
 const STAMP_STAR := 48.0
 const STAMP_TURN := -8.0
 const STAMP_INSET := 6.0
-## The detail: the room between its columns, the minimap's side (at least BOLD's, so it keeps its
-## chunky drawing; at most MINIMAP_MAX), the loot chips' icons, the legend's swatches, Back and
-## Attack.
-const DETAIL_GAP := 28
-const MINIMAP_MIN := 300.0
-const MINIMAP_MAX := 540.0
-const CHIP_ICON := Vector2(30, 30)
-const LEGEND_GAP := 12
-const SWATCH := 14.0
-const ATTACK_SIZE := Vector2(300, 72)
-const BACK_SIZE := Vector2(170, 72)
-## What the minimap draws, by the role of the building: its colour and its legend's word.
-const WALL_COLOR := MaterialKit.HULL_MID
-const DEFENCE_COLOR := MaterialKit.DEFENCE
-const STORAGE_COLOR := Hud.GOLD
-const HQ_COLOR := MaterialKit.ANTIMATTER
-const OTHER_COLOR := MaterialKit.HULL_LIGHT
-const GROUND_COLOR := MaterialKit.FIELD_DARK
-const LEGEND := [["Command Center", HQ_COLOR], ["Defences", DEFENCE_COLOR], ["Storages", STORAGE_COLOR],
-	["Walls", WALL_COLOR], ["Other", OTHER_COLOR]]
-
-## Plays the map's sounds (main.gd sets it): each button's tap by its kind (_button), the map
-## opening and its close button, a field's detail opening.
-var audio: Audio
+## Plays the map's sounds (main.gd sets it, and the map hands it to its detail's sheet): each
+## button's tap by its kind (_button), the map opening and its close button, a field's detail
+## opening.
+var audio: Audio:
+	set(value):
+		audio = value
+		if _sheet != null:
+			_sheet.audio = value
 var _catalog: Catalog
 ## The state of the last refresh.
 var _state: BaseState
@@ -116,27 +99,15 @@ var _grid: GridContainer
 var _cards: Array[FieldCard] = []
 ## A cleared card's plate and drawn parts, half grey (the locked build cards' shader).
 var _greyed: ShaderMaterial
-var _detail: Control
-var _minimap: Minimap
-var _detail_name: Label
-var _detail_cc: Label
-## Per resource, the detail's loot chip (shown while its target is above 0) and its amount.
-var _detail_chips: Dictionary[String, Control] = {}
-var _detail_loot: Dictionary[String, Label] = {}
-var _detail_no_loot: Label
-## What the detail's field holds (_holds), a tile each: its figure and its word.
-var _detail_figures: Array[Label] = []
-var _detail_words: Array[Label] = []
-var _legend: Control
-var _back_button: Button
-var _attack_button: Button
+## The detail: the target sheet of the field it shows.
+var _sheet: TargetSheet
 ## The field the detail shows, its index and epoch (-1 while the fields show), and its layout.
 var _detail_index: int = -1
 var _detail_epoch: int = -1
 var _field: Dictionary = {}
 ## The seconds the Scan button last showed, so a tick sets its text only when they changed.
 var _scan_seconds: int = -1
-## Each band's skulls: its place in the catalog's order of bands, from 1.
+## Each band's skulls (TargetSheet.band_skulls).
 var _band_skulls: Dictionary[String, int] = {}
 ## The raid targets (RaidTargets.of), kept for the sector's snapshot they were made from and its
 ## cleared fields (_targets_key: its seed, epoch, Command Center, capacity and cleared fields).
@@ -150,11 +121,11 @@ var _layouts: OutpostLayouts
 ## Center, its plate, its loot and the stamp.
 class FieldCard:
 	var button: Button
-	var art: Art
+	var art: TargetSheet.Art
 	var band: Label
 	var cc: Label
 	var colony: Label
-	var thumbnail: Minimap
+	var thumbnail: TargetSheet.Minimap
 	var column: Control
 	## Per resource, its loot's row (shown while the target is above 0) and amount.
 	var loot_rows: Dictionary[String, Control] = {}
@@ -247,10 +218,9 @@ func setup(catalog: Catalog) -> void:
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	shadows.add_child(_grid)
+	_band_skulls = TargetSheet.band_skulls(catalog)
 	for index: int in catalog.expedition_field_count():
 		var band := str(catalog.expedition_band(index).get("id", ""))
-		if not _band_skulls.has(band):
-			_band_skulls[band] = _band_skulls.size() + 1
 		var card := _build_card(index, band)
 		card.button.pressed.connect(func() -> void: show_field(index))
 		_grid.add_child(card.button)
@@ -418,43 +388,13 @@ func show_field(index: int) -> bool:
 		return false
 	_detail_index = index
 	_detail_epoch = _state.sector.epoch
-	_fill_detail(target)
-	_minimap.show_field(_catalog, _field)
-	var holds := _holds(_field)
-	for i: int in _detail_figures.size():
-		_detail_figures[i].text = holds[2 * i]
-		_detail_words[i].text = holds[2 * i + 1]
+	_sheet.show_target(target, _field)
 	_fields.visible = false
 	_scan_button.visible = false
 	_show_hint()
-	_detail.visible = true
+	_sheet.visible = true
 	audio.play(&"field_open")
 	return true
-
-
-## What a field holds, for the detail's tiles, a figure and its word each: its defences, walls,
-## storages and how many of the storages are deposits outside the walls (traps hidden).
-func _holds(field: Dictionary) -> PackedStringArray:
-	var defences := 0
-	var storages := 0
-	var walls := 0
-	for entry: Variant in (field["defender"] as Dictionary)["buildings"]:
-		var building: Dictionary = entry
-		var type := str(building["type"])
-		match _catalog.battle_class(type):
-			Catalog.CLASS_DEFENSE:
-				defences += 1
-			Catalog.CLASS_WALL:
-				walls += 1
-			Catalog.CLASS_RESOURCE:
-				var storage: Dictionary = _catalog.level_stats(type, int(building["level"])).get("storage", {})
-				if not storage.is_empty():
-					storages += 1
-	var deposits := (field["deposits"] as Array).size()
-	return PackedStringArray([str(defences), "Defence" if defences == 1 else "Defences",
-		str(walls), "Wall" if walls == 1 else "Walls",
-		str(storages), "Storage" if storages == 1 else "Storages",
-		str(deposits), "Outside the walls"])
 
 
 # --- Queries for the harness -----------------------------------------------------
@@ -511,11 +451,11 @@ func close_button() -> Button:
 
 
 func attack_button() -> Button:
-	return _attack_button
+	return _sheet.attack_button()
 
 
 func back_button() -> Button:
-	return _back_button
+	return _sheet.back_button()
 
 
 ## The header's controls: the title's box, Scan and the close button.
@@ -530,7 +470,7 @@ func fields_area() -> Control:
 
 
 func detail_page() -> Control:
-	return _detail
+	return _sheet
 
 
 ## Whether the hint to scan shows, and its strip.
@@ -557,12 +497,12 @@ func card_words(index: int) -> Array[Control]:
 	return words
 
 
-func minimap() -> Minimap:
-	return _minimap
+func minimap() -> TargetSheet.Minimap:
+	return _sheet.minimap()
 
 
 ## Field `index`'s card thumbnail, and whether every field is laid out.
-func card_thumbnail(index: int) -> Minimap:
+func card_thumbnail(index: int) -> TargetSheet.Minimap:
 	return _cards[index].thumbnail
 
 
@@ -576,7 +516,7 @@ func _show_fields() -> void:
 	_detail_index = -1
 	_detail_epoch = -1
 	_field = {}
-	_detail.visible = false
+	_sheet.visible = false
 	_fields.visible = true
 	_scan_button.visible = true
 	_show_hint()
@@ -623,7 +563,7 @@ func _build_card(index: int, band: String) -> FieldCard:
 	field_card.button.add_child(body)
 	body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	field_card.button.draw.connect(Hud._sink.bind(field_card.button, body, Hud.SHADOW_CARD.x))
-	field_card.art = Art.new()
+	field_card.art = TargetSheet.Art.new()
 	body.add_child(field_card.art)
 	field_card.art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
@@ -633,23 +573,23 @@ func _build_card(index: int, band: String) -> FieldCard:
 	header.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	header.offset_top = Hud.BORDER
 	header.offset_bottom = Hud.BORDER + CARD_HEADER
-	var strip := _row(header, 4)
+	var strip := TargetSheet._row(header, 4)
 	strip.set_anchors_preset(Control.PRESET_CENTER_LEFT)
 	strip.grow_vertical = Control.GROW_DIRECTION_BOTH
 	strip.offset_left = CARD_PAD + STRIP_PAD.x
-	field_card.band = _label(strip, band.to_upper(), &"InkCardName")
+	field_card.band = TargetSheet._label(strip, band.to_upper(), &"InkCardName")
 	field_card.art.add_slab(strip, Hud.INK, 0.0, Vector2.ZERO, STRIP_PAD)
 	for k: int in int(_band_skulls.get(band, 0)):
 		field_card.art.add_icon(Hud._spacer(strip, Vector2.ONE * SKULL), "skull")
-	var chip := _chip(header, 10.0)
+	var chip := TargetSheet._chip(header, 10.0)
 	chip.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 	chip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	chip.grow_vertical = Control.GROW_DIRECTION_BOTH
 	chip.offset_right = -CARD_PAD
-	field_card.cc = _label(chip, "", &"SectorChip")
+	field_card.cc = TargetSheet._label(chip, "", &"SectorChip")
 	field_card.art.add_slab(chip, Hud.PAPER, 3.0, Vector2(3, 3), Vector2.ZERO)
 
-	field_card.thumbnail = Minimap.new()
+	field_card.thumbnail = TargetSheet.Minimap.new()
 	field_card.thumbnail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	field_card.thumbnail.rotation_degrees = Hud.CARD_TURNS[index % 2]
 	field_card.thumbnail.pivot_offset_ratio = Vector2(0.5, 0.5)
@@ -661,17 +601,17 @@ func _build_card(index: int, band: String) -> FieldCard:
 	lines.add_theme_constant_override("separation", 2)
 	body.add_child(lines)
 	field_card.column = lines
-	field_card.colony = _label(lines, "Rival colony", &"InkCardName")
+	field_card.colony = TargetSheet._label(lines, "Rival colony", &"InkCardName")
 	field_card.colony.uppercase = true
 	field_card.colony.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	field_card.art.add_slab(field_card.colony, Hud.INK, 0.0, Vector2.ZERO, Vector2(Hud.NAME_PAD[0], Hud.NAME_PAD[1]))
 	Hud._spacer(lines, Vector2(0, 4))
 	for res: String in _catalog.resources:
-		var row := _row(lines, 8)
+		var row := TargetSheet._row(lines, 8)
 		field_card.art.add_icon(Hud._spacer(row, Hud.COST_ICON), res)
 		field_card.loot_rows[res] = row
-		field_card.loot[res] = _label(row, "", &"InkCardCost")
-	field_card.no_loot = _label(lines, "No loot", &"InkCardCost")
+		field_card.loot[res] = TargetSheet._label(row, "", &"InkCardCost")
+	field_card.no_loot = TargetSheet._label(lines, "No loot", &"InkCardCost")
 	var chevron := Control.new()
 	chevron.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.add_child(chevron)
@@ -730,141 +670,29 @@ func _stamp(body: Control) -> Control:
 	stamp.add_theme_constant_override("margin_right", 20 + int(Hud.SHADOW_SMALL.x))
 	stamp.add_theme_constant_override("margin_bottom", int(Hud.SHADOW_SMALL.y))
 	centre.add_child(stamp)
-	var art := Art.new()
+	var art := TargetSheet.Art.new()
 	stamp.add_child(art)
-	var row := _row(stamp, 6)
+	var row := TargetSheet._row(stamp, 6)
 	art.add_slab(row, Hud.GOLD, Hud.BORDER, Hud.SHADOW_SMALL, Vector2(16, -2))
 	art.add_icon(Hud._spacer(row, Vector2.ONE * STAMP_STAR), "star")
-	_label(row, "CLEARED", &"SectorStamp")
+	TargetSheet._label(row, "CLEARED", &"SectorStamp")
 	Hud._spacer(row, Vector2(4, 0))
 	return stamp
 
 
-## The detail page: on the left the minimap on its tile, with the band's strip over its corner, and
-## the legend under it, a row of swatch chips; on the right the outpost's name in yellow with its
-## Command Center's chip, the loot on paper chips, what the field holds on four paper tiles, and
-## Back and Attack at the bottom right. The chips, the swatches and the tiles are one drawing (Art)
-## under their words.
+## The detail page: the target sheet, hidden until a field's card opens it; its Back goes back to
+## the fields and its Attack is the map's.
 func _build_detail(parent: Control) -> void:
-	_detail = Control.new()
-	_detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_detail.visible = false
-	parent.add_child(_detail)
-	var art := Art.new()
-	_detail.add_child(art)
-	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var page := HBoxContainer.new()
-	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	page.add_theme_constant_override("separation", DETAIL_GAP)
-	_detail.add_child(page)
-	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-	var left := VBoxContainer.new()
-	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	left.add_theme_constant_override("separation", LEGEND_GAP)
-	page.add_child(left)
-	_minimap = Minimap.new()
-	_minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_minimap.cast = Hud.SHADOW_CARD
-	_minimap.custom_minimum_size = Vector2.ONE * MINIMAP_MIN
-	_minimap.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	left.add_child(_minimap)
-	# One row, wrapping only where the minimap is too small for it (a narrow safe area).
-	_legend = HFlowContainer.new()
-	_legend.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_legend.add_theme_constant_override("h_separation", 6)
-	_legend.add_theme_constant_override("v_separation", 8)
-	left.add_child(_legend)
-	_legend.resized.connect(_fit_detail)
-	for entry: Array in LEGEND:
-		var chip := _chip(_legend, 6.0)
-		var row := _row(chip, 4)
-		var swatch := Hud._spacer(row, Vector2.ONE * SWATCH)
-		_label(row, str(entry[0]), &"SectorLegend")
-		art.add_slab(chip, Hud.TROUGH, Hud.CHIP_RING, Vector2(3, 3), Vector2.ZERO)
-		art.add_slab(swatch, entry[1], Hud.CHIP_RING, Vector2.ZERO, Vector2.ZERO, 0.0)
-	_detail.resized.connect(_fit_detail)
-
-	var side := VBoxContainer.new()
-	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	side.add_theme_constant_override("separation", 12)
-	page.add_child(side)
-	var title := _row(side, 18)
-	_detail_name = _label(title, "Rival colony", &"SectorName")
-	_detail_name.uppercase = true
-	var chip_room := CenterContainer.new()
-	chip_room.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title.add_child(chip_room)
-	var chip := _chip(chip_room, 12.0)
-	_detail_cc = _label(chip, "", &"SectorChip")
-	art.add_slab(chip, Hud.PAPER, 3.0, Vector2(4, 4), Vector2.ZERO)
-	_label(side, "LOOT", &"SectorHeading")
-	var loot := HFlowContainer.new()
-	loot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	loot.add_theme_constant_override("h_separation", 16)
-	loot.add_theme_constant_override("v_separation", 12)
-	side.add_child(loot)
-	# The battle result's loot chips (BattleLootChip, the amount in BattleLoot).
-	for res: String in _catalog.resources:
-		var loot_chip := PanelContainer.new()
-		loot_chip.theme_type_variation = &"BattleLootChip"
-		loot_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		loot.add_child(loot_chip)
-		var row := _row(loot_chip, 6)
-		var icon := HudIcon.new()
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		icon.custom_minimum_size = CHIP_ICON
-		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		icon.kind = res
-		row.add_child(icon)
-		_detail_chips[res] = loot_chip
-		_detail_loot[res] = _label(row, "", &"BattleLoot")
-		_detail_loot[res].size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_detail_no_loot = _label(loot, "No loot", &"SectorHeading")
-	Hud._spacer(side, Vector2(0, 6))
-	var tiles := GridContainer.new()
-	tiles.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tiles.columns = 2
-	tiles.add_theme_constant_override("h_separation", 18)
-	tiles.add_theme_constant_override("v_separation", 18)
-	side.add_child(tiles)
-	for i: int in 4:
-		var tile := _chip(tiles, 18.0)
-		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		art.add_slab(tile, Hud.PAPER, Hud.BORDER, Hud.SHADOW_SMALL, Vector2.ZERO, 0.0)
-		var lines := VBoxContainer.new()
-		lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lines.add_theme_constant_override("separation", -6)
-		tile.add_child(lines)
-		_detail_figures.append(_label(lines, "", &"SectorFigure"))
-		var word := _label(lines, "", &"SectorTileText")
-		word.uppercase = true
-		_detail_words.append(word)
-	var gap := Control.new()
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	side.add_child(gap)
-	var buttons := _row(side, 22)
-	buttons.alignment = BoxContainer.ALIGNMENT_END
-	_back_button = _button("BACK", BACK_SIZE, &"BarButton", &"ui_tap_soft")
-	_back_button.pressed.connect(_show_fields)
-	buttons.add_child(_back_button)
-	_attack_button = _button("ATTACK", ATTACK_SIZE, &"CommitButton")
-	_attack_button.pressed.connect(func() -> void:
+	_sheet = TargetSheet.new()
+	_sheet.setup(_catalog)
+	_sheet.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_sheet.visible = false
+	_sheet.audio = audio
+	_sheet.back_pressed.connect(_show_fields)
+	_sheet.attack_pressed.connect(func(index: int, field: Dictionary) -> void:
 		if _detail_index >= 0:
-			attack_pressed.emit(_detail_index, _field))
-	buttons.add_child(_attack_button)
-
-
-## The minimap's side: as tall as the page leaves above the legend, between MINIMAP_MIN and
-## MINIMAP_MAX.
-func _fit_detail() -> void:
-	var room := _detail.size.y - _legend.size.y - LEGEND_GAP - _minimap.cast.y
-	var side := clampf(floorf(room), MINIMAP_MIN, MINIMAP_MAX)
-	if _minimap.custom_minimum_size.x != side:
-		_minimap.custom_minimum_size = Vector2(side, side)
+			attack_pressed.emit(index, field))
+	parent.add_child(_sheet)
 
 
 ## A card's outpost, Command Center and loot from its raid target; its band never changes, as the
@@ -879,20 +707,6 @@ func _fill(field_card: FieldCard, target: RaidTarget) -> void:
 		field_card.loot[res].text = Format.amount(amount)
 		any = any or amount > 0
 	field_card.no_loot.visible = not any
-
-
-## The detail's band, outpost, Command Center and loot from the field's raid target.
-func _fill_detail(target: RaidTarget) -> void:
-	_minimap.show_band(target.band.to_upper(), BAND_COLORS.get(target.band, Hud.ACCENT), int(_band_skulls.get(target.band, 0)))
-	_detail_name.text = target.name
-	_detail_cc.text = "CC %d" % target.cc
-	var any := false
-	for res: String in _detail_loot:
-		var amount: int = target.loot.get(res, 0)
-		_detail_chips[res].visible = amount > 0
-		_detail_loot[res].text = Format.amount(amount)
-		any = any or amount > 0
-	_detail_no_loot.visible = not any
 
 
 ## The variation of a field card in `band` (SectorCard_<band>, made by Hud._make_theme): its header
@@ -915,381 +729,3 @@ func _button(text: String, min_size: Vector2, variation: StringName = &"", tap: 
 
 func _tap(key: StringName) -> void:
 	audio.play(key, Audio.TAP_JITTER)
-
-
-## A label of `variation` saying `text`, in `parent`.
-func _label(parent: Control, text: String, variation: StringName) -> Label:
-	var label := Label.new()
-	label.theme_type_variation = variation
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.text = text
-	parent.add_child(label)
-	return label
-
-
-## A row in `parent`, its parts `separation` apart and centred down it.
-func _row(parent: Control, separation: int) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", separation)
-	parent.add_child(row)
-	return row
-
-
-## A chip's room in `parent`: its content `across` px in from either side and a quarter of that
-## down, for a slab of the drawing (Art) to fill.
-func _chip(parent: Control, across: float) -> MarginContainer:
-	var chip := MarginContainer.new()
-	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	for side: String in ["margin_left", "margin_right"]:
-		chip.add_theme_constant_override(side, int(across))
-	for side: String in ["margin_top", "margin_bottom"]:
-		chip.add_theme_constant_override(side, int(across / 4.0))
-	parent.add_child(chip)
-	return chip
-
-
-## What a card, the stamp or the detail lays under its words, as one triangle array: the HUD's
-## MarkArt (its icons, each in its room) with slanted boxes under them (InkBox.slab: strips, chips,
-## tiles, swatches), each at the place of the control it was given (its room, laid out by the
-## containers, a turn included), the boxes in the order they were added and the icons over them,
-## only while that control shows. The drawing is kept while every room stays where it was and shows
-## as it did, so showing the map draws it again as it is; a room that moves, resizes, shows or hides
-## builds it again.
-class Art:
-	extends Hud.MarkArt
-
-	## Per box: its room, colour, border, shadow, padding round the room and slant.
-	var _rooms: Array[Control] = []
-	var _fills: PackedColorArray = PackedColorArray()
-	var _borders: PackedFloat32Array = PackedFloat32Array()
-	var _casts: PackedVector2Array = PackedVector2Array()
-	var _pads: PackedVector2Array = PackedVector2Array()
-	var _slants: PackedFloat32Array = PackedFloat32Array()
-	var _pen: HudIcon.Pen
-	## Where every room was, and whether it showed, when the drawing was built.
-	var _key: PackedFloat32Array = PackedFloat32Array()
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	## A box `color` round `room`, grown by `pad`, slanted `slant` degrees, with a `border` px ink
-	## border (none at 0) and a hard `cast` shadow (none at zero).
-	func add_slab(room: Control, color: Color, border: float, cast: Vector2, pad: Vector2,
-			slant: float = Hud.SLANT) -> void:
-		_rooms.append(room)
-		_fills.append(color)
-		_borders.append(border)
-		_casts.append(cast)
-		_pads.append(pad)
-		_slants.append(slant)
-		_watch(room)
-
-	## HudIcon's `kind`, in its own colours or all in `tint`, filling `room`, over the boxes.
-	func add_icon(room: Control, kind: String, tint: Color = Color.TRANSPARENT) -> int:
-		_watch(room)
-		return super.add_icon(room, kind, tint)
-
-	## An icon's kind is not in the kept drawing's key, so a change drops the drawing.
-	func set_icon(index: int, kind: String) -> void:
-		if kinds[index] != kind:
-			_pen = null
-		super.set_icon(index, kind)
-
-	## Redraws when `room`, or a container that moves it, moves, resizes, shows or hides.
-	func _watch(room: Control) -> void:
-		room.item_rect_changed.connect(queue_redraw)
-		room.visibility_changed.connect(queue_redraw)
-		var at := room.get_parent()
-		while at != null and at is Container:
-			if not at.item_rect_changed.is_connected(queue_redraw):
-				at.item_rect_changed.connect(queue_redraw)
-			at = at.get_parent()
-
-	func _draw() -> void:
-		var key := PackedFloat32Array()
-		var to_here := get_global_transform().affine_inverse()
-		for room: Control in _rooms + icons:
-			var place := to_here * room.get_global_transform()
-			key.append_array(PackedFloat32Array([1.0 if room.is_visible_in_tree() else 0.0, place.x.x, place.x.y,
-				place.y.x, place.y.y, place.origin.x, place.origin.y, room.size.x, room.size.y]))
-		if _pen == null or key != _key:
-			_key = key
-			_pen = HudIcon.Pen.new()
-			_paint(_pen)
-		_pen.draw(self)
-
-	func _paint(pen: HudIcon.Pen) -> void:
-		var to_here := get_global_transform().affine_inverse()
-		for i: int in _rooms.size():
-			if _rooms[i].is_visible_in_tree():
-				InkBox.slab(pen, to_here * _rooms[i].get_global_transform(), Rect2(Vector2.ZERO, _rooms[i].size).grow_individual(
-					_pads[i].x, _pads[i].y, _pads[i].x, _pads[i].y), _slants[i], _fills[i], _borders[i], _casts[i])
-		super._paint(pen)
-
-
-## The outpost of a field seen from above, on a trough tile with an ink border and a hard shadow,
-## drawn as the HUD's icons are (HudIcon.Pen), in one of two looks by its size, and built once per
-## field (show_field) and drawn only then, on a resize and when its band changes: one triangle
-## array. At a card's size (under BOLD_CELL pixels a cell) a scan plate: the field's ground in a
-## frame of its band's colour, a faint ink grid over it and a vignette darkening it towards the rim;
-## the walled compound as one polygon, the hull of the wall cells, in the walls' grey with an ink
-## line; the Command Center a violet diamond in an ink ring, each defence a red disc, each storage
-## (a deposit is one) a gold square, nothing else. Larger (the detail's), the chunky drawing: the
-## ground a rounded square with an ink outline and a flat shadow, each building a flat fill in its
-## role's colour with an ink outline and a shadow, walls a plain fill, traps not at all (they are
-## hidden). Over the detail's, once the band is shown (show_band), the band's word on a slanted strip
-## of its colour across the top-left corner with a skull per step of difficulty on it (a card shows
-## its band on its header instead). An empty field ({}) draws the ground alone.
-class Minimap:
-	extends Control
-
-	## The cells of margin round the field, and how far a building's and a wall's fill stand in from
-	## their footprint's edge, in cells.
-	const PAD := 1.0
-	const INSET := 0.14
-	const WALL_INSET := 0.06
-	const BOLD_CELL := 6.0
-	## The tile: how far in from its edge the field is drawn.
-	const TILE_INSET := 10.0
-	## The plate, in pixels: its ink edge and the band's frame inside it; the grid's lines each way
-	## and their ink; the vignette's steps, each a disc of the half side's share and how much darker
-	## than the ground it is, the outermost first, over the corners darker still (PLATE_RIM).
-	const EDGE := 2.0
-	const FRAME := 4.0
-	const GRID_LINES := 6
-	const GRID_INK := Color(Hud.INK, 0.1)
-	const PLATE_RIM := 0.32
-	const VIGNETTE := [[1.0, 0.2], [0.8, 0.1], [0.6, 0.0]]
-	## The compound's fill and line, and the marks' sizes.
-	const HULL_FILL := Color(WALL_COLOR, 0.4)
-	const HULL_LINE := 2.0
-	const HQ_MARK := 16.0
-	const HQ_RING := 2.0
-	const DEFENCE_MARK := 6.0
-	const STORAGE_MARK := 7.0
-	## The band's strip: where its word sits (reaching past the tile's left edge), the room round
-	## the word, its border and shadow; its skulls' size and step.
-	const STRIP_AT := Vector2(4, 18)
-	const STRIP_PAD := Vector2(12, 3)
-	const STRIP_BORDER := 3.0
-	const STRIP_CAST := Vector2(4, 4)
-	const SKULL := 24.0
-	const SKULL_STEP := 24.0
-
-	enum Role { HQ, DEFENCE, STORAGE, OTHER }
-
-	## The tile's hard shadow.
-	var cast: Vector2 = Hud.SHADOW_SMALL
-	## Per building drawn: its footprint in cells (x, y, size) and its role; walls apart, drawn
-	## first, without outlines, and the hull of their cells.
-	var _rects: Array[Rect2] = []
-	var _roles: PackedInt32Array = PackedInt32Array()
-	var _walls: Array[Rect2] = []
-	var _hull: PackedVector2Array = PackedVector2Array()
-	var _grid: Vector2i = Vector2i(48, 48)
-	## The field shown, so showing it again (its detail opened again) changes nothing.
-	var _shown: Dictionary = {}
-	## The band: its colour, its skulls and its word on the strip.
-	var _band_color: Color = Hud.ACCENT
-	var _skulls: int = 0
-	var _ribbon: Label
-	## The drawing, kept: drawn again as it is when the map opens, built again only once the field,
-	## the band or the size has changed (_rebuild).
-	var _pen: HudIcon.Pen
-	var _pen_size: Vector2 = Vector2.ZERO
-
-	func _init() -> void:
-		_ribbon = Label.new()
-		_ribbon.theme_type_variation = &"SectorRibbon"
-		_ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_ribbon.position = STRIP_AT
-		_ribbon.visible = false
-		_ribbon.resized.connect(_rebuild)
-		add_child(_ribbon)
-
-	## Lays out `field` (OutpostGenerator.generate) for drawing; nothing for the field already shown.
-	func show_field(catalog: Catalog, field: Dictionary) -> void:
-		if is_same(field, _shown):
-			return
-		_shown = field
-		_grid = catalog.grid_size
-		_rects.clear()
-		_roles.clear()
-		_walls.clear()
-		var corners := PackedVector2Array()
-		var defender: Dictionary = field.get("defender", {})
-		for entry: Variant in defender.get("buildings", []):
-			var building: Dictionary = entry
-			var type := str(building["type"])
-			var cell: Array = building["cell"]
-			var size := catalog.size_of(type)
-			var rect := Rect2(float(cell[0]), float(cell[1]), size, size)
-			match catalog.battle_class(type):
-				Catalog.CLASS_TRAP:
-					continue
-				Catalog.CLASS_WALL:
-					_walls.append(rect)
-					corners.append_array(PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y),
-						rect.end, Vector2(rect.position.x, rect.end.y)]))
-					continue
-				Catalog.CLASS_HQ:
-					_roles.append(Role.HQ)
-				Catalog.CLASS_DEFENSE:
-					_roles.append(Role.DEFENCE)
-				Catalog.CLASS_RESOURCE:
-					# A storage, as the generator's role has it; a deposit is one. A collector is
-					# the rest.
-					var storage: Dictionary = catalog.level_stats(type, int(building["level"])).get("storage", {})
-					_roles.append(Role.STORAGE if not storage.is_empty() else Role.OTHER)
-				_:
-					_roles.append(Role.OTHER)
-			_rects.append(rect)
-		_hull = Geometry2D.convex_hull(corners) if corners.size() >= 3 else PackedVector2Array()
-		# The hull comes back closed, its first point again at its end.
-		if _hull.size() > 1 and _hull[0] == _hull[_hull.size() - 1]:
-			_hull.remove_at(_hull.size() - 1)
-		_rebuild()
-
-	## Shows the band on the strip: `word` in `color`, `skulls` skulls on it.
-	func show_band(word: String, color: Color, skulls: int) -> void:
-		_ribbon.text = word
-		_ribbon.visible = word != ""
-		if color != _band_color or skulls != _skulls:
-			_band_color = color
-			_skulls = skulls
-			_rebuild()
-
-	## The band's word on the strip.
-	func band_text() -> String:
-		return _ribbon.text
-
-	## The buildings laid out for drawing (walls and traps not counted; the plate shows the
-	## Command Center, the defences and the storages of them), and the walls.
-	func drawn() -> int:
-		return _rects.size()
-
-	func walls_drawn() -> int:
-		return _walls.size()
-
-	func _draw() -> void:
-		if _pen == null or _pen_size != size:
-			_pen = HudIcon.Pen.new()
-			_pen_size = size
-			InkBox.slab(_pen, Transform2D.IDENTITY, Rect2(Vector2.ZERO, size), 0.0, Hud.TROUGH, Hud.BORDER, cast)
-			var inner := Rect2(Vector2.ZERO, size).grow(-TILE_INSET)
-			if inner.size.x / (maxf(_grid.x, _grid.y) + 2.0 * PAD) < BOLD_CELL:
-				_draw_plate(_pen, inner)
-			else:
-				_draw_chunky(_pen, inner)
-			_draw_band(_pen)
-		_pen.draw(self)
-
-	## Drops the drawing kept, so the next draw builds it again.
-	func _rebuild() -> void:
-		_pen = null
-		queue_redraw()
-
-	## The scan plate in `plate`, in pixels.
-	func _draw_plate(pen: HudIcon.Pen, plate: Rect2) -> void:
-		pen.add_fill(InkBox.corners(plate), _band_color, false)
-		var inner := plate.grow(-EDGE - FRAME)
-		pen.add_fill(InkBox.corners(inner), GROUND_COLOR.darkened(PLATE_RIM), false)
-		var centre := inner.get_center()
-		var half := minf(inner.size.x, inner.size.y) / 2.0
-		for step: Array in VIGNETTE:
-			var share: float = step[0]
-			var dark: float = step[1]
-			pen.add_fill(Hud._circle(centre, half * share, 48), GROUND_COLOR.darkened(dark), true)
-		for i: int in range(1, GRID_LINES):
-			var x := inner.position.x + inner.size.x * i / GRID_LINES
-			var y := inner.position.y + inner.size.y * i / GRID_LINES
-			pen.add_stroke(PackedVector2Array([Vector2(x, inner.position.y), Vector2(x, inner.end.y)]), 1.0, GRID_INK, false)
-			pen.add_stroke(PackedVector2Array([Vector2(inner.position.x, y), Vector2(inner.end.x, y)]), 1.0, GRID_INK, false)
-		var cell := inner.size / Vector2(_grid)
-		if _hull.size() >= 3:
-			var hull := PackedVector2Array()
-			for point: Vector2 in _hull:
-				hull.append(inner.position + point * cell)
-			pen.add_fill(hull, HULL_FILL, false)
-			pen.add_stroke(hull, HULL_LINE, Hud.INK, true)
-		# The defences under the storages, the Command Center over both.
-		for role: int in [Role.DEFENCE, Role.STORAGE, Role.HQ]:
-			for i: int in _rects.size():
-				if _roles[i] != role:
-					continue
-				var at := inner.position + _rects[i].get_center() * cell
-				match role:
-					Role.DEFENCE:
-						pen.add_fill(Hud._circle(at, DEFENCE_MARK / 2.0, 10), DEFENCE_COLOR, true)
-					Role.STORAGE:
-						var side := STORAGE_MARK / 2.0
-						pen.add_fill(PackedVector2Array([at + Vector2(-side, -side), at + Vector2(side, -side),
-							at + Vector2(side, side), at + Vector2(-side, side)]), STORAGE_COLOR, true)
-					Role.HQ:
-						var reach := HQ_MARK / 2.0
-						var diamond := PackedVector2Array([at + Vector2(0, -reach), at + Vector2(reach, 0),
-							at + Vector2(0, reach), at + Vector2(-reach, 0)])
-						pen.add_fill(diamond, HQ_COLOR, false)
-						pen.add_stroke(diamond, HQ_RING, Hud.INK, true)
-		pen.add_stroke(InkBox.corners(inner), 1.5, Hud.INK, true)
-		pen.add_stroke(InkBox.corners(plate.grow(-EDGE / 2.0)), EDGE, Hud.INK, true)
-
-	## The chunky drawing, in the 40-unit box fitted to `inner`.
-	func _draw_chunky(pen: HudIcon.Pen, inner: Rect2) -> void:
-		pen.fit(inner)
-		var unit := HudIcon.BOX / (maxf(_grid.x, _grid.y) + 2.0 * PAD)
-		var ground := _corners(Rect2(Vector2.ZERO, Vector2.ONE * HudIcon.BOX), 1.2)
-		for shadow: bool in [true, false]:
-			pen.shadow = shadow
-			pen.shape(ground, GROUND_COLOR)
-			pen.outline(ground)
-		pen.shadow = false
-		for rect: Rect2 in _walls:
-			pen.facet(_square(rect, WALL_INSET, unit), WALL_COLOR)
-		for shadow: bool in [true, false]:
-			pen.shadow = shadow
-			for i: int in _rects.size():
-				var points := _square(_rects[i], INSET, unit)
-				pen.shape(points, _role_color(_roles[i]))
-				pen.outline(points)
-		pen.shadow = false
-
-	## The band's strip with its skulls, in pixels, over the drawing: a slanted box of the band's
-	## colour with an ink border and a hard shadow round the word and the skulls after it.
-	func _draw_band(pen: HudIcon.Pen) -> void:
-		if not _ribbon.visible:
-			return
-		var word := Rect2(_ribbon.position, _ribbon.size)
-		var strip := Rect2(word.position, word.size + Vector2(_skulls * SKULL_STEP + 4.0, 0.0)).grow_individual(
-			STRIP_PAD.x, STRIP_PAD.y, STRIP_PAD.x, STRIP_PAD.y)
-		InkBox.slab(pen, Transform2D.IDENTITY, strip, Hud.SLANT, _band_color, STRIP_BORDER, STRIP_CAST)
-		var middle := word.get_center().y
-		for k: int in _skulls:
-			var x := word.end.x + 4.0 + k * SKULL_STEP
-			HudIcon.paint(pen, "skull", Rect2(Vector2(x, middle - SKULL / 2.0), Vector2.ONE * SKULL))
-
-	static func _role_color(role: int) -> Color:
-		match role:
-			Role.HQ:
-				return HQ_COLOR
-			Role.DEFENCE:
-				return DEFENCE_COLOR
-			Role.STORAGE:
-				return STORAGE_COLOR
-		return OTHER_COLOR
-
-	## A footprint in box units, `inset` cells in from each side.
-	static func _square(rect: Rect2, inset: float, unit: float) -> PackedVector2Array:
-		var from := (rect.position + Vector2.ONE * (PAD + inset)) * unit
-		var to := (rect.end + Vector2.ONE * (PAD - inset)) * unit
-		return PackedVector2Array([from, Vector2(to.x, from.y), to, Vector2(from.x, to.y)])
-
-	## A rect with its corners cut at `cut` box units: the ground's rounded look at this scale.
-	static func _corners(rect: Rect2, cut: float) -> PackedVector2Array:
-		var a := rect.position
-		var b := rect.end
-		return PackedVector2Array([Vector2(a.x + cut, a.y), Vector2(b.x - cut, a.y), Vector2(b.x, a.y + cut),
-			Vector2(b.x, b.y - cut), Vector2(b.x - cut, b.y), Vector2(a.x + cut, b.y), Vector2(a.x, b.y - cut),
-			Vector2(a.x, a.y + cut)])

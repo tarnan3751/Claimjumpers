@@ -10,7 +10,8 @@ from the theme (**Shapes**). `ModelPreview` (`model_preview.gd`), a node under i
 pictures, the buildings' and the units'. The battle's attack HUD, `BattleHud` (`battle_hud.gd`), is a `CanvasLayer` of its
 own in the same theme (**Battle HUD**).
 `SectorMap` (`sector_map.gd`), the expeditions' screen, is a full panel the HUD hosts
-(**Sector map**).
+(**Sector map**), built on three parts a second screen can reuse: the raid targets (`raid_target.gd`,
+`raid_targets.gd`), the target sheet (`target_sheet.gd`) and the outpost layouts (`outpost_layouts.gd`).
 
 ## The touch rule
 
@@ -843,7 +844,7 @@ detail), every part drawn in the HUD's style.
 | Header | A row 76 tall (`HEADER_HEIGHT`): "SECTOR" in Bangers 44 (2 px spread) in yellow (`SectorTitle`) on a slanted ink caption box (`SectorTitleBox`: ink, -8 degrees, no border, the box turned -2 degrees, `TITLE_TURN`); then, at the right, **Scan** (`ScanButton`: `ConfirmButton`'s cyan with its band, 56 tall and at least 200 wide, its width fixed at the first open for its widest countdown, each digit tried at every digit, so the header never re-sorts as it counts down, `_fit_scan`; its text 72 px in from its left) with the `scan` sticker (34 px, 30 in from its left, sinking with the button): "SCAN" while a scan is allowed (the first always), else disabled and counting down, "SCAN  3h 00m" (`scan_seconds_left`, `Format.duration`), the mark at 55 % with the text; hidden while a field's detail shows; and the close button, the cross (`CloseButton`, `Hud.add_cross`). The room between the title and the first button showing is the toast's while the map is open (**Messages**). |
 | Hint | "Scan to refresh: your Command Center has grown" in Bangers 22 in ink (`SectorHintText`) on a yellow caption strip (`SectorHint`: a 4 px ink border, a 5 px shadow, slanted -8 degrees, the box turned -1 degree), under the title at the left, while the sector's snapshot is of a lower Command Center than the base's (`state.sector.cc < state.cc_level()`), on the fields' page only (Scan hides with the detail). |
 | Fields | A paper card per field, filled from its raid target (**Raid targets**, below), in a grid (`GridContainer`, 18 apart each way, `GAP`) of three columns where the area the panel is laid out in leaves at least 1,180 px across (`WIDE_PANEL`), else two (a narrow safe area), set on `open` and on a resize. The grid fills a `ScrollContainer` (vertical, its bar hidden) that takes the rest of the panel, with 8 px kept at its right and bottom for the shadows (`SHADOW_ROOM`); the cards fill their columns' width and are as tall as two rows fill it (`_fit_cards`, again whenever it resizes, as when the hint shows), so three columns by two rows fill the panel with no empty band; in two columns the cards are shorter by a gutter and 48 px (`PEEK`), so the third row's header shows under the two above it and says the fields scroll, never shorter than 196 (`CARD_MIN`). The cards are described below. |
-| Detail | A field's card opens it (`show_field(index)`; a cleared field, or one that is not a field, opens nothing and returns false), with the field already laid out (below), or laid out then if it has not come yet. Two columns 28 apart. **Left:** the **minimap** on its trough tile with a 7 px shadow (below), square, as tall as the page leaves above the legend, 300 to 540 px (`_fit_detail`), with the band on a strip over its top-left corner; under it, 12 apart, the **legend**, a row of five small swatch chips (a trough chip, slanted, a 2 px ink border, a 3 px shadow: a 14 px square swatch of the colour in a 2 px ink border and the word in Lilita One 17 in paper, `SectorLegend`): Command Center, Defences, Storages, Walls, Other; it is an `HFlowContainer`, so where the minimap is too narrow for it (a narrow safe area) it wraps to a second row, and the minimap shrinks for it. **Right**, top to bottom: the outpost's name, "RIVAL COLONY", in Bangers 52 in yellow (`SectorName`), with its Command Center on a paper chip, "CC 9" (Bangers 22 in ink, `SectorChip`; a 3 px ink border, a 4 px shadow, slanted -8); "LOOT" (`SectorHeading`, Bangers 22 in paper); the loot, the battle result's paper loot chips (`BattleLootChip`, **Battle HUD**), one per resource with a target above 0, its icon in full colour at 30 px and the amount in ink at 24 (`BattleLoot`), 16 apart, wrapping on a narrow safe area ("No loot" when none has one); what the field holds on four paper tiles in a 2×2 block, 18 apart (a 4 px ink border, a 5 px shadow, upright): each a figure in Bangers 56 in ink (`SectorFigure`) over its word in Lilita One 18 in the dim ink (`SectorTileText`), "24 / DEFENCES", "64 / WALLS", "5 / STORAGES", "2 / OUTSIDE THE WALLS" (the deposits, counted among the storages), singular at one (traps stay hidden); and, anchored to the panel's bottom right, **Back** (`BarButton`, paper, 170×72), back to the fields, and **ATTACK** (`CommitButton`, yellow, 300×72), 22 apart, which emits `attack_pressed(index, field)`. |
+| Detail | The field's target sheet (`TargetSheet`, **Target sheet** below). A field's card opens it (`show_field(index)`; a cleared field, or one that is not a field, opens nothing and returns false), with the field already laid out (below), or laid out then if it has not come yet. Two columns 28 apart. **Left:** the **minimap** on its trough tile with a 7 px shadow (below), square, as tall as the page leaves above the legend, 300 to 540 px (`TargetSheet._fit`), with the band on a strip over its top-left corner; under it, 12 apart, the **legend**, a row of five small swatch chips (a trough chip, slanted, a 2 px ink border, a 3 px shadow: a 14 px square swatch of the colour in a 2 px ink border and the word in Lilita One 17 in paper, `SectorLegend`): Command Center, Defences, Storages, Walls, Other; it is an `HFlowContainer`, so where the minimap is too narrow for it (a narrow safe area) it wraps to a second row, and the minimap shrinks for it. **Right**, top to bottom: the outpost's name, "RIVAL COLONY", in Bangers 52 in yellow (`SectorName`), with its Command Center on a paper chip, "CC 9" (Bangers 22 in ink, `SectorChip`; a 3 px ink border, a 4 px shadow, slanted -8); "LOOT" (`SectorHeading`, Bangers 22 in paper); the loot, the battle result's paper loot chips (`BattleLootChip`, **Battle HUD**), one per resource with a target above 0, its icon in full colour at 30 px and the amount in ink at 24 (`BattleLoot`), 16 apart, wrapping on a narrow safe area ("No loot" when none has one); what the field holds on four paper tiles in a 2×2 block, 18 apart (a 4 px ink border, a 5 px shadow, upright): each a figure in Bangers 56 in ink (`SectorFigure`) over its word in Lilita One 18 in the dim ink (`SectorTileText`), "24 / DEFENCES", "64 / WALLS", "5 / STORAGES", "2 / OUTSIDE THE WALLS" (the deposits, counted among the storages), singular at one (traps stay hidden); and, anchored to the panel's bottom right, **Back** (`BarButton`, paper, 170×72), back to the fields, and **ATTACK** (`CommitButton`, yellow, 300×72), 22 apart, which emits `attack_pressed(index, field)`. |
 
 **Field cards.** Each card is a button in its band's variation (`SectorMap.card_variation(band)`,
 `SectorCard_<band>`, made in `_make_theme` by the build cards' `_ink_card`, upright and with the
@@ -871,7 +872,7 @@ with a 4 px ink border and a 5 px shadow, scaled down until its turned box lies 
 
 **Drawn parts.** Everything a card lays under its words (the band's strip and its skulls, the chip,
 the name's strip, the loot's icons and the chevron), the stamp's strip and star, and the detail's
-chips, swatches and tiles are each one triangle array (`SectorMap.Art`: the HUD's `MarkArt`, its icons
+chips, swatches and tiles are each one triangle array (`TargetSheet.Art`: the HUD's `MarkArt`, its icons
 over slanted boxes drawn with `InkBox.slab`), drawn at the place the containers gave each part's room,
 a turn included. The drawing
 is kept while every room stays where it was and shows as it did, so opening the map draws it again as
@@ -887,7 +888,25 @@ always said), `band`, `cc`, `loot` (the targets by resource), `seed` (the field'
 state with no node access, and a fresh list each call; it is presentation and never saved. A card
 is filled from the outpost of its field (a target of another kind has no card).
 
-**The minimap** (`SectorMap.Minimap`) draws a field from above with `HudIcon.Pen`, one triangle array,
+**Target sheet.** `TargetSheet` (`target_sheet.gd`, a `Control`) is the detail's content and
+behaviour on its own, for any screen to show: `setup(catalog)`, then `show_target(target, field = {})`
+fills it from a `RaidTarget` (the band's strip, the name, the Command Center, the loot) and its laid-out
+field (`OutpostGenerator.generate`'s shape: the minimap and the four tiles); with no field yet it shows
+the **waiting** state, the minimap's ground alone, every tile's figure "?" (`WAITING`) and Attack
+disabled, until `set_field(field)` brings it. It emits `back_pressed` and `attack_pressed(index,
+field)`, the target's index (-1 for a target that is not an outpost) and the field shown; Attack does
+nothing while waiting. It never assumes an outpost: a field is read as a battle's defender, its
+`deposits` counted only when it has them. Its `audio` plays Back's and Attack's taps (the sector map
+hands it its own; without one they are silent). `set_field` takes no index, so a host that hears
+`OutpostLayouts.field_ready(index)` checks that index against the shown target's before calling it.
+Queries: `target()`, `field()`, `is_waiting()`, `minimap()`, `attack_button()`, `back_button()`;
+`TargetSheet.band_skulls(catalog)` gives each band's skulls, and `BAND_COLORS` each
+band's colour (`SectorMap.BAND_COLORS` is the same). The sheet is `MOUSE_FILTER_STOP` over its own
+rect, so no touch on it reaches what lies under it, and its containers are IGNORE; it plays its own
+buttons' taps in any host, and its host the sound of its opening (the sector map's `field_open`).
+Inside the sector map it fills the page under the header, looking as the detail always has.
+
+**The minimap** (`TargetSheet.Minimap`) draws a field from above with `HudIcon.Pen`, one triangle array,
 on a trough tile (`TROUGH`, a 4 px ink border, a hard shadow: 5 px on a card, 7 on the detail),
 the field 10 px in from the tile's edge (`TILE_INSET`), in one of two looks by its size. Under 6 px a
 cell (`BOLD_CELL`: a card's plate) it is a **scan plate**: the field's ground (`FIELD_DARK`) in a 4 px
