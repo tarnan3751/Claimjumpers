@@ -246,6 +246,9 @@ var _glide_from: PackedVector2Array = PackedVector2Array()
 var _offsets: PackedVector2Array = PackedVector2Array()
 var _since: PackedFloat32Array = PackedFloat32Array()
 var _turned: PackedFloat32Array = PackedFloat32Array()
+## Per label, whether it is kept inside the labels' room as drawn (1 while it glides, and after, as it
+## fades out, when it began fading on the way).
+var _clamped: PackedByteArray = PackedByteArray()
 ## The marker's moves: its planet (-1 for none), its alpha, its glide from the planet before (its
 ## centre's offset from its planet and its side when the glide began, and as last drawn).
 var _marker_k: int = -1
@@ -1103,9 +1106,9 @@ func _step_label(k: int, delta: float, fresh: bool) -> void:
 
 ## Label `k` drawn: on its planet's centre this frame plus its offset, the offset for its side and
 ## its box as the looks' cross-fade has it, or, gliding, part way round from where the glide began;
-## kept inside the labels' room while it glides; its two looks laid in its box against its planet's
-## side, each at its share of the cross-fade; at
-## its alpha, grown from APPEAR_SCALE about its planet's side as it fades in. Its drawn rect (scaled as
+## kept inside the labels' room while it glides (and as it fades out, if it began to on the way); its
+## two looks laid in its box against its planet's side, each at its share of the cross-fade; at its
+## alpha, grown from APPEAR_SCALE about its planet's side as it fades in. Its drawn rect (scaled as
 ## drawn) is kept for picking, unseen as well.
 func _draw_label(k: int, to_local: Transform2D) -> void:
 	var label := _labels[k]
@@ -1120,8 +1123,14 @@ func _draw_label(k: int, to_local: Transform2D) -> void:
 		offset = _arc(_glide_from[k], offset, t)
 	_offsets[k] = offset
 	var at := _centres[k] + offset - box * 0.5
+	# Round the planet, kept inside the labels' room it is gliding to a place in; and so on, should it
+	# start fading out on the way, until it is gone (let go there, it would jump to where its glide
+	# was heading, a place its planet's move has since put out of the room).
 	if _glides[k] < 1.0:
-		# Round the planet, kept inside the labels' room it is gliding to a place in.
+		_clamped[k] = 1
+	elif _shown[k] == 1 or _alphas[k] <= 0.0:
+		_clamped[k] = 0
+	if _clamped[k] == 1:
 		at = at.clamp(_room_rect.position, (_room_rect.end - box).max(_room_rect.position))
 	var anchor := _anchor(offset)
 	var grown := 1.0 - (1.0 - _alphas[k]) * (1.0 - _alphas[k])
@@ -1293,6 +1302,7 @@ func _size_label_moves() -> void:
 	_offsets.resize(count)
 	_since.resize(count)
 	_turned.resize(count)
+	_clamped.resize(count)
 	_reset_labels(before)
 
 

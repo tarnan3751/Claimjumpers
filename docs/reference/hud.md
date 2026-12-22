@@ -903,7 +903,8 @@ and hides by fading, in over 0.15 s (`FADE_IN`, growing from 85 % of its size ab
 `APPEAR_SCALE`) and out over 0.12 s (`FADE_OUT`), staying on its planet as it fades. The labels'
 room (the screen under the header and the hint, left of the sheet; `label_room()`) and the planets
 are hard limits: a showing label whose side crosses one changes side at once where another fits (the
-glide, kept inside the room on its way) and otherwise fades out at once, so it never stays clipped,
+glide, kept inside the room on its way, and still kept there should it start fading out on the
+way) and otherwise fades out at once, so it never stays clipped,
 off screen or under the header or the sheet. Only another label in its way is softer: a label rests
 0.4 s after each change (`REST`), and one that appeared a moment ago keeps its side over another label
 rather than hide; one that changed side a moment ago hides rather than change side again; one that
