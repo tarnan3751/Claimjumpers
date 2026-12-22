@@ -4,9 +4,10 @@ extends HarnessScenario
 ## EPOCHS epochs of a copy of the game's base: every target an outpost in field-index order, its id
 ## "o:<epoch>:<index>", its owner "Rival colony" and its name two parts of the word lists, none
 ## shared within a system (the names seen and those stepped on from a clash logged); its centre inside its band's ring before the stretch (RaidTargets.RINGS);
-## its radius in range; every planet's surface at least RaidTargets.GAP from every other's and from
-## the home planet's; inside the system's bound after the stretch (|x| <= STRETCH * SYSTEM_RADIUS,
-## |y| <= SYSTEM_RADIUS, the far edge included); the angles spread on the screen (with six or more
+## its radius in range; every planet's reach (TARGET_REACH times its radius, the home planet's
+## HOME_REACH) at least RaidTargets.GAP from every other's and from the home planet's; its centre
+## distance plus its reach within SYSTEM_RADIUS before the stretch, and its reach inside the
+## system's bound after it (|x| <= STRETCH * SYSTEM_RADIUS, |y| <= SYSTEM_RADIUS); the angles spread on the screen (with six or more
 ## targets no wedge of WEDGE degrees about the home planet empty, with three or more no half-plane);
 ## the same inputs giving the same places, and the next epoch others. The worst gap, the bounding
 ## box, the widest empty angle and what one call of RaidTargets.of costs are logged. The sector map, opened on the game's base, shows each
@@ -17,8 +18,8 @@ extends HarnessScenario
 
 const SEEDS := 100
 const EPOCHS := [0, 1, 7]
-## The field counts per band of the crowded catalogs: 12 fields, 48 (past what the bands' rings
-## hold) and 72 (well past what the system holds inside SYSTEM_RADIUS).
+## The field counts per band of the crowded catalogs: 12 fields, then 48 and 72, past what the
+## bands' rings and the system inside SYSTEM_RADIUS hold.
 const MANY := [4, 16, 24]
 ## The widest empty wedge about the home planet allowed with six targets or more, in degrees.
 const WEDGE := 120.0
@@ -94,7 +95,10 @@ func _check_spread(catalog: Catalog, state: BaseState) -> void:
 					problems.append("%s (%s) %.3f from home" % [target.id, target.band, distance])
 				if target.radius < RaidTargets.RADIUS_MIN or target.radius > RaidTargets.RADIUS_MAX:
 					problems.append("%s radius %.3f" % [target.id, target.radius])
-				var edge := Rect2(target.place - Vector2.ONE * target.radius, Vector2.ONE * 2.0 * target.radius)
+				var reach := target.radius * RaidTargets.TARGET_REACH
+				if distance + reach > RaidTargets.SYSTEM_RADIUS + EPSILON:
+					problems.append("%s reaches %.3f from home before the stretch" % [target.id, distance + reach])
+				var edge := Rect2(target.place - Vector2.ONE * reach, Vector2.ONE * 2.0 * reach)
 				box = edge if box.size == Vector2.ZERO else box.merge(edge)
 				if absf(edge.position.x) > RaidTargets.STRETCH * RaidTargets.SYSTEM_RADIUS + EPSILON \
 						or absf(edge.end.x) > RaidTargets.STRETCH * RaidTargets.SYSTEM_RADIUS + EPSILON \
@@ -165,14 +169,14 @@ func _check_crowded(per_band: int) -> void:
 		for target: RaidTarget in targets:
 			var ring: Vector2 = RaidTargets.RINGS[target.band]
 			var distance := Vector2(target.place.x / RaidTargets.STRETCH, target.place.y).length()
-			furthest = maxf(furthest, distance + target.radius)
+			furthest = maxf(furthest, distance + target.radius * RaidTargets.TARGET_REACH)
 			if distance < ring.x - EPSILON or distance > ring.y + EPSILON:
 				out_of_ring += 1
-			if distance + target.radius > RaidTargets.SYSTEM_RADIUS + EPSILON:
+			if distance + target.radius * RaidTargets.TARGET_REACH > RaidTargets.SYSTEM_RADIUS + EPSILON:
 				out_of_bound += 1
 	check(catalog.expedition_field_count() == 3 * per_band and placed == 30 * per_band and worst >= RaidTargets.GAP - EPSILON,
 		"%d fields: all placed in 10 systems, the worst gap %.3f" % [3 * per_band, worst])
-	say("%d fields: %d of %d outside their band's ring, %d past SYSTEM_RADIUS, the furthest far edge %.2f before the stretch"
+	say("%d fields: %d of %d outside their band's ring, %d past SYSTEM_RADIUS, the furthest reach %.2f before the stretch"
 		% [3 * per_band, out_of_ring, placed, out_of_bound, furthest])
 
 
@@ -181,15 +185,15 @@ func _catalog_from(rules: Dictionary) -> Catalog:
 		FileAccess.get_file_as_string(Catalog.UNITS_PATH), FileAccess.get_file_as_string(Catalog.ABILITIES_PATH))
 
 
-## The least room between two planets' surfaces, the home planet's included.
+## The least room between two planets' reaches, the home planet's included.
 static func _worst_gap(targets: Array[RaidTarget]) -> float:
 	var worst := INF
 	for i: int in targets.size():
 		var a := targets[i]
-		worst = minf(worst, a.place.length() - RaidTargets.HOME_RADIUS - a.radius)
+		worst = minf(worst, a.place.length() - RaidTargets.HOME_REACH - a.radius * RaidTargets.TARGET_REACH)
 		for j: int in i:
 			var b := targets[j]
-			worst = minf(worst, a.place.distance_to(b.place) - a.radius - b.radius)
+			worst = minf(worst, a.place.distance_to(b.place) - (a.radius + b.radius) * RaidTargets.TARGET_REACH)
 	return worst
 
 

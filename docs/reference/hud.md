@@ -904,23 +904,27 @@ target in list order, random per scan and the same for the same sector and epoch
 `SeededRng` (never `randf`); the places are floats, not bit for bit the same on every platform, which
 is harmless as they are presentation and never saved (a server would send the places, or take the
 client's). The system's stream (`PLACE_SALT`, the seed, the epoch) turns the circle and
-shuffles a slot of it per target; target i's own stream (that and i) draws its radius, 0.45 to 0.8
+shuffles a slot of it per target; target i's own stream (that and i) draws its radius, 0.55 to 0.95
 (`RADIUS_MIN`, `RADIUS_MAX`), then up to 24 tries (`TRIES`) of a distance from the home planet's centre
-in its band's ring before the stretch (`RINGS`: easy 2.6 to 3.6, even 3.8 to 5.0, hard 5.2 to 6.5;
-another band, a player's later, 2.6 to 6.5, `ANY_RING`) and an angle in its slot, 15 to 85 % across it
+in its band's ring before the stretch (`RINGS`: easy 3.4 to 4.1, even 4.4 to 5.3, hard 5.6 to 6.6;
+another band, a player's later, 3.4 to 6.6, `ANY_RING`) and an angle in its slot, 15 to 85 % across it
 (`JITTER`). The plane is stretched 1.4 along x (`STRETCH`), the screen's width, and the angle is the
 one the stretched place shows (the slots divide the screen's circle, not the plane's before the
 stretch), so with six targets no wedge wider than about 100 degrees about the home planet is empty.
-A try is kept when the planet's surface lies at least 0.6 (`GAP`) from the home planet's
-(`HOME_RADIUS` 1.0) and from every planet's placed before it, measured after the stretch. With none
+Planets are spaced by their **reach**, the circle their rings and moons stay inside: a target's is
+1.35 times its radius (`TARGET_REACH`), the home planet's 1.92 world units from its centre
+(`HOME_REACH`; its radius is `HOME_RADIUS`, 1.2); the planet models use the same two numbers. A
+try is kept when the planet's reach lies at least 0.25 (`GAP`) from the home planet's and from every planet's placed before it,
+measured after the stretch. With none
 kept, a deterministic search: its ring at six distances by 72 angles from its slot round, then the
-whole of `ANY_RING`, then both again at the least radius, then rings 1.0 apart past 6.5 until one has
-room, so placing always ends. Before the stretch no planet's far edge lies past `SYSTEM_RADIUS` (7.5);
-after it every planet lies inside the ellipse of semi-axes 10.5 along x and 7.5 along y. Measured (the
+whole of `ANY_RING`, then both again at the least radius, then rings 1.0 apart past 6.6 until one has
+room, so placing always ends. Before the stretch no target's centre distance plus its reach lies past
+`SYSTEM_RADIUS` (8.0); after it every target's reach lies inside the ellipse of semi-axes 11.2 along x
+and 8.0 along y. Measured (the
 `raid_targets` scenario, `tools/harness/README.md`): six fields always land in their band's ring with
-every gap at least 0.61, within about ±9.7 by ±7.2 world units, never with more than 100 degrees empty
-about the home planet; 12 fields still keep their rings, 48 start to leave them (and a few go past
-`SYSTEM_RADIUS`). One call of `of` costs about 0.6 ms on the development Mac (six summaries and the
+every gap between reaches at least 0.25, their reaches within about ±10.3 by ±7.8 world units, never with more than 100 degrees empty
+about the home planet; 12 fields still keep their rings; at 48 most leave them and many go past
+`SYSTEM_RADIUS`. One call of `of` costs about 0.6 ms on the development Mac (six summaries and the
 places) and keeps nothing: a screen caches its result, as the sector map does, keyed on the sector's
 seed, epoch, Command Center, capacity and cleared fields.
 

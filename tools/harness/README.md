@@ -347,11 +347,11 @@ game's new base, the sector map's cards show each target's band, name and Comman
 for 100 sector seeds at epochs 0, 1 and 7 (300 systems of the six fields): each target an outpost in
 field-index order with its id and owner, its colony's name two parts of the word lists and no
 two of a system the same; its centre inside its band's ring before the stretch;
-its radius in range; every surface at least `RaidTargets.GAP` from every other's and the home
-planet's; inside the system's bound after the stretch; the angles spread on the screen (with six
+its radius in range; every planet's reach (its rings and moons) at least `RaidTargets.GAP` from every
+other's and the home planet's; inside the system's bound before and after the stretch; the angles spread on the screen (with six
 targets no 120 degree wedge about the home planet empty); the same inputs placing it again the same,
 and the next epoch elsewhere. It logs the names seen and those stepped on from a clash, the worst gap,
-the bounding box, the widest empty angle and the average cost of one `RaidTargets.of` call (0.62, about ±9.7 by ±7.2 world units, 100 degrees and
+the bounding box, the widest empty angle and the average cost of one `RaidTargets.of` call (0.25, about ±10.3 by ±7.8 world units, 100 degrees and
 about 0.6 ms on the development Mac's run). A catalog with no expedition gives no targets; catalogs
 of 12, 48 and 72 fields still place every one with the gaps held, over 10 seeds each, and log how
 many left their band's ring or went past `SYSTEM_RADIUS`. Headless; no screenshots; about 5 s.
