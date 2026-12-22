@@ -1,0 +1,295 @@
+class_name SystemView
+extends Node3D
+## The planetary system's scene (docs/reference/input-camera.md, **The system view**): swapped into
+## the main viewport in the base's place while the system map is open, as a battle is
+## (main._show_system). It holds the backdrop (PlanetModels.backdrop), one sun light along
+## PlanetModels.SUN, the home planet (PlanetModels.home_data at the base's Command Center level) at
+## the origin, a planet a raid target (PlanetModels.target_data) at its place on the system's plane
+## (y = 0; a target's place.x on world x, place.y on world z), its camera (SystemCamera, with an
+## environment of its own: the base's, clearing to PlanetModels.SPACE) and its own WorldInput, the
+## gestures the screen (SystemMap) turns into pans, zooms and taps.
+##
+## The planets are built off the main thread: show_planets() hands the array work (PlanetModels.home_data,
+## target_data, about 70 ms for seven) to one WorkerThreadPool task (BuildJob), and collect(), which
+## the screen calls every frame it is open, makes their nodes on the main thread once the task has
+## finished (PlanetModels.node, a fraction of a millisecond each). A planet is built once: the home
+## planet again only when the Command Center's level changes, a target's only when its id or its
+## cleared flag does. Opening, the task has the pull-back's half second under the iris; a planet not
+## in by the time the iris opens pops in as it arrives. A scan's new set changes over: the old planets
+## shrink out (CHANGE_OUT seconds) while the new set builds, and pop in as they arrive (CHANGE_IN,
+## overshooting a little), each one tween, no script per planet per frame. A show_planets() while a task runs
+## waits for it to finish, then starts again from the latest; a task's result for an older call is
+## dropped. Out of the tree the task runs on, its nodes made at the next collect(); freed, the view
+## waits for it.
+##
+## Planets cast no shadow (their bodies' casting turned off as they come); the light casts one only
+## so the planets draw with the shader variants the base has compiled.
+
+## The scene's light: as strong as the base's key light; how far its (empty) shadow reaches.
+const SUN_ENERGY := 1.0
+const SHADOW_REACH := 80.0
+## The backdrop's seed and how far it spreads from the origin each way: past what the camera sees
+## below the system's plane at the widest zoom with the focus anywhere in the pan's bounds (about 34
+## units at 20:9), with room.
+const BACKDROP_SEED := 7
+const BACKDROP_EXTENT := 45.0
+## A scan's change-over: the old set's shrink and the new set's pop, seconds.
+const CHANGE_OUT := 0.22
+const CHANGE_IN := 0.3
+
+var camera: SystemCamera
+var input: WorldInput
+## The targets shown, and their planets, in the same order (null until built).
+var targets: Array[RaidTarget] = []
+var planets: Array[Node3D] = []
+var home: Node3D
+var _home_level: int = -1
+var _sun: DirectionalLight3D
+## The planets shrinking out, freed when their tween ends.
+var _leaving: Array[Node3D] = []
+## The change-over's tweens, killed when it is finished at once.
+var _tweens: Array[Tween] = []
+## The build task running (null for none), and the count of show_planets() calls, which a task's result
+## must match to be used.
+var _job: BuildJob
+var _generation: int = 0
+## Whether the planets arriving pop in (a scan's change-over, or any arriving while the system shows).
+var _pop: bool = false
+
+
+## The array work of the planets to build, on a WorkerThreadPool thread: its inputs, copied on the
+## main thread; its results, written by the task only and read after wait_for_task_completion.
+class BuildJob:
+	var generation: int
+	## The home planet's level, 0 for none to build.
+	var cc: int = 0
+	## Per target to build: its place in the view's list and its inputs.
+	var slots: PackedInt32Array = PackedInt32Array()
+	var seeds: PackedInt64Array = PackedInt64Array()
+	var radii: PackedFloat32Array = PackedFloat32Array()
+	var loots: Array[Dictionary] = []
+	var bands: PackedStringArray = PackedStringArray()
+	var kinds: PackedStringArray = PackedStringArray()
+	var cleared: PackedByteArray = PackedByteArray()
+	var task: int = -1
+	var home: PlanetModels.PlanetData
+	var results: Array[PlanetModels.PlanetData] = []
+
+	func run() -> void:
+		if cc > 0:
+			home = PlanetModels.home_data(cc)
+		for i: int in slots.size():
+			results.append(PlanetModels.target_data(seeds[i], radii[i], loots[i], bands[i], kinds[i], cleared[i] == 1))
+
+
+func setup() -> void:
+	camera = SystemCamera.new()
+	add_child(camera)
+	_sun = DirectionalLight3D.new()
+	_sun.basis = Basis.looking_at(PlanetModels.SUN.normalized(), Vector3.UP)
+	_sun.light_color = MaterialKit.SUN
+	_sun.light_energy = SUN_ENERGY
+	# A shadowed light, as the base's is, so the planets draw with the shader variants the base has
+	# already compiled (with a light casting none their first frame cost a compile of about 85 ms);
+	# the planets cast none, so its shadow pass draws nothing.
+	_sun.shadow_enabled = true
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	_sun.directional_shadow_max_distance = SHADOW_REACH
+	add_child(_sun)
+	add_child(PlanetModels.backdrop(BACKDROP_SEED, BACKDROP_EXTENT))
+	input = WorldInput.new()
+	add_child(input)
+
+
+## The first time in the world, the camera takes the world's environment (the base's: its ambient
+## light and tonemap) clearing to PlanetModels.SPACE in place of its sky, which is drawn for the
+## base's fixed orthographic angle. A copy of it, not an environment built anew: the planets then
+## draw with the shader variants the base has compiled, where a new one cost a frame of about 85 ms.
+func _enter_tree() -> void:
+	if camera.environment != null:
+		return
+	var environment := get_world_3d().environment.duplicate() as Environment
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = PlanetModels.SPACE
+	camera.environment = environment
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_finish_job()
+
+
+## Shows the home planet at Command Center `cc_level` and `new_targets`: a planet a target, the ones
+## whose id and cleared flag stand kept, the rest built off the main thread (collect). A set of other
+## ids (a scan, another base) changes over when `animate`: the old planets shrink out and the new
+## pop in; otherwise the old go at once. True when the planets changed.
+func show_planets(cc_level: int, new_targets: Array[RaidTarget], animate: bool) -> bool:
+	var same_set := new_targets.size() == targets.size()
+	for i: int in mini(new_targets.size(), targets.size()):
+		same_set = same_set and new_targets[i].id == targets[i].id
+	var changed := cc_level != _home_level
+	if same_set:
+		for i: int in new_targets.size():
+			if new_targets[i].cleared != targets[i].cleared:
+				if planets[i] != null:
+					planets[i].queue_free()
+				planets[i] = null
+				changed = true
+		targets = new_targets
+	else:
+		changed = true
+		_kill_tweens()
+		for planet: Node3D in planets:
+			if planet == null:
+				continue
+			if animate:
+				_leaving.append(planet)
+				var out := planet.create_tween()
+				out.tween_property(planet, "scale", Vector3.ONE * 0.01, CHANGE_OUT).set_trans(Tween.TRANS_BACK) \
+					.set_ease(Tween.EASE_IN)
+				out.tween_callback(_left.bind(planet))
+				_tweens.append(out)
+			else:
+				planet.queue_free()
+		targets = new_targets
+		planets.clear()
+		planets.resize(targets.size())
+		_pop = animate
+	if changed:
+		_home_level = cc_level
+		_generation += 1
+		_build()
+	return changed
+
+
+## Starts the build of what is missing (the home planet at its level, the targets with no planet),
+## unless a task runs: then _take starts it once that task is done.
+func _build() -> void:
+	if _job != null:
+		return
+	var job := BuildJob.new()
+	job.generation = _generation
+	if home == null or home.get_meta(&"level", 0) != _home_level:
+		job.cc = _home_level
+	for i: int in targets.size():
+		if planets[i] != null:
+			continue
+		var target := targets[i]
+		job.slots.append(i)
+		job.seeds.append(target.seed)
+		job.radii.append(target.radius)
+		var loot: Dictionary = {}
+		for res: String in target.loot:
+			loot[res] = target.loot[res]
+		job.loots.append(loot)
+		job.bands.append(target.band)
+		job.kinds.append(target.kind)
+		job.cleared.append(1 if target.cleared else 0)
+	if job.cc == 0 and job.slots.is_empty():
+		return
+	job.task = WorkerThreadPool.add_task(job.run, false, "Build the system's planets")
+	_job = job
+
+
+## Makes the nodes of the planets the build task has finished, on the main thread; the screen calls
+## it every frame it is open. Nothing while the task runs, or with none. True when planets came.
+func collect() -> bool:
+	if _job == null or not WorkerThreadPool.is_task_completed(_job.task):
+		return false
+	return _take()
+
+
+## Waits for the build under way, if any, and makes its nodes: for the harness and for leaving.
+func finish_build() -> void:
+	while _job != null:
+		_take()
+
+
+## Takes the finished task's result (waiting for it) and, unless a later show_planets() made it stale,
+## makes its nodes; then starts the build of whatever is still missing.
+func _take() -> bool:
+	var job := _job
+	_job = null
+	WorkerThreadPool.wait_for_task_completion(job.task)
+	var came := false
+	if job.generation == _generation:
+		if job.home != null:
+			if home != null:
+				home.queue_free()
+			home = PlanetModels.node(job.home)
+			home.set_meta(&"level", job.cc)
+			_add(home, false)
+			came = true
+		for i: int in job.slots.size():
+			var slot := job.slots[i]
+			if slot < planets.size() and planets[slot] == null:
+				var planet := PlanetModels.node(job.results[i])
+				planet.position = place_of(targets[slot])
+				planets[slot] = planet
+				_add(planet, _pop)
+				came = true
+	_build()
+	return came
+
+
+## A planet's node into the scene, its body casting no shadow; popping in when `pop`.
+func _add(planet: Node3D, pop: bool) -> void:
+	for child: Node in planet.get_children():
+		(child as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(planet)
+	if pop:
+		planet.scale = Vector3.ONE * 0.01
+		var tween := planet.create_tween()
+		tween.tween_interval(CHANGE_OUT)
+		tween.tween_property(planet, "scale", Vector3.ONE, CHANGE_IN).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_tweens.append(tween)
+
+
+## Whether a scan's change-over, or a build, is under way.
+func is_changing() -> bool:
+	if not _leaving.is_empty() or _job != null:
+		return true
+	for planet: Node3D in planets:
+		if planet == null or planet.scale.x < 0.999:
+			return true
+	return false
+
+
+## Ends a change-over at once: the build waited for, the old planets gone, the new at their size.
+func finish_change() -> void:
+	finish_build()
+	_kill_tweens()
+	for planet: Node3D in _leaving:
+		planet.queue_free()
+	_leaving.clear()
+	for planet: Node3D in planets:
+		if planet != null:
+			planet.scale = Vector3.ONE
+
+
+## A target's planet centre in the world.
+static func place_of(target: RaidTarget) -> Vector3:
+	return Vector3(target.place.x, 0.0, target.place.y)
+
+
+## How far anything of target `target`'s planet reaches from its centre, world units.
+static func reach_of(target: RaidTarget) -> float:
+	return target.radius * PlanetModels.TARGET_REACH
+
+
+func _kill_tweens() -> void:
+	for tween: Tween in _tweens:
+		tween.kill()
+	_tweens.clear()
+
+
+func _left(planet: Node3D) -> void:
+	_leaving.erase(planet)
+	planet.queue_free()
+
+
+## Waits for a build task running, so no task outlives the view.
+func _finish_job() -> void:
+	if _job != null:
+		WorkerThreadPool.wait_for_task_completion(_job.task)
+		_job = null

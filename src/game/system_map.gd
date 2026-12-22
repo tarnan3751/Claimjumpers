@@ -1,0 +1,1313 @@
+class_name SystemMap
+extends Control
+## The system map (docs/reference/hud.md, **System map**): the raid selection screen, a planetary
+## system round the player's home planet. It is a HUD screen (Hud.add_screen puts it under the HUD's
+## root, on the safe area) over its own 3D scene, SystemView, which main.gd swaps into the main
+## viewport in the base's place while it is open (world_swapped), as a battle is. It reads BaseState
+## and reports presses as signals; it never changes game state: main.gd applies the scan and starts
+## the battle, through PlacementController.
+##
+## What it shows:
+##   the header, as the sector map's was: the title in ink on a paper slab, Scan with its mark and
+##     countdown, the close button; the room between the title and the first button showing is the
+##     HUD's toast's (toast_zone_changed); under it the yellow hint while the sector's snapshot is
+##     of a lower Command Center than the base's;
+##   a label a planet, following it on screen (one loop, _lay_out_labels, run only when the view
+##     changed), its screen size the same at every zoom: far (the planet under NEAR_PX across) the
+##     band's colour as a chip with its skulls and the total loot in short (every target of a scan
+##     holds the same mix of resources, so a single coin would say nothing); near three short
+##     lines, the colony's name, "Rival colony · CC n" with the band's skulls, and the loot's coins
+##     with their amounts in short (Format.compact); a cleared planet's the CLEARED stamp; the home
+##     planet's "HOME" and its Command Center level. Each goes below its planet (clear of its rings
+##     and moons), or beside or above it where that would cover another label, a planet, the header
+##     or the sheet, and is left out where every place would; the selected planet's is hidden while
+##     the sheet shows the same, and the selection marker (SelectionMarker) frames that planet instead;
+##   the TargetSheet, on a screen panel docked at the right (SHEET_SHARE of the width), the safe
+##     area's full height, while a target is selected: waiting for its field (OutpostLayouts, a child
+##     of the screen, laying it out off the main thread) and then with Attack, or cleared; its Back
+##     closes it and deselects. While it shows, the header ends left of it and Scan hides. On a safe
+##     area under SHEET_TALL its panel's margins tighten, so the sheet fits whole on the notched phone
+##     (642 px tall) open or cleared; only under SHEET_FLOOR (about 600 px of safe area, 636 for a
+##     cleared target) does it scroll in its panel, shown at its bottom so Back and Attack show.
+##
+## Gestures come through the view's own WorldInput (one code path for desktop and phone): a drag
+## pans (SystemCamera.pan, gliding on briefly when let go), a pinch or the wheel zooms about its
+## point, a tap picks the planet whose screen disc, grown to TAP_MIN across, lies nearest the tap
+## (pick): the home planet goes back to the base, a target is selected (the sheet shows and the
+## camera eases to frame it centred in the room the sheet leaves, _select_framing), anything else
+## deselects.
+##
+## In and out: opening pulls back from the base (the base's camera zooms out while an iris in the
+## HUD's ink closes, BASE_OUT seconds), swaps the system in, tight on the home planet, and eases out
+## to the whole system while the iris opens (SYSTEM_IN); leaving (the close button, the home planet,
+## the device's back) plays it the other way and gives the base back exactly as it was (its camera's
+## size and focus). A touch during either skips it (finish_transition); `instant` (a harness hook)
+## makes both complete at once. close() ends it at once and quietly, for Attack's battle.
+##
+## Touch: the screen's root, the labels and every layout container are IGNORE, so a touch on empty
+## space reaches the view's WorldInput; the header's buttons, the title's slab, the hint and the
+## sheet stop theirs.
+
+signal closed
+signal scan_pressed
+## Attack on the selected target: its field index and its layout (OutpostGenerator.generate).
+signal attack_pressed(index: int, field: Dictionary)
+## Where the HUD's toast shows while the map is open: the header's room between the title and Scan,
+## in the HUD's coordinates; a rect with no area once the map has closed.
+signal toast_zone_changed(zone: Rect2)
+## The system's scene is to take the base's place in the world (true), or give it back (false):
+## main.gd swaps the view in or out, with the light and the HUD's base parts.
+signal world_swapped(system_shown: bool)
+
+## Each band's colour; a band not listed takes the HUD's accent.
+const BAND_COLORS := {"easy": MaterialKit.ENERGY, "even": MaterialKit.ARMY, "hard": MaterialKit.DEFENCE}
+const TITLE := "SYSTEM"
+const HINT := "Scan to refresh: your Command Center has grown"
+## The header, as the sector map's: its height, the room kept clear either side of the toast, the
+## turns of the title's and the hint's boxes, Scan's size and its mark.
+const HEADER_HEIGHT := 76.0
+const TOAST_CLEAR := 18.0
+const TITLE_TURN := -2.0
+const HINT_TURN := -1.0
+const SCAN_SIZE := Vector2(200, 56)
+const SCAN_MARK_LEFT := 30.0
+const SCAN_MARK := 34.0
+const SCAN_MARK_GAP := 8.0
+## The sheet's share of the width, and the room between it and the header; its panel's room from the
+## safe area's top and bottom and its content's room inside the panel (left, top, right, bottom; the
+## sheet's hard shadows fall 8 px out at its right and bottom), roomier on a safe area SHEET_TALL tall
+## or more, tighter under it; the least height the sheet holds without clipping at about 434 px
+## across (the notched phone's: its narrow layout's minimap at its least, 64 px; measured from the
+## system_map scenario's parts), and a cleared target's line and stamp more, under which it scrolls.
+const SHEET_SHARE := 0.4
+const SHEET_GAP := 12.0
+const SHEET_TALL := 700.0
+const SHEET_EDGE := 8.0
+const SHEET_PAD := Vector4(14, 8, 14, 12)
+const SHEET_EDGE_SHORT := 0.0
+const SHEET_PAD_SHORT := Vector4(12, 4, 12, 10)
+const SHEET_FLOOR := 584.0
+const SHEET_CLEARED := 36.0
+## The framings: the room kept at the whole system's sides, and under every planet for its far
+## label; the share of the screen's height the home planet fills at the closest zoom; a selected
+## planet's share of the tighter side of the room the sheet leaves, and how long a selection's ease
+## takes.
+const SIDE_ROOM := 24.0
+const FAR_LABEL_ROOM := 48.0
+const CLOSEST_SHARE := 0.5
+const SELECT_SHARE := 0.55
+const SELECT_SECONDS := 0.45
+## A planet's label: near once the planet is this many pixels across; its gap from the reach of the
+## planet's rings and moons; the coins' and skulls' sizes; the boxes' borders and shadows. A planet's tap target is at least
+## TAP_MIN pixels across.
+const NEAR_PX := 90.0
+const LABEL_GAP := 8.0
+const COIN_SMALL := 22.0
+const SKULL := 20.0
+const LABEL_BORDER := 3.0
+const LABEL_SHADOW := Vector2(3, 3)
+const TAP_MIN := 72.0
+## The selection marker's room outside the planet's reach, pixels.
+const MARKER_GAP := 10.0
+## The transition: the base's pull-back and the system's ease out, the system's ease in and the
+## base's return, in seconds; how far the base's camera pulls back (its size times this), and the
+## share of the pull-back done before the iris starts to close; the fade of a quick opening (the
+## return from a battle).
+const BASE_OUT := 0.5
+const SYSTEM_IN := 0.5
+const SYSTEM_OUT := 0.45
+const BASE_IN := 0.4
+const PULL := 5.0
+const IRIS_LATE := 0.4
+const QUICK_FADE := 0.2
+
+enum Phase { CLOSED, BASE_OUT, SYSTEM_IN, OPEN, SYSTEM_OUT, BASE_IN }
+
+## Plays the screen's sounds (main.gd sets it): its buttons' taps, opening, a selection; handed on to
+## the sheet, which plays its own buttons' taps.
+var audio: Audio:
+	set(value):
+		audio = value
+		if _sheet != null:
+			_sheet.audio = value
+## The base's camera, pulled back on the way in and put back as it was on the way out (main.gd sets
+## it).
+var base_camera: IsoCamera
+## A harness hook: the way in and out complete at once.
+var instant: bool = false
+var _catalog: Catalog
+var _state: BaseState
+var _view: SystemView
+var _layouts: OutpostLayouts
+var _phase: Phase = Phase.CLOSED
+## Seconds into the phase.
+var _phase_at: float = 0.0
+## Whether the system has taken the base's place.
+var _swapped: bool = false
+## A quick open's fade of the iris, while it runs.
+var _fade: Tween
+## The base's camera as it was when the map opened.
+var _base_size: float = 0.0
+var _base_focus: Vector3 = Vector3.ZERO
+## Whether the game quit on the device's back before the map took it.
+var _quit_on_back: bool = true
+var _header: HBoxContainer
+var _title: Control
+var _scan_button: Button
+var _scan_mark: HudIcon
+var _scan_fitted: bool = false
+var _close_button: Button
+var _hint: Control
+var _sheet: TargetSheet
+## The sheet's panel, docked at the right, and the scroll the sheet sits in when the safe area is too
+## short for it.
+var _sheet_panel: PanelContainer
+var _sheet_scroll: ScrollContainer
+## The sheet panel's two looks, roomy and short (_fit_sheet).
+var _sheet_boxes: Array[InkBox] = []
+## The header's column (the header and the hint).
+var _column: Control
+var _iris: ColorRect
+var _iris_material: ShaderMaterial
+var _labels_holder: Control
+## The planets' labels: the home planet's first, then a target's each, in the view's order.
+var _labels: Array[PlanetLabel] = []
+## The selected planet's marker, laid out with the labels.
+var _marker: SelectionMarker
+## Each band's skulls: its place in the catalog's order of bands, from 1.
+var _band_skulls: Dictionary[String, int] = {}
+## The boxes the labels are drawn in: the near labels' ink box (by band, its border the band's
+## colour), the far chips (by band), the stamp, the home label's.
+var _near_boxes: Dictionary[String, InkBox] = {}
+var _far_boxes: Dictionary[String, InkBox] = {}
+var _stamp_box: InkBox
+var _home_box: InkBox
+## The selected target's position in the view's targets, -1 for none, and its field laid out.
+var _selected: int = -1
+var _field: Dictionary = {}
+## What the targets were made from (the sector's seed, epoch, Command Center, capacity and cleared
+## fields) and the base's Command Center level, so a refresh makes the targets and the planets again
+## only when it changed.
+var _targets_key: Array = []
+## The whole system's framing (focus x, z and distance as x, z and w), and the view's revision and
+## the screen's size at the labels' last layout.
+var _whole: Vector4 = Vector4.ZERO
+var _laid_revision: int = -1
+var _laid_size: Vector2 = Vector2.ZERO
+## Per planet (the home planet's first), at the last layout: its screen centre and radius; and per
+## label its rect, shown or not.
+var _centres: PackedVector2Array = PackedVector2Array()
+var _radii: PackedFloat32Array = PackedFloat32Array()
+## Per planet, how far its rings and moons reach on screen, which its own label keeps clear of.
+var _reaches: PackedFloat32Array = PackedFloat32Array()
+var _rects: Array[Rect2] = []
+var _shown: PackedByteArray = PackedByteArray()
+## The seconds the Scan button last showed, so a tick sets its text only when they changed.
+var _scan_seconds: int = -1
+
+
+## A planet's label: its root (a column that sizes itself) and its two looks, with the stamp.
+## The selected planet's marker: four comic corner brackets round a square, each a paper keyline
+## under a stroke of the band's colour (so it reads on space and on a nebula plate), drawn in code (lines, so a redraw as the camera eases allocates
+## nothing) and sized and placed by the screen's layout loop (_lay_out_labels), just outside the
+## planet's reach.
+class SelectionMarker:
+	extends Control
+
+	## Each bracket's arm, a share of the side; the paper keyline's width and the colour's inside it.
+	const ARM := 0.26
+	const INK := 9.0
+	const LINE := 4.5
+
+	var color: Color = Hud.ACCENT:
+		set(value):
+			color = value
+			queue_redraw()
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		visible = false
+		resized.connect(queue_redraw)
+
+	func _draw() -> void:
+		var arm := size.x * ARM
+		for pass_index: int in 2:
+			var width := INK if pass_index == 0 else LINE
+			var tint := Hud.PAPER if pass_index == 0 else color
+			for corner: int in 4:
+				var at := Vector2(size.x if corner == 1 or corner == 2 else 0.0, size.y if corner >= 2 else 0.0)
+				var across := Vector2(-1.0 if corner == 1 or corner == 2 else 1.0, 0.0)
+				var down := Vector2(0.0, -1.0 if corner >= 2 else 1.0)
+				# Each arm starts half a stroke past the corner, so the two meet square.
+				draw_line(at - across * width * 0.5, at + across * arm, tint, width)
+				draw_line(at - down * width * 0.5, at + down * arm, tint, width)
+
+
+class PlanetLabel:
+	var root: VBoxContainer
+	var far: PanelContainer
+	var far_total: Label
+	var far_skulls: Array[Control] = []
+	var near: PanelContainer
+	var name: Label
+	var owner: Label
+	var loot_rows: Dictionary[String, Control] = {}
+	var loot: Dictionary[String, Label] = {}
+	var skulls: Array[Control] = []
+	var stamp: PanelContainer
+	var is_near: bool = false
+
+
+func setup(catalog: Catalog) -> void:
+	_catalog = catalog
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	visible = false
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_band_skulls = TargetSheet.band_skulls(catalog)
+	_make_boxes()
+	PlanetModels.setup(catalog)
+	_layouts = OutpostLayouts.new()
+	add_child(_layouts)
+	_layouts.setup(catalog)
+	_layouts.field_ready.connect(_on_field_ready)
+	_view = SystemView.new()
+	_view.setup()
+	_view.input.tapped.connect(_on_tapped)
+	_view.input.drag_started.connect(func(_at: Vector2) -> void: _view.camera.hold())
+	_view.input.dragged.connect(func(at: Vector2, delta: Vector2) -> void: _view.camera.pan(at, delta))
+	_view.input.drag_ended.connect(func(_at: Vector2) -> void: _view.camera.release())
+	_view.input.pinched.connect(func(factor: float, at: Vector2) -> void: _view.camera.zoom_at(factor, at))
+	_view.input.panned.connect(func(at: Vector2, delta: Vector2) -> void: _view.camera.pan(at, delta))
+
+	_labels_holder = Control.new()
+	_labels_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_labels_holder)
+	_labels_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_marker = SelectionMarker.new()
+	_labels_holder.add_child(_marker)
+	_labels.append(_build_home_label())
+	for index: int in catalog.expedition_field_count():
+		_labels.append(_build_label())
+
+	var column := VBoxContainer.new()
+	_column = column
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_theme_constant_override("separation", 12)
+	add_child(column)
+	column.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	column.offset_left = Hud.MARGIN
+	column.offset_top = Hud.MARGIN
+	column.offset_right = -Hud.MARGIN
+	_header = HBoxContainer.new()
+	_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_header.custom_minimum_size = Vector2(0, HEADER_HEIGHT)
+	_header.add_theme_constant_override("separation", 14)
+	column.add_child(_header)
+	var title := PanelContainer.new()
+	title.theme_type_variation = &"SectorTitleBox"
+	# A panel that shows, so it takes its touches (a tap on it never picks a planet behind it).
+	title.mouse_filter = Control.MOUSE_FILTER_STOP
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_header.add_child(title)
+	_title = title
+	var words := Label.new()
+	words.theme_type_variation = &"SectorTitle"
+	words.text = TITLE
+	title.add_child(words)
+	var room := Control.new()
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_header.add_child(room)
+	_scan_button = _button("SCAN", SCAN_SIZE, &"ScanButton")
+	_scan_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_scan_button.pressed.connect(func() -> void: scan_pressed.emit())
+	_header.add_child(_scan_button)
+	_scan_mark = _scan_mark_on(_scan_button)
+	_close_button = _button("", Hud.CLOSE_SIZE, &"CloseButton", &"map_close")
+	_close_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	Hud.add_cross(_close_button)
+	_close_button.pressed.connect(leave)
+	_header.add_child(_close_button)
+	_header.sort_children.connect(_place_toast)
+	_header.item_rect_changed.connect(_place_toast)
+	var hint := PanelContainer.new()
+	hint.theme_type_variation = &"SectorHint"
+	hint.mouse_filter = Control.MOUSE_FILTER_STOP
+	hint.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	column.add_child(hint)
+	var hint_words := Label.new()
+	hint_words.theme_type_variation = &"SectorHintText"
+	hint_words.text = HINT
+	hint.add_child(hint_words)
+	_hint = hint
+
+	# The sheet on a screen panel docked at the right, the full height of the safe area (it needs
+	# more than the room under the header: the header's buttons move left of it while it shows),
+	# in a scroll that takes over only where the safe area is shorter than the sheet needs.
+	_sheet_panel = PanelContainer.new()
+	_sheet_panel.theme_type_variation = &"ScreenPanel"
+	_sheet_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_sheet_panel.visible = false
+	add_child(_sheet_panel)
+	_sheet_panel.anchor_left = 1.0 - SHEET_SHARE
+	_sheet_panel.anchor_right = 1.0
+	_sheet_panel.anchor_top = 0.0
+	_sheet_panel.anchor_bottom = 1.0
+	_sheet_panel.offset_left = 0.0
+	_sheet_panel.offset_right = -Hud.MARGIN
+	_sheet_scroll = ScrollContainer.new()
+	_sheet_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_sheet_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_sheet_panel.add_child(_sheet_scroll)
+	_sheet = TargetSheet.new()
+	_sheet.setup(catalog)
+	_sheet.audio = audio
+	_sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sheet.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_sheet_scroll.add_child(_sheet)
+	_sheet.back_pressed.connect(deselect)
+	_sheet.attack_pressed.connect(func(index: int, field: Dictionary) -> void: attack_pressed.emit(index, field))
+
+	_iris_material = ShaderMaterial.new()
+	_iris_material.shader = preload("res://src/game/iris.gdshader")
+	_iris_material.set_shader_parameter(&"ink", Hud.INK)
+	_iris_material.set_shader_parameter(&"band", Hud.GOLD)
+	_iris = ColorRect.new()
+	_iris.material = _iris_material
+	_iris.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_iris.visible = false
+	add_child(_iris)
+	set_process(false)
+
+
+## Opens the map: the pull-back from the base, then the system (at once when `instant`); `quick`
+## (the return from a battle) goes straight into the system under a short fade. Nothing while it is
+## open or on its way in or out.
+func open(state: BaseState, quick: bool = false) -> void:
+	if _phase != Phase.CLOSED:
+		return
+	audio.play(&"map_open")
+	_quit_on_back = get_tree().quit_on_go_back
+	get_tree().quit_on_go_back = false
+	_fit_scan()
+	_base_size = base_camera.size
+	_base_focus = base_camera.focus
+	visible = true
+	_header.get_parent().visible = false
+	_labels_holder.visible = false
+	_selected = -1
+	_show_sheet(false)
+	# A selection's widened limits never outlive the screen (Attack's close() keeps the selection).
+	_view.camera.drop_allowance()
+	refresh(state)
+	_set_phase(Phase.BASE_OUT)
+	set_process(true)
+	if instant or quick:
+		finish_transition()
+	if instant:
+		_view.finish_build()
+	elif quick:
+		# The way in finished at once above set the phase, so the fade starts after it.
+		# The iris shut over everything (its edge and dots out past the screen), faded out.
+		_set_iris(-_iris_full())
+		_iris.modulate.a = 1.0
+		_fade = _iris.create_tween()
+		_fade.tween_property(_iris, "modulate:a", 0.0, QUICK_FADE)
+		_fade.tween_callback(func() -> void:
+			_iris.visible = false
+			_iris.modulate.a = 1.0)
+
+
+## Leaves the map the way it came in: the system eases in on the home planet under the iris, then
+## the base comes back as it was (at once when `instant`); on the way in, that ends first. The close
+## button, the home planet and the device's back call it.
+func leave() -> void:
+	if _phase != Phase.OPEN and _phase != Phase.BASE_OUT and _phase != Phase.SYSTEM_IN:
+		return
+	if _phase != Phase.OPEN:
+		finish_transition()
+	deselect()
+	_set_phase(Phase.SYSTEM_OUT)
+	_view.camera.ease_to(Vector3.ZERO, _view.camera.min_distance, SYSTEM_OUT)
+	if instant:
+		finish_transition()
+
+
+## Hides the map at once, quietly, wherever it was (Attack's battle takes the world next): the base
+## given back as it was, and closed emitted.
+func close() -> void:
+	if _phase == Phase.CLOSED:
+		return
+	_set_phase(Phase.BASE_IN)
+	finish_transition()
+
+
+## Ends the way in or out under way at once: in, the system shown whole; out, the base as it was and
+## the map closed.
+func finish_transition() -> void:
+	match _phase:
+		Phase.BASE_OUT, Phase.SYSTEM_IN:
+			_swap(true)
+			_show_whole(false)
+			_set_phase(Phase.OPEN)
+		Phase.SYSTEM_OUT, Phase.BASE_IN:
+			_swap(false)
+			base_camera.size = _base_size
+			base_camera.nudge(_base_focus - base_camera.focus)
+			_set_phase(Phase.CLOSED)
+
+
+## The camera at the whole system's framing at once, framed again for the screen as it is now,
+## and the labels laid out over it.
+func show_whole() -> void:
+	_frame_system()
+	_show_whole(false)
+	_lay_out_labels()
+
+
+## Compiles the planets' one new shader (PlanetModels.warm, about 70 ms) where its hitch does not
+## show: main.gd calls it once at boot. The quad goes under the base's camera at its focus's depth,
+## inside its near and far planes, so it draws.
+func warm() -> void:
+	var holder := Node3D.new()
+	base_camera.add_child(holder)
+	holder.position = Vector3(0.0, 0.0, 1.0 - IsoCamera.DISTANCE)
+	PlanetModels.warm(holder)
+	get_tree().create_timer(0.3).timeout.connect(holder.queue_free)
+
+
+## Whether the map is open, or on its way in or out.
+func is_open() -> bool:
+	return _phase != Phase.CLOSED
+
+
+## Whether the way in or out is under way.
+func is_moving() -> bool:
+	return _phase != Phase.CLOSED and _phase != Phase.OPEN
+
+
+## The phase's start: what each shows and does.
+func _set_phase(phase: Phase) -> void:
+	_phase = phase
+	_phase_at = 0.0
+	# A quick open's fade ends with any change of phase, the iris whole again for the way out.
+	if _fade != null and _fade.is_valid():
+		_fade.kill()
+		_iris.modulate.a = 1.0
+	_fade = null
+	match phase:
+		Phase.BASE_OUT:
+			_set_iris(_iris_full())
+		Phase.SYSTEM_IN:
+			_header.get_parent().visible = true
+			_labels_holder.visible = true
+			_place_toast()
+		Phase.OPEN:
+			_iris.visible = false
+			_header.get_parent().visible = true
+			_labels_holder.visible = true
+			_place_toast()
+		Phase.SYSTEM_OUT:
+			_labels_holder.visible = false
+		Phase.BASE_IN:
+			_header.get_parent().visible = false
+			_labels_holder.visible = false
+			toast_zone_changed.emit(Rect2())
+		Phase.CLOSED:
+			_iris.visible = false
+			visible = false
+			_layouts.release()
+			get_tree().quit_on_go_back = _quit_on_back
+			set_process(false)
+			toast_zone_changed.emit(Rect2())
+			closed.emit()
+
+
+## The system in the base's place (true), or the base back (false), once each way.
+func _swap(system: bool) -> void:
+	if system == _swapped:
+		return
+	_swapped = system
+	if system:
+		world_swapped.emit(true)
+		_view.camera.make_current()
+		_view.camera.place(Vector3.ZERO, _view.camera.min_distance)
+		_laid_revision = -1
+	else:
+		_view.camera.stop()
+		_view.camera.drop_allowance()
+		world_swapped.emit(false)
+		base_camera.make_current()
+
+
+## The camera at the whole system's framing: eased there over `seconds`, at once for 0.
+func _show_whole(animate: bool, seconds: float = SYSTEM_IN) -> void:
+	var at := Vector3(_whole.x, 0.0, _whole.z)
+	if animate:
+		_view.camera.ease_to(at, _whole.w, seconds)
+	else:
+		_view.camera.place(at, _whole.w)
+
+
+func _process(delta: float) -> void:
+	if is_moving():
+		_advance_phase(delta)
+	if _view.collect():
+		_laid_revision = -1
+	if _phase == Phase.OPEN or _phase == Phase.SYSTEM_IN:
+		var view_size := get_viewport_rect().size
+		if _view.camera.revision != _laid_revision or view_size != _laid_size:
+			if view_size != _laid_size and _laid_size != Vector2.ZERO:
+				_frame_system()
+				_show_sheet(_sheet_panel.visible)
+			_lay_out_labels()
+
+
+## The way in or out, a frame on: the iris and the base's camera for the phase's share done.
+func _advance_phase(delta: float) -> void:
+	_phase_at += delta
+	var length := _phase_length(_phase)
+	var t := clampf(_phase_at / length, 0.0, 1.0)
+	match _phase:
+		Phase.BASE_OUT:
+			# The base falls away (its size grows by a constant factor a moment, speeding up), and
+			# the iris closes over it once it is well under way.
+			var late := clampf((t - IRIS_LATE) / (1.0 - IRIS_LATE), 0.0, 1.0)
+			_set_iris(lerpf(_iris_full(), 0.0, late * late))
+			base_camera.size = _base_size * pow(PULL, t * t)
+			base_camera.nudge(Vector3.ZERO)
+		Phase.SYSTEM_IN:
+			_set_iris(lerpf(0.0, _iris_full(), 1.0 - (1.0 - t) * (1.0 - t)))
+		Phase.SYSTEM_OUT:
+			_set_iris(lerpf(_iris_full(), 0.0, t * t))
+		Phase.BASE_IN:
+			_set_iris(lerpf(0.0, _iris_full(), 1.0 - (1.0 - t) * (1.0 - t)))
+			var eased := 1.0 - (1.0 - t) * (1.0 - t)
+			base_camera.size = _base_size * pow(PULL, 1.0 - eased)
+			base_camera.nudge(Vector3.ZERO)
+	if t < 1.0:
+		return
+	match _phase:
+		Phase.BASE_OUT:
+			_swap(true)
+			_set_phase(Phase.SYSTEM_IN)
+			_show_whole(true)
+		Phase.SYSTEM_IN:
+			_view.camera.finish_ease()
+			_set_phase(Phase.OPEN)
+		Phase.SYSTEM_OUT:
+			_swap(false)
+			base_camera.size = _base_size * PULL
+			base_camera.nudge(_base_focus - base_camera.focus)
+			_set_phase(Phase.BASE_IN)
+		Phase.BASE_IN:
+			finish_transition()
+
+
+static func _phase_length(phase: Phase) -> float:
+	match phase:
+		Phase.BASE_OUT:
+			return BASE_OUT
+		Phase.SYSTEM_IN:
+			return SYSTEM_IN
+		Phase.SYSTEM_OUT:
+			return SYSTEM_OUT
+		Phase.BASE_IN:
+			return BASE_IN
+	return 1.0
+
+
+## A touch while the way in or out runs skips it.
+func _input(event: InputEvent) -> void:
+	if is_moving() and event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+		finish_transition()
+		get_viewport().set_input_as_handled()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _phase != Phase.CLOSED:
+		# On the way in, the way in ends and the way out starts; on the way out, it ends.
+		if _phase == Phase.SYSTEM_OUT or _phase == Phase.BASE_IN:
+			finish_transition()
+			return
+		_tap(&"map_close")
+		leave()
+	elif what == NOTIFICATION_PREDELETE and _view != null and not _view.is_inside_tree():
+		# The scene is out of the tree while the base shows, so nothing else frees it.
+		_view.free()
+
+
+## The iris's reach that clears the screen's corners, and the iris at `reach` (hidden past it).
+func _iris_full() -> float:
+	return get_viewport_rect().size.length() * 0.62 + 40.0
+
+
+func _set_iris(reach: float) -> void:
+	var rect := get_viewport_rect()
+	_iris.visible = reach < _iris_full()
+	# Over the whole screen, whatever the safe area.
+	_iris.global_position = rect.position
+	_iris.size = rect.size
+	_iris_material.set_shader_parameter(&"size", rect.size)
+	_iris_material.set_shader_parameter(&"centre", rect.size * 0.5)
+	_iris_material.set_shader_parameter(&"reach", reach)
+
+
+## Fills the header, the hint and the planets from the state (a scan, a field cleared, the Command
+## Center grown). The targets are made again only when what they come from changed; a new set (a
+## scan) changes over, deselects and shows the whole system again.
+func refresh(state: BaseState) -> void:
+	_state = state
+	var home := "Command Center %d" % state.cc_level()
+	if _labels[0].owner.text != home:
+		_labels[0].owner.text = home
+		_laid_revision = -1
+	var hint := _hint.visible
+	_show_hint()
+	var sector := state.sector
+	var key := [sector.sector_seed, sector.epoch, sector.cc, sector.capacity.duplicate(), sector.cleared.duplicate(),
+		state.cc_level()]
+	if hint != _hint.visible and key == _targets_key:
+		_frame_system()
+	if key != _targets_key:
+		_targets_key = key
+		var targets := RaidTargets.of(_catalog, state)
+		var old_ids := PackedStringArray()
+		for target: RaidTarget in _view.targets:
+			old_ids.append(target.id)
+		var animate := _swapped and _phase == Phase.OPEN
+		_view.show_planets(state.cc_level(), targets, animate)
+		_fill_labels()
+		var new_set := old_ids.size() != targets.size() or (not targets.is_empty() and not old_ids.has(targets[0].id))
+		if _selected >= 0 and new_set:
+			deselect()
+		elif _selected >= 0 and _view.targets[_selected].cleared:
+			_sheet.show_target(_view.targets[_selected], _field)
+			_fit_sheet()
+		_frame_system()
+		if new_set and _phase == Phase.OPEN:
+			_show_whole(true, SystemView.CHANGE_OUT + SystemView.CHANGE_IN)
+	tick(state)
+
+
+## The 1 s tick: Scan's countdown, its mark dimmed with its text while it cannot be pressed.
+func tick(state: BaseState) -> void:
+	var left := state.scan_seconds_left()
+	if left == _scan_seconds:
+		return
+	_scan_seconds = left
+	_scan_button.disabled = left > 0
+	_scan_button.text = "SCAN" if left == 0 else "SCAN  %s" % Format.duration(left)
+	_scan_mark.modulate.a = Hud.DISABLED_ALPHA if left > 0 else 1.0
+
+
+func _show_hint() -> void:
+	_hint.visible = _state != null and _state.sector.cc < _state.cc_level()
+
+
+## The zoom's range and the pan's bounds for the planets shown, and the whole system's framing:
+## every planet and the home planet inside the room under the header, with room round them for the
+## labels; the closest zoom the home planet filling CLOSEST_SHARE of the screen's height.
+func _frame_system() -> void:
+	var camera := _view.camera
+	var centres := PackedVector3Array([Vector3.ZERO])
+	var radii := PackedFloat32Array([PlanetModels.HOME_REACH])
+	var bounds := Rect2(Vector2.ZERO, Vector2.ZERO)
+	for target: RaidTarget in _view.targets:
+		centres.append(SystemView.place_of(target))
+		radii.append(SystemView.reach_of(target))
+		bounds = bounds.expand(target.place)
+	camera.min_distance = camera.distance_filling(PlanetModels.HOME_RADIUS, CLOSEST_SHARE)
+	var room := _room(false).grow_individual(-SIDE_ROOM, 0.0, -SIDE_ROOM, 0.0)
+	_whole = camera.fit(centres, radii, room, get_viewport_rect().size, LABEL_GAP + FAR_LABEL_ROOM)
+	bounds = bounds.expand(Vector2(_whole.x, _whole.z))
+	camera.setup(bounds, camera.min_distance, maxf(_whole.w, camera.min_distance))
+
+
+## The room the planets are framed in, in screen pixels: under the header (and the hint when it
+## shows), and left of the sheet when `with_sheet`.
+func _room(with_sheet: bool) -> Rect2:
+	var area := get_global_rect()
+	var top := area.position.y + Hud.MARGIN + HEADER_HEIGHT + SHEET_GAP
+	if _hint.visible:
+		top += _hint.get_combined_minimum_size().y + 12.0
+	var right := area.end.x - Hud.MARGIN
+	if with_sheet:
+		right = area.position.x + area.size.x * (1.0 - SHEET_SHARE) - SHEET_GAP
+	return Rect2(area.position.x + Hud.MARGIN, top, right - area.position.x - Hud.MARGIN,
+		area.end.y - Hud.MARGIN - top)
+
+
+## Selects target `i` (its position in the view's targets): the sheet shows it at once, waiting
+## for its field until OutpostLayouts says it is laid out (_on_field_ready), a cleared target in its
+## cleared state; and the camera eases to frame it in the room the sheet leaves (_select_framing).
+## False, and nothing changes, for an index that is not a target.
+func select(i: int) -> bool:
+	if _state == null or i < 0 or i >= _view.targets.size():
+		return false
+	var target := _view.targets[i]
+	_selected = i
+	_field = _layouts.field(target.index)
+	if _field.is_empty():
+		_layouts.request(_state, target.index)
+		_field = _layouts.field(target.index)
+	_sheet.show_target(target, _field)
+	_show_sheet(true)
+	_marker.color = BAND_COLORS.get(target.band, Hud.ACCENT)
+	audio.play(&"field_open")
+	var framing := _select_framing(i + 1)
+	# A planet at the system's edge is framed left of the sheet, past the planets' own bounds, and a
+	# small one nearer than the closest zoom: the camera allows the framing until the deselection
+	# relaxes it back inside its own limits.
+	_view.camera.allow(Vector2(framing.x, framing.z), framing.w)
+	_view.camera.ease_to(Vector3(framing.x, 0.0, framing.z), framing.w, SELECT_SECONDS)
+	return true
+
+
+## The framing (focus x, z and distance as x, z and w) of planet `k` selected: SELECT_SHARE of the
+## tighter side of the room the sheet leaves across (its reach, its rings and moons, then inside the
+## room), centred in it, nearer than the closest zoom where a small planet needs it (select() then
+## allows it). Nothing steps back for the neighbours: what falls behind the sheet is hidden by it, and
+## one poking into the room or partly behind the title or the close button is no matter. Centred,
+## no other planet's centre can lie nearer the room's middle than the selected one's, so the selected
+## planet is always what the room is about.
+func _select_framing(k: int) -> Vector4:
+	var camera := _view.camera
+	var target := _view.targets[k - 1]
+	var fitted := camera.fit(PackedVector3Array([SystemView.place_of(target)]),
+		PackedFloat32Array([target.radius / SELECT_SHARE]), _room(true), get_viewport_rect().size, 0.0,
+		SystemCamera.NEAR * 2.0)
+	return Vector4(fitted.x, 0.0, fitted.z, minf(fitted.w, camera.max_distance))
+
+
+## A field laid out: the sheet's, when it is the selected target's.
+func _on_field_ready(index: int) -> void:
+	if _selected >= 0 and _view.targets[_selected].index == index and _field.is_empty():
+		_field = _layouts.field(index)
+		_sheet.set_field(_field)
+
+
+## No target selected: the sheet closes; the camera stays where it is, but for easing back inside
+## its own limits where the selection's framing went past them (SystemCamera.relax).
+func deselect() -> void:
+	_selected = -1
+	_field = {}
+	_show_sheet(false)
+	_view.camera.relax(SELECT_SECONDS)
+
+
+## The sheet's panel shown or hidden, the header's close button moved left of it while it shows and
+## Scan hidden (as on the sector map's detail, so the toast keeps its room in the narrower header),
+## and the labels laid out again round it.
+func _show_sheet(on: bool) -> void:
+	_sheet_panel.visible = on
+	if on:
+		_fit_sheet()
+	_scan_button.visible = not on
+	_column.offset_right = -Hud.MARGIN - (size.x * SHEET_SHARE + SHEET_GAP if on else 0.0)
+	_laid_revision = -1
+
+
+## The sheet's panel in the screen panel's look, SHEET_EDGE from the safe area's top and bottom with
+## the room SHEET_PAD inside it, or on a safe area under SHEET_TALL the short ones (both boxes made at
+## the first showing, when the theme is there); the sheet at least SHEET_FLOOR tall, a cleared
+## target's line more, so where the safe area is shorter still it scrolls, shown at its bottom, Back
+## and Attack.
+func _fit_sheet() -> void:
+	if _sheet_boxes.is_empty():
+		for pad: Vector4 in [SHEET_PAD, SHEET_PAD_SHORT]:
+			var box := (_sheet_panel.get_theme_stylebox("panel") as InkBox).copy()
+			box.content_margin_left = pad.x
+			box.content_margin_top = pad.y
+			box.content_margin_right = pad.z
+			box.content_margin_bottom = pad.w
+			_sheet_boxes.append(box)
+	var short := size.y < SHEET_TALL
+	_sheet_panel.add_theme_stylebox_override("panel", _sheet_boxes[1 if short else 0])
+	var edge := SHEET_EDGE_SHORT if short else SHEET_EDGE
+	_sheet_panel.offset_top = edge
+	_sheet_panel.offset_bottom = -edge
+	var cleared := _selected >= 0 and _view.targets[_selected].cleared
+	_sheet.custom_minimum_size.y = SHEET_FLOOR + (SHEET_CLEARED if cleared else 0.0)
+	_sheet_scroll.set_deferred(&"scroll_vertical", 1 << 20)
+
+
+## Whether the sheet shows.
+func is_sheet_open() -> bool:
+	return _sheet_panel.visible
+
+
+## The planet a tap at `at` (screen pixels) picks: 0 for the home planet, i + 1 for target i, -1
+## for none. A planet's disc counts grown to TAP_MIN across; a label shown counts as its planet; of
+## several, the nearest centre wins.
+func pick(at: Vector2) -> int:
+	if _laid_revision != _view.camera.revision:
+		_lay_out_labels()
+	var best := -1
+	var nearest := INF
+	for k: int in _centres.size():
+		var reach := maxf(_radii[k], TAP_MIN * 0.5)
+		var away := at.distance_to(_centres[k])
+		var hit := away <= reach or (_shown[k] == 1 and _rects[k].has_point(at))
+		if hit and away < nearest:
+			nearest = away
+			best = k
+	return best
+
+
+func _on_tapped(at: Vector2) -> void:
+	if _phase != Phase.OPEN:
+		return
+	var k := pick(at)
+	if k == 0:
+		_tap(&"map_close")
+		leave()
+	elif k < 0 or not select(k - 1):
+		deselect()
+
+
+## The labels over their planets, for the view as it is now: each planet's screen centre and
+## radius, each label's look (near or far) by its planet's size, and its place, the first of below,
+## right, left and above that lies under the header and the hint, left of the sheet and on screen,
+## and covers no label placed before it and no planet, or none (hidden).
+## Allocates nothing but a look's change (its container sorting again).
+func _lay_out_labels() -> void:
+	var camera := _view.camera
+	_laid_revision = camera.revision
+	_laid_size = get_viewport_rect().size
+	var count := _view.targets.size() + 1
+	if _centres.size() != count:
+		_centres.resize(count)
+		_radii.resize(count)
+		_reaches.resize(count)
+		_shown.resize(count)
+		_rects.resize(count)
+	var view := get_viewport_rect().size
+	var to_local := _labels_holder.get_global_transform().affine_inverse()
+	for k: int in count:
+		var centre := Vector3.ZERO if k == 0 else SystemView.place_of(_view.targets[k - 1])
+		var radius := PlanetModels.HOME_RADIUS if k == 0 else _view.targets[k - 1].radius
+		var reach := PlanetModels.HOME_REACH if k == 0 else SystemView.reach_of(_view.targets[k - 1])
+		_centres[k] = camera.project(centre, camera.focus, camera.distance, view)
+		_radii[k] = camera.screen_radius(centre, radius, camera.focus, camera.distance, view)
+		_reaches[k] = camera.screen_radius(centre, reach, camera.focus, camera.distance, view)
+	# The labels keep under the header (and the hint) and left of the sheet.
+	var screen := Rect2(Vector2.ZERO, view)
+	var top := (_hint if _hint.visible else _header).get_global_rect().end.y
+	screen = screen.intersection(Rect2(0.0, top,
+		_sheet_panel.get_global_rect().position.x if _sheet_panel.visible else view.x, view.y - top))
+	for k: int in _labels.size():
+		var label := _labels[k]
+		if k >= count:
+			label.root.visible = false
+			continue
+		if k > 0:
+			_set_near(label, _radii[k] * 2.0 >= NEAR_PX)
+		var box := label.root.get_combined_minimum_size()
+		_shown[k] = 0
+		# The selected planet's label gives way to the sheet, which says the same.
+		var selected := _sheet_panel.visible and k == _selected + 1
+		if not selected and Rect2(Vector2.ZERO, view).has_point(_centres[k]):
+			for side: int in 4:
+				var rect := _label_rect(k, box, side)
+				if screen.encloses(rect) and _clear(rect, k):
+					_rects[k] = rect
+					_shown[k] = 1
+					break
+		label.root.visible = _shown[k] == 1
+		if _shown[k] == 1:
+			label.root.position = to_local * _rects[k].position
+			label.root.size = box
+	# The selected planet's marker, just outside its reach, while the sheet shows it.
+	_marker.visible = _sheet_panel.visible and _selected >= 0 and _selected + 1 < count
+	if _marker.visible:
+		var side := 2.0 * (_reaches[_selected + 1] + MARKER_GAP)
+		_marker.position = to_local * (_centres[_selected + 1] - Vector2.ONE * side * 0.5)
+		_marker.size = Vector2(side, side)
+
+
+## Label `k`'s rect of `box` on `side` of its planet: 0 below, 1 right, 2 left, 3 above.
+func _label_rect(k: int, box: Vector2, side: int) -> Rect2:
+	var centre := _centres[k]
+	var reach := _reaches[k] + LABEL_GAP
+	match side:
+		0:
+			return Rect2(centre + Vector2(-box.x * 0.5, reach), box)
+		1:
+			return Rect2(centre + Vector2(reach, -box.y * 0.5), box)
+		2:
+			return Rect2(centre + Vector2(-reach - box.x, -box.y * 0.5), box)
+	return Rect2(centre + Vector2(-box.x * 0.5, -reach - box.y), box)
+
+
+## Whether `rect` covers no planet and no label placed before label `k`.
+func _clear(rect: Rect2, k: int) -> bool:
+	for j: int in _centres.size():
+		var nearest := Vector2(clampf(_centres[j].x, rect.position.x, rect.end.x),
+			clampf(_centres[j].y, rect.position.y, rect.end.y))
+		if nearest.distance_to(_centres[j]) < _radii[j]:
+			return false
+		if j < k and _shown[j] == 1 and _rects[j].intersects(rect):
+			return false
+	return true
+
+
+## Label `label` in its near look or its far one.
+func _set_near(label: PlanetLabel, near: bool) -> void:
+	if label.near.visible == near and label.far.visible != near:
+		return
+	label.is_near = near
+	label.near.visible = near
+	label.far.visible = not near
+
+
+## Every target's label filled from its target: the name, the owner and Command Center, the loot,
+## the skulls, the far chip's band and coin, the stamp.
+func _fill_labels() -> void:
+	for k: int in range(1, _labels.size()):
+		var label := _labels[k]
+		if k - 1 >= _view.targets.size():
+			continue
+		var target := _view.targets[k - 1]
+		label.name.text = target.name.to_upper()
+		label.owner.text = "%s · CC %d" % [target.owner, target.cc]
+		var total := 0
+		for res: String in _catalog.resources:
+			var amount: int = target.loot.get(res, 0)
+			label.loot_rows[res].visible = amount > 0
+			label.loot[res].text = Format.compact(amount)
+			total += amount
+		label.far_total.text = Format.compact(total)
+		var skulls: int = _band_skulls.get(target.band, 0)
+		for s: int in label.skulls.size():
+			label.skulls[s].visible = s < skulls
+			label.far_skulls[s].visible = s < skulls
+		label.far.add_theme_stylebox_override("panel", _far_box(target.band))
+		label.near.add_theme_stylebox_override("panel", _near_box(target.band))
+		label.stamp.visible = target.cleared
+	_laid_revision = -1
+
+
+# --- Queries for the harness -----------------------------------------------------
+
+func view() -> SystemView:
+	return _view
+
+
+## The phase of the way in or out (Phase), for the harness.
+func phase() -> int:
+	return _phase
+
+
+func selected() -> int:
+	return _selected
+
+
+func selected_field() -> Dictionary:
+	return _field
+
+
+func sheet() -> TargetSheet:
+	return _sheet
+
+
+## The sheet's docked panel.
+func sheet_panel() -> Control:
+	return _sheet_panel
+
+
+func scan_button() -> Button:
+	return _scan_button
+
+
+func close_button() -> Button:
+	return _close_button
+
+
+## The header's controls: the title's box, Scan and the close button.
+func header_controls() -> Array[Control]:
+	var controls: Array[Control] = [_title, _scan_button, _close_button]
+	return controls
+
+
+func hint_shown() -> bool:
+	return _hint.visible
+
+
+func hint_strip() -> Control:
+	return _hint
+
+
+## Planet `k`'s (0 the home planet, i + 1 target i) screen centre and radius at the last layout, and
+## its label (its root), whether it shows, its rect and whether it is near.
+func planet_centre(k: int) -> Vector2:
+	return _centres[k]
+
+
+func planet_radius(k: int) -> float:
+	return _radii[k]
+
+
+## Planet `k`'s reach on screen (its rings and moons), at the last layout.
+func planet_reach(k: int) -> float:
+	return _reaches[k]
+
+
+func planet_count() -> int:
+	return _centres.size()
+
+
+## The selection marker (shown while a target is selected).
+func marker() -> Control:
+	return _marker
+
+
+## The iris of the way in and out.
+func iris() -> Control:
+	return _iris
+
+
+func label(k: int) -> Control:
+	return _labels[k].root
+
+
+func label_shown(k: int) -> bool:
+	return _shown[k] == 1
+
+
+func label_rect(k: int) -> Rect2:
+	return _rects[k]
+
+
+func label_near(k: int) -> bool:
+	return _labels[k].is_near
+
+
+## Label `k`'s words as shown (the near look's and the far one's alike): the name, the owner's line
+## ("Rival colony · CC 9"), its skulls ("2 skulls") and the far chip's total loot; the home
+## planet's: "HOME" and its Command Center line.
+func label_lines(k: int) -> PackedStringArray:
+	var label := _labels[k]
+	if k == 0:
+		return PackedStringArray([label.name.text, label.owner.text])
+	var skulls := 0
+	for skull: Control in label.skulls:
+		skulls += 1 if skull.visible else 0
+	return PackedStringArray([label.name.text, label.owner.text, "%d skulls" % skulls, label.far_total.text])
+
+
+func label_cleared(k: int) -> bool:
+	return _labels[k].stamp.visible
+
+
+## The whole system's framing: its focus and distance.
+func whole_framing() -> Vector4:
+	return _whole
+
+
+## The room the planets are framed in, with the sheet docked or not.
+func room(with_sheet: bool) -> Rect2:
+	return _room(with_sheet)
+
+
+# --- Construction ----------------------------------------------------------------
+
+func _make_boxes() -> void:
+	for band: String in BAND_COLORS.keys() + [""]:
+		var color: Color = BAND_COLORS.get(band, Hud.ACCENT)
+		_far_boxes[band] = _box(color, LABEL_BORDER, Hud.INK, LABEL_SHADOW, Vector2(10, 4))
+		_near_boxes[band] = _box(Hud.INK, LABEL_BORDER, color, LABEL_SHADOW, Vector2(14, 6))
+	_stamp_box = _box(Hud.GOLD, LABEL_BORDER, Hud.INK, LABEL_SHADOW, Vector2(10, 2))
+	_home_box = _box(Hud.INK, LABEL_BORDER, MaterialKit.TERRAIN_LIGHT, LABEL_SHADOW, Vector2(14, 6))
+
+
+func _far_box(band: String) -> InkBox:
+	return _far_boxes.get(band, _far_boxes[""])
+
+
+func _near_box(band: String) -> InkBox:
+	return _near_boxes.get(band, _near_boxes[""])
+
+
+## An ink box of `fill` with a `border` px line of `line`, a hard `shadow`, slanted as the HUD's are,
+## its content `pad` in (and the shadow's room).
+static func _box(fill: Color, border: float, line: Color, shadow: Vector2, pad: Vector2) -> InkBox:
+	var box := InkBox.new()
+	box.fill = fill
+	box.border = border
+	box.border_color = line
+	box.shadow = shadow
+	box.slant = Hud.SLANT
+	box.content_margin_left = pad.x + border
+	box.content_margin_right = pad.x + border + shadow.x
+	box.content_margin_top = pad.y + border
+	box.content_margin_bottom = pad.y + border + shadow.y
+	return box
+
+
+## A target's label, hidden until laid out: the far chip (a coin on the band's colour), the near box
+## (the name, the owner and Command Center, the loot's rows, the skulls) and the stamp under them.
+func _build_label() -> PlanetLabel:
+	var label := PlanetLabel.new()
+	label.root = VBoxContainer.new()
+	label.root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.root.alignment = BoxContainer.ALIGNMENT_CENTER
+	label.root.add_theme_constant_override("separation", 4)
+	label.root.visible = false
+	_labels_holder.add_child(label.root)
+	label.far = _panel(label.root, _far_box(""))
+	label.far.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var far_row := _row(label.far, 2)
+	for s: int in _band_skulls.size():
+		label.far_skulls.append(_icon(far_row, "skull", SKULL))
+	label.far_total = _label(far_row, "", &"BadgeText")
+	label.near = _panel(label.root, _near_box(""))
+	label.near.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	label.near.visible = false
+	var lines := VBoxContainer.new()
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.add_theme_constant_override("separation", 0)
+	label.near.add_child(lines)
+	label.name = _label(lines, "", &"InkCardName")
+	var second := _row(lines, 6)
+	label.owner = _label(second, "", &"BattleDim")
+	var skulls := _row(second, 0)
+	for s: int in _band_skulls.size():
+		label.skulls.append(_icon(skulls, "skull", SKULL))
+	var row := _row(lines, 8)
+	for res: String in _catalog.resources:
+		var item := _row(row, 2)
+		_icon(item, res, COIN_SMALL)
+		label.loot_rows[res] = item
+		label.loot[res] = _label(item, "", &"InfoDetail")
+	label.stamp = _panel(label.root, _stamp_box)
+	label.stamp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var stamp_row := _row(label.stamp, 4)
+	_icon(stamp_row, "star", COIN_SMALL)
+	_label(stamp_row, "CLEARED", &"BadgeText")
+	label.stamp.visible = false
+	return label
+
+
+## The home planet's label: "HOME" over its Command Center level, in the base's purple's box.
+func _build_home_label() -> PlanetLabel:
+	var label := PlanetLabel.new()
+	label.root = VBoxContainer.new()
+	label.root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.root.visible = false
+	_labels_holder.add_child(label.root)
+	label.near = _panel(label.root, _home_box)
+	label.far = label.near
+	label.is_near = true
+	var lines := VBoxContainer.new()
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.add_theme_constant_override("separation", 0)
+	label.near.add_child(lines)
+	label.name = _label(lines, "HOME", &"InkCardName")
+	label.owner = _label(lines, "", &"BattleDim")
+	label.stamp = PanelContainer.new()
+	label.stamp.visible = false
+	return label
+
+
+func _panel(parent: Control, box: InkBox) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel", box)
+	parent.add_child(panel)
+	return panel
+
+
+func _icon(parent: Control, kind: String, side: float) -> HudIcon:
+	var icon := HudIcon.new()
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.custom_minimum_size = Vector2.ONE * side
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.kind = kind
+	parent.add_child(icon)
+	return icon
+
+
+func _label(parent: Control, text: String, variation: StringName) -> Label:
+	var label := Label.new()
+	label.theme_type_variation = variation
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.text = text
+	parent.add_child(label)
+	return label
+
+
+func _row(parent: Control, separation: int) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", separation)
+	parent.add_child(row)
+	return row
+
+
+## Scan's mark, as the sector map's: the `scan` sticker SCAN_MARK_LEFT in from the button's left,
+## sinking with it while it is pressed.
+func _scan_mark_on(button: Button) -> HudIcon:
+	var body := Control.new()
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(body)
+	body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	button.draw.connect(Hud._sink.bind(button, body, Hud.SHADOW_BIG.x))
+	var mark := HudIcon.new()
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.kind = "scan"
+	body.add_child(mark)
+	mark.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	mark.offset_left = SCAN_MARK_LEFT
+	mark.offset_right = SCAN_MARK_LEFT + SCAN_MARK
+	mark.offset_top = -SCAN_MARK / 2.0
+	mark.offset_bottom = SCAN_MARK / 2.0
+	return mark
+
+
+## Scan's width, fixed at the first open for its widest countdown (as the sector map's), so the
+## header never re-sorts as it counts down.
+func _fit_scan() -> void:
+	if _scan_fitted:
+		return
+	_scan_fitted = true
+	var font := _scan_button.get_theme_font("font")
+	var font_size := _scan_button.get_theme_font_size("font_size")
+	var widest := 0.0
+	for seconds: int in [_catalog.scan_seconds, 3599, 59]:
+		var text := "SCAN  %s" % Format.duration(mini(seconds, _catalog.scan_seconds))
+		for digit: int in 10:
+			var shown := ""
+			for character: String in text:
+				shown += str(digit) if character >= "0" and character <= "9" else character
+			widest = maxf(widest, font.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+	var width := ceilf(widest + _scan_button.get_theme_stylebox("normal").get_minimum_size().x)
+	_scan_button.custom_minimum_size.x = maxf(SCAN_SIZE.x, width)
+
+
+## Tells the HUD where its toast shows while the map is open: the header's room between the title
+## and the first button showing (Scan, or with the sheet open the close button), TOAST_CLEAR in from
+## each.
+func _place_toast() -> void:
+	if not visible or not _header.is_visible_in_tree():
+		return
+	var left := _title.get_global_rect().end.x + TOAST_CLEAR
+	var first := _scan_button if _scan_button.visible else _close_button
+	var right := first.get_global_rect().position.x - TOAST_CLEAR
+	var header := _header.get_global_rect()
+	toast_zone_changed.emit(Rect2(left, header.position.y, maxf(right - left, 0.0), header.size.y))
+
+
+func _button(text: String, min_size: Vector2, variation: StringName = &"", tap: StringName = &"ui_tap") -> Button:
+	var button := Button.new()
+	button.text = text
+	button.theme_type_variation = variation
+	button.custom_minimum_size = min_size
+	button.focus_mode = Control.FOCUS_NONE
+	if tap != &"":
+		button.pressed.connect(_tap.bind(tap))
+	return button
+
+
+func _tap(key: StringName) -> void:
+	audio.play(key, Audio.TAP_JITTER)
