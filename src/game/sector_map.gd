@@ -64,16 +64,13 @@ const PEEK := 48.0
 ## A card: its header block (the band's colour, under the band's strip and the Command Center's
 ## chip), the room round its content, the share of the width its plate's tile may take, the room
 ## between a strip and its words, the skulls' size, the loot's icons (as a build card's costs), the
-## chevron, the stamp's star, turn and room kept inside the tile's edge.
+## chevron (the stamp's sizes are the sheet's, TargetSheet.STAMP_*).
 const CARD_HEADER := 52.0
 const CARD_PAD := 16.0
 const TILE_SHARE := 0.5
 const STRIP_PAD := Vector2(12, 2)
 const SKULL := 22.0
 const CHEVRON := 30.0
-const STAMP_STAR := 48.0
-const STAMP_TURN := -8.0
-const STAMP_INSET := 6.0
 ## Plays the map's sounds (main.gd sets it, and the map hands it to its detail's sheet): each
 ## button's tap by its kind (_button), the map opening and its close button, a field's detail
 ## opening.
@@ -621,7 +618,7 @@ func _build_card(index: int, band: String) -> FieldCard:
 	chevron.offset_right = -CARD_PAD
 	chevron.offset_bottom = -CARD_PAD
 	field_card.art.add_icon(chevron, "chevron")
-	field_card.stamp = _stamp(body)
+	field_card.stamp = TargetSheet._stamp(body)
 	field_card.stamp_room = field_card.stamp.get_parent()
 	field_card.button.resized.connect(_lay_out_card.bind(field_card))
 	field_card.stamp.minimum_size_changed.connect(_lay_out_card.bind(field_card))
@@ -644,40 +641,11 @@ func _lay_out_card(field_card: FieldCard) -> void:
 	field_card.stamp_room.position = field_card.thumbnail.position
 	field_card.stamp_room.size = field_card.thumbnail.size
 	var stamp := field_card.stamp.get_combined_minimum_size()
-	var turn := absf(deg_to_rad(STAMP_TURN))
+	var turn := absf(deg_to_rad(TargetSheet.STAMP_TURN))
 	var across := stamp.x * cos(turn) + stamp.y * sin(turn)
 	field_card.stamp.size = stamp
 	field_card.stamp.position = (Vector2(side, side) - stamp) / 2.0
-	field_card.stamp.scale = Vector2.ONE * minf(1.0, (side - 2.0 * STAMP_INSET) / across)
-
-
-## The cleared stamp, hidden until the field is cleared: "CLEARED" in ink on a yellow strip led by
-## a gold star, turned STAMP_TURN degrees, centred in a room of the card's `body` that _lay_out_card
-## puts over the plate's tile, scaled down to fit inside it.
-func _stamp(body: Control) -> Control:
-	# A plain room, not a container, which would undo the stamp's turn and scale.
-	var centre := Control.new()
-	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body.add_child(centre)
-	var stamp := MarginContainer.new()
-	stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stamp.rotation_degrees = STAMP_TURN
-	stamp.pivot_offset_ratio = Vector2(0.5, 0.5)
-	stamp.visible = false
-	# Room inside its rect for the strip's ends past the row (slanted) and its shadow, so the rect
-	# is what it draws.
-	stamp.add_theme_constant_override("margin_left", 20)
-	stamp.add_theme_constant_override("margin_right", 20 + int(Hud.SHADOW_SMALL.x))
-	stamp.add_theme_constant_override("margin_bottom", int(Hud.SHADOW_SMALL.y))
-	centre.add_child(stamp)
-	var art := TargetSheet.Art.new()
-	stamp.add_child(art)
-	var row := TargetSheet._row(stamp, 6)
-	art.add_slab(row, Hud.GOLD, Hud.BORDER, Hud.SHADOW_SMALL, Vector2(16, -2))
-	art.add_icon(Hud._spacer(row, Vector2.ONE * STAMP_STAR), "star")
-	TargetSheet._label(row, "CLEARED", &"SectorStamp")
-	Hud._spacer(row, Vector2(4, 0))
-	return stamp
+	field_card.stamp.scale = Vector2.ONE * minf(1.0, (side - 2.0 * TargetSheet.STAMP_INSET) / across)
 
 
 ## The detail page: the target sheet, hidden until a field's card opens it; its Back goes back to

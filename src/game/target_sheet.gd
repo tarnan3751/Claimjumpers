@@ -16,7 +16,8 @@ extends Control
 ##
 ## A target is shown with its field (show_target), or before the field has been laid out, waiting:
 ## the minimap's ground alone, the tiles' figures WAITING and Attack disabled, until set_field
-## brings it. Nothing here assumes an outpost: a target of another kind shows the same way, its
+## brings it. A cleared target shows cleared: its minimap greyed under the CLEARED stamp, Attack
+## disabled and CLEARED_LINE over the buttons. Nothing here assumes an outpost: a target of another kind shows the same way, its
 ## field read as a battle's defender (its "deposits" counted when it has any).
 ##
 ## Touch: the sheet is MOUSE_FILTER_STOP over its own rect, so no touch on it reaches what lies
@@ -57,6 +58,13 @@ const LEGEND := [["Command Center", HQ_COLOR], ["Defences", DEFENCE_COLOR], ["St
 	["Walls", WALL_COLOR], ["Other", OTHER_COLOR]]
 ## What each tile's figure says while the field is not laid out yet.
 const WAITING := "?"
+## Over the buttons while the target is cleared.
+const CLEARED_LINE := "CLEARED. A SCAN BRINGS NEW TARGETS"
+## The cleared stamp (_stamp, the sector map's cards' too): its star, its turn, and the room kept
+## between its turned box and the edge of the plate it lies on.
+const STAMP_STAR := 48.0
+const STAMP_TURN := -8.0
+const STAMP_INSET := 6.0
 
 ## Plays Back's and Attack's taps (the screen that shows the sheet sets it; none without it).
 var audio: Audio
@@ -77,6 +85,10 @@ var _no_loot: Label
 var _figures: Array[Label] = []
 var _words: Array[Label] = []
 var _legend: Control
+## The cleared state: the stamp over the minimap, the minimap's grey and the line over the buttons.
+var _stamp_shown: Control
+var _greyed: ShaderMaterial
+var _cleared_line: Label
 var _back_button: Button
 var _attack_button: Button
 ## The containers _arrange turns, and whether the columns are stacked.
@@ -112,6 +124,11 @@ func setup(catalog: Catalog) -> void:
 	_minimap.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_minimap.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_left.add_child(_minimap)
+	_greyed = ShaderMaterial.new()
+	_greyed.shader = Hud.LOCKED_SHADER
+	_stamp_shown = _stamp(_minimap)
+	_minimap.resized.connect(_place_stamp)
+	_stamp_shown.minimum_size_changed.connect(_place_stamp)
 	# One row, wrapping only where the minimap is too small for it (a narrow safe area).
 	_legend = HFlowContainer.new()
 	_legend.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -188,6 +205,9 @@ func setup(catalog: Catalog) -> void:
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side.add_child(gap)
+	_cleared_line = _label(side, CLEARED_LINE, &"SectorHeading")
+	_cleared_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_cleared_line.visible = false
 	var buttons := _row(side, 22)
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	_back_button = _button("BACK", BACK_SIZE, &"BarButton", &"ui_tap_soft")
@@ -195,7 +215,7 @@ func setup(catalog: Catalog) -> void:
 	buttons.add_child(_back_button)
 	_attack_button = _button("ATTACK", ATTACK_SIZE, &"CommitButton")
 	_attack_button.pressed.connect(func() -> void:
-		if _target != null and not _field.is_empty():
+		if _target != null and not _target.cleared and not _field.is_empty():
 			attack_pressed.emit(_target.index, _field))
 	buttons.add_child(_attack_button)
 	# Fitted once every part it reads is built.
@@ -219,6 +239,9 @@ func show_target(target: RaidTarget, field: Dictionary = {}) -> void:
 		_loot[res].text = Format.amount(amount)
 		any = any or amount > 0
 	_no_loot.visible = not any
+	_stamp_shown.visible = target.cleared
+	_minimap.material = _greyed if target.cleared else null
+	_cleared_line.visible = target.cleared
 	set_field(field)
 
 
@@ -231,7 +254,7 @@ func set_field(field: Dictionary) -> void:
 	for i: int in _figures.size():
 		_figures[i].text = holds[2 * i]
 		_words[i].text = holds[2 * i + 1]
-	_attack_button.disabled = field.is_empty()
+	_attack_button.disabled = field.is_empty() or _target == null or _target.cleared
 
 
 ## The target shown (null before the first), and its field ({} while waiting).
@@ -250,6 +273,16 @@ func is_waiting() -> bool:
 
 func minimap() -> Minimap:
 	return _minimap
+
+
+## The cleared stamp over the minimap (shown while the target is cleared), and the line over the
+## buttons.
+func stamp() -> Control:
+	return _stamp_shown
+
+
+func cleared_line() -> Label:
+	return _cleared_line
 
 
 func attack_button() -> Button:
@@ -332,6 +365,48 @@ func _holds(field: Dictionary) -> PackedStringArray:
 		str(walls), "Wall" if walls == 1 else "Walls",
 		str(storages), "Storage" if storages == 1 else "Storages",
 		str(deposits), "Outside the walls"])
+
+
+## The cleared stamp, hidden until the field is cleared: "CLEARED" in ink on a yellow strip led by
+## a gold star, turned STAMP_TURN degrees, centred in a room of `body` that its owner puts over the
+## plate (SectorMap._lay_out_card, _place_stamp), scaled down to fit inside it.
+static func _stamp(body: Control) -> Control:
+	# A plain room, not a container, which would undo the stamp's turn and scale.
+	var centre := Control.new()
+	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_child(centre)
+	var stamp := MarginContainer.new()
+	stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stamp.rotation_degrees = STAMP_TURN
+	stamp.pivot_offset_ratio = Vector2(0.5, 0.5)
+	stamp.visible = false
+	# Room inside its rect for the strip's ends past the row (slanted) and its shadow, so the rect
+	# is what it draws.
+	stamp.add_theme_constant_override("margin_left", 20)
+	stamp.add_theme_constant_override("margin_right", 20 + int(Hud.SHADOW_SMALL.x))
+	stamp.add_theme_constant_override("margin_bottom", int(Hud.SHADOW_SMALL.y))
+	centre.add_child(stamp)
+	var art := Art.new()
+	stamp.add_child(art)
+	var row := _row(stamp, 6)
+	art.add_slab(row, Hud.GOLD, Hud.BORDER, Hud.SHADOW_SMALL, Vector2(16, -2))
+	art.add_icon(Hud._spacer(row, Vector2.ONE * STAMP_STAR), "star")
+	_label(row, "CLEARED", &"SectorStamp")
+	Hud._spacer(row, Vector2(4, 0))
+	return stamp
+
+
+## The stamp centred over the minimap, scaled down until its turned box lies STAMP_INSET inside it.
+func _place_stamp() -> void:
+	var room := _stamp_shown.get_parent() as Control
+	room.position = Vector2.ZERO
+	room.size = _minimap.size
+	var stamp_size := _stamp_shown.get_combined_minimum_size()
+	var turn := absf(deg_to_rad(STAMP_TURN))
+	var across := stamp_size.x * cos(turn) + stamp_size.y * sin(turn)
+	_stamp_shown.size = stamp_size
+	_stamp_shown.position = (_minimap.size - stamp_size) / 2.0
+	_stamp_shown.scale = Vector2.ONE * minf(1.0, (minf(_minimap.size.x, _minimap.size.y) - 2.0 * STAMP_INSET) / across)
 
 
 ## A button of `variation` that plays `tap` when pressed, as the HUD's do (Hud._button).

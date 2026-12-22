@@ -940,14 +940,21 @@ behaviour on its own, for any screen to show: `setup(catalog)`, then `show_targe
 fills it from a `RaidTarget` (the band's strip, the name, the Command Center, the loot) and its laid-out
 field (`OutpostGenerator.generate`'s shape: the minimap and the four tiles); with no field yet it shows
 the **waiting** state, the minimap's ground alone, every tile's figure "?" (`WAITING`) and Attack
-disabled, until `set_field(field)` brings it. It emits `back_pressed` and `attack_pressed(index,
+disabled, until `set_field(field)` brings it (or `show_target` again with the field). A **cleared**
+target (`target.cleared`) shows cleared, with or without its field: its minimap greyed half way by the
+locked cards' shader under the cards' CLEARED stamp (the `star` and "CLEARED" on a yellow strip turned
+-8 degrees, `TargetSheet._stamp`, which the cards use too; centred and scaled down until it lies
+6 px inside the minimap), "CLEARED. A SCAN BRINGS NEW TARGETS" (`CLEARED_LINE`, `SectorHeading`,
+wrapping) over the buttons, and Attack disabled; the sector map never shows one (a cleared card is
+disabled), the planetary system screen does. It emits `back_pressed` and `attack_pressed(index,
 field)`, the target's index (-1 for a target that is not an outpost) and the field shown; Attack does
 nothing while waiting. It never assumes an outpost: a field is read as a battle's defender, its
 `deposits` counted only when it has them. Its `audio` plays Back's and Attack's taps (the sector map
 hands it its own; without one they are silent). `set_field` takes no index, so a host that hears
 `OutpostLayouts.field_ready(index)` checks that index against the shown target's before calling it.
-Queries: `target()`, `field()`, `is_waiting()`, `minimap()`, `attack_button()`, `back_button()`;
-`TargetSheet.band_skulls(catalog)` gives each band's skulls, and `BAND_COLORS` each
+Queries: `target()`, `field()`, `is_waiting()`, `minimap()`, `stamp()`, `cleared_line()`,
+`attack_button()`, `back_button()`; `TargetSheet.band_skulls(catalog)` gives each band's skulls, and
+`BAND_COLORS` each
 band's colour (`SectorMap.BAND_COLORS` is the same). The sheet is `MOUSE_FILTER_STOP` over its own
 rect, so no touch on it reaches what lies under it, and its containers are IGNORE; it plays its own
 buttons' taps in any host, and its host the sound of its opening (the sector map's `field_open`).
@@ -963,7 +970,8 @@ run past the width with the chip at the right end, and Attack taking the width B
 on the template base's hard field (loot chips in two rows): at 420 px across it holds without
 clipping from 720 px tall (minimap 201 px) down to 640 (688: 169 px; 642, the harness's notched phone:
 123 px); its least width is 348 px (the tiles' words and the buttons). Shorter or narrower than that,
-it overflows at its bottom or its right by the shortfall, and nothing scrolls. Its tiles' and buttons'
+it overflows at its bottom or its right by the shortfall, and nothing scrolls. A cleared target's
+line takes about 26 px more, so cleared it holds from about 668 px tall at 420 across. Its tiles' and buttons'
 hard shadows fall up to 8 px outside its rect, at the right and the bottom, as everywhere in the
 HUD, so a screen docking it leaves that room.
 
