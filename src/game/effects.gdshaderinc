@@ -610,8 +610,8 @@ const float TROOP_TWITCH_SPAN = 0.16;
 const float TROOP_TURN_NECK = 0.6;
 const float TROOP_NECK_LIFT = 0.12;
 const float TROOP_TURN_TORSO = 0.3;
-const float JET_WEAVE = 0.3;
-const float JET_WEAVE_RATE = 1.1;
+const float JET_WEAVE = 0.05;
+const float JET_WEAVE_RATE = 0.5;
 const float JET_ARM_WORK = 0.36;
 const float JET_ARM_RATE = 0.43;
 const float JET_SURGE = 0.45;
@@ -839,7 +839,7 @@ vec3 troop_jet(int joint, int side, float sgn, TroopDrive d, float pivot_x) {
 		live.y += TROOP_TURN_NECK * d.turn;
 	} else if (joint == TJ_SHOULDER_L) {
 		live.x += JET_BALANCE * (drag - 1.0) * flying + JET_ARM_WORK * beat * flying;
-		live.z += JET_BALANCE * abs(bank) + 0.08 * beat * d.battle - JET_ARM_WORK * 0.5 * weave * flying;
+		live.z += JET_BALANCE * abs(bank) + 0.08 * beat * d.battle - JET_ARM_WORK * 0.25 * weave * flying;
 	} else if (joint == TJ_SHOULDER_R) {
 		live.x += -TROOP_KICK_ARMS * d.kick + TROOP_KICK_SETTLE * aim * d.wind + TROOP_FLINCH_ARMS * d.flinch;
 	} else if (joint == TJ_HIP_L || joint == TJ_HIP_L + 1) {

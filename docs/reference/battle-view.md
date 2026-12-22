@@ -274,8 +274,9 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   same phase, opens again smaller, about 0.6); a hit's flinch over `FLINCH_SECONDS`
   (0.22: a figure squashed and shoved, a machine shoved and pitched back, an aircraft dropped too;
   a troop's over `TROOP_FLINCH_SECONDS`, 0.3, squashed only `TROOP_SQUASH`, its rig flinching); a
-  troop's lift (above) and the jet trooper's bank and flight's weave (`JET_ROLL`, `JET_BOB`,
-  `JET_NOD`), carried with its lean into its death and easing out as it falls; a
+  troop's lift (above) and the jet trooper's bank and flight's weave (`JET_ROLL`, 0.035 radians,
+  `JET_BOB`, `JET_NOD`, at `JET_WEAVE_RATE`, 0.5 a second, on the animation clock in step with its
+  torso's weave, `Rig.JET_WEAVE`), carried with its lean into its death and easing out as it falls; a
   hovering type's rock as it sets off and stops and its lean into its flight (`ROCK`, `LEAN`: the
   jet trooper 25 degrees); an air unit with a fixed gun pitched down at the near face of what it
   shoots (`ATTACK_PITCH`: the gunship at most 46 degrees, the jet trooper 20); the brawler's lunge with each blow and its rock back on the wind-up (`LUNGE`,

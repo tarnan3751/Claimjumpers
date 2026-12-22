@@ -476,8 +476,8 @@ const JET_FLAIL_RATE := 2.6
 ## The jet trooper's weave in flight: its torso rolling and pitching (radians) at its rate (a second),
 ## its free arm steadying on a beat of its own (radians, and its rate a second, which the legs' never
 ## locks to), and its flames stretching with each surge.
-const JET_WEAVE := 0.3
-const JET_WEAVE_RATE := 1.1
+const JET_WEAVE := 0.05
+const JET_WEAVE_RATE := 0.5
 const JET_ARM_WORK := 0.36
 const JET_ARM_RATE := 0.43
 const JET_SURGE := 0.45
@@ -835,7 +835,7 @@ static func _jet(joint: int, side: int, sgn: float, d: Drive, pivot_x: float) ->
 			live.y += TURN_NECK * d.turn
 		TJ_SHOULDER_L:
 			live.x += JET_BALANCE * (drag - 1.0) * flying + JET_ARM_WORK * beat * flying
-			live.z += JET_BALANCE * absf(bank) + 0.08 * beat * d.battle - JET_ARM_WORK * 0.5 * weave * flying
+			live.z += JET_BALANCE * absf(bank) + 0.08 * beat * d.battle - JET_ARM_WORK * 0.25 * weave * flying
 		TJ_SHOULDER_R:
 			live.x += -KICK_ARMS * d.kick + KICK_SETTLE * aim * d.wind + FLINCH_ARMS * d.flinch
 		TJ_HIP_L, TJ_HIP_R:

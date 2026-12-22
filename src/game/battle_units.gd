@@ -185,9 +185,10 @@ const JET_TURNS := 0.35
 ## Its lurch up as its jetpack sputters (world units), over the first share of its fall.
 const JET_LURCH := 0.18
 ## Its flight's weave on the whole instance (_body): its roll either way (radians) at its rate (a
-## second), and its bob (world units) and nod (radians) at twice the rate.
-const JET_ROLL := 0.22
-const JET_WEAVE_RATE := 0.9
+## second, Rig.JET_WEAVE_RATE's, on the same clock and phase, so the torso leans the way the body
+## rolls), and its bob (world units) and nod (radians) at twice the rate.
+const JET_ROLL := 0.035
+const JET_WEAVE_RATE := 0.5
 const JET_BOB := 0.06
 const JET_NOD := 0.08
 ## The share of its death over which its weave eases out.
@@ -982,7 +983,7 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			if style == Rig.JET:
 				# Its bank, its lean and its flight's weave as it was hit, easing out as it falls (_bank and
 				# _go ease to 0 while it dies, the weave over WEAVE_FADE of its death).
-				var weave := _weave(u, now, 1.0 - smoothstep(0.0, WEAVE_FADE, fade))
+				var weave := _weave(u, 1.0 - smoothstep(0.0, WEAVE_FADE, fade))
 				var roll := Basis(Vector3.RIGHT, weave.z + _lean[t] * _go[u]) * Basis(Vector3.BACK, _bank[u] + weave.x)
 				placed = placed * Transform3D(roll, _pivot[t] - roll * _pivot[t] + Vector3(0.0, weave.y, 0.0))
 			placed = placed * _fallen(u, t, fade)
@@ -1170,7 +1171,7 @@ func _body(u: int, t: int, now: float, moving: float) -> Transform3D:
 	rise += _troop_lift(u, t)
 	var bank := _bank[u] if _style[t] == Rig.JET else 0.0
 	if _style[t] == Rig.JET and _aim[u] < 1.0:
-		var weave := _weave(u, now, 1.0)
+		var weave := _weave(u, 1.0)
 		bank += weave.x
 		rise += weave.y
 		pitch += weave.z
@@ -1186,12 +1187,14 @@ func _body(u: int, t: int, now: float, moving: float) -> Transform3D:
 	return Transform3D(basis, pivot - basis * pivot + Vector3(0.0, rise, shove))
 
 
-## A jet trooper `u`'s flight weave at `now` in the share `k` (1 alive): a roll from side to side
-## and a bob and a nod twice as fast, out of step with the others (its persona), less as it settles
-## to fire, as (roll radians, bob world units, nod radians).
-func _weave(u: int, now: float, k: float) -> Vector3:
+## A jet trooper `u`'s flight weave in the share `k` (1 alive): a roll from side to side and a bob
+## and a nod twice as fast, out of step with the others (its persona), less as it settles to fire,
+## as (roll radians, bob world units, nod radians). It runs on the animation clock (Motion.clock(),
+## the shaders' anim_time) with its persona as its phase, as its torso's weave does (Rig._jet), so
+## the two stay in step whatever the battle's speed.
+func _weave(u: int, k: float) -> Vector3:
 	var weave := (1.0 - _aim[u]) * (0.4 + 0.6 * _go[u]) * k
-	var beat := TAU * JET_WEAVE_RATE * now + _persona[u]
+	var beat := TAU * JET_WEAVE_RATE * Motion.clock() + _persona[u]
 	return Vector3(JET_ROLL * sin(beat), JET_BOB * sin(2.0 * beat), JET_NOD * sin(2.0 * beat + 0.8)) * weave
 
 
