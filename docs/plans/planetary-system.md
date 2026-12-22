@@ -1,7 +1,8 @@
 # The planetary system screen
 
 Started 2026-12-22, on `main` at `244d6ba`. Roadmap step 6h (`docs/project_overview.md` §2.2). This
-file is the plan the lanes build to; it becomes the record when the step is built.
+file was the plan the lanes built to; §8 on is the record of what was built (2026-12-22, `main` at
+`7cebc3b`). Where §3 and §4 give numbers that §8 supersedes, §8 and the reference files are right.
 
 ## 1. Scope
 
@@ -160,3 +161,51 @@ rules, costs or timers.
 The Milestone 3 provider and anything of the server; a change to the sector's rules, the scan or the
 bands; new sound effects (the present map's hooks are reused); the brawler-era items of
 `docs/plans/human-troops-pass.md` §8.
+
+## 8. As built (2026-12-22)
+
+Three Opus developers in parallel, one a lane, lane C against stubs of the other two's contracts
+until they landed; each series reviewed by the coordinator from its renders and by an independent
+reviewer; landed in the order B, A, C. Sixteen commits, nothing in `src/core`, `data/` or the save.
+
+| Lane | Commits | What landed |
+| --- | --- | --- |
+| B, targets | `9e08053`..`19e95ea` (8) | `OutpostLayouts` (the layout pool out of the screen), `RaidTarget` and `RaidTargets.of`, `TargetSheet` (the detail as a sheet that holds a narrow column, with waiting and cleared states), the places, a colony name for every outpost, the `raid_targets` scenario |
+| A, planets | `41a2a92`, `29403d6` (2) | the ink outline holding its width under a perspective camera and off the ground (orthographic output unchanged, 294 of 294 `anim_identity` shots identical); `PlanetModels` and `models/planets.gd`: the home planet's ladder of ten, six archetypes of target, rival colonies by band, cleared colonies, the backdrop shader; the `planet_gallery` and `planet_budget` scenarios |
+| C, system view | `962f6f9`..`7cebc3b` (6) | `SystemView`, `SystemCamera`, `SystemMap` in the sector map's place (`sector_map.gd` deleted), the pull-back, the labels, the selection marker, `Hud.show_base`, `expedition_flow` rewritten, the `system_map` scenario, the docs |
+
+**Measured on the development Mac**: the system scene 21 draw calls and 23,098 primitives; the way
+in about a second, its slowest frame 7 to 12 ms with the planets building on a background task;
+`profile`'s sample with the map open 62 draw calls, 27,600 primitives and 1.2 ms a frame, against
+the sector map's 595, 1.37 million and 4.3 ms (the base leaves the tree while the system shows); a
+selected planet 330 px across on 16:9 and 20:9, 287 px on a notched phone.
+
+**What review caught.** Lane A: the target's triangle budget broken on 450 of 1,000 hard, cleared
+seeds while the gallery measured one seed an archetype (now swept over 2,000 seeds and asserted);
+`warm()` leaking a node a call; reach and the culling box leaving out what stands on the surface;
+gallery checks that could not fail. Lane B: the pool emitting signals during teardown, a sector
+that moved on before the next request, a determinism claim that overstated a float computation.
+Lane C: a drag after a pinch flinging the view; a glide running on through a pinch; the device's
+back ignored during the transition; a selection widening the camera's limits for good; the title
+slab letting taps through; scenario checks that could not fail. The coordinator's own: the planets
+too small on a phone at the plan's distances, a target's ring and a nebula plate too like the home
+planet, the home planet's early steps lost at small size, no marker on the selected planet, the
+home planet dominating a selection on a short screen.
+
+**Left by it.**
+- **A phone is unmeasured**: the backdrop's fragment shader over the full screen (about 250
+  operations a pixel by estimate), the perspective scene, the build of the planets' arrays (about
+  70 ms on one thread, on a background task).
+- The home planet's levels 6 and 7 differ by two domes; a cleared colony's smoke is still puffs
+  rather than a plume; rival colonies are all the faction's teal.
+- On a 73 px minimap the CLEARED stamp covers most of the plan.
+- The sheet scrolls below a safe area about 600 px tall (636 for a cleared target).
+- `hud_menu`'s rendered glint-timing check fails on this Mac, as it does on `42177fe`: not this
+  step's, and unlooked at.
+- A Milestone 3 provider merges into `RaidTargets.of`'s list and re-runs the placement (`hud.md`,
+  **A Milestone 3 provider**); `RaidTarget.PLAYER` is drawn as an outpost until it has a look.
+
+**Seeing it again**: `tools/harness/run.sh planet_gallery --rendered` (the kit, the ladder, the
+look study), `tools/harness/run.sh system_map --rendered` (the screen at every state and safe
+area, the way in as a strip), `tools/harness/run.sh expedition_flow --rendered` (the loop through
+it), `tools/harness/run.sh planet_budget --timeout 900` (the swept budgets).

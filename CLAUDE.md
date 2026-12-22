@@ -59,6 +59,12 @@ breacher and the jet trooper critiqued, then reworked in two lanes over three ro
 legs, visor, pads and tiered armour, each troop's gear, helmet mark and size, and a whole-body rig
 four joints deep that runs, aims from the shoulder, flinches, dies crumpled, slams the breacher onto
 its wall and flies the jet trooper, seen in the `troop_gallery` and `anim_troops` scenarios.
+**The planetary system screen is built** (2026-12-22; `docs/plans/planetary-system.md`): the raid
+selection screen is a pannable, zoomable 3D system of comic planets round a persistent purple home
+planet that grows with the Command Center, each scan's raid targets random planets at random places,
+drawn from a list of raid targets (`RaidTargets`) that Milestone 3's players will join; the home
+planet is the way in and out, with a pull-back from the base; seen in the `planet_gallery` and
+`system_map` scenarios.
 `docs/project_overview.md` holds the roadmap (§2.2), the known limitations (§2.3) and the
 decisions (§3). The numbers in `data/` are the retune's real timers and economy
 (`docs/plans/retune.md`); a debug build's dev cheats make them free and one second at most.
@@ -111,8 +117,8 @@ or `data/`.
 | Data format: `rules.json`, `buildings.json`, the fixtures, the save file | `data/`, `test/support/fixtures/` | `docs/reference/data-format.md` |
 | Input and camera: the scene, camera, gestures, placement, views | `src/game/` (all but the HUD's, the art style's, the battle view's and the profile's files) | `docs/reference/input-camera.md` |
 | Battle view: the battle scene, driving the sim, the field and its falls, the units' MultiMeshes, the weapons, shots and impacts, deploying, the practice raid | `src/game/battle_view.gd`, `battle_units.gd`, `battle_effects.gd`, `weapons.gd`, `src/game/models/rubble.gd` | `docs/reference/battle-view.md` |
-| Art style: the look, light, colours, the material kit, `LowPolyMesh`, outlines, models, unit models, animation, the construction drone, view states | `src/game/models/`, `unit_models.gd`, `construction_drone.gd`, `src/game/*.gdshader*`, `material_kit.gd`, `surf.gd`, `motion.gd`, `rig.gd`, `low_poly_mesh.gd`, `assets/textures/kit/`, `assets/textures/*.png`, `tools/gen_textures.gd` | `docs/reference/art-style.md` |
-| HUD: the theme and fonts, top bar (meters, drone meter), Build button and build panel, place bar, info panel, toasts, the cards' pictures, the attack HUD, the Expedition button and the sector map | `src/game/hud.gd`, `battle_hud.gd`, `hud_icon.gd`, `ink_box.gd`, `drone_ring.gd`, `model_preview.gd`, `sector_map.gd`, `meter.gdshader`, `locked.gdshader`, `format.gd`, `assets/fonts/` | `docs/reference/hud.md` |
+| Art style: the look, light, colours, the material kit, `LowPolyMesh`, outlines, models, unit models, planets, animation, the construction drone, view states | `src/game/models/`, `unit_models.gd`, `planet_models.gd`, `construction_drone.gd`, `src/game/*.gdshader*`, `material_kit.gd`, `surf.gd`, `motion.gd`, `rig.gd`, `low_poly_mesh.gd`, `assets/textures/kit/`, `assets/textures/*.png`, `tools/gen_textures.gd` | `docs/reference/art-style.md` |
+| HUD: the theme and fonts, top bar (meters, drone meter), Build button and build panel, place bar, info panel, toasts, the cards' pictures, the attack HUD, the Expedition button and the system map (the planetary system: raid targets, the system view and its camera, the target sheet, the outposts' layouts) | `src/game/hud.gd`, `battle_hud.gd`, `hud_icon.gd`, `ink_box.gd`, `drone_ring.gd`, `model_preview.gd`, `system_map.gd`, `system_view.gd`, `system_camera.gd`, `raid_target.gd`, `raid_targets.gd`, `target_sheet.gd`, `outpost_layouts.gd`, `meter.gdshader`, `locked.gdshader`, `iris.gdshader`, `format.gd`, `assets/fonts/` | `docs/reference/hud.md` |
 | Audio: the sound identity, the recipes and the generator that renders them, the `Audio` node (voices, buses, cooldowns, loops, music, stings, volume settings), the hooks | `src/game/audio.gd`, `sounds.gd`, `tools/gen_sounds.gd`, `assets/audio/` | `docs/reference/audio.md` |
 | Testing and tools: runner, fixtures, gate, harness, the profile, landing, API dump | `test/`, `tools/`, `src/game/profile.gd` | `docs/reference/testing-tools.md`, `tools/harness/README.md` |
 
@@ -177,15 +183,18 @@ src/core/        catalog, base_state, building_state, training_queue, base_grid,
 src/game/        main, template_base, iso_camera, world_input, placement_controller, base_view,
                  building_view, construction_drone, building_models, unit_models, wall_mesh, low_poly_mesh, surf,
                  battle_view, battle_units, battle_effects, weapons, battle_hud,
-                 motion, rig, material_kit, hud, hud_icon, ink_box, drone_ring, sector_map, format, model_preview, profile, audio,
-                 sounds, toon.gdshader,
+                 motion, rig, material_kit, hud, hud_icon, ink_box, drone_ring, format, model_preview, profile, audio,
+                 sounds, system_map, system_view, system_camera, raid_target, raid_targets, target_sheet,
+                 outpost_layouts, planet_models, toon.gdshader,
                  toon_move.gdshader, toon_body.gdshaderinc, toon_common.gdshaderinc, effects.gdshaderinc, ink.gdshader,
                  ink_move.gdshader, ink_body.gdshaderinc, holo.gdshader, holo_move.gdshader, holo_body.gdshaderinc,
-                 ground.gdshader, terrain.gdshader, field_marks.gdshaderinc, meter.gdshader, locked.gdshader
+                 ground.gdshader, terrain.gdshader, field_marks.gdshaderinc, meter.gdshader, locked.gdshader,
+                 iris.gdshader, backdrop.gdshader
 src/game/models/ parts (the model being built, shared helpers and surfaces), then one file of
                  model builders per category: core, resources, army, defense, traps; walls, the wall's own; and
                  drone, the construction drone and its laser; and the units': infantry, vehicles,
-                 aircraft; rubble, what a building leaves when it falls in battle
+                 aircraft; rubble, what a building leaves when it falls in battle; planets, the system
+                 screen's home planet, target planets and backdrop
 test/core/       test_*.gd (one file per core area)
 test/support/    TestCase base class, fixtures and fixture JSON
 tools/           run_tests.sh, test_runner.gd, gates.sh, land_series.sh, dump_api.sh,
