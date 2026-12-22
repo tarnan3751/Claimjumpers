@@ -266,10 +266,10 @@ is untouched, since no player action leads to a raid yet. Headless; no screensho
 
 `scenarios/expedition.gd` runs an expedition on the real data
 (`docs/reference/expeditions.md`): a copy of the template base with a fixed sector seed lays out
-its six fields, each logged (band, outpost level, counts, rings, deposits, hazards, loot, and the
+its epoch's fields (five to seven), each logged (band, outpost level, counts, rings, deposits, hazards, loot, and the
 wall time, read in the scenario, never in the generator) and checked to drop nothing and to set
 up a battle; the battle scenario's army attacks the even field from the middles of the four
-edges, and the result is applied with `raid_result` and the expedition key: the field must be
+edges (the epoch's first even field, found by band), and the result is applied with `raid_result` and the expedition key: the field must be
 cleared exactly when the attack took a star (which one it gets is the development balance's, so
 it is logged), and the raid logged with the field's inputs, not its layout; then the first scan
 must start epoch 1 with every field new and the next scan wait. `main.state` is untouched.
@@ -291,7 +291,7 @@ page scrolled to the abilities.
 base, pressed through its button, its sector seed set to 20261024 so the run repeats, the system
 map's way in and out completed at once (`instant`; `system_map` drives them for real). A second
 finger is held on the world as the Expedition button is pressed and lifted while the map is open.
-The Expedition button, its badge counting six open fields, opens the system map in the base's place
+The Expedition button, its badge counting the epoch's open fields, opens the system map in the base's place
 with the world's input out of the tree, every planet built; a real touch that goes down on a planet
 and comes up off it (dragged there) selects nothing; the first scan is free and starts epoch 1, Scan then counts down and a scan pressed while
 it recharges is refused with "The scanner is still cooling down", and once the harness clock has
@@ -390,8 +390,8 @@ room along its tighter side (logged), no label over another, a planet, the heade
 sheet, no near label wider than 280 px, nothing on a label under 17 px; a tap just inside the 72 px
 target beside a small planet picks it; the scene's draw calls and primitives (the viewport's own)
 within 40 and the planets' worst case, rendered: every target the catalog may show at 2,200
-triangles and the home planet at 3,000, each twice for its outline, and 2,000 more (34,400 with six
-targets; logged: 21 and about 22,000); a tap on the title's slab picks nothing behind
+triangles and the home planet at 3,000, each twice for its outline, and 2,000 more (38,800 with the
+seven targets the shipped data may show; logged: 21 and about 22,000); a tap on the title's slab picks nothing behind
 it. The closest zoom (the home planet half
 the screen's height), the widest (the whole system's), a pinch about the smallest planet (it stays
 within 2 px under the fingers), a fling to each edge (it glides on, stops inside the bounds, a planet
@@ -442,18 +442,18 @@ fading out no farther than that and its planet's travel since it last showed, an
 under 0.3 s after it showed (the farthest out and the shortest showing logged). Over the whole run
 it also counts every engine error and warning logged (a `Logger` on `OS.add_logger`, which sees the
 engine's own `ERROR:` lines that `run.sh`'s grep for `SCRIPT ERROR` does not) and checks there are
-none, quoting the first few. The phases run with the game's six targets and with eight (the catalog's bands given 3,
+none, quoting the first few. The phases run with the game's targets (its epoch's five to seven) and with eight (the catalog's bands given 3,
 3 and 2 fields, the sector's seed moved, then put back), headless (whose window is 1280×1280, its
 planets always near) and rendered on 16:9 and 20:9. Rendered, with the checks off (a capture's long
 frame is a jump of its own), strips of a slow pan, pans carrying labels off the right and left
 edges and off the bottom and top and back (`edges-x`, `edges-y`), the near/far switch and a label
-giving way to the sheet and coming back, with six and eight targets on both shapes. The checks fail on the
+giving way to the sheet and coming back, with the game's count and eight targets on both shapes. The checks fail on the
 labels as they were before they eased (`2190d15`). About a minute and a half headless, four rendered (inside the 300 s watchdog).
 
 `scenarios/raid_targets.gd` checks the raid targets and their places in the planetary system
 (`docs/reference/hud.md`, **Raid targets**), which game-layer code has no unit tests for. On the
 game's new base, the system map's labels show each target's name, Command Center and band's skulls. On a copy,
-for 100 sector seeds at epochs 0, 1 and 7 (300 systems of the six fields): each target an outpost in
+for 100 sector seeds at epochs 0, 1 and 7 (300 systems of five to seven fields): each target an outpost in
 field-index order with its id and owner, its colony's name two parts of the word lists and no
 two of a system the same; its centre inside its band's ring before the stretch;
 its radius its planet's (`PlanetModels.target_radius`), or the smallest where its ring had no room
@@ -825,7 +825,7 @@ to 48 at their own sizes, twelve a sheet in four columns and three rows, each lo
 family, rings, moons, clouds, caps, tilt and hue (`contact-1` to `contact-4`); each body's first six
 seeds (`body-<name>`); one planet with each modifier, one ring band, two, a belt, one moon, two,
 clouds, caps and the steepest tilt (`modifiers`); a hard, an even and an easy target live and cleared
-(`cleared`); real targets, the six fields of a sector of the shipped catalog
+(`cleared`); real targets, the fields of a sector of the shipped catalog
 (`OutpostGenerator.summary`) laid out against a colony at Command Center 3, 6 and 10 with every storage
 it may have, a row each, each logged and each row checked for more than one body (`real-targets`);
 the home planet and six targets of six bodies placed by `RaidTargets.place_all` over the backdrop,

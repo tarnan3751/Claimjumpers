@@ -6,7 +6,7 @@ extends HarnessScenario
 ## and the map opening, a scan's radar, a refused scan's buzz, a selection's hum, Attack's tap alone,
 ## the map's close, the toast of a field's end.
 ##
-## The Expedition button, its badge counting six open fields, opens the system map in the base's
+## The Expedition button, its badge counting the epoch's open fields, opens the system map in the base's
 ## place (the world's input out of the tree), every planet built off the main thread; the first scan
 ## is free and starts epoch 1, the next is refused with "The scanner is still cooling down" and, the
 ## cooldown passed (advance), Scan is ready again; each planet's label shows its target's name, owner
@@ -53,8 +53,6 @@ const SPREAD := 2
 const WAVE_TICKS := 20
 const BATTLE_TICK := 300
 const BATTLE_ZOOM := 26.0
-## The even band's first field: Command Center 10 against the template base's 10.
-const TOP_FIELD := 2
 ## The green band (hue, sRGB) and the saturation and value a pixel needs to count; the middle of
 ## the screen measured, clear of the HUD; and the pass marks: the tinted share at least GREEN_RATIO
 ## times the practice's and GREEN_MARGIN above it.
@@ -64,12 +62,10 @@ const GREEN_VALUE := 0.25
 const MEASURED := Rect2(240, 120, 800, 400)
 const GREEN_RATIO := 2.0
 const GREEN_MARGIN := 0.03
-## A phone's safe area at 1280x720, as hud_layout's: its top, bottom and sides; and the hard band's
-## first field, opened on the narrow map.
+## A phone's safe area at 1280x720, as hud_layout's: its top, bottom and sides.
 const NOTCH_TOP := 44
 const NOTCH_BOTTOM := 34
 const NOTCH_SIDE := 48
-const HARD_FIELD := 4
 ## The longest toast a field's end can bring: three stars and three amounts of six and seven figures.
 const LONG_TOAST := "Field cleared: 3 stars\n+1,536,000 metal, +1,536,000 crystal, +268,800 antimatter"
 
@@ -87,6 +83,8 @@ func run(main: MainScript) -> void:
 	await frames(2)
 	var state: BaseState = main.state
 	state.sector.sector_seed = SECTOR_SEED
+	# Said, so the badge counts the fields of this seed's epoch.
+	state.changed.emit()
 	var taps := [0]
 	main.world_input.tapped.connect(func(_at: Vector2) -> void: taps[0] += 1)
 	# A second finger held on the world as Expedition is pressed, lifted while the map is open.
@@ -149,6 +147,9 @@ func run(main: MainScript) -> void:
 	check(not map.scan_button().disabled and map.scan_button().text == "SCAN",
 		"once the cooldown has passed, Scan is ready again: '%s'" % map.scan_button().text)
 	await _settle(map)
+	# The scan's epoch has its own count.
+	count = state.sector.field_count(catalog)
+	check(map.view().planets.size() == count, "the new epoch's %d fields, a planet each" % count)
 	var fields := state.sector_fields()
 	var targets := RaidTargets.of(catalog, state)
 	var skulls := TargetSheet.band_skulls(catalog)
@@ -346,7 +347,8 @@ func run(main: MainScript) -> void:
 	state.ability_stock[EMP] = 1
 	hud.expedition_button().pressed.emit()
 	await frames(2)
-	await _select(main, map, TOP_FIELD)
+	# The even band's first field: Command Center 10 against the template base's 10.
+	await _select(main, map, _first_of(state, "even"))
 	map.sheet().attack_button().pressed.emit()
 	await frames(2)
 	var top: BattleView = main.battle
@@ -434,7 +436,7 @@ func run(main: MainScript) -> void:
 	await frames(3)
 	_check_toast(hud, map, "the longest reward, on the narrow map")
 	await screenshot("narrow-toast")
-	await _select(main, map, HARD_FIELD)
+	await _select(main, map, _first_of(state, "hard"))
 	check(map.is_sheet_open(), "a hard field's sheet opens on the narrow map")
 	_check_actions(main, map, "the narrow sheet")
 	hud.show_message(LONG_TOAST, Hud.ToastKind.REWARD)
@@ -638,3 +640,12 @@ func _building_of(node: Node, view: BattleView) -> bool:
 			return true
 		at = at.get_parent()
 	return false
+
+
+## The first field of band `band` in the state's sector this epoch (the bands run in order and every
+## shipped band has a field in every epoch); -1 for none.
+func _first_of(state: BaseState, band: String) -> int:
+	for index: int in state.sector.field_count(state.catalog):
+		if str(state.sector.band(state.catalog, index)["id"]) == band:
+			return index
+	return -1

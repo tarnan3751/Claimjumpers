@@ -207,13 +207,10 @@ func expedition_bands() -> Array:
 	return _bands()
 
 
-## The most fields an epoch can have: the sum of the bands' `fields`; 0 without rules.expedition.
-## For pools sized once.
+## The most fields an epoch can have: rules.expedition's `fields_max`; 0 without the block. For pools
+## sized once.
 func expedition_max_fields() -> int:
-	var total := 0
-	for band: Dictionary in _bands():
-		total += int(band["fields"])
-	return total
+	return int(expedition.get("fields_max", 0))
 
 
 ## The percent of the defender's stored `res` a raid can take (rules.battle.loot_pct); 0 when unset.
@@ -569,17 +566,21 @@ func _read_expedition(data: Variant) -> PackedStringArray:
 	if rules.is_empty():
 		return problems
 	var minimums := {"scan_seconds": 0, "margin": 1, "jitter": 0, "spacing": 0, "wall_gap_cells": 1,
-		"slack_pct": 100}
+		"slack_pct": 100, "fields_min": 1}
 	for field: String in minimums:
 		if not _is_whole(rules.get(field)) or int(rules[field]) < int(minimums[field]):
 			problems.append("rules.expedition.%s must be a whole number of at least %d" % [field, minimums[field]])
 	if problems.is_empty() and 2 * int(rules["margin"]) >= mini(grid_size.x, grid_size.y):
 		problems.append("rules.expedition.margin leaves no room on the grid")
+	if problems.is_empty() and (not _is_whole(rules.get("fields_max")) or int(rules["fields_max"]) < int(rules["fields_min"])):
+		problems.append("rules.expedition.fields_max must be a whole number of at least fields_min")
 	var bands: Variant = rules.get("bands")
 	if typeof(bands) != TYPE_ARRAY or (bands as Array).is_empty():
 		problems.append("rules.expedition.bands must be a non-empty list")
 		return problems
 	var ids := PackedStringArray()
+	var least := 0
+	var most := 0
 	for entry: Variant in bands:
 		if typeof(entry) != TYPE_DICTIONARY:
 			problems.append("rules.expedition.bands entries must be objects")
@@ -589,8 +590,13 @@ func _read_expedition(data: Variant) -> PackedStringArray:
 		if id == "" or ids.has(id):
 			problems.append("rules.expedition.bands ids must be unique and not empty")
 		ids.append(id)
-		if not _is_whole(band.get("fields")) or int(band["fields"]) < 1:
-			problems.append("rules.expedition band '%s'.fields must be at least 1" % id)
+		if not _is_whole(band.get("fields_min")):
+			problems.append("rules.expedition band '%s'.fields_min must be a whole number, 0 or more" % id)
+		elif not _is_whole(band.get("fields_max")) or int(band["fields_max"]) < maxi(1, int(band["fields_min"])):
+			problems.append("rules.expedition band '%s'.fields_max must be a whole number of at least 1 and fields_min" % id)
+		else:
+			least += int(band["fields_min"])
+			most += int(band["fields_max"])
 		if typeof(band.get("cc_offset")) != TYPE_INT:
 			problems.append("rules.expedition band '%s'.cc_offset must be a whole number" % id)
 		if typeof(band.get("level_offset")) != TYPE_INT or int(band["level_offset"]) > 0:
@@ -601,6 +607,10 @@ func _read_expedition(data: Variant) -> PackedStringArray:
 		for field: String in ["wall_gaps", "deposits", "hazards"]:
 			if not _is_whole(band.get(field)):
 				problems.append("rules.expedition band '%s'.%s must be whole and non-negative" % [id, field])
+	if problems.is_empty() and least > int(rules["fields_min"]):
+		problems.append("rules.expedition bands' fields_min must add up to no more than fields_min")
+	if problems.is_empty() and most < int(rules["fields_max"]):
+		problems.append("rules.expedition bands' fields_max must add up to at least fields_max")
 	if problems.is_empty():
 		expedition = rules
 		scan_seconds = int(rules["scan_seconds"])

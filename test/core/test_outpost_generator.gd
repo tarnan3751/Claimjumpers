@@ -36,6 +36,35 @@ func test_an_index_that_is_not_a_field_gives_nothing() -> void:
 	assert_eq(OutpostGenerator.summary(catalog, sector, 6), {})
 
 
+func test_each_epoch_lays_out_its_own_count_of_fields() -> void:
+	# The shipped shape: five to seven fields, one to three a band.
+	var ranged := Fixtures.expedition_catalog(func(rules: Dictionary) -> void:
+		rules["expedition"]["fields_min"] = 5
+		rules["expedition"]["fields_max"] = 7
+		for band: Dictionary in rules["expedition"]["bands"]:
+			band["fields_min"] = 1
+			band["fields_max"] = 3)
+	var sector := Sector.new()
+	sector.sector_seed = 30401781
+	sector.snapshot(4, _capacity(4))
+	var counts: Dictionary[int, bool] = {}
+	for epoch: int in 10:
+		sector.epoch = epoch
+		var count := sector.field_count(ranged)
+		counts[count] = true
+		for index: int in ranged.expedition_max_fields() + 1:
+			var field := OutpostGenerator.generate_field(ranged, 30401781, epoch, index, 4, _capacity(4))
+			var summary := OutpostGenerator.summary(ranged, sector, index)
+			var label := "epoch %d field %d of %d" % [epoch, index, count]
+			assert_eq(field.is_empty(), index >= count, label)
+			assert_eq(summary.is_empty(), index >= count, label)
+			if index < count:
+				assert_eq(field["band"], str(sector.band(ranged, index)["id"]), label)
+				assert_eq(summary["band"], field["band"], label)
+				assert_eq(field["seed"], Sector.field_seed_of(30401781, epoch, index), label + ": the seed as ever")
+	assert_true(counts.size() > 1, "the count varies by epoch: %s" % counts)
+
+
 func test_every_band_at_every_level_is_a_valid_outpost() -> void:
 	for cc: int in range(1, 11):
 		for index: int in Sector.field_count_of(catalog, 7, 0):

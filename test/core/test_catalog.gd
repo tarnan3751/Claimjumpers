@@ -700,6 +700,14 @@ func test_expedition_rules_and_bands() -> void:
 		bands.append(str(band["id"]))
 	assert_eq(bands, PackedStringArray(["easy", "even", "hard"]))
 	assert_eq(catalog.expedition_bands()[2]["cc_offset"], 1)
+	assert_eq(catalog.expedition_max_fields(), 6, "the epoch's fields_max")
+	var ranged := Fixtures.expedition_catalog(func(rules: Dictionary) -> void:
+		rules["expedition"]["fields_min"] = 4
+		rules["expedition"]["fields_max"] = 8
+		rules["expedition"]["bands"][0]["fields_min"] = 0
+		rules["expedition"]["bands"][1]["fields_max"] = 4)
+	assert_eq(ranged.load_error, "", "a band may have none at least")
+	assert_eq(ranged.expedition_max_fields(), 8)
 
 
 func test_no_expedition_rules_is_no_fields() -> void:
@@ -728,8 +736,30 @@ func test_validation_reports_bad_expedition_rules() -> void:
 			rules["expedition"]["bands"] = [],
 		"rules.expedition.bands ids must be unique and not empty": func(rules: Dictionary) -> void:
 			rules["expedition"]["bands"][1]["id"] = "easy",
-		"rules.expedition band 'even'.fields must be at least 1": func(rules: Dictionary) -> void:
-			rules["expedition"]["bands"][1]["fields"] = 0,
+		"rules.expedition.fields_min must be a whole number of at least 1": func(rules: Dictionary) -> void:
+			rules["expedition"]["fields_min"] = 0,
+		"rules.expedition.fields_max must be a whole number of at least fields_min": func(rules: Dictionary) -> void:
+			rules["expedition"]["fields_max"] = 5,
+		"rules.expedition band 'even'.fields_min must be a whole number, 0 or more": func(rules: Dictionary) -> void:
+			rules["expedition"]["bands"][1]["fields_min"] = -1,
+		"rules.expedition band 'easy'.fields_min must be a whole number, 0 or more": func(rules: Dictionary) -> void:
+			rules["expedition"]["bands"][0]["fields_min"] = 1.5,
+		"rules.expedition band 'hard'.fields_min must be a whole number, 0 or more": func(rules: Dictionary) -> void:
+			var band: Dictionary = rules["expedition"]["bands"][2]
+			band.erase("fields_min")
+			band.erase("fields_max")
+			band["fields"] = 2,
+		"rules.expedition band 'even'.fields_max must be a whole number of at least 1 and fields_min": func(rules: Dictionary) -> void:
+			rules["expedition"]["bands"][1]["fields_max"] = 1,
+		"rules.expedition band 'easy'.fields_max must be a whole number of at least 1 and fields_min": func(rules: Dictionary) -> void:
+			rules["expedition"]["bands"][0]["fields_min"] = 0
+			rules["expedition"]["bands"][0]["fields_max"] = 0,
+		"rules.expedition band 'hard'.fields_max must be a whole number of at least 1 and fields_min": func(rules: Dictionary) -> void:
+			rules["expedition"]["bands"][2].erase("fields_max"),
+		"rules.expedition bands' fields_min must add up to no more than fields_min": func(rules: Dictionary) -> void:
+			rules["expedition"]["fields_min"] = 5,
+		"rules.expedition bands' fields_max must add up to at least fields_max": func(rules: Dictionary) -> void:
+			rules["expedition"]["fields_max"] = 7,
 		"rules.expedition band 'hard'.cc_offset must be a whole number": func(rules: Dictionary) -> void:
 			rules["expedition"]["bands"][2]["cc_offset"] = 0.5,
 		"rules.expedition band 'easy'.level_offset must be a whole number, 0 or less": func(rules: Dictionary) -> void:
@@ -750,7 +780,7 @@ func test_validation_reports_bad_expedition_rules() -> void:
 func test_shipped_expedition_rules() -> void:
 	var catalog := Catalog.load_default()
 	assert_eq(catalog.load_error, "")
-	assert_eq(catalog.expedition_max_fields(), 6)
+	assert_eq(catalog.expedition_max_fields(), 7)
 	assert_true(catalog.scan_seconds > 0)
 
 

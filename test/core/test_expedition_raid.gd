@@ -64,6 +64,30 @@ func test_bad_expeditions_are_refused_and_change_nothing() -> void:
 	assert_eq(state.check_raid_result(good), "", "the good one still applies")
 
 
+func test_a_field_past_the_epochs_count_is_refused() -> void:
+	# Five fields of one or two a band: epoch 2 of this seed has easy one, even two, hard two.
+	var ranged := Fixtures.expedition_catalog(func(rules: Dictionary) -> void:
+		rules["expedition"]["fields_min"] = 5
+		rules["expedition"]["fields_max"] = 5
+		for band: Dictionary in rules["expedition"]["bands"]:
+			band["fields_min"] = 1
+			band["fields_max"] = 2)
+	var state := BaseState.create_new(ranged, 1000)
+	var fixed := _base()
+	for base: BaseState in [state, fixed]:
+		base.army["melee"] = 40
+		base.sector.sector_seed = 30401781
+		base.sector.epoch = 2
+	assert_eq(state.sector.field_count(ranged), 5)
+	assert_eq(state.check_raid_result(_fight(state, 4, [{"op": "surrender", "tick": 0}])), "", "the last field")
+	# Field 5 as the two-a-band rule laid it out: not a field of this epoch any more.
+	var past := _fight(fixed, 5, [{"op": "surrender", "tick": 0}])
+	assert_eq(fixed.check_raid_result(past), "")
+	assert_eq(state.check_raid_result(past), BaseState.ERR_BAD_EXPEDITION)
+	assert_eq(state.apply(past, 1000), BaseState.ERR_BAD_EXPEDITION)
+	assert_false(state.sector.is_cleared(5))
+
+
 func test_a_command_parsed_from_json_still_matches_its_field() -> void:
 	# What a server receives: every number a float.
 	var state := _base()

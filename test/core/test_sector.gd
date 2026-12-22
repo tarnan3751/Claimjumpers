@@ -42,6 +42,95 @@ func test_the_bands_cover_the_fields_in_order() -> void:
 	assert_eq(Sector.field_count_of(Fixtures.catalog(), 99, 2), 0, "no fields without rules.expedition")
 
 
+## The shipped shape (data/rules.json) on the fixture: five to seven fields, one to three a band.
+const SHIPPED := [Vector2i(5, 7), [[1, 3], [1, 3], [1, 3]]]
+
+
+func test_known_counts_pin_the_rule() -> void:
+	var catalog := _shaped(SHIPPED)
+	var cases := {[99, 2]: [1, 3, 2], [30401781, 2]: [1, 3, 3], [123456789, 0]: [2, 1, 2], [7, 0]: [1, 2, 3]}
+	for key: Array in cases:
+		var counts := Array(Sector.band_counts_of(catalog, key[0], key[1]))
+		assert_eq(counts, cases[key], "seed %d epoch %d" % key)
+		var total: int = (cases[key] as Array).reduce(func(sum: int, n: int) -> int: return sum + n, 0)
+		assert_eq(Sector.field_count_of(catalog, key[0], key[1]), total)
+		for b: int in 3:
+			assert_eq(Sector.band_fields_of(catalog, key[0], key[1], b), counts[b])
+	assert_eq(Sector.band_counts_of(catalog, 99, 2), Sector.band_counts_of(catalog, 99, 2), "the same again")
+
+
+func test_the_shipped_shape_gives_five_to_seven_and_every_band_one_to_three() -> void:
+	var catalog := _shaped(SHIPPED)
+	var totals: Dictionary[int, int] = {}
+	var sums := [0, 0, 0]
+	var mixes: Dictionary[Vector3i, int] = {}
+	var pairs := 0
+	var agree := 0
+	for i: int in 100:
+		var seed_value := Sector.seed_from_time(1798000000 + i * 7919)
+		var last := -1
+		for epoch: int in 30:
+			var counts := Sector.band_counts_of(catalog, seed_value, epoch)
+			var total := counts[0] + counts[1] + counts[2]
+			assert_eq(total, Sector.field_count_of(catalog, seed_value, epoch))
+			for b: int in 3:
+				assert_true(counts[b] >= 1 and counts[b] <= 3, "band %d has %d" % [b, counts[b]])
+				sums[b] += counts[b]
+			totals[total] = totals.get(total, 0) + 1
+			mixes[Vector3i(counts[0], counts[1], counts[2])] = 1
+			if last >= 0:
+				pairs += 1
+				agree += 1 if total == last else 0
+			last = total
+	assert_eq(totals.size(), 3, "only 5 to 7: %s" % totals)
+	for total: int in range(5, 8):
+		var share: float = 100.0 * totals.get(total, 0) / 3000.0
+		assert_true(absf(share - 100.0 / 3.0) < 3.0, "%d fields %.1f%% of the time" % [total, share])
+	for b: int in 3:
+		assert_true(absf(sums[b] / 3000.0 - 2.0) < 0.05, "band %d averages %.3f" % [b, sums[b] / 3000.0])
+	# Every mix of one to three a band adding up to five, six or seven: 6 + 7 + 6.
+	assert_eq(mixes.size(), 19, "every mix occurs: %s" % [mixes.keys()])
+	var agreement := 100.0 * agree / pairs
+	assert_true(agreement > 25.0 and agreement < 42.0, "one epoch's total and the next's agree %.1f%%" % agreement)
+
+
+## A band that fills up passes the rest on: six fields dealt over bands of 0-4, 0-1 and 0-4.
+func test_a_full_band_passes_its_fields_on() -> void:
+	var catalog := _shaped([Vector2i(6, 6), [[0, 4], [0, 1], [0, 4]]])
+	var absent := 0
+	var easy: Dictionary[int, bool] = {}
+	for epoch: int in 200:
+		var counts := Sector.band_counts_of(catalog, 99, epoch)
+		assert_eq(counts[0] + counts[1] + counts[2], 6)
+		assert_true(counts[1] <= 1 and counts[0] <= 4 and counts[2] <= 4, "epoch %d: %s" % [epoch, counts])
+		easy[counts[0]] = true
+		if counts[1] == 0:
+			absent += 1
+			assert_eq(str(Sector.band_of(catalog, 99, epoch, counts[0])["id"]), "hard", "epoch %d skips even" % epoch)
+	assert_true(absent > 0 and absent < 200, "even absent in %d of 200 epochs" % absent)
+	assert_eq(easy.size(), 4, "easy takes 1 to 4 (hard and even hold five at most): %s" % [easy.keys()])
+
+
+func test_the_bands_cover_a_varying_count_in_order() -> void:
+	var catalog := _shaped(SHIPPED)
+	var sector := Sector.new()
+	for epoch: int in 20:
+		sector.sector_seed = 30401781
+		sector.epoch = epoch
+		var count := sector.field_count(catalog)
+		var tally := [0, 0, 0]
+		var last := 0
+		for index: int in count:
+			var place := catalog.expedition_bands().find(sector.band(catalog, index))
+			assert_true(place >= last, "epoch %d field %d: the bands run in order" % [epoch, index])
+			last = place
+			tally[place] += 1
+		for b: int in 3:
+			assert_eq(tally[b], Sector.band_fields_of(catalog, 30401781, epoch, b), "epoch %d band %d" % [epoch, b])
+		assert_true(sector.band(catalog, count).is_empty(), "epoch %d: no band at the count" % epoch)
+		assert_true(sector.band(catalog, -1).is_empty())
+
+
 func test_cleared_fields_stay_sorted_and_unique() -> void:
 	var sector := Sector.new()
 	sector.clear_field(4)
@@ -208,6 +297,31 @@ func test_a_version_4_save_migrates_its_sector_from_its_now() -> void:
 	assert_eq(BaseState.from_dict(Fixtures.expedition_catalog(), data).sector.sector_seed, Sector.seed_from_time(0))
 
 
+## A version 6 save, made by the code before the count varied (an expedition base at epoch 2 with
+## its six fields cleared), loads under five fields of one or two a band: epoch 2 of its seed now
+## has easy one, even two, hard two, so the sixth cleared entry is dropped, and it saves and loads
+## again the same.
+func test_a_version_6_save_from_before_the_ranges_loads() -> void:
+	var saved := '{"abilities":{"levels":{},"making":[],"stock":{}},"army":{},"buildings":[{"cell":[18,18],"finish_at":0,"id":1,"level":1,"target_level":1,"type":"command_center"},{"cell":[22,18],"finish_at":0,"id":2,"level":1,"target_level":1,"type":"drone_bay"}],"grid":{"height":40,"width":40},"next_id":3,"now":1798000200,"raids":[],"remainders":{"antimatter":0,"crystal":0,"metal":0},"research":{},"resources":{"antimatter":0,"crystal":500,"metal":500},"sector":{"capacity":{"antimatter":0,"crystal":1000,"metal":1000},"cc":1,"cleared":[0,1,2,3,4,5],"epoch":2,"last_scan":1798000200,"seed":30401781},"training":[],"unit_levels":{},"version":6}'
+	var data: Dictionary = JSON.parse_string(saved)
+	var same := BaseState.from_dict(Fixtures.expedition_catalog(), data)
+	assert_eq(same.sector.cleared, PackedInt32Array([0, 1, 2, 3, 4, 5]), "six fields, as before, with two a band")
+	var catalog := _shaped([Vector2i(5, 5), [[1, 2], [1, 2], [1, 2]]])
+	var state := BaseState.from_dict(catalog, JSON.parse_string(saved))
+	assert_eq(state.sector.sector_seed, 30401781)
+	assert_eq(state.sector.epoch, 2)
+	assert_eq(state.sector.field_count(catalog), 5)
+	assert_eq(state.sector.cleared, PackedInt32Array([0, 1, 2, 3, 4]), "the entry past the count is dropped")
+	var fields := state.sector_fields()
+	var bands := PackedStringArray()
+	for field: Dictionary in fields:
+		bands.append(str(field["band"]))
+		assert_true(field["cleared"])
+	assert_eq(bands, PackedStringArray(["easy", "even", "even", "hard", "hard"]))
+	var json := JSON.stringify(state.to_dict())
+	assert_eq(JSON.stringify(BaseState.from_dict(catalog, JSON.parse_string(json)).to_dict()), json)
+
+
 func test_a_catalog_without_expeditions_has_no_fields_and_still_scans() -> void:
 	var state := Fixtures.new_base(0)
 	assert_eq(state.sector_fields(), [] as Array[Dictionary])
@@ -217,3 +331,19 @@ func test_a_catalog_without_expeditions_has_no_fields_and_still_scans() -> void:
 
 func _base(time: int) -> BaseState:
 	return BaseState.create_new(Fixtures.expedition_catalog(), time)
+
+
+## The expedition fixture catalog with the epoch's fields_min and fields_max from `shape[0]` and
+## each band's from `shape[1]`.
+func _shaped(shape: Array) -> Catalog:
+	var total: Vector2i = shape[0]
+	var ranges: Array = shape[1]
+	var catalog := Fixtures.expedition_catalog(func(rules: Dictionary) -> void:
+		rules["expedition"]["fields_min"] = total.x
+		rules["expedition"]["fields_max"] = total.y
+		for b: int in ranges.size():
+			var band: Dictionary = rules["expedition"]["bands"][b]
+			band["fields_min"] = ranges[b][0]
+			band["fields_max"] = ranges[b][1])
+	assert_eq(catalog.load_error, "")
+	return catalog

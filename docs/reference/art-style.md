@@ -2408,7 +2408,8 @@ ones running off the screen), with the clock held, drew 34 draw calls and 35,288
 frame, counting the gallery's shadow pass, which the base's key light casts; the system view casts no
 planet shadows, so it draws fewer: the `system_map` scenario's scene drew 21 calls and 21,926
 primitives (23,098 before the variety pass), the way in's slowest frame 7.6 ms (8.1 before); the
-scenario's cap is the planets' worst case from these budgets (34,400 with six targets).
+scenario's cap is the planets' worst case from these budgets, for the most targets an epoch can show
+(`Catalog.expedition_max_fields()`: 38,800 with the shipped seven).
 
 ## HUD
 

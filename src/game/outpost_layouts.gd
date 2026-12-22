@@ -4,11 +4,11 @@ extends Node
 ## **Layouts**), for a screen that shows them: a node the screen adds under itself, asked for a
 ## state's sector (request) and told when that is no longer wanted (release).
 ##
-## A field (OutpostGenerator.generate_field, up to 25 ms for a hard field, about 100 ms for six at
-## Command Center 10) is laid out by one WorkerThreadPool task (LayoutJob), started in _process
-## while the fields are wanted and collected there as it finishes, one a frame; field_ready says
-## each one kept. They are kept for the sector's seed and epoch, so a scan or another base lays
-## them out again (a task of an older epoch is collected and dropped). The generator touches only
+## A field (OutpostGenerator.generate_field, up to 25 ms for a hard field, about 100 ms for six of an
+## epoch's five to seven at Command Center 10) is laid out by one WorkerThreadPool task (LayoutJob),
+## started in _process while the fields are wanted and collected there as it finishes, one a frame;
+## field_ready says each one kept. They are kept for the sector's seed and epoch, so a scan or
+## another base lays them out again (a task of an older epoch is collected and dropped). The generator touches only
 ## its own state, its SeededRng and the Catalog, which nothing writes after loading, and a task is
 ## handed the sector's numbers, not the BaseState. field_now gives a field at once, waiting for
 ## its task or laying it out then if none is running. Released, the tasks running are left to

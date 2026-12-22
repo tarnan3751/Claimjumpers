@@ -125,7 +125,7 @@ shots, landings and sting, the base's and the battle's music); the HUD's scenari
 `check_heard`, with no work a frame idle and
 `Audio`'s cost a frame in battle (`tools/harness/README.md`); `scenarios/sounds_battle.gd` the
 battle's: its maps' coverage and a battle with every defence, trap, unit and ability, each sound
-heard, every loop held and stopped. `scenarios/expedition.gd` lays out the template base's six expedition fields, fights the even
+heard, every loop held and stopped. `scenarios/expedition.gd` lays out the template base's expedition fields, fights the first even
 one with the same army and applies the result with the expedition key, then scans, headless
 (`expeditions.md`).
 

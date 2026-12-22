@@ -531,7 +531,7 @@ func _cleared(main: MainScript) -> void:
 	_drop(group)
 
 
-## Real targets: the six fields of a sector of the shipped catalog (OutpostGenerator.summary) at each
+## Real targets: the fields of a sector of the shipped catalog (OutpostGenerator.summary) at each
 ## of REAL_CCS, the sector laid out against a colony at that level with every storage it may have
 ## at the even band's levels, a row each, the first level at the back, each at its own size. Logs
 ## each and checks that no row comes out all one body.

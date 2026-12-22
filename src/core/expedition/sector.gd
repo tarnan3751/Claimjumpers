@@ -14,6 +14,10 @@ extends RefCounted
 ## Mixed with the base's creation time into its sector seed, and with each field's inputs.
 const SEED_SALT := 0x5EC7012D
 const FIELD_SALT := 0x0F1E1D50
+## Mixed with the sector seed and the epoch into an epoch's field count, and with the sector seed,
+## a dealt field's place and the epoch into the band it goes to (_hash).
+const TOTAL_SALT := 0x070C0A75
+const DEAL_SALT := 0x5C0A7C47
 
 var sector_seed: int = 0
 ## The scans so far; 0 before the first, which is free of the cooldown.
@@ -50,18 +54,42 @@ func field_seed(index: int) -> int:
 	return field_seed_of(sector_seed, epoch, index)
 
 
-## How many fields band `band_index` (its place in catalog.expedition_bands()) has in an epoch.
-static func band_fields_of(catalog: Catalog, _sector_seed_value: int, _epoch_value: int, band_index: int) -> int:
-	var band: Dictionary = catalog.expedition_bands()[band_index]
-	return int(band["fields"])
-
-
-## How many fields an epoch has: the sum of its bands'; 0 without rules.expedition.
+## How many fields an epoch has: rules.expedition's fields_min plus a hash of the seed and the epoch
+## modulo the range's width; 0 without rules.expedition. Integers only, so the same inputs give the
+## same count on every device, and no SeededRng stream or field seed moves.
 static func field_count_of(catalog: Catalog, sector_seed_value: int, epoch_value: int) -> int:
-	var total := 0
-	for b: int in catalog.expedition_bands().size():
-		total += band_fields_of(catalog, sector_seed_value, epoch_value, b)
-	return total
+	var rules := catalog.expedition
+	if rules.is_empty():
+		return 0
+	var least: int = rules["fields_min"]
+	return least + _hash(TOTAL_SALT, sector_seed_value, 0, epoch_value) % (int(rules["fields_max"]) - least + 1)
+
+
+## Each band's count of fields in an epoch, in band order: every band starts at its fields_min, and
+## the rest of field_count_of's total is dealt one field at a time, the k-th to the band a hash of
+## (seed, k, epoch) picks among those still under their fields_max, in band order. The catalog
+## makes sure the minima never pass the total and the maxima always hold it, so every field finds a
+## band. A new array each call.
+static func band_counts_of(catalog: Catalog, sector_seed_value: int, epoch_value: int) -> PackedInt32Array:
+	var bands := catalog.expedition_bands()
+	var counts := PackedInt32Array()
+	var left := field_count_of(catalog, sector_seed_value, epoch_value)
+	for band: Dictionary in bands:
+		counts.append(int(band["fields_min"]))
+		left -= int(band["fields_min"])
+	var room := PackedInt32Array()
+	for k: int in left:
+		room.clear()
+		for b: int in bands.size():
+			if counts[b] < int((bands[b] as Dictionary)["fields_max"]):
+				room.append(b)
+		counts[room[_hash(DEAL_SALT, sector_seed_value, k, epoch_value) % room.size()]] += 1
+	return counts
+
+
+## How many fields band `band_index` (its place in catalog.expedition_bands()) has in an epoch.
+static func band_fields_of(catalog: Catalog, sector_seed_value: int, epoch_value: int, band_index: int) -> int:
+	return band_counts_of(catalog, sector_seed_value, epoch_value)[band_index]
 
 
 ## The band of field `index` of an epoch (the bands cover its fields in order); the shared empty
@@ -70,9 +98,10 @@ static func band_of(catalog: Catalog, sector_seed_value: int, epoch_value: int, 
 	if index < 0:
 		return _NONE
 	var bands := catalog.expedition_bands()
+	var counts := band_counts_of(catalog, sector_seed_value, epoch_value)
 	var first := 0
 	for b: int in bands.size():
-		first += band_fields_of(catalog, sector_seed_value, epoch_value, b)
+		first += counts[b]
 		if index < first:
 			return bands[b]
 	return _NONE
@@ -84,6 +113,18 @@ func field_count(catalog: Catalog) -> int:
 
 func band(catalog: Catalog, index: int) -> Dictionary:
 	return band_of(catalog, sector_seed, epoch, index)
+
+
+## The high 16 bits of the FNV-1a mix of `salt`, the seed, `index` and the epoch, then `salt` once
+## more. Three things in it are load-bearing, each found by simulating the rule over 120,000 epochs.
+## FNV-1a's low k bits depend only on its inputs' low k bits, so only the high bits are used: with
+## the low ones, an even three-way deal never came out 2/2/2 and a two-way pick flipped every epoch.
+## The high bits after the last input still lean on it (one epoch's pick agreed with the next's 62%
+## of the time, not 50%), so the salt is mixed in once more. And the index goes in before the epoch:
+## after it, the k-th and the next pick of one epoch leaned together and the deal's mixes strayed up
+## to 12% from their odds; before it, within 2.4%, as an ideal deal.
+static func _hash(salt: int, sector_seed_value: int, index: int, epoch_value: int) -> int:
+	return mix(mix(mix(mix(salt, sector_seed_value), index), epoch_value), salt) >> 16
 
 
 func is_cleared(index: int) -> bool:

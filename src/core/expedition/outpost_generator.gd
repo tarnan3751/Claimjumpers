@@ -5,7 +5,7 @@ extends RefCounted
 ## sector's seed, the epoch and the field's index (Sector.field_seed_of), so the same inputs give
 ## the same layout, byte for byte, on every device and on the server.
 ##
-## The field's band (rules.expedition.bands, by index) sets the outpost's Command Center (the
+## The field's band (Sector.band_of: the bands in order, each its epoch's count of fields) sets the outpost's Command Center (the
 ## player's plus cc_offset, clamped), its counts (density_pct of each type's max_count at that
 ## level, rounded half up) and levels (the highest that level allows, plus level_offset, never
 ## below 1). The layout, as nested squares round a jittered centre, every footprint at least

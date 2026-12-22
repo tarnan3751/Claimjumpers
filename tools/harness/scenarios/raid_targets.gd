@@ -66,7 +66,8 @@ func _check_spread(catalog: Catalog, state: BaseState) -> void:
 	var worst_gap := INF
 	var box := Rect2()
 	var widest := 0.0
-	var count := catalog.expedition_max_fields()
+	var counts: Dictionary[int, int] = {}
+	var placed := 0
 	var spent := 0
 	var names: Dictionary[String, bool] = {}
 	var renamed := 0
@@ -75,6 +76,9 @@ func _check_spread(catalog: Catalog, state: BaseState) -> void:
 		state.sector.sector_seed = Sector.mix(Sector.SEED_SALT, 1798000000 + seed_index * 7919)
 		for epoch: int in EPOCHS:
 			state.sector.epoch = epoch
+			var count := state.sector.field_count(catalog)
+			counts[count] = counts.get(count, 0) + 1
+			placed += count
 			var started := Time.get_ticks_usec()
 			var targets := RaidTargets.of(catalog, state)
 			spent += Time.get_ticks_usec() - started
@@ -128,24 +132,26 @@ func _check_spread(catalog: Catalog, state: BaseState) -> void:
 			state.sector.epoch = epoch + 1
 			var next := RaidTargets.of(catalog, state)
 			var moved := 0
-			for i: int in targets.size():
+			var both := mini(targets.size(), next.size())
+			for i: int in both:
 				if next[i].place != targets[i].place:
 					moved += 1
-			if count > 0 and moved < count:
-				problems.append("%d of %d moved by the next epoch" % [moved, count])
+			if moved < both:
+				problems.append("%d of %d moved by the next epoch" % [moved, both])
 			if not problems.is_empty():
 				failures += 1
 				if failures <= 5:
 					say("seed %d epoch %d: %s" % [state.sector.sector_seed, epoch, ", ".join(problems)])
-	check(failures == 0, "%d systems of %d fields placed in their rings, in range, apart, inside the bound, spread, repeatable and new each epoch (%d failed)"
-		% [systems, count, failures])
+	check(failures == 0, "%d systems (by field count %s) placed in their rings, in range, apart, inside the bound, spread, repeatable and new each epoch (%d failed)"
+		% [systems, counts, failures])
 	say("placement over %d systems: worst gap %.3f (at least %.2f), bounding box %s to %s, widest empty angle %.0f degrees"
 		% [systems, worst_gap, RaidTargets.GAP, box.position, box.end, rad_to_deg(widest)])
 	say("radii: %d of %d targets shrunk to the smallest size, their band's ring having no room for their own"
-		% [shrunk, systems * count])
+		% [shrunk, placed])
 	say("names: %d different over %d targets, %d stepped on from a name another of its system had"
-		% [names.size(), systems * count, renamed])
-	say("RaidTargets.of: %.0f us a call on average (%d summaries and their places)" % [float(spent) / systems, count])
+		% [names.size(), placed, renamed])
+	say("RaidTargets.of: %.0f us a call on average (%.1f summaries and their places)" % [float(spent) / systems,
+		float(placed) / systems])
 
 
 ## A catalog whose rules have no expedition: no targets.
@@ -163,7 +169,8 @@ func _check_crowded(per_band: int) -> void:
 	var rules: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Catalog.RULES_PATH))
 	var expedition: Dictionary = rules["expedition"]
 	for band: Variant in expedition["bands"]:
-		(band as Dictionary)["fields"] = per_band
+		(band as Dictionary)["fields_min"] = per_band
+		(band as Dictionary)["fields_max"] = per_band
 	var catalog := _catalog_from(rules)
 	var state := BaseState.new(catalog)
 	var worst := INF

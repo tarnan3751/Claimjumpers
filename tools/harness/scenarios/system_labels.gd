@@ -24,10 +24,10 @@ extends HarnessScenario
 ##       fading out no farther than that and how far its planet has moved since it last showed; and
 ##       none hides under SHOWN_LEAST after it showed.
 ## And over the whole run no engine error or warning is logged (an ErrorLog on OS.add_logger).
-## The phases run with the game's targets (six), then eight (the catalog's bands given 3, 3 and 2
+## The phases run with the game's targets (its epoch's five to seven), then eight (the catalog given eight, its bands 3, 3 and 2
 ## fields), on the 16:9 window, and rendered on a 20:9 one too; then, rendered, frame strips of a
 ## slow pan, pans carrying labels off the right and left edges and off the bottom and top, the
-## near/far switch, and a label giving way to the sheet and coming back, with six and eight targets
+## near/far switch, and a label giving way to the sheet and coming back, with the game's count and eight targets
 ## on both shapes. The checks are off during the strips (a capture's long frame is a
 ## jump of its own). The run is held at FPS frames a second (Engine.max_fps, put back after), a
 ## phone's rate: a hidden rendered run otherwise draws a thousand a second, every gesture over in a
@@ -65,7 +65,7 @@ const ZOOM_FRAMES := 140
 const PINCH_STEP := 1.03
 const PINCH_FRAMES := 40
 const FLING_STEP := 70.0
-## The bands' fields for the eight targets.
+## The bands' fields for the eight targets (past the shipped seven, so the pool grows).
 const EIGHT := [3, 3, 2]
 
 ## Every engine error and warning logged while the scenario runs (OS.add_logger; a logger may be
@@ -88,7 +88,8 @@ class ErrorLog:
 
 var _main: MainScript
 var _map: SystemMap
-## The catalog's own fields per band, put back after.
+## The catalog's own field counts, put back after: the epoch's fields_min and fields_max, then each
+## band's.
 var _fields: Array[int] = []
 var _checking: bool = true
 ## The phase's samples: per label (and the marker last), per frame, its step of offset and of alpha;
@@ -125,8 +126,10 @@ var _widest: float = 0.0
 func run(main: MainScript) -> void:
 	_main = main
 	_map = main.system_map
-	for band: Variant in main.catalog.expedition["bands"]:
-		_fields.append(int((band as Dictionary)["fields"]))
+	var expedition := main.catalog.expedition
+	_fields.append_array([int(expedition["fields_min"]), int(expedition["fields_max"])])
+	for band: Variant in expedition["bands"]:
+		_fields.append_array([int((band as Dictionary)["fields_min"]), int((band as Dictionary)["fields_max"])])
 	var max_fps := Engine.max_fps
 	Engine.max_fps = FPS
 	var errors := ErrorLog.new()
@@ -342,9 +345,13 @@ func _middle() -> Vector2:
 
 ## The catalog's bands at EIGHT fields and a new sector seed, so the map makes eight targets.
 func _with_eight() -> void:
-	var bands: Array = _main.catalog.expedition["bands"]
+	var expedition := _main.catalog.expedition
+	expedition["fields_min"] = 8
+	expedition["fields_max"] = 8
+	var bands: Array = expedition["bands"]
 	for b: int in bands.size():
-		(bands[b] as Dictionary)["fields"] = EIGHT[b]
+		(bands[b] as Dictionary)["fields_min"] = EIGHT[b]
+		(bands[b] as Dictionary)["fields_max"] = EIGHT[b]
 	_main.state.sector.sector_seed = SECTOR_SEED + 1
 	_map.refresh(_main.state)
 	_map.view().finish_change()
@@ -354,9 +361,13 @@ func _with_eight() -> void:
 
 ## The game's own field counts back.
 func _restore_count() -> void:
-	var bands: Array = _main.catalog.expedition["bands"]
+	var expedition := _main.catalog.expedition
+	expedition["fields_min"] = _fields[0]
+	expedition["fields_max"] = _fields[1]
+	var bands: Array = expedition["bands"]
 	for b: int in bands.size():
-		(bands[b] as Dictionary)["fields"] = _fields[b]
+		(bands[b] as Dictionary)["fields_min"] = _fields[2 + 2 * b]
+		(bands[b] as Dictionary)["fields_max"] = _fields[3 + 2 * b]
 	_main.state.sector.sector_seed = SECTOR_SEED
 	_map.refresh(_main.state)
 	_map.view().finish_change()

@@ -1,7 +1,7 @@
 extends HarnessScenario
 ## Expeditions on the real data (docs/reference/expeditions.md), headless: a copy of the debug
 ## build's template base (TemplateBase, Command Center 10, every resource at its cap) with a fixed
-## sector seed lays out its six fields, each logged and checked to set up a battle; the battle
+## sector seed lays out its epoch's fields (five to seven), each logged and checked to set up a battle; the battle
 ## scenario's army (the 280 housing at its top levels) attacks the even field from the four edges;
 ## the result is applied with the expedition key, and the field must be cleared exactly when the
 ## attack took a star (the attack's outcome is the development balance's, so it is logged, not
@@ -13,8 +13,6 @@ extends HarnessScenario
 const ARMY := {"ranger": 100, "brawler": 40, "jet_trooper": 20, "hover_tank": 5, "gunship": 2}
 const LEVEL := 8
 const SECTOR_SEED := 20261024
-## The even band's first field.
-const EVEN := 2
 
 
 func run(main: MainScript) -> void:
@@ -42,12 +40,18 @@ func run(main: MainScript) -> void:
 		var probe := BattleSim.create(catalog, OutpostGenerator.battle_setup(field, ARMY, base.unit_levels))
 		check(probe.setup_error == "", "field %d sets up a battle: '%s'" % [index, probe.setup_error])
 	var sector_ms := (Time.get_ticks_usec() - started) / 1000
-	say("expedition: six fields in %d ms" % sector_ms)
-	check(JSON.stringify(OutpostGenerator.generate(catalog, base, EVEN)) == JSON.stringify(fields[EVEN]),
+	say("expedition: %d fields in %d ms" % [fields.size(), sector_ms])
+	# The even band's first field.
+	var even := -1
+	for index: int in fields.size():
+		if even < 0 and str(fields[index]["band"]) == "even":
+			even = index
+	check(even >= 0, "the epoch has an even field (%d)" % even)
+	check(JSON.stringify(OutpostGenerator.generate(catalog, base, even)) == JSON.stringify(fields[even]),
 		"the even field lays out the same again")
 
 	# The army from the four edges' middles, a second apart.
-	var field: Dictionary = fields[EVEN]
+	var field: Dictionary = fields[even]
 	var setup := OutpostGenerator.battle_setup(field, ARMY, base.unit_levels)
 	var last := catalog.grid_size - Vector2i.ONE
 	var points: Array[Vector2i] = [Vector2i(last.x / 2, 0), Vector2i(last.x, last.y / 2),
@@ -76,7 +80,7 @@ func run(main: MainScript) -> void:
 	var carried := result.duplicate(true)
 	carried.erase("commands")
 	var command := {"op": "raid_result", "battle": battle, "result": carried,
-		"expedition": {"epoch": base.sector.epoch, "index": EVEN}}
+		"expedition": {"epoch": base.sector.epoch, "index": even}}
 	var error := base.apply(command, now())
 	check(error == "", "the result applies with the expedition key: '%s'" % error)
 	# The clear rule either way: a star clears the field, none leaves it open. Which one this attack
@@ -84,7 +88,7 @@ func run(main: MainScript) -> void:
 	var starred := int(result["stars"]) >= 1
 	say("expedition: the attack %s" % ("takes a star: the field is cleared" if starred
 		else "takes no star: the field stays open"))
-	check(base.sector.is_cleared(EVEN) == starred, "the even field is cleared exactly when a star is taken")
+	check(base.sector.is_cleared(even) == starred, "the even field is cleared exactly when a star is taken")
 	var logged: Dictionary = base.raids[base.raids.size() - 1]
 	check(logged.has("expedition") and not (logged["battle"] as Dictionary).has("defender"),
 		"the raid is logged with the field's inputs, not its layout")

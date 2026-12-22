@@ -32,13 +32,33 @@ the save holds only `{seed, epoch, cleared, last_scan, cc, capacity}`.
   at each scan). Fields are laid out against them, not against the live base, so a field stays
   the same while the base grows, a battle's defender can be laid out again to check it, and the
   server can lay it out from the save.
-- **The fields**: `rules.expedition.bands` in order (`Catalog.expedition_bands()`), each covering
-  `fields` indices (two easy, two even, two hard in the shipped data). The sector answers for an
-  epoch: `Sector.band_fields_of(catalog, seed, epoch, band_index)` is one band's count,
-  `field_count_of(catalog, seed, epoch)` their sum and `band_of(catalog, seed, epoch, index)` the
-  band of a field (the shared empty dictionary out of range); `field_count(catalog)` and
-  `band(catalog, index)` ask the same of the sector's own seed and epoch.
-  `Catalog.expedition_max_fields()` is the most fields an epoch can have, for pools sized once.
+- **The fields**: an epoch has from `rules.expedition.fields_min` to `fields_max` fields, and each
+  band of `rules.expedition.bands` (in order, `Catalog.expedition_bands()`) from its own
+  `fields_min` to `fields_max` of them. In the shipped data a scan has 5, 6 or 7 fields, a third of
+  scans each, and every band one to three, two on average, so the average loot is two fields a band's.
+  Fields are numbered in band order, easy first, 0 to the count less one. The rule, integers only,
+  pure in the sector seed and the epoch, drawing from no `SeededRng` stream, so no field seed moves:
+  1. the total is `fields_min + hash(TOTAL_SALT, seed, 0, epoch) % (fields_max - fields_min + 1)`;
+  2. every band starts at its `fields_min`;
+  3. the total's remaining fields are dealt one at a time: the k-th goes to the band
+     `hash(DEAL_SALT, seed, k, epoch) % n` picks among the `n` bands still under their
+     `fields_max`, in band order. The catalog makes sure the bands' minima never pass the total's
+     `fields_min` and their maxima always reach its `fields_max`, so every field finds a band.
+
+  `hash` is the FNV-1a mix of the salt, the seed, the index, the epoch and the salt again, its high
+  16 bits (`Sector._hash`). Each part of that is load-bearing, measured over 120,000 simulated
+  epochs: FNV-1a's low bits depend only on its inputs' low bits (with them a deal never came out
+  2/2/2 and a two-way pick flipped every epoch); the high bits still lean on the last input until
+  the salt is mixed in again; and with the epoch before the index the picks of one epoch leaned
+  together, the deal's mixes up to 12% off their odds, against 2.4% as it is (`sector.gd`). The
+  sector answers: `Sector.field_count_of(catalog, seed, epoch)` is the total,
+  `band_counts_of(catalog, seed, epoch)` every band's count (a new array),
+  `band_fields_of(catalog, seed, epoch, band_index)` one band's and `band_of(catalog, seed, epoch,
+  index)` the band of a field (the shared empty dictionary out of range); `field_count(catalog)` and
+  `band(catalog, index)` ask the same of the sector's own seed and epoch. Nothing about the count
+  is saved: a save made before the counts varied loads its epoch with the count and bands the rule
+  gives now, its cleared entries kept below that count. `Catalog.expedition_max_fields()` is the
+  epoch's `fields_max`, the most fields an epoch can have, for pools sized once.
 - `cleared` is sorted; `clear_field(i)` keeps it so. `from_dict(catalog, data, now)` cleans a
   loaded sector: the level clamped into the Command Center's, cleared entries kept only when
   they are whole field indices (0 to the field count less one), once each, capacity for the
@@ -65,7 +85,11 @@ queries. `OutpostGenerator.generate(catalog, state, index)` lays out a field of 
    (`bad_expedition`) a battle that is not that field's, a field of another epoch, one out of
    range or one already cleared. Applied, the deployed units are spent and the loot comes home
    as for any raid; with a star the field is cleared for the epoch. The raid is logged without
-   its defender, with the field's inputs instead (`core-economy.md`, **Raids**).
+   its defender, with the field's inputs instead (`core-economy.md`, **Raids**): `seed`,
+   `epoch`, `index`, `cc` and `capacity`, from which `generate_field` lays the field out again
+   with the band the rule gives that index. A record is tied to the catalog it was made under: a
+   change to the bands (their counts as much as their offsets) lays an old record's field out
+   differently, and nothing in the game reads the log, so a replay must know that catalog.
 4. `{"op": "scan"}` starts the next epoch once the cooldown allows.
 
 In the game: the HUD's Expedition button opens the system map in the base's place, a planet a field
@@ -185,7 +209,7 @@ count is above 0, walls and traps left out as in the field.
 ### Cost
 
 Laying out a field takes 1 to 15 ms headless on the development Mac on the shipped data, the
-hard fields at the top levels the most; the six fields at Command Center 10 take about 55 to 95
+hard fields at the top levels the most; six fields at Command Center 10 take about 55 to 95
 ms (`tools/gen_outposts.gd` prints the times). Nothing lays a field out per frame: the map
 reads the summaries, and a field is laid out when it is opened, fought or checked.
 

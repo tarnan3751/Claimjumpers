@@ -1086,7 +1086,7 @@ difficulty; without a word it takes the colour alone. Its drawing is
 kept (**Known cost**).
 
 **Layouts.** The fields are laid out (`OutpostGenerator.generate_field`, up to 25 ms for a hard
-field, about 100 ms for the six at Command Center 10) off the main thread by `OutpostLayouts`
+field, about 100 ms for six at Command Center 10) off the main thread by `OutpostLayouts`
 (`outpost_layouts.gd`), a node the map adds under itself: one `WorkerThreadPool` task per field
 (`OutpostLayouts.LayoutJob`), started in the frame after a request (the system map asks for a
 selected target's field), handed the sector's seed, epoch,
@@ -1098,7 +1098,8 @@ epoch: a scan or another base (Reset, Template) lays them out again, and a task 
 collected and dropped. A sheet shown before its field arrived waits in its waiting state for
 `field_ready`. Closing the map leaves the tasks to finish and be
 collected (none starts while it is closed); leaving the tree waits for every one, so quitting with
-tasks in flight is safe. Once all six are in, processing stops and nothing is laid out or drawn per
+tasks in flight is safe. Once all the epoch's fields are in (its five to seven: the kept list is
+sized to the epoch's count at each request that finds a new seed or epoch), processing stops and nothing is laid out or drawn per
 frame. Its API, for any screen: `setup(catalog)`; `request(state, index = -1)`, wanting the fields of the
 state's sector, all of them or field `index` alone (true when its seed or epoch changed and the
 fields kept were dropped); `release()`, no more tasks until the next request; `field(index)`, the
