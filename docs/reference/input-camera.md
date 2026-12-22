@@ -236,7 +236,7 @@ orthographic of the same framing at the focus. Every framing is worked out by ha
 | `fit(centres, radii, room, view, below = 0, nearest = -1)` | The view (focus x, z and distance as a `Vector4`) that frames those spheres as large as they fit inside `room`, centred, each with `below` pixels kept under it, no nearer than `min_distance` (or `nearest` when given). |
 | `centre_at(point, spot, distance, view)` | The focus that puts a plane point at a screen point. |
 | `distance_filling(radius, share)` | The distance at which a sphere at the focus fills that share of the screen's height. |
-| `revision` | Counts every move, so the screen lays its labels out again only when the view changed. |
+| `revision` | Counts every move, so the screen lays its labels out again only when the view changed (the screen processes after the camera, `process_priority` 1, so it lays them on the move of the frame it draws). |
 
 It processes only while it eases or glides (or a finger holds it, to track its speed), and
 allocates nothing then.

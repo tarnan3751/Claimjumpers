@@ -262,6 +262,9 @@ func setup(catalog: Catalog) -> void:
 	_catalog = catalog
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
+	# After the camera's own processing (its glide and its eases), which comes later in the tree, so
+	# the labels are laid out on the view the frame draws, not the one before it.
+	process_priority = 1
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_band_skulls = TargetSheet.band_skulls(catalog)
 	_make_boxes()
