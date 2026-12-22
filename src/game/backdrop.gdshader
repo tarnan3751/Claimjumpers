@@ -1,113 +1,468 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 
-// The space behind the planetary system (PlanetModels.backdrop; docs/reference/art-style.md,
-// **Planets**): one plane under the system, drawn in one pass. Deep space, a sparse field of small
-// hard-edged stars (dots, and four-pointed sparkles for the largest), and up to seven comic nebula
-// plates: lobed shapes in deep saturated colours, ink-edged, a halftone of their own lighter tone
-// thickening towards their upper left. Every size of the stars, the ink and the dots is in pixels
-// (from the screen-space rate of change of the plane's position), so they hold at every zoom and
-// under a perspective camera. Nothing here is as bright as a planet's lit band. Nothing moves.
+// The space behind the planetary system (SpaceBackdrop; docs/reference/art-style.md, **Planets**):
+// one quad under the system, drawn in one pass, painting a comic splash page's sky in five planes
+// at five depths below the system's (SpaceBackdrop.LAYER_DEPTHS mirrors them). Each pixel follows
+// the camera's ray past the quad to each plane and draws that plane in its own coordinates, so as
+// the camera pans and zooms the planes slide at their own rates, the nearer the faster: at the
+// opening framing the near sparkles move about 0.87 as far as the planets, the wisps 0.72, the
+// middle clouds and stars 0.56, the deep clouds 0.39 and the far layer 0.18. Back to front:
+// - FAR: the base tone (SPACE, with broad patches of the deeper tone, a halftone at their edges), a
+//   star river on some skies (a band of lifted tone with brighter knots), a dense dust of fine
+//   stars thickest in the river, small smudge galaxies, and the far features: spiral galaxies and a
+//   ringed world's silhouette.
+// - DEEP and MID: up to six nebula clouds over the two planes and the wisps' (one or two large,
+//   dark ones deep; large, small or long ones in the middle, stretched, bent and ragged), each
+//   painted over the last in three flat tones, ink-edged, a halftone of the next tone up at each
+//   step, Kirby krackle (ink dots in clusters) in their cores; on the middle plane clusters of
+//   bright krackle dots, a comet, and stars of a few sizes and two tints, some twinkling, some four-
+//   or eight-pointed.
+// - WISPS: thin, long, ragged clouds over the middle stars.
+// - NEAR: a few big sparkle stars (four or eight points over a flat halo), drifting very slowly
+//   round a small circle.
+// Every size of a star, an ink line or a dot is in pixels (from the plane's rate of change across
+// the screen), so it holds at every zoom; the edges of the stars and their spikes are a pixel and a
+// half soft, so their light barely changes as they move between pixels and
+// nothing crawls when the view pans. Nothing here is as bright as a planet's lit band. The motion
+// (twinkle, drift) runs on the game's animation clock, anim_time.
 
-uniform vec4 space : source_color = vec4(0.051, 0.043, 0.102, 1.0);
+global uniform float anim_time;
+
+uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
+uniform vec4 space : source_color = vec4(0.153, 0.137, 0.31, 1.0);
+uniform vec4 space_deep : source_color = vec4(0.11, 0.1, 0.24, 1.0);
+uniform vec4 space_lift : source_color = vec4(0.2, 0.19, 0.38, 1.0);
 uniform vec4 ink_color : source_color = vec4(0.106, 0.102, 0.18, 1.0);
-uniform vec4 star_tint : source_color = vec4(0.72, 0.85, 0.91, 1.0);
-// Per plate: its middle (x, z on the plane), its radius (0 for none) and the turn of its lobes.
-uniform vec4 plates[7];
-uniform vec4 plate_colors[7] : source_color;
-uniform float seed = 0.0;
+uniform vec4 star_cool : source_color = vec4(0.72, 0.85, 0.91, 1.0);
+uniform vec4 star_warm : source_color = vec4(0.95, 0.85, 0.7, 1.0);
+// The clouds, in back-to-front order: per cloud its middle (x, z, on its plane), its radius (0 for
+// none) and its plane (0 deep, 1 middle, 2 wisps, nearer than the middle stars); its shape (the turn of its long axis, how many times longer than wide it is, how
+// far it bends, how ragged its edge is, 0 to 1); its three tones, outer to core.
+uniform vec4 clouds[6];
+uniform vec4 cloud_shapes[6];
+uniform vec4 cloud_outer[6] : source_color;
+uniform vec4 cloud_mid[6] : source_color;
+uniform vec4 cloud_core[6] : source_color;
+// How many clouds there are, and the first of the wisps among them (the deep and the middle clouds
+// come before it).
+uniform int cloud_count = 0;
+uniform int wisp_first = 0;
+// The star river on the far plane: a point on its middle line (x, z), its angle and its half
+// width (0 for none).
+uniform vec4 river = vec4(0.0);
+// Up to two spiral galaxies on the far plane: middle (x, z), radius (0 for none), turn.
+uniform vec4 galaxies[2];
+// A ringed world's silhouette on the far plane: middle (x, z), radius (0 for none), ring tilt.
+uniform vec4 world = vec4(0.0);
+// A comet on the middle plane: head (x, z), angle of its tail, length (0 for none).
+uniform vec4 comet = vec4(0.0);
+// Shifts every layer's stars and noise, from the seed.
+uniform vec2 offset = vec2(0.0);
+// The middles of the clear circles the big near stars (x, y) and the bright krackle (z, w) keep
+// out of, in the near and the middle plane's coordinates: where the ray from the opening view's
+// camera through the home planet meets those planes (SpaceBackdrop).
+uniform vec4 clear = vec4(0.0);
 
-// The stars' grid in world units, the share of cells that hold one, the share of those that are
-// sparkles, and their radii in pixels (a dot's, a sparkle's arm).
-const float STAR_CELL = 0.7;
-const float STAR_SHARE = 0.3;
-const float SPARKLE_SHARE = 0.1;
-const float DOT_PX = 1.1;
-const float SPARKLE_PX = 4.0;
-// The world units a pixel covers at which the stars are as dense as STAR_SHARE says (a view about
-// 22 units high at 720 px); where a pixel covers more, they thin.
-const float STAR_PX = 0.03;
-// The plates' ink line and their halftone's period, in pixels at a 720 px viewport height, the
-// dots' tone (the plate's colour times this), and how far the lobes bulge.
-const float INK_PX = 2.2;
+// The planes' depths below the system's plane, world units: the near sparkles', the wisps', the
+// middle clouds' and stars', the deep clouds' and the far layer's. The far layer's coordinates are
+// scaled by FAR_SCALE, so its stars and features keep their sizes on the screen that deep.
+const float NEAR_DEPTH = 3.0;
+const float WISP_DEPTH = 8.0;
+const float MID_DEPTH = 16.0;
+const float DEEP_DEPTH = 32.0;
+const float FAR_DEPTH = 90.0;
+const float FAR_SCALE = 0.6667;
+// The cotangent of the camera's 60-degree pitch: each layer's coordinates are shifted by its depth
+// times this along z, so the point straight behind the system's origin, seen down the camera's
+// axis, is each layer's origin.
+const float BACK = 0.57735;
+// Halftone dots: the period in pixels at a 720-pixel-high viewport.
 const float DOT_PERIOD = 6.0;
-const float DOT_TONE = 1.5;
-const vec2 LIT_SIDE = vec2(-0.7, -0.7);
+// The ink lines' width in pixels at 720.
+const float INK_PX = 2.0;
+// How strongly the river's tone lifts the base; the share of far cells holding a smudge galaxy;
+// how readily the noise gathers bright krackle.
+const float RIVER_LIFT = 0.6;
+const float SMUDGES = 0.05;
+const float CLUSTERS = 0.3;
+// Cloud thresholds: outer edge, mid tone, core.
+const float EDGE = 0.42;
+const float MID = 0.6;
+const float CORE = 0.78;
+// The near layer's drift: its circle's radius (units) and its period (seconds, dividing the hour).
+const float DRIFT = 0.6;
+const float DRIFT_SECONDS = 600.0;
+// No big near star within this many units of the near plane's clear middle (clear.xy).
+const float NEAR_CLEAR = 3.6;
+// No bright krackle within this many units of the middle plane's clear middle (clear.zw).
+const float MID_CLEAR_K = 7.0;
 
-varying vec2 plane;
+varying vec3 world_pos;
 
 void vertex() {
-	plane = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
-float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7)) + seed * 0.618) * 43758.5453);
+vec3 hash32(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+	p3 += dot(p3, p3.yxz + 33.33);
+	return fract((p3.xxy + p3.yzz) * p3.zyx);
 }
 
-// The signed distance (world units, roughly) from `p` to plate `k`'s lobed edge: negative inside.
-float plate_distance(vec2 p, vec4 plate) {
-	vec2 d = p - plate.xy;
-	float angle = atan(d.y, d.x);
-	float edge = plate.z * (1.0 + 0.2 * sin(3.0 * angle + plate.w) + 0.09 * sin(5.0 * angle + 2.0 * plate.w));
-	return length(d) - edge;
+// Where the ray from `origin` along `dir` crosses the plane `depth` below the system's, in that
+// layer's coordinates.
+vec2 layer_point(vec3 origin, vec3 dir, float depth) {
+	float t = (origin.y + depth) / -dir.y;
+	return origin.xz + dir.xz * t + vec2(0.0, depth * BACK);
 }
 
-// 1 inside a halftone dot of the given coverage at this pixel, antialiased over a pixel.
-float dots(vec2 frag, float viewport_height, float coverage) {
+// The matrix taking a step on a layer's plane to a step on the screen, in pixels, from the plane's
+// rate of change across the screen.
+mat2 to_pixels(vec2 dx, vec2 dy) {
+	float det = dx.x * dy.y - dy.x * dx.y;
+	det = abs(det) < 1e-12 ? 1e-12 : det;
+	return mat2(vec2(dy.y, -dx.y), vec2(-dy.x, dx.x)) / det;
+}
+
+// The halftone screen at this pixel: x its distance from the nearest dot's middle, y half a pixel,
+// both in cells (a 45-degree grid of DOT_PERIOD pixels at 720).
+vec2 screen(vec2 frag, float viewport_height) {
 	float cells_per_px = 720.0 / (viewport_height * DOT_PERIOD);
 	vec2 q = frag * cells_per_px;
 	q = vec2(q.x + q.y, q.x - q.y) * 0.70710678;
-	float d = length(fract(q) - 0.5);
-	float radius = sqrt(coverage / PI);
-	return 1.0 - smoothstep(radius - 0.5 * cells_per_px, radius + 0.5 * cells_per_px, d);
+	return vec2(length(fract(q) - 0.5), 0.5 * cells_per_px);
+}
+
+// 1 inside a halftone dot of the given coverage at this pixel of `grid` (screen()), antialiased
+// over a pixel.
+float dots(vec2 grid, float coverage) {
+	float radius = sqrt(clamp(coverage, 0.0, 1.0) / PI);
+	return 1.0 - smoothstep(radius - grid.y, radius + grid.y, grid.x);
+}
+
+// One spike of a sparkle along x at pixel offset `a` (both axes positive): `arm` pixels long, its
+// half width `taper` of that at its root, narrowing to its tip.
+float spoke(vec2 a, float arm, float taper) {
+	float half_width = arm * taper * (1.0 - a.x / arm) + 0.1;
+	return (1.0 - smoothstep(half_width - 0.5, half_width + 1.0, a.y)) * (1.0 - smoothstep(arm - 1.0, arm + 0.5, a.x));
+}
+
+// A comic sparkle at pixel offset `to`: four spikes `arm` pixels long along the screen's axes,
+// four shorter on the diagonals when `eight`, a bright round core.
+float sparkle(vec2 to, float arm, bool eight, float core) {
+	vec2 a = abs(to);
+	// Each spike tapers to its tip; its sides and its tip fade over a pixel and a half, so a spike
+	// a pixel wide never flickers between one pixel and two as the star moves.
+	float spike = max(spoke(a, arm, 0.09), spoke(a.yx, arm, 0.09));
+	if (eight) {
+		vec2 b = abs(vec2(to.x + to.y, to.x - to.y) * 0.70710678);
+		spike = max(spike, max(spoke(b, arm * 0.5, 0.1), spoke(b.yx, arm * 0.5, 0.1)));
+	}
+	return max(spike, 1.0 - smoothstep(core - 0.5, core + 1.0, length(to)));
+}
+
+// The light at this pixel of the star of `q`'s cell on a grid of `cell` units (one at most a cell,
+// `share` of the cells holding one): x its light, y its tint pick, z 1 for a sparkle. `radius` the
+// dots' radii in pixels, `sparkles` the share of stars that are sparkles of `arm` pixels.
+vec3 star(vec2 q, mat2 px, float cell, float share, vec2 radius, float sparkles, vec2 arm, float salt, float scale) {
+	vec2 c = floor(q / cell);
+	vec3 h = hash32(c + salt);
+	if (h.x >= share) {
+		return vec3(0.0);
+	}
+	vec3 g = hash32(c + salt + 71.0);
+	vec2 centre = (c + 0.25 + 0.5 * h.yz) * cell;
+	vec2 to = px * (q - centre) / scale;
+	float pick = h.x / share;
+	// Some twinkle: a slow swell and fade of their light.
+	float twinkle = g.z < 0.35 ? 0.72 + 0.28 * sin(anim_time * (0.6 + 1.4 * g.x) + 6.2832 * g.y) : 1.0;
+	float tone = (0.45 + 0.55 * g.x) * twinkle;
+	if (pick < sparkles) {
+		float length_px = mix(arm.x, arm.y, g.y) * (0.85 + 0.15 * twinkle);
+		return vec3(sparkle(to, length_px, g.x > 0.6, 1.2) * tone, g.y, 1.0);
+	}
+	float r = mix(radius.x, radius.y, g.x * g.x);
+	// An edge a pixel and a half soft, so a star's light over the pixels round it barely changes as
+	// it moves between them: no crawl, no flicker.
+	float light = (1.0 - smoothstep(r - 0.5, r + 1.0, length(to))) * min(1.0, r + 0.35);
+	return vec3(light * tone, g.y, 0.0);
+}
+
+// A spiral galaxy at `p` (far plane): its light 0 to 1 in two flat tones and a core.
+float galaxy(vec2 p, vec4 g) {
+	vec2 d = p - g.xy;
+	if (g.z <= 0.0 || dot(d, d) > g.z * g.z * 1.4) {
+		return 0.0;
+	}
+	float c = cos(g.w);
+	float s = sin(g.w);
+	d = mat2(vec2(c, s), vec2(-s, c)) * d / g.z;
+	d.y /= 0.55;
+	float r = length(d);
+	float angle = atan(d.y, d.x);
+	float arms = sin(2.0 * angle - 5.5 * log(max(r, 0.02)) + 1.5 * r);
+	// 0.2 the halo, 0.5 an arm, 1 the core; the arms thin out towards the rim.
+	float body = 0.2 * step(r, 1.0);
+	body = max(body, 0.5 * step(0.35 + 0.55 * r, arms) * step(r, 0.95));
+	return max(body, step(r, 0.22));
+}
+
+// Paints cloud `k` over `colour` at `p` on its plane, with that plane's `n`oise and the world
+// units a pixel covers there.
+vec3 cloud(int k, vec3 colour, vec2 p, vec4 n, float unit, vec2 grid, float scale) {
+	vec4 shape_of = cloud_shapes[k];
+	vec2 off = p - clouds[k].xy;
+	float radius = clouds[k].z;
+	float bound = radius * shape_of.y * 1.25;
+	if (dot(off, off) > bound * bound) {
+		return colour;
+	}
+	// Into the cloud's own frame: along its long axis, squeezed by its length, bent.
+	vec2 d = off / radius;
+	d = vec2(d.x * cos(shape_of.x) + d.y * sin(shape_of.x), d.y * cos(shape_of.x) - d.x * sin(shape_of.x));
+	d.x /= shape_of.y;
+	d.y += shape_of.z * d.x * d.x;
+	// Past where any noise could lift it to its edge: nothing of this cloud here. Pixels on either
+	// side of this test lie far outside the edge, so the derivative below is only needed where all
+	// of a pixel quad takes it.
+	if (dot(d, d) > 1.4) {
+		return colour;
+	}
+	float fall = 1.0 - dot(d, d);
+	// The broad billows, and the finer ones more strongly on a ragged cloud.
+	float shape = n.r * (0.85 - 0.35 * shape_of.w) + n.g * (0.3 + 0.45 * shape_of.w) - 0.05 * shape_of.w;
+	float f = fall * 0.75 + shape * 0.75 - 0.35;
+	// Its rate of change taken before the branch below, which pixels near its edge take apart.
+	float width = fwidth(f);
+	if (f < EDGE - 0.12) {
+		return colour;
+	}
+	float ink = INK_PX * scale * width;
+	vec3 outer = cloud_outer[k].rgb;
+	vec3 mid_tone = cloud_mid[k].rgb;
+	vec3 core = cloud_core[k].rgb;
+	// Flat tones, a halftone of the next tone up in the last part of each.
+	vec3 fill = outer;
+	fill = mix(fill, mid_tone, dots(grid, smoothstep(EDGE + 0.04, MID, f) * 0.5));
+	fill = mix(fill, mid_tone, step(MID, f));
+	fill = mix(fill, core, dots(grid, smoothstep(MID + 0.04, CORE, f) * 0.5) * step(MID, f));
+	fill = mix(fill, core, step(CORE, f));
+	// Krackle in the core: clusters of ink dots.
+	if (f > CORE - 0.02) {
+		float cell = 0.45;
+		vec2 kc = floor(p / cell);
+		vec3 kh = hash32(kc + 211.0 + float(k) * 17.0);
+		vec2 kd = p - (kc + 0.3 + 0.4 * kh.xy) * cell;
+		float cluster = smoothstep(0.4, 0.75, n.a);
+		float kr = cell * (0.12 + 0.3 * kh.z) * cluster;
+		float krackle = 1.0 - smoothstep(kr - unit, kr + unit, length(kd));
+		fill = mix(fill, ink_color.rgb, krackle * step(CORE, f));
+	}
+	// The ink at the outer edge, and a lighter line at the mid tone's.
+	float line = 1.0 - smoothstep(ink * 0.5, ink * 0.5 + width, abs(f - EDGE));
+	float inner = 1.0 - smoothstep(ink * 0.3, ink * 0.3 + width, abs(f - MID));
+	fill = mix(fill, mix(outer, ink_color.rgb, 0.6), inner * 0.8);
+	float inside = smoothstep(EDGE - width, EDGE + width, f);
+	colour = mix(colour, fill, inside);
+	return mix(colour, ink_color.rgb, line);
+}
+
+// The world units a pixel covers on a plane, from its point's rate of change across the screen.
+float plane_unit(vec2 p) {
+	return sqrt(abs(dFdx(p).x * dFdy(p).y - dFdy(p).x * dFdx(p).y));
 }
 
 void fragment() {
-	float px = max(length(vec2(dFdx(plane.x), dFdy(plane.x))), length(vec2(dFdx(plane.y), dFdy(plane.y))));
-	px = max(px, 1e-5);
 	float scale = VIEWPORT_SIZE.y / 720.0;
+	vec2 grid = screen(FRAGCOORD.xy, VIEWPORT_SIZE.y);
+	bool ortho = PROJECTION_MATRIX[3][3] > 0.5;
+	vec3 dir = ortho ? -INV_VIEW_MATRIX[2].xyz : normalize(world_pos - CAMERA_POSITION_WORLD);
+	dir.y = min(dir.y, -0.05);
+	vec2 far_p = layer_point(world_pos, dir, FAR_DEPTH) * FAR_SCALE;
+	vec2 deep_p = layer_point(world_pos, dir, DEEP_DEPTH);
+	vec2 mid_p = layer_point(world_pos, dir, MID_DEPTH);
+	vec2 wisp_p = layer_point(world_pos, dir, WISP_DEPTH);
+	float drift_angle = 6.2832 * anim_time / DRIFT_SECONDS;
+	vec2 near_p = layer_point(world_pos, dir, NEAR_DEPTH) + DRIFT * vec2(cos(drift_angle), sin(drift_angle));
+	mat2 far_px = to_pixels(dFdx(far_p), dFdy(far_p));
+	mat2 mid_px = to_pixels(dFdx(mid_p), dFdy(mid_p));
+	mat2 near_px = to_pixels(dFdx(near_p), dFdy(near_p));
+	// World units a pixel covers on the middle plane, for the ink lines and the krackle.
+	float mid_unit = plane_unit(mid_p);
+	float deep_unit = plane_unit(deep_p);
+	float wisp_unit = plane_unit(wisp_p);
+
+	// The far layer's noise: the river's wander and the base tone's broad shading.
+	// Turned by the seed, so the far patches' shapes differ from sky to sky.
+	float far_turn = 6.2832 * offset.x;
+	vec2 far_q = mat2(vec2(cos(far_turn), sin(far_turn)), vec2(-sin(far_turn), cos(far_turn))) * far_p;
+	vec4 far_noise = texture(noise, far_q * 0.012 + offset);
+	// Each cloud plane's noise, one read: the billows (r), finer billows (g), the krackle's
+	// gathering and the bright krackle's (a).
+	vec4 deep_noise = texture(noise, deep_p * 0.022 + offset * 1.3 + vec2(0.53, 0.19));
+	vec4 mid_noise = texture(noise, mid_p * 0.03 + offset * 1.7);
+	vec4 wisp_noise = wisp_first < cloud_count ? texture(noise, wisp_p * 0.045 + offset * 2.3 + vec2(0.37, 0.61)) : vec4(0.0);
+
+	// --- The base: SPACE, with broad patches of the deep tone on the far plane, a halftone at their
+	// edges.
 	vec3 colour = space.rgb;
-	float covered = 0.0;
-	for (int k = 0; k < 7; k++) {
-		vec4 plate = plates[k];
-		if (plate.z <= 0.0) {
+	float deep = far_noise.b;
+	colour = mix(colour, space_deep.rgb, dots(grid, smoothstep(0.5, 0.64, deep) * 0.5));
+	colour = mix(colour, space_deep.rgb, step(0.64, deep));
+
+	// --- The star river: lifted tone across the far plane, brighter knots along it.
+	float in_river = 0.0;
+	if (river.w > 0.0) {
+		vec2 across = vec2(-sin(river.z), cos(river.z));
+		float off_line = dot(far_p - river.xy, across) + (far_noise.r - 0.5) * river.w * 1.2;
+		float r = 1.0 - abs(off_line) / river.w;
+		in_river = clamp(r, 0.0, 1.0);
+		float lift = RIVER_LIFT;
+		colour = mix(colour, space_lift.rgb, step(0.35, r) * lift);
+		colour = mix(colour, space_lift.rgb, dots(grid, smoothstep(0.0, 0.35, r) * 0.45) * step(r, 0.35) * lift);
+		vec3 bright = mix(space_lift.rgb, star_cool.rgb, 0.18);
+		float knots = r + (far_noise.g - 0.5) * 0.5 + (far_noise.a - 0.5) * 0.3;
+		colour = mix(colour, bright, dots(grid, smoothstep(0.5, 0.72, knots) * 0.6) * step(knots, 0.72) * lift);
+		colour = mix(colour, bright, step(0.72, knots) * lift);
+	}
+
+	// --- Far features: galaxies and a ringed world's silhouette.
+	for (int k = 0; k < 2; k++) {
+		float body = galaxy(far_p, galaxies[k]);
+		if (body > 0.0) {
+			vec3 arm_tone = mix(space_lift.rgb, star_cool.rgb, 0.35);
+			colour = mix(colour, space_lift.rgb, dots(grid, 0.6));
+			colour = mix(colour, arm_tone, step(0.35, body));
+			colour = mix(colour, star_warm.rgb * 0.9, step(0.95, body));
+		}
+	}
+	if (world.z > 0.0) {
+		vec2 d = far_p - world.xy;
+		float r = length(d) / world.z;
+		if (r < 2.6) {
+			float px_far = 1.0 / length(far_px[0]) / world.z;
+			float disc = 1.0 - smoothstep(1.0 - px_far, 1.0, r);
+			// The ring: a thin ellipse, its back half behind the disc.
+			vec2 e = vec2(d.x, d.y / world.w) / world.z;
+			float ring = 1.0 - smoothstep(0.05, 0.05 + 2.0 * px_far, abs(length(e) - 2.0));
+			ring = max(ring, 1.0 - smoothstep(0.03, 0.03 + 2.0 * px_far, abs(length(e) - 1.65)));
+			vec3 dark = mix(space_deep.rgb, ink_color.rgb, 0.6);
+			bool behind = d.y < 0.0;
+			colour = mix(colour, mix(space.rgb, star_cool.rgb, 0.25), ring * (behind ? 1.0 : 0.0));
+			colour = mix(colour, dark, disc);
+			// The lit crescent at its upper left.
+			float rim = disc * smoothstep(1.0 - 4.0 * px_far, 1.0 - 1.5 * px_far, r) * step(0.2, dot(normalize(d), vec2(-0.7, -0.7)));
+			colour = mix(colour, mix(space_lift.rgb, star_warm.rgb, 0.35), rim);
+			colour = mix(colour, mix(space.rgb, star_cool.rgb, 0.25), ring * (behind ? 0.0 : 1.0));
+		}
+	}
+
+	// --- Far stars: a fine dust, much denser in the river, and a sparser grid of brighter ones.
+	float far_share = (0.07 + 0.75 * in_river) * (0.6 + 0.8 * far_noise.g);
+	vec3 s1 = star(far_p, far_px, 0.42, far_share, vec2(0.55, 0.85), 0.0, vec2(0.0), 13.0 + offset.x * 97.0, scale);
+	vec3 s2 = star(far_p, far_px, 1.3, 0.35, vec2(0.7, 1.3), 0.0, vec2(0.0), 29.0 + offset.y * 89.0, scale);
+	float far_light = max(s1.x * 0.6, s2.x * 0.8);
+	colour = mix(colour, mix(star_cool.rgb, star_warm.rgb, step(0.75, s2.y)), far_light);
+	// Smudge galaxies: little tilted ellipses, a brighter core in each.
+	{
+		vec2 gc = floor(far_p / 3.0);
+		vec3 gh = hash32(gc + 401.0 + offset * 37.0);
+		if (gh.x < SMUDGES) {
+			vec3 gg = hash32(gc + 433.0);
+			vec2 gd = far_px * (far_p - (gc + 0.25 + 0.5 * gh.yz) * 3.0) / scale;
+			float ga = 6.2832 * gg.x;
+			gd = mat2(vec2(cos(ga), sin(ga)), vec2(-sin(ga), cos(ga))) * gd;
+			float size = mix(2.5, 5.5, gg.y);
+			float e = length(gd / vec2(size, size * mix(0.3, 0.6, gg.z)));
+			vec3 tone = mix(mix(space_lift.rgb, star_warm.rgb, 0.2), mix(space_lift.rgb, star_cool.rgb, 0.2), step(0.5, gg.z));
+			colour = mix(colour, tone, clamp((1.0 - e) * size * 0.5 + 0.5, 0.0, 1.0));
+			colour = mix(colour, star_warm.rgb * 0.7, clamp(1.1 - length(gd), 0.0, 1.0));
+		}
+	}
+
+	// --- The deep and the middle clouds, each painted over the last.
+	// A constant bound, as the arrays hold six; the uniforms end the loops early.
+	for (int k = 0; k < 6; k++) {
+		if (k >= wisp_first) {
+			break;
+		}
+		bool deep = clouds[k].w < 0.5;
+		colour = cloud(k, colour, deep ? deep_p : mid_p, deep ? deep_noise : mid_noise, deep ? deep_unit : mid_unit,
+			grid, scale);
+	}
+
+	// --- The comet: a bright head ringed in ink, its tail widening behind it in a lighter tone with
+	// a brighter streak down its middle, inked along its sides near the head, breaking into a
+	// halftone towards its end.
+	if (comet.w > 0.0) {
+		vec2 d = mid_p - comet.xy;
+		vec2 along = vec2(cos(comet.z), sin(comet.z));
+		float u = dot(d, along);
+		float v = dot(d, vec2(-along.y, along.x));
+		float head = 0.3;
+		if (u > -head * 2.0 && u < comet.w && abs(v) < comet.w * 0.4) {
+			float ink = mid_unit * INK_PX * scale;
+			float t = clamp(u / comet.w, 0.0, 1.0);
+			float half_width = head * (1.0 + 2.6 * t) * sqrt(1.0 - t);
+			float side = half_width - abs(v);
+			float tail = step(0.0, u) * clamp(side / mid_unit + 0.5, 0.0, 1.0);
+			vec3 tail_tone = mix(space_lift.rgb, star_cool.rgb, 0.3);
+			float solid = step(t, 0.45);
+			float print = dots(grid, 1.0 - smoothstep(0.35, 1.0, t));
+			colour = mix(colour, tail_tone, tail * max(solid, print));
+			float streak = step(0.0, u) * clamp((half_width * 0.16 - abs(v)) / mid_unit + 0.5, 0.0, 1.0) * step(t, 0.6);
+			colour = mix(colour, mix(tail_tone, star_cool.rgb, 0.55), streak);
+			float edge = tail * (1.0 - smoothstep(ink * 0.5, ink * 0.5 + mid_unit, side)) * step(t, 0.4);
+			colour = mix(colour, ink_color.rgb, edge);
+			float r = length(d);
+			colour = mix(colour, ink_color.rgb, 1.0 - smoothstep(head, head + mid_unit, r));
+			colour = mix(colour, star_cool.rgb * 0.95, 1.0 - smoothstep(head - ink - mid_unit, head - ink, r));
+		}
+	}
+
+	// --- Bright krackle: clusters of flat round dots of the lifted tone, some large, on the middle
+	// plane where the noise gathers them.
+	float cluster = smoothstep(0.72 - 0.12 * CLUSTERS, 0.9, mid_noise.a) * step(MID_CLEAR_K, length(mid_p - clear.zw));
+	if (cluster > 0.0) {
+		float cell = 0.55;
+		vec2 kc = floor(mid_p / cell);
+		vec3 kh = hash32(kc + 307.0 + offset * 53.0);
+		float kr = cell * (0.08 + 0.32 * kh.z * kh.z) * cluster;
+		float krackle = clamp((kr - length(mid_p - (kc + 0.3 + 0.4 * kh.xy) * cell)) / mid_unit + 0.5, 0.0, 1.0);
+		colour = mix(colour, mix(space_lift.rgb, star_cool.rgb, 0.25 + 0.2 * kh.x), krackle * step(kh.x, 0.75));
+	}
+
+	// --- Mid stars: a few sizes, two tints, some sparkles.
+	vec3 m = star(mid_p, mid_px, 1.1, 0.42, vec2(0.7, 1.6), 0.08, vec2(4.0, 7.0), 47.0 + offset.x * 61.0, scale);
+	colour = mix(colour, mix(star_cool.rgb, star_warm.rgb, step(0.7, m.y)) * 0.9, m.x);
+
+	// --- The wisps, nearer than the middle stars.
+	for (int k = 0; k < 6; k++) {
+		if (k >= cloud_count) {
+			break;
+		}
+		if (k < wisp_first) {
 			continue;
 		}
-		float d = plate_distance(plane, plate);
-		float ink = INK_PX * scale * px;
-		if (d < ink) {
-			vec3 fill = plate_colors[k].rgb;
-			// The halftone thickens towards the lit side and the plate's middle.
-			vec2 offset = (plane - plate.xy) / plate.z;
-			float lean = clamp(0.5 + 0.5 * dot(offset, LIT_SIDE) + 0.35 * clamp(-d / plate.z, 0.0, 1.0), 0.0, 1.0);
-			float dot_mask = dots(FRAGCOORD.xy, VIEWPORT_SIZE.y, 0.08 + 0.5 * lean * lean);
-			fill = mix(fill, min(fill * DOT_TONE, vec3(0.5)), dot_mask);
-			float line = smoothstep(-ink - px, -ink + px, d);
-			colour = mix(fill, ink_color.rgb, line);
-			covered = 1.0;
-		}
+		colour = cloud(k, colour, wisp_p, wisp_noise, wisp_unit, grid, scale);
 	}
-	// The stars: one at most a cell, off the plates' fill.
-	// Where a pixel covers more of the plane than at STAR_PX (far up a perspective view), fewer of
-	// the cells keep their star, so the stars stay as sparse on the screen.
-	vec2 cell = floor(plane / STAR_CELL);
-	float pick = hash(cell);
-	float thin = min(1.0, pow(STAR_PX / px, 2.0));
-	if (pick < STAR_SHARE * thin) {
-		vec2 centre = (cell + 0.2 + 0.6 * vec2(hash(cell + 17.0), hash(cell + 41.0))) * STAR_CELL;
-		vec2 to = (plane - centre) / (px * scale);
-		float tone = 0.55 + 0.35 * hash(cell + 7.0);
-		float star;
-		if (pick < STAR_SHARE * thin * SPARKLE_SHARE) {
-			vec2 a = abs(to);
-			float arm = max(1.0 - smoothstep(0.0, 1.0, min(a.x, a.y) - 0.3 * (SPARKLE_PX - max(a.x, a.y)) * 0.25), 0.0);
-			star = (max(a.x, a.y) < SPARKLE_PX ? arm : 0.0);
-			star = max(star, 1.0 - smoothstep(DOT_PX, DOT_PX + 1.0, length(to)));
-		} else {
-			star = 1.0 - smoothstep(DOT_PX * (0.7 + 0.6 * hash(cell + 3.0)), DOT_PX * (0.7 + 0.6 * hash(cell + 3.0)) + 1.0,
-				length(to));
-		}
-		colour = mix(colour, star_tint.rgb * tone, star * (1.0 - 0.6 * covered));
+
+	// --- Near: a few big sparkles with a flat halo.
+	vec2 nc = floor(near_p / 4.5);
+	vec3 nh = hash32(nc + 5.0 + offset * 41.0);
+	if (nh.x < 0.4 && length((nc + 0.5) * 4.5 - clear.xy) > NEAR_CLEAR) {
+		vec3 ng = hash32(nc + 83.0);
+		vec2 centre = (nc + 0.3 + 0.4 * nh.yz) * 4.5;
+		vec2 to = near_px * (near_p - centre) / scale;
+		float twinkle = 0.8 + 0.2 * sin(anim_time * (0.5 + ng.x) + 6.2832 * ng.y);
+		float arm = mix(9.0, 17.0, ng.z) * twinkle;
+		float halo_r = arm * 0.55;
+		vec3 tint = mix(star_cool.rgb, star_warm.rgb, step(0.65, ng.x));
+		float halo = clamp(halo_r + 0.5 - length(to), 0.0, 1.0);
+		colour = mix(colour, mix(colour, tint, 0.22), halo);
+		colour = mix(colour, tint * 0.95, sparkle(to, arm, ng.y > 0.5, 1.8));
 	}
+
 	ALBEDO = colour;
 }

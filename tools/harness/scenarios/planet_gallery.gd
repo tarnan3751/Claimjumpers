@@ -84,8 +84,8 @@ const CROWDED := "shattered:1:2"
 ## The scenario's own metas on a target it builds: its radius and seed, for the reach's cap.
 const RADIUS_META := "gallery_radius"
 const SEED_META := "gallery_seed"
-## The home planet's violet: hues (0 to 1) no nebula plate may take, at any saturation over
-## PURPLE_SATURATION; and how bright a plate may be (HSV value).
+## The home planet's violet: hues (0 to 1) no backdrop cloud may take, at any saturation over
+## PURPLE_SATURATION; and how bright a cloud's tone may be (HSV value).
 const PURPLE_HUES := Vector2(0.64, 0.80)
 const PURPLE_SATURATION := 0.15
 const PLATE_VALUE := 0.45
@@ -729,8 +729,8 @@ func _measure(planet: Node3D, what: String, budget: int) -> void:
 	check(reach <= cap + 0.0001, "%s: reach %.3f (cap %.3f)" % [what, reach, cap])
 
 
-## The backdrop's draws, its plates' colours (out of the home planet's violet, darker than PLATE_VALUE)
-## and its clear middle (every plate's lobes outside SpaceBackdrop.CLEAR).
+## The backdrop's draws and its clouds' tones (out of the home planet's violet, darker than
+## PLATE_VALUE; the system_sky scenario checks the rest of the sky).
 func _check_backdrop(backdrop: Node3D) -> void:
 	var draws := 0
 	for child: Node in backdrop.get_children():
@@ -738,16 +738,10 @@ func _check_backdrop(backdrop: Node3D) -> void:
 			draws += (child as MeshInstance3D).mesh.get_surface_count()
 	say("backdrop: %d draws" % draws)
 	check(draws <= BACKDROP_DRAWS, "backdrop: %d draws (budget %d)" % [draws, BACKDROP_DRAWS])
-	for colour: Color in SpaceBackdrop.PLATE_COLOURS:
-		check(not _purple(colour) and colour.v <= PLATE_VALUE, "nebula plate %s: out of the violet, value %.2f" % [
-			colour.to_html(false), colour.v])
-	var material := (backdrop.get_child(0) as MeshInstance3D).mesh.surface_get_material(0) as ShaderMaterial
-	var plates: PackedVector4Array = material.get_shader_parameter("plates")
-	var nearest := INF
-	for plate: Vector4 in plates:
-		if plate.z > 0.0:
-			nearest = minf(nearest, Vector2(plate.x, plate.y).length() - 1.29 * plate.z)
-	check(nearest >= SpaceBackdrop.CLEAR, "the backdrop's middle clear of plates: nearest lobe %.2f from the origin" % nearest)
+	for tones: Array in SpaceBackdrop.CLOUD_TONES:
+		for colour: Color in tones:
+			check(not _purple(colour) and colour.v <= PLATE_VALUE, "cloud tone %s: out of the violet, value %.2f" % [
+				colour.to_html(false), colour.v])
 
 
 func _purple(colour: Color) -> bool:

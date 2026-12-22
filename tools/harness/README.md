@@ -756,8 +756,7 @@ turned along `PlanetModels.SUN`, the clock held but for the moon strip. It first
 it logs each planet's body triangles, draws (its body's surfaces and its outline) and reach and
 checks them against the budgets (3,000 for the home planet, 2,200 for a target, four draws a planet,
 two for the backdrop) and the reach against its cap (`PlanetModels.HOME_REACH`, `target_reach` for a
-target), checks the nebula plates out of the home planet's violet (and dark) and the backdrop's middle
-clear of plates, checks `PlanetModels`' home radius and reach equal to `RaidTargets`', its
+target), checks the backdrop's cloud tones out of the home planet's violet (and dark), checks `PlanetModels`' home radius and reach equal to `RaidTargets`', its
 `TARGET_SIZES` the bodies' and its `BOB_HEIGHT` equal to `effects.gdshaderinc`'s, checks that every
 body's first seed builds the same planet twice, cleared and live, in every array of every surface, its
 reach and its tilt (and the home planet likewise), logs the composed system's build time (each

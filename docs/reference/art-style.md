@@ -2151,7 +2151,7 @@ two say what a target planet will be without building it:
 | `target(seed, radius, band, kind, cleared)` | a raid target's planet of `radius` (the screen passes `target_radius(seed)`; clamped to `TARGET_RADII`, 0.4 to 1.3, the range the kit is drawn for, everything on it, the colony included, keeping its proportion to the radius across it), its look from `seed`, fortified by `band` (`"easy"`, `"even"`, `"hard"`), dark and smoking when `cleared`; `kind` (`"outpost"`, `"player"`) draws the same for now. What it holds is not drawn: its label and sheet say it |
 | `target_radius(seed)` | the radius the seed's planet is drawn at, world units, 0.45 to 1.25 (`TARGET_SIZES`) |
 | `target_reach(seed, radius)` | how far anything of that planet at `radius` reaches from its centre over its whole motion, world units (below) |
-| `SpaceBackdrop.make(seed, extent)` | the starfield and nebula plates on one plane `SpaceBackdrop.DEPTH` (6) below the system's, `extent` units from the origin each way along x and z |
+| `SpaceBackdrop.make(seed, extent)` | the sky of `seed` behind the system (**The backdrop**, below), on a quad `SpaceBackdrop.DEPTH` (6) below the system's plane, `extent` units from the origin each way along x and z |
 
 `SUN` is the direction the system's one light shines along (0.55, −0.60, −0.58): from the upper left
 of a camera looking down from +Z and from behind it, so the side of a planet the camera sees is lit,
@@ -2288,14 +2288,67 @@ Cleared, it is dark (hull dark domes, gunmetal drums, its lamps gone) under a sc
 plumes of opaque, inked comic smoke puffs over it, still, within 1.335 radii with the tower
 (`COLONY_REACH`; `Parts.puffs` climbs a fixed 0.7 units, more than a small planet's radius).
 
-**The backdrop** is one quad on `backdrop.gdshader` (unshaded, casting nothing): `SPACE`, well
-lighter than the ink so the planets' outlines show against it, unlike the base's near-black sky, up
-to seven nebula plates from the seed (lobed shapes in deep magenta, teal and blue, none in the home
-planet's violet and none brighter than value 0.45, an ink edge and a halftone of their own lighter
-tone thickening towards their upper left), kept outside `CLEAR` (3 units) of the origin so
-the home planet always sits on plain space, and a sparse starfield (dots and four-pointed sparkles,
-thinning where a pixel covers more of the plane, far up a perspective view). Its line, dots and stars
-are sized in pixels, so they hold at every zoom. It is the one new shader the planets bring: the
+**The backdrop** (`SpaceBackdrop`) is a comic splash page's sky: one quad `DEPTH` (6) below the
+system on `backdrop.gdshader` (unshaded, casting nothing, one draw, one pass), which paints five
+planes stacked at five depths below the system, 3, 8, 16, 32 and 90 units (`LAYER_DEPTHS`, which
+mirror the shader's). Each pixel follows the camera's ray past the
+quad to each plane and draws it in the plane's own coordinates (its origin the point straight behind
+the system's origin down the camera's 60-degree axis), so as the view pans and zooms each plane
+slides at its own rate, a plane D deep moving h / (h + D) as far as the planets on the screen, h the
+camera's height. At the opening framing (16:9) that is 0.87 for the near sparkles, 0.72 for the
+wisps, 0.56 for the middle clouds and stars, 0.39 for the deep clouds and 0.18 for the far layer; at
+the closest zoom 0.72, 0.49, 0.33, 0.20 and 0.08: the clouds slide past one another and past the
+stars, and the far stars hardly move. Back to front:
+
+- **Far** (90; its coordinates scaled by two thirds, so its stars and features keep their screen
+  sizes that deep): `SPACE` (`27234F`, well lighter than the ink, so the planets' outlines show
+  against it, unlike the base's near-black sky) with broad irregular patches of `SPACE_DEEP` (their noise turned by the seed) and a halftone at
+  their edges; on two skies in three a star river, a band of `SPACE_LIFT` with brighter knots; a
+  dense dust of fine stars, thickest in the river; a few small smudge galaxies; and one or two far
+  features, a spiral galaxy, a second, or a ringed world's dark silhouette with a lit rim.
+- **Deep** (32): one or two large clouds, their tones fallen a third of the way to `SPACE_DEEP`, so
+  they sit back.
+- **Middle** (16): one to five clouds, one large on half the skies, the rest small or long
+  (stretched up to three times, bent, with ragged edges); clusters of bright krackle dots; on three
+  skies in five a comet, an inked head and a tail breaking into a halftone; stars of several sizes in
+  two tints (`STAR_COOL`, `STAR_WARM`, value 0.85 at most), some four- or eight-pointed.
+- **Wisps** (8): none to two thin, long, ragged clouds, over the middle stars.
+- **Near** (3): a few big sparkle stars over flat halos.
+
+Four to six clouds a sky in all, back to front in that order. Every cloud is painted over what is
+behind it in three flat tones of one of five families (`CLOUD_TONES`: magenta, teal, deep blue,
+ember, green; none in the home planet's violet, none brighter than value 0.45, the cores kept low
+so a pale planet on a cloud still stands out), ink-edged, a halftone of the next tone up at each
+step, black Kirby krackle in clusters in its core. A cloud's size, place and clear circle are given
+for the middle plane and scaled by its own plane's `PLANE_SCALE`, so the clouds look alike in size
+on the screen whatever their depth. At the opening framing they cover 15 to 24 % of the screen.
+
+Some stars twinkle and the near plane drifts round a 0.6-unit circle every 600 s, on `anim_time`;
+no script runs per frame. Every star, ink line and dot is sized in screen pixels from the plane's
+rate of change across the screen (the stars through the plane-to-screen matrix, so they stay round
+under the tilt), and the edges of the stars and their spikes are a pixel and a half soft, so their
+light barely changes as they move between pixels: nothing crawls or flickers as the view pans. The
+home planet sits on open stars at the opening framing wherever it looks: every plane's places are
+measured from its clear middle (`clear_middle(eye, depth)`), where the ray from the opening view's
+camera (`set_seed`'s `eye`) through
+the home planet meets the plane, and the clouds keep `MID_CLEAR` (5.5 units on the middle plane,
+scaled on the others) from it, the bright krackle 7 on the middle plane, the far features
+`FAR_CLEAR` (16) on the far plane and the big near stars 3.6 on the near one. The quad's reach is
+worked out from what the camera can see (`reach_for`: the widest zoom with the focus at each corner
+of the pan's bounds, on a screen as wide as the one shown or 2.4:1, whichever is wider, every screen
+corner's ray meeting the quad with 6 units to spare) and set by `cover`. The shapes come from `assets/textures/space_noise.png`, a 256-pixel tiling noise of four
+octave sums, a channel each, made by `tools/gen_textures.gd` and loaded as an image with its
+mipmaps: one read for the far plane and one for each cloud plane (the wisps' only on a sky with
+wisps), three or four a pixel; everything else is arithmetic.
+
+Everything that differs from sky to sky (the clouds' count, kinds, places, shapes and colours, the
+river, the far features, the comet, the shift of every layer's stars and noise) comes from a seed
+through `SeededRng`; the same seed and opening view always give the same sky. `make(seed, extent)` builds it;
+`set_seed(backdrop, seed)` turns a backdrop to another seed's sky by its uniforms alone. On the development Mac, in a 1,600×900 window with vsync off, the
+backdrop itself cost about 0.47 ms a frame against the old single-plane sky's 0.24 (the open map's
+frame with it shown against hidden, both measured in turn), with no draw call added.
+
+It is the one new shader the planets bring: the
 planets draw with the kit's toon, ink and hologram shaders (the outline on a material of the ink
 shader with `grounded` 0, the colony on the rival material), which are no new variants.
 `SpaceBackdrop.warm(parent)` draws the backdrop's material once on a quad a thousandth of a unit across in front of
