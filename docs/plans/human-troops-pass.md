@@ -178,3 +178,13 @@ side had no age, so a troop shot early and killed much later by a trap fell away
 the jet trooper's fall had lost the floor that keeps its lowest point over the ground; comments in
 two scenarios describing the troop as kicked on the shot's frame.
 
+## 11. The second review, and the recordings' clock (2026-12-21)
+
+| Commit | What changed |
+| --- | --- |
+| `faba6bc` Hold the animation clock in step with a stepped battle's strips | the harness's driver holds the animation clock a step a frame while a scenario steps the battle, so every stepped strip shows the game's real speeds; `anim_troops` checks the two clocks kept step through each of its strips |
+| `22e50e2` Calm the jet trooper's weave and keep its two rolls in step | the body's roll from 0.22 to 0.035 radians and the torso's from 0.3 to 0.05; both on one beat of 0.5 a second, on the animation clock and the same phase (they ran at 0.9 and 1.1 on two clocks and drifted, up to 28 degrees together; now about 5); the free arm's share of the weave halved |
+| `d27a704` Slow the jet trooper's flail as it falls | from 2.6 to 1.3 swings a second, about one through its fall |
+
+**Left by it**: the hold fixes the clock, so the buildings' idle spread is 0 through a stepped
+strip; the recording scenario is still scratch (it holds the clock itself).
