@@ -147,10 +147,11 @@ func run(main: MainScript) -> void:
 	check(not map.scan_button().disabled and map.scan_button().text == "SCAN",
 		"once the cooldown has passed, Scan is ready again: '%s'" % map.scan_button().text)
 	var fields := state.sector_fields()
+	var targets := RaidTargets.of(catalog, state)
 	for i: int in count:
 		var lines := map.card_lines(i)
 		say("expedition_flow: card %d: %s" % [i, " | ".join(lines)])
-		check(lines[0] == str(fields[i]["band"]).to_upper() and lines[1] == "Rival colony · CC %d" % int(fields[i]["cc"])
+		check(lines[0] == str(fields[i]["band"]).to_upper() and lines[1] == "%s · CC %d" % [targets[i].name, int(fields[i]["cc"])]
 			and not map.card_cleared(i) and not map.card(i).disabled,
 			"card %d shows its %s field, open" % [i, fields[i]["band"]])
 

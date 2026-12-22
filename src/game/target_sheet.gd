@@ -134,7 +134,7 @@ func setup(catalog: Catalog) -> void:
 	_page.add_child(side)
 	_side = side
 	var title := _row(side, 18)
-	_name = _label(title, RaidTargets.OUTPOST_NAME, &"SectorName")
+	_name = _label(title, "", &"SectorName")
 	_name.uppercase = true
 	var chip_room := CenterContainer.new()
 	chip_room.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -14,7 +14,8 @@ var id: String
 var kind: String
 ## The sector's field index for an outpost, -1 otherwise.
 var index: int = -1
-## The colony's name, as the cards show it.
+## The colony's name, as the cards and the sheet show it: made from the seed for an outpost
+## (RaidTargets.colony_name), a player's colony's later.
 var name: String
 ## "Rival colony" now, a player's name later.
 var owner: String

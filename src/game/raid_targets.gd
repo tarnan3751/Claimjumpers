@@ -24,8 +24,15 @@ const HOME_RADIUS := 1.0
 ## ellipse of semi-axes STRETCH * SYSTEM_RADIUS along x and SYSTEM_RADIUS along y (|x| <= 10.5,
 ## |y| <= 7.5). Only a sector too full for its rings goes past it (place_all).
 const SYSTEM_RADIUS := 7.5
-## Every outpost's colony and owner, as the cards have always shown them.
-const OUTPOST_NAME := "Rival colony"
+## Every outpost's owner, as the cards have always shown it.
+const OUTPOST_OWNER := "Rival colony"
+## A colony's name, two parts drawn from its field's seed (colony_name): a first and a second, 400
+## names in all, in the frontier's bright tone, made up.
+const NAME_FIRST := ["Brisk", "Cobalt", "Dusty", "Ember", "Fizz", "Gusty", "Hatch", "Jubal", "Krag", "Lumen",
+	"Marrow", "Nova", "Pike", "Quill", "Rook", "Sable", "Tango", "Vesper", "Wick", "Zephyr"]
+const NAME_SECOND := ["Ridge", "Gulch", "Reach", "Bluff", "Hollow", "Crater", "Mesa", "Spur", "Basin", "Crag",
+	"Drift", "Flats", "Gap", "Hold", "Landing", "Point", "Rest", "Station", "Haven", "Rise"]
+const NAME_SALT := 0x0C010E5
 ## The plane's stretch along x, after the rings.
 const STRETCH := 1.4
 ## The least room between two planets' surfaces, the home planet's included.
@@ -51,28 +58,45 @@ const PLACE_SALT := 0x51A7E75
 
 
 ## The targets of `state`'s sector, a fresh list each call: an outpost per field, in field-index
-## order, each placed (place_all); none for a catalog with no expedition.
+## order, each named (colony_name, a name another target of the list already has stepped on to the
+## next free one) and placed (place_all); none for a catalog with no expedition.
 static func of(catalog: Catalog, state: BaseState) -> Array[RaidTarget]:
 	var targets: Array[RaidTarget] = []
 	var sector := state.sector
+	var names: Dictionary[String, bool] = {}
 	for index: int in catalog.expedition_field_count():
 		var summary := OutpostGenerator.summary(catalog, sector, index)
 		var target := RaidTarget.new()
 		target.id = "o:%d:%d" % [sector.epoch, index]
 		target.kind = RaidTarget.OUTPOST
 		target.index = index
-		target.name = OUTPOST_NAME
-		target.owner = OUTPOST_NAME
+		target.owner = OUTPOST_OWNER
 		target.band = str(summary["band"])
 		target.cc = int(summary["cc"])
 		var loot: Dictionary = summary["loot"]
 		for res: String in loot:
 			target.loot[res] = int(loot[res])
 		target.seed = int(summary["seed"])
+		var shift := 0
+		target.name = colony_name(target.seed)
+		while names.has(target.name) and shift < NAME_FIRST.size() * NAME_SECOND.size():
+			shift += 1
+			target.name = colony_name(target.seed, shift)
+		names[target.name] = true
 		target.cleared = sector.is_cleared(index)
 		targets.append(target)
 	place_all(targets, sector.sector_seed, sector.epoch)
 	return targets
+
+
+## A colony's name from its field's seed, a pure function: one of the NAME_FIRST by NAME_SECOND
+## names drawn from the seed, or, `shift` on, the name that many after it in their order (the last
+## wrapping to the first).
+static func colony_name(seed_value: int, shift: int = 0) -> String:
+	var rng := SeededRng.new(Sector.mix(NAME_SALT, seed_value))
+	var count := NAME_FIRST.size() * NAME_SECOND.size()
+	var pick := (rng.range_int(0, count - 1) + shift) % count
+	return "%s %s" % [NAME_FIRST[pick / NAME_SECOND.size()], NAME_SECOND[pick % NAME_SECOND.size()]]
 
 
 ## Sets every target's place and radius, in list order, from the sector's seed and the epoch: the

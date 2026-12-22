@@ -2,7 +2,8 @@ extends HarnessScenario
 ## The raid targets (docs/reference/hud.md, **Raid targets**) and their places in the planetary
 ## system, on the real data and on catalogs made from it. For SEEDS sector seeds at each of
 ## EPOCHS epochs of a copy of the game's base: every target an outpost in field-index order, its id
-## "o:<epoch>:<index>"; its centre inside its band's ring before the stretch (RaidTargets.RINGS);
+## "o:<epoch>:<index>", its owner "Rival colony" and its name two parts of the word lists, none
+## shared within a system (the names seen and those stepped on from a clash logged); its centre inside its band's ring before the stretch (RaidTargets.RINGS);
 ## its radius in range; every planet's surface at least RaidTargets.GAP from every other's and from
 ## the home planet's; inside the system's bound after the stretch (|x| <= STRETCH * SYSTEM_RADIUS,
 ## |y| <= SYSTEM_RADIUS, the far edge included); the angles spread on the screen (with six or more
@@ -61,6 +62,8 @@ func _check_spread(catalog: Catalog, state: BaseState) -> void:
 	var widest := 0.0
 	var count := catalog.expedition_field_count()
 	var spent := 0
+	var names: Dictionary[String, bool] = {}
+	var renamed := 0
 	for seed_index: int in SEEDS:
 		state.sector.sector_seed = Sector.mix(Sector.SEED_SALT, 1798000000 + seed_index * 7919)
 		for epoch: int in EPOCHS:
@@ -76,8 +79,15 @@ func _check_spread(catalog: Catalog, state: BaseState) -> void:
 				var target := targets[i]
 				if target.kind != RaidTarget.OUTPOST or target.index != i or target.id != "o:%d:%d" % [epoch, i]:
 					problems.append("target %d is %s %s %d" % [i, target.id, target.kind, target.index])
-				if target.name != RaidTargets.OUTPOST_NAME or target.owner != RaidTargets.OUTPOST_NAME:
+				if target.owner != RaidTargets.OUTPOST_OWNER or target.name.split(" ").size() != 2 \
+						or not RaidTargets.NAME_FIRST.has(target.name.split(" ")[0]) \
+						or not RaidTargets.NAME_SECOND.has(target.name.split(" ")[1]):
 					problems.append("%s is named %s, %s" % [target.id, target.name, target.owner])
+				if i > 0 and targets.slice(0, i).any(func(other: RaidTarget) -> bool: return other.name == target.name):
+					problems.append("%s shares its name %s" % [target.id, target.name])
+				names[target.name] = true
+				if target.name != RaidTargets.colony_name(target.seed):
+					renamed += 1
 				var ring: Vector2 = RaidTargets.RINGS[target.band]
 				var distance := Vector2(target.place.x / RaidTargets.STRETCH, target.place.y).length()
 				if distance < ring.x - EPSILON or distance > ring.y + EPSILON:
@@ -119,6 +129,8 @@ func _check_spread(catalog: Catalog, state: BaseState) -> void:
 		% [systems, count, failures])
 	say("placement over %d systems: worst gap %.3f (at least %.2f), bounding box %s to %s, widest empty angle %.0f degrees"
 		% [systems, worst_gap, RaidTargets.GAP, box.position, box.end, rad_to_deg(widest)])
+	say("names: %d different over %d targets, %d stepped on from a name another of its system had"
+		% [names.size(), systems * count, renamed])
 	say("RaidTargets.of: %.0f us a call on average (%d summaries and their places)" % [float(spent) / systems, count])
 
 
