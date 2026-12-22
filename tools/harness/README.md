@@ -452,19 +452,29 @@ labels as they were before they eased (`2190d15`). About a minute and a half hea
 
 `scenarios/raid_targets.gd` checks the raid targets and their places in the planetary system
 (`docs/reference/hud.md`, **Raid targets**), which game-layer code has no unit tests for. On the
-game's new base, the system map's labels show each target's name, Command Center and band's skulls. On a copy,
-for 100 sector seeds at epochs 0, 1 and 7 (300 systems of five to seven fields): each target an outpost in
-field-index order with its id and owner, its colony's name two parts of the word lists and no
-two of a system the same; its centre inside its band's ring before the stretch;
-its radius its planet's (`PlanetModels.target_radius`), or the smallest where its ring had no room
-(how many is logged); every planet's reach (`PlanetModels.target_reach`: its rings and moons) at least `RaidTargets.GAP` from every
-other's and the home planet's; inside the system's bound before and after the stretch; the angles spread on the screen (with six
-targets no 120 degree wedge about the home planet empty); the same inputs placing it again the same,
-and the next epoch elsewhere. It logs the names seen and those stepped on from a clash, the worst gap,
-the bounding box, the widest empty angle and the average cost of one `RaidTargets.of` call (0.25, about ±11.5 by ±9.4 world units, 101 degrees and
-about 0.8 ms on the development Mac's run). A catalog with no expedition gives no targets; catalogs
-of 12, 48 and 72 fields still place every one with the gaps held, over 10 seeds each, and log how
-many left their band's ring or went past `SYSTEM_RADIUS`. Headless; no screenshots; about 5 s.
+game's new base, the system map's labels show each target's name, Command Center and band's skulls.
+On a copy, for 500 sector seeds at epochs 0 to 19 (10,000 systems of five to seven fields, every
+count among them), and on catalogs made from the real one with exactly four and exactly eight fields
+an epoch (1,000 systems each): each target an outpost in field-index order with its id and owner, its colony's
+name two parts of the word lists and no two of a system the same; its radius its planet's (or the
+smallest size where nothing had room); every planet's reach (its rings and moons) at least
+`RaidTargets.GAP` from every other's and the home planet's; inside the system's ellipse; the same
+inputs placing it again the same, and the next epoch elsewhere; and, on the real data, the
+silhouettes varied: the widest empty angle about the home planet under 90 degrees in at least 5% of the systems and over
+150 in at least 5%. It logs the counts, the worst gap, the bounding box, the spread of the widest
+empty angles, each band's mean distance, how many targets left their band's range or shrank, the
+names seen and those stepped on from a clash, and the average cost of one `RaidTargets.of` call
+(about 1.2 ms on the development Mac). A catalog with no expedition gives no targets; catalogs of
+12, 48 and 72 fields still place every one with the gaps held, over 10 seeds each, and log how many
+shrank or went past `SYSTEM_RADIUS`; eight of the widest planets (from 20,000 seeds) placed 200
+times keep the gaps, and it logs how often they fit inside the bound at their own size. Last,
+twelve scans of the game's sector, five to seven fields each (four of each count), are opened on the system map: the
+whole-system framing must keep every planet's reach inside the room under the header; it logs each
+target's body across at that framing and the smallest target's when selected beside its sheet, and,
+rendered, shoots each (`scan-<n>-<count>`) and runs the pass again on a 20:9 window
+(`wide-scan-<n>-<count>`; 1280x720 and 1600x720 frame the same, the system bound by the room's
+height: bodies 46 to 139 px across, 81 on average, the smallest selected 274 to 330). The sector
+is put back after. About a minute headless.
 
 `scenarios/battle_view.gd` drives the battle view and its attack HUD
 (`docs/reference/battle-view.md`, `docs/reference/hud.md`, **Battle HUD**) on the debug build's

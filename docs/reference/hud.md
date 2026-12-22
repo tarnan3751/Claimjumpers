@@ -970,43 +970,49 @@ pure function of the field's seed, draws one of 400 two-part names, a first part
 ("Fizz", "Krag", "Vesper") and a second of `NAME_SECOND` ("Haven", "Gulch", "Landing"), from its own
 `SeededRng` stream (`NAME_SALT`, the seed); the words are made up, in the frontier's bright tone. No
 two targets of one list share a name: `of` steps a name another target before it already has on to
-the next in the lists' order (`shift`), deterministically. Over the `raid_targets` scenario's 300
-systems 396 of the 400 names appear, and 11 of 1,800 targets were stepped on.
+the next in the lists' order (`shift`), deterministically. Over the `raid_targets` scenario's
+10,000 systems all 400 names appear, and 310 of 60,024 targets were stepped on.
 
-**Places.** `RaidTargets.place_all(targets, sector_seed, epoch)`, which `of` calls, places every
-target in list order, random per scan and the same for the same sector and epoch in one build, from
+**Places.** `RaidTargets.place_all(targets, sector_seed, epoch)`, which `of` calls, scatters the
+targets freely, random per scan and the same for the same sector and epoch in one build, from
 `SeededRng` (never `randf`); the places are floats, not bit for bit the same on every platform, which
 is harmless as they are presentation and never saved (a server would send the places, or take the
-client's). The system's stream (`PLACE_SALT`, the seed, the epoch) turns the circle and
-shuffles a slot of it per target; target i takes its planet's radius (`PlanetModels.target_radius`
-of its seed, 0.45 to 1.25), then its own stream (that and i) draws up to 24 tries (`TRIES`) of a
-distance from the home planet's centre in its band's ring before the stretch (`RINGS`: easy 3.4 to
-4.6, even 4.7 to 5.7, hard 5.8 to 6.9; another band, a player's later, 3.4 to 6.9, `ANY_RING`) and an angle in its slot, 15 to 85 % across it
-(`JITTER`). The plane is stretched 1.4 along x (`STRETCH`), the screen's width, and the angle is the
-one the stretched place shows (the slots divide the screen's circle, not the plane's before the
-stretch), so with six targets no wedge wider than about 100 degrees about the home planet is empty.
-Planets are spaced by their **reach**, the circle their rings and moons stay inside: a target's is
-its planet's (`PlanetModels.target_reach(seed, radius)`, about 1.3 to 2 times its radius without
-moons, up to 2.2 with them), the home planet's 1.92 world units from its centre (`HOME_REACH`; its
-radius is `HOME_RADIUS`, 1.2, the planet models' two numbers). A
-try is kept when the planet's reach lies at least 0.25 (`GAP`) from the home planet's and from every planet's placed before it,
-measured after the stretch. With none
-kept, a deterministic search: its ring at six distances by 72 angles from its slot round, then the
-whole of `ANY_RING`, then both again at the least radius (0.45), then rings 1.0 apart past 6.9 until one has
-room, so placing always ends. Before the stretch no target's centre distance plus its reach lies past
-`SYSTEM_RADIUS` (9.7, the hard ring's edge with room for a reach of 2.75); after it every target's
-reach lies inside the ellipse of semi-axes 13.58 along x and 9.7 along y. Measured (the
-`raid_targets` scenario, `tools/harness/README.md`): six fields always land in their band's ring with
-every gap between reaches at least 0.25, their reaches within about ±11.5 by ±9.4 world units, never with more than 101 degrees empty
-about the home planet; 12 fields keep their rings but one in 120; at 48 most leave them and some go past
-`SYSTEM_RADIUS`. One call of `of` costs about 0.8 ms on the development Mac (six summaries and the
-places) and keeps nothing: a screen caches its result, as the system map does, keyed on the sector's
-seed, epoch, Command Center, capacity and cleared fields (and the base's Command Center level).
+client's). A target's radius is its planet's (`PlanetModels.target_radius` of its seed, 0.45 to
+1.25) and it is spaced by its **reach**, the circle its rings and moons stay inside
+(`PlanetModels.target_reach(seed, radius)`, about 1.3 to 2 times its radius without moons, up to 2.2
+with them); the home planet's reach is 1.92 world units from its centre (`HOME_REACH`; its radius is
+`HOME_RADIUS`, 1.2, the planet models' two numbers). The targets are placed widest reach first (ties by list order), so the big ones
+find room before the small fill in. Target i's own stream (`PLACE_SALT`, the seed, the epoch, i)
+draws up to 40 tries (`TRIES`) of an angle anywhere round the home planet and a distance from its
+centre in a range its band pulls on only softly, before the stretch (`DISTANCES`: easy 3.0 to 6.0,
+even 3.4 to 6.8, hard 4.2 to 7.6, the far end held to what keeps the reach inside the bound; another
+band, a player's later, 3.0 to 7.6, `ANY_DISTANCE`): near hints at easy and far at hard, no more, so
+a system may be lopsided, pair planets or leave a wide gap, and no two scans share a silhouette. The
+plane is stretched 1.4 along x (`STRETCH`), the screen's width, and the angle is the one the
+stretched place shows. A try is kept when the planet's reach lies at least 0.25 (`GAP`) from the
+home planet's and from every planet placed, measured after the stretch, and its centre distance
+before the stretch plus its reach lies within `SYSTEM_RADIUS`, so after it the reach lies inside
+the system's ellipse (`SYSTEM_RADIUS` 9.7: semi-axes 13.58 along x and 9.7 along y).
+With none kept, a deterministic search: its range at eight distances by 72 angles from a drawn angle
+round, then the whole of `ANY_DISTANCE`, then both again at the smallest size
+(`PlanetModels.TARGET_SIZES.x`), then rings 1.0 apart past 7.6 with the bound let go until one has
+room, so placing always ends; the camera frames the planets where they are (**System map**).
+Measured (the `raid_targets` scenario, `tools/harness/README.md`, 10,000 systems of five to seven
+fields, and 1,000 each of exactly four and eight): every target placed in its band's range at its
+own size, every gap between reaches at least 0.25, everything inside the ellipse; the widest empty
+angle about the home planet from about 60 to over 290 degrees (a tenth of the systems under 84, a
+tenth over 161; with eight, 50 to 189); the mean distances easy 4.6, even 5.2, hard 6.0. Eight of
+the widest planets (reach about 2.7) all fit inside the bound at their own size once in 200
+systems: otherwise about two of the eight shrink to the smallest size, and none goes past the
+bound. 12 fields still fit inside it; at 48 most shrink and some go past it. One call of `of` costs about 1.2 ms
+on the development Mac (six summaries and the places) and keeps nothing: a screen caches its result,
+as the system map does, keyed on the sector's seed, epoch, Command Center, capacity and cleared
+fields (and the base's Command Center level).
 
 **A Milestone 3 provider** (real players) adds targets to the same list and supplies, per target:
 a unique `id` stable between refreshes (not of the `"o:"` form), `kind` `RaidTarget.PLAYER`, `index`
--1, `name` (the colony's) and `owner` (the player's), `band` (one of the rings' ids, or another that
-takes `ANY_RING` and the HUD's accent), `cc`, `loot` by resource, a `seed` for the planet's look,
+-1, `name` (the colony's) and `owner` (the player's), `band` (one of `DISTANCES`' ids, or another that
+takes `ANY_DISTANCE` and the HUD's accent), `cc`, `loot` by resource, a `seed` for the planet's look,
 `cleared`, and its base's layout for the sheet in `OutpostGenerator.generate`'s shape (at least
 `defender.buildings`; `deposits` optional), which the screen hands to the sheet when it arrives. The
 places come from `place_all` over the whole list: the provider merges its targets into the list `of`
