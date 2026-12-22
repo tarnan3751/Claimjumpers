@@ -408,6 +408,11 @@ var _catalog: Catalog
 var _theme: Theme
 ## Holds every part but the build panel; positioned on the safe area.
 var _root: Control
+## The base's own parts, which a screen that shows the world through it hides (show_base): those
+## on the safe area (the top bar, the buttons, the settings, the place bar, the info panel), under
+## the root; and the bottom panels (the build panel, the army panel), under the layer.
+var _base: Control
+var _base_panels: Control
 ## The last safe area fitted from the device, in the HUD's coordinates.
 var _fitted_area: Rect2 = Rect2()
 ## The top bar's rows: the meters and the drone meter, then the debug buttons in debug builds.
@@ -964,6 +969,10 @@ func setup(catalog: Catalog) -> void:
 	for type: String in catalog.types():
 		if not catalog.units_of_producer(type).is_empty():
 			_producers[type] = true
+	_base_panels = Control.new()
+	_base_panels.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_base_panels.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_base_panels)
 	_build_menu()
 	_build_army_panel()
 	_root = Control.new()
@@ -971,6 +980,10 @@ func setup(catalog: Catalog) -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.theme = _theme
 	add_child(_root)
+	_base = Control.new()
+	_base.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_base)
 	if DISPLAY_FONT.has_char(0x2026):
 		_building_word = "Building…"
 	if DISPLAY_FONT.has_char(0xD7):
@@ -1160,14 +1173,23 @@ func show_error(code: String) -> void:
 	show_message(error_text(code), ToastKind.REFUSAL)
 
 
-## Adds a full screen over the base's parts (the sector map): under the root, so it sits on the
-## safe area and takes the theme, and under the toast, which shows over it where the screen keeps a
-## place clear for it (the sector map's toast_zone_changed).
+## Adds a full screen over the base's parts (the sector map, the system map): under the root, so it
+## sits on the safe area and takes the theme, and under the toast, which shows over it where the
+## screen keeps a place clear for it (the screen's toast_zone_changed).
 func add_screen(screen: Control) -> void:
 	_root.add_child(screen)
 	_root.move_child(_toast, -1)
 	if screen is SectorMap:
 		(screen as SectorMap).toast_zone_changed.connect(place_toast)
+	elif screen is SystemMap:
+		(screen as SystemMap).toast_zone_changed.connect(place_toast)
+
+
+## Shows or hides the base's own parts (the top bar, the buttons, the panels), each kept as it was;
+## the screens and the toast stay. The system map hides them while it shows its own world.
+func show_base(on: bool) -> void:
+	_base.visible = on
+	_base_panels.visible = on
 
 
 ## Shows the toast centred in `zone` (a rect in the HUD's coordinates), its words wrapping to the
@@ -2673,7 +2695,7 @@ func _build_top_bar() -> void:
 	_top = VBoxContainer.new()
 	_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_top.add_theme_constant_override("separation", 10)
-	_root.add_child(_top)
+	_base.add_child(_top)
 	_top.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_top.offset_left = MARGIN
 	_top.offset_right = -MARGIN
@@ -2812,7 +2834,7 @@ func _count(state: BaseState) -> void:
 func _build_build_button() -> void:
 	_build_button = _button("BUILD", BUILD_SIZE, &"BuildButton")
 	_build_button.pressed.connect(_on_build_button)
-	_root.add_child(_build_button)
+	_base.add_child(_build_button)
 	_build_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_build_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_build_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -2832,7 +2854,7 @@ func _build_menu() -> void:
 	_menu.theme_type_variation = &"BuildPanel"
 	_menu.mouse_filter = Control.MOUSE_FILTER_STOP
 	_menu.visible = false
-	add_child(_menu)
+	_base_panels.add_child(_menu)
 	_menu.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_menu.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_menu.offset_left = 0.0
@@ -3202,7 +3224,7 @@ static func _spacer(parent: Control, size: Vector2) -> Control:
 func _build_settings() -> void:
 	_gear_button = _button("", CLOSE_SIZE, &"GearButton", &"ui_tap_soft")
 	_gear_button.pressed.connect(func() -> void: _show_settings(not _settings.visible))
-	_root.add_child(_gear_button)
+	_base.add_child(_gear_button)
 	_gear_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_gear_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_gear_button.offset_left = -MARGIN - CLOSE_SIZE.x
@@ -3220,7 +3242,7 @@ func _build_settings() -> void:
 	_settings = PanelContainer.new()
 	_settings.custom_minimum_size = Vector2(SETTINGS_WIDTH, 0)
 	_settings.visible = false
-	_root.add_child(_settings)
+	_base.add_child(_settings)
 	_settings.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_settings.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_settings.offset_left = -MARGIN - SETTINGS_WIDTH
@@ -3335,7 +3357,7 @@ func _keep_volumes() -> void:
 func _build_expedition_button() -> void:
 	_expedition_button = _button("EXPEDITION", EXPEDITION_SIZE, &"ExpeditionButton")
 	_expedition_button.pressed.connect(func() -> void: expedition_pressed.emit())
-	_root.add_child(_expedition_button)
+	_base.add_child(_expedition_button)
 	_expedition_button.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_expedition_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_expedition_button.offset_left = MARGIN
@@ -3380,7 +3402,7 @@ func _build_army_panel() -> void:
 	_army.theme_type_variation = &"BuildPanel"
 	_army.mouse_filter = Control.MOUSE_FILTER_STOP
 	_army.visible = false
-	add_child(_army)
+	_base_panels.add_child(_army)
 	_army.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_army.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_army.offset_left = 0.0
@@ -3754,7 +3776,7 @@ static func show_ability_glyph(glyph: HudIcon, catalog: Catalog, ability: String
 ## Cancel and Place on a panel at the bottom centre.
 func _build_place_bar() -> void:
 	var panel := PanelContainer.new()
-	_root.add_child(panel)
+	_base.add_child(panel)
 	_anchor_bottom(panel)
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3778,7 +3800,7 @@ func _build_place_bar() -> void:
 func _build_info_panel() -> void:
 	_info_panel = PanelContainer.new()
 	_info_panel.custom_minimum_size = Vector2(INFO_WIDTH, 0)
-	_root.add_child(_info_panel)
+	_base.add_child(_info_panel)
 	_anchor_bottom(_info_panel)
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
