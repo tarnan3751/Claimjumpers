@@ -9,8 +9,8 @@ signals to `PlacementController` (`input-camera.md`). Two controls of its own dr
 from the theme (**Shapes**). `ModelPreview` (`model_preview.gd`), a node under it, renders the cards'
 pictures, the buildings' and the units'. The battle's attack HUD, `BattleHud` (`battle_hud.gd`), is a `CanvasLayer` of its
 own in the same theme (**Battle HUD**).
-`SectorMap` (`sector_map.gd`), the expeditions' screen, is a full panel the HUD hosts
-(**Sector map**), built on three parts a second screen can reuse: the raid targets (`raid_target.gd`,
+`SystemMap` (`system_map.gd`), the raid selection screen, is a screen the HUD hosts over a 3D scene
+of its own (**System map**), built on three parts a second screen can reuse: the raid targets (`raid_target.gd`,
 `raid_targets.gd`), the target sheet (`target_sheet.gd`) and the outpost layouts (`outpost_layouts.gd`).
 
 ## The touch rule
@@ -25,8 +25,9 @@ HUD never lets a tap through to select or drag what lies under it. Each meter's 
 drone meter are `MOUSE_FILTER_STOP`, and a meter's own parts (trough, fill, amount, icon) are IGNORE,
 so the root is what a touch lands on; the gaps between the meters pass a touch to the world. The
 toast is IGNORE, so it never blocks the world while it shows. The Expedition button's starburst is
-IGNORE, so a touch on it presses the button. The sector map
-is `STOP` over the whole safe area and its layout containers IGNORE (**Sector map**).
+IGNORE, so a touch on it presses the button. The system map's root, its labels and its layout
+containers are IGNORE, so a touch on its empty space reaches its scene's own `WorldInput`; its
+buttons, its title's slab, its hint and its sheet's panel stop theirs (**System map**).
 
 The build cards are the one exception: they are `MOUSE_FILTER_PASS`, so a drag that starts on
 a card also reaches the `ScrollContainer` and scrolls the strip (with the default `STOP` it
@@ -48,8 +49,7 @@ Controls take their style from it by type variation (`theme_type_variation`: `Bu
 `TabButton`, `MeterText` and so on), not by overrides of their own; only a shortfall's cost number
 takes the shortfall red as an override, and a full meter its digits' yellow. The buttons take no
 focus. The build cards, and the army panel's, take a variation per category and turn
-(`card_variation`); the sector map's field cards a variation per band (`SectorMap.card_variation`,
-**Sector map**).
+(`card_variation`).
 
 **Fonts** (`assets/fonts/`, Google Fonts under the SIL Open Font License, each with its
 `OFL.txt`, imported with Godot's default dynamic font settings): **Bangers** for the buttons, the
@@ -69,7 +69,7 @@ a build card's cost 22 (`InkCardCost`), its time and strips 17 (`InkCardTime`, `
 info panel's stats 19 (`InfoDetail`, `InfoNext`), its upgrade's cost 24, or 20 where it must
 (`UpgradeCost`, `UpgradeCostSmall`), a busy building's meter's words 20 (`ProgressText`); the surfaces
 the later lanes restyle keep their lines at 19 (`CardCount` and `CardReason`, `HousingText`), and the
-close buttons' (unused) text 28; the sector map's sizes are under **Sector map**. The army panel: the queue's heading and count, Bangers 27
+close buttons' (unused) text 28; the system map's sizes are under **System map**. The army panel: the queue's heading and count, Bangers 27
 (`QueueHeading`, `QueueCount`), the head's name, Bangers 24 (`QueueHeadName`), a waiting entry's
 name, 19 (`QueueName`), the head's state, 17 (`QueueHeadTime`); its cards take the build cards'. The HUD is 720 px tall under the `canvas_items` stretch, so on a 6.1-inch
 phone a pixel is about 0.09 mm: 17 px is a 1.5 mm em, 22 a 2 mm one, and a 56 px button 5 mm.
@@ -149,7 +149,7 @@ glyph.
 **Scroll bars.** No scroll bar shows in the base's HUD: every scroll hides its bar where a fade at
 its cut edge already says there is more (`StripFade`): the build panel's and the army panel's card
 strips at their left and right, the army panel's queue column at its top and bottom (`vertical`),
-the battle's tray too; the sector map's grid hides its own. The theme still draws `HScrollBar` and
+the battle's tray too; the system map's sheet hides its own. The theme still draws `HScrollBar` and
 `VScrollBar` in the style, as the safe fallback for one that shows: a trough's fill in a 2 px ink
 border, 12 thick (`SCROLL_BAR`), its grabber paper in a 2 px ink border (yellow while held),
 `StyleBoxFlat`s, so a scroll builds nothing.
@@ -159,8 +159,9 @@ rest, the close buttons and the gear 56×56, Build 150×72 and Expedition 220×7
 Cancel and Place 170×72; the build cards 204×224; the settings panel's sliders, Mute and close 56
 tall, the info panel's Upgrade 72 tall, its Train, Make or Research 150×72 at least (`ACTION_SIZE`)
 and its Move 120×72 (`MOVE_SIZE`); the army panel's cards the build cards' 204×224 and its queue's
-cancels 56×56 (`CANCEL_SIZE`, round a 40 px square); the sector map's Scan 56 tall and at least 200
-wide, its cards 300×196 at least (they fill the panel), Back 170×72 and Attack 300×72. In battle (**Battle HUD**): speed 96×64 and End 140×64, Keep
+cancels 56×56 (`CANCEL_SIZE`, round a 40 px square); the system map's Scan 56 tall and at least 200
+wide, a planet's tap target 72 across at least, its sheet's Back 170×72 and Attack 300×72 (narrow,
+Attack takes the row's width beside Back). In battle (**Battle HUD**): speed 96×64 and End 140×64, Keep
 fighting 220×72 and End battle 200×72, Return 300×72, the deploy cards 112×132. A button grows past its size when its words
 need more.
 
@@ -183,7 +184,7 @@ area**), every other part. The root comes after the panel, so its parts draw ove
 | Place bar | bottom centre | The floating panel holding `Cancel` (paper) and `Place` (170×72); `Place`, yellow, is disabled unless the ghost is valid. While walls are painted it reads `Done`, cyan, and is always enabled: there is nothing to confirm. |
 | Info panel | bottom centre, 716 wide | The building's picture on its tile, its name, its level's chip and the close button; a row per stat with its mark and bar; Upgrade (or its progress while busy, or "MAX LEVEL"), Train, Make or Research, and Move (**Info panel**). |
 | Army panel | bottom, the screen's full width | Slides up in the build panel's place: a producer's training, the Foundry's making or the lab's research, its cards beside a queue column (**Army panel**). |
-| Toast | top centre, 96 down (`TOAST_TOP`), clear of the top bar; while the sector map is open, in its header (**Messages**) | A yellow caption box with its kind's mark and a line (**Messages**), that fades out after 1.8 s over 0.6 s, then hides. |
+| Toast | top centre, 96 down (`TOAST_TOP`), clear of the top bar; while the system map is open, in its header (**Messages**) | A yellow caption box with its kind's mark and a line (**Messages**), that fades out after 1.8 s over 0.6 s, then hides. |
 | Settings gear | top right, `MARGIN` from the safe area's corner, 56×56 | The gear (`HudIcon`'s `gear` mark, 36 px, in ink) on paper (`GearButton`, slanted, a 5 px shadow); toggles the settings panel under it (**Settings**). |
 | Debug row | debug builds only (`OS.is_debug_build()`): under the top bar's row, at the left | A "DEV" label (Lilita One 14, dim, outlined over the world) over three grey chips, 132×40 (`DEBUG_SIZE`; `CARD_DISABLED`, a 2 px ink border, dim Lilita One 16), 10 apart: Practice raid, which emits `practice_pressed`, Template base, which emits `template_pressed`, then Reset base, which emits `reset_pressed`. Demoted so a tester never takes them for the game's; the only text under 17 px. |
 
@@ -195,9 +196,8 @@ it, so a toast shows over it, and connects the map's `toast_zone_changed` to `pl
 
 The game is landscape only (`window/handheld/orientation`). Under the `aspect` expand stretch the
 visible rect is never narrower than 1,280 px: a screen squarer than 16:9 grows taller (a 4:3 tablet
-is 1280×960), one wider grows wider. Only the safe area takes width away; the sector map's grid
-drops to two columns, scrolling, when that leaves it under about 1,180 px (**Sector map**).
-Portrait fits none of the bottom panels, the top bar or the sector map.
+is 1280×960), one wider grows wider. Only the safe area takes width away; the system map frames its planets in what is left
+(**System map**). Portrait fits none of the bottom panels, the top bar or the system map.
 
 ## Top bar
 
@@ -593,7 +593,7 @@ shares the preview (`Hud.preview()`).
 
 The pictures are also made ahead, in the base's idle frames: `main.gd` calls `prerender(on)`
 when the base turns idle (a second after boot, no drag, nothing being placed, no battle, the
-sector map closed) and when it stops being, and while it is idle the preview runs, one model at a
+system map closed) and when it stops being, and while it is idle the preview runs, one model at a
 time, every unit's picture at its researched tier first (asked for when it turns on), then the
 build cards' in their order. A panel opened after that finds its pictures made; opened before,
 it fills them as it always did. Opening a battle stops the prerender before the battle's HUD runs
@@ -827,56 +827,92 @@ left (`research_seconds_left`); "Nothing researching" with none. `research_line(
 "Researching Ranger to Lv 2: 30s left" (`research_unit`, `research_ability`; a unit's and an
 ability's share the one slot).
 
-## Sector map
+## System map
 
-`SectorMap` (`sector_map.gd`), the expeditions' screen (`expeditions.md`, **The expedition flow**):
-a `PanelContainer` built in code, added by `main.gd` through `add_screen`, so it lies on the safe
-area, `MARGIN` in from its edges, styled by the theme's `ScreenPanel`: the floating panel's fill,
-opaque, its 5 px ink border and its halftone in the top-right corner, no shadow, its content 20 px in
-(24 at the right and 18 at the bottom, room for the shadows). Hidden until the Expedition button opens
-it. It reads `BaseState` and `OutpostGenerator` and changes nothing: Scan, Attack and its close button
-are signals that `main.gd` applies through `PlacementController` (`battle-view.md`, **Expeditions**).
-It keeps the structure it had before the Ink and Action pass (a grid of field cards, then a field's
-detail), every part drawn in the HUD's style.
+`SystemMap` (`system_map.gd`), the raid selection screen (`expeditions.md`, **The expedition flow**):
+a planetary system round the player's home planet, a planet a raid target, that says who can be
+raided and what they hold. It is a full-rect `Control` added by `main.gd` through `add_screen`, so it
+lies on the safe area, over a 3D scene of its own, `SystemView`, which `main.gd` swaps into the main
+viewport in the base's place while the map is open (`input-camera.md`, **The system view**,
+**SystemCamera**); the HUD's base parts hide meanwhile (`show_base`). Hidden until the Expedition
+button opens it. It reads `BaseState` and the raid targets and changes nothing: Scan, Attack and its
+close are signals that `main.gd` applies through `PlacementController` (`battle-view.md`,
+**Expeditions**). Its signals: `closed`, `scan_pressed`, `attack_pressed(index, field)`,
+`toast_zone_changed(zone)` and `world_swapped(system_shown)`, the scene's turn to take the base's
+place or give it back.
 
 | Part | Contents |
 | --- | --- |
-| Header | A row 76 tall (`HEADER_HEIGHT`): "SECTOR" in Bangers 44 (2 px spread) in yellow (`SectorTitle`) on a slanted ink caption box (`SectorTitleBox`: ink, -8 degrees, no border, the box turned -2 degrees, `TITLE_TURN`); then, at the right, **Scan** (`ScanButton`: `ConfirmButton`'s cyan with its band, 56 tall and at least 200 wide, its width fixed at the first open for its widest countdown, each digit tried at every digit, so the header never re-sorts as it counts down, `_fit_scan`; its text 72 px in from its left) with the `scan` sticker (34 px, 30 in from its left, sinking with the button): "SCAN" while a scan is allowed (the first always), else disabled and counting down, "SCAN  3h 00m" (`scan_seconds_left`, `Format.duration`), the mark at 55 % with the text; hidden while a field's detail shows; and the close button, the cross (`CloseButton`, `Hud.add_cross`). The room between the title and the first button showing is the toast's while the map is open (**Messages**). |
-| Hint | "Scan to refresh: your Command Center has grown" in Bangers 22 in ink (`SectorHintText`) on a yellow caption strip (`SectorHint`: a 4 px ink border, a 5 px shadow, slanted -8 degrees, the box turned -1 degree), under the title at the left, while the sector's snapshot is of a lower Command Center than the base's (`state.sector.cc < state.cc_level()`), on the fields' page only (Scan hides with the detail). |
-| Fields | A paper card per field, filled from its raid target (**Raid targets**, below), in a grid (`GridContainer`, 18 apart each way, `GAP`) of three columns where the area the panel is laid out in leaves at least 1,180 px across (`WIDE_PANEL`), else two (a narrow safe area), set on `open` and on a resize. The grid fills a `ScrollContainer` (vertical, its bar hidden) that takes the rest of the panel, with 8 px kept at its right and bottom for the shadows (`SHADOW_ROOM`); the cards fill their columns' width and are as tall as two rows fill it (`_fit_cards`, again whenever it resizes, as when the hint shows), so three columns by two rows fill the panel with no empty band; in two columns the cards are shorter by a gutter and 48 px (`PEEK`), so the third row's header shows under the two above it and says the fields scroll, never shorter than 196 (`CARD_MIN`). The cards are described below. |
-| Detail | The field's target sheet (`TargetSheet`, **Target sheet** below). A field's card opens it (`show_field(index)`; a cleared field, or one that is not a field, opens nothing and returns false), with the field already laid out (below), or laid out then if it has not come yet. Two columns 28 apart. **Left:** the **minimap** on its trough tile with a 7 px shadow (below), square, as tall as the page leaves above the legend, 300 to 540 px (`TargetSheet._fit`), with the band on a strip over its top-left corner; under it, 12 apart, the **legend**, a row of five small swatch chips (a trough chip, slanted, a 2 px ink border, a 3 px shadow: a 14 px square swatch of the colour in a 2 px ink border and the word in Lilita One 17 in paper, `SectorLegend`): Command Center, Defences, Storages, Walls, Other; it is an `HFlowContainer`, so where the minimap is too narrow for it (a narrow safe area) it wraps to a second row, and the minimap shrinks for it. **Right**, top to bottom: the colony's name, "FIZZ HAVEN", in Bangers 52 in yellow (`SectorName`), with its Command Center on a paper chip, "CC 9" (Bangers 22 in ink, `SectorChip`; a 3 px ink border, a 4 px shadow, slanted -8); "LOOT" (`SectorHeading`, Bangers 22 in paper); the loot, the battle result's paper loot chips (`BattleLootChip`, **Battle HUD**), one per resource with a target above 0, its icon in full colour at 30 px and the amount in ink at 24 (`BattleLoot`), 16 apart, wrapping on a narrow safe area ("No loot" when none has one); what the field holds on four paper tiles in a 2×2 block, 18 apart (a 4 px ink border, a 5 px shadow, upright): each a figure in Bangers 56 in ink (`SectorFigure`) over its word in Lilita One 18 in the dim ink (`SectorTileText`), "24 / DEFENCES", "64 / WALLS", "5 / STORAGES", "2 / OUTSIDE THE WALLS" (the deposits, counted among the storages), singular at one (traps stay hidden); and, anchored to the panel's bottom right, **Back** (`BarButton`, paper, 170×72), back to the fields, and **ATTACK** (`CommitButton`, yellow, 300×72), 22 apart, which emits `attack_pressed(index, field)`. |
+| Header | A row 76 tall (`HEADER_HEIGHT`), `MARGIN` in from the safe area's top, left and right: "SYSTEM" in Bangers 44 (2 px spread) in ink (`SectorTitle`) on a slanted paper slab (`SectorTitleBox`: paper, a 4 px ink border, a 5 px hard shadow, -8 degrees, the box turned -2 degrees, `TITLE_TURN`), which reads on the dark of space; then, at the right, **Scan** (`ScanButton`: `ConfirmButton`'s cyan with its band, 56 tall and at least 200 wide, its width fixed at the first open for its widest countdown, each digit tried at every digit, so the header never re-sorts as it counts down, `_fit_scan`; its text 72 px in from its left) with the `scan` sticker (34 px, 30 in from its left, sinking with the button): "SCAN" while a scan is allowed (the first always), else disabled and counting down, "SCAN  3h 00m" (`scan_seconds_left`, `Format.duration`), the mark at 55 % with the text; hidden while the sheet shows; and the close button, the cross (`CloseButton`, `Hud.add_cross`), which leaves the map the way it came. While the sheet shows the header ends left of it. The room between the title and the first button showing is the toast's while the map is open (**Messages**). |
+| Hint | "Scan to refresh: your Command Center has grown" in Bangers 22 in ink (`SectorHintText`) on a yellow caption strip (`SectorHint`: a 4 px ink border, a 5 px shadow, slanted -8 degrees, the box turned -1 degree), under the title at the left, while the sector's snapshot is of a lower Command Center than the base's (`state.sector.cc < state.cc_level()`). |
+| Planets | The scene: the home planet at the centre, a planet a target at its place (**Places**, below), the backdrop behind; panned by a drag, zoomed by a pinch or the wheel about its point (`SystemCamera`). |
+| Labels | A label a planet, following it (below). |
+| Sheet | The selected target's `TargetSheet` (**Target sheet**, below) on a `ScreenPanel` docked at the right, `SHEET_SHARE` (40 %) of the width, `MARGIN` in from the right, the safe area's full height: its panel 8 px from the safe area's top and bottom with 14/8/14/12 px inside it, or on a safe area under 700 px tall (`SHEET_TALL`) flush with 12/4/12/10, so the sheet fits whole on the harness's notched 1280×720 phone, open (its minimap 109 px) or cleared (73 px); it sits in a `ScrollContainer` (its bar hidden) that scrolls only under `SHEET_FLOOR`, 584 px of sheet (620 cleared), about a 600 px safe area, shown at its bottom so Back and Attack show. |
 
-**Field cards.** Each card is a button in its band's variation (`SectorMap.card_variation(band)`,
-`SectorCard_<band>`, made in `_make_theme` by the build cards' `_ink_card`, upright and with the
-locked look when disabled), `MOUSE_FILTER_PASS` so a drag on it scrolls: paper with a
-4 px ink border and a 7 px shadow, upright, its header block 52 tall (`CARD_HEADER`) in the band's
-colour (easy `MaterialKit.ENERGY` cyan, even `ARMY` orange, hard `DEFENCE` red, any other the accent)
-with its lighter band and halftone dots and a 4 px ink line under it, as a build card's block. On the
-block, the band on a slanted ink strip, its word in paper (`InkCardName`) and a skull (22 px, the
-set's paper skull) per step of difficulty, the band's place in the catalog's order of bands (easy one, even
-two, hard three); and at its right the Command Center on a paper chip, "CC 9" (`SectorChip`; a 3 px
-border and shadow, slanted -8). Under it, laid out to the card's size (`_lay_out_card`): the outpost's
-**scan plate** on a trough tile (the `Minimap` at a card's size, below), square, as tall as the body
-leaves and at most half the width left, 16 px in, turned -1.1 or +0.9 degrees by the card's place
-(`Hud.CARD_TURNS`); beside it the colony's name, "FIZZ HAVEN", on an ink strip (`InkCardName`, as a
-build card's name), and under it a row per resource with a loot target above 0, the resource's icon
-bare in full colour at 24 px and the amount in ink (`InkCardCost`), as a build card's costs ("No loot"
-when none has one); and the yellow `chevron`, 30 px, at the bottom right, saying the card opens.
-Pressed, a card is 15 % lighter and sinks onto its shadow, its content with it (`Hud._sink`, 7 px).
-A cleared field's card is disabled and takes the locked build card's look: the card `LOCKED_CARD`, its
-block `LOCKED_BLOCK` without its band, and its plate and its drawn parts greyed half way by the locked
-build cards' shader (`locked.gdshader`); on its plate's tile, centred, a yellow stamp turned -8
-degrees: the `star` (48 px) and "CLEARED" in Bangers 34 in ink (`SectorStamp`) on a yellow strip
-with a 4 px ink border and a 5 px shadow, scaled down until its turned box lies 6 px inside the tile
-(`STAMP_INSET`), so it covers neither the outpost's name nor its loot.
+**The way in and out.** Opening (`open(state)`) pulls back from the base: for 0.5 s (`BASE_OUT`) the
+base's camera grows its size by `PULL` (5) on an exponential ease-in, so the base falls away, and
+from 40 % of the way (`IRIS_LATE`) an iris closes over it: a ColorRect over the whole screen with
+`iris.gdshader`, ink outside a twelve-pointed starburst with a gold band and an ink line on its edge
+and ink halftone dots thinning away from it. Shut, the system takes the base's place
+(`world_swapped(true)`) tight on the home planet, which fills half the screen's height, and for 0.5 s
+(`SYSTEM_IN`) the iris opens while the camera eases out to the whole system. Leaving (the close
+button, a tap on the home planet, the device's back, `NOTIFICATION_WM_GO_BACK_REQUEST`) plays it the
+other way (0.45 s, `SYSTEM_OUT`, the camera easing in on the home planet under the closing iris; then
+0.4 s, `BASE_IN`, the base easing back in under the opening one) and gives the base's camera back its
+size and focus exactly. A touch during either skips to its end (`finish_transition`); the device's
+back on the way in ends it and starts the way out, and on the way out ends it. Back from a
+battle (`open(state, true)`, `main._apply_expedition`) the map opens straight into the system under
+a 0.2 s fade from ink (`QUICK_FADE`), with no pull-back; any change of phase ends the fade, so
+leaving within it keeps the iris whole on the way out. `close()` ends it at once and quietly, for
+Attack's battle. While the map is open the game does not quit on the device's back
+(`SceneTree.quit_on_go_back`, restored on close). `instant`, a harness hook, makes the way in and out
+complete at once (and the planets' build with it).
 
-**Drawn parts.** Everything a card lays under its words (the band's strip and its skulls, the chip,
-the name's strip, the loot's icons and the chevron), the stamp's strip and star, and the detail's
-chips, swatches and tiles are each one triangle array (`TargetSheet.Art`: the HUD's `MarkArt`, its icons
-over slanted boxes drawn with `InkBox.slab`), drawn at the place the containers gave each part's room,
-a turn included. The drawing
-is kept while every room stays where it was and shows as it did, so opening the map draws it again as
-it is; a room that moves, resizes, shows or hides builds it again.
+**Framing.** The whole system's framing fits the planets that are there: the home planet and every
+target, each its reach across (its rings and moons, `PlanetModels.HOME_REACH`, `TARGET_REACH`), with
+48 px kept under each for its far label (`FAR_LABEL_ROOM`), inside the room under the header and the
+hint, 24 px in at the sides (`SystemCamera.fit`); that is the widest zoom, and the closest the home
+planet filling half the screen's height (`CLOSEST_SHARE`). The pan is bounded to the planets' places.
+The framing is worked out again when the targets change, the hint shows or hides, or the screen
+resizes. On the development Mac the system spans 86 to 93 % of that room along its tighter side on
+16:9, 20:9 and the narrow safe area.
+
+**Labels.** One loop in the screen lays them out (`_lay_out_labels`), only in a frame the view or the
+screen's size changed (`SystemCamera.revision`), allocating nothing but a look's change; HUD controls,
+IGNORE, their screen size the same at every zoom. A target's label is **far** while its planet is
+under 90 px across (`NEAR_PX`): a chip in its band's colour (a 3 px ink border, a 3 px shadow,
+slanted) with the band's skulls (20 px) and the total loot in short, "2M" (`Format.compact`,
+`BadgeText`): every target of a scan holds the same mix of resources, so one coin would say nothing.
+**Near**, an ink box with a 3 px border in the band's colour round three short lines: the colony's
+name (`InkCardName`), "Rival colony · CC 9" (`BattleDim`, 17) with the skulls, and each resource's
+coin (22 px) with its amount in short (`InfoDetail`, 19), at most about 280 px across. A cleared
+target's label has the CLEARED stamp under it (the star and "CLEARED" in ink on a gold strip). The
+home planet's is "HOME" over "Command Center 10" in an ink box with a violet border. Each label goes
+below its planet, clear of its reach, or to its right, its left or above it, the first of those that
+lies on screen under the header and the hint and left of the sheet and covers no planet and no label
+placed before it (the home planet's first, then the targets'); where none does it is left out. The
+selected planet's label hides while the sheet shows the same. Nothing on a label is under 17 px.
+
+**Picking.** A tap (the scene's `WorldInput`, so a drag never picks) picks the planet whose screen
+disc, grown to 72 px across (`TAP_MIN`), holds it, a label counting as its planet, the nearest centre
+of several (`pick`). The home planet leaves the map. A target is selected (`select(i)`): the sheet
+shows at once, waiting for the field until `OutpostLayouts` says it is laid out (`field_ready`), or
+in its cleared state, `field_open` plays, and the camera eases (0.45 s) to frame the planet centred
+in the room the sheet leaves (left of it, under the title's row), `SELECT_SHARE` (55 %) of the room's
+tighter side across, its reach inside the room, nearer than the closest zoom where a small planet
+needs it (the zoom's range and the pan's bounds then take the framing in; `_select_framing`). Nothing
+steps back for the neighbours: what falls behind the sheet is hidden by it, and one poking into the
+room or behind the title or the close button is no matter; centred, the selected planet is always
+what the room is about. From the tap, through the ease and while the sheet shows, the **selection
+marker** (`SystemMap.SelectionMarker`) frames it: four comic corner brackets, each a 9 px paper keyline
+under a 4.5 px stroke of the band's colour (it reads on space and on a nebula plate), round a square 10 px outside the planet's reach
+(`MARKER_GAP`), drawn in code and placed by the labels' loop. Empty
+space deselects (`deselect()`), as does the sheet's Back; the camera stays.
+
+**A scan.** The planets change over: the old shrink out while the new set builds off the main thread,
+and the new pop in as they arrive (`SystemView`); the camera eases to the new whole system, and any
+selection ends. A field cleared rebuilds its planet (dark and smoking) and stamps its label; selected,
+its sheet turns cleared.
 
 **Raid targets.** The map draws a list of raid targets and does not know where they come from
 (`RaidTarget`, `raid_target.gd`; `RaidTargets.of(catalog, state)`, `raid_targets.gd`): today one
@@ -887,11 +923,10 @@ anything not an outpost), `name` (the colony's, below) and `owner` ("Rival colon
 outpost, `OUTPOST_OWNER`), `band`, `cc`, `loot` (the targets by resource), `seed` (the field's) and `cleared`, and its `place`
 (a `Vector2` on the system's plane, world units, the home planet at the origin) and `radius` (world
 units). `of` is a static function of the catalog and the state with no node access, and a fresh list
-each call; it is presentation and never saved. A card is filled from the outpost of its field (a
-target of another kind has no card).
+each call; it is presentation and never saved.
 
-**Names.** Each outpost's colony has a name of its own, which the cards and the sheet show where
-they showed "Rival colony" before the planetary system: `RaidTargets.colony_name(seed, shift = 0)`, a
+**Names.** Each outpost's colony has a name of its own, which the labels and the sheet show where
+the sector map's cards showed "Rival colony" before the planetary system: `RaidTargets.colony_name(seed, shift = 0)`, a
 pure function of the field's seed, draws one of 400 two-part names, a first part of `NAME_FIRST`
 ("Fizz", "Krag", "Vesper") and a second of `NAME_SECOND` ("Haven", "Gulch", "Landing"), from its own
 `SeededRng` stream (`NAME_SALT`, the seed); the words are made up, in the frontier's bright tone. No
@@ -925,8 +960,8 @@ and 8.0 along y. Measured (the
 every gap between reaches at least 0.25, their reaches within about ±10.3 by ±7.8 world units, never with more than 100 degrees empty
 about the home planet; 12 fields still keep their rings; at 48 most leave them and many go past
 `SYSTEM_RADIUS`. One call of `of` costs about 0.6 ms on the development Mac (six summaries and the
-places) and keeps nothing: a screen caches its result, as the sector map does, keyed on the sector's
-seed, epoch, Command Center, capacity and cleared fields.
+places) and keeps nothing: a screen caches its result, as the system map does, keyed on the sector's
+seed, epoch, Command Center, capacity and cleared fields (and the base's Command Center level).
 
 **A Milestone 3 provider** (real players) adds targets to the same list and supplies, per target:
 a unique `id` stable between refreshes (not of the `"o:"` form), `kind` `RaidTarget.PLAYER`, `index`
@@ -947,42 +982,53 @@ the **waiting** state, the minimap's ground alone, every tile's figure "?" (`WAI
 disabled, until `set_field(field)` brings it (or `show_target` again with the field). A **cleared**
 target (`target.cleared`) shows cleared, with or without its field: its minimap greyed half way by the
 locked cards' shader under the cards' CLEARED stamp (the `star` and "CLEARED" on a yellow strip turned
--8 degrees, `TargetSheet._stamp`, which the cards use too; centred and scaled down until it lies
+-8 degrees, `TargetSheet._stamp`; centred and scaled down until it lies
 6 px inside the minimap), "CLEARED. A SCAN BRINGS NEW TARGETS" (`CLEARED_LINE`, `SectorHeading`,
-wrapping) over the buttons, and Attack disabled; the sector map never shows one (a cleared card is
-disabled), the planetary system screen does. It emits `back_pressed` and `attack_pressed(index,
+wrapping) over the buttons, and Attack disabled. It emits `back_pressed` and `attack_pressed(index,
 field)`, the target's index (-1 for a target that is not an outpost) and the field shown; Attack does
 nothing while waiting. It never assumes an outpost: a field is read as a battle's defender, its
-`deposits` counted only when it has them. Its `audio` plays Back's and Attack's taps (the sector map
+`deposits` counted only when it has them. Its `audio` plays Back's and Attack's taps (the system map
 hands it its own; without one they are silent). `set_field` takes no index, so a host that hears
 `OutpostLayouts.field_ready(index)` checks that index against the shown target's before calling it.
 Queries: `target()`, `field()`, `is_waiting()`, `minimap()`, `stamp()`, `cleared_line()`,
 `attack_button()`, `back_button()`; `TargetSheet.band_skulls(catalog)` gives each band's skulls, and
-`BAND_COLORS` each
-band's colour (`SectorMap.BAND_COLORS` is the same). The sheet is `MOUSE_FILTER_STOP` over its own
+`BAND_COLORS` each band's colour. The sheet is `MOUSE_FILTER_STOP` over its own
 rect, so no touch on it reaches what lies under it, and its containers are IGNORE; it plays its own
-buttons' taps in any host, and its host the sound of its opening (the sector map's `field_open`).
-Inside the sector map it fills the page under the header, looking as
-the detail always has (the minimap also no wider than the right column leaves, which never binds
-there). **Narrow**, under 820 px across (`WIDE_MIN`: the minimap's least side, the gap and Back's
+buttons' taps in any host, and its host the sound of its opening (the system map's `field_open`).
+**Wide** (820 px or more) it is the sector map's detail as it was, two columns (the minimap also no
+wider than the right column leaves). **Narrow**, under 820 px across (`WIDE_MIN`: the minimap's least side, the gap and Back's
 and Attack's widths), as docked in a column at the right of a screen, it stacks its columns
 (`_arrange`, on a resize): on top the minimap, with the legend beside it taking the width left
 (wrapping into rows), the minimap as large as the legend's widest chip and the column under it leave,
-120 to 540 px (`NARROW_MINIMAP_MIN`; under about 300 it takes the scan plate's look), 12 px over the
+64 to 540 px (`NARROW_MINIMAP_MIN`, lowered from 120 so the sheet fits the notched phone whole, open
+or cleared, in the system map; under about 300 it takes the scan plate's look), 12 px over the
 rest (`NARROW_GAP`); under it the right column as one, the name cut with an ellipsis where it would
-run past the width with the chip at the right end, and Attack taking the width Back leaves. Measured
+run past the width with the chip at the right end, and Attack taking the width Back leaves. Stacked
+with the minimap under 130 px (`RIBBON_MIN`: the notched phone's, open or cleared), the band's strip would cover much of the plan, so it
+leaves the minimap (which keeps the band's colour in its frame) for a tag in the name's row: the
+band's word in ink and its skulls (20 px) on a slanted box of its colour with a 3 px ink border and
+shadow (`band_tag()`). Measured
 on the template base's hard field (loot chips in two rows): at 420 px across it holds without
 clipping from 720 px tall (minimap 201 px) down to 640 (688: 169 px; 642, the harness's notched phone:
-123 px); its least width is 348 px (the tiles' words and the buttons). Shorter or narrower than that,
-it overflows at its bottom or its right by the shortfall, and nothing scrolls. A cleared target's
-line takes about 26 px more, so cleared it holds from about 668 px tall at 420 across. Its tiles' and buttons'
+123 px); its least width is 348 px (the tiles' words and the buttons). With the minimap down to 64
+px it holds lower still: at 434 across, as the system map docks it on the notched phone, about 584 px
+tall, 620 cleared (the system map's `SHEET_FLOOR`). Shorter or narrower than that, it overflows at
+its bottom or its right by the shortfall, and nothing scrolls in it. A cleared target's
+line takes about 26 px more, so cleared it holds from about 668 px tall at 420 across with the
+minimap at 120. Its tiles' and buttons'
 hard shadows fall up to 8 px outside its rect, at the right and the bottom, as everywhere in the
 HUD, so a screen docking it leaves that room.
 
+**Drawn parts.** The sheet's chips, swatches and tiles and the stamp's strip and star are each one
+triangle array (`TargetSheet.Art`: the HUD's `MarkArt`, its icons over slanted boxes drawn with
+`InkBox.slab`), drawn at the place the containers gave each part's room, a turn included. The
+drawing is kept while every room stays where it was and shows as it did; a room that moves, resizes,
+shows or hides builds it again.
+
 **The minimap** (`TargetSheet.Minimap`) draws a field from above with `HudIcon.Pen`, one triangle array,
-on a trough tile (`TROUGH`, a 4 px ink border, a hard shadow: 5 px on a card, 7 on the detail),
+on a trough tile (`TROUGH`, a 4 px ink border, a hard shadow: 7 px),
 the field 10 px in from the tile's edge (`TILE_INSET`), in one of two looks by its size. Under 6 px a
-cell (`BOLD_CELL`: a card's plate) it is a **scan plate**: the field's ground (`FIELD_DARK`) in a 4 px
+cell (`BOLD_CELL`: a narrow sheet's small minimap) it is a **scan plate**: the field's ground (`FIELD_DARK`) in a 4 px
 frame of the band's colour inside a 2 px ink edge, square cornered; a stepped vignette, three discs
 darkening it towards the rim; a faint 6×6 ink grid (10 %); the walled compound as one polygon, the
 convex hull of the wall cells, in the walls' grey (`HULL_MID`) at 40 % with a 2 px ink line; then every
@@ -996,20 +1042,21 @@ storages gold, other buildings cream (`HULL_LIGHT`), walls a plain grey fill. `s
 skulls)` sets the band's colour (the plate's frame) and, given a word, the band's strip over the
 top-left corner (the detail's): a slanted box of the band's colour with a 3 px ink border and a 4 px
 shadow round the word in Bangers 26 in ink (`SectorRibbon`) and a skull (24 px, the set's paper skull) per step of
-difficulty; a card's plate takes the colour alone, its band being on the card's header. Its drawing is
+difficulty; without a word it takes the colour alone. Its drawing is
 kept (**Known cost**).
 
 **Layouts.** The fields are laid out (`OutpostGenerator.generate_field`, up to 25 ms for a hard
 field, about 100 ms for the six at Command Center 10) off the main thread by `OutpostLayouts`
 (`outpost_layouts.gd`), a node the map adds under itself: one `WorkerThreadPool` task per field
-(`OutpostLayouts.LayoutJob`), started the frame after the map opens, handed the sector's seed, epoch,
+(`OutpostLayouts.LayoutJob`), started in the frame after a request (the system map asks for a
+selected target's field), handed the sector's seed, epoch,
 Command Center and a copy of its capacity (never the `BaseState`), and collected in `_process` as
-they finish, one a frame, each card's plate drawn as its field arrives. The generator touches only
+they finish, one a frame, `field_ready` said for each. The generator touches only
 its own state, its own `SeededRng` and the `Catalog`, which nothing writes after loading, so a layout
 is the same, byte for byte, as on the main thread. The fields are kept for the sector's seed and
 epoch: a scan or another base (Reset, Template) lays them out again, and a task of an older epoch is
-collected and dropped. The detail opened before its field arrived waits for that field's task, or
-lays the field out at once when none runs. Closing the map leaves the tasks to finish and be
+collected and dropped. A sheet shown before its field arrived waits in its waiting state for
+`field_ready`. Closing the map leaves the tasks to finish and be
 collected (none starts while it is closed); leaving the tree waits for every one, so quitting with
 tasks in flight is safe. Once all six are in, processing stops and nothing is laid out or drawn per
 frame. Its API, for any screen: `setup(catalog)`; `request(state, index = -1)`, wanting the fields of the
@@ -1024,41 +1071,41 @@ followed until the next request: while its seed or epoch differs from the last r
 starts and `field_now` gives {}. Leaving the tree waits for every task and drops its result,
 emitting nothing.
 
-**Known cost.** Every drawing the map holds is kept: a plate or the minimap keeps its `HudIcon.Pen`
-and builds it again only when its field, its band or its size changes (showing the field
-already shown changes nothing), and each `Art` (**Drawn parts**) while its parts' rooms stay put, so
-opening the map builds none of them again, the cards' 18 loot icons and their skulls among them; the
-detail's three loot chips' icons are plain `HudIcon`s, drawn again when the detail shows. The cards
-and the detail are built once in `setup`. The raid targets are kept for the snapshot they come from
-(the sector's seed, epoch, Command Center and capacity) and its cleared fields, so they are made
-again by a scan, another base or a raid, not by an open or a refresh; the detail's header takes the
-same kept target. On the development Mac, rendered, the open
-map's grid draws 50 more draw calls than the base alone (594 against 544; 78 before the Ink and Action
-pass), and a field's detail 34 more (578; 31 before). A field's detail, shown for another field than
-last time, builds its minimap's drawing: a frame of about 8 to 12 ms.
+**Known cost.** The planets are built once an epoch, off the main thread (`SystemView`), and the
+labels laid out only when the view moved; nothing per planet runs per frame. The raid targets are
+kept for the snapshot they come from (the sector's seed, epoch, Command Center and capacity), its
+cleared fields and the base's Command Center level, so they are made again by a scan, another base,
+a raid or a new level, not by an open or a refresh. The sheet's drawings are kept (**Drawn parts**). On the
+development Mac, rendered, the system's scene draws 21 draw calls and about 23,100 primitives with
+the template base's real planets (the budget: 40 and 30,000 beyond the HUD's own), and no frame of
+the way in passes about 12 ms while the planets build in the background (`system_map` scenario).
 
-`open(state)` shows it on the fields; `refresh(state)` fills the cards and the hint (after
-`BaseState.changed` while it is open, once in the frame, `main._process`: a scan, a raid), and sends a detail whose field is no longer
-open (cleared, or the epoch moved on) back to the fields; `tick(state)` (the one-second tick) sets
-Scan's countdown, its text only when the seconds changed; `close()` hides it and emits `closed`.
+`open(state, quick = false)` shows it (**The way in and out**); `refresh(state)` fills the header,
+the hint, the planets and the labels (after `BaseState.changed` while it is open, once in the frame,
+`main._process`: a scan, a raid); `tick(state)` (the one-second tick) sets Scan's countdown, its text
+only when the seconds changed; `leave()` leaves the way it came; `close()` hides it at once and emits
+`closed`; `warm()` compiles the planets' one new shader, which `main.gd` calls at boot.
 
-**Touch.** The panel is `MOUSE_FILTER_STOP` over the whole safe area and every layout container in
-it IGNORE, but the fields' `ScrollContainer`, which takes the drags it scrolls by; the buttons keep
-`STOP` and the cards are `PASS`. `main.gd` also takes the base's `WorldInput` out of
-the tree while the map is open and puts it back on `closed`, so no touch reaches the base, a pinch
-included.
+**Touch.** The screen's root, its labels' holder and every label, and its layout containers are
+IGNORE, so a touch on empty space or a label reaches the scene's `WorldInput` (`_unhandled_input`),
+which pans, zooms and taps; the header's buttons, the title's slab, the hint and the sheet's panel
+are `STOP`, so a tap or a drag
+starting on them reaches nothing under them (the sheet's scroll takes the drags it scrolls by). While
+the way in or out runs, a touch skips it and goes no further. `main.gd` takes the base's
+`WorldInput` out of the tree while the map is open and puts it back on `closed`, so no touch reaches
+the base, a pinch included.
 
-**Queries for the harness** (on `main.sector_map`): `is_open()`, `is_detail_open()`,
-`detail_index()` (-1 for none) and `detail_field()` (the field laid out); `card_count()`, `card(index)`
-and `card_cleared(index)`, whether the stamp shows; `card_lines(index)`, the band (its header's
-strip), the outpost ("Fizz Haven · CC N", its name and its chip) and each loot shown;
-`card_stamp(index)`, the stamp, and `card_words(index)`, the words it must not cover (the outpost's
-name, the loot amounts shown); `scan_button()`, `close_button()`, `attack_button()`, `back_button()`;
-`header_controls()` (the title's box, Scan and the close button); `fields_area()`, the scroll the
-cards fill, and `detail_page()`; `hint_shown()` and `hint_strip()`; `minimap()`, whose `drawn()` counts the buildings laid out for drawing (walls and traps
-apart; a plate shows only the Command Center, the defences and the storages of them) and
-`walls_drawn()` the walls; `card_thumbnail(index)`, a card's plate (`Minimap` too); `layouts_done()`,
-whether all six fields are laid out.
+**Queries for the harness** (on `main.system_map`): `is_open()`, `is_moving()` (the way in or out
+under way), `phase()` (`SystemMap.Phase`), `finish_transition()`, `instant`; `view()`, the
+`SystemView` (its `camera`, `input`, `targets`, `planets`, `home`, `is_changing()`,
+`finish_change()`); `show_whole()`, the whole system at once; `select(i)`, `deselect()`, `selected()`
+(-1 for none), `selected_field()`, `pick(screen_point)` (0 the home planet, i + 1 target i, -1
+none); `is_sheet_open()`, `sheet()` (the `TargetSheet`), `sheet_panel()`; `planet_count()`,
+`planet_centre(k)`, `planet_radius(k)`, `planet_reach(k)` (screen pixels, at the last layout; k 0 the home planet);
+`label(k)`, `label_shown(k)`, `label_rect(k)`, `label_near(k)`, `label_cleared(k)`, `label_lines(k)`
+(the name, the owner's line, "N skulls" and the far chip's total; the home planet's two lines);
+`whole_framing()`, `room(with_sheet)`; `scan_button()`, `close_button()`, `header_controls()` (the
+title's box, Scan and the close button), `hint_shown()`, `hint_strip()`.
 
 ## Settings
 
@@ -1081,7 +1128,7 @@ file when let go (`drag_ended`) and when the panel closes; the Sound slider let 
 new level. Mute is `Audio.set_muted`: Master to 0, its volume kept to bring back. The panel opens on
 what `Audio` has now. It stops touches on it as panels do, its rows IGNORE; the gear and the panel
 open and close with `ui_open` and `ui_close`, and the base's ambience ducks under the open panel. The base's HUD only: the HUD hides in a battle, and the
-sector map, added later under the root, covers it.
+system map hides it with the other base parts (`show_base`).
 
 ## Sounds
 
@@ -1242,7 +1289,7 @@ shows at that edge), `toast_text()`.
 | `make_pressed(id, ability)` | a making card | `main._on_make_pressed`: `placement.make`, an error toasted |
 | `cancel_making_pressed(id, ability)` | a making queue entry | `main._on_cancel_making_pressed`: `placement.cancel_making`, "Refunded" or the error toasted |
 | `research_ability_pressed(ability)` | an ability's research card | `main._on_research_ability_pressed`: `placement.research_ability`, an error toasted in `research_error_text` |
-| `expedition_pressed` | the Expedition button | `main.open_sector_map` (**Sector map**) |
+| `expedition_pressed` | the Expedition button | `main.open_system_map` (**System map**) |
 
 ## Queries for the harness
 
@@ -1288,7 +1335,7 @@ meter's fill, the queue column's head's;
 `toast_text()` the toast's text while it shows, `toast_rect()` its box on the screen (no rect while
 hidden) and `toast_kind()` the kind of the last one.
 `expedition_button()` is the Expedition button and `expedition_badge()` its badge's count ("" while
-the badge is hidden). The sector map's own queries are under **Sector map**.
+the badge is hidden). The system map's own queries are under **System map**.
 `MENU_OPEN_SECONDS` and `MENU_CLOSE_SECONDS` say how long to wait for a slide.
 `is_panel_open()` whether the build, army or settings panel is open or opening. The settings:
 `gear_button()`, `settings_open()`, `settings_values()` (`{"music", "sound"}`, 0 to 100, and
@@ -1303,8 +1350,8 @@ border, a 6 px shadow, slanted -8 degrees) turned -1.5 degrees (`TOAST_TURN`), i
 in ink (`ToastText`) after a 30 px mark for its kind (`TOAST_MARKS`, in the set's own colours): the
 red disc with a paper "!" (`alert`) for a `REFUSAL`, the indigo disc with a paper "i" (`info`) for
 `INFO`, the yellow star for a `REWARD`. It sits 96 px down (`TOAST_TOP`), clear of the top bar, and draws over the panels. While the
-sector map is open it shows in the map's header instead, so it never covers the header's controls or
-a card: the map gives it the header's room between the title and its first button
+system map is open it shows in the map's header instead, so it never covers the header's controls,
+the planets' labels or the sheet: the map gives it the header's room between the title and its first button
 (`toast_zone_changed`, emitted when the header is laid out and again, with no area, when the map
 closes) and `place_toast(zone)` centres it there, its line wrapping to the room's width when it
 would run past it (`_wrap_toast`). There it never takes more than two lines: where its words would

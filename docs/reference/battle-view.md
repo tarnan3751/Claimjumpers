@@ -41,14 +41,15 @@ real base are untouched.
 
 ## Expeditions
 
-The sector map's Attack (`hud.md`, **Sector map**) emits the field's index and its layout;
+The system map's Attack (its target sheet's, `hud.md`, **System map**) emits the field's index and
+its layout;
 `main._on_attack_pressed` takes the field the map laid out and builds the battle with
 `OutpostGenerator.battle_setup(field, army, state.unit_levels, abilities, state.ability_levels)`,
 the army being the Hangars' units with a count above 0 (none: refused with "Train some units
 first", the map left open) and the abilities the stock's entries above 0, for the deploy tray's ability cards
 (`hud.md`, **Battle HUD**); it closes the map and opens the battle with
 `expedition` `{"epoch": state.sector.epoch, "index": index}`; a setup the sim refuses is toasted
-(`hud.show_error`) and the map opens again. The setup's seed is the field's, so
+(`hud.show_error`) and the map opens again, straight into the system. The setup's seed is the field's, so
 the field stands in the landscape of its seed (`BaseView.setup(size, seed)`), and the view is made
 with `rival` set, which draws the defender as a rival colony (**The faction tint**). On `finished`
 the base comes back as after any battle, then `_apply_expedition` applies the result once through
@@ -56,7 +57,8 @@ the base comes back as after any battle, then `_apply_expedition` applies the re
 so it is not checked first: `expeditions.md`) and toasts the outcome: "Field cleared: N star(s)"
 or "Field still open", with a second line of what came home, each resource's rise up to storage,
 "+N metal, +M crystal", when anything did; a refusal toasts its error ("That expedition does not add up"
-for `bad_expedition`). Then the sector map opens again, the field stamped once cleared. A battle's
+for `bad_expedition`). Then the system map opens again, straight into the system with no pull-back
+(`open_system_map(true)`), the field's planet stamped once cleared. A battle's
 `expedition` is kept from its start, so the result names the epoch it was fought in.
 
 ## The faction tint

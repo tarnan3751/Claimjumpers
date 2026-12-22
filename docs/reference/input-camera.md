@@ -2,7 +2,7 @@
 
 How `src/game/` turns touches into commands and draws the base: `main.gd` (with `TemplateBase`),
 `IsoCamera`, `WorldInput`, `PlacementController`, `BaseView`, `BuildingView`, `BuildingModels`
-and `WallMesh`. The HUD is in `hud.md`; how the models, the ground and the scenery look (the
+and `WallMesh`; and the system map's scene and camera, `SystemView` and `SystemCamera`. The HUD is in `hud.md`; how the models, the ground and the scenery look (the
 material kit, `LowPolyMesh`, the shaders, the outlines, the view states, the wall pieces) is in
 `art-style.md`. This layer reads `BaseState` and never mutates it except through
 `PlacementController.apply` calls (`CLAUDE.md`, **Architecture rules**).
@@ -19,16 +19,17 @@ material kit, `LowPolyMesh`, the shaders, the outlines, the view states, the wal
    linear tonemap) and one warm key light, a `DirectionalLight3D` with a soft single-split shadow
    (`art-style.md`, **Light and shading**).
 3. `BaseView` (ground, scenery, building views), `IsoCamera` (made current), `WorldInput`,
-   `Hud`, the `SectorMap` (`sector_map`, hosted by the HUD through `hud.add_screen`, `hud.md`,
-   **Sector map**), then `PlacementController`, which is given the view, the camera and the clock
+   `Hud`, the `SystemMap` (`system_map`, hosted by the HUD through `hud.add_screen`, `hud.md`,
+   **System map**, and given the base's camera, `base_camera`), then `PlacementController`, which is given the view, the camera and the clock
    (`placement.clock = _now`) and connected to the input signals.
 4. The HUD's signals are wired to the controller (`build_pressed` → `begin_place`,
    `confirm_pressed` → `confirm_place`, `cancel_pressed` → `cancel_place`, `upgrade_pressed` →
    `upgrade_selected`, `close_pressed` → `select(0)`, `reset_pressed` → `_reset_base`,
    `template_pressed` → `_template_base`, `practice_pressed` → `_practice_raid`,
-   `expedition_pressed` → `open_sector_map`), and the map's: `scan_pressed` → `_on_scan_pressed`
+   `expedition_pressed` → `open_system_map`), and the map's: `scan_pressed` → `_on_scan_pressed`
    (`placement.scan`, an error toasted), `attack_pressed` → `_on_attack_pressed` (the battle,
-   **A battle**), `closed` → `_on_sector_map_closed` (the `WorldInput` back in the tree); the
+   **A battle**), `world_swapped` → `_show_system` (**The system map**), `closed` →
+   `_on_system_map_closed` (the HUD's base parts and the `WorldInput` back); the
    controller's `selection_changed` refreshes the
    HUD, `placing_changed` calls `hud.refresh_placing` (`_on_placing_changed`; a ghost move
    updates only the Place button), and `command_failed` shows a toast. Then the sounds
@@ -37,24 +38,24 @@ material kit, `LowPolyMesh`, the shaders, the outlines, the view states, the wal
    `_base_sound`, quiet while a battle runs, which the controller and the base's view are given as
    their `sound` (the view hands it to each building view's construction drone, whose laser plays
    `laser_work`) and the view's `building_finished` plays `build_done` through; the HUD and the
-   sector map are given the node as their `audio` and play their own (their buttons' taps by kind,
+   system map are given the node as their `audio` and play their own (their buttons' taps by kind,
    the panels, the toasts, the map). After the state is installed the boot plays its sting
    (`offline_boot` when the save's catch-up finished anything, else `boot_sting`); every
    `BaseState.changed` compares the base's counts for a research done, a unit trained, an ability
    made or a head left waiting for room (`_hear_completions`); and `_process` keeps the base's
-   ambience (`base_bed`) looping, ducked under a panel (build, army, settings) or the sector map and stopped in a
+   ambience (`base_bed`) looping, ducked under a panel (build, army, settings) or the system map and stopped in a
    battle (`_set_bed`).
 5. The state is loaded or created (`_load_or_create`) and installed (`_set_state`: disconnects
    the old state's `changed`, connects the new one, hands it to the controller, cancels any
    placement and selection, clears and syncs the view).
 6. A 1 s `Timer` ticks: `state.advance_to(_now())`, marks the view and the HUD for redrawing
    (timer labels change every second), refits the HUD to the safe area (`hud.fit_safe_area()`,
-   `hud.md`, **Safe area**), `sector_map.tick(state)` while the map is open (Scan's countdown),
+   `hud.md`, **Safe area**), `system_map.tick(state)` while the map is open (Scan's countdown),
    and a save every `SAVE_EVERY_TICKS` (10) ticks.
 
 `_now()` is the device clock (`Time.get_unix_time_from_system()`); the server will own time
-later. `state.changed` → `_on_state_changed`, which only marks the redraw too, the sector map's
-cards with it. The save is written on `NOTIFICATION_WM_CLOSE_REQUEST` and
+later. `state.changed` → `_on_state_changed`, which only marks the redraw too, the system map's
+with it. The save is written on `NOTIFICATION_WM_CLOSE_REQUEST` and
 `NOTIFICATION_APPLICATION_PAUSED` too; on the close request `main` then quits itself, quietly
 (`main._quit`, `audio.md` **Quitting**).
 
@@ -63,11 +64,11 @@ command fires it once per apply, so the redraw waits for the frame: every frame,
 advances the animation clock (`Motion.tick()`) and sets the shaders' `anim_time` global to it
 (`art-style.md`, **Animation**, **One clock**), then, if the tick or a change marked it, syncs
 the view (`base_view.sync`), re-checks the ghost (`placement.refresh()`) and refreshes the HUD,
-once however many changes came, and `sector_map.refresh(state)` while the map is open (a scan, a
+once however many changes came, and `system_map.refresh(state)` while the map is open (a scan, a
 raid). Input runs before `_process`, so a command applied from a touch is drawn in the frame it
 was made; one applied later in the frame (a child's `_process`, the tick's `Timer`) is drawn in
 the next. `main.gd`'s `_process` also tells the HUD when the base is idle (a second after boot, no
-drag, `placement.is_dragging()`, nothing being placed, no battle, the sector map closed;
+drag, `placement.is_dragging()`, nothing being placed, no battle, the system map closed;
 `hud.prerender(on)`, called only when that changes), when the cards' pictures are made ahead
 (`hud.md`, **Pictures**); `open_battle` turns it off before the battle's HUD runs the preview.
 
@@ -78,9 +79,17 @@ the maintainer's save. Loading parses the JSON, calls `BaseState.from_dict`, the
 for offline progress; an unreadable file starts a new base with a warning. `_reset_base`
 (the debug row's Reset base) creates a new base and saves at once.
 
-**The sector map.** `open_sector_map()` (the HUD's Expedition button) cancels any placement and
-selection, takes the `WorldInput` out of the tree, so no touch reaches the base while the map is
-open, and opens the map; its `closed` puts the input back (`hud.md`, **Sector map**).
+**The system map.** `open_system_map(quick = false)` (the HUD's Expedition button; `quick` from
+`_apply_expedition` and a refused battle, back from a battle) cancels any placement and selection,
+takes the `WorldInput` out of the tree, so no touch reaches the base while the map is open, hides
+the HUD's base parts (`hud.show_base(false)`) and opens the map (`hud.md`, **System map**). The map
+asks for the world when its way in has pulled back from the base (`world_swapped(true)`):
+`_show_system` takes the `BaseView` out of the tree, adds the map's `SystemView` in its place and
+hides the base's key light (`_sun`; the view has its own); `world_swapped(false)` puts them back.
+`closed` shows the HUD's base parts and puts the input back. The base's camera is the map's to pull
+back and put back as it was (its size and focus). At the end of `_ready` main calls
+`system_map.warm()`, which compiles the planets' one new shader in the boot's slow frames
+(`PlanetModels.warm`).
 
 **A battle.** `open_battle(setup, practice, expedition = {})` runs a `BattleView` in the base's
 place: the base's `BaseView` and `WorldInput` leave the tree, the HUD is hidden, the camera is
@@ -161,10 +170,76 @@ Once a second finger lands, the rest of that gesture can never become a tap or a
 passes over a HUD panel: `_input` (which runs before the HUD) catches `InputEventScreenDrag`
 for a finger it is already tracking and marks it handled.
 
-Out of the tree (main.gd takes it out for the sector map and for a battle) it hears no event, so
+Out of the tree (main.gd takes it out for the system map and for a battle) it hears no event, so
 a finger down when it left would never be released and the next touch would count as a second
 finger. It forgets every finger, and any drag or multi-touch state, on `_exit_tree` and
 `_enter_tree` (`_reset`), so the first touch after it comes back is a gesture of its own.
+
+## The system view (`system_view.gd`)
+
+`SystemView`, a `Node3D`, is the system map's scene (`hud.md`, **System map**), made once by the map
+and swapped into the main viewport in the base's place while the map shows (`main._show_system`), as
+a battle's view is. It holds:
+
+- its `camera`, a `SystemCamera` (below), whose `environment` is, from the view's first entry into
+  the world, a copy of the world's (the base's ambient light and tonemap) clearing to
+  `PlanetModels.SPACE` instead of the base's sky, which is drawn for the base's orthographic angle. A
+  copy, not a new `Environment`: the planets then draw with the shader variants the base compiled,
+  where a new environment cost a first frame of about 85 ms;
+- one `DirectionalLight3D` along `PlanetModels.SUN`, as strong as the base's key light, with a
+  shadow as the base's has (a light with none cost another 85 ms compile), though nothing casts one:
+  every planet's body has its casting turned off as it comes;
+- the backdrop (`PlanetModels.backdrop(7, 45)`), past what the camera sees below the plane at the
+  widest zoom with the focus anywhere in the pan's bounds;
+- the home planet at the origin and a planet a raid target at its place (`place.x` on world x,
+  `place.y` on world z, `place_of`; `reach_of` is a target's reach, `radius * TARGET_REACH`);
+- its own `WorldInput`, `input`, whose gestures the map turns into pans, zooms and taps, so the
+  base's input never sees the system's touches.
+
+**Building the planets.** `show_planets(cc_level, targets, animate)` keeps the planets whose target's
+id and cleared flag stand and the home planet while the level does; what is missing is built off the
+main thread: one `WorkerThreadPool` task (`BuildJob`) runs `PlanetModels.home_data` and
+`target_data` for it (about 70 ms for all seven, which a pool spreading them would not shorten), and
+`collect()`, which the map calls every frame it is open, makes their nodes on the main thread once
+the task has finished (`PlanetModels.node`, a fraction of a millisecond each). Opening, the task
+runs under the pull-back's half second; a planet not in by the time the iris opens pops in as it
+arrives. A set of other ids (a scan) changes over when `animate`: the old planets shrink out
+(`CHANGE_OUT`, 0.22 s, one tween each) and the new pop in (after `CHANGE_OUT`, over `CHANGE_IN`, 0.3
+s, overshooting). A call while a task runs waits for it, then builds what is still missing; a
+task's result for an older call is dropped. `is_changing()` says whether a build or a change-over
+is under way, and `finish_change()` (and `finish_build()`) ends it at once, waiting for the task,
+for the harness. Freed, the view waits for a task running. `targets`, `planets` (null until built)
+and `home` are readable.
+
+## SystemCamera (`system_camera.gd`)
+
+A `Camera3D` that looks down on the system's plane (y = 0) at a fixed tilt and never rotates:
+pitch -60 degrees (`PITCH_DEG`), from `distance` back along its own axis from `focus`, the plane's
+point it looks at. The projection is one switch, `PERSPECTIVE` (true): perspective with a vertical
+field of view of 30 degrees (`FOV_DEG`), narrow so a planet at the screen's edge stays round (a
+sphere θ off the axis projects 1 / cos θ long, under 1.12 at a 20:9 screen's corners), or
+orthographic of the same framing at the focus. Every framing is worked out by hand for either
+(`project`, `screen_radius`, `fit`, `centre_at`), so nothing above it knows which.
+
+| Member | What |
+| --- | --- |
+| `focus`, `distance` | Kept inside `bounds` (world x/z) and between `min_distance` and `max_distance` by every move, or inside what `allow` lets it reach. |
+| `setup(bounds, closest, widest)` | The pan's bounds and the zoom's range. |
+| `place(focus, distance)` | Puts the view there at once, ending any ease or glide. |
+| `allow(point, nearest)`, `relax(seconds)`, `is_widened()` | A framing past the limits set up (a selection's: a planet at the edge framed beside the sheet, a small one nearer than the closest zoom) allowed, kept apart from the limits; `relax` eases the view back inside them and then drops it (a finger taking the view meanwhile leaves the relax owed, run when it lets go); `setup` drops it too. |
+| `ground_point(screen_pos) -> Variant` | Where the screen point's ray meets the plane, a `Vector3`, or `null`. |
+| `pan(screen_pos, screen_delta)` | The plane under the finger follows the finger; outside a held drag (two fingers, a trackpad) it ends an ease or a glide. |
+| `zoom_at(factor, screen_pos)` | `factor > 1` zooms in; the plane's point under `screen_pos` stays put; it ends an ease or a glide (a drag that a second finger turned into a pinch let go into one). |
+| `hold()`, `release()` | A drag started and ended: while held the pan's speed is tracked from the drag's own pans only (a pinch's pans never count); let go, the view glides on at that speed, dying exponentially (`GLIDE_DECAY` 7 a second, at most `GLIDE_MAX` 30 units a second, stopping at a bound along its axis). |
+| `ease_to(focus, distance, seconds)`, `is_easing()`, `finish_ease()`, `stop()` | A smoothstep ease to a framing; a pan or a pinch ends it. |
+| `project(point, focus, distance, view)`, `screen_radius(...)` | A point's screen position and a sphere's screen radius were the view there. |
+| `fit(centres, radii, room, view, below = 0, nearest = -1)` | The view (focus x, z and distance as a `Vector4`) that frames those spheres as large as they fit inside `room`, centred, each with `below` pixels kept under it, no nearer than `min_distance` (or `nearest` when given). |
+| `centre_at(point, spot, distance, view)` | The focus that puts a plane point at a screen point. |
+| `distance_filling(radius, share)` | The distance at which a sphere at the focus fills that share of the screen's height. |
+| `revision` | Counts every move, so the screen lays its labels out again only when the view changed. |
+
+It processes only while it eases or glides (or a finger holds it, to track its speed), and
+allocates nothing then.
 
 ## PlacementController (`placement_controller.gd`)
 
@@ -233,7 +308,7 @@ error code (`""` on success) instead of emitting `command_failed`, so the caller
 result: `main.gd` connects the HUD's training and research panels to them and toasts the outcome
 (`hud.md`, **Training panel**, **Making panel**, **Research panel**).
 
-**The expedition's commands.** `scan()` applies `{"op": "scan"}` (the sector map's Scan) and
+**The expedition's commands.** `scan()` applies `{"op": "scan"}` (the system map's Scan) and
 `raid_result(setup, result, expedition)` an expedition battle's end: `{"op": "raid_result",
 "battle"`: the setup with the sim's accepted commands, `"result"`: the rest of `BattleSim.result()`,
 `"expedition"`: `{"epoch", "index"}`}, applied once rather than checked first, since the check lays

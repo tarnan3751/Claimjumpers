@@ -2,7 +2,7 @@
 
 How `src/core/expedition/` works: the sector of fields a base can raid, and the outpost generator
 that lays out a rival colony on each field for the battle sim (`battle.md`) to fight. This is
-`docs/vision.md` §3.4 in core; the sector map screen (`hud.md`, **Sector map**) and the outpost's
+`docs/vision.md` §3.4 in core; the system map screen (`hud.md`, **System map**) and the outpost's
 faction tint (`battle-view.md`, **The faction tint**) are the game layer's. The data is
 `rules.expedition` (`data-format.md`).
 
@@ -63,13 +63,14 @@ queries. `OutpostGenerator.generate(catalog, state, index)` lays out a field of 
    its defender, with the field's inputs instead (`core-economy.md`, **Raids**).
 4. `{"op": "scan"}` starts the next epoch once the cooldown allows.
 
-In the game: the HUD's Expedition button opens the sector map over the base, its cards from
-`sector_fields()` and its Scan counting down `scan_seconds_left()`; a card opens the field's detail,
-which lays the field out once for its minimap; Attack builds the battle with `battle_setup` from
+In the game: the HUD's Expedition button opens the system map in the base's place, a planet a field
+(its raid target, `RaidTargets.of`, from the fields' summaries) and its Scan counting down
+`scan_seconds_left()`; a planet tapped opens the field's sheet, the field laid out off the main
+thread once for its minimap; Attack builds the battle with `battle_setup` from
 that layout and the Hangars' army, and `BattleView` draws the outpost as a rival colony in the
 landscape of the field's seed; at its end `PlacementController.raid_result` applies it once, a toast
 says the field was cleared or is still open and what came home, and the map opens again with the
-field stamped (`hud.md`, **Sector map**; `battle-view.md`, **Expeditions**). The
+field's planet stamped (`hud.md`, **System map**; `battle-view.md`, **Expeditions**). The
 `expedition_flow` harness scenario drives it end to end.
 
 `check_raid_result` with the expedition key lays the field out again (10 to 25 ms for a hard

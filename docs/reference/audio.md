@@ -173,7 +173,7 @@ one place.
 
 | Event | Sound | Where |
 | --- | --- | --- |
-| A base HUD or sector map button pressed, by its kind | `ui_tap` (a primary), `ui_tap_soft` (a secondary or a close), `ui_tab` (a tab), `card_press` (a card), `cancel` (the place bar's Cancel), `map_close` (the map's close), none (a queue entry: its refund or refusal sounds) | `Hud._button`, `SectorMap._button` (their `tap` argument) |
+| A base HUD or system map button pressed, by its kind | `ui_tap` (a primary), `ui_tap_soft` (a secondary or a close), `ui_tab` (a tab), `card_press` (a card), `cancel` (the place bar's Cancel), `map_close` (the map's close), none (a queue entry: its refund or refusal sounds) | `Hud._button`, `SystemMap._button` (their `tap` argument); the target sheet's Back and Attack, `TargetSheet._button` |
 | Any attack HUD button pressed | `ui_tap` | `main.open_battle`: `Audio.tap_buttons` |
 | The build panel, the army panel or the settings panel opening, closing (every path: a button, a selection, placing), while the HUD shows (a battle opening hides it first, so a panel its deselection closes is not heard) | `ui_open`, `ui_close` | `Hud._slide_menu`, `_open_army`, `_close_army`, `_show_settings` |
 | A disabled card (locked, unaffordable, no drone) tapped: the finger lifted within 16 px of where it came down, so a scroll says nothing | `ui_denied`, once a frame with a refusal's toast | `Hud._on_card_input`, `Hud._deny` |
@@ -189,8 +189,8 @@ one place.
 | The construction drone starting to fire. The cap is the recipe's, `voices` 2 and a 0.2 s cooldown: the first drones to fire sound, a third firing within 0.2 s is dropped, and one firing later takes the oldest of the two voices (no ranking by distance to the camera) | `laser_work` | `ConstructionDrone.advance`, through the `sound` `BaseView` hands its views (none on a battle's field) |
 | A research done, a unit trained, an ability made, a trained head left waiting for room | `research_done`, `train_done`, `make_done`, `housing_full` | `main._hear_completions`, on `BaseState.changed`: counts compared, no event from core; a new base (boot, Reset, Template) counted quietly |
 | The boot, after the HUD is up | `offline_boot` when the save's offline catch-up finished anything (its `buildings_revision` moved), else `boot_sting` | `main._ready`, `Audio.sting` |
-| The base's ambience | `base_bed`, looping from the first frame, ducked 8 dB under the build, army or settings panel or the sector map, stopped while a battle runs, faded 0.6 s | `main._process` → `_set_bed` (`ambience()` is its loop's id, for the harness) |
-| The sector map opening; a field's detail opening; a scan applied | `map_open`, `field_open`, `scan`; Attack plays only its tap, and the map closing for the battle is quiet | `SectorMap.open`, `show_field`; `main._on_scan_pressed` |
+| The base's ambience | `base_bed`, looping from the first frame, ducked 8 dB under the build, army or settings panel or the system map, stopped while a battle runs, faded 0.6 s | `main._process` → `_set_bed` (`ambience()` is its loop's id, for the harness) |
+| The system map opening; a target selected (its sheet opening); a scan applied | `map_open`, `field_open`, `scan`; Attack plays only its tap, and the map closing for the battle is quiet; the close button and a tap on the home planet `map_close` | `SystemMap.open`, `select`; `main._on_scan_pressed` |
 | A battle opening | `battle_start`, unjittered | `main.open_battle` |
 | Everything in a battle | **Battle**, below | `BattleEffects`, `BattleView`, `BattleUnits`, `BattleHud` |
 | Boot, once the save is loaded and the HUD up | music `base` | the end of `main._ready` |
@@ -202,7 +202,7 @@ base's place: the base view keeps syncing out of the tree, so a construction fin
 otherwise chime over the battle.
 
 **Temporary:** `tap_buttons` walks the attack HUD once, so a button built after its setup makes no
-tap. Once `BattleHud._button` plays the tap itself, as `Hud._button` and `SectorMap._button` do, the
+tap. Once `BattleHud._button` plays the tap itself, as `Hud._button` and `SystemMap._button` do, the
 walk goes.
 
 **Adding a sound:** a recipe line in `Sounds.TABLE` (and an entry in the battle's maps for a

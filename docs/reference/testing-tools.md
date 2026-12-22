@@ -111,7 +111,7 @@ centre of the window) and frame a subject with `frame_world(main, size, world_po
 the battle sim, headless, and applies its result to a copy of the base (`battle.md`, **Tools**);
 `scenarios/battle_view.gd` runs the same army, without the strike, through the battle view on the
 Practice raid, measures its cost and checks its result against a headless run (`battle-view.md`).
-`scenarios/profile.gd` is the performance profile: the template base at three zooms, the sector map,
+`scenarios/profile.gd` is the performance profile: the template base at three zooms, the system map,
 the training panel and a full practice raid at two ticks, each sampled for its frame's parts, the
 render monitors and the CPU time a frame of each system `Profile` (`src/game/profile.gd`, a static
 flag only that scenario sets) times, with the triangles and draws by source and the battle's
