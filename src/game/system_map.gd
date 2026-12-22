@@ -26,7 +26,8 @@ extends Control
 ##     planet's projection every frame and only its offset from it eases: it keeps its side while
 ##     that side fits and glides round to another (GLIDE_SECONDS) only when it no longer does; it
 ##     fades in and out (FADE_IN, FADE_OUT) where it shows and hides, needing ROOM_MARGIN more room
-##     to appear than to stay, and rests REST after a change before it changes again; it turns near at
+##     to appear than to stay, and rests REST after any change before it changes again (held on its
+##     side meanwhile, inside the room); during the camera's eases it does not turn; it turns near at
 ##     NEAR_PX and far again only under NEAR_BACK of it, cross-fading its two looks (LOOK_SECONDS);
 ##     the marker fades in and out and glides from planet to planet. A cut of the view (the way in,
 ##     show_whole, a resize) places them afresh;
@@ -236,8 +237,8 @@ var _shown: PackedByteArray = PackedByteArray()
 var _drawn: Array[Rect2] = []
 ## Per label, its moves (_step_label): its side (-1 for none), its alpha, its look (0 far to 1 near,
 ## linear), its glide round to its side (0 to 1, 1 done) from its centre's offset from its planet
-## when the glide began, that offset as last drawn, and the seconds since it last appeared or hid and
-## since it last changed side.
+## when the glide began, that offset as last drawn, and the seconds since its last change of any
+## kind (it appeared, hid, turned to another side or, seen, changed look).
 var _sides: PackedInt32Array = PackedInt32Array()
 var _alphas: PackedFloat32Array = PackedFloat32Array()
 var _looks: PackedFloat32Array = PackedFloat32Array()
@@ -245,10 +246,12 @@ var _glides: PackedFloat32Array = PackedFloat32Array()
 var _glide_from: PackedVector2Array = PackedVector2Array()
 var _offsets: PackedVector2Array = PackedVector2Array()
 var _since: PackedFloat32Array = PackedFloat32Array()
-var _turned: PackedFloat32Array = PackedFloat32Array()
 ## Per label, whether it is kept inside the labels' room as drawn (1 while it glides, and after, as it
 ## fades out, when it began fading on the way).
 var _clamped: PackedByteArray = PackedByteArray()
+## Per label, whether it is held on its side at the last layout (it changed a moment ago and has lost
+## its place).
+var _holding: PackedByteArray = PackedByteArray()
 ## The marker's moves: its planet (-1 for none), its alpha, its glide from the planet before (its
 ## centre's offset from its planet and its side when the glide began, and as last drawn).
 var _marker_k: int = -1
@@ -993,7 +996,14 @@ func _lay_out_labels(delta: float = 0.0) -> void:
 			continue
 		if k > 0:
 			var across := _radii[k] * 2.0
-			label.is_near = across >= NEAR_PX or (label.is_near and not fresh and across >= NEAR_PX * NEAR_BACK)
+			var near := across >= NEAR_PX \
+				or (label.is_near and not fresh and across >= NEAR_PX * NEAR_BACK)
+			# Seen, a change of look is a change like any other and waits out the label's rest.
+			if near != label.is_near and (fresh or _alphas[k] <= 0.0):
+				label.is_near = near
+			elif near != label.is_near and _since[k] >= REST:
+				label.is_near = near
+				_since[k] = 0.0
 		_place_label(k, _look_size(label, 1.0 if label.is_near else 0.0), screen, Rect2(Vector2.ZERO, view), fresh)
 		_step_label(k, delta, fresh)
 		_draw_label(k, to_local)
@@ -1004,36 +1014,32 @@ func _lay_out_labels(delta: float = 0.0) -> void:
 ## `screen` (under the header and the hint, left of the sheet, on the screen `view`): kept on its side
 ## while that side still lies in `screen` and covers no planet and no label placed before it;
 ## otherwise the first of below, right, left and above that does, with ROOM_MARGIN to spare if one
-## will, else without. None (hidden) for the selected planet while the sheet shows it, or where no
-## place will do. `screen` and the planets are hard limits: a label crossing one changes side or hides
-## at once. So that nothing chatters, a label rests REST seconds after each change: one that appeared
-## a moment ago keeps its side rather than hide where only another label is in its way, one that
-## changed side a moment ago hides rather than change side again, and one that hid a moment ago stays
-## hidden. A hidden label appears only on a side clear of the hard limits (the planets as well) by
-## EDGE_ROOM and by how far its planet moves in REST at its speed now, its planet's centre as far
-## inside `view`, and not while the camera eases (a selection's framing, a relax), so one drifting
-## off does not fade in only to fade out. A `fresh` layout (a cut) places it as a hidden one, with no
-## margins, and starts no rest.
+## will, else without, but for while the camera eases (a selection's framing, a relax), when it does
+## not turn. None (hidden) for the selected planet while the sheet shows it, or where no place will
+## do. `screen` and the planets are hard limits: a label crossing one changes side or hides. So that
+## nothing chatters, a label rests REST seconds after any change (it appeared, hid, turned or, seen,
+## changed look) before it may change again: one that cannot keep its side within its rest is held
+## on it, whatever is in its way (the selection's giving way too), drawn inside the room, at its edge
+## if its planet has gone past it; one that hid stays hidden. A hidden label appears only on a side
+## clear of the hard limits (the planets as well) by EDGE_ROOM and by how far its planet moves in REST
+## at its speed now, its planet's centre as far inside `view`, and not while the camera eases, so one
+## drifting off does not fade in only to fade out. A `fresh` layout (a cut) places it as a hidden
+## one, with no margins, and starts no rest.
 func _place_label(k: int, box: Vector2, screen: Rect2, view: Rect2, fresh: bool) -> void:
 	var showing := _shown[k] == 1 and _sides[k] >= 0 and not fresh
 	var rest := REST if fresh else 0.0
 	# The selected planet's label gives way to the sheet, which says the same.
 	var selected := _sheet_panel.visible and k == _selected + 1
 	var side := -1
+	_holding[k] = 0
 	if selected:
 		pass
 	elif showing:
-		var rect := _label_rect(k, box, _sides[k])
-		if _fits(rect, screen, k, 0.0, 0.0):
+		if _fits(_label_rect(k, box, _sides[k]), screen, k, 0.0, 0.0):
 			side = _sides[k]
-		elif _fits(rect, screen, k, 0.0, -1.0):
-			# Only another label is in its way: another side if it may turn, else held a moment.
-			if _turned[k] >= REST:
-				side = _first_fit(k, box, screen, ROOM_MARGIN)
-			if side < 0 and _since[k] < REST:
-				side = _sides[k]
-		elif _turned[k] >= REST:
-			# Past a hard limit: another side at once, or (turned a moment ago) gone at once.
+		elif _since[k] >= REST and not _view.camera.is_easing():
+			# Another side where one fits (past a hard limit or with a label in its way); during the
+			# camera's ease (a selection's framing, a relax) none: it fades out once instead.
 			side = _first_fit(k, box, screen, ROOM_MARGIN)
 	elif fresh:
 		side = _first_fit(k, box, screen, 0.0, 0.0)
@@ -1043,6 +1049,12 @@ func _place_label(k: int, box: Vector2, screen: Rect2, view: Rect2, fresh: bool)
 		# never grown inside out).
 		if 2.0 * edge < minf(screen.size.x, screen.size.y) and view.grow(-edge).has_point(_centres[k]):
 			side = _first_fit(k, box, screen.grow(-edge), ROOM_MARGIN, ROOM_MARGIN, edge)
+	if side < 0 and showing and _since[k] < REST:
+		# Changed a moment ago (appeared, turned or changed look): held on its side until it has
+		# rested REST, whatever is in its way (the selection's giving way included), drawn inside
+		# the room (_draw_label).
+		side = _sides[k]
+		_holding[k] = 1
 	if side < 0:
 		if _shown[k] == 1:
 			_since[k] = rest
@@ -1050,11 +1062,16 @@ func _place_label(k: int, box: Vector2, screen: Rect2, view: Rect2, fresh: bool)
 		return
 	if _shown[k] == 0:
 		_since[k] = rest
+	if side == _sides[k] and _holding[k] == 0 and _clamped[k] == 1 and _glides[k] >= 1.0 \
+			and _alphas[k] > 0.0:
+		# Let go of the room's edge where it was held: it glides back onto its side from where it is.
+		_glides[k] = 0.0
+		_glide_from[k] = _offsets[k]
 	if side != _sides[k]:
 		# Seen, it glides round from where it is drawn; unseen, it is simply there.
 		_glides[k] = 0.0 if _alphas[k] > 0.0 and _sides[k] >= 0 and not fresh else 1.0
 		_glide_from[k] = _offsets[k]
-		_turned[k] = rest
+		_since[k] = rest
 		_sides[k] = side
 	_rects[k] = _label_rect(k, box, side)
 	_shown[k] = 1
@@ -1097,11 +1114,12 @@ func _step_label(k: int, delta: float, fresh: bool) -> void:
 		_alphas[k] = maxf(_alphas[k] - delta / FADE_OUT, wanted)
 	_looks[k] = move_toward(_looks[k], near, delta / LOOK_SECONDS)
 	_glides[k] = minf(_glides[k] + delta / GLIDE_SECONDS, 1.0)
+	# Resting at this layout: one more layout runs after the rest ends, held or not.
+	var resting := _since[k] < REST
 	_since[k] += delta
-	_turned[k] += delta
 	if _alphas[k] <= 0.0 and _shown[k] == 0:
 		_sides[k] = -1
-	if _alphas[k] != wanted or _looks[k] != near or _glides[k] < 1.0 or _since[k] < REST or _turned[k] < REST:
+	if _alphas[k] != wanted or _looks[k] != near or _glides[k] < 1.0 or resting or _holding[k] == 1:
 		_moving = true
 
 
@@ -1122,17 +1140,19 @@ func _draw_label(k: int, to_local: Transform2D) -> void:
 	if _glides[k] < 1.0:
 		var t := 1.0 - (1.0 - _glides[k]) * (1.0 - _glides[k])
 		offset = _arc(_glide_from[k], offset, t)
-	_offsets[k] = offset
 	var at := _centres[k] + offset - box * 0.5
-	# Round the planet, kept inside the labels' room it is gliding to a place in; and so on, should it
-	# start fading out on the way, until it is gone (let go there, it would jump to where its glide
-	# was heading, a place its planet's move has since put out of the room).
-	if _glides[k] < 1.0:
+	# Kept inside the labels' room while it glides round its planet or is held (_place_label); and so
+	# on, should it start fading out, until it is gone (let go there, it would jump to where its
+	# planet's move has put its side, out of the room). Let go while it shows only once its side is
+	# in the room again and it has glided back onto it.
+	if _glides[k] < 1.0 or _holding[k] == 1:
 		_clamped[k] = 1
-	elif _shown[k] == 1 or _alphas[k] <= 0.0:
+	elif (_shown[k] == 1 and _holding[k] == 0) or _alphas[k] <= 0.0:
 		_clamped[k] = 0
 	if _clamped[k] == 1:
 		at = at.clamp(_room_rect.position, (_room_rect.end - box).max(_room_rect.position))
+	# Its offset as drawn, where a glide starting now starts from.
+	_offsets[k] = at + box * 0.5 - _centres[k]
 	var anchor := _anchor(offset)
 	var grown := 1.0 - (1.0 - _alphas[k]) * (1.0 - _alphas[k])
 	var scale_now := lerpf(APPEAR_SCALE, 1.0, grown)
@@ -1280,7 +1300,6 @@ func _reset_labels(from: int) -> void:
 		_hide_label(k)
 		_glides[k] = 1.0
 		_since[k] = REST
-		_turned[k] = REST
 	if from <= 1:
 		_marker_k = -1
 		_marker_alpha = 0.0
@@ -1302,8 +1321,8 @@ func _size_label_moves() -> void:
 	_glide_from.resize(count)
 	_offsets.resize(count)
 	_since.resize(count)
-	_turned.resize(count)
 	_clamped.resize(count)
+	_holding.resize(count)
 	_reset_labels(before)
 
 
@@ -1453,6 +1472,17 @@ func label_side(k: int) -> int:
 
 func label_alpha(k: int) -> float:
 	return _alphas[k]
+
+
+## Whether label `k` is held on its side, resting after a change though it has lost its place.
+func label_held(k: int) -> bool:
+	return _holding[k] == 1
+
+
+## Whether label `k` is kept inside the labels' room as drawn (gliding, held, or fading out after),
+## so it may stand still at the room's edge while its planet moves on.
+func label_kept_in(k: int) -> bool:
+	return _clamped[k] == 1
 
 
 ## The room the labels keep inside at the last layout (under the header and the hint, left of the

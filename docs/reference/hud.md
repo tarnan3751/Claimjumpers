@@ -904,11 +904,17 @@ and hides by fading, in over 0.15 s (`FADE_IN`, growing from 85 % of its size ab
 room (the screen under the header and the hint, left of the sheet; `label_room()`) and the planets
 are hard limits: a showing label whose side crosses one changes side at once where another fits (the
 glide, kept inside the room on its way, and still kept there should it start fading out on the
-way) and otherwise fades out at once, so it never stays clipped,
-off screen or under the header or the sheet. Only another label in its way is softer: a label rests
-0.4 s after each change (`REST`), and one that appeared a moment ago keeps its side over another label
-rather than hide; one that changed side a moment ago hides rather than change side again; one that
-hid a moment ago stays hidden; the selection's giving way takes no rest. A hidden label appears only
+way) and otherwise fades out, so it never stays clipped, off screen or under the header or the
+sheet. While the camera eases (a selection's framing, a relax) a label does not turn: one that loses
+its side fades out once. A label rests 0.4 s after any change (`REST`: it appeared, hid, turned or,
+seen, changed look) before it may change again, so no label changes twice inside that time, however
+fast the view moves: one that cannot keep its side within its rest is held on it, whatever is in its
+way (another label, a hard limit, the selection's giving way), drawn inside the room and so at its
+edge where its planet has gone past it, until its rest is over, and then turns or fades out there; a
+held label whose side is back in the room glides back onto it. A change of look waits out the rest
+the same way (one unseen changes at once), and one that hid stays hidden through its rest. The loop
+runs on while any label rests or is held, so none is left held once the view stops. A hidden label
+appears only
 where it will stay a while: its place 6 px clear of other labels (`ROOM_MARGIN`, more than the none a
 showing label needs) and clear of the room's edges and of the planets by 24 px (`EDGE_ROOM`) and by how
 far its planet moves in 0.4 s at the speed its centre and reach move on screen now, its planet's centre
