@@ -341,6 +341,20 @@ the battle at tick 300 framed on the outpost's Command Center, the map after it 
 the field's end's toast), the hint, the even field tinted, the practice, and the two-column map, the
 same with the longest toast, and its detail with it. About 100 s headless.
 
+`scenarios/raid_targets.gd` checks the raid targets and their places in the planetary system
+(`docs/reference/hud.md`, **Raid targets**), which game-layer code has no unit tests for. On the
+game's new base, the sector map's cards show each target's band, name and Command Center. On a copy,
+for 100 sector seeds at epochs 0, 1 and 7 (300 systems of the six fields): each target an outpost in
+field-index order with its id, name and owner; its centre inside its band's ring before the stretch;
+its radius in range; every surface at least `RaidTargets.GAP` from every other's and the home
+planet's; inside the system's bound after the stretch; the angles spread on the screen (with six
+targets no 120 degree wedge about the home planet empty); the same inputs placing it again the same,
+and the next epoch elsewhere. It logs the worst gap, the bounding box, the widest empty angle and the
+average cost of one `RaidTargets.of` call (0.62, about ±9.7 by ±7.2 world units, 100 degrees and
+about 0.6 ms on the development Mac's run). A catalog with no expedition gives no targets; catalogs
+of 12, 48 and 72 fields still place every one with the gaps held, over 10 seeds each, and log how
+many left their band's ring or went past `SYSTEM_RADIUS`. Headless; no screenshots; about 5 s.
+
 `scenarios/battle_view.gd` drives the battle view and its attack HUD
 (`docs/reference/battle-view.md`, `docs/reference/hud.md`, **Battle HUD**) on the debug build's
 Practice raid: the Practice raid button with the Hangars empty is refused with its toast; then the
