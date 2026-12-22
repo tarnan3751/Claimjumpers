@@ -67,7 +67,6 @@ class BuildJob:
 	var slots: PackedInt32Array = PackedInt32Array()
 	var seeds: PackedInt64Array = PackedInt64Array()
 	var radii: PackedFloat32Array = PackedFloat32Array()
-	var loots: Array[Dictionary] = []
 	var bands: PackedStringArray = PackedStringArray()
 	var kinds: PackedStringArray = PackedStringArray()
 	var cleared: PackedByteArray = PackedByteArray()
@@ -79,7 +78,7 @@ class BuildJob:
 		if cc > 0:
 			home = PlanetModels.home_data(cc)
 		for i: int in slots.size():
-			results.append(PlanetModels.target_data(seeds[i], radii[i], loots[i], bands[i], kinds[i], cleared[i] == 1))
+			results.append(PlanetModels.target_data(seeds[i], radii[i], bands[i], kinds[i], cleared[i] == 1))
 
 
 func setup() -> void:
@@ -178,10 +177,6 @@ func _build() -> void:
 		job.slots.append(i)
 		job.seeds.append(target.seed)
 		job.radii.append(target.radius)
-		var loot: Dictionary = {}
-		for res: String in target.loot:
-			loot[res] = target.loot[res]
-		job.loots.append(loot)
 		job.bands.append(target.band)
 		job.kinds.append(target.kind)
 		job.cleared.append(1 if target.cleared else 0)
@@ -272,9 +267,10 @@ static func place_of(target: RaidTarget) -> Vector3:
 	return Vector3(target.place.x, 0.0, target.place.y)
 
 
-## How far anything of target `target`'s planet reaches from its centre, world units.
+## How far anything of target `target`'s planet reaches from its centre, world units
+## (PlanetModels.target_reach).
 static func reach_of(target: RaidTarget) -> float:
-	return target.radius * PlanetModels.TARGET_REACH
+	return PlanetModels.target_reach(target.seed, target.radius)
 
 
 func _kill_tweens() -> void:

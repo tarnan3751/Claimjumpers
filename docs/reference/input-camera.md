@@ -192,7 +192,7 @@ a battle's view is. It holds:
 - the backdrop (`PlanetModels.backdrop(7, 45)`), past what the camera sees below the plane at the
   widest zoom with the focus anywhere in the pan's bounds;
 - the home planet at the origin and a planet a raid target at its place (`place.x` on world x,
-  `place.y` on world z, `place_of`; `reach_of` is a target's reach, `radius * TARGET_REACH`);
+  `place.y` on world z, `place_of`; `reach_of` is a target's reach, `PlanetModels.target_reach`);
 - its own `WorldInput`, `input`, whose gestures the map turns into pans, zooms and taps, so the
   base's input never sees the system's touches.
 

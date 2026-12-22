@@ -1,11 +1,12 @@
 class_name PlanetModels
 extends RefCounted
 ## The planets of the system screen and the space behind them (docs/reference/art-style.md,
-## **Planets**): the home planet, whose colony grows with the Command Center; a target planet from
-## its seed, saying what it holds; and the backdrop. Each comes back as a node at the origin, pole up
-## (+Y), the size asked, its body and its ink outline set with their materials. Everything on it that
-## moves (the slow spin, a ring's drift, a moon's or satellite's orbit, a lamp's blink, a glow's
-## pulse) moves in the vertex shader on the animation clock: no script runs per frame.
+## **Planets**): the home planet, whose colony grows with the Command Center; a target planet, its
+## look, its size and its reach its seed's; and the backdrop. Each comes back as a node at the
+## origin, pole up (+Y), the size asked, its body and its ink outline set with their materials.
+## Everything on it that moves (the slow spin, a ring's drift, a moon's or satellite's orbit, a
+## lamp's blink, a glow's pulse) moves in the vertex shader on the animation clock: no script runs
+## per frame.
 ##
 ## The builders are in src/game/models/planets.gd; this file turns what they make into nodes. The
 ## same arguments always give the same planet. A planet is lit by one light shining along SUN, the
@@ -22,7 +23,8 @@ extends RefCounted
 ## colony in a second surface on the rival colony's material (the faction tint, MaterialKit.rival),
 ## and any hologram parts in a third on the hologram material (none today); its outline
 ## a second instance on MaterialKit.ink_floating, which is not clamped at the ground, so the lower
-## half keeps its line. At most four draws a planet, and the body's surfaces into the shadow map.
+## half keeps its line. At most four draws a planet, and the body's surfaces into the shadow map. A
+## target's axial tilt is the two instances' (PlanetData.tilt), so it costs nothing.
 
 const Builders := preload("res://src/game/models/planets.gd")
 
@@ -38,15 +40,17 @@ enum Look { INKED, HEAVY, SMOOTH }
 ## The look the game draws its planets in, every call's default: the chosen one. The study's
 ## variants are passed explicitly; no shipped path reads mutable state for it.
 const LOOK := Look.INKED
-## The radii a target is drawn for (the screen's run 0.55 to 0.95): target() clamps to them, and
-## everything on a target, its colony included, keeps its proportion to the radius across them.
+## The radii a target is drawn for: target() clamps to them, and everything on a target, its colony
+## included, keeps its proportion to the radius across them. TARGET_SIZES holds the radii
+## target_radius() gives.
 const TARGET_RADII := Vector2(0.4, 1.3)
+const TARGET_SIZES := Vector2(0.45, 1.25)
 ## On every planet's node: how far from its centre anything of it reaches over its whole motion
 ## (its rings, its moons' and satellites' orbits, a bobbing halo), world units, worked out from its
-## vertices: at most TARGET_REACH times a target's radius and HOME_REACH for the home planet, which
-## placement spaces planets by.
+## vertices: at most target_reach() for a target (never past MAX_TARGET_REACH times its radius) and
+## HOME_REACH for the home planet, which placement spaces planets by.
 const REACH_META := "reach"
-const TARGET_REACH := Builders.TARGET_REACH
+const MAX_TARGET_REACH := Builders.MAX_TARGET_REACH
 ## The home planet's radius, and how far its ring and satellites reach from its centre, world units:
 ## it is built at radius 1 (Builders.HOME_REACH 1.6 at that scale) and scaled up.
 const HOME_RADIUS := 1.2
@@ -62,8 +66,6 @@ const BOX_MARGIN := 0.2
 ## How far below the system's plane the backdrop lies.
 const BACKDROP_DEPTH := 6.0
 const BACKDROP_SHADER := preload("res://src/game/backdrop.gdshader")
-## A target's accent when its loot names no resource with a colour.
-const NEUTRAL_ACCENT := MaterialKit.HAZARD
 ## The backdrop's nebula plates: how many at most (the shader's array), their colours (magenta, teal
 ## and deep blue, deep and dark: none in the home planet's violet, and nothing behind the planets is
 ## as bright as their lit sides) and the stars' tint.
@@ -75,14 +77,10 @@ const STAR_TINT := Color("a8c8d8")
 ## view clears to: an indigo of the game's violet family, well lighter than the ink rather than the
 ## base's near-black sky, so the planets' ink line shows round them against it, as on a printed page.
 const SPACE := Color("27234f")
-## A target's accent resource: the one richest for its kind (its amount over its scale, below), and
-## where others come within this share of the richest, the seed picks among them.
-const RICH_TIE := 0.1
-## Mixed into a target's seed for that pick, so it is not the archetype's draw.
-const ACCENT_SALT := 0x0ACC3247
 
 ## A planet's surface arrays, worked out by home_data() or target_data(), for node(): its own
-## opaque parts, a target's colony, the holograms of both, the outline of both, and its reach.
+## opaque parts, a target's colony, the holograms of both, the outline of both, its reach and its
+## axial tilt.
 class PlanetData:
 	var name := ""
 	var opaque: Array = []
@@ -90,29 +88,15 @@ class PlanetData:
 	var holo: Array = []
 	var outline: Array = []
 	var reach := 1.0
+	var tilt := Basis()
 
-## The resources' colours and scales, from the catalog setup() was given (or, without one, the shipped
-## catalog on first use); the home planet's data by "level:look", and its meshes ([body, outline])
-## likewise. The resources and the data are guarded, as a worker thread may ask for them; the meshes
-## are made on the main thread only.
-static var _colours: Dictionary[String, Color] = {}
-static var _scales: Dictionary[String, int] = {}
-static var _catalog: Catalog = null
+## The home planet's data by "level:look", and its meshes ([body, outline]) likewise; each target
+## seed's reach as a share of its radius (target_reach). The data and the shares are guarded, as a
+## worker thread may ask for them; the meshes are made on the main thread only.
 static var _home_data: Dictionary[String, PlanetData] = {}
 static var _home_meshes: Dictionary[String, Array] = {}
+static var _shares: Dictionary[int, float] = {}
 static var _guard := Mutex.new()
-
-
-## Takes the resources' colours (Catalog.resource_color) and scales from `catalog`; the screen calls
-## it once before it builds a planet. Without it the first target loads the shipped catalog for them.
-## A resource's scale is what the fullest colony holds of it: every storage type at its top level and
-## its most at the top Command Center level, so the resources' amounts compare by how rich a target
-## is in each for its kind, not by their raw sizes (metal and crystal run to millions, antimatter to
-## tens of thousands).
-static func setup(catalog: Catalog) -> void:
-	_guard.lock()
-	_take(catalog)
-	_guard.unlock()
 
 
 ## Draws the backdrop's material once, so its shader compiles before the screen opens, the one new
@@ -141,17 +125,17 @@ static func home(cc_level: int, look: Look = LOOK) -> Node3D:
 	if not _home_meshes.has(key):
 		_home_meshes[key] = [_body(data), _outline(data)]
 	var meshes: Array = _home_meshes[key]
-	return _node("Home", meshes[0], meshes[1], data.reach)
+	return _node("Home", meshes[0], meshes[1], data.reach, data.tilt)
 
 
-## A target planet of `radius` from `seed`: its archetype and look from the seed, its standout
-## feature in the colour of its richest resource in `loot` ({resource: amount},
-## OutpostGenerator.summary's; dominant()), a rival colony round its pole fortified by `band` ("easy", "even",
-## "hard") and dark and smoking when `cleared`. `kind` (RaidTarget's "outpost" or "player") draws the
-## same for now. `radius` is clamped to TARGET_RADII. Main thread.
-static func target(seed: int, radius: float, loot: Dictionary, band: String, kind: String,
-		cleared: bool, look: Look = LOOK) -> Node3D:
-	return node(target_data(seed, radius, loot, band, kind, cleared, look))
+## A target planet of `radius` (target_radius(seed) as the screen draws it) from `seed`: its body,
+## palette, tilt, rings, moons and the rest from the seed (art-style.md, **Planets**), a rival colony
+## round its pole fortified by `band` ("easy", "even", "hard") and dark and smoking when `cleared`.
+## `kind` (RaidTarget's "outpost" or "player") draws the same for now. What a target holds is not
+## drawn: its label and sheet say it. `radius` is clamped to TARGET_RADII. Main thread.
+static func target(seed: int, radius: float, band: String, kind: String, cleared: bool,
+		look: Look = LOOK) -> Node3D:
+	return node(target_data(seed, radius, band, kind, cleared, look))
 
 
 ## home()'s array work, kept a level and look: any thread.
@@ -170,15 +154,40 @@ static func home_data(cc_level: int, look: Look = LOOK) -> PlanetData:
 
 
 ## target()'s array work: any thread.
-static func target_data(seed: int, radius: float, loot: Dictionary, band: String, kind: String,
-		cleared: bool, look: Look = LOOK) -> PlanetData:
+static func target_data(seed: int, radius: float, band: String, kind: String, cleared: bool,
+		look: Look = LOOK) -> PlanetData:
 	var r := clampf(radius, TARGET_RADII.x, TARGET_RADII.y)
-	return _data("Target %s" % kind, Builders.build_target(seed, r, accent(loot, seed), band, cleared, style(look)))
+	return _data("Target %s" % kind, Builders.build_target(seed, r, band, cleared, style(look)))
+
+
+## The radius `seed`'s target planet is drawn at, world units: its body's size (in TARGET_SIZES,
+## giants large, rocks and shattered worlds small). Replays the seed's plan, builds nothing: any
+## thread.
+static func target_radius(seed: int) -> float:
+	return Builders.plan(seed).size
+
+
+## How far from its centre anything of `seed`'s target planet at `radius` reaches over its whole
+## motion, world units (its rings or belt, its moons' orbits, its colony): about 1.3 to 2 times the
+## radius without moons, up to MAX_TARGET_REACH times it with them. The node's REACH_META never
+## exceeds it. Replays the seed's plan once and keeps its share, so after the first call a seed costs
+## a lookup: any thread.
+static func target_reach(seed: int, radius: float) -> float:
+	var r := clampf(radius, TARGET_RADII.x, TARGET_RADII.y)
+	_guard.lock()
+	var share: float = _shares.get(seed, -1.0)
+	_guard.unlock()
+	if share < 0.0:
+		share = Builders.plan(seed).reach
+		_guard.lock()
+		_shares[seed] = share
+		_guard.unlock()
+	return share * r
 
 
 ## The node of a planet whose arrays home_data() or target_data() worked out. Main thread.
 static func node(data: PlanetData) -> Node3D:
-	return _node(data.name, _body(data), _outline(data), data.reach)
+	return _node(data.name, _body(data), _outline(data), data.reach, data.tilt)
 
 
 ## The space behind the system from `seed`: a starfield and comic nebula plates (halftone, ink-edged)
@@ -224,68 +233,6 @@ static func backdrop(seed: int, extent: float) -> Node3D:
 	return root
 
 
-## A target's accent resource from its `loot`: the one with the largest amount over its scale
-## (setup()); where others come within RICH_TIE of that, the seed (`seed`, mixed with ACCENT_SALT)
-## picks among them, in id order. "" for loot with nothing in it. In the shipped data every target's
-## loot is a fixed share of the player's own storage, which holds metal and crystal alike and
-## antimatter in the same proportion, so the three tie on their scales and the seed spreads the
-## colours across a sector's targets; a target truly richer in one resource shows that one.
-static func dominant(loot: Dictionary, seed: int = 0) -> String:
-	_guard.lock()
-	_resources_ready()
-	var ids: Array = loot.keys()
-	ids.sort()
-	var richness: Dictionary[String, float] = {}
-	var best := 0.0
-	for id: Variant in ids:
-		var scale: int = _scales.get(str(id), 0)
-		var rich := float(loot[id]) / float(scale) if scale > 0 else 0.0
-		richness[str(id)] = rich
-		best = maxf(best, rich)
-	_guard.unlock()
-	if best <= 0.0:
-		return ""
-	var tied: Array[String] = []
-	for id: String in richness:
-		if richness[id] >= best * (1.0 - RICH_TIE):
-			tied.append(id)
-	return tied[SeededRng.new(seed ^ ACCENT_SALT).range_int(0, tied.size() - 1)]
-
-
-## A target's accent: the colour of its dominant loot (Catalog.resource_color), NEUTRAL_ACCENT for a
-## resource with none or for empty loot.
-static func accent(loot: Dictionary, seed: int = 0) -> Color:
-	var id := dominant(loot, seed)
-	_guard.lock()
-	_resources_ready()
-	var colour: Color = _colours.get(id, NEUTRAL_ACCENT)
-	_guard.unlock()
-	return colour
-
-
-## Under the guard: the shipped catalog's resources when setup() was never called.
-static func _resources_ready() -> void:
-	if _catalog == null:
-		_take(Catalog.load_default())
-
-
-## Under the guard: `catalog`'s resources' colours and scales.
-static func _take(catalog: Catalog) -> void:
-	_catalog = catalog
-	_colours.clear()
-	_scales.clear()
-	var top := catalog.max_cc_level()
-	for res: String in catalog.resources:
-		var hex := catalog.resource_color(res)
-		_colours[res] = Color.from_string(hex, NEUTRAL_ACCENT) if hex != "" else NEUTRAL_ACCENT
-		_scales[res] = 0
-	for type: String in catalog.types():
-		var storage: Dictionary = catalog.level_stats(type, catalog.max_level(type)).get("storage", {})
-		for res: Variant in storage:
-			if _scales.has(str(res)):
-				_scales[str(res)] += int(storage[res]) * maxi(1, catalog.max_count(type, top))
-
-
 ## The builders' style for `look`.
 static func style(look: Look = LOOK) -> Builders.Style:
 	var chosen := Builders.Style.new()
@@ -317,6 +264,7 @@ static func _data(name: String, built: Builders.Built, scale: float = 1.0) -> Pl
 		for arrays: Array in [data.opaque, data.colony, data.holo, data.outline]:
 			_scale(arrays, scale)
 	data.reach = maxf(_reach(data.opaque), maxf(_reach(data.colony), _reach(data.holo)))
+	data.tilt = built.tilt
 	return data
 
 
@@ -378,9 +326,9 @@ static func bounds_of(reach: float) -> AABB:
 	return AABB(-Vector3.ONE * (reach + BOX_MARGIN), Vector3.ONE * (reach + BOX_MARGIN) * 2.0)
 
 
-## A planet's node: the body and its outline (casting no shadow), each bounded by `reach` all round
-## so nothing orbiting is culled, and REACH_META.
-static func _node(name: String, body: ArrayMesh, outline: ArrayMesh, reach: float) -> Node3D:
+## A planet's node: the body and its outline (casting no shadow), each tilted by `tilt` and bounded
+## by `reach` all round so nothing orbiting is culled, and REACH_META.
+static func _node(name: String, body: ArrayMesh, outline: ArrayMesh, reach: float, tilt: Basis) -> Node3D:
 	var root := Node3D.new()
 	root.name = name
 	root.set_meta(REACH_META, reach)
@@ -388,12 +336,14 @@ static func _node(name: String, body: ArrayMesh, outline: ArrayMesh, reach: floa
 	var instance := MeshInstance3D.new()
 	instance.name = "Body"
 	instance.mesh = body
+	instance.basis = tilt
 	instance.custom_aabb = bounds
 	root.add_child(instance)
 	if outline != null:
 		var ink := MeshInstance3D.new()
 		ink.name = "Outline"
 		ink.mesh = outline
+		ink.basis = tilt
 		ink.custom_aabb = bounds
 		ink.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(ink)

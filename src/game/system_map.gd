@@ -331,7 +331,6 @@ func setup(catalog: Catalog) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_band_skulls = TargetSheet.band_skulls(catalog)
 	_make_boxes()
-	PlanetModels.setup(catalog)
 	_layouts = OutpostLayouts.new()
 	add_child(_layouts)
 	_layouts.setup(catalog)
@@ -839,8 +838,8 @@ func select(i: int) -> bool:
 
 
 ## The framing (focus x, z and distance as x, z and w) of planet `k` selected: SELECT_SHARE of the
-## tighter side of the room the sheet leaves across (its reach, its rings and moons, then inside the
-## room), centred in it, nearer than the closest zoom where a small planet needs it (select() then
+## tighter side of the room the sheet leaves across, or less where its reach (its rings and moons)
+## would not then lie inside the room, centred in it, nearer than the closest zoom where a small planet needs it (select() then
 ## allows it). Nothing steps back for the neighbours: what falls behind the sheet is hidden by it, and
 ## one poking into the room or partly behind the title or the close button is no matter. Centred,
 ## no other planet's centre can lie nearer the room's middle than the selected one's, so the selected
@@ -849,8 +848,8 @@ func _select_framing(k: int) -> Vector4:
 	var camera := _view.camera
 	var target := _view.targets[k - 1]
 	var fitted := camera.fit(PackedVector3Array([SystemView.place_of(target)]),
-		PackedFloat32Array([target.radius / SELECT_SHARE]), _room(true), get_viewport_rect().size, 0.0,
-		SystemCamera.NEAR * 2.0)
+		PackedFloat32Array([maxf(target.radius / SELECT_SHARE, SystemView.reach_of(target))]), _room(true),
+		get_viewport_rect().size, 0.0, SystemCamera.NEAR * 2.0)
 	return Vector4(fitted.x, 0.0, fitted.z, minf(fitted.w, camera.max_distance))
 
 

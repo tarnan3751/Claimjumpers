@@ -4,13 +4,13 @@ extends HarnessScenario
 ## EPOCHS epochs of a copy of the game's base: every target an outpost in field-index order, its id
 ## "o:<epoch>:<index>", its owner "Rival colony" and its name two parts of the word lists, none
 ## shared within a system (the names seen and those stepped on from a clash logged); its centre inside its band's ring before the stretch (RaidTargets.RINGS);
-## its radius in range; every planet's reach (TARGET_REACH times its radius, the home planet's
-## HOME_REACH) at least RaidTargets.GAP from every other's and from the home planet's; its centre
+## its radius its planet's (PlanetModels.target_radius, or the smallest size where its band's ring
+## had no room); every planet's reach (PlanetModels.target_reach, the home planet's HOME_REACH) at least RaidTargets.GAP from every other's and from the home planet's; its centre
 ## distance plus its reach within SYSTEM_RADIUS before the stretch, and its reach inside the
 ## system's bound after it (|x| <= STRETCH * SYSTEM_RADIUS, |y| <= SYSTEM_RADIUS); the angles spread on the screen (with six or more
 ## targets no wedge of WEDGE degrees about the home planet empty, with three or more no half-plane);
 ## the same inputs giving the same places, and the next epoch others. The worst gap, the bounding
-## box, the widest empty angle and what one call of RaidTargets.of costs are logged. The system map, opened on the game's base, shows each
+## box, the widest empty angle, how many targets were shrunk and what one call of RaidTargets.of costs are logged. The system map, opened on the game's base, shows each
 ## target's name, Command Center and band's skulls on its planet's label. A catalog with no expedition gives no
 ## targets; catalogs of MANY fields still place them all with the gaps held, and say how many went
 ## outside their band's ring or the system's bound. Headless; no screenshots. main.state is only
@@ -70,6 +70,7 @@ func _check_spread(catalog: Catalog, state: BaseState) -> void:
 	var spent := 0
 	var names: Dictionary[String, bool] = {}
 	var renamed := 0
+	var shrunk := 0
 	for seed_index: int in SEEDS:
 		state.sector.sector_seed = Sector.mix(Sector.SEED_SALT, 1798000000 + seed_index * 7919)
 		for epoch: int in EPOCHS:
@@ -98,9 +99,11 @@ func _check_spread(catalog: Catalog, state: BaseState) -> void:
 				var distance := Vector2(target.place.x / RaidTargets.STRETCH, target.place.y).length()
 				if distance < ring.x - EPSILON or distance > ring.y + EPSILON:
 					problems.append("%s (%s) %.3f from home" % [target.id, target.band, distance])
-				if target.radius < RaidTargets.RADIUS_MIN or target.radius > RaidTargets.RADIUS_MAX:
-					problems.append("%s radius %.3f" % [target.id, target.radius])
-				var reach := target.radius * RaidTargets.TARGET_REACH
+				if target.radius != PlanetModels.target_radius(target.seed):
+					shrunk += 1
+					if target.radius != PlanetModels.TARGET_SIZES.x:
+						problems.append("%s radius %.3f" % [target.id, target.radius])
+				var reach := PlanetModels.target_reach(target.seed, target.radius)
 				if distance + reach > RaidTargets.SYSTEM_RADIUS + EPSILON:
 					problems.append("%s reaches %.3f from home before the stretch" % [target.id, distance + reach])
 				var edge := Rect2(target.place - Vector2.ONE * reach, Vector2.ONE * 2.0 * reach)
@@ -138,6 +141,8 @@ func _check_spread(catalog: Catalog, state: BaseState) -> void:
 		% [systems, count, failures])
 	say("placement over %d systems: worst gap %.3f (at least %.2f), bounding box %s to %s, widest empty angle %.0f degrees"
 		% [systems, worst_gap, RaidTargets.GAP, box.position, box.end, rad_to_deg(widest)])
+	say("radii: %d of %d targets shrunk to the smallest size, their band's ring having no room for their own"
+		% [shrunk, systems * count])
 	say("names: %d different over %d targets, %d stepped on from a name another of its system had"
 		% [names.size(), systems * count, renamed])
 	say("RaidTargets.of: %.0f us a call on average (%d summaries and their places)" % [float(spent) / systems, count])
@@ -174,10 +179,11 @@ func _check_crowded(per_band: int) -> void:
 		for target: RaidTarget in targets:
 			var ring: Vector2 = RaidTargets.RINGS[target.band]
 			var distance := Vector2(target.place.x / RaidTargets.STRETCH, target.place.y).length()
-			furthest = maxf(furthest, distance + target.radius * RaidTargets.TARGET_REACH)
+			var reach := PlanetModels.target_reach(target.seed, target.radius)
+			furthest = maxf(furthest, distance + reach)
 			if distance < ring.x - EPSILON or distance > ring.y + EPSILON:
 				out_of_ring += 1
-			if distance + target.radius * RaidTargets.TARGET_REACH > RaidTargets.SYSTEM_RADIUS + EPSILON:
+			if distance + reach > RaidTargets.SYSTEM_RADIUS + EPSILON:
 				out_of_bound += 1
 	check(catalog.expedition_field_count() == 3 * per_band and placed == 30 * per_band and worst >= RaidTargets.GAP - EPSILON,
 		"%d fields: all placed in 10 systems, the worst gap %.3f" % [3 * per_band, worst])
@@ -195,10 +201,11 @@ static func _worst_gap(targets: Array[RaidTarget]) -> float:
 	var worst := INF
 	for i: int in targets.size():
 		var a := targets[i]
-		worst = minf(worst, a.place.length() - RaidTargets.HOME_REACH - a.radius * RaidTargets.TARGET_REACH)
+		var reach := PlanetModels.target_reach(a.seed, a.radius)
+		worst = minf(worst, a.place.length() - RaidTargets.HOME_REACH - reach)
 		for j: int in i:
 			var b := targets[j]
-			worst = minf(worst, a.place.distance_to(b.place) - (a.radius + b.radius) * RaidTargets.TARGET_REACH)
+			worst = minf(worst, a.place.distance_to(b.place) - reach - PlanetModels.target_reach(b.seed, b.radius))
 	return worst
 
 

@@ -10,9 +10,10 @@ extends RefCounted
 ## before the stretch), at an angle on the screen spread round the home planet, a slot of the circle
 ## each in an order shuffled per epoch with a jitter inside it, so six never bunch on one side; the
 ## plane is stretched STRETCH along x, the screen's width, so the system suits a landscape screen,
-## and the angle is the one the stretched place shows. Planets are spaced by their reach, the
-## circle their rings and moons stay inside (HOME_REACH, TARGET_REACH times the radius): every
-## planet's reach lies at least GAP from every other's and from the home planet's.
+## and the angle is the one the stretched place shows. A target's radius is its planet's
+## (PlanetModels.target_radius, from its seed). Planets are spaced by their reach, the circle their
+## rings and moons stay inside (HOME_REACH, PlanetModels.target_reach): every planet's reach lies at
+## least GAP from every other's and from the home planet's.
 ##
 ## The draws are SeededRng's, never randf, so one build always gives the same system; the places
 ## themselves are floats (cos, sin, the gaps' lengths), not bit for bit the same on every platform.
@@ -23,8 +24,6 @@ extends RefCounted
 ## go from its centre (the planet models use the same numbers).
 const HOME_RADIUS := 1.2
 const HOME_REACH := 1.92
-## A target planet's reach, its rings and moons included, as a share of its radius.
-const TARGET_REACH := 1.35
 ## No target's centre distance plus its reach lies beyond it, before the stretch; after it, every
 ## target's reach lies inside the ellipse of semi-axes STRETCH * SYSTEM_RADIUS along x and
 ## SYSTEM_RADIUS along y (|x| <= 13.58, |y| <= 9.7): the hard ring's outer edge with room past it
@@ -44,9 +43,6 @@ const NAME_SALT := 0x0C010E5
 const STRETCH := 1.4
 ## The least room between two planets' reaches, the home planet's included.
 const GAP := 0.25
-## A target planet's radius, drawn between these.
-const RADIUS_MIN := 0.55
-const RADIUS_MAX := 0.95
 ## By band, how far a planet's centre lies from the home planet's, before the stretch; a band not
 ## listed (a player's, later) takes ANY_RING.
 const RINGS := {"easy": Vector2(3.4, 4.6), "even": Vector2(4.7, 5.7), "hard": Vector2(5.8, 6.9)}
@@ -107,15 +103,15 @@ static func colony_name(seed_value: int, shift: int = 0) -> String:
 
 
 ## Sets every target's place and radius, in list order, from the sector's seed and the epoch: the
-## same inputs always give the same system, and another epoch another. Target i draws from its own
-## stream (seed, epoch, i): its radius, then up to TRIES places in its band's ring and its slot of
-## the circle (the slots shuffled by the system's stream, at an angle the system's stream turns);
-## the first whose gaps hold to the planets placed before it is kept. With none, a search: the ring
-## in SEARCH_STEPS distances by SEARCH_ANGLES angles from its slot round, then the whole of
-## ANY_RING, then both again at RADIUS_MIN; then rings OVERFLOW_STEP apart past ANY_RING's edge,
-## until one has room, so placing always ends. Measured (the raid_targets scenario): six fields
-## always land in their band's ring; twelve keep their rings; at 48 more than half leave them,
-## and at 72 some go past SYSTEM_RADIUS.
+## same inputs always give the same system, and another epoch another. Target i takes its planet's
+## radius, then draws from its own stream (seed, epoch, i) up to TRIES places in its band's ring and
+## its slot of the circle (the slots shuffled by the system's stream, at an angle the system's stream
+## turns); the first whose gaps hold to the planets placed before it is kept. With none, a search:
+## the ring in SEARCH_STEPS distances by SEARCH_ANGLES angles from its slot round, then the whole of
+## ANY_RING, then both again at the smallest radius (PlanetModels.TARGET_SIZES); then rings
+## OVERFLOW_STEP apart past ANY_RING's edge, until one has room, so placing always ends. Measured (the raid_targets scenario): six fields
+## always land in their band's ring; twelve keep their rings but one in 120; at 48 most leave them
+## and some go past SYSTEM_RADIUS.
 static func place_all(targets: Array[RaidTarget], sector_seed: int, epoch: int) -> void:
 	var count := targets.size()
 	if count == 0:
@@ -137,7 +133,7 @@ static func place_all(targets: Array[RaidTarget], sector_seed: int, epoch: int) 
 		var rng := SeededRng.new(Sector.mix(system_seed, i))
 		var ring: Vector2 = RINGS.get(target.band, ANY_RING)
 		var start := turn + slots[i] * slot_angle
-		target.radius = lerpf(RADIUS_MIN, RADIUS_MAX, _unit(rng))
+		target.radius = PlanetModels.target_radius(target.seed)
 		var placed := false
 		for attempt: int in TRIES:
 			var distance := lerpf(ring.x, ring.y, _unit(rng))
@@ -149,7 +145,7 @@ static func place_all(targets: Array[RaidTarget], sector_seed: int, epoch: int) 
 		if not placed:
 			placed = _search(targets, i, ring, start) or _search(targets, i, ANY_RING, start)
 		if not placed:
-			target.radius = RADIUS_MIN
+			target.radius = PlanetModels.TARGET_SIZES.x
 			placed = _search(targets, i, ring, start) or _search(targets, i, ANY_RING, start)
 		var beyond := ANY_RING.y
 		while not placed:
@@ -184,12 +180,12 @@ static func _at(distance: float, angle: float) -> Vector2:
 ## before it in the list.
 static func _fits(targets: Array[RaidTarget], i: int) -> bool:
 	var target := targets[i]
-	var reach := target.radius * TARGET_REACH
+	var reach := PlanetModels.target_reach(target.seed, target.radius)
 	if target.place.length() - HOME_REACH - reach < GAP:
 		return false
 	for j: int in i:
 		var other := targets[j]
-		if target.place.distance_to(other.place) - reach - other.radius * TARGET_REACH < GAP:
+		if target.place.distance_to(other.place) - reach - PlanetModels.target_reach(other.seed, other.radius) < GAP:
 			return false
 	return true
 

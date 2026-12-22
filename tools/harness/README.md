@@ -349,8 +349,9 @@ under the hint: every planet on screen clear of the header, the planets spanning
 room along its tighter side (logged), no label over another, a planet, the header, the hint or the
 sheet, no near label wider than 280 px, nothing on a label under 17 px; a tap just inside the 72 px
 target beside a small planet picks it; the scene's draw calls and primitives (the viewport's own)
-within 40 and 25,000, rendered (logged; 21 and about 23,100; the budget allows 30,000, and the check
-keeps the stricter 25,000 while the scene passes it); a tap on the title's slab picks nothing behind
+within 40 and the planets' worst case, rendered: every target the catalog may show at 2,200
+triangles and the home planet at 3,000, each twice for its outline, and 2,000 more (34,400 with six
+targets; logged: 21 and about 22,000); a tap on the title's slab picks nothing behind
 it. The closest zoom (the home planet half
 the screen's height), the widest (the whole system's), a pinch about the smallest planet (it stays
 within 2 px under the fingers), a fling to each edge (it glides on, stops inside the bounds, a planet
@@ -358,8 +359,8 @@ still on screen). A two-finger pan followed by a drag held still does not fling 
 pinch's pans never count towards the drag's speed); a pinch stops a glide; a two-finger pan ends an
 ease. A real tap on a target selects it (`field_open`); another target selected through
 `select` shows its sheet waiting, then its field; the sheet docked at the right, the planet framed in
-the room it leaves, its label hidden, its reach inside that room and its body at least half the
-room's tighter side across, the selection marker round it (also at 20:9 and on the notched safe
+the room it leaves, its label hidden, its reach inside that room and its body at least 40 % of the
+room's tighter side across (a moon's orbit, out to 2.2 radii, keeps it under half), the selection marker round it (also at 20:9 and on the notched safe
 area); Back hides the marker (it fades out, `FADE_OUT`), and once the camera has eased back it is inside its own limits again
 (its closest zoom and the pan's bounds as before the selection), and no selection leaves them
 widened after a pinch during the relax, after `close()` with the selection standing and the quick
@@ -412,12 +413,13 @@ game's new base, the system map's labels show each target's name, Command Center
 for 100 sector seeds at epochs 0, 1 and 7 (300 systems of the six fields): each target an outpost in
 field-index order with its id and owner, its colony's name two parts of the word lists and no
 two of a system the same; its centre inside its band's ring before the stretch;
-its radius in range; every planet's reach (its rings and moons) at least `RaidTargets.GAP` from every
+its radius its planet's (`PlanetModels.target_radius`), or the smallest where its ring had no room
+(how many is logged); every planet's reach (`PlanetModels.target_reach`: its rings and moons) at least `RaidTargets.GAP` from every
 other's and the home planet's; inside the system's bound before and after the stretch; the angles spread on the screen (with six
 targets no 120 degree wedge about the home planet empty); the same inputs placing it again the same,
 and the next epoch elsewhere. It logs the names seen and those stepped on from a clash, the worst gap,
-the bounding box, the widest empty angle and the average cost of one `RaidTargets.of` call (0.32, about ±10.7 by ±8.1 world units, 100 degrees and
-about 0.75 ms on the development Mac's run). A catalog with no expedition gives no targets; catalogs
+the bounding box, the widest empty angle and the average cost of one `RaidTargets.of` call (0.25, about ±11.5 by ±9.4 world units, 101 degrees and
+about 0.8 ms on the development Mac's run). A catalog with no expedition gives no targets; catalogs
 of 12, 48 and 72 fields still place every one with the gaps held, over 10 seeds each, and log how
 many left their band's ring or went past `SYSTEM_RADIUS`. Headless; no screenshots; about 5 s.
 
@@ -743,49 +745,70 @@ Academy's hologram cadet (`cadet-academy-3`) and a pair of escort troopers (`Par
 `troopers-3`).
 
 `scenarios/planet_gallery.gd` is the planets' look study (`docs/reference/art-style.md`,
-**Planets**), about a minute rendered: `PlanetModels`' home planet, target planets and backdrop away
-from the base (its views and the HUD hidden), under a camera of the scenario's own looking 60
+**Planets**), about two minutes rendered: `PlanetModels`' home planet, target planets and backdrop
+away from the base (its views and the HUD hidden), under a camera of the scenario's own looking 60
 degrees down from +Z (orthographic, or perspective at a 30 degree field) and the base's key light
-turned along `PlanetModels.SUN`, the clock held, after `PlanetModels.setup` with the game's catalog.
-It first calls `PlanetModels.warm` on its camera and logs the two frames after against two without.
-In both modes it logs each planet's body triangles, draws
-(its body's surfaces and its outline) and reach and checks them against the budgets (3,000 for the
-home planet, 1,800 for a target, four draws a planet, two for the backdrop) and the reach against
-its cap (`PlanetModels.HOME_REACH`, `TARGET_REACH` times a target's radius), checks the target
-palettes and the nebula plates out of the home planet's violet (and the plates dark) and the
-backdrop's middle clear of plates, checks `PlanetModels`' radius and reaches equal to `RaidTargets`'
-and its `BOB_HEIGHT` equal to `effects.gdshaderinc`'s, checks that every
-archetype's seed builds the same planet twice, cleared and live, in every array of every surface and
-its reach (and the home planet likewise), logs the composed system's build time (each planet's
-arrays on one thread, the main thread's meshes and nodes, which it checks under 20 ms, and the
-arrays of all seven on the `WorkerThreadPool`, which it checks all came back) and checks that every
-planet a shot frames is whole on the screen (its centre and its reach across the view), each shot's
-frame its own, chosen for a 16:9 window and widened by the window's shape alone where it is narrower.
-The planets' triangle budgets across many seeds are `planet_budget`'s.
-Rendered, it shoots the home planet at Command Center 1 to 10 in two rows (`home-ladder`) and each
-level alone, close (`home-<cc>`); each archetype at one seed three times, its dominant loot metal,
-crystal and antimatter (`<archetype>-loot`); a hard, an even and an easy target live and cleared
+turned along `PlanetModels.SUN`, the clock held but for the moon strip. It first calls
+`PlanetModels.warm` on its camera and logs the two frames after against two without. In both modes
+it logs each planet's body triangles, draws (its body's surfaces and its outline) and reach and
+checks them against the budgets (3,000 for the home planet, 2,200 for a target, four draws a planet,
+two for the backdrop) and the reach against its cap (`PlanetModels.HOME_REACH`, `target_reach` for a
+target), checks the nebula plates out of the home planet's violet (and dark) and the backdrop's middle
+clear of plates, checks `PlanetModels`' home radius and reach equal to `RaidTargets`', its
+`TARGET_SIZES` the bodies' and its `BOB_HEIGHT` equal to `effects.gdshaderinc`'s, checks that every
+body's first seed builds the same planet twice, cleared and live, in every array of every surface, its
+reach and its tilt (and the home planet likewise), logs the composed system's build time (each
+planet's arrays on one thread, the main thread's meshes and nodes, which it checks under 20 ms, and
+the arrays of all seven on the `WorkerThreadPool`, which it checks all came back) and checks that
+every planet a shot frames is on the screen (its centre and its reach across the view; a contact
+sheet's, whose moons may run into the next cell, its centre), each shot's frame its own, chosen for a
+16:9 window and widened by the window's shape alone where it is narrower. It checks that every period
+a planet's part moves on divides the animation clock's hour: the shader's `BOB_PERIOD` and every
+spin read back from the motion channels of the home planet at all ten levels and of eight seeds of
+each body, live and cleared (all logged). Its **variety check** reads
+2,000 plans (`PlanetModels.Builders.plan`): every body at about a tenth and every modifier at its odds
+(rings, belts, no, one and two moons within 0.03; clouds and caps on the bodies that may have them
+within 0.06), every body with and without a ring and with none, one and two moons (but a shattered world
+with a ring and two, which the plans never make), the base hues in
+twelve bins (every bin outside the home planet's violet used, none over a quarter), every colour of
+every plan fair (out of the violet unless pale, never grey or grim), every body's base colour at
+least `LIT_LEAST` (0.3) in luminance and every molten world's lava 0.25 brighter than its crust (the
+darkest base by body logged), the radii (0.45 to 1.25, the mean
+near 0.8), the tilts, the moons' nearest orbit (1.5 radii) and the reaches (2.2 radii), and over seeds
+1 to 200 how many pairs share body, family, ring bands, moons and a radius within 5 %, against what
+chance gives for those shares (logged both; it fails at twice chance plus its spread). The planets'
+triangle budgets across many seeds are `planet_budget`'s. Rendered, it shoots the home planet at
+Command Center 1 to 10 in two rows (`home-ladder`) and each level alone, close (`home-<cc>`); seeds 1
+to 48 at their own sizes, twelve a sheet in four columns and three rows, each logged with its body,
+family, rings, moons, clouds, caps, tilt and hue (`contact-1` to `contact-4`); each body's first six
+seeds (`body-<name>`); one planet with each modifier, one ring band, two, a belt, one moon, two,
+clouds, caps and the steepest tilt (`modifiers`); a hard, an even and an easy target live and cleared
 (`cleared`); real targets, the six fields of a sector of the shipped catalog
-(`OutpostGenerator.summary`) laid out against a colony at Command Center 3, 6 and 10 with every
-storage it may have, a row each, each target's loot and accent logged and each row checked for more
-than one accent in both modes (`real-targets`); the home planet and six targets at the system
-screen's distances over the backdrop, framed on
-the home planet and the easy targets, orthographic and perspective (`system-ortho`,
-`system-persp`), and the whole system with a radius 0.75 target about 60 px across (`system-far`);
-and the system and a close trio in each of `PlanetModels.Look`'s three looks (`look-<look>`,
-`look-<look>-close`; the chosen look's system shot is `system-ortho` again and may repeat).
+(`OutpostGenerator.summary`) laid out against a colony at Command Center 3, 6 and 10 with every storage
+it may have, a row each, each logged and each row checked for more than one body (`real-targets`);
+the home planet and six targets of six bodies placed by `RaidTargets.place_all` over the backdrop,
+framed on the home planet and the easy targets, orthographic and perspective (`system-ortho`,
+`system-persp`), and the whole system with a radius 0.8 target about 60 px across (`system-far`); the
+system and a close trio in each of `PlanetModels.Look`'s three looks (`look-<look>`,
+`look-<look>-close`; the chosen look's system shot is `system-ortho` again and may repeat); and a
+target with two moons alone (`moon-start`), then, the clock running, a strip of eight frames 2.5 s
+apart of its moons orbiting (`moon-orbit`).
 
 `scenarios/planet_budget.gd` sweeps the planets' budget and reach (`docs/reference/art-style.md`,
-**Planets**), headless, no shots, run with `--timeout 900` (about five minutes): `PlanetModels.target_data`
-for seeds 1 to 2,000 (about a sixth of them each archetype) at every band, cleared and live, at radius
-0.55 and 0.95 in the chosen look, the hard band on 500 seeds in the two other looks, the hard and
-cleared band on 200 at the radius's ends (0.4, 1.3), and `home_data` at all ten levels in all three
-looks. Each set logs its most triangles by archetype and the seed that gave it, and the largest reach
-as a share of its cap; it checks every target within 1,800 triangles and every home planet within
-3,000, every reach within `PlanetModels.TARGET_REACH` times the radius (`HOME_REACH` for the home
-planet), and on every twentieth seed and every home planet that no vertex of any surface, the
-outline's included, lies beyond the reach posed at its motion's extreme (every motion a spin about the
-centre, a bobbing part risen its height) and that the culling box (`PlanetModels.bounds_of`) holds it.
+**Planets**), headless, no shots, run with `--timeout 1800` (about six minutes):
+`PlanetModels.target_data` for seeds 1 to 5,000 (about a tenth of them each body), each at its own
+radius, at every band, cleared and live, in the chosen look, the hard band on 1,000 seeds in the two
+other looks, the hard and cleared band on 400 at the radius's ends (0.4, 1.3), and `home_data` at all
+ten levels in all three looks. Each set logs its most triangles by body and the seed that gave it, its
+most draws, how close the reach came to `target_reach` and how far `target_reach` went as a share of
+the radius; it checks every target within 2,200 triangles and four draws and every home planet within
+3,000, counting every seed over, every node's reach within `target_reach` for its seed and radius and
+`target_reach` within `MAX_TARGET_REACH` (2.2) times the radius (`HOME_REACH` for the home planet), and
+on every 25th seed and every home planet that no vertex of any surface, the outline's included, lies
+beyond the reach posed at its motion's extreme (every motion a spin about the centre, a bobbing part
+risen its height) and that the culling box (`PlanetModels.bounds_of`) holds it. Last, over 5,000
+seeds, each body's own features (built without the colony, the orbiters and the clouds) within its
+`BODY_TOP`, where rings, belts, moons and clouds start.
 
 `scenarios/rig.gd` first checks the troops' tables in `effects.gdshaderinc` (between its `BEGIN`
 and `END TROOP TABLES` lines) against `Rig`'s numbers (`docs/reference/art-style.md`, **The troops'

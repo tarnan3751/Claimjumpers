@@ -35,9 +35,11 @@ extends HarnessScenario
 const SECTOR_SEED := 20261222
 ## The slowest frame allowed while the map opens or a scan changes over, rendered.
 const OPEN_BUDGET_MS := 33.0
-## The scene's budget beyond the HUD's own (docs/plans/planetary-system.md §4).
+## The scene's budget beyond the HUD's own (docs/plans/planetary-system.md §4): draw calls, and
+## the primitives' allowance past its planets' worst case (_primitive_budget) for the backdrop and
+## the rest.
 const DRAW_BUDGET := 40
-const PRIMITIVE_BUDGET := 25000
+const PRIMITIVE_SLACK := 2000
 ## No text or icon on a label smaller than this; a planet's tap target at least this across.
 const MIN_PX := 17.0
 const TAP_MIN := 72.0
@@ -54,7 +56,7 @@ const FLING_STEP := 90.0
 const FILL_SHARE := 0.8
 const NEAR_WIDEST := 280.0
 ## The selected planet's least share of the free room's tighter side.
-const SELECT_LEAST := 0.5
+const SELECT_LEAST := 0.4
 
 var _attacked: Array = []
 
@@ -642,8 +644,17 @@ func _check_cost(main: MainScript) -> void:
 			RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME))
 	say("system_map: the scene draws %d calls, %d primitives (the whole frame %d calls)" % [draws, prims,
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))])
-	check(draws <= DRAW_BUDGET and prims <= PRIMITIVE_BUDGET,
-		"the scene within %d draw calls and %d primitives (%d, %d)" % [DRAW_BUDGET, PRIMITIVE_BUDGET, draws, prims])
+	var budget := _primitive_budget(main)
+	check(draws <= DRAW_BUDGET and prims <= budget,
+		"the scene within %d draw calls and %d primitives (%d, %d)" % [DRAW_BUDGET, budget, draws, prims])
+
+
+## The most primitives the scene's planets may draw, from their budgets: every target the catalog
+## may show at its triangle budget and the home planet at its, each twice (body and outline), and
+## PRIMITIVE_SLACK for the backdrop and the rest.
+func _primitive_budget(main: MainScript) -> int:
+	var targets: int = main.catalog.expedition_field_count()
+	return (targets * PlanetModels.Builders.TARGET_TRIANGLES + PlanetModels.Builders.HOME_TRIANGLES) * 2 + PRIMITIVE_SLACK
 
 
 ## The target whose planet is smallest on screen, as a planet's position (i + 1).
