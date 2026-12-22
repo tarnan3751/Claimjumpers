@@ -157,8 +157,12 @@ edges of a flat-shaded box. `ink.gdshader` (`cull_front, unshaded`) pushes each 
 that normal and draws the back faces in ink (`INK`, `1B1A2E`, never black):
 
 - The line is `ink_px` (2.2) pixels at a 720 px viewport height times the part's ink factor, and
-  scales with the viewport height. The camera is orthographic, so that is a share of its vertical
-  extent: `ink_px * 2 / (720 * abs(PROJECTION_MATRIX[1][1]))` world units times the factor.
+  scales with the viewport height. Under an orthographic camera that is a share of its vertical
+  extent: `ink_px * 2 / (720 * abs(PROJECTION_MATRIX[1][1]))` world units times the factor. Under a
+  perspective camera (the system view's, **Planets**) the same expression is the width at one unit
+  from the camera, so it is multiplied by the vertex's depth in front of it, and the line keeps its
+  pixels at any distance; the shader tells the two apart by the projection's last element (1
+  orthographic, 0 perspective), so every orthographic view draws exactly as before.
 - The ink factor is `LowPolyMesh.ink` as it was when the part was added: 1.0, the full line, on
   every part but a figure's (`Figures.FIGURE_INK`, 0.5, and `FIGURE_INK_MASS`, 0.75, on its big
   masses: **Figures**). The outline mesh carries it
@@ -168,7 +172,9 @@ that normal and draws the back faces in ink (`INK`, `1B1A2E`, never black):
   outline's override keeps every part's width, and a thinner part costs no draw call.
 - The push never takes a vertex below the ground (world y = 0) unless it already was, so a bottom
   edge does not dip into it. This assumes instances turn only about Y and scale uniformly, as all
-  do.
+  do. A model floating free of any ground, a planet, is outlined with `MaterialKit.ink_floating()`,
+  the plain ink with its `grounded` uniform 0, which drops the clamp, so its lower half keeps its
+  line.
 - The outline is its own `MeshInstance3D` with `cast_shadow` off: every surface of a
   shadow-casting instance also draws into the shadow map.
 - Very thin parts (rods under 0.06 units, antenna wires) take `outline = false`; end them in a

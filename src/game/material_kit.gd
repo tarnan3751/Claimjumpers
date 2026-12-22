@@ -109,6 +109,7 @@ static var _texture: Texture2DArray
 static var _toon: ShaderMaterial
 static var _ink: ShaderMaterial
 static var _ink_selected: ShaderMaterial
+static var _ink_floating: ShaderMaterial
 static var _holo: ShaderMaterial
 static var _ghost_valid: ShaderMaterial
 static var _ghost_invalid: ShaderMaterial
@@ -152,6 +153,15 @@ static func ink() -> ShaderMaterial:
 	if _ink == null:
 		_ink = _ink_material(INK)
 	return _ink
+
+
+## The outline of a model that floats free of the ground (a planet, PlanetModels): the plain ink
+## with no clamp at world y = 0 (ink_body.gdshaderinc's `grounded`), so its lower half keeps its line.
+static func ink_floating() -> ShaderMaterial:
+	if _ink_floating == null:
+		_ink_floating = _ink_material(INK)
+		_ink_floating.set_shader_parameter("grounded", 0.0)
+	return _ink_floating
 
 
 ## The outline of a selected or lifted building.

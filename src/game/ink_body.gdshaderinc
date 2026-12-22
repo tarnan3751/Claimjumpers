@@ -3,9 +3,12 @@
 // pushes each vertex out along its normal and draws only the back faces, in ink_color.
 //
 // The line is ink_px pixels wide at a 720 px viewport height and scales with the viewport
-// height. The camera is orthographic, so that is a fixed share of its vertical extent:
+// height. Under an orthographic camera that is a fixed share of its vertical extent:
 // 2 / |PROJECTION_MATRIX[1][1]| world units span the viewport (abs, because the Compatibility
-// renderer flips the projection's Y when it draws into a render target). Each part's line is
+// renderer flips the projection's Y when it draws into a render target). Under a perspective
+// camera (the system view's, PlanetModels) the same is the span at one unit from the camera, so
+// the width grows with the vertex's distance in front of it and the line keeps its pixels at any
+// depth; an orthographic projection's last element is 1, a perspective one's 0. Each part's line is
 // that times its ink factor, which the outline mesh carries in UV.x as the line's thinning,
 // 1 - ink (LowPolyMesh.ink): 0, the full line, but on a figure's parts (Figures.FIGURE_INK and
 // FIGURE_INK_MASS), and on any mesh with no UV at all (the terrain's hull). One material, one width uniform; the factor lives in
@@ -14,7 +17,8 @@
 // The push never takes a vertex below the ground (world y = 0) unless it already was, so a
 // building's bottom edge does not dip into the ground. Instances scale uniformly, and only
 // moving parts turn about any axis but Y, high enough above the ground that the clamp does not
-// reach them, so the ground's height in model space is -origin.y / scale.
+// reach them, so the ground's height in model space is -origin.y / scale. A model that floats free
+// of any ground (a planet, MaterialKit.ink_floating) takes `grounded` 0 and is pushed out all round.
 //
 // The outline carries its parts' flags (UV2.y) and phases (COLOR.a), and moves each vertex as
 // the body's shader does (effects.gdshaderinc: MOVE, held by move_hold as the body is, RIG, BOB and
@@ -27,6 +31,9 @@
 
 uniform float ink_px = 2.2;
 uniform vec4 ink_color : source_color = vec4(0.106, 0.102, 0.18, 1.0);
+// 1: the push never takes a vertex below world y = 0 (every model standing on the ground); 0: no
+// clamp (a planet).
+uniform float grounded = 1.0;
 #ifdef REVEAL
 varying float site_y;
 #endif
@@ -44,8 +51,13 @@ void vertex() {
 	effect_rig(flags, CUSTOM1, CUSTOM2, CUSTOM0, CUSTOM3, INSTANCE_CUSTOM, clock, UV, rigged, normal);
 	vec3 spun = effect_gait_of(flags, rigged, INSTANCE_CUSTOM, clock, MODEL_MATRIX[3].xyz);
 	vec3 moved = effect_vertex(spun, normal, UV.y, move_after_flags(flags), phase, MODEL_MATRIX, clock);
+	if (PROJECTION_MATRIX[3][3] < 0.5) {
+		width *= -(MODELVIEW_MATRIX * vec4(moved, 1.0)).z;
+	}
 	vec3 pushed = moved + normalize(normal) * width / scale;
-	pushed.y = max(pushed.y, min(moved.y, -MODEL_MATRIX[3][1] / scale));
+	if (grounded > 0.5) {
+		pushed.y = max(pushed.y, min(moved.y, -MODEL_MATRIX[3][1] / scale));
+	}
 	VERTEX = pushed;
 #ifdef GHOST_OVER
 	VERTEX = ghost_lifted(VERTEX, MODEL_MATRIX, INV_VIEW_MATRIX[2].xyz);
