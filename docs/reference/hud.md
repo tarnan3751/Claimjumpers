@@ -904,7 +904,21 @@ Queries: `target()`, `field()`, `is_waiting()`, `minimap()`, `attack_button()`, 
 band's colour (`SectorMap.BAND_COLORS` is the same). The sheet is `MOUSE_FILTER_STOP` over its own
 rect, so no touch on it reaches what lies under it, and its containers are IGNORE; it plays its own
 buttons' taps in any host, and its host the sound of its opening (the sector map's `field_open`).
-Inside the sector map it fills the page under the header, looking as the detail always has.
+Inside the sector map it fills the page under the header, looking as
+the detail always has (the minimap also no wider than the right column leaves, which never binds
+there). **Narrow**, under 820 px across (`WIDE_MIN`: the minimap's least side, the gap and Back's
+and Attack's widths), as docked in a column at the right of a screen, it stacks its columns
+(`_arrange`, on a resize): on top the minimap, with the legend beside it taking the width left
+(wrapping into rows), the minimap as large as the legend's widest chip and the column under it leave,
+120 to 540 px (`NARROW_MINIMAP_MIN`; under about 300 it takes the scan plate's look), 12 px over the
+rest (`NARROW_GAP`); under it the right column as one, the name cut with an ellipsis where it would
+run past the width with the chip at the right end, and Attack taking the width Back leaves. Measured
+on the template base's hard field (loot chips in two rows): at 420 px across it holds without
+clipping from 720 px tall (minimap 201 px) down to 640 (688: 169 px; 642, the harness's notched phone:
+123 px); its least width is 348 px (the tiles' words and the buttons). Shorter or narrower than that,
+it overflows at its bottom or its right by the shortfall, and nothing scrolls. Its tiles' and buttons'
+hard shadows fall up to 8 px outside its rect, at the right and the bottom, as everywhere in the
+HUD, so a screen docking it leaves that room.
 
 **The minimap** (`TargetSheet.Minimap`) draws a field from above with `HudIcon.Pen`, one triangle array,
 on a trough tile (`TROUGH`, a 4 px ink border, a hard shadow: 5 px on a card, 7 on the detail),

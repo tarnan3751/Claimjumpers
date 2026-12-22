@@ -9,7 +9,10 @@ extends Control
 ## strip over its corner, and the legend under it, a row of swatch chips; on the right the colony's
 ## name in yellow with its Command Center's chip, its loot on paper chips, what its field holds on
 ## four paper tiles, and Back and Attack at the bottom right. The chips, the swatches and the tiles
-## are one drawing (Art) under their words.
+## are one drawing (Art) under their words. Narrower than WIDE_MIN (docked in a column beside the
+## planets) the columns stack (_arrange): the minimap with the legend beside it on top, as large
+## as the rest leaves, then the rest as one column, its name cut short with an ellipsis when too
+## long, Attack taking the row's width beside Back.
 ##
 ## A target is shown with its field (show_target), or before the field has been laid out, waiting:
 ## the minimap's ground alone, the tiles' figures WAITING and Attack disabled, until set_field
@@ -37,6 +40,12 @@ const LEGEND_GAP := 12
 const SWATCH := 14.0
 const ATTACK_SIZE := Vector2(300, 72)
 const BACK_SIZE := Vector2(170, 72)
+## Narrower than WIDE_MIN (the minimap's least side, the gap and the right column's least width,
+## Back's and Attack's) the sheet stacks its columns; there the room between the minimap's block
+## and the rest, and the minimap's least side (its scan plate's look below BOLD's).
+const WIDE_MIN := 820.0
+const NARROW_GAP := 12
+const NARROW_MINIMAP_MIN := 120.0
 ## What the minimap draws, by the role of the building: its colour and its legend's word.
 const WALL_COLOR := MaterialKit.HULL_MID
 const DEFENCE_COLOR := MaterialKit.DEFENCE
@@ -70,6 +79,11 @@ var _words: Array[Label] = []
 var _legend: Control
 var _back_button: Button
 var _attack_button: Button
+## The containers _arrange turns, and whether the columns are stacked.
+var _page: BoxContainer
+var _left: BoxContainer
+var _side: VBoxContainer
+var _narrow: bool = false
 
 
 ## Builds the sheet; the screen that holds it places, shows and hides it.
@@ -80,29 +94,30 @@ func setup(catalog: Catalog) -> void:
 	var art := Art.new()
 	add_child(art)
 	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var page := HBoxContainer.new()
-	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	page.add_theme_constant_override("separation", DETAIL_GAP)
-	add_child(page)
-	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_page = BoxContainer.new()
+	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_page.add_theme_constant_override("separation", DETAIL_GAP)
+	add_child(_page)
+	_page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var left := VBoxContainer.new()
-	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	left.add_theme_constant_override("separation", LEGEND_GAP)
-	page.add_child(left)
+	_left = BoxContainer.new()
+	_left.vertical = true
+	_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_left.add_theme_constant_override("separation", LEGEND_GAP)
+	_page.add_child(_left)
 	_minimap = Minimap.new()
 	_minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_minimap.cast = Hud.SHADOW_CARD
 	_minimap.custom_minimum_size = Vector2.ONE * MINIMAP_MIN
 	_minimap.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	left.add_child(_minimap)
+	_minimap.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_left.add_child(_minimap)
 	# One row, wrapping only where the minimap is too small for it (a narrow safe area).
 	_legend = HFlowContainer.new()
 	_legend.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_legend.add_theme_constant_override("h_separation", 6)
 	_legend.add_theme_constant_override("v_separation", 8)
-	left.add_child(_legend)
-	_legend.resized.connect(_fit)
+	_left.add_child(_legend)
 	for entry: Array in LEGEND:
 		var chip := _chip(_legend, 6.0)
 		var row := _row(chip, 4)
@@ -110,13 +125,14 @@ func setup(catalog: Catalog) -> void:
 		_label(row, str(entry[0]), &"SectorLegend")
 		art.add_slab(chip, Hud.TROUGH, Hud.CHIP_RING, Vector2(3, 3), Vector2.ZERO)
 		art.add_slab(swatch, entry[1], Hud.CHIP_RING, Vector2.ZERO, Vector2.ZERO, 0.0)
-	resized.connect(_fit)
 
 	var side := VBoxContainer.new()
 	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side.add_theme_constant_override("separation", 12)
-	page.add_child(side)
+	_page.add_child(side)
+	_side = side
 	var title := _row(side, 18)
 	_name = _label(title, RaidTargets.OUTPOST_NAME, &"SectorName")
 	_name.uppercase = true
@@ -182,6 +198,10 @@ func setup(catalog: Catalog) -> void:
 		if _target != null and not _field.is_empty():
 			attack_pressed.emit(_target.index, _field))
 	buttons.add_child(_attack_button)
+	# Fitted once every part it reads is built.
+	_legend.resized.connect(_fit)
+	_side.minimum_size_changed.connect(_fit)
+	resized.connect(_fit)
 
 
 ## Shows `target`: its band, name, Command Center and loot, and its field (set_field), waiting
@@ -250,13 +270,39 @@ static func band_skulls(catalog: Catalog) -> Dictionary[String, int]:
 	return skulls
 
 
-## The minimap's side: as tall as the sheet leaves above the legend, between MINIMAP_MIN and
-## MINIMAP_MAX.
+## The columns side by side from WIDE_MIN across, else stacked (_arrange); then the minimap's side.
+## Side by side: as tall as the sheet leaves above the legend and as wide as the right column
+## leaves, between MINIMAP_MIN and MINIMAP_MAX. Stacked: as large as the legend's widest chip
+## beside it and the column under it leave, between NARROW_MINIMAP_MIN and MINIMAP_MAX.
 func _fit() -> void:
-	var room := size.y - _legend.size.y - LEGEND_GAP - _minimap.cast.y
-	var side := clampf(floorf(room), MINIMAP_MIN, MINIMAP_MAX)
+	if (size.x < WIDE_MIN) != _narrow:
+		_arrange(size.x < WIDE_MIN)
+	var room := minf(size.y - _legend.size.y - LEGEND_GAP - _minimap.cast.y,
+		size.x - DETAIL_GAP - _side.get_combined_minimum_size().x)
+	var least := MINIMAP_MIN
+	if _narrow:
+		var across := size.x - _legend.get_combined_minimum_size().x - LEGEND_GAP - _minimap.cast.x
+		var down := size.y - _side.get_combined_minimum_size().y - NARROW_GAP - _minimap.cast.y
+		room = minf(across, down)
+		least = NARROW_MINIMAP_MIN
+	var side := clampf(floorf(room), least, MINIMAP_MAX)
 	if _minimap.custom_minimum_size.x != side:
 		_minimap.custom_minimum_size = Vector2(side, side)
+
+
+## The columns stacked (`narrow`) or side by side: the page and the minimap's block turned, the
+## legend taking the width beside the minimap, the name cut short rather than widening the sheet,
+## Attack taking the width Back leaves.
+func _arrange(narrow: bool) -> void:
+	_narrow = narrow
+	_page.vertical = narrow
+	_page.add_theme_constant_override("separation", NARROW_GAP if narrow else DETAIL_GAP)
+	_left.vertical = not narrow
+	_legend.size_flags_horizontal = Control.SIZE_EXPAND_FILL if narrow else Control.SIZE_FILL
+	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if narrow else TextServer.OVERRUN_NO_TRIMMING
+	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL if narrow else Control.SIZE_FILL
+	_attack_button.custom_minimum_size = Vector2(0, ATTACK_SIZE.y) if narrow else ATTACK_SIZE
+	_attack_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL if narrow else Control.SIZE_FILL
 
 
 ## What a field holds, for the tiles, a figure and its word each: its defences, walls, storages
