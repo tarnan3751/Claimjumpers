@@ -12,16 +12,24 @@ extends Control
 ##     countdown, the close button; the room between the title and the first button showing is the
 ##     HUD's toast's (toast_zone_changed); under it the yellow hint while the sector's snapshot is
 ##     of a lower Command Center than the base's;
-##   a label a planet, following it on screen (one loop, _lay_out_labels, run only when the view
-##     changed), its screen size the same at every zoom: far (the planet under NEAR_PX across) the
-##     band's colour as a chip with its skulls and the total loot in short (every target of a scan
-##     holds the same mix of resources, so a single coin would say nothing); near three short
-##     lines, the colony's name, "Rival colony · CC n" with the band's skulls, and the loot's coins
-##     with their amounts in short (Format.compact); a cleared planet's the CLEARED stamp; the home
-##     planet's "HOME" and its Command Center level. Each goes below its planet (clear of its rings
-##     and moons), or beside or above it where that would cover another label, a planet, the header
-##     or the sheet, and is left out where every place would; the selected planet's is hidden while
-##     the sheet shows the same, and the selection marker (SelectionMarker) frames that planet instead;
+##   a label a planet, following it on screen (one loop, _lay_out_labels, run in a frame the view
+##     changed or a label is still moving, after the camera has moved), its screen size the same at
+##     every zoom: far (the planet under NEAR_PX across) the band's colour as a chip with its skulls
+##     and the total loot in short (every target of a scan holds the same mix of resources, so a
+##     single coin would say nothing); near three short lines, the colony's name, "Rival colony · CC
+##     n" with the band's skulls, and the loot's coins with their amounts in short (Format.compact);
+##     a cleared planet's the CLEARED stamp; the home planet's "HOME" and its Command Center level.
+##     Each goes below its planet (clear of its rings and moons), or beside or above it where that
+##     would cover another label, a planet, the header or the sheet, and is left out where every
+##     place would; the selected planet's is hidden while the sheet shows the same, and the
+##     selection marker (SelectionMarker) frames that planet instead. A label is placed on its
+##     planet's projection every frame and only its offset from it eases: it keeps its side while
+##     that side fits and glides round to another (GLIDE_SECONDS) only when it no longer does; it
+##     fades in and out (FADE_IN, FADE_OUT) where it shows and hides, needing ROOM_MARGIN more room
+##     to appear than to stay, and rests REST after a change before it changes again; it turns near at
+##     NEAR_PX and far again only under NEAR_BACK of it, cross-fading its two looks (LOOK_SECONDS);
+##     the marker fades in and out and glides from planet to planet. A cut of the view (the way in,
+##     show_whole, a resize) places them afresh;
 ##   the TargetSheet, on a screen panel docked at the right (SHEET_SHARE of the width), the safe
 ##     area's full height, while a target is selected: waiting for its field (OutpostLayouts, a child
 ##     of the screen, laying it out off the main thread) and then with Attack, or cleared; its Back
@@ -109,6 +117,23 @@ const LABEL_SHADOW := Vector2(3, 3)
 const TAP_MIN := 72.0
 ## The selection marker's room outside the planet's reach, pixels.
 const MARKER_GAP := 10.0
+## The labels' moves, in seconds: a fade in and out, the cross-fade between the far and near looks,
+## the glide round to another side (and the marker's from planet to planet), the least a label rests
+## after a change (shown, hidden or on a side) before it changes again; the share of NEAR_PX under
+## which a near label turns far again; the room, pixels, a hidden label needs past a place to appear
+## in it, from other labels and planets, and more from the screen's edges, the header and the sheet
+## (EDGE_ROOM, and how far its planet moves in REST at the speed it moves now); the scale a label
+## grows from as it fades in, from its planet's side, and the marker's, which closes in on it.
+const FADE_IN := 0.15
+const FADE_OUT := 0.12
+const LOOK_SECONDS := 0.18
+const GLIDE_SECONDS := 0.2
+const REST := 0.4
+const NEAR_BACK := 0.88
+const ROOM_MARGIN := 6.0
+const EDGE_ROOM := 24.0
+const APPEAR_SCALE := 0.85
+const MARKER_SCALE := 1.2
 ## The transition: the base's pull-back and the system's ease out, the system's ease in and the
 ## base's return, in seconds; how far the base's camera pulls back (its size times this), and the
 ## share of the pull-back done before the iris starts to close; the fade of a quick opening (the
@@ -195,22 +220,53 @@ var _whole: Vector4 = Vector4.ZERO
 var _laid_revision: int = -1
 var _laid_size: Vector2 = Vector2.ZERO
 ## Per planet (the home planet's first), at the last layout: its screen centre and radius; and per
-## label its rect, shown or not.
+## label the rect it is heading for, shown or not (1 while it shows or fades in, 0 while it fades
+## out or is hidden), and the rect it is drawn at.
 var _centres: PackedVector2Array = PackedVector2Array()
 var _radii: PackedFloat32Array = PackedFloat32Array()
-## Per planet, how far its rings and moons reach on screen, which its own label keeps clear of.
+## Per planet, how far its rings and moons reach on screen, which its own label keeps clear of; and
+## how fast its centre and its reach move on screen, pixels a second (0 after a cut).
 var _reaches: PackedFloat32Array = PackedFloat32Array()
+var _speeds: PackedFloat32Array = PackedFloat32Array()
+## The room the labels keep inside at the last layout: the screen under the header (and the hint)
+## and left of the sheet.
+var _room_rect: Rect2 = Rect2()
 var _rects: Array[Rect2] = []
 var _shown: PackedByteArray = PackedByteArray()
+var _drawn: Array[Rect2] = []
+## Per label, its moves (_step_label): its side (-1 for none), its alpha, its look (0 far to 1 near,
+## linear), its glide round to its side (0 to 1, 1 done) from its centre's offset from its planet
+## when the glide began, that offset as last drawn, and the seconds since it last appeared or hid and
+## since it last changed side.
+var _sides: PackedInt32Array = PackedInt32Array()
+var _alphas: PackedFloat32Array = PackedFloat32Array()
+var _looks: PackedFloat32Array = PackedFloat32Array()
+var _glides: PackedFloat32Array = PackedFloat32Array()
+var _glide_from: PackedVector2Array = PackedVector2Array()
+var _offsets: PackedVector2Array = PackedVector2Array()
+var _since: PackedFloat32Array = PackedFloat32Array()
+var _turned: PackedFloat32Array = PackedFloat32Array()
+## The marker's moves: its planet (-1 for none), its alpha, its glide from the planet before (its
+## centre's offset from its planet and its side when the glide began, and as last drawn).
+var _marker_k: int = -1
+var _marker_alpha: float = 0.0
+var _marker_glide: float = 1.0
+var _marker_from: Vector2 = Vector2.ZERO
+var _marker_from_side: float = 0.0
+var _marker_offset: Vector2 = Vector2.ZERO
+var _marker_side: float = 0.0
+## Whether a label or the marker is still moving (the next frame lays them out again), and whether
+## the next layout is a cut (every label placed afresh, nothing glides).
+var _moving: bool = false
+var _fresh: bool = true
 ## The seconds the Scan button last showed, so a tick sets its text only when they changed.
 var _scan_seconds: int = -1
 
 
-## A planet's label: its root (a column that sizes itself) and its two looks, with the stamp.
 ## The selected planet's marker: four comic corner brackets round a square, each a paper keyline
 ## under a stroke of the band's colour (so it reads on space and on a nebula plate), drawn in code (lines, so a redraw as the camera eases allocates
-## nothing) and sized and placed by the screen's layout loop (_lay_out_labels), just outside the
-## planet's reach.
+## nothing) and sized, placed and faded by the screen's layout loop (_lay_out_labels), just outside
+## the planet's reach.
 class SelectionMarker:
 	extends Control
 
@@ -243,8 +299,13 @@ class SelectionMarker:
 				draw_line(at - down * width * 0.5, at + down * arm, tint, width)
 
 
+## A planet's label: its root (placed and sized by the layout loop, its alpha and scale its fade) and
+## its two looks, each a column of its box over its own CLEARED stamp, cross-faded by the loop (the
+## home planet's one look its near column, far_column null).
 class PlanetLabel:
-	var root: VBoxContainer
+	var root: Control
+	var far_column: VBoxContainer
+	var near_column: VBoxContainer
 	var far: PanelContainer
 	var far_total: Label
 	var far_skulls: Array[Control] = []
@@ -255,6 +316,8 @@ class PlanetLabel:
 	var loot: Dictionary[String, Label] = {}
 	var skulls: Array[Control] = []
 	var stamp: PanelContainer
+	var far_stamp: PanelContainer
+	## The look it is heading for.
 	var is_near: bool = false
 
 
@@ -291,6 +354,7 @@ func setup(catalog: Catalog) -> void:
 	_labels.append(_build_home_label())
 	for index: int in catalog.expedition_field_count():
 		_labels.append(_build_label())
+	_size_label_moves()
 
 	var column := VBoxContainer.new()
 	_column = column
@@ -400,6 +464,7 @@ func open(state: BaseState, quick: bool = false) -> void:
 	_labels_holder.visible = false
 	_selected = -1
 	_show_sheet(false)
+	_reset_labels(0)
 	# A selection's widened limits never outlive the screen (Attack's close() keeps the selection).
 	_view.camera.drop_allowance()
 	refresh(state)
@@ -465,6 +530,7 @@ func finish_transition() -> void:
 func show_whole() -> void:
 	_frame_system()
 	_show_whole(false)
+	_fresh = true
 	_lay_out_labels()
 
 
@@ -536,6 +602,7 @@ func _swap(system: bool) -> void:
 		_view.camera.make_current()
 		_view.camera.place(Vector3.ZERO, _view.camera.min_distance)
 		_laid_revision = -1
+		_fresh = true
 	else:
 		_view.camera.stop()
 		_view.camera.drop_allowance()
@@ -559,11 +626,12 @@ func _process(delta: float) -> void:
 		_laid_revision = -1
 	if _phase == Phase.OPEN or _phase == Phase.SYSTEM_IN:
 		var view_size := get_viewport_rect().size
-		if _view.camera.revision != _laid_revision or view_size != _laid_size:
+		if _view.camera.revision != _laid_revision or view_size != _laid_size or _moving:
 			if view_size != _laid_size and _laid_size != Vector2.ZERO:
 				_frame_system()
 				_show_sheet(_sheet_panel.visible)
-			_lay_out_labels()
+				_fresh = true
+			_lay_out_labels(delta)
 
 
 ## The way in or out, a frame on: the iris and the base's camera for the phase's share done.
@@ -682,6 +750,9 @@ func refresh(state: BaseState) -> void:
 		_view.show_planets(state.cc_level(), targets, animate)
 		_fill_labels()
 		var new_set := old_ids.size() != targets.size() or (not targets.is_empty() and not old_ids.has(targets[0].id))
+		if new_set:
+			# A new set's labels fade in at their own planets, none carried over from the old.
+			_reset_labels(1)
 		if _selected >= 0 and new_set:
 			deselect()
 		elif _selected >= 0 and _view.targets[_selected].cleared:
@@ -841,8 +912,8 @@ func is_sheet_open() -> bool:
 
 
 ## The planet a tap at `at` (screen pixels) picks: 0 for the home planet, i + 1 for target i, -1
-## for none. A planet's disc counts grown to TAP_MIN across; a label shown counts as its planet; of
-## several, the nearest centre wins.
+## for none. A planet's disc counts grown to TAP_MIN across; a label shown (or fading in, where it is
+## drawn; not one fading out) counts as its planet; of several, the nearest centre wins.
 func pick(at: Vector2) -> int:
 	if _laid_revision != _view.camera.revision:
 		_lay_out_labels()
@@ -851,7 +922,7 @@ func pick(at: Vector2) -> int:
 	for k: int in _centres.size():
 		var reach := maxf(_radii[k], TAP_MIN * 0.5)
 		var away := at.distance_to(_centres[k])
-		var hit := away <= reach or (_shown[k] == 1 and _rects[k].has_point(at))
+		var hit := away <= reach or (_shown[k] == 1 and _drawn[k].has_point(at))
 		if hit and away < nearest:
 			nearest = away
 			best = k
@@ -869,104 +940,369 @@ func _on_tapped(at: Vector2) -> void:
 		deselect()
 
 
-## The labels over their planets, for the view as it is now: each planet's screen centre and
-## radius, each label's look (near or far) by its planet's size, and its place, the first of below,
-## right, left and above that lies under the header and the hint, left of the sheet and on screen,
-## and covers no label placed before it and no planet, or none (hidden).
-## Allocates nothing but a look's change (its container sorting again).
-func _lay_out_labels() -> void:
+## The labels over their planets, for the view as it is now, and their moves `delta` seconds on (0
+## for a layout alone, as pick's): each planet's screen centre and radius; each label's look, near
+## from NEAR_PX across and far again under NEAR_BACK of it; its place (_place_label), the rect it
+## heads for; then its moves stepped (_step_label) and it drawn on its planet's centre this frame
+## (_draw_label); then the selection marker's. Allocates nothing but a look's column shown again (its
+## container sorting).
+func _lay_out_labels(delta: float = 0.0) -> void:
 	var camera := _view.camera
 	_laid_revision = camera.revision
 	_laid_size = get_viewport_rect().size
+	var fresh := _fresh
+	_fresh = false
+	_moving = false
 	var count := _view.targets.size() + 1
 	if _centres.size() != count:
 		_centres.resize(count)
 		_radii.resize(count)
 		_reaches.resize(count)
-		_shown.resize(count)
-		_rects.resize(count)
+		_speeds.resize(count)
+		fresh = true
 	var view := get_viewport_rect().size
 	var to_local := _labels_holder.get_global_transform().affine_inverse()
 	for k: int in count:
 		var centre := Vector3.ZERO if k == 0 else SystemView.place_of(_view.targets[k - 1])
 		var radius := PlanetModels.HOME_RADIUS if k == 0 else _view.targets[k - 1].radius
 		var reach := PlanetModels.HOME_REACH if k == 0 else SystemView.reach_of(_view.targets[k - 1])
+		var was := _centres[k]
+		var was_reach := _reaches[k]
 		_centres[k] = camera.project(centre, camera.focus, camera.distance, view)
 		_radii[k] = camera.screen_radius(centre, radius, camera.focus, camera.distance, view)
 		_reaches[k] = camera.screen_radius(centre, reach, camera.focus, camera.distance, view)
+		# Its centre's speed and its reach's (a zoom carries a label out as the reach grows).
+		if fresh:
+			_speeds[k] = 0.0
+		elif delta > 0.0:
+			var moved := was.distance_to(_centres[k]) + absf(_reaches[k] - was_reach)
+			_speeds[k] = lerpf(_speeds[k], moved / delta, 0.5)
 	# The labels keep under the header (and the hint) and left of the sheet.
 	var screen := Rect2(Vector2.ZERO, view)
 	var top := (_hint if _hint.visible else _header).get_global_rect().end.y
 	screen = screen.intersection(Rect2(0.0, top,
 		_sheet_panel.get_global_rect().position.x if _sheet_panel.visible else view.x, view.y - top))
+	_room_rect = screen
 	for k: int in _labels.size():
 		var label := _labels[k]
 		if k >= count:
-			label.root.visible = false
+			_hide_label(k)
 			continue
 		if k > 0:
-			_set_near(label, _radii[k] * 2.0 >= NEAR_PX)
-		var box := label.root.get_combined_minimum_size()
-		_shown[k] = 0
-		# The selected planet's label gives way to the sheet, which says the same.
-		var selected := _sheet_panel.visible and k == _selected + 1
-		if not selected and Rect2(Vector2.ZERO, view).has_point(_centres[k]):
-			for side: int in 4:
-				var rect := _label_rect(k, box, side)
-				if screen.encloses(rect) and _clear(rect, k):
-					_rects[k] = rect
-					_shown[k] = 1
-					break
-		label.root.visible = _shown[k] == 1
+			var across := _radii[k] * 2.0
+			label.is_near = across >= NEAR_PX or (label.is_near and not fresh and across >= NEAR_PX * NEAR_BACK)
+		_place_label(k, _look_size(label, 1.0 if label.is_near else 0.0), screen, Rect2(Vector2.ZERO, view), fresh)
+		_step_label(k, delta, fresh)
+		_draw_label(k, to_local)
+	_lay_out_marker(count, delta, to_local)
+
+
+## Label `k`'s place for a box of `box` (the look it is heading for), the room it keeps inside
+## `screen` (under the header and the hint, left of the sheet, on the screen `view`): kept on its side
+## while that side still lies in `screen` and covers no planet and no label placed before it;
+## otherwise the first of below, right, left and above that does, with ROOM_MARGIN to spare if one
+## will, else without. None (hidden) for the selected planet while the sheet shows it, or where no
+## place will do. `screen` and the planets are hard limits: a label crossing one changes side or hides
+## at once. So that nothing chatters, a label rests REST seconds after each change: one that appeared
+## a moment ago keeps its side rather than hide where only another label is in its way, one that
+## changed side a moment ago hides rather than change side again, and one that hid a moment ago stays
+## hidden. A hidden label appears only on a side clear of the hard limits (the planets as well) by
+## EDGE_ROOM and by how far its planet moves in REST at its speed now, its planet's centre as far
+## inside `view`, and not while the camera eases (a selection's framing, a relax), so one drifting
+## off does not fade in only to fade out. A `fresh` layout (a cut) places it as a hidden one, with no
+## margins, and starts no rest.
+func _place_label(k: int, box: Vector2, screen: Rect2, view: Rect2, fresh: bool) -> void:
+	var showing := _shown[k] == 1 and _sides[k] >= 0 and not fresh
+	var rest := REST if fresh else 0.0
+	# The selected planet's label gives way to the sheet, which says the same.
+	var selected := _sheet_panel.visible and k == _selected + 1
+	var side := -1
+	if selected:
+		pass
+	elif showing:
+		var rect := _label_rect(k, box, _sides[k])
+		if _fits(rect, screen, k, 0.0, 0.0):
+			side = _sides[k]
+		elif _fits(rect, screen, k, 0.0, -1.0):
+			# Only another label is in its way: another side if it may turn, else held a moment.
+			if _turned[k] >= REST:
+				side = _first_fit(k, box, screen, ROOM_MARGIN)
+			if side < 0 and _since[k] < REST:
+				side = _sides[k]
+		elif _turned[k] >= REST:
+			# Past a hard limit: another side at once, or (turned a moment ago) gone at once.
+			side = _first_fit(k, box, screen, ROOM_MARGIN)
+	elif fresh:
+		side = _first_fit(k, box, screen, 0.0, 0.0)
+	elif _since[k] >= REST and not _view.camera.is_easing():
+		var edge := EDGE_ROOM + _speeds[k] * REST
+		if view.grow(-edge).has_point(_centres[k]):
+			side = _first_fit(k, box, screen.grow(-edge), ROOM_MARGIN, ROOM_MARGIN, edge)
+	if side < 0:
 		if _shown[k] == 1:
-			label.root.position = to_local * _rects[k].position
-			label.root.size = box
-	# The selected planet's marker, just outside its reach, while the sheet shows it.
-	_marker.visible = _sheet_panel.visible and _selected >= 0 and _selected + 1 < count
-	if _marker.visible:
-		var side := 2.0 * (_reaches[_selected + 1] + MARKER_GAP)
-		_marker.position = to_local * (_centres[_selected + 1] - Vector2.ONE * side * 0.5)
-		_marker.size = Vector2(side, side)
+			_since[k] = rest
+		_shown[k] = 0
+		return
+	if _shown[k] == 0:
+		_since[k] = rest
+	if side != _sides[k]:
+		# Seen, it glides round from where it is drawn; unseen, it is simply there.
+		_glides[k] = 0.0 if _alphas[k] > 0.0 and _sides[k] >= 0 and not fresh else 1.0
+		_glide_from[k] = _offsets[k]
+		_turned[k] = rest
+		_sides[k] = side
+	_rects[k] = _label_rect(k, box, side)
+	_shown[k] = 1
+
+
+## The first side for label `k`'s `box` that fits `screen` with `margin` to spare from planets
+## (`planets` when given) and labels placed before it, or failing that with `least`, or -1.
+func _first_fit(k: int, box: Vector2, screen: Rect2, margin: float, least: float = 0.0,
+		planets: float = -1.0) -> int:
+	for side: int in 4:
+		if _fits(_label_rect(k, box, side), screen, k, margin if planets < 0.0 else planets, margin):
+			return side
+	if margin == least:
+		return -1
+	for side: int in 4:
+		if _fits(_label_rect(k, box, side), screen, k, least, least):
+			return side
+	return -1
+
+
+## Whether `rect` lies in `screen` and, grown by `margin`, covers no planet and, grown by
+## `label_margin`, no label placed before label `k` (none considered for a `label_margin` under 0).
+func _fits(rect: Rect2, screen: Rect2, k: int, margin: float, label_margin: float) -> bool:
+	return screen.encloses(rect) and _clear(rect.grow(margin), k, false) \
+		and (label_margin < 0.0 or _clear(rect.grow(label_margin), k, true))
+
+
+## Label `k`'s moves `delta` seconds on: its alpha to 1 while it shows and to 0 while it does not,
+## its look to the one it heads for, its glide on; a label unseen (or a `fresh` layout) takes its
+## look and its side at once, and one faded out forgets its side.
+func _step_label(k: int, delta: float, fresh: bool) -> void:
+	var near := 1.0 if _labels[k].is_near else 0.0
+	if _alphas[k] <= 0.0 or fresh:
+		_looks[k] = near
+		_glides[k] = 1.0
+	var wanted := float(_shown[k])
+	if _alphas[k] < wanted:
+		_alphas[k] = minf(_alphas[k] + delta / FADE_IN, wanted)
+	else:
+		_alphas[k] = maxf(_alphas[k] - delta / FADE_OUT, wanted)
+	_looks[k] = move_toward(_looks[k], near, delta / LOOK_SECONDS)
+	_glides[k] = minf(_glides[k] + delta / GLIDE_SECONDS, 1.0)
+	_since[k] += delta
+	_turned[k] += delta
+	if _alphas[k] <= 0.0 and _shown[k] == 0:
+		_sides[k] = -1
+	if _alphas[k] != wanted or _looks[k] != near or _glides[k] < 1.0 or _since[k] < REST or _turned[k] < REST:
+		_moving = true
+
+
+## Label `k` drawn: on its planet's centre this frame plus its offset, the offset for its side and
+## its box as the looks' cross-fade has it, or, gliding, part way round from where the glide began;
+## kept inside the labels' room while it glides; its two looks laid in its box against its planet's
+## side, each at its share of the cross-fade; at
+## its alpha, grown from APPEAR_SCALE about its planet's side as it fades in. Its drawn rect (scaled as
+## drawn) is kept for picking, unseen as well.
+func _draw_label(k: int, to_local: Transform2D) -> void:
+	var label := _labels[k]
+	if _sides[k] < 0:
+		label.root.visible = false
+		return
+	var share := smoothstep(0.0, 1.0, _looks[k])
+	var box := _look_size(label, share)
+	var offset := _centre_offset(k, box, _sides[k])
+	if _glides[k] < 1.0:
+		var t := 1.0 - (1.0 - _glides[k]) * (1.0 - _glides[k])
+		offset = _arc(_glide_from[k], offset, t)
+	_offsets[k] = offset
+	var at := _centres[k] + offset - box * 0.5
+	if _glides[k] < 1.0:
+		# Round the planet, kept inside the labels' room it is gliding to a place in.
+		at = at.clamp(_room_rect.position, (_room_rect.end - box).max(_room_rect.position))
+	var anchor := _anchor(offset)
+	var grown := 1.0 - (1.0 - _alphas[k]) * (1.0 - _alphas[k])
+	var scale_now := lerpf(APPEAR_SCALE, 1.0, grown)
+	# As drawn: scaled about its planet's side.
+	_drawn[k] = Rect2(at + box * anchor * (1.0 - scale_now), box * scale_now)
+	label.root.visible = _alphas[k] > 0.0
+	if not label.root.visible:
+		return
+	label.root.position = to_local * at
+	label.root.size = box
+	label.root.pivot_offset = box * anchor
+	label.root.modulate.a = _alphas[k]
+	label.root.scale = Vector2.ONE * scale_now
+	_lay_look(label.near_column, box, anchor, share)
+	if label.far_column != null:
+		_lay_look(label.far_column, box, anchor, 1.0 - share)
+
+
+## A look's column in its label's `box`, against the side `anchor` says, at alpha `share` (hidden at
+## none).
+static func _lay_look(column: Control, box: Vector2, anchor: Vector2, share: float) -> void:
+	column.visible = share > 0.0
+	if not column.visible:
+		return
+	var size := column.get_combined_minimum_size()
+	column.size = size
+	column.position = (box - size) * anchor
+	column.modulate.a = share
+
+
+## Label `k` hidden at once, with no planet (fewer targets than labels).
+func _hide_label(k: int) -> void:
+	_shown[k] = 0
+	_alphas[k] = 0.0
+	_sides[k] = -1
+	_labels[k].root.visible = false
+
+
+## The selection marker, just outside its planet's reach, while the sheet shows a target: fading in
+## and out (a deselected planet's fading where it was), gliding from planet to planet over
+## GLIDE_SECONDS, closing in from MARKER_SCALE as it fades in.
+func _lay_out_marker(count: int, delta: float, to_local: Transform2D) -> void:
+	var on := marker_shown()
+	if on and _selected + 1 != _marker_k:
+		_marker_glide = 0.0 if _marker_alpha > 0.0 and _marker_k >= 0 and _marker_k < count else 1.0
+		if _marker_glide < 1.0:
+			_marker_from = _centres[_marker_k] + _marker_offset - _centres[_selected + 1]
+			_marker_from_side = _marker_side
+		_marker_k = _selected + 1
+	if _marker_k >= count:
+		_marker_k = -1
+		_marker_alpha = 0.0
+	var wanted := 1.0 if on else 0.0
+	if _marker_alpha < wanted:
+		_marker_alpha = minf(_marker_alpha + delta / FADE_IN, wanted)
+	else:
+		_marker_alpha = maxf(_marker_alpha - delta / FADE_OUT, wanted)
+	_marker_glide = minf(_marker_glide + delta / GLIDE_SECONDS, 1.0)
+	if _marker_alpha <= 0.0 and not on:
+		_marker_k = -1
+	_marker.visible = _marker_alpha > 0.0 and _marker_k >= 0
+	if _marker_alpha != wanted or _marker_glide < 1.0:
+		_moving = true
+	if not _marker.visible:
+		return
+	var side := 2.0 * (_reaches[_marker_k] + MARKER_GAP)
+	var offset := Vector2.ZERO
+	if _marker_glide < 1.0:
+		var t := 1.0 - (1.0 - _marker_glide) * (1.0 - _marker_glide)
+		offset = _marker_from.lerp(Vector2.ZERO, t)
+		side = lerpf(_marker_from_side, side, t)
+	_marker_offset = offset
+	_marker_side = side
+	_marker.position = to_local * (_centres[_marker_k] + offset - Vector2.ONE * side * 0.5)
+	_marker.size = Vector2(side, side)
+	_marker.pivot_offset = _marker.size * 0.5
+	_marker.modulate.a = _marker_alpha
+	var grown := 1.0 - (1.0 - _marker_alpha) * (1.0 - _marker_alpha)
+	_marker.scale = Vector2.ONE * lerpf(MARKER_SCALE, 1.0, grown)
 
 
 ## Label `k`'s rect of `box` on `side` of its planet: 0 below, 1 right, 2 left, 3 above.
 func _label_rect(k: int, box: Vector2, side: int) -> Rect2:
-	var centre := _centres[k]
+	return Rect2(_centres[k] + _centre_offset(k, box, side) - box * 0.5, box)
+
+
+## The centre of label `k`'s `box` on `side` of its planet, from the planet's centre: its reach and
+## LABEL_GAP out.
+func _centre_offset(k: int, box: Vector2, side: int) -> Vector2:
 	var reach := _reaches[k] + LABEL_GAP
 	match side:
 		0:
-			return Rect2(centre + Vector2(-box.x * 0.5, reach), box)
+			return Vector2(0.0, reach + box.y * 0.5)
 		1:
-			return Rect2(centre + Vector2(reach, -box.y * 0.5), box)
+			return Vector2(reach + box.x * 0.5, 0.0)
 		2:
-			return Rect2(centre + Vector2(-reach - box.x, -box.y * 0.5), box)
-	return Rect2(centre + Vector2(-box.x * 0.5, -reach - box.y), box)
+			return Vector2(-reach - box.x * 0.5, 0.0)
+	return Vector2(0.0, -reach - box.y * 0.5)
 
 
-## Whether `rect` covers no planet and no label placed before label `k`.
-func _clear(rect: Rect2, k: int) -> bool:
+## Part `t` of the way round the planet from offset `from` to offset `to`: the angle the shorter way
+## and the distance between theirs.
+static func _arc(from: Vector2, to: Vector2, t: float) -> Vector2:
+	if from.length() < 0.5 or to.length() < 0.5:
+		return from.lerp(to, t)
+	var turn := wrapf(to.angle() - from.angle(), -PI, PI)
+	return Vector2.from_angle(from.angle() + turn * t) * lerpf(from.length(), to.length(), t)
+
+
+## Where a box whose centre lies at `offset` from its planet holds against the planet's side, as a
+## share of the box: (0.5, 0) below, its top's middle; (0, 0.5) right; between them round a corner.
+static func _anchor(offset: Vector2) -> Vector2:
+	var most := maxf(absf(offset.x), absf(offset.y))
+	if most <= 0.0:
+		return Vector2(0.5, 0.5)
+	return Vector2(0.5, 0.5) - offset / most * 0.5
+
+
+## Label `label`'s box at `share` of the way from its far look to its near (the home planet's one).
+static func _look_size(label: PlanetLabel, share: float) -> Vector2:
+	var near := label.near_column.get_combined_minimum_size()
+	if label.far_column == null:
+		return near
+	return label.far_column.get_combined_minimum_size().lerp(near, share)
+
+
+## Whether `rect` covers no planet (`labels` false) or no label placed before label `k` (true).
+func _clear(rect: Rect2, k: int, labels: bool) -> bool:
 	for j: int in _centres.size():
+		if labels:
+			if j < k and _shown[j] == 1 and _rects[j].intersects(rect):
+				return false
+			continue
 		var nearest := Vector2(clampf(_centres[j].x, rect.position.x, rect.end.x),
 			clampf(_centres[j].y, rect.position.y, rect.end.y))
 		if nearest.distance_to(_centres[j]) < _radii[j]:
 			return false
-		if j < k and _shown[j] == 1 and _rects[j].intersects(rect):
-			return false
 	return true
 
 
-## Label `label` in its near look or its far one.
-func _set_near(label: PlanetLabel, near: bool) -> void:
-	if label.near.visible == near and label.far.visible != near:
-		return
-	label.is_near = near
-	label.near.visible = near
-	label.far.visible = not near
+## The labels from `from` on hidden at once with nothing in motion (and, from the targets' first, the
+## marker, which frames a target), and the next layout a cut.
+func _reset_labels(from: int) -> void:
+	for k: int in range(from, _labels.size()):
+		_hide_label(k)
+		_glides[k] = 1.0
+		_since[k] = REST
+		_turned[k] = REST
+	if from <= 1:
+		_marker_k = -1
+		_marker_alpha = 0.0
+		_marker.visible = false
+	_fresh = true
+
+
+## The labels' moves sized for the labels there are, the new ones hidden.
+func _size_label_moves() -> void:
+	var before := _sides.size()
+	var count := _labels.size()
+	_shown.resize(count)
+	_rects.resize(count)
+	_drawn.resize(count)
+	_sides.resize(count)
+	_alphas.resize(count)
+	_looks.resize(count)
+	_glides.resize(count)
+	_glide_from.resize(count)
+	_offsets.resize(count)
+	_since.resize(count)
+	_turned.resize(count)
+	_reset_labels(before)
 
 
 ## Every target's label filled from its target: the name, the owner and Command Center, the loot,
-## the skulls, the far chip's band and coin, the stamp.
+## the skulls, the far chip's band and coin, the stamps; a label made for a target the pool has none
+## for (the pool is made for the catalog's fields).
 func _fill_labels() -> void:
+	if _labels.size() < _view.targets.size() + 1:
+		while _labels.size() < _view.targets.size() + 1:
+			_labels.append(_build_label())
+		_size_label_moves()
 	for k: int in range(1, _labels.size()):
 		var label := _labels[k]
 		if k - 1 >= _view.targets.size():
@@ -988,6 +1324,7 @@ func _fill_labels() -> void:
 		label.far.add_theme_stylebox_override("panel", _far_box(target.band))
 		label.near.add_theme_stylebox_override("panel", _near_box(target.band))
 		label.stamp.visible = target.cleared
+		label.far_stamp.visible = target.cleared
 	_laid_revision = -1
 
 
@@ -1042,7 +1379,10 @@ func hint_strip() -> Control:
 
 
 ## Planet `k`'s (0 the home planet, i + 1 target i) screen centre and radius at the last layout, and
-## its label (its root), whether it shows, its rect and whether it is near.
+## its label: its root; whether it shows (true while it shows or fades in, false while it fades out
+## or is hidden); the rect it heads for (its side's, for the look it heads for) and the rect it is
+## drawn at, the same once it has stopped moving; whether it is near (the look it heads for); its
+## side (0 below, 1 right, 2 left, 3 above, -1 none) and its alpha.
 func planet_centre(k: int) -> Vector2:
 	return _centres[k]
 
@@ -1060,9 +1400,14 @@ func planet_count() -> int:
 	return _centres.size()
 
 
-## The selection marker (shown while a target is selected).
+## The selection marker (drawn while a target is selected and while it fades out after), and whether
+## it is to show (a target selected, the sheet showing).
 func marker() -> Control:
 	return _marker
+
+
+func marker_shown() -> bool:
+	return _sheet_panel.visible and _selected >= 0 and _selected < _view.targets.size()
 
 
 ## The iris of the way in and out.
@@ -1082,8 +1427,26 @@ func label_rect(k: int) -> Rect2:
 	return _rects[k]
 
 
+func label_drawn_rect(k: int) -> Rect2:
+	return _drawn[k]
+
+
 func label_near(k: int) -> bool:
 	return _labels[k].is_near
+
+
+func label_side(k: int) -> int:
+	return _sides[k]
+
+
+func label_alpha(k: int) -> float:
+	return _alphas[k]
+
+
+## The room the labels keep inside at the last layout (under the header and the hint, left of the
+## sheet, on screen).
+func label_room() -> Rect2:
+	return _room_rect
 
 
 ## Label `k`'s words as shown (the near look's and the far one's alike): the name, the owner's line
@@ -1148,25 +1511,23 @@ static func _box(fill: Color, border: float, line: Color, shadow: Vector2, pad: 
 	return box
 
 
-## A target's label, hidden until laid out: the far chip (a coin on the band's colour), the near box
-## (the name, the owner and Command Center, the loot's rows, the skulls) and the stamp under them.
+## A target's label, hidden until laid out: its far look (the chip, the band's skulls and the total
+## loot on the band's colour) and its near (the name, the owner and Command Center with the skulls,
+## the loot's rows), each a column over its own stamp.
 func _build_label() -> PlanetLabel:
 	var label := PlanetLabel.new()
-	label.root = VBoxContainer.new()
-	label.root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.root.alignment = BoxContainer.ALIGNMENT_CENTER
-	label.root.add_theme_constant_override("separation", 4)
-	label.root.visible = false
-	_labels_holder.add_child(label.root)
-	label.far = _panel(label.root, _far_box(""))
+	label.root = _label_root()
+	label.far_column = _look_column(label.root)
+	label.far = _panel(label.far_column, _far_box(""))
 	label.far.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var far_row := _row(label.far, 2)
 	for s: int in _band_skulls.size():
 		label.far_skulls.append(_icon(far_row, "skull", SKULL))
 	label.far_total = _label(far_row, "", &"BadgeText")
-	label.near = _panel(label.root, _near_box(""))
+	label.far_stamp = _stamp(label.far_column)
+	label.near_column = _look_column(label.root)
+	label.near = _panel(label.near_column, _near_box(""))
 	label.near.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	label.near.visible = false
 	var lines := VBoxContainer.new()
 	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lines.add_theme_constant_override("separation", 0)
@@ -1183,23 +1544,17 @@ func _build_label() -> PlanetLabel:
 		_icon(item, res, COIN_SMALL)
 		label.loot_rows[res] = item
 		label.loot[res] = _label(item, "", &"InfoDetail")
-	label.stamp = _panel(label.root, _stamp_box)
-	label.stamp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var stamp_row := _row(label.stamp, 4)
-	_icon(stamp_row, "star", COIN_SMALL)
-	_label(stamp_row, "CLEARED", &"BadgeText")
-	label.stamp.visible = false
+	label.stamp = _stamp(label.near_column)
 	return label
 
 
-## The home planet's label: "HOME" over its Command Center level, in the base's purple's box.
+## The home planet's label: "HOME" over its Command Center level, in the base's purple's box, its
+## one look.
 func _build_home_label() -> PlanetLabel:
 	var label := PlanetLabel.new()
-	label.root = VBoxContainer.new()
-	label.root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.root.visible = false
-	_labels_holder.add_child(label.root)
-	label.near = _panel(label.root, _home_box)
+	label.root = _label_root()
+	label.near_column = _look_column(label.root)
+	label.near = _panel(label.near_column, _home_box)
 	label.far = label.near
 	label.is_near = true
 	var lines := VBoxContainer.new()
@@ -1210,7 +1565,38 @@ func _build_home_label() -> PlanetLabel:
 	label.owner = _label(lines, "", &"BattleDim")
 	label.stamp = PanelContainer.new()
 	label.stamp.visible = false
+	label.far_stamp = label.stamp
 	return label
+
+
+## A label's root, hidden until laid out: a plain control the layout places and sizes.
+func _label_root() -> Control:
+	var root := Control.new()
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.visible = false
+	_labels_holder.add_child(root)
+	return root
+
+
+## A look's column in a label's root: its box over its stamp, centred.
+func _look_column(root: Control) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 4)
+	root.add_child(column)
+	return column
+
+
+## The CLEARED stamp (the star and "CLEARED" in ink on a gold strip) at the foot of `column`, hidden.
+func _stamp(column: Control) -> PanelContainer:
+	var stamp := _panel(column, _stamp_box)
+	stamp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var stamp_row := _row(stamp, 4)
+	_icon(stamp_row, "star", COIN_SMALL)
+	_label(stamp_row, "CLEARED", &"BadgeText")
+	stamp.visible = false
+	return stamp
 
 
 func _panel(parent: Control, box: InkBox) -> PanelContainer:

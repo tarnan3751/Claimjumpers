@@ -285,8 +285,10 @@ func run(main: MainScript) -> void:
 	# a real touch that goes down on a planet and comes up off it selects nothing.
 	map.sheet().back_button().pressed.emit()
 	await frames(2)
-	check(map.selected() == -1 and not map.is_sheet_open() and not map.marker().visible,
-		"Back closes the sheet and deselects, the marker gone")
+	check(map.selected() == -1 and not map.is_sheet_open() and not map.marker_shown(),
+		"Back closes the sheet and deselects, the marker going")
+	await wait_seconds(main, SystemMap.FADE_OUT)
+	check(not map.marker().visible, "the marker faded out")
 	while camera.is_easing():
 		await frames(1)
 	check(not camera.is_widened() and is_equal_approx(camera.min_distance, limits_near)

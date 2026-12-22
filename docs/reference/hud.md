@@ -878,8 +878,10 @@ resizes. On the development Mac the system spans 86 to 93 % of that room along i
 16:9, 20:9 and the narrow safe area.
 
 **Labels.** One loop in the screen lays them out (`_lay_out_labels`), only in a frame the view or the
-screen's size changed (`SystemCamera.revision`), allocating nothing but a look's change; HUD controls,
-IGNORE, their screen size the same at every zoom. A target's label is **far** while its planet is
+screen's size changed (`SystemCamera.revision`) or a label or the marker is still moving, and after
+the camera has moved that frame (the screen's `process_priority` is 1, the camera's 0), so a label
+never trails its planet through a glide or an ease; it allocates nothing but a look's column shown
+again. HUD controls, IGNORE, their screen size the same at every zoom. A target's label is **far** while its planet is
 under 90 px across (`NEAR_PX`): a chip in its band's colour (a 3 px ink border, a 3 px shadow,
 slanted) with the band's skulls (20 px) and the total loot in short, "2M" (`Format.compact`,
 `BadgeText`): every target of a scan holds the same mix of resources, so one coin would say nothing.
@@ -893,8 +895,40 @@ lies on screen under the header and the hint and left of the sheet and covers no
 placed before it (the home planet's first, then the targets'); where none does it is left out. The
 selected planet's label hides while the sheet shows the same. Nothing on a label is under 17 px.
 
+**Labels in motion.** A label is drawn at its planet's centre as projected that frame plus an offset,
+and only the offset eases, so however fast the view moves a label never lags its planet. It keeps its
+side while that side still fits and changes only when it no longer does, then glides round its planet
+to the new side over 0.2 s (`GLIDE_SECONDS`, an ease out, the angle the shorter way round). It shows
+and hides by fading, in over 0.15 s (`FADE_IN`, growing from 85 % of its size about its planet's side,
+`APPEAR_SCALE`) and out over 0.12 s (`FADE_OUT`), staying on its planet as it fades. The labels'
+room (the screen under the header and the hint, left of the sheet; `label_room()`) and the planets
+are hard limits: a showing label whose side crosses one changes side at once where another fits (the
+glide, kept inside the room on its way) and otherwise fades out at once, so it never stays clipped,
+off screen or under the header or the sheet. Only another label in its way is softer: a label rests
+0.4 s after each change (`REST`), and one that appeared a moment ago keeps its side over another label
+rather than hide; one that changed side a moment ago hides rather than change side again; one that
+hid a moment ago stays hidden; the selection's giving way takes no rest. A hidden label appears only
+where it will stay a while: its place 6 px clear of other labels (`ROOM_MARGIN`, more than the none a
+showing label needs) and clear of the room's edges and of the planets by 24 px (`EDGE_ROOM`) and by how
+far its planet moves in 0.4 s at the speed its centre and reach move on screen now, its planet's centre
+as far inside the screen, and not while the camera eases (a selection's framing, a relax); so a label
+drifting off an edge does not fade in only to fade out. A target's label turns near at
+`NEAR_PX` and far again only under 88 % of it (`NEAR_BACK`), cross-fading its two looks over 0.18 s
+(`LOOK_SECONDS`): each look is a column of its box over its own CLEARED stamp, laid against its
+planet's side in a box easing between the two looks' sizes, and the layout decides with the size the
+label is heading for. A cut of the view (the way in, `show_whole`, a resize) places every label
+afresh with no margins, nothing to glide and no rest started, so a label a cut placed is free to
+change at once; a scan's new set fades in at its own planets. The moves are
+plain floats per label in arrays sized with the label pool, which grows when a list holds more
+targets than the catalog's fields (`_fill_labels`); the loop runs no more once every label and the
+marker have stopped and the camera is still. Queries: `label_shown(k)` (true while it shows or fades
+in), `label_rect(k)` (the rect it heads for), `label_drawn_rect(k)` (as drawn, scaled), `label_near(k)` (the look it
+heads for), `label_side(k)` (0 below, 1 right, 2 left, 3 above, -1 none), `label_alpha(k)`,
+`label_room()`, `marker_shown()`.
+
 **Picking.** A tap (the scene's `WorldInput`, so a drag never picks) picks the planet whose screen
-disc, grown to 72 px across (`TAP_MIN`), holds it, a label counting as its planet, the nearest centre
+disc, grown to 72 px across (`TAP_MIN`), holds it, a label showing or fading in counting as its planet
+where it is drawn, scaled as it fades in (one fading out does not), the nearest centre
 of several (`pick`). The home planet leaves the map. A target is selected (`select(i)`): the sheet
 shows at once, waiting for the field until `OutpostLayouts` says it is laid out (`field_ready`), or
 in its cleared state, `field_open` plays, and the camera eases (0.45 s) to frame the planet centred
@@ -906,7 +940,9 @@ room or behind the title or the close button is no matter; centred, the selected
 what the room is about. From the tap, through the ease and while the sheet shows, the **selection
 marker** (`SystemMap.SelectionMarker`) frames it: four comic corner brackets, each a 9 px paper keyline
 under a 4.5 px stroke of the band's colour (it reads on space and on a nebula plate), round a square 10 px outside the planet's reach
-(`MARKER_GAP`), drawn in code and placed by the labels' loop. Empty
+(`MARKER_GAP`), drawn in code and placed by the labels' loop: it fades in over 0.15 s closing in from
+120 % of its size (`MARKER_SCALE`), fades out over 0.12 s where it was when the selection ends, and
+glides from planet to planet over 0.2 s when another target is selected. Empty
 space deselects (`deselect()`), as does the sheet's Back; the camera stays.
 
 **A scan.** The planets change over: the old shrink out while the new set builds off the main thread,
