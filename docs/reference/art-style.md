@@ -2213,7 +2213,7 @@ and outline as at home. What differs, by kind (`_relief`, the features, `_beyond
 | giant | the field on a shelf of cloud: soft billows round it (two octaves of rounded puffs), the shelf's edge wandering 4 to 20 out, then a cloud sea at −0.8 with islets of cloud | grit, the marks at 35 %; broad soft streaks 2.6 to 3.6 apart | none |
 | ice | glacier plates in steps of 1 to 1.5 (the tread 85 % of a step), crevasses cut 1.8 to 2.6 deep along one noise's zero lines from 5 out, their walls in the ice's own deep shade (below), pressure ridges 1 to 1.5 high along another's; a mesa or none | fractures (`ground_fractures.png`): plates, crack stars; crack veins in the ink | 15 rocks, no crystals |
 | molten | basalt plates in steps of 0.7 to 1 sunk 1.7 (`BASALT_SINK`) where the relief is full, the lowest under a lava sea at −0.5; pools sunk under it; two or three lava channels carved to a bed under it; two or three cones with craters (`_cone_profile`) | fractures; seams glowing in the lava's colour (veins lit from within, half as strong on the field) | 30 rocks |
-| crystal | geode terraces: up to seven steps rising outward in rings round the field, wobbling; two to four faceted pits (`Biome.faceted`, `_pit_profile`): six-sided, turned by a phase of their own, walls stepping down in three ledges to a flat floor 0.3 radii deep, no rim, their walls in the crystal colour (the steep tint), a glow pooled in their floors at −1 | fractures; light facet veins | 15 rocks, 10 to 14 crystal clusters 1.4 times the home's |
+| crystal | geode terraces: five real steps 1.3 to 1.6 high rising outward in rings round the field, wobbling, each riser the last 20 % of its step (`GEODE_TREAD`), steep enough to show a face, the crystal clusters on the treads (the ground rising under 0.5 under one, `OUTCROP_TREAD`); two to four faceted pits (`Biome.faceted`, `_pit_profile`): six-sided, turned by a phase of their own, walls stepping down in three ledges to a flat floor 0.3 radii deep, no rim, their walls in the crystal colour (the steep tint), a glow pooled in their floors at −1 | fractures; light facet veins | 15 rocks, 10 to 14 crystal clusters 1.4 times the home's |
 | shattered | blocks broken at faults into ledges (steps 1.6 to 2.4, the riser the last 7 %), chasms cut 3 to 4 deep from 5 out, two to four craters, one or two broken mesas | the home's craters; crack veins in the ink | 60 rocks |
 | fungal | fat swollen mounds 2.6 to 3.4 high with soft flanks, bulging ridges like something growing under the ground, sunken hollows with a soft rim round them, their floors under spore pools at −0.5; no strata on any face (`strata_strength` 0), so nothing reads as eroded rock | litter, 4 a tile; broad light mycelium veins, 5 to 6.5 across | none |
 
@@ -2222,6 +2222,45 @@ darker in Oklab L, at least 0.06 in chroma, its hue turned half way to blue (`IC
 so a crevasse reads as a deep step of the ice under a pale lip. A land with a liquid carves its
 channels after its relief, down to a bed `CHANNEL_BED` under the surface (`_carved`): a jungle's
 streams, a molten world's lava channels; without one, a channel is cut into the ground as at home.
+
+**Props** (`BaseView._build_props`; the models are **Scenery**'s): each kind stands its props
+(`Biome.props`, how many of the landmark, the mid, the small and the fourth, and `Biome.prop_sites`,
+where each stands) by its landform, from a stream of their own (`PROP_SALT` and the landscape's
+seed), after everything else is placed, so the rocks, the outcrops and the home's landscape keep
+their places:
+
+| Kind | Landmark | Mid | Small | Fourth |
+| --- | --- | --- | --- | --- |
+| rock | 3, on high ground | 14, anywhere | 40, anywhere | 6, on flat ground |
+| desert | 3, flat | 10, flat | 30, anywhere | 5, flat |
+| ocean | 3, in the sea | 6, on a shore | 14, on a shore | 12, on a shore |
+| jungle | 8, on terrace treads (flat) | 16 | 34 | 8 |
+| giant | 3 | 10 | 36 | 8 |
+| ice | 4, on high ground | 12 | 30 | 8, flat |
+| molten | 4, on high ground | 12, at the lava's edge | 34 | 10, at the lava's edge |
+| crystal | 3, on high ground | 10 | 30 | 6, in a hollow |
+| shattered | 3, on high ground | 10 | 34 | 8 |
+| fungal | 5 | 12 | 34 | 8 |
+
+A prop tries random spots its role's distance past the field's edge (`PROP_OUT`: a landmark 16 to
+44, a mid 7 to 40, a small 3 to 36, a low 4 to 36) until its count stands or sixty tries a prop have
+gone. A spot must suit its site (`_suits`: flat, the ground rising under it under 0.3 of its
+footprint; high or low, 0.3 over or under the ground round it; a shore, within 0.5 of a liquid's
+surface; a lava edge, 0.1 to 0.9 over the lava; the sea, 0.5 under it), stand on dry ground unless the
+prop may stand wet, on a slope only if it may, clear of the mesas, the craters, the cones, the
+channels (but for a shore's or a lava edge's), the rocks, the outcrops and the props so far; and no
+landmark or mid prop stands in the field's corner nearest the camera within `NEAR_CORNER` (16), so
+nothing tall comes between the camera and the field. Each is one of the prop's three variants, built
+once a battle at scale 1 in the palette's colours (`SceneryModels.colours_from`), then turned about
++Y (an arch with its span square to the camera's view, within 15 degrees, `_across_view`, so it reads
+as an arch and not a pillar), scaled by its role (`PROP_SCALE`: a landmark 1.3 to 1.8, a mid 1.1 to
+1.5, a small 1.3 to 1.5, a low
+1 to 1.4) and stood on the lowest ground under it; every prop's arrays are merged into one body (it
+casts shadows) and one outline: two draws for all of a land's props. Merged at one origin, the copies
+would share one `Surf.SPREAD` clock and, a variant's parts sharing their phases, bob, pulse and
+flicker in step; so each copy's parts take a phase shift of its own (the colour's alpha byte moved a
+random number of the 254 steps round its cycle, `PHASE_STEPS`). `prop_spots` keeps each one's (x, z,
+footprint, its index in the kind's props) and `prop_phases` its shift.
 
 **Ground pattern** (`ground_pattern.gdshaderinc`, in both the ground and the terrain shader; the
 home sets none of it, and the terrain skips it entirely there): the marks come from the biome's
@@ -2251,8 +2290,8 @@ glow colour). A sea, a stream and a spore pool take a water's colours (`GroundPa
 the planet's sea (ocean), its swamps' second colour (jungle), its glow (fungal). Scenery stands only on
 ground 0.25 or more above a liquid (`_dry`).
 
-**Budgets**: a planet's land stays within 20 % of the home's 102,018 triangles (93,000 to 112,000 over
-the `raid_terrain` scenario's 30 planets, its props included: the lattice is the home's, the mesas, sea
+**Budgets**: a planet's land stays within 20 % of the home's 102,018 triangles (118,000 at most over
+the `raid_terrain` scenario's 240 planets, its props included: the lattice is the home's, the mesas, sea
 stacks, the liquid's strip and the props vary; the rocks are fewer where props stand), up to three
 draws more (a liquid, the props' body and outline), and a battle's frame within 15 draw calls of the
 home's (339 to 345 against 341 at the scenario's framing). The atlases add 3 × 1024² RGBA8 images to

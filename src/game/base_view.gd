@@ -115,6 +115,8 @@ const SHORE_SLOPE := 4.0
 const CHANNEL_BED := 0.6
 const PIT_DEPTH := 0.3
 const PIT_FLOOR := 0.35
+## On a planet's land, how much the ground may rise under a crystal cluster: it stands on a tread.
+const OUTCROP_TREAD := 0.5
 ## How far a molten world's plates are sunk where its relief is full, so the lowest lie in lava.
 const BASALT_SINK := 1.7
 ## A liquid's shore strip (_build_liquid): the cells within this depth of its surface, a hair over
@@ -128,6 +130,25 @@ const VEIN_GLOW := 0.9
 ## The share of a planet's veins the field shows (the land shows them in full), so the field stays
 ## quiet under the battle.
 const FIELD_VEINS := 0.5
+## A planet's props (_build_props): mixed with the landscape's seed for their stream; by role
+## (landmark, mid, small, low), how far past the field's edge they may stand and the range of their
+## scale; how much the ground may rise under a prop that may not stand on a slope, as a share of its
+## footprint; how near the field's corner nearest the camera no landmark or mid prop stands; how near
+## a liquid's surface a shore lies, and how far over the lava its edge runs.
+const PROP_SALT := 0x0B10E9
+## The steps of a part's phase, as surf_phase reads the colour's alpha (0 to 254 of 255, 254 a whole
+## cycle).
+const PHASE_STEPS := 254
+const PROP_OUT: Array[Vector2] = [Vector2(16.0, 44.0), Vector2(7.0, 40.0), Vector2(3.0, 36.0), Vector2(4.0, 36.0)]
+const PROP_SCALE: Array[Vector2] = [Vector2(1.3, 1.8), Vector2(1.1, 1.5), Vector2(1.3, 1.5), Vector2(1.0, 1.4)]
+## How far either way an arch's turn wanders from square to the camera's view, in degrees.
+const ARCH_TURN := 15
+const PROP_TILT := 0.3
+## How many spots a prop tries for each of its count before giving up.
+const PROP_TRIES := 60
+const NEAR_CORNER := 16.0
+const SHORE_BAND := 0.5
+const LAVA_EDGE := 0.9
 ## The terrain's tint: the rock tint where its normal's y is below ROCK_SLOPE_Y (slopes over 35
 ## degrees); the shadow side of slopes over 18 degrees (SHADOW_SLOPE_Y) dark and the lit side of
 ## slopes over 25 degrees (LIT_SLOPE_Y) light; crater floors (within CRATER_FLOOR radii of the
@@ -222,6 +243,13 @@ var outcrops: MeshInstance3D
 var outcrops_outline: MeshInstance3D
 ## A planet's liquid round its land (_build_liquid); null on land without one.
 var liquid: MeshInstance3D
+## A planet's props (SceneryModels, _build_props), all of them in one mesh and its outline; null on
+## land without them. Each prop's spot as (x, z, footprint radius, its index in the kind's props).
+var props: MeshInstance3D
+var props_outline: MeshInstance3D
+var prop_spots: Array[Vector4] = []
+## Each prop's phase shift (in prop_spots' order), in steps of PHASE_STEPS round its cycle.
+var prop_phases := PackedInt32Array()
 ## The centre of each crystal outcrop, on the ground.
 var outcrop_spots: PackedVector3Array = PackedVector3Array()
 ## The terrain's craters, each as (x, z, radius), and its mesas, each as (x, z, radius, the
@@ -305,6 +333,9 @@ func setup(size: Vector2i, landscape_seed: int = SCENERY_SEED, ground: GroundPal
 	_scatter_rubble(stones, stone_spots, rng)
 	rocks = _add_mesh(stones.to_mesh(), true)
 	rocks_outline = _add_mesh(stones.to_outline_mesh(), false)
+	# A planet's props draw from a stream of their own, after everything else is placed.
+	if not biome.props.is_empty():
+		_build_props(stone_spots)
 	walls = WallMesh.new()
 	walls.setup(self)
 	add_child(walls)
@@ -1484,7 +1515,8 @@ func _build_outcrops(rng: SeededRng) -> void:
 		var spread := (0.3 + 0.15 * shards) * scale
 		# A shard's tip leans at most SHARD_LENGTH.y * sin(30 degrees) out, plus its radius.
 		if _out_of_field(centre.x, centre.y) < OUTCROP_GAP + spread + SHARD_LENGTH.y * 0.75 * scale \
-				or not _outcrop_clear(centre, spread + 2.0) or not _dry(centre.x, centre.y):
+				or not _outcrop_clear(centre, spread + 2.0) or not _dry(centre.x, centre.y) \
+				or (biome.kind != "home" and _rise_under(centre, spread + 0.5) > OUTCROP_TREAD):
 			continue
 		var surf := _shards[(first + outcrop_spots.size()) % _shards.size()]
 		var ground := terrain_height(centre.x, centre.y)
@@ -1784,6 +1816,198 @@ func _beyond_shore(x: float, z: float, out: float, height: float) -> float:
 	var islet := smoothstep(0.68, 0.8, _noise_at(x * 0.45 + 63.0, z * 0.45 + 37.0)) * smoothstep(shore + 6.0, shore + 10.0, out)
 	var bed := biome.liquid_level - biome.shore_drop * (0.6 + 0.4 * _noise_at(x * 0.7 + 3.0, z * 0.7 + 71.0))
 	return lerpf(height, bed, away * (1.0 - islet))
+
+
+## A planet's props (Biome.props, SceneryModels.props_of its kind: landmark, mid, small, low), placed
+## by its landform from a stream of their own (PROP_SALT and the landscape's seed): each prop of the
+## kind its count of times, at a random spot its role's distance out (PROP_OUT) that suits its site
+## (Biome.prop_sites, _suits: on flat ground, on high ground, in a hollow, on a shore, at a lava's
+## edge, in the sea, anywhere), on dry ground unless it may stand wet, on a slope only if it may,
+## clear of the mesas, the craters, the cones, the channels (but for a shore's or a lava edge's), the
+## rocks, the outcrops and each other; a landmark or a mid prop never in the field's corner nearest the
+## camera within NEAR_CORNER of it, so nothing tall stands between the camera and the field. Each is
+## one of its VARIANTS, built once a battle at scale 1 in the palette's colours, then turned about +Y,
+## scaled (PROP_SCALE by role) and set on the lowest ground under it, its arrays merged into one body
+## and one outline: two draws for all of them. The body casts shadows; the outline does not.
+func _build_props(taken: Array[Vector3]) -> void:
+	var names := SceneryModels.props_of(biome.kind)
+	var rng := SeededRng.new(Sector.mix(PROP_SALT, scenery_seed))
+	var colours := SceneryModels.colours_from(palette)
+	var half := Vector2(grid_size) * 0.5
+	var built := {}
+	var body := _MergedArrays.new()
+	var outline := _MergedArrays.new()
+	for i: int in mini(names.size(), biome.props.size()):
+		var name := names[i]
+		var info: Array = SceneryModels.INFO[name]
+		var role: int = info[0]
+		var slope_ok: bool = info[1]
+		var wet_ok: bool = info[2]
+		var site := biome.prop_sites[i] if i < biome.prop_sites.size() else "any"
+		var reach: Vector2 = PROP_OUT[role]
+		var scales: Vector2 = PROP_SCALE[role]
+		var placed := 0
+		for attempt: int in biome.props[i] * PROP_TRIES:
+			if placed == biome.props[i]:
+				break
+			var variant := rng.range_int(0, SceneryModels.VARIANTS - 1)
+			var scale := lerpf(scales.x, scales.y, rng.range_int(0, 100) / 100.0)
+			var turn := TAU * rng.range_int(0, 359) / 360.0
+			var angle := TAU * rng.range_int(0, 3599) / 3600.0
+			var at := Vector2(cos(angle), sin(angle)) * (maxf(half.x, half.y) + lerpf(reach.x, reach.y, rng.range_int(0, 1000) / 1000.0))
+			var key := "%s:%d" % [name, variant]
+			if not built.has(key):
+				built[key] = SceneryModels.build(name, variant, colours, scenery_seed)
+			var prop: SceneryModels.Prop = built[key]
+			# An arch turns its span across the camera's view, so it reads as an arch, not a pillar.
+			if name.ends_with("_arch"):
+				turn = _across_view(prop) + deg_to_rad(rng.range_int(-ARCH_TURN, ARCH_TURN))
+			var radius := prop.radius * scale
+			var out := _out_of_field(at.x, at.y)
+			if out < radius + reach.x or maxf(absf(at.x), absf(at.y)) + radius > TERRAIN_FINE_REACH:
+				continue
+			if role <= SceneryModels.Role.MID and at.x > 0.0 and at.y > 0.0 and out < NEAR_CORNER:
+				continue
+			if _meets_mesa(at, radius) or not _clear(at, radius):
+				continue
+			if site != "shore" and site != "lava_edge" and not _off_channel(at, radius):
+				continue
+			if not _suits(site, at, radius) or (not wet_ok and not _dry_under(at, radius)):
+				continue
+			if not slope_ok and _rise_under(at, radius) > radius * PROP_TILT:
+				continue
+			var fits := true
+			for spot: Vector3 in taken:
+				fits = fits and at.distance_to(Vector2(spot.x, spot.y)) > spot.z + radius + 0.3
+			for spot: Vector3 in outcrop_spots:
+				fits = fits and at.distance_to(Vector2(spot.x, spot.z)) > radius + 3.0
+			for spot: Vector4 in prop_spots:
+				fits = fits and at.distance_to(Vector2(spot.x, spot.y)) > spot.z + radius + 0.3
+			if not fits:
+				continue
+			var ground := _lowest_ground(at.x, at.y, radius * 0.6)
+			var place := Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * scale), Vector3(at.x, ground, at.y))
+			# Each copy's animated parts run a phase of their own, so copies of one variant do not
+			# bob, pulse or flicker in step (merged at one origin, they share one SPREAD bucket).
+			var shift := rng.range_int(0, PHASE_STEPS - 1)
+			body.add(prop.body, place, shift)
+			outline.add(prop.outline, place, shift)
+			prop_spots.append(Vector4(at.x, at.y, radius, i))
+			prop_phases.append(shift)
+			placed += 1
+	if body.is_empty():
+		return
+	props = _add_mesh(LowPolyMesh.body_mesh(body.arrays(), []), true)
+	if not outline.is_empty():
+		props_outline = _add_mesh(LowPolyMesh.outline_mesh(outline.arrays()), false)
+
+
+## The turn about +Y that lays `prop`'s longest reach across the ground (its vertices' principal
+## axis in x and z) square to the camera's view, which looks down along IsoCamera.YAW_DEG.
+static func _across_view(prop: SceneryModels.Prop) -> float:
+	var xx := 0.0
+	var zz := 0.0
+	var xz := 0.0
+	for v: Vector3 in prop.body[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+		xx += v.x * v.x
+		zz += v.z * v.z
+		xz += v.x * v.z
+	var span := 0.5 * atan2(2.0 * xz, xx - zz)
+	# The camera looks along -Z turned by its yaw, (x, z) = (-sin, -cos); square to that is (-z, x)
+	# of it. A turn of φ about +Y takes the angle atan2(z, x) of a direction to that less φ.
+	var view := deg_to_rad(IsoCamera.YAW_DEG)
+	var forward := Vector2(-sin(view), -cos(view))
+	var square := atan2(forward.x, -forward.y)
+	return span - square
+
+
+## Whether a prop reaching `radius` from `at` stands where its `site` asks (_build_props): "flat"
+## ground; "high" ground, over the ground round it; "low" ground, in a hollow under it; a "shore",
+## near a liquid's surface; a "lava_edge", just over the lava; the "sea", well under its surface; or
+## "any".
+func _suits(site: String, at: Vector2, radius: float) -> bool:
+	var here := terrain_height(at.x, at.y)
+	match site:
+		"flat":
+			return _rise_under(at, radius) < radius * PROP_TILT
+		"high", "low":
+			var round_about := 0.0
+			for k: int in 6:
+				var side := Vector2(cos(k * TAU / 6.0), sin(k * TAU / 6.0)) * (radius + 3.0)
+				round_about += terrain_height(at.x + side.x, at.y + side.y) / 6.0
+			return here > round_about + 0.3 if site == "high" else here < round_about - 0.3
+		"shore":
+			return absf(here - biome.liquid_level) < SHORE_BAND
+		"lava_edge":
+			return here > biome.liquid_level + 0.1 and here < biome.liquid_level + LAVA_EDGE
+		"sea":
+			return here < biome.liquid_level - 0.5
+	return true
+
+
+## How far the ground rises and falls under a footprint `radius` round `at`: its highest less its
+## lowest, at the middle and at six points near the edge.
+func _rise_under(at: Vector2, radius: float) -> float:
+	var low := terrain_height(at.x, at.y)
+	var high := low
+	for k: int in 6:
+		var side := Vector2(cos(k * TAU / 6.0), sin(k * TAU / 6.0)) * radius * 0.85
+		var height := terrain_height(at.x + side.x, at.y + side.y)
+		low = minf(low, height)
+		high = maxf(high, height)
+	return high - low
+
+
+## Whether all of a footprint `radius` round `at` stands clear of the liquid (_dry at its middle and
+## at four points near its edge).
+func _dry_under(at: Vector2, radius: float) -> bool:
+	if not _dry(at.x, at.y):
+		return false
+	for k: int in 4:
+		var side := Vector2(cos(k * PI * 0.5), sin(k * PI * 0.5)) * radius * 0.8
+		if not _dry(at.x + side.x, at.y + side.y):
+			return false
+	return true
+
+
+## Surface arrays (vertex, normal, UV, UV2, colour, as LowPolyMesh makes them, unindexed) gathered
+## from many copies of meshes, each copy moved by a transform of a turn about +Y, an even scale and a
+## move: its vertices transformed, its normals turned, and its parts' phases (the colour's alpha, a
+## byte of PHASE_STEPS steps: effects.gdshaderinc's surf_phase) shifted by a number of steps of its
+## own.
+class _MergedArrays:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var uv2s := PackedVector2Array()
+	var colors := PackedColorArray()
+
+	func add(arrays: Array, place: Transform3D, shift: int) -> void:
+		if arrays.is_empty():
+			return
+		vertices.append_array(place * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+		normals.append_array(Transform3D(place.basis.orthonormalized(), Vector3.ZERO) * (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array))
+		uvs.append_array(arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array)
+		uv2s.append_array(arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array)
+		var first := colors.size()
+		colors.append_array(arrays[Mesh.ARRAY_COLOR] as PackedColorArray)
+		for k: int in range(first, colors.size()):
+			var c := colors[k]
+			c.a = float((roundi(c.a * 255.0) + shift) % PHASE_STEPS) / 255.0
+			colors[k] = c
+
+	func is_empty() -> bool:
+		return vertices.is_empty()
+
+	func arrays() -> Array:
+		var made := []
+		made.resize(Mesh.ARRAY_MAX)
+		made[Mesh.ARRAY_VERTEX] = vertices
+		made[Mesh.ARRAY_NORMAL] = normals
+		made[Mesh.ARRAY_TEX_UV] = uvs
+		made[Mesh.ARRAY_TEX_UV2] = uv2s
+		made[Mesh.ARRAY_COLOR] = colors
+		return made
 
 
 ## Whether the ground at a point stands clear of the land's liquid (always, with none).

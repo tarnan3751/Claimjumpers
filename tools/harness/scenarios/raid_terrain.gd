@@ -14,8 +14,9 @@ extends HarnessScenario
 ## (_check_atlases); the same target's landscape built twice is the same, colours
 ## included, and another target's differs in shape and colour, the base's landscape keeping its own;
 ## each kind's land over its first KIND_SEEDS seeds (_check_kinds: its biome the planet's kind, within
-## LAND_TRIANGLES of the home's triangles, nothing on the field or its flat border, two planets of a
-## kind on different land); a rival battle opened through main.open_battle stands on its seed's
+## LAND_TRIANGLES of the home's triangles, nothing on the field or its flat border, PROPS_PLACED of
+## its props standing, its animated props' parts in PHASES_LEAST phases or more (a phase each copy),
+## no tall one in the field's corner nearest the camera, two planets of a kind on different land); a rival battle opened through main.open_battle stands on its seed's
 ## planet's palette and kind, on a terrain material of its own; and a planet's land builds about as
 ## fast as the home's (_check_build_time). The battles' opening times are logged, the planets'
 ## (rival colonies, whose buildings take the faction tint too) against the home's tile's (a
@@ -72,11 +73,17 @@ const BOWL_STEP := 2
 const BOWL_DROP := 0.5
 ## How many battles of each are opened in turn to compare their opening times.
 const OPENINGS := 10
-## The seeds of each kind checked (_check_kinds) and shot, and the most triangles a planet's land
+## The seeds of each kind checked (_check_kinds, a few dozen, so a rare land's shortfall shows) and shot, and the most triangles a planet's land
 ## may have as a share of the home's.
-const KIND_SEEDS := 3
+const KIND_SEEDS := 24
 const SHOT_SEEDS := 2
 const LAND_TRIANGLES := 1.2
+## The surface flags that animate a part, and the fewest phases the animated parts of a land's props
+## must carry between them (a copy each, merged, would otherwise carry its variant's few).
+const ANIMATED := Surf.BOB | Surf.PULSE | Surf.BLINK | Surf.FLICKER | Surf.JITTER
+const PHASES_LEAST := 12
+## The least share of a kind's props asked for that must find a place.
+const PROPS_PLACED := 0.8
 const OPEN_SHARE := 1.25
 const OPEN_SLACK := 15.0
 const DRAW_SLACK := 15
@@ -340,6 +347,9 @@ func _kind_seeds() -> Dictionary:
 func _check_kinds(catalog: Catalog, kinds: Dictionary, home_cost: Vector2i) -> void:
 	var half := Vector2(catalog.grid_size) * 0.5
 	var bad := PackedStringArray()
+	var worst_props := 1.0
+	var most_triangles := 0
+	var phased := 0
 	for kind: String in kinds:
 		var hashes: Array[int] = []
 		for seed_value: int in kinds[kind]:
@@ -349,7 +359,11 @@ func _check_kinds(catalog: Catalog, kinds: Dictionary, home_cost: Vector2i) -> v
 			var took := (Time.get_ticks_usec() - began) / 1000.0
 			var cost := _cost(view)
 			hashes.append(_hash(view))
-			say("raid_terrain: %s %d: %d triangles, %d surfaces, built in %.1f ms" % [kind, seed_value, cost.x, cost.y, took])
+			worst_props = minf(worst_props, float(view.prop_spots.size()) / maxf(1.0, _asked(view)))
+			most_triangles = maxi(most_triangles, cost.x)
+			if seed_value == int(kinds[kind][0]):
+				say("raid_terrain: %s %d: %d triangles, %d surfaces, %d props, built in %.1f ms" % [kind, seed_value, cost.x,
+					cost.y, view.prop_spots.size(), took])
 			if view.biome.kind != kind:
 				bad.append("%d is %s, not %s" % [seed_value, view.biome.kind, kind])
 			if cost.x > home_cost.x * LAND_TRIANGLES:
@@ -357,6 +371,22 @@ func _check_kinds(catalog: Catalog, kinds: Dictionary, home_cost: Vector2i) -> v
 			var inside := _inside(view, half + Vector2.ONE * (BaseView.CURB_GAP + BaseView.CURB_WIDTH))
 			if inside != "":
 				bad.append("%s %d: %s" % [kind, seed_value, inside])
+			# Its props: at least PROPS_PLACED of those asked for stand, none of the tall ones in the
+			# field's corner nearest the camera.
+			# Its animated props' parts run phases of their own copy by copy (merged, they share a clock).
+			var phases := _animated_phases(view)
+			if phases.x > 0 and phases.y < mini(phases.x, PHASES_LEAST):
+				bad.append("%s %d: %d animated parts' vertices in only %d phases" % [kind, seed_value, phases.x, phases.y])
+			phased = maxi(phased, phases.y)
+			var asked := _asked(view)
+			if view.prop_spots.size() < asked * PROPS_PLACED:
+				bad.append("%s %d: %d of %d props placed" % [kind, seed_value, view.prop_spots.size(), asked])
+			for spot: Vector4 in view.prop_spots:
+				var role := SceneryModels.role_of(SceneryModels.props_of(kind)[int(spot.w)])
+				var out := Vector2(maxf(absf(spot.x) - half.x, 0.0), maxf(absf(spot.y) - half.y, 0.0)).length()
+				if role <= SceneryModels.Role.MID and spot.x > 0.0 and spot.y > 0.0 and out < BaseView.NEAR_CORNER:
+					bad.append("%s %d: a tall prop in the near corner at (%.1f, %.1f)" % [kind, seed_value, spot.x, spot.y])
+					break
 			# Round the field's edge, 0.95 TERRAIN_FLAT out: along each side, and off each corner.
 			for k: int in 64:
 				var turn := TAU * k / 64.0
@@ -371,15 +401,42 @@ func _check_kinds(catalog: Catalog, kinds: Dictionary, home_cost: Vector2i) -> v
 			view.free()
 		if hashes.size() > 1 and hashes[0] == hashes[1]:
 			bad.append("%s: two planets on the same land" % kind)
+	say("raid_terrain: over %d planets a kind, the fewest props placed %.2f of those asked, the most triangles %d, the most phases among animated props %d"
+		% [KIND_SEEDS, worst_props, most_triangles, phased])
 	check(bad.is_empty(), "every kind's land is its own, within %d%% of the home's triangles, off the field and different per planet (%s)"
 		% [roundi(LAND_TRIANGLES * 100.0 - 100.0), ", ".join(bad.slice(0, 8))])
 
 
-## Which of `view`'s rocks', outcrops' and liquid's vertices lie inside the rectangle `reach` either
+## The vertices of `view`'s props' body that animate (BOB, PULSE, BLINK, FLICKER, JITTER), and how
+## many distinct phases (the colour's alpha byte) they carry, as (vertices, phases).
+static func _animated_phases(view: BaseView) -> Vector2i:
+	if view.props == null:
+		return Vector2i.ZERO
+	var arrays := view.props.mesh.surface_get_arrays(0)
+	var flags: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var seen := {}
+	var count := 0
+	for k: int in flags.size():
+		if int(flags[k].y) & ANIMATED != 0:
+			count += 1
+			seen[roundi(colors[k].a * 255.0)] = true
+	return Vector2i(count, seen.size())
+
+
+## How many props `view`'s biome asks for, all its kind's together.
+static func _asked(view: BaseView) -> int:
+	var asked := 0
+	for count: int in view.biome.props:
+		asked += count
+	return asked
+
+
+## Which of `view`'s rocks', outcrops', liquid's and props' vertices lie inside the rectangle `reach` either
 ## way of the centre, "" when none does.
 func _inside(view: BaseView, reach: Vector2) -> String:
-	var names := ["rocks", "outcrops", "liquid"]
-	var instances: Array[MeshInstance3D] = [view.rocks, view.outcrops, view.liquid]
+	var names := ["rocks", "outcrops", "liquid", "props"]
+	var instances: Array[MeshInstance3D] = [view.rocks, view.outcrops, view.liquid, view.props]
 	for i: int in instances.size():
 		var instance := instances[i]
 		if instance == null or instance.mesh == null:
@@ -596,7 +653,7 @@ func _leave(main: MainScript) -> void:
 ## and the field's and terrain's colours.
 func _hash(view: BaseView) -> int:
 	var parts := []
-	for instance: MeshInstance3D in [view.terrain, view.rocks, view.outcrops, view.liquid]:
+	for instance: MeshInstance3D in [view.terrain, view.rocks, view.outcrops, view.liquid, view.props]:
 		# A planet may stand no rocks or outcrops, and the home has no liquid: their parts are left out.
 		if instance == null or instance.mesh.get_surface_count() == 0:
 			continue
@@ -618,7 +675,8 @@ func _cost(view: BaseView) -> Vector2i:
 	var triangles := 0
 	var surfaces := 0
 	for instance: MeshInstance3D in [view.terrain, view.terrain_outline, view.rocks, view.rocks_outline,
-			view.outcrops, view.outcrops_outline, view.boundary, view.boundary_outline, view.liquid]:
+			view.outcrops, view.outcrops_outline, view.boundary, view.boundary_outline, view.liquid, view.props,
+			view.props_outline]:
 		if instance == null or instance.mesh == null:
 			continue
 		for s: int in instance.mesh.get_surface_count():

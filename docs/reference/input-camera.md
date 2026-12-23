@@ -422,7 +422,7 @@ the origin, cell (x, y) on world (x, z).
 | `clear()` | Frees every view (used when the state is replaced). |
 | `terrain`, `boundary`, `rocks`, `outcrops` | The scenery's body instances, each with its ink outline beside it (`terrain_outline`, `boundary_outline`, `rocks_outline`, `outcrops_outline`), which casts no shadow. |
 | `craters`, `mesas`, `outcrop_spots` | The terrain's craters as (x, z, radius) and mesas as (x, z, radius, top height), and each crystal outcrop's centre on the ground. |
-| `cones`, `liquid` | A planet's land's (`art-style.md`, **A planet's land**): its volcanic cones as (x, z, radius, height); its liquid's mesh (null without one). |
+| `cones`, `liquid`, `props`, `props_outline`, `prop_spots` | A planet's land's (`art-style.md`, **A planet's land**): its volcanic cones as (x, z, radius, height); its liquid's mesh (null without one); its props' merged body and outline (null without them) and each prop's spot as (x, z, footprint radius, its index in the kind's props). |
 | `mesa_profile(k, turn)`, `mesa_ledges`, `mesa_indices` | Mesa `k`'s profile `turn` radians round it, as (distance from its middle, height) from the top's inner ring through the rim (`MESA_RIM`) and the wall's rings to the fillet (from `MESA_FILLET_TOP`), which the mesh and `terrain_height` share; each mesa's ledge as (start, length, step out); and each mesa's triangles in the terrain body's index array as (first index, end), for the harness. |
 
 `setup(size, landscape_seed = SCENERY_SEED, ground = null, land = null)` builds the ground and the scenery once; the terrain,

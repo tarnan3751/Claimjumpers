@@ -542,10 +542,13 @@ kind but rock and shattered has a bowl, ring or pit in its atlas (`_check_atlase
 lean, 6 pixels either side, falls by over 0.5 along both x and y, which the home's field texture has);
 the same
 target's landscape built twice is the same, colours included, another target's differs in shape and
-colour, and the base's is left as it was; for each of the ten kinds, its first three seeds' land
+colour, and the base's is left as it was; for each of the ten kinds, its first 24 seeds' land
 (`_check_kinds`): the biome the planet's kind, within 20 % of the home's triangles, no rock, outcrop or
-liquid vertex inside the kerb's outer face, the ground exactly flat 0.95 `TERRAIN_FLAT` out all
-round, and two planets of a kind on different land, each one's triangles and build time logged; the first
+liquid or prop vertex inside the kerb's outer face, the ground exactly flat 0.95 `TERRAIN_FLAT` out all
+round, at least 80 % of its props standing, its animated props' parts in at least 12 phases between
+them (a phase each copy, merged), and no landmark or mid prop in the field's corner nearest
+the camera within `NEAR_CORNER`, and two planets of a kind on different land, each one's triangles,
+props and build time logged; the first
 field's battle opened as a rival colony stands on its planet's palette and kind on a terrain material
 of its own; and a planet's land builds about as fast as the home's (four home landscapes and one of each
 kind in turn, `BaseView.setup` timed, the medians compared; the battles' opening times are logged).
