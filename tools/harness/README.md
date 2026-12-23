@@ -915,6 +915,25 @@ counts and checks that each drops nothing, opens, and that every design is found
 designs by name, so it runs on a generator from before them too (for before-and-after sheets,
 which then have no design shots). Screenshots: `cc<level>-s<seed>-<band>`, `design-<name>`.
 
+`scenarios/scenery_gallery.gd` is the scenery's study (`docs/reference/art-style.md`, **Scenery**),
+about a minute rendered: `SceneryModels`' props away from the base (its views and the HUD hidden),
+under the game's own camera and key light, the clock held. In both modes it builds every prop in
+every variant for 300 planets of its kind (about 36,000 builds, half a minute headless) and checks
+each under its role's triangle budget, no lower than `SINK` under its origin, within the radius and
+height its `INFO` states, stamped `Surf.SPREAD` on every vertex when anything of it bobs, pulses or
+flows, its variants different from each other and two planets' seeds different; it checks each prop
+the same twice (vertices, colours and flags) on two planets a kind, that a scale scales it, that the
+kinds are the planets' bodies, that two planets of a kind give different colours, and that six
+floating props in one MultiMesh stand on six spread buckets; it logs each prop's triangles, radius
+and height. Screenshots:
+`kind-<name>`, a kind's two planets side by side at the battle's zoom (camera size 24), each on a
+ground patch in its landscape's terrain colour with its planet inset over it, a row per prop
+(landmark at the back) and a column per variant, a Cadet Academy and three units beside it for
+scale, and on the rock and shattered sheets two fallen buildings' heaps right of the small and low
+rows; `kind-<name>-<k>`, each planet's block closer (17); `overview`, the ten kinds, two rows of
+five, at each first planet's first variant; `batch-bob`, a strip of the six batched floating props
+with the clock running.
+
 `scenarios/planet_gallery.gd` is the planets' look study (`docs/reference/art-style.md`,
 **Planets**), about two minutes rendered: `PlanetModels`' home planet and target planets and
 `SpaceBackdrop`'s backdrop away from the base (its views and the HUD hidden), under a camera of the scenario's own looking 60
