@@ -298,8 +298,11 @@ too); a resize stretching the picture (it now cuts the way short).
 - The still picture is a render target the screen's size, made once a way. A phone is unmeasured,
   and so is whether every phone's driver keeps the screen's last frame for the copy.
 - If a touch's release never arrives (the app loses focus mid-touch), the next touch is swallowed.
-- The `system_labels` scenario fails one rendered check on `main` since §9's last label series (an
-  8 px jump of one label in a quick pinch at eight targets); in hand in the labels lane.
+- The `system_labels` scenario's rendered jump check failed for two agents on `main` after §9's last
+  label series (one label, 8 px, in a quick pinch at eight targets) and passed for two others: the
+  check's measure of a label kept inside the room read a steady move as a spike when a glide ended
+  on the frame a pinch stopped, which came and went with the machine's load. `6d651fe` judges every
+  label by its offset from its planet again; no label behaviour changed.
 
 **Seeing it again**: `tools/harness/run.sh system_map --rendered` (strips of the way in, the way out
 and the quick open, and the checks).
