@@ -1285,7 +1285,8 @@ func _place_at(entry: Array, slot: Vector2i, area: Rect2i, hole: Rect2i) -> int:
 ## building inside the walls; from a start every second cell round the margin box, a walk down
 ## its costs, the lowest neighbour each step (ties to the lowest cell), adds one to the heat of
 ## each cell it crosses. Then, on the hottest free cells (ties to the lowest cell) inside the
-## walls or within TRAP_REACH cells of them: a 1x1 ground trap on each gap, throwers first; the
+## walls or within TRAP_REACH cells of them: a 1x1 ground trap on each gap, throwers first (a court
+## with no larger trap taking one after the first gap's); the
 ## larger ground traps in the court (the horseshoe's or the courtyard's; from its middle out), else inside the walls; the
 ## throwers just outside them; the other ground traps anywhere on the paths, each at least
 ## TRAP_APART cells from another trap; the air traps beside the defences farthest out, one a
@@ -1324,14 +1325,24 @@ func _traps(traps: Array, rings: Array, bound: Rect2i, court: Rect2i) -> void:
 		else:
 			left.append(entry)
 	small = _throwers_first(small)
+	# A court with no larger trap for it takes a 1x1 one after the first gap's, before the other
+	# gaps: the court is where the design means attackers to stand.
+	var court_waits := court.has_area() and left.is_empty()
+	var gapped := 0
 	for ring: Dictionary in rings:
 		for gap: Variant in ring["gaps"]:
 			var cell := Vector2i(int(gap[0]), int(gap[1]))
+			if court_waits and gapped >= 1 and not small.is_empty():
+				_court_trap(small.pop_back(), court, placed)
+				court_waits = false
 			if small.is_empty():
 				break
 			if _grid.is_free(cell, 1):
 				_add(small.pop_front(), cell)
 				placed.append(cell)
+				gapped += 1
+	if court_waits and not small.is_empty():
+		_court_trap(small.pop_back(), court, placed)
 	# The larger inside the walls, the throwers just outside them, the rest on the paths.
 	var larger := _largest_first(left)
 	left = []
@@ -1378,6 +1389,16 @@ func _traps(traps: Array, rings: Array, bound: Rect2i, court: Rect2i) -> void:
 				break
 		if not done:
 			_trap_anywhere(entry, bound)
+
+
+## A trap in `court` at the first spiral cell from its middle; else on the paths (_trap_on).
+func _court_trap(entry: Array, court: Rect2i, placed: Array[Vector2i]) -> void:
+	var cell := _spiral(court.get_center(), _catalog.size_of(str(entry[0])), court, Rect2i(), 0)
+	if cell != NO_CELL:
+		_add(entry, cell)
+		placed.append(cell)
+	else:
+		_trap_anywhere(entry, court)
 
 
 ## Places a trap on the hottest of `hottest` where its footprint fits inside `area`, clear of

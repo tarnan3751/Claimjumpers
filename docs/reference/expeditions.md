@@ -440,7 +440,9 @@ way in. The candidates are the free cells inside the walls or at most `TRAP_REAC
 outside them with heat, hottest first, ties to the lowest cell. Then:
 
 - one 1×1 ground trap on the middle cell of each gap, the throwers (`throw_cells`) first; never an
-  air trap;
+  air trap; but where the outpost has no larger ground trap for its court, the court takes a 1×1
+  one after the first gap's, before the other gaps, so a court is trapped wherever the outpost has
+  two ground traps (with one, it goes on the first gap);
 - the larger ground traps in the court (the horseshoe's, the courtyard's), from its middle out, else on the hottest cells
   inside the walls;
 - the 1×1 throwers just outside the walls, on the breach approach;

@@ -775,8 +775,9 @@ func test_shipped_data_lays_out_every_field() -> void:
 
 func test_shipped_fields_keep_the_belt_out_and_the_storages_in() -> void:
 	# The data check: on the shipped data, where the box is crowded, no belt building or forward
-	# defence stands in a hull, a pod or a court, every storage but the deposits is inside, and the
-	# defences forward stay within the bound (_check_held), at the levels the walled designs reach.
+	# defence stands in a hull, a pod or a court, every storage but the deposits is inside, the
+	# defences forward stay within the bound and every court is trapped (_check_held), at the
+	# levels the walled designs reach.
 	var shipped := Catalog.load_default()
 	for cc: int in range(5, 9):
 		var capacity := _capacity(cc)
@@ -1142,7 +1143,8 @@ func _lanes(on: Catalog, field: Dictionary) -> Array[int]:
 
 ## The belt and the forward defences stand outside every hull, pod and court; every storage but
 ## the deposits inside a hull (the ring fallback apart); no more defences outside than the band's
-## share and EXTRA_FORWARD_PCT of them beyond it (hazards apart; the compact fallback apart).
+## share and EXTRA_FORWARD_PCT of them beyond it (hazards apart; the compact fallback apart); a
+## court holds a ground trap where the outpost has two or more.
 func _check_held(on: Catalog, field: Dictionary, label: String, seed_value: int = 7) -> void:
 	if field["design"] == "ring":
 		return
@@ -1157,9 +1159,15 @@ func _check_held(on: Catalog, field: Dictionary, label: String, seed_value: int 
 	var hazards: Array = field["hazards"]
 	var defences := 0
 	var outside := 0
+	var ground := 0
+	var court_traps := 0
 	for building: Dictionary in _buildings(field):
 		var type: String = building["type"]
 		var battle_class := on.battle_class(type)
+		if battle_class == Catalog.CLASS_TRAP and on.targets_of(type) != "air":
+			ground += 1
+			if court_list.size() == 4 and walled[walled.size() - 1].grow(-1).intersects(_footprint(on, building)):
+				court_traps += 1
 		if battle_class == Catalog.CLASS_WALL or battle_class == Catalog.CLASS_TRAP or type == Catalog.HQ_TYPE:
 			continue
 		var rect := _footprint(on, building)
@@ -1182,6 +1190,8 @@ func _check_held(on: Catalog, field: Dictionary, label: String, seed_value: int 
 			assert_true(inside, "%s: storage %s %s inside" % [label, type, rect])
 		else:
 			assert_false(in_walls, "%s: belt %s %s outside every hull and court" % [label, type, rect])
+	if court_list.size() == 4 and ground >= 2:
+		assert_true(court_traps > 0, "%s: a trap in the court" % label)
 	if field["design"] != "compact":
 		var band := Sector.band_of(on, seed_value, 0, int(field["index"]))
 		var share: int = band["forward_pct"]
