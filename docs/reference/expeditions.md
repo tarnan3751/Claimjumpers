@@ -326,6 +326,27 @@ deck depends on the sector's seed and the epoch alone, so a field laid out alone
 out among the others in any order, and the fields of one band in a scan are different designs
 while the deck has enough of them.
 
+**Designs by level.** On the shipped data (easy and even weighing the eight designs alike, hard
+the citadel at half the others), the share of fields of each design by the player's Command
+Center, measured over sector seeds 1 to 200 (the fallbacks where the walls are few; the twin does
+not fit hard from 6, nor the citadel even):
+
+| Player CC | easy | even | hard |
+|---|---|---|---|
+| 1 | ring | ring | compact |
+| 2 | ring | compact | compact |
+| 3 | compact | compact | compact |
+| 4 | twin 63%, compact 36% | compact | fort 19%, keep 19%, horseshoe 18%, twin 19%, courtyard 22% |
+| 5 | keep 32%, horseshoe 33%, twin 33% | keep 26%, horseshoe 23%, twin 23%, courtyard 25% | fort, keep, horseshoe, twin, pinwheel, bastions, courtyard (11 to 16%) |
+| 6 | fort, keep, horseshoe, twin, pinwheel, courtyard (14 to 18%) | the same six (13 to 19%) | fort, keep, horseshoe, pinwheel, bastions, courtyard (14 to 18%) |
+| 7, 8 | those six and bastions (12 to 15%) | the same seven (10 to 17%) | those six and the citadel (7%) |
+| 9, 10 | all eight (10 to 15%) | as at 7 | as at 7 |
+
+The compact's variants appear as its walls allow: below Command Center 5, 65% of fields are the
+compact's first variant or the ring (every easy and even field at 1 to 3, whose 50 to 60 walls
+afford only the narrowest hull), the rest the compact's second and fourth on hard at 2 and 3, all
+four on easy at 4 and three on even.
+
 ### The layout, step by step
 
 Every footprint stays inside the **margin box**, the field less `margin` cells on every side, so

@@ -200,7 +200,8 @@ in one second at most (`Catalog.apply_dev_cheats`; `-- --no-cheats` for the real
   grounds the rival's green buildings lose some of their colour cue; the template base gives air
   raids from one edge about as much metal as the old rows did, and one Orbital Strike in its
   north-east room reaches five defences; the outposts' difficulty moved in places the maintainer may
-  want tuned, and the four designs appear only from about Command Center 5.
+  want tuned. The outposts' designs appear from Command Center 4 on hard and 5 on easy and even;
+  below that, 65% of fields are the compact's first variant or the ring, all its walls afford.
 
 ## 3. Decisions
 
@@ -681,6 +682,31 @@ any of them can be reversed as a data or model change.
   steps too coarse to trim these (even below 50% loses every type allowed once), so they are
   accepted. The loot targets are unchanged; the loot taken follows destruction. A save keeps
   loading: nothing in it changes, and its raid records are never laid out again.
+  **Eight designs** (the maintainer's ask of 2026-12-23, […]; the calls the coordinator's): the citadel, the pinwheel, the bastions
+  and the courtyard join the four, and every design and the compact have four variants, drawn
+  alike from the field's own draws, each sized to its roster; the designs are templates of rooms,
+  so a variant is a grid, not new code. A design is dealt only where one of its variants fits and
+  its walls are covered, and a compact card joins a deck that has fewer than three. A plan is kept
+  only if it holds whole (every room filled, the storages in, the forward bound, the belt outside
+  every hull and court), else the next plan is laid. The pinwheel's spokes are essential and its
+  gaps off the core, so every straight lane in crosses two wall lines; the citadel holds its
+  Command Center three lines in from three sides. `slack_pct` went from 125 to 115, so the hulls
+  are sized tighter: with it the guarantees hold on every field measured (11,990 fields, seeds 1 to
+  200), as with 125, and hard at Command Center 4 draws five designs (the fort, keep, horseshoe,
+  twin and courtyard; with 125 the same five and compacts), seven from 5. The pinwheel no longer
+  fits hard at 4 since its spokes became essential. Hard weighs the citadel at half the others: its
+  three rings made hard at 10 too hard (the best strategy's one-star share 82%, more than 15 points
+  under the four designs' 100%). Measured with `tools/sim_matrix.sh`, 40 seeds, against the four
+  designs' figures above (mean destruction over the judged strategies; the best strategy's share
+  of seeds with one star or more, then two or more): even at 3: 97%, 100, 100 to 97%, 100, 100;
+  at 5: 69%, 97, 75 to 71%, 97, 60; at 7: 93%, 100, 90 to 93%, 100, 80; at 10: 74%, 100, 42 to
+  77%, 100, 47. Hard at 3: 57%, 82, 52 to 50%, 72, 37; at 5: 51%, 62, 7 to 48%, 62, 12; at 7:
+  66%, 100, 50 to 69%, 100, 27; at 10: 61%, 100, 30 to 58%, 87, 17. Easy three stars on 92 to 100%
+  of seeds with every judged strategy. Each design's mean destruction is within 8 points of its
+  band's at every level measured; the twin is the easiest on even (8 points over at 10). The shifts
+  are hard at 3 harder (its compacts now in three variants), hard's two stars rarer at 7 (27% of
+  seeds against 50%) and at 10 (17% against 30%), and hard's one star at 10 at the edge of the
+  range (87% against 100%).
 
 ### 3.2 Open
 
