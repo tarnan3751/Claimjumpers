@@ -396,12 +396,12 @@ func _arrange(narrow: bool) -> void:
 
 
 ## What a field holds, for the tiles, a figure and its word each: its defences, walls, storages
-## and how many of the storages are deposits outside the walls (traps hidden); the figures WAITING
-## for no field.
+## and how many of the storages are unprotected (deposits, outside the walls; traps hidden); the
+## figures WAITING for no field.
 func _holds(field: Dictionary) -> PackedStringArray:
 	if field.is_empty():
 		return PackedStringArray([WAITING, "Defences", WAITING, "Walls", WAITING, "Storages", WAITING,
-			"Outside the walls"])
+			"Unprotected Storages"])
 	var defences := 0
 	var storages := 0
 	var walls := 0
@@ -421,7 +421,7 @@ func _holds(field: Dictionary) -> PackedStringArray:
 	return PackedStringArray([str(defences), "Defence" if defences == 1 else "Defences",
 		str(walls), "Wall" if walls == 1 else "Walls",
 		str(storages), "Storage" if storages == 1 else "Storages",
-		str(deposits), "Outside the walls"])
+		str(deposits), "Unprotected Storage" if deposits == 1 else "Unprotected Storages"])
 
 
 ## The cleared stamp, hidden until the field is cleared: "CLEARED" in ink on a yellow strip led by

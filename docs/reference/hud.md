@@ -1164,7 +1164,8 @@ for the same list. Attack's `index` is -1 for such a target, so
 **Target sheet.** `TargetSheet` (`target_sheet.gd`, a `Control`) is the detail's content and
 behaviour on its own, for any screen to show: `setup(catalog)`, then `show_target(target, field = {})`
 fills it from a `RaidTarget` (the band's strip, the name, the Command Center, the loot) and its laid-out
-field (`OutpostGenerator.generate`'s shape: the minimap and the four tiles); with no field yet it shows
+field (`OutpostGenerator.generate`'s shape: the minimap and the four tiles, its defences, walls,
+storages and unprotected storages, the deposits outside its walls); with no field yet it shows
 the **waiting** state, the minimap's ground alone, every tile's figure "?" (`WAITING`) and Attack
 disabled, until `set_field(field)` brings it (or `show_target` again with the field). A **cleared**
 target (`target.cleared`) shows cleared, with or without its field: its minimap greyed half way by the
