@@ -692,22 +692,25 @@ any of them can be reversed as a data or model change.
   gaps off the core, so every straight lane in crosses two wall lines; the citadel holds its
   Command Center three lines in from three sides, its small core and rings set in a yard whose
   lie (a corner, the whole top, two yards, a keep over a gate court) tells its variants apart at
-  a glance. `slack_pct` went from 125 to 115, so the hulls
-  are sized tighter: with it the guarantees hold on every field measured (11,990 fields, seeds 1 to
-  200), as with 125, and hard at Command Center 4 draws five designs (the fort, keep, horseshoe,
-  twin and courtyard; with 125 the same five and compacts), seven from 5. The pinwheel no longer
-  fits hard at 4 since its spokes became essential. Hard weighs the citadel at half the others: its
-  three rings made hard at 10 too hard (the best strategy's one-star share 82%, more than 15 points
-  under the four designs' 100%; laid out alone on hard it destroys 69% at 7 and 58% at 10, the
-  band's own figures). Measured with `tools/sim_matrix.sh`, 40 seeds, against the four
+  a glance; the fort's and the keep's vault variants put the vault in a walled band across the
+  base or a wing down one side, and the keep's corner variant wraps its core in nested Ls. Every
+  court holds a trap wherever the outpost has two ground traps. `slack_pct` went from 125 to 115,
+  so the hulls are sized tighter: with it the guarantees hold on every field measured (11,990
+  fields, seeds 1 to 200), as with 125. Hard draws five designs at Command Center 4 (the fort,
+  keep, horseshoe, twin and courtyard; with 125 the same five and compacts), seven at 5 (those and
+  the pinwheel and bastions) and seven from 6 (the twin giving way to the citadel); the pinwheel
+  no longer fits hard at 4 since its spokes became essential. The citadel appears from hard at 6,
+  easy at 7 and even at 8. Hard weighs the citadel at half the others: with its three rings it made
+  hard at 10 too hard at full weight (the best strategy's one-star share 82%, more than 15 points
+  under the four designs' 100%). Measured with `tools/sim_matrix.sh`, 40 seeds, against the four
   designs' figures above (mean destruction over the judged strategies; the best strategy's share
   of seeds with one star or more, then two or more): even at 3: 97%, 100, 100 to 97%, 100, 100;
-  at 5: 69%, 97, 75 to 71%, 97, 60; at 7: 93%, 100, 90 to 93%, 100, 80; at 10: 74%, 100, 42 to
-  78%, 100, 50. Hard at 3: 57%, 82, 52 to 50%, 72, 37; at 5: 51%, 62, 7 to 48%, 62, 12; at 7:
-  66%, 100, 50 to 70%, 100, 27; at 10: 61%, 100, 30 to 59%, 92, 15. Easy three stars on 92 to 100%
-  of seeds with every judged strategy. Each design's mean destruction is within 8 points of its
-  band's at every level measured (over 120 seeds where 40 left one further out: the keep at 10 on
-  even); the twin is the easiest on even. The shifts
+  at 5: 69%, 97, 75 to 72%, 97, 57; at 7: 93%, 100, 90 to 93%, 100, 82; at 10: 74%, 100, 42 to
+  79%, 100, 55. Hard at 3: 57%, 82, 52 to 50%, 72, 37; at 5: 51%, 62, 7 to 47%, 62, 12; at 7:
+  66%, 100, 50 to 70%, 100, 27; at 10: 61%, 100, 30 to 58%, 90, 15. Easy three stars on 95 to 100%
+  of seeds with every judged strategy. Each design's mean destruction is within 9 points of its
+  band's at every level measured (the keep at 10 on even, 9 points under over 40 seeds, is within
+  1 over 120); the twin is the easiest on even. The shifts
   are hard at 3 harder (its compacts now in three variants), hard's two stars rarer at 7 (27% of
   seeds against 50%) and at 10 (15% against 30%).
 
