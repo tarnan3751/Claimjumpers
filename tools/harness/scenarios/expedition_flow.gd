@@ -16,7 +16,8 @@ extends HarnessScenario
 ## every building but the walls and traps, and every wall apart); Attack with the Hangars empty is
 ## refused with "Train some units first". Then, given the battle scenario's army at its top levels,
 ## one of the first ability in stock and half of every storage, Attack opens the battle as a rival
-## colony, bringing the army and the stock: the field's seed the landscape's, every defender building
+## colony, bringing the army and the stock: the field's seed the landscape's, drawn in the tapped
+## planet's colours (GroundPalette.of_planet of its target's seed), every defender building
 ## and the merged walls on MaterialKit.rival, nothing else (units, outlines, rubble, scenery) tinted.
 ## The army is deployed from the middles of the four edges in four waves, sent through
 ## BattleView.script_commands, and run at 2x to its end; the result panel's Return leaves it. Back on
@@ -29,8 +30,10 @@ extends HarnessScenario
 ## faction at Command Center 10: the even field's battle opened and shot at its start, framed on its
 ## buildings' middle, then an EMP burst (one in stock) cast on a defence: the disabled defences grey
 ## on disabled_rival and every body still rival, and again once they wake; then left by End; the
-## practice raid on the template base (Crown) shot the same way, untinted everywhere; rendered, the
-## share of the shots' middles in the green band (GREEN_HUES, saturated) must be at least
+## practice raid on the template base (Crown) shot the same way, untinted everywhere and in the
+## home's colours; rendered, the
+## share of the shots' middles in the green band (GREEN_HUES, saturated), the field's ground and
+## scenery hidden so only the buildings count, must be at least
 ## GREEN_RATIO times the practice's and GREEN_MARGIN above it, both logged. Last, under a notch-like
 ## safe area: the planets on screen under the header, the longest toast in the header's room, and a
 ## hard field's sheet with Back and Attack whole on screen.
@@ -207,6 +210,7 @@ func run(main: MainScript) -> void:
 	var raids := state.raids.size()
 	# Past the tap's cooldown, which the refused Attack started.
 	await main.get_tree().create_timer(0.1).timeout
+	var tapped := map.sheet().target()
 	heard = heard_counts(main)
 	map.sheet().attack_button().pressed.emit()
 	await frames(2)
@@ -223,6 +227,10 @@ func run(main: MainScript) -> void:
 	check(not map.is_open() and not hud.visible and view.rival and view.field.scenery_seed == int(field["seed"]),
 		"the battle took the base's place, the map closed, as a rival colony in the field's landscape (seed %d)"
 		% view.field.scenery_seed)
+	var ground := GroundPalette.of_planet(tapped.seed)
+	check(not view.field.palette.home and view.field.palette.field == ground.field and view.field.palette.terrain == ground.terrain
+		and view.field.palette.rock == ground.rock,
+		"the field stands in the tapped planet's colours (%s, its dust %s)" % [tapped.name, ground.field.to_html(false)])
 	_check_tint(view, true)
 	var attacker: Dictionary = view.battle_setup["attacker"]
 	check(attacker["army"] == ARMY and attacker["abilities"] == {ability: 1}
@@ -357,7 +365,7 @@ func run(main: MainScript) -> void:
 	if top != null:
 		_check_tint(top, true)
 		await _shoot_outpost(main, top, "top-tinted")
-		tinted = _green_share(main)
+		tinted = await _green_share(main, top)
 		# An EMP on a defence: the disabled defences grey and still rival, and again once awake.
 		var aim := Vector2i.ZERO
 		for entry: Variant in (top.battle_setup["defender"] as Dictionary)["buildings"]:
@@ -392,12 +400,13 @@ func run(main: MainScript) -> void:
 
 	# A practice draws no tint.
 	var error := main.open_battle(main.practice_setup(), true)
-	check(error == "" and main.battle != null and not main.battle.rival, "a practice raid opens untinted")
+	check(error == "" and main.battle != null and not main.battle.rival and main.battle.field.palette.home,
+		"a practice raid opens untinted, in the home's colours")
 	if main.battle != null:
 		var practice: BattleView = main.battle
 		_check_tint(practice, false)
 		await _shoot_outpost(main, practice, "practice")
-		var plain := _green_share(main)
+		var plain := await _green_share(main, practice)
 		if harness.headless:
 			say("expedition_flow: the green share skipped (headless)")
 		else:
@@ -514,11 +523,23 @@ func _shoot_outpost(main: MainScript, view: BattleView, name: String) -> void:
 	view.speed = 1
 
 
-## The share of MEASURED's pixels (every fourth each way) in the green band; -1 headless.
-func _green_share(main: MainScript) -> float:
+## The share of MEASURED's pixels (every fourth each way) in the green band, the buildings alone:
+## the field's ground and scenery hidden for the frame measured, so a green planet's ground counts
+## nothing; -1 headless.
+func _green_share(main: MainScript, view: BattleView) -> float:
 	if harness.headless:
 		return -1.0
+	var scenery: Array[Node3D] = [view.field.terrain, view.field.terrain_outline, view.field.rocks,
+		view.field.rocks_outline, view.field.outcrops, view.field.outcrops_outline]
+	for child: Node in view.field.get_children():
+		if child is MeshInstance3D and (child as MeshInstance3D).mesh is PlaneMesh:
+			scenery.append(child as Node3D)
+	for node: Node3D in scenery:
+		node.visible = false
+	await frames(4)
 	var image := main.get_viewport().get_texture().get_image()
+	for node: Node3D in scenery:
+		node.visible = true
 	var scale := Vector2(image.get_size()) / main.get_viewport().get_visible_rect().size
 	var green := 0
 	var counted := 0

@@ -305,7 +305,8 @@ side inside the sheet's panel (`_check_actions`); Attack with the Hangars empty 
 "Train some units first". Then `main.state` is given the battle scenario's army at its top levels,
 one of the first ability in stock and half of every storage (set directly, as the `expedition`
 scenario sets its copy's: training 167 units would take its real time), and Attack opens the
-battle: the map closed, the field's seed the landscape's, and every defender building's toon body
+battle: the map closed, the field's seed the landscape's, its colours the tapped planet's
+(`GroundPalette.of_planet` of the target's seed; a practice raid's the home's), and every defender building's toon body
 and the merged walls on `MaterialKit.rival` (or, for the moment of a hit, `hit_flash_rival`, under
 an EMP `disabled_rival`, and while a building holds its folded parts its held copy of one,
 `MaterialKit.moving` with `rival` 1) while nothing else in the battle carries it, checked at the
@@ -330,7 +331,8 @@ notch-like safe area every planet stays on screen under the header, and with Sca
 the hint showing, the longest reward toast the data can bring (three stars, three amounts of six and
 seven figures) keeps to the header on the map and with a hard field's sheet open, whose Back and
 Attack show whole inside the sheet's panel; the safe area is set back. Rendered, the share of the shots' middles (800×400, clear of the HUD) in the green
-band (hue 0.17 to 0.47, saturation 0.35 and value 0.25 at least) must be at least twice the
+band, measured on a frame with the field's ground and scenery hidden so that only the buildings
+count (a green planet's ground would pass alone), (hue 0.17 to 0.47, saturation 0.35 and value 0.25 at least) must be at least twice the
 practice's and 0.03 above it; both are logged. Screenshots: the map, Scan counting down with the
 refused scan's toast in the header, the sheet, the battle at tick 300 framed on the outpost's
 Command Center, the map after it (the field's end's toast), the hint, the even field tinted, the
@@ -505,6 +507,27 @@ rendered, shoots each (`scan-<n>-<count>`) and runs the pass again on a 20:9 win
 (`wide-scan-<n>-<count>`; 1280x720 and 1600x720 frame the same, the system bound by the room's
 height: bodies 46 to 139 px across, 81 on average, the smallest selected 274 to 330). The sector
 is put back after. About a minute headless.
+
+`scenarios/raid_terrain.gd` checks a raid's landscape on its target planet (`docs/reference/art-style.md`,
+**A planet's ground**) on the Template base, the sector seed 20261024 scanned once. Headless too: the
+base's landscape and a practice raid's are in the home's colours on the kit's shared terrain material
+(their landscapes' hashes logged, to compare against an earlier build); over 3,000 planets' palettes
+the rule keeps the field readable (every ground role at least 0.08 under the hulls' OK-HSL
+lightness and 0.12 over the ink's, the deploy mask's contrast, its red's sRGB distance from the
+field's dust times the palette's `mask_boost`, at least 0.35 of the home's; the range and the worst
+logged); the same target's landscape built twice is
+the same, colours included, another target's differs in shape and colour, and the base's is left as
+it was; the first field's battle opened as a rival colony stands on its planet's palette on a
+terrain material of its own, its landscape's triangles and surfaces the practice's; and a planet's
+landscape builds about as fast as the home's (four of each on one seed, `BaseView.setup` timed, the
+medians compared; the battles' opening times are logged). Then each of the ten bodies' first
+seed and the extreme palettes over the 3,000 (the reddest ground, the palest, the darkest, the most
+saturated, the greenest), after the home's tile (the same field as a practice raid): the first
+field's outpost on that planet as a rival colony, a few units deployed and four Rangers kept so the
+deploy mask stays up, run to tick 70 and paused; rendered, its frame's draw calls and primitives
+against the home's tile's, then the planet as the system screen draws it inset at the left, and the
+shot `planet-<n>-<what>`; last `sheet.png`, every shot at half size, four to a row. About a minute
+headless, two rendered.
 
 `scenarios/battle_view.gd` drives the battle view and its attack HUD
 (`docs/reference/battle-view.md`, `docs/reference/hud.md`, **Battle HUD**) on the debug build's
