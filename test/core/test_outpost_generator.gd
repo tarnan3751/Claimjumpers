@@ -177,7 +177,12 @@ func test_a_design_deck_holds_each_design_by_its_weight() -> void:
 
 
 func test_a_fort_is_compartmented_round_its_core() -> void:
-	var forced := _forced({"fort": 1})
+	# A light roster, so the fixture's walls reach the radial lines.
+	var forced := Fixtures.expedition_catalog(func(rules: Dictionary) -> void:
+		for band: Dictionary in rules["expedition"]["bands"]:
+			band["designs"] = {"fort": 1}
+			band["wall_pct"] = 100
+			band["density_pct"] = 40)
 	var field := OutpostGenerator.generate_field(forced, 7, 0, 4, 10, _capacity(10))
 	assert_eq(field["design"], "fort")
 	var rings: Array = field["rings"]
@@ -634,10 +639,10 @@ func test_shipped_data_lays_out_every_field() -> void:
 ## cell, hull rect].
 const GOLDEN := [
 	["horseshoe", [23, 14], [12, 9, 19, 19]],
-	["twin", [19, 17], [14, 24, 12, 9]],
+	["twin", [22, 12], [14, 24, 12, 9]],
 	["keep", [16, 29], [11, 14, 19, 19]],
 	["horseshoe", [15, 21], [10, 10, 19, 19]],
-	["keep", [29, 14], [12, 9, 21, 19]],
+	["keep", [29, 14], [14, 8, 19, 21]],
 	["horseshoe", [23, 16], [11, 10, 21, 21]],
 ]
 

@@ -5,7 +5,9 @@ extends RefCounted
 ## design, as a Plan for OutpostGenerator to build. Pure logic, integers only, no draws: the
 ## generator draws the design, its turn and mirror and its centre, and passes them in.
 ##
-## Each design is drawn in a canonical frame, its special side on top (v = 0): the keep's thin
+## A design is a Template: a grid of cells, each a room's id, its columns and rows sized to the
+## contents; its walls stand on the borders between rooms (_emit), the core room's and the court's
+## essential, the rest optional. Each design is drawn in a canonical frame, its special side on top (v = 0): the keep's thin
 ## side, the horseshoe's mouth; the twin's two compounds side by side, A on the left. The frame is
 ## then mirrored (u flipped) and turned a quarter `turn` times clockwise onto the field, so the
 ## special side faces top, right, bottom or left.
@@ -81,6 +83,38 @@ class Plan:
 	var tracks: Array[Array] = []
 
 
+## A design's rooms on one hull, in the canonical frame: a grid of cells, each a room's id, the
+## columns' and rows' widths by kind. Walls stand on every border between two rooms; the borders of
+## the core room, of the court and of the `key` rooms are essential, the rest optional (or, with
+## `deferred`, budgeted for and laid once the rooms are filled, unless a room would stand empty).
+class Template:
+	extends RefCounted
+	## Each column's and row's kind: "C" the core's side, "O" an outer room's (grown to the
+	## contents), "D" a deep room's (grown in turn with "O"), "K" the least room's, "M" the larger
+	## of the core's side and an outer room's.
+	var cols: PackedStringArray = []
+	var rows: PackedStringArray = []
+	## By row, each column's room id: CORE, COURT, or a room's id.
+	var cells: Array[PackedInt32Array] = []
+	var key: PackedInt32Array = []
+	var deferred: bool = false
+	## The core room's borders optional, as any room's (the twin's compound A).
+	var open_core: bool = false
+	## The hull's side (0 top, 1 right, 2 bottom, 3 left) the court opens on as a mouth, -1 none.
+	var mouth: int = -1
+	## The hull's sides with a skin wall SKIN cells out along the core room.
+	var skins: PackedInt32Array = []
+	## A hull with no core: the room whose interior is its first track (the twin's storages).
+	var store: int = -1
+	## The room whose interior is the middle and outer tracks (the compact's room below), -1 for
+	## the rings round the core.
+	var track_room: int = -1
+
+
+const CORE := 0
+const COURT := -2
+
+
 var _frame_origin: Vector2i
 var _frame_size: Vector2i
 var _turn: int = 0
@@ -93,15 +127,11 @@ static func make(design: String, box: Rect2i, centre: Vector2i, turn: int, mirro
 	designs._turn = turn
 	designs._mirror = mirror
 	match design:
-		"keep":
-			return designs._keep(box, centre, needs)
-		"horseshoe":
-			return designs._grid(box, centre, needs, true)
 		"twin":
 			return designs._twin(box, centre, needs)
-		"compact":
-			return designs._compact(box, centre, needs)
-	return designs._grid(box, centre, needs, false)
+		"keep":
+			return designs._single("keep", _template("keep"), box, centre, needs, 0)
+	return designs._single(design, _template(design), box, centre, needs, -1)
 
 
 ## The smallest n with n * n >= value.
@@ -112,95 +142,77 @@ static func ceil_sqrt(value: int) -> int:
 	return root if root * root >= value else root + 1
 
 
+# --- The templates -------------------------------------------------------------------
+
+## A template from its columns' and rows' kinds and rows of marks ("H" the core, "C" the court, a
+## digit a room).
+static func _grid(cols: String, rows: String, lines: Array[String]) -> Template:
+	var t := Template.new()
+	for k: int in cols.length():
+		t.cols.append(cols[k])
+	for k: int in rows.length():
+		t.rows.append(rows[k])
+	for line: String in lines:
+		var row := PackedInt32Array()
+		for k: int in line.length():
+			var mark := line[k]
+			row.append(CORE if mark == "H" else (COURT if mark == "C" else mark.to_int()))
+		t.cells.append(row)
+	return t
+
+
+static func _template(design: String) -> Template:
+	match design:
+		"keep":
+			var t := _grid("OCO", "CDD", ["1H2", "345", "678"])
+			t.skins = PackedInt32Array([0])
+			return t
+		"horseshoe":
+			var t := _grid("OCO", "OCO", ["1C2", "3H4", "567"])
+			t.mouth = 0
+			return t
+		"compact":
+			var t := _grid("M", "CD", ["H", "1"])
+			t.deferred = true
+			t.track_room = 1
+			return t
+	return _grid("OCO", "OCO", ["123", "4H5", "678"])
+
+
 # --- The designs -----------------------------------------------------------------
 
-## The fort, or with `court` the horseshoe: a 3x3 grid, the core in the middle; outer rooms `o`
-## wide round a core `c` wide.
-func _grid(box: Rect2i, centre: Vector2i, needs: Needs, court: bool) -> Plan:
+## A one-hull design: its outer columns and rows grown in turn until its rooms hold the contents
+## (or the hull reaches the room the belt leaves), then laid on the frame; `push` the canonical
+## side pushed to the box's edge (the keep's thin side), -1 none.
+func _single(design: String, t: Template, box: Rect2i, centre: Vector2i, needs: Needs, push: int) -> Plan:
 	var room := _room(box, needs)
-	var c := _core_side(needs)
-	var o := MIN_ROOM
-	while _grid_usable(c, o, court) < needs.inner - needs.core and c + 2 * (o + 1) + 4 <= room:
-		o += 1
-	var side := c + 2 * o + 4
-	if side > mini(box.size.x, box.size.y):
-		return null
-	var plan := Plan.new()
-	plan.design = "horseshoe" if court else "fort"
-	_place_frame(box, centre, Vector2i(side, side), -1)
-	var u: Array[int] = [0, o + 1, o + c + 2, side - 1]
-	var core := Rect2i(u[1], u[1], c + 2, c + 2)
-	plan.hulls.append(_rect(Rect2i(0, 0, side, side)))
-	plan.core = _rect(core)
-	plan.cc_cell = _rect(Rect2i(u[1] + 1, u[1] + 1, needs.cc, needs.cc)).position
-	# The core's four sides.
-	plan.essential.append(_hseg(u[1], u[1], u[2]))
-	plan.essential.append(_vseg(u[2], u[1], u[2]))
-	plan.essential.append(_hseg(u[2], u[1], u[2]))
-	plan.essential.append(_vseg(u[1], u[1], u[2]))
-	# The radial walls, a pair a side, clockwise from the top.
-	var radials: Array[Array] = [
-		[_vseg(u[1], 0, u[1]), _vseg(u[2], 0, u[1])],
-		[_hseg(u[1], u[2], u[3]), _hseg(u[2], u[2], u[3])],
-		[_vseg(u[2], u[2], u[3]), _vseg(u[1], u[2], u[3])],
-		[_hseg(u[2], 0, u[1]), _hseg(u[1], 0, u[1])],
-	]
-	for s: int in 4:
-		for segment: Array in radials[s]:
-			if court and s == 0:
-				plan.essential.append(segment)
-			else:
-				plan.optional.append(segment)
-	if court:
-		plan.court = _rect(Rect2i(u[1] + 1, 1, c, o))
-		for x: int in range(u[1] + 1, u[2]):
-			plan.mouth.append(_cell(Vector2i(x, 0)))
-	plan.tracks.append([_rect(core.grow(-1)), _rect(core.grow((o + 1) / 2)),
-		_rect(Rect2i(0, 0, side, side).grow(-2))])
-	return plan
-
-
-## The keep: a 3x3 grid, the core in the top middle; rows `d` deep under it, columns `o` wide
-## beside it.
-func _keep(box: Rect2i, centre: Vector2i, needs: Needs) -> Plan:
-	var room := _room(box, needs)
-	var c := _core_side(needs)
-	var o := MIN_ROOM
-	var d := MIN_ROOM
-	var grow_deep := true
-	while _keep_usable(c, o, d) < needs.inner - needs.core:
-		var deeper := c + 2 * (d + 1) + 4 <= room
-		var wider := c + 2 * (o + 1) + 4 <= room
-		if not deeper and not wider:
-			break
-		if (grow_deep and deeper) or not wider:
-			d += 1
+	var compact := design == "compact"
+	var c := _compact_core(needs) if compact else _core_side(needs)
+	var need := needs.inner - (needs.support if compact else needs.core)
+	var sizes := {"C": c, "O": MIN_ROOM, "D": MIN_ROOM, "K": MIN_ROOM}
+	var kinds := t.cols + t.rows
+	var grows: Array[String] = []
+	if kinds.has("O") or kinds.has("M"):
+		grows.append("O")
+	if kinds.has("D"):
+		grows.append("D")
+	var next := 0
+	while not grows.is_empty() and _usable(t, sizes) < need:
+		var kind := grows[next % grows.size()]
+		sizes[kind] = int(sizes[kind]) + 1
+		var extent := _extent(t, sizes)
+		if extent.x > room or extent.y > room:
+			sizes[kind] = int(sizes[kind]) - 1
+			grows.erase(kind)
 		else:
-			o += 1
-		grow_deep = not grow_deep
-	var size := Vector2i(c + 2 * o + 4, c + 2 * d + 4)
+			next += 1
+	var size := _extent(t, sizes)
 	if maxi(size.x, size.y) > mini(box.size.x, box.size.y):
 		return null
 	var plan := Plan.new()
-	plan.design = "keep"
-	_place_frame(box, centre, size, 0)
-	var u: Array[int] = [0, o + 1, o + c + 2, size.x - 1]
-	var v: Array[int] = [0, c + 1, c + d + 2, size.y - 1]
-	var core := Rect2i(u[1], 0, c + 2, c + 2)
-	var hull := Rect2i(Vector2i.ZERO, size)
-	plan.hulls.append(_rect(hull))
-	plan.core = _rect(core)
-	plan.cc_cell = _rect(Rect2i(u[1] + 1, 1, needs.cc, needs.cc)).position
-	plan.essential.append(_vseg(u[1], 0, v[1]))
-	plan.essential.append(_vseg(u[2], 0, v[1]))
-	plan.essential.append(_hseg(v[1], u[1], u[2]))
-	for segment: Array in [_hseg(v[1], 0, u[1]), _hseg(v[1], u[2], u[3]), _vseg(u[1], v[1], v[2]),
-			_vseg(u[2], v[1], v[2]), _hseg(v[2], u[1], u[2]), _hseg(v[2], 0, u[1]), _hseg(v[2], u[2], u[3]),
-			_vseg(u[1], v[2], v[3]), _vseg(u[2], v[2], v[3])]:
-		plan.optional.append(segment)
-	plan.extras.append(_hseg(-SKIN, u[1] - 1, u[2] + 1))
-	plan.tracks.append([_rect(core.grow(-1)), _rect(core.grow((d + 1) / 2).intersection(hull.grow(-1))),
-		_rect(hull.grow(-2))])
+	plan.design = design
+	_place_frame(box, centre, size, push)
+	_emit(plan, t, Vector2i.ZERO, _band(t.cols, sizes), _band(t.rows, sizes), needs, (int(sizes["O"]) + 1) / 2)
 	return plan
 
 
@@ -231,45 +243,141 @@ func _twin(box: Rect2i, centre: Vector2i, needs: Needs) -> Plan:
 	var plan := Plan.new()
 	plan.design = "twin"
 	_place_frame(box, centre, size, -1)
-	var hull_a := Rect2i(0, 0, wa, h + 2)
-	var hull_b := Rect2i(wa + CHANNEL, 0, wb, h + 2)
-	plan.hulls.append(_rect(hull_a))
-	plan.hulls.append(_rect(hull_b))
-	var core := Rect2i(a1 + 1, 0, a2 + 2, h + 2)
-	plan.core = _rect(core)
-	plan.cc_cell = _rect(Rect2i(wa - 1 - needs.cc, 1 + (h - needs.cc) / 2, needs.cc, needs.cc)).position
-	plan.optional.append(_vseg(a1 + 1, 0, h + 1))
-	plan.optional.append(_vseg(hull_b.position.x + b2 + 1, 0, h + 1))
-	var store := Rect2i(hull_b.position.x + 1, 1, b2, h)
-	plan.tracks.append([_rect(core.grow(-1)), _rect(hull_a.grow(-2)), _rect(hull_a.grow(-2))])
-	plan.tracks.append([_rect(store), _rect(hull_b.grow(-2)), _rect(hull_b.grow(-2))])
+	var a := _grid("OC", "C", ["1H"])
+	a.open_core = true
+	var b := _grid("CO", "C", ["23"])
+	b.store = 2
+	_emit(plan, a, Vector2i.ZERO, [a1, a2] as Array[int], [h] as Array[int], needs, 0)
+	_emit(plan, b, Vector2i(wa + CHANNEL, 0), [b2, b1] as Array[int], [h] as Array[int], needs, 0)
 	return plan
 
 
-## The compact fallback: the core room on top, one room `d` deep below it.
-func _compact(box: Rect2i, centre: Vector2i, needs: Needs) -> Plan:
-	var room := _room(box, needs)
-	var c := maxi(needs.cc + (needs.support_largest + 1 if needs.support_largest > 0 else 2), ceil_sqrt(needs.support))
-	var w := maxi(c, ceil_sqrt(needs.inner))
-	var d := maxi(MIN_ROOM, _ceil_div(maxi(0, needs.inner - needs.support), w))
-	var size := Vector2i(w + 2, c + d + 3)
-	if size.x > room or size.y > room:
-		size = Vector2i(mini(size.x, room), mini(size.y, room))
-		d = size.y - c - 3
-		if d < 1 or size.x < c + 2:
-			return null
-	var plan := Plan.new()
-	plan.design = "compact"
-	_place_frame(box, centre, size, -1)
-	var hull := Rect2i(Vector2i.ZERO, size)
-	var core := Rect2i(0, 0, size.x, c + 2)
+## Lays template `t` as a hull at the canonical `origin`, its columns and rows `col_sizes` and
+## `row_sizes` wide: the hull, its wall segments by class, the core room and the Command Center's
+## place, the court and its mouth, the skins, the tracks (the middle one `reach` cells round the
+## core room).
+func _emit(plan: Plan, t: Template, origin: Vector2i, col_sizes: Array[int], row_sizes: Array[int],
+		needs: Needs, reach: int) -> void:
+	var u: Array[int] = [origin.x]
+	for size: int in col_sizes:
+		u.append(u[u.size() - 1] + size + 1)
+	var v: Array[int] = [origin.y]
+	for size: int in row_sizes:
+		v.append(v[v.size() - 1] + size + 1)
+	var nc := col_sizes.size()
+	var nr := row_sizes.size()
+	var hull := Rect2i(origin, Vector2i(u[nc] - u[0] + 1, v[nr] - v[0] + 1))
 	plan.hulls.append(_rect(hull))
-	plan.core = _rect(core)
-	plan.cc_cell = _rect(Rect2i((size.x - needs.cc) / 2, 1, needs.cc, needs.cc)).position
-	plan.deferred.append(_hseg(c + 1, 0, size.x - 1))
-	var below := Rect2i(1, c + 2, size.x - 2, size.y - c - 3)
-	plan.tracks.append([_rect(core.grow(-1)), _rect(below), _rect(below)])
-	return plan
+	# The walls between rooms: one segment per run of borders between the same two rooms on a line.
+	for i: int in range(1, nc):
+		var j := 0
+		while j < nr:
+			var a := t.cells[j][i - 1]
+			var b := t.cells[j][i]
+			if a == b:
+				j += 1
+				continue
+			var j1 := j
+			while j1 + 1 < nr and t.cells[j1 + 1][i - 1] == a and t.cells[j1 + 1][i] == b:
+				j1 += 1
+			_class(plan, t, a, b, _vseg(u[i], v[j], v[j1 + 1]))
+			j = j1 + 1
+	for j: int in range(1, nr):
+		var i := 0
+		while i < nc:
+			var a := t.cells[j - 1][i]
+			var b := t.cells[j][i]
+			if a == b:
+				i += 1
+				continue
+			var i1 := i
+			while i1 + 1 < nc and t.cells[j - 1][i1 + 1] == a and t.cells[j][i1 + 1] == b:
+				i1 += 1
+			_class(plan, t, a, b, _hseg(v[j], u[i], u[i1 + 1]))
+			i = i1 + 1
+	var core := _bounds(t, CORE, u, v)
+	if core.has_area():
+		plan.core = _rect(core)
+		plan.cc_cell = _rect(Rect2i(core.position + Vector2i.ONE, Vector2i(needs.cc, needs.cc))).position
+		for side: int in t.skins:
+			plan.extras.append(_skin(side, core, hull))
+	var court := _bounds(t, COURT, u, v)
+	if court.has_area():
+		plan.court = _rect(court.grow(-1))
+		if t.mouth >= 0:
+			for cell: Vector2i in _border_of(court, t.mouth):
+				if _on_border(hull, cell):
+					plan.mouth.append(_cell(cell))
+	var outer := hull.grow(-2)
+	if core.has_area() and t.track_room >= 0:
+		var room := _bounds(t, t.track_room, u, v).grow(-1)
+		plan.tracks.append([_rect(core.grow(-1)), _rect(room), _rect(room)])
+	elif core.has_area():
+		plan.tracks.append([_rect(core.grow(-1)), _rect(core.grow(reach).intersection(hull.grow(-1))),
+			_rect(outer)])
+	else:
+		var store := _bounds(t, t.store, u, v)
+		var first := store.grow(-1) if store.has_area() else outer
+		plan.tracks.append([_rect(first), _rect(outer), _rect(outer)])
+
+
+## Files a segment between rooms `a` and `b`: essential by the court, the core or a key room;
+## with `deferred` every line but the court's is deferred.
+static func _class(plan: Plan, t: Template, a: int, b: int, segment: Array) -> void:
+	if a == COURT or b == COURT:
+		plan.essential.append(segment)
+	elif t.deferred:
+		plan.deferred.append(segment)
+	elif ((a == CORE or b == CORE) and not t.open_core) or t.key.has(a) or t.key.has(b):
+		plan.essential.append(segment)
+	else:
+		plan.optional.append(segment)
+
+
+## The canonical rectangle, walls included, round every cell of room `id`; empty for none.
+static func _bounds(t: Template, id: int, u: Array[int], v: Array[int]) -> Rect2i:
+	var low := Vector2i(1 << 20, 1 << 20)
+	var high := Vector2i(-1, -1)
+	for j: int in t.cells.size():
+		for i: int in t.cells[j].size():
+			if t.cells[j][i] == id:
+				low = Vector2i(mini(low.x, i), mini(low.y, j))
+				high = Vector2i(maxi(high.x, i), maxi(high.y, j))
+	if high.x < 0:
+		return Rect2i()
+	return Rect2i(u[low.x], v[low.y], u[high.x + 1] - u[low.x] + 1, v[high.y + 1] - v[low.y] + 1)
+
+
+## The cells of `rect`'s side `side` between its corners (corners left out).
+static func _border_of(rect: Rect2i, side: int) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	match side:
+		0, 2:
+			var y := rect.position.y if side == 0 else rect.end.y - 1
+			for x: int in range(rect.position.x + 1, rect.end.x - 1):
+				cells.append(Vector2i(x, y))
+		_:
+			var x := rect.end.x - 1 if side == 1 else rect.position.x
+			for y: int in range(rect.position.y + 1, rect.end.y - 1):
+				cells.append(Vector2i(x, y))
+	return cells
+
+
+static func _on_border(rect: Rect2i, cell: Vector2i) -> bool:
+	return cell.x == rect.position.x or cell.y == rect.position.y or cell.x == rect.end.x - 1 \
+		or cell.y == rect.end.y - 1
+
+
+## A skin wall SKIN cells out from the hull's side `side`, along the core room and a cell past it.
+func _skin(side: int, core: Rect2i, hull: Rect2i) -> Array:
+	match side:
+		0:
+			return _hseg(hull.position.y - SKIN, core.position.x - 1, core.end.x)
+		1:
+			return _vseg(hull.end.x - 1 + SKIN, core.position.y - 1, core.end.y)
+		2:
+			return _hseg(hull.end.y - 1 + SKIN, core.position.x - 1, core.end.x)
+	return _vseg(hull.position.x - SKIN, core.position.y - 1, core.end.y)
 
 
 # --- Sizes -------------------------------------------------------------------------
@@ -286,14 +394,46 @@ static func _core_side(needs: Needs) -> int:
 	return maxi(needs.cc + maxi(needs.largest, 1) + 1, ceil_sqrt(needs.core))
 
 
-## The free cells of a 3x3 grid's outer rooms (less the court's).
-static func _grid_usable(c: int, o: int, court: bool) -> int:
-	var rooms := 8 * o * o + 4 * o * c
-	return rooms - (o * c if court else 0)
+## The free cells of the template's rooms but the core and the court, at `sizes`.
+static func _usable(t: Template, sizes: Dictionary) -> int:
+	var cols := _band(t.cols, sizes)
+	var rows := _band(t.rows, sizes)
+	var area := 0
+	for j: int in rows.size():
+		for i: int in cols.size():
+			var id := t.cells[j][i]
+			if id != CORE and id != COURT:
+				area += cols[i] * rows[j]
+	return area
 
 
-static func _keep_usable(c: int, o: int, d: int) -> int:
-	return 2 * o * c + 2 * (2 * o + c) * d
+## The hull's canonical size at `sizes`, walls included.
+static func _extent(t: Template, sizes: Dictionary) -> Vector2i:
+	var cols := _band(t.cols, sizes)
+	var rows := _band(t.rows, sizes)
+	var w := cols.size() + 1
+	for size: int in cols:
+		w += size
+	var h := rows.size() + 1
+	for size: int in rows:
+		h += size
+	return Vector2i(w, h)
+
+
+## Each band's width by its kind at `sizes`.
+static func _band(kinds: PackedStringArray, sizes: Dictionary) -> Array[int]:
+	var widths: Array[int] = []
+	for kind: String in kinds:
+		if kind == "M":
+			widths.append(maxi(int(sizes["C"]), int(sizes["O"])))
+		else:
+			widths.append(int(sizes[kind]))
+	return widths
+
+
+## The compact's core room side: the Command Center and the support only.
+static func _compact_core(needs: Needs) -> int:
+	return maxi(needs.cc + (needs.support_largest + 1 if needs.support_largest > 0 else 2), ceil_sqrt(needs.support))
 
 
 static func _ceil_div(value: int, by: int) -> int:

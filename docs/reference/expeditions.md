@@ -157,7 +157,10 @@ every field of sector seeds 1 to 200 at every level, measured when the designs w
 
 An outpost is laid out as one of four designs, each a grid of rooms inside a walled hull
 (`OutpostDesigns`), drawn in a frame with its special side on top and then mirrored and turned a
-quarter 0 to 3 times onto the field:
+quarter 0 to 3 times onto the field. A design is a template: a small grid of cells, each a room's
+id (the core, the court, or a room), its columns and rows sized to what it holds; the walls stand
+on every border between two rooms, one segment per run between the same two rooms on a line, the
+core room's and the court's essential, the rest optional (the compact's deferred):
 
 - **fort**: a 3×3 grid of rooms, the core room in the middle: two wall lines between every side
   and the Command Center, each breach opening one room.
