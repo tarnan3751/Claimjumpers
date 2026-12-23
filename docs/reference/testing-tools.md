@@ -205,7 +205,12 @@ writes `{"fields": [...]}` as JSON to `--out` or stdout. `--ascii` prints each f
 instead of the JSON on stdout (H the Command Center, S storage, C collector, O other, D defence,
 T trap, # wall, $ deposit, ! hazard), its title with its band, design and variant (`fort/2`) and
 level. A line per field on stderr gives its band, design and variant, level, counts, loot and wall
-time. The gate does not run it.
+time. `--sweep=<first>-<last>` instead lays out every field of those sector seeds at every player
+Command Center level (or `--cc`'s alone) and checks the generator's guarantees on each (nothing
+dropped, no touching defences, no empty closed room, the belt and the forward defences outside
+every hull, pod and court, the storages inside, the forward bound, every court trapped, the
+pinwheel's and the citadel's straight lanes; `expeditions.md`), printing each fault and exiting 1
+on any: run it over a wide range (1-200 takes a few minutes) after every change to the generator. The gate does not run it.
 
 ## The texture generator: `tools/gen_textures.gd`
 

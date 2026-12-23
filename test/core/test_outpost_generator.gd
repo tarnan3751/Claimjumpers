@@ -776,12 +776,12 @@ func test_shipped_data_lays_out_every_field() -> void:
 func test_shipped_fields_keep_the_belt_out_and_the_storages_in() -> void:
 	# The data check: on the shipped data, where the box is crowded, no belt building or forward
 	# defence stands in a hull, a pod or a court, every storage but the deposits is inside, the
-	# defences forward stay within the bound and every court is trapped (_check_held), at the
-	# levels the walled designs reach.
+	# defences forward stay within the bound and every court is trapped (_check_held), on a slice
+	# of the levels the walled designs reach; tools/gen_outposts.gd --sweep checks them wide.
 	var shipped := Catalog.load_default()
-	for cc: int in range(5, 9):
+	for cc: int in range(5, 7):
 		var capacity := _capacity(cc)
-		for seed_value: int in range(1, 21):
+		for seed_value: int in range(1, 11):
 			for index: int in Sector.field_count_of(shipped, seed_value, 0):
 				var field := OutpostGenerator.generate_field(shipped, seed_value, 0, index, cc, capacity)
 				_check_held(shipped, field, "shipped cc %d seed %d field %d (%s/%d)" % [cc, seed_value, index,
