@@ -449,25 +449,56 @@ func test_deposits_and_hazards_stand_outside_the_walls() -> void:
 					assert_false(hull.intersects(_footprint(catalog, building)), "%s is outside the walls" % label)
 
 
-func test_traps_stand_on_the_gaps_and_by_the_walls() -> void:
-	var field := _field(2, 6)
-	var bound := _bound(field)
-	var gaps: Array = []
-	for ring: Dictionary in field["rings"]:
-		gaps.append_array(ring["gaps"])
-	assert_true(not gaps.is_empty(), "an even field has a gap")
-	var traps := 0
-	var on_gaps := 0
-	for building: Dictionary in _buildings(field):
-		if catalog.battle_class(str(building["type"])) != Catalog.CLASS_TRAP:
+func test_traps_stand_on_the_gaps_by_the_walls_and_by_the_defences() -> void:
+	for cc: int in [6, 10]:
+		for index: int in Sector.field_count_of(catalog, 7, 0):
+			var field := _field(index, cc)
+			var label := "cc %d field %d (%s)" % [cc, index, field["design"]]
+			var bound := _bound(field)
+			var gaps: Array = []
+			for ring: Dictionary in field["rings"]:
+				gaps.append_array(ring["gaps"])
+			var defences: Array[Rect2i] = []
+			for building: Dictionary in _buildings(field):
+				if catalog.battle_class(str(building["type"])) == Catalog.CLASS_DEFENSE:
+					defences.append(_footprint(catalog, building))
+			var on_gaps := 0
+			var small_ground := 0
+			for building: Dictionary in _buildings(field):
+				var type: String = building["type"]
+				if catalog.battle_class(type) != Catalog.CLASS_TRAP:
+					continue
+				if catalog.targets_of(type) != "air" and catalog.size_of(type) == 1:
+					small_ground += 1
+				var footprint := _footprint(catalog, building)
+				if catalog.targets_of(type) == "air":
+					assert_false(gaps.has(building["cell"]), "%s: no air trap on a gap" % label)
+					var beside := false
+					for defence: Rect2i in defences:
+						beside = beside or defence.grow(2).encloses(footprint)
+					assert_true(beside, "%s: air trap %d beside a defence" % [label, building["id"]])
+				else:
+					assert_true(bound.grow(3).encloses(footprint), "%s: trap %d by the walls" % [label, building["id"]])
+					if gaps.has(building["cell"]):
+						on_gaps += 1
+			assert_eq(on_gaps, mini(gaps.size(), small_ground), label + ": a 1x1 ground trap on each gap")
+
+
+func test_the_horseshoes_court_is_trapped() -> void:
+	var forced := _forced({"horseshoe": 1})
+	for index: int in [2, 3, 4, 5]:
+		var field := OutpostGenerator.generate_field(forced, 7, 0, index, 10, _capacity(10))
+		if field["design"] != "horseshoe":
 			continue
-		traps += 1
-		assert_true(bound.grow(3).encloses(_footprint(catalog, building)), "trap %d by the walls" % building["id"])
-		if gaps.has(building["cell"]):
-			on_gaps += 1
-			assert_eq(catalog.targets_of(str(building["type"])), "ground", "a ground trap on a gap")
-	assert_true(traps > 0, "the field has traps")
-	assert_eq(on_gaps, gaps.size(), "a trap on each gap")
+		var hull: Dictionary = (field["rings"] as Array)[(field["rings"] as Array).size() - 1]
+		var mouth := Vector2i(int(hull["mouth"][0]), int(hull["mouth"][1]))
+		var near := 0
+		for building: Dictionary in _buildings(field):
+			if catalog.battle_class(str(building["type"])) == Catalog.CLASS_TRAP:
+				var at := _footprint(catalog, building).get_center()
+				if absi(at.x - mouth.x) <= 6 and absi(at.y - mouth.y) <= 6:
+					near += 1
+		assert_true(near >= 2, "field %d: traps behind the mouth: %d" % [index, near])
 
 
 func test_the_loot_is_what_a_full_raid_takes() -> void:

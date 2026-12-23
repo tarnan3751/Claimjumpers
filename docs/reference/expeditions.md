@@ -251,8 +251,28 @@ a deploy zone exists all round.
    start, each moved along by a drawn third of the pitch at most and out to a drawn 2 to 4 cells,
    so they stagger rather than line up. The deposits go first, each with its hazards on the nearest
    free spiral cells, then the rest, largest first, each from its slot with `spacing`, then without.
-10. **Traps**: one 1×1 trap on the middle cell of each gap; the rest on drawn free cells inside the
-    walls, then anywhere.
+10. **Traps**, where the attack walks (below).
+
+**Traps.** A search like the sim's ground path search (**Pathing** in `battle.md`: an orthogonal
+step 10, a diagonal 14 with no corner cut, a wall cell `wall_cost_units` / 100 more, buildings
+closed) runs back from the free cells beside every building inside the walls, a bucket queue over
+the field. From a start every second cell round the margin box's outer ring, a walk down its costs
+(the lowest neighbour each step, ties to the lowest cell; the cost falls each step, so every walk
+ends) adds one to the **heat** of each cell it crosses: the cells many attacks would cross on their
+way in. The candidates are the free cells inside the walls or at most `TRAP_REACH` (3) cells
+outside them with heat, hottest first, ties to the lowest cell. Then:
+
+- one 1×1 ground trap on the middle cell of each gap, the throwers (`throw_cells`) first; never an
+  air trap;
+- the larger ground traps in the horseshoe's court, from its middle out, else on the hottest cells
+  inside the walls;
+- the 1×1 throwers just outside the walls, on the breach approach;
+- the other ground traps on the hottest cells left, each at least `TRAP_APART` (2) cells from
+  another trap;
+- the air traps (targets `air`) beside the defences farthest from the walls' middle (air units
+  fly straight in from the edge), one beside each in turn, on its outer side.
+
+A trap with no such cell takes a drawn free cell inside the walls, then anywhere.
 
 **The spiral** visits the square rings round its anchor outwards, each ring in the field's drawn
 rotation (0–3 quarter turns) and mirror, so it visits every cell of its area once and every

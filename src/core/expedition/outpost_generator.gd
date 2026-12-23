@@ -29,7 +29,8 @@ extends RefCounted
 ##     defence the same way;
 ##   the belt: the deposits with their hazards, the army and other buildings and the collectors,
 ##     mixed, each at its own slot round the walls, staggered along and out;
-##   traps: one on each gap, the rest on drawn free cells inside the walls.
+##   traps: one on each gap, the rest on the cells a search like the sim's ground path search
+##     says attacks walk most, the air traps beside the defences farthest out (_traps).
 ## A building of the belt with no room is searched for again without spacing, then
 ## over the whole field, and dropped (counted in `dropped`) only when none is left; every search
 ## visits each cell once, so generation always ends.
@@ -58,6 +59,15 @@ const LINE := 2
 ## Mixed with Sector.field_seed_of(seed, epoch, band index) to seed a band's design deck: the band's
 ## index stands in a field's place, and the salt keeps the deck's stream apart from every field's.
 const DECK_SALT := 0x0DEC4B5E
+## Traps go inside the walls or at most this many cells outside them, at least TRAP_APART cells
+## from one another on the paths.
+const TRAP_REACH := 3
+const TRAP_APART := 2
+## The trap search's cost of a cell not reached.
+const UNREACHED := 1 << 30
+## The eight steps of the trap search: the orthogonal four, then the diagonal four.
+const STEP_X: Array[int] = [1, -1, 0, 0, 1, 1, -1, -1]
+const STEP_Y: Array[int] = [0, 0, 1, -1, 1, -1, 1, -1]
 
 var _catalog: Catalog
 var _rng: SeededRng
@@ -394,7 +404,7 @@ func _generate(catalog: Catalog, field_seed: int, index: int, band: Dictionary, 
 		var i := posmod(key, outside.size())
 		_place_at(outside[i], slots[i], _box, held_rect)
 
-	_traps(roles[ROLE_TRAP], rings, bound, _box)
+	_traps(roles[ROLE_TRAP], rings, bound, built.court if built != null else Rect2i())
 
 	# The loot, from what the outpost holds.
 	var held := PackedStringArray()
@@ -1105,54 +1115,258 @@ func _place_at(entry: Array, slot: Vector2i, area: Rect2i, hole: Rect2i) -> int:
 	return _add(entry, cell) if cell != NO_CELL else _place_anywhere(entry, slot)
 
 
-## Traps: one on each gap's middle cell (the 1x1 traps first), the rest on drawn free cells inside
-## `inside` (the outermost ring), then inside `beyond` (the middle band, or the outer ring's)
-## once those run out.
-func _traps(traps: Array, rings: Array, inside: Rect2i, beyond: Rect2i) -> void:
-	# By size, then in catalog order: one int key each (size * count + index), so the sort is the
-	# same on every engine.
+## Traps where the attack walks (docs/reference/expeditions.md, **Traps**). A search like the
+## sim's ground path search (an orthogonal step 10, a diagonal 14 with no corner cut, a wall
+## cell wall_cost_units / 100 more, buildings closed) runs back from the cells beside every
+## building inside the walls; from a start every second cell round the margin box, a walk down
+## its costs, the lowest neighbour each step (ties to the lowest cell), adds one to the heat of
+## each cell it crosses. Then, on the hottest free cells (ties to the lowest cell) inside the
+## walls or within TRAP_REACH cells of them: a 1x1 ground trap on each gap, throwers first; the
+## larger ground traps in the horseshoe's court (from its middle out), else inside the walls; the
+## throwers just outside them; the other ground traps anywhere on the paths, each at least
+## TRAP_APART cells from another trap; the air traps beside the defences farthest out, one a
+## defence in turn. A trap that finds no such cell takes a drawn
+## free cell inside the walls, then anywhere.
+func _traps(traps: Array, rings: Array, bound: Rect2i, court: Rect2i) -> void:
+	var heat := _heat(bound)
+	var near := bound.grow(TRAP_REACH).intersection(Rect2i(0, 0, _grid.width, _grid.height))
+	# The hottest cells first: one int key each (heat descending, then cell), the same everywhere.
+	var cells_total := _grid.width * _grid.height
 	var keys := PackedInt64Array()
-	var count := traps.size()
-	for i: int in count:
-		keys.append(_catalog.size_of(str(traps[i][0])) * count + i)
+	for y: int in range(near.position.y, near.end.y):
+		for x: int in range(near.position.x, near.end.x):
+			var at := y * _grid.width + x
+			if heat[at] > 0:
+				keys.append(-int(heat[at]) * cells_total + at)
 	keys.sort()
-	var left: Array = []
+	var hottest: Array[Vector2i] = []
 	for key: int in keys:
-		left.append(traps[key % count])
+		var at := posmod(key, cells_total)
+		hottest.append(Vector2i(at % _grid.width, at / _grid.width))
+	var ground: Array = []
+	var air: Array = []
+	for entry: Array in traps:
+		if _catalog.targets_of(str(entry[0])) == "air":
+			air.append(entry)
+		else:
+			ground.append(entry)
+	var placed: Array[Vector2i] = []
+	var left: Array = []
+	# The gaps: 1x1 ground traps, the throwers first.
+	var small: Array = []
+	for entry: Array in ground:
+		if _catalog.size_of(str(entry[0])) == 1:
+			small.append(entry)
+		else:
+			left.append(entry)
+	small = _throwers_first(small)
 	for ring: Dictionary in rings:
 		for gap: Variant in ring["gaps"]:
-			if left.is_empty() or _catalog.size_of(str(left[0][0])) != 1:
-				break
 			var cell := Vector2i(int(gap[0]), int(gap[1]))
-			if _grid.is_free(cell, 1):
-				_add(left.pop_front(), cell)
-	# The free cells by trap size, listed once in cell order; a drawn cell that no longer fits is
-	# struck off and another drawn, so each trap draws at most once per candidate.
-	var candidates: Dictionary[int, Array] = {}
-	for entry: Array in left:
-		var size := _catalog.size_of(str(entry[0]))
-		var placed := false
-		for area: Rect2i in [inside, beyond]:
-			var key := size if area == inside else -size
-			if not candidates.has(key):
-				var cells: Array = []
-				for y: int in range(area.position.y, area.end.y - size + 1):
-					for x: int in range(area.position.x, area.end.x - size + 1):
-						if _fits(Vector2i(x, y), size, area, Rect2i(), 0):
-							cells.append(Vector2i(x, y))
-				candidates[key] = cells
-			var list: Array = candidates[key]
-			while not list.is_empty() and not placed:
-				var at := _rng.range_int(0, list.size() - 1)
-				var cell: Vector2i = list[at]
-				list.remove_at(at)
-				if _fits(cell, size, area, Rect2i(), 0):
-					_add(entry, cell)
-					placed = true
-			if placed:
+			if small.is_empty():
 				break
-		if not placed:
-			_place_anywhere(entry, inside.position)
+			if _grid.is_free(cell, 1):
+				_add(small.pop_front(), cell)
+				placed.append(cell)
+	# The larger inside the walls, the throwers just outside them, the rest on the paths.
+	var larger := _largest_first(left)
+	left = []
+	for entry: Array in larger:
+		if court.has_area():
+			var cell := _spiral(court.get_center(), _catalog.size_of(str(entry[0])), court, Rect2i(), 0)
+			if cell != NO_CELL:
+				_add(entry, cell)
+				placed.append(cell)
+				continue
+		if not _trap_on(entry, hottest, bound.grow(-1), Rect2i(), placed):
+			left.append(entry)
+	for entry: Array in small:
+		var throws := _throws(entry)
+		if not (throws and _trap_on(entry, hottest, near, bound, placed)):
+			left.append(entry)
+	for entry: Array in left:
+		if not _trap_on(entry, hottest, near, Rect2i(), placed):
+			_trap_anywhere(entry, bound)
+	# The air traps beside the defences farthest from the middle, one a defence in turn.
+	var centre := bound.get_center()
+	var by_reach := PackedInt64Array()
+	for building: Dictionary in _buildings:
+		if _defence[int(building["id"])] == 1:
+			var at := _centre_of(int(building["id"]))
+			var d := (at - centre).length_squared()
+			by_reach.append(-d * 4096 + int(building["id"]))
+	by_reach.sort()
+	var turn := 0
+	for entry: Array in air:
+		var done := false
+		for n: int in by_reach.size():
+			var id := posmod(by_reach[(turn + n) % by_reach.size()], 4096)
+			var at := _centre_of(id)
+			var out := Vector2i(signi(at.x - centre.x), signi(at.y - centre.y))
+			var size := _catalog.size_of(str(_buildings[id - 1]["type"]))
+			var cell := _spiral(at + out * (size / 2 + 1), 1, Rect2i(at - Vector2i(size, size), Vector2i(2 * size + 1, 2 * size + 1)),
+				Rect2i(), 0)
+			if cell != NO_CELL:
+				_add(entry, cell)
+				placed.append(cell)
+				turn = (turn + n + 1) % by_reach.size()
+				done = true
+				break
+		if not done:
+			_trap_anywhere(entry, bound)
+
+
+## Places a trap on the hottest of `hottest` where its footprint fits inside `area`, clear of
+## `hole` and at least TRAP_APART from every trap `placed`; whether it found one.
+func _trap_on(entry: Array, hottest: Array[Vector2i], area: Rect2i, hole: Rect2i, placed: Array[Vector2i]) -> bool:
+	var size := _catalog.size_of(str(entry[0]))
+	for cell: Vector2i in hottest:
+		if not _fits(cell, size, area, hole, 0):
+			continue
+		var apart := true
+		for other: Vector2i in placed:
+			if absi(other.x - cell.x) < TRAP_APART + size - 1 and absi(other.y - cell.y) < TRAP_APART + size - 1:
+				apart = false
+				break
+		if apart:
+			_add(entry, cell)
+			placed.append(cell)
+			return true
+	return false
+
+
+## The fallback: a drawn free cell inside the walls, else anywhere.
+func _trap_anywhere(entry: Array, bound: Rect2i) -> void:
+	var size := _catalog.size_of(str(entry[0]))
+	var cells: Array[Vector2i] = []
+	for y: int in range(bound.position.y, bound.end.y - size + 1):
+		for x: int in range(bound.position.x, bound.end.x - size + 1):
+			if _fits(Vector2i(x, y), size, bound, Rect2i(), 0):
+				cells.append(Vector2i(x, y))
+	if cells.is_empty():
+		_place_anywhere(entry, bound.position)
+	else:
+		_add(entry, cells[_rng.range_int(0, cells.size() - 1)])
+
+
+func _throws(entry: Array) -> bool:
+	return int(_catalog.level_stats(str(entry[0]), int(entry[1])).get("throw_cells", 0)) > 0
+
+
+## The entries with the throwers first, each part in its order.
+func _throwers_first(entries: Array) -> Array:
+	var first: Array = []
+	var rest: Array = []
+	for entry: Array in entries:
+		if _throws(entry):
+			first.append(entry)
+		else:
+			rest.append(entry)
+	return first + rest
+
+
+## Each cell's heat: how many walks from the margin box's border to the buildings inside the
+## walls cross it.
+func _heat(bound: Rect2i) -> PackedInt32Array:
+	var width := _grid.width
+	var total := width * _grid.height
+	# 0 free (a trap's cell, a gap and the mouth included), 1 wall, 2 closed.
+	var kind := PackedByteArray()
+	kind.resize(total)
+	for building: Dictionary in _buildings:
+		var cell: Array = building["cell"]
+		var size := _catalog.size_of(str(building["type"]))
+		var role := 1 if _role(str(building["type"]), int(building["level"])) == ROLE_WALL else 2
+		if _role(str(building["type"]), int(building["level"])) == ROLE_TRAP:
+			continue
+		for y: int in range(int(cell[1]), int(cell[1]) + size):
+			for x: int in range(int(cell[0]), int(cell[0]) + size):
+				kind[y * width + x] = role
+	var dist := PackedInt32Array()
+	dist.resize(total)
+	dist.fill(UNREACHED)
+	var wall_cost := _catalog.wall_cost_units / 100
+	var buckets: Array[PackedInt32Array] = []
+	var span := 15 + wall_cost
+	for b: int in span:
+		buckets.append(PackedInt32Array())
+	var pending := 0
+	# The sources: the free cells beside a building inside the walls.
+	var inside := bound.grow(-1)
+	for building: Dictionary in _buildings:
+		var role := _role(str(building["type"]), int(building["level"]))
+		if role == ROLE_WALL or role == ROLE_TRAP:
+			continue
+		var footprint := Rect2i(Vector2i(int(building["cell"][0]), int(building["cell"][1])),
+			Vector2i.ONE * _catalog.size_of(str(building["type"])))
+		if not inside.encloses(footprint):
+			continue
+		var ring := footprint.grow(1)
+		for y: int in range(ring.position.y, ring.end.y):
+			for x: int in range(ring.position.x, ring.end.x):
+				var at := y * width + x
+				if kind[at] == 0 and dist[at] != 0:
+					dist[at] = 0
+					buckets[0].append(at)
+					pending += 1
+	var d := 0
+	while pending > 0:
+		var bucket := buckets[d % span]
+		buckets[d % span] = PackedInt32Array()
+		for k: int in bucket.size():
+			var at := bucket[k]
+			pending -= 1
+			if dist[at] != d:
+				continue
+			var x := at % width
+			var y := at / width
+			for step: int in 8:
+				var nx: int = x + STEP_X[step]
+				var ny: int = y + STEP_Y[step]
+				if nx < 0 or ny < 0 or nx >= width or ny >= _grid.height:
+					continue
+				var next := ny * width + nx
+				if kind[next] == 2:
+					continue
+				if step >= 4 and (kind[y * width + nx] != 0 or kind[ny * width + x] != 0):
+					continue
+				# A walker going from `next` to `at` enters `at`: a wall there costs more.
+				var cost := d + (14 if step >= 4 else 10) + (wall_cost if kind[at] == 1 else 0)
+				if cost < dist[next]:
+					dist[next] = cost
+					buckets[cost % span].append(next)
+					pending += 1
+		d += 1
+	var heat := PackedInt32Array()
+	heat.resize(total)
+	var border := _box.grow(1)
+	var perimeter := 2 * (border.size.x + border.size.y) - 4
+	for s: int in range(0, perimeter, 2):
+		var at_cell := _border_cell(border, s)
+		var at := at_cell.y * width + at_cell.x
+		if dist[at] == UNREACHED:
+			continue
+		while dist[at] > 0:
+			var x := at % width
+			var y := at / width
+			var best := -1
+			for step: int in 8:
+				var nx: int = x + STEP_X[step]
+				var ny: int = y + STEP_Y[step]
+				if nx < 0 or ny < 0 or nx >= width or ny >= _grid.height:
+					continue
+				var next := ny * width + nx
+				if kind[next] == 2 or dist[next] >= dist[at]:
+					continue
+				if step >= 4 and (kind[y * width + nx] != 0 or kind[ny * width + x] != 0):
+					continue
+				if best < 0 or dist[next] < dist[best] or (dist[next] == dist[best] and next < best):
+					best = next
+			if best < 0:
+				break
+			at = best
+			heat[at] += 1
+	return heat
 
 
 ## The first cell, spiralling out from `anchor`, where a footprint of `size` centred there is

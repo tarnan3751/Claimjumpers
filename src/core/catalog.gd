@@ -57,6 +57,9 @@ const EFFECT_FIELDS := {
 ## The outpost designs a band's `designs` weighs (docs/reference/expeditions.md), in the order the
 ## generator draws among them.
 const OUTPOST_DESIGNS: Array[String] = ["fort", "keep", "horseshoe", "twin"]
+## The most a wall cell can add to a ground path's cost: the outposts' trap search keeps a bucket
+## for each hundred units of it.
+const MAX_WALL_COST_UNITS := 100000
 ## The most a design can weigh: the generator's deck holds a card per unit of weight.
 const MAX_DESIGN_WEIGHT := 100
 ## Shared, read-only defaults for lookups, so a lookup builds no new {} or [] per call
@@ -535,6 +538,8 @@ func _read_battle(battle: Variant) -> PackedStringArray:
 		battle_seconds = int(rules["seconds"])
 	if not _is_whole(rules.get("wall_cost_units", 0)):
 		problems.append("rules.battle.wall_cost_units must be whole and non-negative")
+	elif int(rules.get("wall_cost_units", 0)) > MAX_WALL_COST_UNITS:
+		problems.append("rules.battle.wall_cost_units must be at most %d" % MAX_WALL_COST_UNITS)
 	else:
 		wall_cost_units = int(rules.get("wall_cost_units", 0))
 	if not _is_whole(rules.get("search_cells")) or int(rules["search_cells"]) < 1:
