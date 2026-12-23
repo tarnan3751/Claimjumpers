@@ -20,8 +20,9 @@
 #
 # A rendered run's window is minimised as it opens (the driver's --hide-window) and the driver
 # draws every frame itself while the window cannot be drawn, so screenshots do not need it seen;
-# --show keeps it open and on top instead. Rendered runs take turns on a machine: each holds a
-# lock directory under ${TMPDIR:-/tmp} (mkdir is atomic), waiting up to LOCK_WAIT seconds for it
+# --show keeps it open and on top instead. At most LOCK_SLOTS rendered runs happen on a machine at
+# once (two; HARNESS_RENDER_SLOTS sets another number): each holds one of that many lock
+# directories under ${TMPDIR:-/tmp} (mkdir is atomic), waiting up to LOCK_WAIT seconds for one
 # and taking over one older than LOCK_STALE seconds, left by a run that died. Headless runs take
 # no lock. A rendered run fails when any screenshot is byte-identical to an earlier one: frames
 # stopped being drawn. A shot the scenario took with screenshot(name, true) is logged
@@ -37,6 +38,7 @@
 set -uo pipefail
 
 LOCK_DIR="${TMPDIR:-/tmp}/space-game-harness-rendered.lock"
+LOCK_SLOTS="${HARNESS_RENDER_SLOTS:-2}"
 LOCK_WAIT=1200
 LOCK_POLL=2
 LOCK_STALE=900
@@ -93,9 +95,18 @@ out="$(cd "$out" && pwd)"
 
 GODOT_BUNDLE="org.godotengine.godot"
 
+# Slot `n`'s lock directory: the first is LOCK_DIR itself, the one lock of a checkout from before
+# there were slots, so an older run.sh and this one still keep each other out of it.
+slot_dir() {
+  if [ "$1" -eq 1 ]; then echo "$LOCK_DIR"; else echo "$LOCK_DIR.$1"; fi
+}
+
+# The slot this run holds; "" until it has one.
+lock_slot=""
+
 release_lock() {
-  rm -f "$LOCK_DIR/owner"
-  rmdir "$LOCK_DIR" 2>/dev/null
+  rm -f "$lock_slot/owner"
+  rmdir "$lock_slot" 2>/dev/null
 }
 
 # The frontmost app's pid, type and bundle id, "<pid> <type> <bundle id>" (lsappinfo needs no
@@ -155,26 +166,40 @@ hide=()
 if [ -z "$mode" ]; then
   if [ $show -eq 1 ]; then window=(--always-on-top); else hide=(--hide-window); fi
   waited=0
-  until mkdir "$LOCK_DIR" 2>/dev/null; do
-    # A lock that vanished between mkdir and stat is not stale: the next try takes it.
-    if taken="$(stat -c %Y "$LOCK_DIR" 2>/dev/null || stat -f %m "$LOCK_DIR" 2>/dev/null)" \
-        && [ $(( $(date +%s) - taken )) -gt $LOCK_STALE ]; then
-      echo "harness: taking over a stale rendered-run lock ($LOCK_DIR)" >&2
-      release_lock
-      continue
-    fi
+  while [ -z "$lock_slot" ]; do
+    slot=1
+    while [ $slot -le "$LOCK_SLOTS" ]; do
+      dir="$(slot_dir $slot)"
+      if mkdir "$dir" 2>/dev/null; then
+        lock_slot="$dir"
+        break
+      fi
+      # A lock that vanished between mkdir and stat is not stale: the next round takes it.
+      if taken="$(stat -c %Y "$dir" 2>/dev/null || stat -f %m "$dir" 2>/dev/null)" \
+          && [ $(( $(date +%s) - taken )) -gt $LOCK_STALE ]; then
+        echo "harness: taking over a stale rendered-run lock ($dir)" >&2
+        rm -f "$dir/owner"
+        rmdir "$dir" 2>/dev/null
+        if mkdir "$dir" 2>/dev/null; then
+          lock_slot="$dir"
+          break
+        fi
+      fi
+      slot=$((slot + 1))
+    done
+    if [ -n "$lock_slot" ]; then break; fi
     if [ $waited -ge $LOCK_WAIT ]; then
-      echo "FAILED: another rendered run held $LOCK_DIR for ${LOCK_WAIT}s" >&2
+      echo "FAILED: other rendered runs held every slot of $LOCK_DIR for ${LOCK_WAIT}s" >&2
       exit 2
     fi
     if [ $((waited % 30)) -eq 0 ]; then
-      echo "harness: waiting for another rendered run to finish ($LOCK_DIR: $(cat "$LOCK_DIR/owner" 2>/dev/null))" >&2
+      echo "harness: waiting for a rendered run to finish ($LOCK_DIR: $(cat "$LOCK_DIR/owner" 2>/dev/null))" >&2
     fi
     sleep $LOCK_POLL
     waited=$((waited + LOCK_POLL))
   done
   locked=1
-  echo "$$ $(pwd) $scenario" > "$LOCK_DIR/owner"
+  echo "$$ $(pwd) $scenario" > "$lock_slot/owner"
 fi
 
 if [ -n "$audio_driver" ]; then audio_args=("$audio" "$audio_driver"); else audio_args=(); fi

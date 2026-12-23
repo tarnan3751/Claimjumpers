@@ -70,12 +70,15 @@ out of the way and it gives the keyboard back:
   this run's, nor the coordinator's or another lane's. Godot holds the focus for a sample at
   most, and the person's app is frontmost at the end. `--keep-focus` lets Godot keep it, for a person who wants to use the window. Elsewhere
   the watcher does nothing.
-- Rendered runs take turns on a machine: `run.sh` holds the lock directory
-  `${TMPDIR:-/tmp}/space-game-harness-rendered.lock` (made with `mkdir`, which is atomic) for
-  the run and removes it on exit, a failure or an interrupt. Another rendered run prints that
-  it is waiting and polls every two seconds for up to twenty minutes, then fails; a lock older
-  than fifteen minutes was left by a run that died and is taken over. A lane just runs `run.sh`
-  and waits. Headless runs take no lock.
+- At most two rendered runs happen on a machine at once (the maintainer's word, 2026-12-23;
+  `HARNESS_RENDER_SLOTS` sets another number): `run.sh` holds one of two lock directories,
+  `${TMPDIR:-/tmp}/space-game-harness-rendered.lock` and the same with `.2` (made with `mkdir`,
+  which is atomic), for the run and removes it on exit, a failure or an interrupt. A rendered
+  run that finds both held prints that it is waiting and polls every two seconds for up to
+  twenty minutes, then fails; a lock older than fifteen minutes was left by a run that died and
+  is taken over. A lane just runs `run.sh` and waits. Headless runs take no lock. A check that
+  measures real frame times can read slower with another rendered run beside it: rerun it when
+  no other rendered run is going before calling it a failure.
 - A rendered run fails when any screenshot is byte-identical to any earlier one, so frames that
   stop being drawn part-way are caught. A shot meant to show that nothing changed is taken with
   `screenshot(name, true)`: the log line ends in `(may repeat)` and `run.sh` exempts it.

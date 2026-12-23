@@ -306,17 +306,17 @@ brief and one review.
   task depends on; the scout's findings when there are any, as `path:line`.
 - **Verification** — the tests expected, and what the harness run must show (which scenario,
   headless or rendered, what the screenshots must contain).
-- **Lane** — the clone to use, whether the lane holds the display (one rendered run at a time),
-  and the base commit the series must be built on.
+- **Lane** — the clone to use (rendered runs queue by themselves, two at a time), and the base
+  commit the series must be built on.
 - **Delivery** — the plan format (tier A) or the report format, as the agent definition states.
 
 **Lanes.** Every Godot run writes files in the tree it runs in (`.godot/`, `*.uid`, and a
 normal run the real save), so the main working tree is the coordinator's and stays at `HEAD`:
 no agent writes to it or its index. A developer or a reviewer works in a `git clone` of its own
 under its scratch directory; there is nothing to install, and the first `tools/gates.sh` run
-imports the project. Two developers may run at once on disjoint areas, under three rules: only
-one **rendered** harness run happens on the machine at a time, which `tools/harness/run.sh
---rendered` enforces with a machine-wide lock, so a lane just runs it and waits (headless runs,
+imports the project. Several developers may run at once on disjoint areas, under three rules: at
+most two **rendered** harness runs happen on the machine at once, which `tools/harness/run.sh
+--rendered` enforces with machine-wide locks, so a lane just runs it and waits (headless runs,
 the gate and the tests run any time); the second lane rebases its series onto `main` before delivery; a lane's
 docs changes stay within its area's reference file, the map only where a status line changes. A
 lane boots the game only through the gate and the harness, which pass `--save-path`; **nobody

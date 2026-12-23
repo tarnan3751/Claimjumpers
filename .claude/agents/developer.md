@@ -101,8 +101,8 @@ and records checks (`tools/harness/README.md`). Write a scratch scenario for the
 likely to break, tagged `[verify]` unless the brief asks for it to stay. Read the screenshots.
 For a pure-core change, the tests are the direct path and the harness is optional.
 
-Only one rendered run happens on the machine at a time: the brief says whether your lane holds
-the display. Headless runs, the gate and the tests need no display and run any time.
+At most two rendered runs happen on the machine at once: `run.sh --rendered` waits its turn by
+itself. Headless runs, the gate and the tests need no display and run any time.
 
 ## Docs are part of the change
 

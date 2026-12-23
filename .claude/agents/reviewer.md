@@ -49,8 +49,8 @@ probes unless the diff gives you a reason.
    drive the game from your clone — `tools/harness/run.sh <scenario>` headless for the checks,
    `--rendered` for the screenshots, a scratch scenario of your own under
    `tools/harness/scenarios/` for the case most likely to break it (`tools/harness/README.md`)
-   — to confirm the claimed behaviour. Read the screenshots. Only one rendered run happens on
-   the machine at a time; the brief says whether the display is yours during the review. For a
+   — to confirm the claimed behaviour. Read the screenshots. At most two rendered runs happen on
+   the machine at once; `run.sh --rendered` waits its turn by itself. For a
    core change, write the probe as a test on the fixtures instead and run `tools/run_tests.sh`.
 5. **Scan for leftovers:** `grep -rn "\[verify\]" src test tools`, stray `print()`, debug flags,
    commented-out code, TODOs the brief did not ask for, scratch scenarios the brief did not ask
