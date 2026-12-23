@@ -27,11 +27,13 @@ const CHANGED := 0.12
 
 func run(main: MainScript) -> void:
 	var hud: Hud = main.hud
-	# The first frame drawn since the HUD was built: the driver starts the scenario before it.
-	await frames(1)
+	# The first frame drawn since the HUD was built: the driver starts the scenario before it. A frame
+	# can pass undrawn (the window hidden, its drawing forced on the frame after, and later still while
+	# another rendered run shares the machine), so the check waits for a draw, not a frame.
+	await _drawn(main)
 	_check(main, "the first frame")
 	hud.template_button().pressed.emit()
-	await frames(1)
+	await _drawn(main)
 	check(hud.resource_panel("antimatter").visible, "Template base shows the antimatter meter")
 	_check(main, "the first frame after Template base")
 	await screenshot("template")
@@ -48,7 +50,7 @@ func run(main: MainScript) -> void:
 	tap_cell(main, foundry.cell + Vector2i.ONE)
 	await frames(2)
 	hud.action_button().pressed.emit()
-	await frames(1)
+	await _drawn(main)
 	var cards: Dictionary[String, Control] = {}
 	for ability: String in catalog.ability_types():
 		cards[ability] = hud.make_card(ability)
@@ -63,7 +65,7 @@ func run(main: MainScript) -> void:
 		stock[ability] = 1
 	setup["attacker"] = {"army": {"ranger": 4}, "unit_levels": {}, "abilities": stock, "ability_levels": {}}
 	check(main.open_battle(setup, true) == "", "the practice raid opens with every ability in stock")
-	await frames(1)
+	await _drawn(main)
 	cards.clear()
 	for ability: String in catalog.ability_types():
 		cards[ability] = main.battle_hud.ability_card(ability)
@@ -136,7 +138,7 @@ func _check_abilities(main: MainScript, cards: Dictionary[String, Control], when
 	var shown := main.get_viewport().get_texture().get_image()
 	for ability: String in glyphs:
 		glyphs[ability].visible = false
-	await frames(1)
+	await _drawn(main)
 	var hidden := main.get_viewport().get_texture().get_image()
 	for ability: String in glyphs:
 		glyphs[ability].visible = true
@@ -155,3 +157,12 @@ func _check_abilities(main: MainScript, cards: Dictionary[String, Control], when
 					changed += 1
 		check(changed >= PICTURE_TEXELS, "%s: %s's picture is drawn, %d texels of %s" % [when, ability, changed, area])
 	await frames(1)
+
+
+## Waits for the next frame drawn (headless, the next frame processed).
+func _drawn(main: MainScript) -> void:
+	if DisplayServer.get_name() == "headless":
+		await frames(1)
+		return
+	await RenderingServer.frame_post_draw
+	await main.get_tree().process_frame

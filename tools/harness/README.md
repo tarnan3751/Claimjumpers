@@ -840,7 +840,9 @@ fingerprint against the committed one, so an edit to `emblems.gd`, a pose, a tie
 rebake fails it (shown: a shard's height changed fails it until the rebake).
 
 `scenarios/hud_emblems.gd` checks the top bar's emblems from the first frame: on the first frame the
-HUD draws, every meter shown (a fresh base's metal and crystal and the drone meter) carries its emblem,
+HUD draws (waited for as a draw, not a frame: a hidden window's frame can pass undrawn, and more so
+while a second rendered run shares the machine, when reading the frame after it once found the meters'
+region not yet drawn), every meter shown (a fresh base's metal and crystal and the drone meter) carries its emblem,
 and, rendered, the picture is on the screen in that frame (at least 60 texels of its paper keyline
 inside what the icon covers); then on the first frame after Template base, the antimatter meter too.
 Then the abilities' pictures, the same emblems: the Nanite Foundry's making page opened through its
