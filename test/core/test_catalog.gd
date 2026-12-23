@@ -703,7 +703,8 @@ func test_expedition_rules_and_bands() -> void:
 	assert_eq(bands, PackedStringArray(["easy", "even", "hard"]))
 	assert_eq(catalog.expedition_bands()[2]["cc_offset"], 1)
 	assert_eq(catalog.expedition_bands()[0]["forward_pct"], 50)
-	assert_eq(catalog.expedition_bands()[1]["designs"], {"fort": 1, "keep": 1, "horseshoe": 1, "twin": 1})
+	assert_eq(catalog.expedition_bands()[1]["designs"], {"fort": 1, "keep": 1, "horseshoe": 1, "twin": 1, "citadel": 1,
+		"pinwheel": 1, "bastions": 1, "courtyard": 1})
 	assert_eq(catalog.expedition_max_fields(), 6, "the epoch's fields_max")
 	var ranged := Fixtures.expedition_catalog(func(rules: Dictionary) -> void:
 		rules["expedition"]["fields_min"] = 4
@@ -786,7 +787,7 @@ func test_validation_reports_bad_expedition_rules() -> void:
 			rules["expedition"]["bands"][2]["designs"] = {"fort": -1, "keep": 2},
 		"rules.expedition band 'easy'.designs must weigh the designs fort": func(rules: Dictionary) -> void:
 			rules["expedition"]["bands"][0].erase("designs"),
-		"rules.expedition band 'even'.designs must weigh the designs fort, keep, horseshoe, twin with whole numbers to 100": func(rules: Dictionary) -> void:
+		"rules.expedition band 'even'.designs must weigh the designs fort, keep, horseshoe, twin, citadel, pinwheel, bastions, courtyard with whole numbers to 100": func(rules: Dictionary) -> void:
 			rules["expedition"]["bands"][1]["designs"] = {"fort": 101},
 		"rules.expedition band 'hard'.wall_pct must be a whole percent, 0-100": func(rules: Dictionary) -> void:
 			rules["expedition"]["bands"][2]["wall_pct"] = 120,

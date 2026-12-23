@@ -6,11 +6,12 @@ extends RefCounted
 ## generator draws the design, its turn and mirror and its centre, and passes them in.
 ##
 ## A design is a Template: a grid of cells, each a room's id, its columns and rows sized to the
-## contents; its walls stand on the borders between rooms (_emit), the core room's and the court's
-## essential, the rest optional. Each design is drawn in a canonical frame, its special side on top (v = 0): the keep's thin
-## side, the horseshoe's mouth; the twin's two compounds side by side, A on the left. The frame is
-## then mirrored (u flipped) and turned a quarter `turn` times clockwise onto the field, so the
-## special side faces top, right, bottom or left.
+## contents; its walls stand on the borders between rooms (_emit), the core room's, the court's and
+## a key room's essential, the rest optional. Each design has VARIANTS templates. Each is drawn in a
+## canonical frame, its special side on top (v = 0): the keep's thin side, the horseshoe's mouth;
+## the twin's two compounds side by side, A on the left. The frame is then mirrored (u flipped) and
+## turned a quarter `turn` times clockwise onto the field, so the special side faces top, right,
+## bottom or left.
 ##
 ##   fort       a 3x3 grid of rooms, the core room in the middle;
 ##   keep       a 3x3 grid, the core room in the top middle: one wall line (and a skin wall
@@ -20,6 +21,16 @@ extends RefCounted
 ##   twin       two walled compounds CHANNEL cells apart, each split by one wall line into an
 ##              inner room by the channel and an outer room: A's inner room the core, B's the
 ##              storages;
+##   citadel    three nested rings: the core room, an inner ring of rooms round it, and the outer
+##              ring between it and the hull, every line between them essential, so each breach
+##              opens a closed ring with defences in it;
+##   pinwheel   the core room in the middle, the rooms round it long spokes turning one way, so
+##              no side has a straight line to the core;
+##   bastions   a 3x3 body, the core in the middle, and two to four small walled pods (their own
+##              hulls, with no gaps) POD_GAP cells off its corners or flanks, each holding one
+##              defence;
+##   courtyard  a 3x3 grid with a closed court inside it (no mouth), walled all round and empty
+##              but for traps, the core room in a corner beside it;
 ##   compact    the fallback when a design's walls are not affordable: one hull, split by one
 ##              line (budgeted for, and built unless a room would stand empty) into the core room
 ##              on top and a room below.
@@ -28,6 +39,8 @@ extends RefCounted
 const BELT_MIN := 3
 ## How many variants each design and the compact have.
 const VARIANTS := 4
+## The free cells between a bastion's pod and the body.
+const POD_GAP := 2
 ## The free cells between the twin's two compounds.
 const CHANNEL := 3
 ## The least interior side of a room outside the core.
@@ -56,6 +69,12 @@ class Needs:
 	## What stands outside the walls (the belt, the deposits, the forward defences), which the
 	## hulls leave room for.
 	var belt: int = 0
+	## The storages inside.
+	var stores: int = 0
+	## The middle and outer defences inside, which the bastions' pods may take one each, and the
+	## largest of them.
+	var pods: int = 0
+	var pod_largest: int = 0
 
 
 ## A design laid out on the field: everything in field cells.
@@ -68,7 +87,8 @@ class Plan:
 	## The core room, walls included; and where the Command Center's footprint goes.
 	var core: Rect2i = Rect2i()
 	var cc_cell: Vector2i = Vector2i.ZERO
-	## The horseshoe's court, inside its walls; empty otherwise.
+	## The court (the horseshoe's, the courtyard's, the twin's corridor), inside its walls; empty
+	## otherwise.
 	var court: Rect2i = Rect2i()
 	## The hull cells left open as the horseshoe's mouth.
 	var mouth: Array[Vector2i] = []
@@ -87,6 +107,12 @@ class Plan:
 	var variant: int = 1
 	## The vault's inside, where the storages go first; empty for none.
 	var vault: Rect2i = Rect2i()
+	## Per hull: whether it takes the band's wall gaps (a bastion's pod does not).
+	var hull_gaps: Array[bool] = []
+	## The hulls after the first that are pods, a defence each (the bastions'); and how many hulls,
+	## from the first, the middle and outer defences are dealt round (the twin's two).
+	var pods: int = 0
+	var deal: int = 1
 
 
 ## A design's rooms on one hull, in the canonical frame: a grid of cells, each a room's id, the
@@ -118,6 +144,10 @@ class Template:
 	## A room beside the core the storages go to first (its walls optional, so it stands only when
 	## they fill it), -1 none.
 	var vault: int = -1
+	## The rooms its essential lines close besides the core and the court, which need a building
+	## each: the least middle and outer defences (with the storages, `stored`) the design takes.
+	var rooms: int = 1
+	var stored: bool = true
 
 
 const CORE := 0
@@ -142,6 +172,18 @@ static func make(design: String, variant: int, box: Rect2i, centre: Vector2i, tu
 			plan = designs._twin(variant, box, centre, needs)
 		"keep":
 			plan = designs._single("keep", _template("keep", variant), box, centre, needs, 0)
+		"bastions":
+			var body := _grid("OCO", "OCO", ["111", "2H3", "444"])
+			match variant:
+				2:
+					plan = designs._bastions(body, [] as Array[int], true, box, centre, needs)
+				3:
+					plan = designs._bastions(body, [0, 2] as Array[int], false, box, centre, needs)
+				4:
+					body.skins = PackedInt32Array([2])
+					plan = designs._bastions(body, [0, 1, 3] as Array[int], false, box, centre, needs)
+				_:
+					plan = designs._bastions(body, [0, 1, 2, 3] as Array[int], false, box, centre, needs)
 		_:
 			plan = designs._single(design, _template(design, variant), box, centre, needs, -1)
 	if plan != null:
@@ -205,14 +247,60 @@ static func _template(design: String, variant: int) -> Template:
 					# The court in a corner, its mouth on the top.
 					t = _grid("OCO", "OCO", ["C12", "3H4", "567"])
 				3:
-					# A front yard: the whole top row a court, open along its length.
-					t = _grid("OCO", "OCO", ["CCC", "1H2", "345"])
+					# A front yard: the whole top row a court, open along its length, the least deep.
+					t = _grid("OCO", "KCD", ["CCC", "1H2", "345"])
 				4:
 					# A long court two rooms deep, the core at its end.
 					t = _grid("OCO", "OOCO", ["1C2", "3C4", "5H6", "789"])
 				_:
 					t = _grid("OCO", "OCO", ["1C2", "3H4", "567"])
 			t.mouth = 0
+		"citadel":
+			match variant:
+				2:
+					# The rings pushed to the top: the inner ring on the hull's top, the outer round the
+					# other three sides.
+					t = _grid("ODCDO", "DCDO", ["12221", "12H21", "12221", "11111"])
+				3:
+					# The rings in a corner, the inner ring cut in two Ls.
+					t = _grid("DCDO", "DCDO", ["2231", "2H31", "2331", "1111"])
+				4:
+					# The rings pushed to the top, the inner ring cut unevenly in three rooms.
+					t = _grid("ODCDO", "DCDO", ["12221", "13H41", "13331", "11111"])
+				_:
+					# The rings pushed to a corner: the inner ring on two sides of the hull, the
+					# outer an L round the rest.
+					t = _grid("DCDO", "DCDO", ["2221", "2H21", "2221", "1111"])
+			t.key = PackedInt32Array([1])
+			# The inner ring takes the middle defences, the outer the outer ones: one of each.
+			t.rooms = 2
+			t.stored = false
+		"pinwheel":
+			match variant:
+				2:
+					# Three spokes: one room an L round two sides.
+					t = _grid("OCO", "OCO", ["112", "3H2", "322"])
+				3:
+					# One long spoke across the top.
+					t = _grid("OCO", "OCO", ["111", "4H2", "433"])
+				4:
+					# The core off centre, spokes of two lengths.
+					t = _grid("OCOO", "OCOO", ["1112", "4H32", "4332", "4555"])
+				_:
+					t = _grid("OCO", "OCO", ["112", "4H2", "433"])
+		"courtyard":
+			match variant:
+				2:
+					# A long court across the middle.
+					t = _grid("CKKO", "CKO", ["H123", "4CC5", "6789"])
+				3:
+					# Three big rooms round the court.
+					t = _grid("COO", "COO", ["H11", "3C1", "322"])
+				4:
+					# A small court by the core.
+					t = _grid("CKO", "CKO", ["H12", "3C4", "567"])
+				_:
+					t = _grid("COO", "COO", ["H12", "3C4", "567"])
 		"compact":
 			match variant:
 				2:
@@ -220,7 +308,7 @@ static func _template(design: String, variant: int) -> Template:
 					t = _grid("CO", "CD", ["H1", "11"])
 				3:
 					# The core across the top, two rooms below it.
-					t = _grid("MM", "CD", ["HH", "12"])
+					t = _grid("CO", "CD", ["HH", "12"])
 				4:
 					# The core in a corner, a room beside it and a long one below both.
 					t = _grid("CO", "CD", ["H1", "22"])
@@ -251,8 +339,23 @@ static func _template(design: String, variant: int) -> Template:
 ## (or the hull reaches the room the belt leaves), then laid on the frame; `push` the canonical
 ## side pushed to the box's edge (the keep's thin side), -1 none.
 func _single(design: String, t: Template, box: Rect2i, centre: Vector2i, needs: Needs, push: int) -> Plan:
-	var room := _room(box, needs)
 	var compact := design == "compact"
+	if not compact and needs.pods + (needs.stores if t.stored else 0) < t.rooms:
+		return null
+	var sizes := _size(t, needs, Vector2i.ONE * _room(box, needs), compact)
+	var size := _extent(t, sizes)
+	if maxi(size.x, size.y) > mini(box.size.x, box.size.y):
+		return null
+	var plan := Plan.new()
+	plan.design = design
+	_place_frame(box, centre, size, push)
+	_emit(plan, t, Vector2i.ZERO, _band(t.cols, sizes), _band(t.rows, sizes), needs)
+	return plan
+
+
+## The bands' sizes of template `t`: the core's side, then its outer and deep bands grown in turn
+## until its rooms hold the contents, or the hull reaches `room` (each axis).
+func _size(t: Template, needs: Needs, room: Vector2i, compact: bool) -> Dictionary:
 	var c := _compact_core(needs) if compact else _core_side(needs)
 	var need := needs.inner - (needs.support if compact else needs.core)
 	var sizes := {"C": c, "O": MIN_ROOM, "D": MIN_ROOM, "K": MIN_ROOM}
@@ -267,18 +370,57 @@ func _single(design: String, t: Template, box: Rect2i, centre: Vector2i, needs: 
 		var kind := grows[next % grows.size()]
 		sizes[kind] = int(sizes[kind]) + 1
 		var extent := _extent(t, sizes)
-		if extent.x > room or extent.y > room:
+		if extent.x > room.x or extent.y > room.y:
 			sizes[kind] = int(sizes[kind]) - 1
 			grows.erase(kind)
 		else:
 			next += 1
-	var size := _extent(t, sizes)
-	if maxi(size.x, size.y) > mini(box.size.x, box.size.y):
+	return sizes
+
+
+## The bastions: a body (template `t`) and one-room pods, each a hull of its own a defence fills,
+## POD_GAP cells off the body: at the corners `corners` lists (0 top left, then clockwise), or
+## with `flanks` beside the middle of the left and right sides. As many pods as `needs.pods`
+## allows, two at least, or null.
+func _bastions(t: Template, corners: Array[int], flanks: bool, box: Rect2i, centre: Vector2i,
+		needs: Needs) -> Plan:
+	var count := (2 if flanks else corners.size())
+	if needs.pods < 2:
+		return null
+	if count > needs.pods:
+		corners = corners.slice(0, needs.pods)
+		count = needs.pods
+	# The body's rooms keep a building past the pods': a storage or a defence.
+	if needs.stores + needs.pods - count < 1:
+		return null
+	var side := maxi(MIN_ROOM, needs.pod_largest) + 2
+	var pad := side + POD_GAP
+	var room := _room(box, needs)
+	var sizes := _size(t, needs, Vector2i(room - 2 * pad, room - (0 if flanks else 2 * pad)), false)
+	var body := _extent(t, sizes)
+	var size := body + Vector2i(2 * pad, 0 if flanks else 2 * pad)
+	if maxi(size.x, size.y) > mini(box.size.x, box.size.y) or body.x < MIN_ROOM or body.y < MIN_ROOM:
 		return null
 	var plan := Plan.new()
-	plan.design = design
-	_place_frame(box, centre, size, push)
-	_emit(plan, t, Vector2i.ZERO, _band(t.cols, sizes), _band(t.rows, sizes), needs, (int(sizes["O"]) + 1) / 2)
+	plan.design = "bastions"
+	_place_frame(box, centre, size, -1)
+	var origin := Vector2i(pad, 0 if flanks else pad)
+	_emit(plan, t, origin, _band(t.cols, sizes), _band(t.rows, sizes), needs)
+	var pods: Array[Vector2i] = []
+	if flanks:
+		var y := origin.y + (body.y - side) / 2
+		pods = [Vector2i(0, y), Vector2i(size.x - side, y)]
+	else:
+		var spots: Array[Vector2i] = [Vector2i(0, 0), Vector2i(size.x - side, 0),
+			Vector2i(size.x - side, size.y - side), Vector2i(0, size.y - side)]
+		for corner: int in corners:
+			pods.append(spots[corner])
+	for at: Vector2i in pods:
+		var hull := Rect2i(at, Vector2i(side, side))
+		plan.hulls.append(_rect(hull))
+		plan.tracks.append([_rect(hull.grow(-1)), _rect(hull.grow(-1)), _rect(hull.grow(-1))])
+		plan.hull_gaps.append(false)
+	plan.pods = pods.size()
 	return plan
 
 
@@ -286,6 +428,9 @@ func _single(design: String, t: Template, box: Rect2i, centre: Vector2i, needs: 
 ## variants: 2, B one room; 3, B set half its height down; 4, a walled corridor across the channel,
 ## a court, joining the two.
 func _twin(variant: int, box: Rect2i, centre: Vector2i, needs: Needs) -> Plan:
+	# Compound B holds the storages or every second middle and outer defence.
+	if needs.stores == 0 and needs.pods < 2:
+		return null
 	var room := _room(box, needs)
 	var h := maxi(2 * MIN_ROOM, ceil_sqrt(maxi(needs.a, needs.b)))
 	h = maxi(h, needs.cc + 2)
@@ -318,8 +463,9 @@ func _twin(variant: int, box: Rect2i, centre: Vector2i, needs: Needs) -> Plan:
 	if variant == 2:
 		b = _grid("CO", "C", ["22"])
 	b.store = 2
-	_emit(plan, a, Vector2i.ZERO, [a1, a2] as Array[int], [h] as Array[int], needs, 0)
-	_emit(plan, b, Vector2i(wa + CHANNEL, drop), [b2, b1] as Array[int], [h] as Array[int], needs, 0)
+	_emit(plan, a, Vector2i.ZERO, [a1, a2] as Array[int], [h] as Array[int], needs)
+	_emit(plan, b, Vector2i(wa + CHANNEL, drop), [b2, b1] as Array[int], [h] as Array[int], needs)
+	plan.deal = 2
 	if variant == 4:
 		# The corridor: two walls across the channel, the hulls its ends.
 		plan.essential.append(_hseg(0, wa - 1, wa + CHANNEL))
@@ -330,10 +476,10 @@ func _twin(variant: int, box: Rect2i, centre: Vector2i, needs: Needs) -> Plan:
 
 ## Lays template `t` as a hull at the canonical `origin`, its columns and rows `col_sizes` and
 ## `row_sizes` wide: the hull, its wall segments by class, the core room and the Command Center's
-## place, the court and its mouth, the skins, the tracks (the middle one `reach` cells round the
-## core room).
+## place, the court and its mouth, the skins, the tracks (the middle one half the band beside the
+## core round it).
 func _emit(plan: Plan, t: Template, origin: Vector2i, col_sizes: Array[int], row_sizes: Array[int],
-		needs: Needs, reach: int) -> void:
+		needs: Needs) -> void:
 	var u: Array[int] = [origin.x]
 	for size: int in col_sizes:
 		u.append(u[u.size() - 1] + size + 1)
@@ -344,6 +490,15 @@ func _emit(plan: Plan, t: Template, origin: Vector2i, col_sizes: Array[int], row
 	var nr := row_sizes.size()
 	var hull := Rect2i(origin, Vector2i(u[nc] - u[0] + 1, v[nr] - v[0] + 1))
 	plan.hulls.append(_rect(hull))
+	plan.hull_gaps.append(true)
+	# The middle track: half the width of the band beside the core room out from it.
+	var reach := 0
+	for j: int in nr:
+		for i: int in nc:
+			if t.cells[j][i] == CORE and reach == 0:
+				var beside := i - 1 if i > 0 else i + 1
+				if beside < nc and beside >= 0:
+					reach = (col_sizes[beside] + 1) / 2
 	# The walls between rooms: one segment per run of borders between the same two rooms on a line.
 	for i: int in range(1, nc):
 		var j := 0

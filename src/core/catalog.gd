@@ -56,7 +56,8 @@ const EFFECT_FIELDS := {
 }
 ## The outpost designs a band's `designs` weighs (docs/reference/expeditions.md), in the order the
 ## generator draws among them.
-const OUTPOST_DESIGNS: Array[String] = ["fort", "keep", "horseshoe", "twin"]
+const OUTPOST_DESIGNS: Array[String] = ["fort", "keep", "horseshoe", "twin", "citadel", "pinwheel", "bastions",
+	"courtyard"]
 ## The most a wall cell can add to a ground path's cost: the outposts' trap search keeps a bucket
 ## for each hundred units of it.
 const MAX_WALL_COST_UNITS := 100000

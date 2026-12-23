@@ -103,14 +103,16 @@ static func battle_catalog(size: Vector2i = Vector2i(20, 20)) -> Catalog:
 
 ## The expedition catalog: its rules and buildings, with the battle units merged in as
 ## battle_catalog does. `change` may edit the parsed rules first.
-static func expedition_catalog(change: Callable = Callable()) -> Catalog:
+static func expedition_catalog(change: Callable = Callable(), change_buildings: Callable = Callable()) -> Catalog:
 	var rules: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(EXPEDITION_RULES))
 	if change.is_valid():
 		change.call(rules)
+	var buildings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(EXPEDITION_BUILDINGS))
+	if change_buildings.is_valid():
+		change_buildings.call(buildings)
 	var units: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(UNITS))
 	units.merge(JSON.parse_string(FileAccess.get_file_as_string(BATTLE_UNITS)))
-	return Catalog.from_json(JSON.stringify(rules), FileAccess.get_file_as_string(EXPEDITION_BUILDINGS),
-		JSON.stringify(units))
+	return Catalog.from_json(JSON.stringify(rules), JSON.stringify(buildings), JSON.stringify(units))
 
 
 static func new_base(start_time: int = 0) -> BaseState:

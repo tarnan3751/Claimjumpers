@@ -111,28 +111,26 @@ func test_no_building_inside_the_walls_is_reached_but_through_a_gap() -> void:
 
 func test_every_design_lays_out_a_valid_outpost_at_every_level() -> void:
 	for design: String in Catalog.OUTPOST_DESIGNS:
-		var forced := _forced({design: 1})
 		var built := 0
-		for cc: int in range(1, 11):
-			for index: int in Sector.field_count_of(forced, 7, 0):
-				var field := OutpostGenerator.generate_field(forced, 7, 0, index, cc, _capacity(cc))
-				var label := "%s at cc %d field %d" % [design, cc, index]
-				_check_valid(forced, field, label)
-				assert_eq(field["dropped"], 0, label + " drops nothing")
-				_check_counts_and_levels(field, cc, label)
-				var fallbacks: Array = [design, "compact", "ring"]
-				if design == "twin":
-					fallbacks.append("fort")
-				assert_true(fallbacks.has(field["design"]), "%s: built %s" % [label, field["design"]])
-				if field["design"] == design:
-					built += 1
-					_check_sealed(forced, field, true, label)
+		for forced: Catalog in [_forced({design: 1}), _roomy({design: 1})]:
+			for cc: int in range(1, 11):
+				for index: int in Sector.field_count_of(forced, 7, 0):
+					var field := OutpostGenerator.generate_field(forced, 7, 0, index, cc, _capacity(cc))
+					var label := "%s at cc %d field %d" % [design, cc, index]
+					_check_valid(forced, field, label)
+					assert_eq(field["dropped"], 0, label + " drops nothing")
+					_check_counts_and_levels(field, cc, label, forced)
+					var fallbacks: Array = [design, "compact", "ring"]
+					assert_true(fallbacks.has(field["design"]), "%s: built %s" % [label, field["design"]])
+					if field["design"] == design:
+						built += 1
+						_check_sealed(forced, field, true, label)
 		assert_true(built > 0, "%s is built at some level" % design)
 
 
 func test_every_design_draws_each_of_its_variants() -> void:
 	for design: String in Catalog.OUTPOST_DESIGNS:
-		var forced := _forced({design: 1})
+		var forced := _roomy({design: 1})
 		var seen := {}
 		for seed_value: int in range(1, 16):
 			for cc: int in [6, 10]:
@@ -377,13 +375,87 @@ func test_the_core_room_is_a_ring_once_its_lines_stand() -> void:
 					assert_true(_rect_of(rings[1]).encloses(_rect_of(rings[0])), label + ": the core inside the hull")
 
 
+func test_a_citadel_holds_its_defences_between_closed_rings() -> void:
+	var walled := _roomy({"citadel": 1})
+	var checked := 0
+	for seed_value: int in range(1, 9):
+		for index: int in Sector.field_count_of(walled, seed_value, 0):
+			var field := OutpostGenerator.generate_field(walled, seed_value, 0, index, 10, _capacity(10))
+			if field["design"] != "citadel":
+				continue
+			checked += 1
+			var label := "seed %d field %d (citadel/%d)" % [seed_value, index, field["variant"]]
+			var hull := _hulls(field)[0]
+			# The core room, the inner ring and the outer ring at least, each holding buildings.
+			assert_true(_rooms_holding(walled, field) >= 3, label + ": three rooms or more")
+			var inside := 0
+			for building: Dictionary in _buildings(field):
+				if walled.battle_class(str(building["type"])) == Catalog.CLASS_DEFENSE \
+						and hull.grow(-1).encloses(_footprint(walled, building)):
+					inside += 1
+			assert_true(inside > 0, label + ": defences inside its rings")
+	assert_true(checked > 0, "citadels were built")
+
+
+func test_the_bastions_pods_hold_a_defence_each() -> void:
+	var walled := _roomy({"bastions": 1})
+	var checked := 0
+	for seed_value: int in range(1, 9):
+		for index: int in Sector.field_count_of(walled, seed_value, 0):
+			var field := OutpostGenerator.generate_field(walled, seed_value, 0, index, 10, _capacity(10))
+			if field["design"] != "bastions":
+				continue
+			checked += 1
+			var label := "seed %d field %d (bastions/%d)" % [seed_value, index, field["variant"]]
+			var hulls := _hulls(field)
+			assert_true(hulls.size() >= 3, label + ": a body and two pods at least")
+			var walls := _wall_cells(walled, field)
+			for h: int in range(1, hulls.size()):
+				var held: Array[String] = []
+				for building: Dictionary in _buildings(field):
+					var battle_class := walled.battle_class(str(building["type"]))
+					if battle_class != Catalog.CLASS_WALL and battle_class != Catalog.CLASS_TRAP \
+							and hulls[h].grow(-1).encloses(_footprint(walled, building)):
+						held.append(battle_class)
+				assert_eq(held, [Catalog.CLASS_DEFENSE] as Array[String], "%s: pod %d holds one defence" % [label, h])
+				for ring: Dictionary in field["rings"]:
+					if _rect_of(ring) == hulls[h]:
+						assert_eq(_open_runs(ring, walls), 0, "%s: pod %d closed" % [label, h])
+	assert_true(checked > 0, "bastions were built")
+
+
+func test_a_courtyards_court_holds_nothing_but_traps() -> void:
+	var walled := _roomy({"courtyard": 1})
+	var checked := 0
+	for seed_value: int in range(1, 9):
+		for index: int in Sector.field_count_of(walled, seed_value, 0):
+			var field := OutpostGenerator.generate_field(walled, seed_value, 0, index, 10, _capacity(10))
+			if field["design"] != "courtyard":
+				continue
+			checked += 1
+			var court: Array = field["court"]
+			assert_false(court.is_empty(), "a courtyard has a court")
+			var rect := Rect2i(int(court[0]), int(court[1]), int(court[2]), int(court[3]))
+			for building: Dictionary in _buildings(field):
+				if rect.intersects(_footprint(walled, building)):
+					assert_eq(walled.battle_class(str(building["type"])), Catalog.CLASS_TRAP,
+						"seed %d field %d: only traps in the court" % [seed_value, index])
+	assert_true(checked > 0, "courtyards were built")
+
+
 func test_no_room_stands_empty() -> void:
-	# Every closed room inside the walls holds a building, but the horseshoe's court.
-	for walled: Catalog in [catalog, _forced({"fort": 1, "keep": 1, "horseshoe": 1, "twin": 1})]:
+	# Every closed room inside the walls holds a building, but a court.
+	var weights := {}
+	for design: String in Catalog.OUTPOST_DESIGNS:
+		weights[design] = 1
+	var catalogs: Array[Catalog] = [catalog, _forced(weights), _roomy(weights)]
+	for n: int in catalogs.size():
+		var walled := catalogs[n]
 		for cc: int in range(1, 11):
 			for index: int in Sector.field_count_of(walled, 7, 0):
 				var field := OutpostGenerator.generate_field(walled, 7, 0, index, cc, _capacity(cc))
-				assert_eq(_empty_rooms(walled, field), 0, "cc %d field %d (%s)" % [cc, index, field["design"]])
+				assert_eq(_empty_rooms(walled, field), 0, "catalog %d cc %d field %d (%s/%d)" % [n, cc, index,
+					field["design"], field["variant"]])
 
 
 func test_the_walls_are_the_bands_wall_share() -> void:
@@ -436,7 +508,10 @@ func test_the_designs_are_pinned() -> void:
 	# here changes every outpost: a tier A change (CLAUDE.md).
 	var expected := GOLDEN
 	var got := []
-	var walled := _forced({"fort": 1, "keep": 1, "horseshoe": 1, "twin": 1})
+	var weights := {}
+	for design: String in Catalog.OUTPOST_DESIGNS:
+		weights[design] = 1
+	var walled := _roomy(weights)
 	for index: int in Sector.field_count_of(walled, 7, 0):
 		var field := OutpostGenerator.generate_field(walled, 7, 0, index, 10, _capacity(10))
 		var cell: Array = []
@@ -663,25 +738,43 @@ func test_shipped_data_lays_out_every_field() -> void:
 
 # --- Helpers -------------------------------------------------------------------
 
-## Fixture seed 7's six fields at Command Center 10, every wall built: [design, variant, Command
-## Center cell, hull rect].
+## Fixture seed 7's six fields at Command Center 10 on the roomy catalog, every design weighed
+## alike: [design, variant, Command Center cell, hull rect].
 const GOLDEN := [
-	["horseshoe", 1, [23, 14], [12, 9, 19, 19]],
-	["twin", 2, [22, 12], [14, 24, 12, 9]],
-	["keep", 3, [16, 29], [10, 18, 21, 15]],
-	["horseshoe", 3, [15, 21], [9, 9, 21, 21]],
-	["keep", 3, [29, 14], [17, 7, 16, 23]],
-	["horseshoe", 1, [23, 16], [11, 10, 21, 21]],
+	["keep", 1, [27, 8], [16, 7, 19, 19]],
+	["fort", 2, [26, 21], [15, 16, 19, 19]],
+	["citadel", 3, [18, 29], [13, 14, 23, 23]],
+	["pinwheel", 3, [19, 25], [14, 14, 19, 19]],
+	["twin", 3, [32, 16], [15, 26, 14, 11]],
+	["horseshoe", 4, [26, 23], [15, 12, 20, 25]],
 ]
 
 
 ## The expedition catalog with every band weighing the designs as `designs`, and every wall of the
-## level built, so the fixture's few walls afford the designs.
-func _forced(designs: Dictionary) -> Catalog:
+## level built, so the fixture's few walls afford the designs; `density` its bands' density_pct
+## when given (a lighter roster the walls reach round).
+func _forced(designs: Dictionary, density: int = -1) -> Catalog:
 	return Fixtures.expedition_catalog(func(rules: Dictionary) -> void:
 		for band: Dictionary in rules["expedition"]["bands"]:
 			band["designs"] = designs.duplicate()
-			band["wall_pct"] = 100)
+			band["wall_pct"] = 100
+			if density >= 0:
+				band["density_pct"] = density)
+
+
+## A roomy expedition catalog for the designs that need a large field and many walls (the citadel's
+## three rings, the bastions' pods): the shipped 48x48 field, three times the fixture's walls, every
+## band weighing the designs as `designs` and building every wall.
+func _roomy(designs: Dictionary) -> Catalog:
+	return Fixtures.expedition_catalog(func(rules: Dictionary) -> void:
+		rules["grid"] = {"width": 48, "height": 48}
+		for band: Dictionary in rules["expedition"]["bands"]:
+			band["designs"] = designs.duplicate()
+			band["wall_pct"] = 100,
+		func(buildings: Dictionary) -> void:
+			var counts: Array = buildings["wall"]["max_count"]
+			for n: int in counts.size():
+				counts[n] = int(counts[n]) * 3)
 
 
 func _rect_of(ring: Dictionary) -> Rect2i:
@@ -791,8 +884,8 @@ func _flood(size: Vector2i, blocked: PackedByteArray, from: Vector2i) -> PackedB
 	return reached
 
 
-## The wall-bounded regions inside the hulls that hold no building (but walls and traps), the
-## horseshoe's court (the region by its mouth) apart.
+## The wall-bounded regions inside the hulls that hold no building (but walls and traps), a court
+## (the field's `court`, or the region by a mouth) apart.
 func _empty_rooms(on: Catalog, field: Dictionary) -> int:
 	var size := on.grid_size
 	var built := {}
@@ -808,6 +901,9 @@ func _empty_rooms(on: Catalog, field: Dictionary) -> int:
 	for ring: Dictionary in field["rings"]:
 		if ring.has("mouth"):
 			mouths.append(Vector2i(int(ring["mouth"][0]), int(ring["mouth"][1])))
+	var court_rect: Array = field["court"]
+	var court_of := Rect2i() if court_rect.is_empty() else Rect2i(int(court_rect[0]), int(court_rect[1]),
+		int(court_rect[2]), int(court_rect[3]))
 	var empty := 0
 	for hull: Rect2i in _hulls(field):
 		var area := hull.grow(-1)
@@ -835,7 +931,7 @@ func _empty_rooms(on: Catalog, field: Dictionary) -> int:
 						for mouth: Vector2i in mouths:
 							if absi(mouth.x - cell.x) + absi(mouth.y - cell.y) <= 1:
 								court = true
-				if not holds and not court:
+				if not holds and not court and not court_of.has_point(Vector2i(x, y)):
 					empty += 1
 	return empty
 
@@ -942,8 +1038,10 @@ func _check_valid(on: Catalog, field: Dictionary, label: String) -> void:
 
 
 ## Counts within max_count at the outpost's level, and every level the band's.
-func _check_counts_and_levels(field: Dictionary, player_cc: int, label: String) -> void:
-	var band := Sector.band_of(catalog, 7, 0, int(field["index"]))
+func _check_counts_and_levels(field: Dictionary, player_cc: int, label: String, on: Catalog = null) -> void:
+	if on == null:
+		on = catalog
+	var band := Sector.band_of(on, 7, 0, int(field["index"]))
 	var cc := clampi(player_cc + int(band["cc_offset"]), 1, 10)
 	assert_eq(field["cc"], cc, label)
 	var counts := {}
@@ -951,12 +1049,12 @@ func _check_counts_and_levels(field: Dictionary, player_cc: int, label: String) 
 		var type: String = building["type"]
 		counts[type] = int(counts.get(type, 0)) + 1
 		var top := 0
-		for level: int in range(1, catalog.max_level(type) + 1):
-			if int(catalog.level_stats(type, level).get("requires_cc", 1)) <= cc:
+		for level: int in range(1, on.max_level(type) + 1):
+			if int(on.level_stats(type, level).get("requires_cc", 1)) <= cc:
 				top = level
 		assert_eq(building["level"], maxi(1, top + int(band["level_offset"])), "%s: %s level" % [label, type])
 	for type: String in counts:
-		assert_true(int(counts[type]) <= catalog.max_count(type, cc), "%s: %s count" % [label, type])
+		assert_true(int(counts[type]) <= on.max_count(type, cc), "%s: %s count" % [label, type])
 	assert_eq(counts.get(Catalog.HQ_TYPE, 0), 1, label + ": one Command Center")
 
 

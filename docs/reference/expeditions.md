@@ -119,7 +119,7 @@ same dictionary, byte for byte, in `JSON.stringify` (`test_outpost_generator.gd`
 is not a field gives `{}`.
 
 ```
-{"seed": int, "index": int, "band": "even", "cc": int, "design": "fort", "variant": 1,
+{"seed": int, "index": int, "band": "even", "cc": int, "design": "fort", "variant": 1, "court": [x, y, width, height],
  "defender": {"buildings": [{"id", "type", "level", "cell": [x, y]}...], "resources": {res: n}},
  "loot": {res: n}, "deposits": [id...], "hazards": [id...],
  "rings": [{"rect": [x, y, width, height], "gaps": [[x, y]...], "mouth": [x, y]}...], "dropped": n}
@@ -129,11 +129,15 @@ is not a field gives `{}`.
 placement order; `OutpostGenerator.battle_setup(field, army, unit_levels, abilities = {},
 ability_levels = {})` builds the whole setup with no commands, the abilities the attacker brings
 (ability: count, the stock) and their levels in `attacker` (none when left out). `design` is the
-design built (**The designs**): `fort`, `keep`, `horseshoe`, `twin`, or the fallbacks `compact`
-and `ring`; `variant` its variant (1 to 4; 1 for the ring). `rings` are the closed wall loops, inner first: the core room when its four sides
-stand, then each hull (the twin's A, then B), each with the middle cell of every gap, and the
-horseshoe's hull with the middle cell of its `mouth`; the walls inside a hull that are not the core
-room's are not listed. With the `ring` fallback there is one ring, round the Command Center and the
+design built (**The designs**): `fort`, `keep`, `horseshoe`, `twin`, `citadel`, `pinwheel`,
+`bastions`, `courtyard`, or the fallbacks `compact` and `ring`; `variant` its variant (1 to 4; 1
+for the ring); `court` the court's inside (the horseshoe's, the courtyard's, the twin's corridor),
+`[]` for none. `rings` are the closed wall loops, inner first: the core room when its four sides
+stand, then each hull (the twin's A, then B; the bastions' body, then each pod), each with the
+middle cell of every gap, and the horseshoe's hull with the middle cell of its `mouth`; the walls
+inside a hull that are not the core room's are not listed, so a citadel lists two rings, its core
+room and its hull, and not its inner ring (wall lines that share the hull's sides in three of its
+variants), and the bastions list the body and every pod (a pod has no gaps). With the `ring` fallback there is one ring, round the Command Center and the
 storages, open where the walls ran out. `dropped` counts the buildings no room was left for (0 on
 the shipped data at every level, which `test_shipped_data_lays_out_every_field` checks, and on
 every field of sector seeds 1 to 200 at every level, measured when the designs were built).
@@ -155,12 +159,13 @@ every field of sector seeds 1 to 200 at every level, measured when the designs w
 
 ### The designs
 
-An outpost is laid out as one of four designs, each a grid of rooms inside a walled hull
+An outpost is laid out as one of eight designs, each a grid of rooms inside a walled hull
 (`OutpostDesigns`), drawn in a frame with its special side on top and then mirrored and turned a
 quarter 0 to 3 times onto the field. A design is a template: a small grid of cells, each a room's
 id (the core, the court, or a room), its columns and rows sized to what it holds; the walls stand
 on every border between two rooms, one segment per run between the same two rooms on a line, the
-core room's and the court's essential, the rest optional (the compact's deferred):
+core room's, the court's and a key room's essential (the citadel's outer ring is its key room),
+the rest optional (the compact's deferred):
 
 - **fort**: a 3×3 grid of rooms, the core room in the middle: two wall lines between every side
   and the Command Center, each breach opening one room.
@@ -175,8 +180,21 @@ core room's and the court's essential, the rest optional (the compact's deferred
 - **twin**: two compounds `CHANNEL` (3) cells apart, each split by one wall line into an inner room
   by the channel and an outer one: compound A holds the Command Center in its inner room and half
   the defences, B the storages in its inner room and the other half. It is drawn only where both
-  compounds fit: on the shipped data, easy fields at player Command Center 4 to 7 and even ones at
-  5 and 6, never a hard one, whose spaced roster does not fit two compounds and the belt.
+  compounds fit and B has something to hold.
+- **citadel**: three nested rings, the core room, an inner ring of rooms round it and the outer
+  ring between that and the hull, every line between them essential. The middle defences stand in
+  the inner ring and the outer defences in the outer, so each breach opens a closed ring with
+  defences in it rather than the next wall. It is drawn only where the walls cover its three rings
+  and it has a middle and an outer defence at least.
+- **pinwheel**: the core room in the middle and the rooms round it long spokes turning one way, so
+  no side's breach has a straight line to the core: each room an attack opens leads round, not in.
+- **bastions**: a 3×3 body with the core in the middle, and two to four small walled pods (hulls
+  of their own, with no gaps) `POD_GAP` (2) cells off its corners or flanks, each holding one of
+  the inside defences, the shortest-ranged first, which covers the body's walls from outside. It is
+  drawn only where at least two inside defences are left for the pods and one for the body.
+- **courtyard**: a 3×3 grid with a closed court inside it, walled all round with no mouth, empty but
+  for the larger ground traps; the core room in a corner beside it, so an attack that breaks into
+  the court must break out again.
 - the fallbacks: **compact**, one hull sized to its contents, the core room (the Command Center and
   the support) and one or two rooms for the rest, split by wall lines the walls are budgeted for and
   laid unless a room would stand empty, when the drawn design's walls are not affordable (the low
@@ -230,6 +248,51 @@ twin (A left, B right, the channel between)
  |1|H |   |S |2|       |1|H |   | S  |       |1|H |   +--+-+       |1|H | C |S |2|
  +-+--+   +--+-+       +-+--+   +----+       +-+--+   |S |2|       +-+--+---+--+-+
                                                       +--+-+
+citadel (the inner ring 2 and 3, the outer ring 1)
+ 1 rings in a corner   2 rings at the top    3 corner, ring in two 4 top, ring split
+ +---------+---+       +-+---------+-+       +-----+---+---+       +-+---------+-+
+ |    2    |   |       | |    2    | |       |  2  | 3 |   |       | |    2    | |
+ |  +---+  |   |       | |  +---+  | |       |  +--+   |   |       | +--+---+--+ |
+ |  | H |  | 1 |       |1|  | H |  |1|       |  | H |  | 1 |       |1|3 | H | 4|1|
+ |  +---+  |   |       | |  +---+  | |       |  +---+  |   |       | |  +---+--+ |
+ |         |   |       | |         | |       |  |  3   |   |       | |    3    | |
+ +---------+   |       | +---------+ |       +--+------+   |       | +---------+ |
+ |      1      |       |      1      |       |      1      |       |      1      |
+ +-------------+       +-------------+       +-------------+       +-------------+
+
+pinwheel
+ 1 four spokes         2 three spokes        3 long top spoke      4 core off centre
+ +-----+---+           +-----+---+           +---------+           +-------+---+
+ |  1  |   |           |  1  |   |           |    1    |           |   1   | 2 |
+ +---+-+-+ |           +---+-+-+ |           +---+---+-+           +---+---+-+ |
+ |   | H |2|           |   | H |2|           |   | H |2|           |   | H |3| |
+ | 4 +---+-+           | 3 +---+ |           | 4 +---+-+           | 4 +---+ | |
+ |   |  3  |           |   |   2 |           |   |  3  |           |   |  3  | |
+ +---+-----+           +---+-----+           +---+-----+           |   +-----+-+
+                                                                   |   |   5   |
+                                                                   +---+-------+
+
+bastions (P a pod, walled, no gaps)
+ 1 four corners        2 two flanks          3 two diagonals       4 three, a skin
+ P  +---+---+---+  P      +---+---+---+       P  +---+---+---+       P  +---+---+---+  P
+    |     1     |         |     1     |          |     1     |          |     1     |
+    +---+---+---+       P +---+---+---+ P        +---+---+---+          +---+---+---+
+    | 2 | H | 3 |         | 2 | H | 3 |          | 2 | H | 3 |          | 2 | H | 3 |
+    +---+---+---+         +---+---+---+          +---+---+---+          +---+---+---+
+    |     4     |         |     4     |          |     4     |          |     4     |
+ P  +---+---+---+  P      +---+---+---+          +---+---+---+  P    P  +---+---+---+
+                                                                          ~~~~~~~
+
+courtyard (the court closed, no mouth)
+ 1 middle court        2 long court          3 three rooms round   4 small court
+ +---+---+---+         +---+---+---+---+     +---+-------+         +---+--+---+
+ | H | 1 | 2 |         | H | 1 | 2 | 3 |     | H |   1   |         | H |1 | 2 |
+ +---+---+---+         +---+---+---+---+     +---+---+   |         +---+--+---+
+ | 3 | C | 4 |         | 4 |   C   | 5 |     |   | C |   |         | 3 |C | 4 |
+ +---+---+---+         +---+---+---+---+     | 3 +---+---+         +---+--+---+
+ | 5 | 6 | 7 |         | 6 | 7 | 8 | 9 |     |   |   2   |         | 5 |6 | 7 |
+ +---+---+---+         +---+---+---+---+     +---+-------+         +---+--+---+
+
 compact (the low levels)
  1 core on top         2 core in a corner    3 core across the top 4 corner, two rooms
  +-------+             +---+-----+           +---------+           +---+-----+
@@ -242,9 +305,12 @@ compact (the low levels)
 Each band of a scan has a **design deck** (`OutpostGenerator.design_deck`): each design of its
 `designs` as many times as its weight, in `Catalog.OUTPOST_DESIGNS` order, shuffled with a
 `SeededRng` seeded with `Sector.mix(Sector.field_seed_of(seed, epoch, band_index), DECK_SALT)`,
-the band's index in place of a field's. The cards whose design does not fit are taken out (the twin's room is judged on
-the roster in catalog order, so every field of a band at a level judges alike), and a field takes
-the card of its place in its band (fields are numbered in band order) modulo what is left. The
+the band's index in place of a field's. The cards whose design does not fit are taken out: a
+design fits when one of its variants, with as many defences forward as the plan may move
+(`EXTRA_FORWARD_PCT`), has the room and its walls are covered, judged on the roster in catalog
+order, so every field of a band at a level judges alike. Where fewer than `MIN_FITTING` (3)
+designs are left, a compact card joins them, so the low levels vary. A field takes the card of
+its place in its band (fields are numbered in band order) modulo what is left. The
 deck depends on the sector's seed and the epoch alone, so a field laid out alone is the field laid
 out among the others in any order, and the fields of one band in a scan are different designs
 while the deck has enough of them.
@@ -274,8 +340,10 @@ a deploy zone exists all round.
    hull less its gaps and the mouth, plus the core room's and the design's other essential lines)
    the outpost's walls cover is built: the drawn design's drawn variant with every inside defence,
    then with one fewer at a time (the shortest-ranged moved forward), at most `EXTRA_FORWARD_PCT`
-   (15) percent of all the outpost's defences beyond the band's share; then its first variant the
-   same way; then the compact one's drawn variant the same way; then the compact one's first,
+   (15) percent of all the outpost's defences beyond the band's share; then the first of its
+   variants that fitted the deck the same way; then the compact one's variants the same way, from
+   its drawn one round (the design's drawn variant when the deck's card was a compact); then the
+   compact one's first,
    sized with one storage fewer at a time (the last of their order, which still try the rooms),
    then one defence fewer, as far; then that with as many defences moved as it takes; with none,
    the ring fallback.
@@ -289,7 +357,7 @@ a deploy zone exists all round.
    while the walls last. The optional lines (the rest of the grid, and the compact's line, which
    the plan budgets for) wait, their cells kept free (`LINE`), until the rooms are filled (step 7):
    then each is laid in the design's order, whole, while the walls last, and only when every closed
-   room it leaves inside the hulls holds a building, the horseshoe's court apart, so no room stands
+   room it leaves inside the hulls holds a building, the court apart, so no room stands
    empty and the rooms are as many as their contents. The walls left are not placed. The rings
    (the core room when its four sides stand, then each hull) are recorded once every line stands.
    The core room and the inner lines have no gaps: the band's gaps are the only openings, and the
@@ -297,9 +365,12 @@ a deploy zone exists all round.
 7. **Inside**: the Command Center at its place in the core room; the core defences at slots spread
    round the core room (the compact's core holds only the support; its other defences go below);
    the air-only defences at slots spread round the whole hull (a twin's dealt to its two compounds
-   in turn); the middle defences at slots spread on their track; the storages round the core (the
+   in turn); one inside defence in each of the bastions' pods, the shortest-ranged first; the middle
+   defences at slots spread on their track; the storages round the core (the
    twin's in B's inner room, the compact's in its room below), packed tight; then the outer
-   defences at slots spread on theirs, so a storage never gives way to an outer defence. Each at the first spiral cell from its slot inside its hull, clear of the
+   defences at slots spread on theirs, so a storage never gives way to an outer defence; none of
+   these three takes a slot in the core room, where a core in a corner of its hull has the middle
+   track run through it. Each at the first spiral cell from its slot inside its hull, clear of the
    court. A defence keeps `spacing` cells from every other defence, never sharing an edge or a
    corner with one (storages and the Command Center pack against it); one with no room so goes
    forward. A storage with no room in any hull goes to the belt.
@@ -326,7 +397,7 @@ outside them with heat, hottest first, ties to the lowest cell. Then:
 
 - one 1×1 ground trap on the middle cell of each gap, the throwers (`throw_cells`) first; never an
   air trap;
-- the larger ground traps in the horseshoe's court, from its middle out, else on the hottest cells
+- the larger ground traps in the court (the horseshoe's, the courtyard's), from its middle out, else on the hottest cells
   inside the walls;
 - the 1×1 throwers just outside the walls, on the breach approach;
 - the other ground traps on the hottest cells left, each at least `TRAP_APART` (2) cells from
