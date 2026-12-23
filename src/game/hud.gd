@@ -527,6 +527,10 @@ var _toast_mark: HudIcon
 var _toast_label: Label
 var _toast_tween: Tween
 var _toast_kind: ToastKind = ToastKind.INFO
+## Whether a toast is up (shown or fading), and whether a screen holds it hidden meanwhile (hold_toast:
+## the system map's way in and out, whose still picture of the screen carries it).
+var _toast_up: bool = false
+var _toast_held: bool = false
 ## Where the toast shows while a screen gives it a place (place_toast), in the root's space; no area
 ## while none does.
 var _toast_zone: Rect2 = Rect2()
@@ -1160,12 +1164,23 @@ func show_message(text: String, kind: ToastKind = ToastKind.INFO, sound: StringN
 	_toast_label.text = text
 	_wrap_toast()
 	_toast.modulate.a = 1.0
-	_toast.show()
+	_toast_up = true
+	_toast.visible = not _toast_held
 	if _toast_tween != null:
 		_toast_tween.kill()
 	_toast_tween = create_tween()
 	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.6).set_delay(1.8)
-	_toast_tween.tween_callback(_toast.hide)
+	_toast_tween.tween_callback(func() -> void:
+		_toast_up = false
+		_toast.hide())
+
+
+## Holds the toast hidden (true) while a screen shows a still picture of the screen that carries it
+## (the system map's way in and out), so it never shows twice; its fade runs on meanwhile, and let go
+## (false) it shows again if it is still up.
+func hold_toast(held: bool) -> void:
+	_toast_held = held
+	_toast.visible = _toast_up and not held
 
 
 ## A refused command's toast: `code`'s words (error_text).
@@ -1181,6 +1196,7 @@ func add_screen(screen: Control) -> void:
 	_root.move_child(_toast, -1)
 	if screen is SystemMap:
 		(screen as SystemMap).toast_zone_changed.connect(place_toast)
+		(screen as SystemMap).toast_held.connect(hold_toast)
 
 
 ## Shows or hides the base's own parts (the top bar, the buttons, the panels), each kept as it was;

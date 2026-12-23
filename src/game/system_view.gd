@@ -16,8 +16,8 @@ extends Node3D
 ## the screen calls every frame it is open, makes their nodes on the main thread once the task has
 ## finished (PlanetModels.node, a fraction of a millisecond each). A planet is built once: the home
 ## planet again only when the Command Center's level changes, a target's only when its id or its
-## cleared flag does. Opening, the task has the pull-back's half second under the iris; a planet not
-## in by the time the iris opens pops in as it arrives. A scan's new set changes over: the old planets
+## cleared flag does. Opening, the task has the star map's line, about a quarter second before it
+## opens (SystemMap.OPENS_AT); a planet not in by then pops in as it arrives. A scan's new set changes over: the old planets
 ## shrink out (CHANGE_OUT seconds) while the new set builds, and pop in as they arrive (CHANGE_IN,
 ## overshooting a little), each one tween, no script per planet per frame. A show_planets() while a task runs
 ## waits for it to finish, then starts again from the latest; a task's result for an older call is

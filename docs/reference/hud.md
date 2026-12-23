@@ -191,7 +191,9 @@ area**), every other part. The root comes after the panel, so its parts draw ove
 The army panel is built after the build panel and before the root, outside it like the build
 panel. `add_screen(control)` adds a full screen (the sector
 map) under the root, so it sits on the safe area and takes the theme, and moves the toast after
-it, so a toast shows over it, and connects the map's `toast_zone_changed` to `place_toast`. The place bar and the info panel are anchored to the bottom edge and grow upward
+it, so a toast shows over it, and connects the map's `toast_zone_changed` to `place_toast` and its
+`toast_held` to `hold_toast`, which keeps the toast hidden while the map's way in or out shows a
+still picture of the screen that carries it (its fade runs on; let go, it shows again if still up). The place bar and the info panel are anchored to the bottom edge and grow upward
 (`_anchor_bottom`).
 
 The game is landscape only (`window/handheld/orientation`). Under the `aspect` expand stretch the
@@ -849,22 +851,37 @@ place or give it back.
 | Labels | A label a planet, following it (below). |
 | Sheet | The selected target's `TargetSheet` (**Target sheet**, below) on a `ScreenPanel` docked at the right, `SHEET_SHARE` (40 %) of the width, `MARGIN` in from the right, the safe area's full height: its panel 8 px from the safe area's top and bottom with 14/8/14/12 px inside it, or on a safe area under 700 px tall (`SHEET_TALL`) flush with 12/4/12/10, so the sheet fits whole on the harness's notched 1280×720 phone, open (its minimap 109 px) or cleared (73 px); it sits in a `ScrollContainer` (its bar hidden) that scrolls only under `SHEET_FLOOR`, 584 px of sheet (620 cleared), about a 600 px safe area, shown at its bottom so Back and Attack show. |
 
-**The way in and out.** Opening (`open(state)`) pulls back from the base: for 0.5 s (`BASE_OUT`) the
-base's camera grows its size by `PULL` (5) on an exponential ease-in, so the base falls away, and
-from 40 % of the way (`IRIS_LATE`) an iris closes over it: a ColorRect over the whole screen with
-`iris.gdshader`, ink outside a twelve-pointed starburst with a gold band and an ink line on its edge
-and ink halftone dots thinning away from it. Shut, the system takes the base's place
-(`world_swapped(true)`) tight on the home planet, which fills half the screen's height, and for 0.5 s
-(`SYSTEM_IN`) the iris opens while the camera eases out to the whole system. Leaving (the close
-button, a tap on the home planet, the device's back, `NOTIFICATION_WM_GO_BACK_REQUEST`) plays it the
-other way (0.45 s, `SYSTEM_OUT`, the camera easing in on the home planet under the closing iris; then
-0.4 s, `BASE_IN`, the base easing back in under the opening one) and gives the base's camera back its
-size and focus exactly. A touch during either skips to its end (`finish_transition`); the device's
-back on the way in ends it and starts the way out, and on the way out ends it. Back from a
-battle (`open(state, true)`, `main._apply_expedition`) the map opens straight into the system under
-a 0.2 s fade from ink (`QUICK_FADE`), with no pull-back; any change of phase ends the fade, so
-leaving within it keeps the iris whole on the way out. `close()` ends it at once and quietly, for
-Attack's battle. While the map is open the game does not quit on the device's back
+**The way in and out: the star map.** You do not leave the base: it dims, and the system switches on
+over it like a projected map. Opening (`open(state)`, 0.8 s, `SWITCH_IN`), with p the progress from
+0 (the base) to 1 (the system), on a screen 720 px tall (every size scales with the screen's height,
+`MOCK_HEIGHT`): the base and its HUD stay where they are and dim under the HUD's ink, up to 0.7
+(`DIM`), smoothstepped over p 0 to 0.35 (`DIM_UNTIL`); a bright line 6 px tall (`LINE`) grows from the
+screen's centre to its full width, ease-out cubic over p 0 to 0.32 (`LINE_GROWS`); from p 0.26
+(`OPENS_AT`) over 0.6 of p (`OPENS`), ease in-out cubic, it opens symmetrically into the whole screen.
+Inside the opening is the system screen, clipped, not squashed (its world, its labels and its
+header), under a tint of the HUD's cyan (`ACCENT`, 0.45) and ink scanlines (2 px every 4, 0.22,
+a whole number of the screen's pixels apart) that fade out, smoothstepped over p 0.45 to 0.95
+(`TINT_FROM`, `TINT_UNTIL`); the opening's top and bottom edges are cyan lines 5 px thick with a soft
+glow, fading over p 0.8 to 1 (`GLOW_FROM`). At p 1 nothing of it remains. It is one ColorRect over
+the whole screen with `starmap.gdshader`, shown only on the way, and neither camera moves: the
+system takes the base's place (`world_swapped(true)`) on the first frame, at the whole system's
+framing, its labels and header placed afresh, while the base shows as a still picture of the screen's
+last frame (a `SubViewport` the screen's size that draws the screen's texture once, on the GPU, freed
+with the way in). Leaving (the close button, a tap on the home planet, the device's back,
+`NOTIFICATION_WM_GO_BACK_REQUEST`) plays it backwards (0.8 s, `SWITCH_OUT`): the base and the HUD's
+base parts come back at once (`world_swapped(false)`), live under the dim, and the system is the still
+picture, its header and labels hidden. On the way in, leaving turns it back where it is, the base
+still the picture until the end, when the live base takes over: its idle animations jump by the
+moments the picture was held (accepted). A toast up as either way starts shows once, in the picture:
+the live one is held hidden (`toast_held`) until the way ends. A touch during either skips to its end
+(`finish_transition`), and the whole of that touch (its press, drags and release, as a touch and as
+the mouse events emulated with it) is swallowed, so it presses nothing under it: the base's HUD, the
+system's header, the world. A resize of the window during either cuts it short at once, so the
+picture never stretches. The device's back on the way out ends it. Back from a battle
+(`open(state, true)`, `main._apply_expedition`) the map opens straight into the system under a 0.2 s
+fade from ink (`QUICK_FADE`, the same overlay with its opening shut), with no star map; a leave asked
+for within the fade waits for it to end and for a clean frame of the system, then runs the way out
+(`close()` still ends at once). `close()` ends it at once and quietly, for Attack's battle. While the map is open the game does not quit on the device's back
 (`SceneTree.quit_on_go_back`, restored on close). `instant`, a harness hook, makes the way in and out
 complete at once (and the planets' build with it).
 
@@ -1140,7 +1157,7 @@ the way in passes about 12 ms while the planets build in the background (`system
 the hint, the planets and the labels (after `BaseState.changed` while it is open, once in the frame,
 `main._process`: a scan, a raid); `tick(state)` (the one-second tick) sets Scan's countdown, its text
 only when the seconds changed; `leave()` leaves the way it came; `close()` hides it at once and emits
-`closed`; `warm()` compiles the planets' one new shader, which `main.gd` calls at boot.
+`closed`; `warm()` compiles the planets' one new shader and the star map's, which `main.gd` calls at boot.
 
 **Touch.** The screen's root, its labels' holder and every label, and its layout containers are
 IGNORE, so a touch on empty space or a label reaches the scene's `WorldInput` (`_unhandled_input`),

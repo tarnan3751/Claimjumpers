@@ -2,11 +2,21 @@ extends HarnessScenario
 ## The system map (docs/reference/hud.md, **System map**; input-camera.md, **SystemCamera**) on the
 ## debug build's Template base (Command Center 10), opened through the Expedition button.
 ##
-## The way in and out, for real: Expedition pulls back from the base under the iris and opens the
-## system (shot as a strip), every frame of it timed and the slowest under OPEN_BUDGET_MS rendered;
-## the close button plays it back and gives the base back exactly as it was (the base's camera's
-## size and focus and its being current, the base's view, the world's input and the HUD's base parts
-## in place, the base's light on); a touch half way through skips it. From then on `instant`.
+## The way in and out, for real: Expedition switches the star map on over the base, the close button
+## switches it off, every frame of each timed (the slowest under OPEN_BUDGET_MS rendered) and
+## watched: the base's camera's size and focus never change, the system's camera never eases, the
+## overlay shows; after each the overlay is hidden with no still picture kept, and after the way out
+## the base is given back exactly as it was (the base's camera's size and focus and its being current,
+## the base's view, the world's input and the HUD's base parts in place, the base's light on) and the
+## map no longer processes. Rendered, a second way in and out sample every frame's mean brightness,
+## at least DARK_FLOOR (no blink to black), and are shot as strips. A toast up as either way starts
+## shows once: the live toast is held hidden at every frame of the way (the still picture carries it)
+## and shows again after. A touch half way in and half way out skips it and presses nothing under it
+## (a press where Scan sits on the way in starts no scan; one where Build sits on the way out leaves
+## the build panel shut); rendered, a resize of the window during either cuts it short; `instant`
+## completes both at once; the device's back on the way in turns it back to the base. CYCLES ways in
+## and out, each skipped part way, leave no more than CYCLE_SLACK objects and no orphan nodes behind.
+## From then on `instant`.
 ##
 ## The whole system: every planet on screen and clear of the header's controls, on a 16:9 window, a
 ## 20:9 one and under a narrow safe area; no label over another, over a planet or under the header,
@@ -29,12 +39,23 @@ extends HarnessScenario
 ## state. A scan changes the planets over (timed, shot as a strip). The hint shows while the snapshot
 ## is below the base. The whole system spans at least FILL_SHARE of the room along its tighter side,
 ## and no near label is wider than NEAR_WIDEST. The home planet's tap (the real way out), a quick
-## open (back from a battle: no pull-back) and leaving within its fade (the iris whole), the device's
-## back on the way in, on the way out and when open.
+## open (back from a battle: no star map) and leaving within its fade (the way out waits for the fade,
+## then runs with a clean picture of the system, its brightness at least DARK_FLOOR rendered), the
+## device's back on the way out and when open.
 
 const SECTOR_SEED := 20261222
 ## The slowest frame allowed while the map opens or a scan changes over, rendered.
 const OPEN_BUDGET_MS := 33.0
+## The least mean brightness (0 to 1, the frame's channels averaged) of any frame of the way in or
+## out, rendered: the darkest of either is about 0.17 on the Template base; the HUD's ink all over
+## (the old iris shut) is 0.064.
+const DARK_FLOOR := 0.1
+## Ways in and out made to look for leaks, after a few to warm up, and the objects they may leave in
+## all, however many the ways (tweens and timers in flight: the count wanders by up to about ten), so
+## that one object left a way in and out (CYCLES in all) fails.
+const WARM_CYCLES := 2
+const CYCLES := 40
+const CYCLE_SLACK := 12
 ## The scene's budget beyond the HUD's own (docs/plans/planetary-system.md §4): draw calls, and
 ## the primitives' allowance past its planets' worst case (_primitive_budget) for the backdrop and
 ## the rest.
@@ -72,45 +93,162 @@ func run(main: MainScript) -> void:
 	var camera_size := main.camera.size
 	var camera_focus := main.camera.focus
 
-	# The way in, for real, timed.
+	# The way in, for real, timed and watched.
 	var heard := heard_counts(main)
 	hud.expedition_button().pressed.emit()
 	check_heard(main, heard, &"map_open", 1, "Expedition pressed")
 	check(map.is_open() and map.is_moving() and not main.world_input.is_inside_tree(),
 		"Expedition starts the way in, the world's input out of the tree")
-	var timed := await _time_until(main, func() -> bool: return not map.is_moving())
-	say("system_map: the way in took %.2f s over %d frames, the slowest %.1f ms" % [timed.x, int(timed.z), timed.y])
-	check(timed.x <= 1.3, "the way in takes about a second (%.2f s)" % timed.x)
+	var timed := await _watch_switch(main, map, camera_size, camera_focus, "the way in", false)
+	check(timed.x <= 1.1, "the way in takes about %.1f s (%.2f s)" % [SystemMap.SWITCH_IN, timed.x])
 	if not harness.headless:
 		check(timed.y <= OPEN_BUDGET_MS, "no frame of the way in over %.0f ms (%.1f)" % [OPEN_BUDGET_MS, timed.y])
 	check(map.phase() == SystemMap.Phase.OPEN and main.system_map.view().is_inside_tree()
 		and not main.base_view.is_inside_tree() and map.view().camera.current and not hud.build_button().is_visible_in_tree(),
 		"the system took the base's place, its camera current, the HUD's base parts hidden")
+	await _check_switch_gone(map, "the way in")
 	_check_whole(main, map, "16:9")
 
 	# The way out, for real, by the close button: the base exactly as it was.
 	heard = heard_counts(main)
 	map.close_button().pressed.emit()
 	check_heard(main, heard, &"map_close", 1, "the close button pressed")
-	timed = await _time_until(main, func() -> bool: return not map.is_open())
-	say("system_map: the way out took %.2f s, the slowest frame %.1f ms" % [timed.x, timed.y])
+	check(map.is_moving() and main.base_view.is_inside_tree() and hud.build_button().is_visible_in_tree(),
+		"the way out gives the base and its HUD back at once, live under the star map")
+	timed = await _watch_switch(main, map, camera_size, camera_focus, "the way out", false)
+	if not harness.headless:
+		check(timed.y <= OPEN_BUDGET_MS, "no frame of the way out over %.0f ms (%.1f)" % [OPEN_BUDGET_MS, timed.y])
 	_check_restored(main, camera_size, camera_focus, "the close button")
+	await _check_switch_gone(map, "the way out")
+	check(not map.is_processing(), "after the way out the map no longer processes")
 
-	# A touch half way in skips the rest.
+	# Rendered, the way in and out again with every frame's brightness, then shot as strips.
+	if not harness.headless:
+		hud.expedition_button().pressed.emit()
+		await _watch_switch(main, map, camera_size, camera_focus, "the way in", true)
+		map.close_button().pressed.emit()
+		await _watch_switch(main, map, camera_size, camera_focus, "the way out", true)
+		_check_restored(main, camera_size, camera_focus, "the way out watched for brightness")
+		hud.expedition_button().pressed.emit()
+		await strip("way-in", 8, 100)
+		while map.is_moving():
+			await frames(1)
+		await frames(3)
+		map.close_button().pressed.emit()
+		await strip("way-out", 8, 100)
+		while map.is_open():
+			await frames(1)
+		await frames(3)
+
+	# A toast up as a way starts shows once: the live one held hidden through it, back after.
+	hud.show_message("Toast check")
 	hud.expedition_button().pressed.emit()
-	await main.get_tree().create_timer(SystemMap.BASE_OUT * 0.5).timeout
-	touch_screen(main, Vector2(400, 400), true)
-	await frames(1)
-	touch_screen(main, Vector2(400, 400), false)
-	await frames(1)
+	var live := await _toast_frames(main, map)
+	check(live == 0 and hud.toast_text() == "Toast check",
+		"a toast up as the way in starts never shows live during it (%d frames), and shows after" % live)
+	hud.show_message("Toast check")
+	map.close_button().pressed.emit()
+	live = await _toast_frames(main, map)
+	check(live == 0 and hud.toast_text() == "Toast check",
+		"a toast up as the way out starts never shows live during it (%d frames), and shows after" % live)
+	await main.get_tree().create_timer(2.5).timeout
+
+	# A touch half way in skips the rest and presses nothing: here, where Scan sits; so does one half
+	# way out, where Build sits.
+	var scans := [0]
+	var count_scan := func() -> void: scans[0] += 1
+	map.scan_pressed.connect(count_scan)
+	hud.expedition_button().pressed.emit()
+	await main.get_tree().create_timer(SystemMap.SWITCH_IN * 0.5).timeout
+	var scan_at := map.header_controls()[1].get_global_rect().get_center()
+	await tap_screen(main, scan_at)
 	check(map.phase() == SystemMap.Phase.OPEN, "a touch on the way in skips to the system (phase %d)" % map.phase())
-	map.close()
-	await frames(2)
-	_check_restored(main, camera_size, camera_focus, "close()")
+	check(scans[0] == 0, "the touch that skips the way in, where Scan sits (%s), starts no scan (%d)" % [scan_at, scans[0]])
+	map.scan_pressed.disconnect(count_scan)
+	await _check_switch_gone(map, "a touch on the way in")
+	map.close_button().pressed.emit()
+	await main.get_tree().create_timer(SystemMap.SWITCH_OUT * 0.5).timeout
+	var build_at := hud.build_button().get_global_rect().get_center()
+	await tap_screen(main, build_at)
+	check(not map.is_open(), "a touch on the way out skips to the base (phase %d)" % map.phase())
+	check(not hud.is_panel_open(), "the touch that skips the way out, where Build sits (%s), leaves the build panel shut"
+		% build_at)
+	if hud.is_panel_open():
+		hud.close_button().pressed.emit()
+		await frames(10)
+	_check_restored(main, camera_size, camera_focus, "a touch on the way out")
+	await _check_switch_gone(map, "a touch on the way out")
 
-	# The way in shot as a strip.
+	# Rendered, a resize of the window during either way cuts it short.
+	if not harness.headless:
+		var window := main.get_window().size
+		hud.expedition_button().pressed.emit()
+		await frames(4)
+		main.get_window().size = WIDE
+		await frames(2)
+		check(map.phase() == SystemMap.Phase.OPEN and not map.has_still(),
+			"a resize during the way in cuts it short (phase %d)" % map.phase())
+		main.get_window().size = window
+		await frames(4)
+		map.close_button().pressed.emit()
+		await frames(4)
+		main.get_window().size = WIDE
+		await frames(2)
+		check(not map.is_open() and not map.has_still(), "a resize during the way out cuts it short (phase %d)" % map.phase())
+		main.get_window().size = window
+		await frames(4)
+		_check_restored(main, camera_size, camera_focus, "a resize during the way out")
+
+	# `instant` completes both at once.
+	map.instant = true
 	hud.expedition_button().pressed.emit()
-	await strip("way-in", 8, 140)
+	check(map.phase() == SystemMap.Phase.OPEN and not map.overlay().visible and not map.has_still(),
+		"`instant` opens the system at once, no star map")
+	map.close_button().pressed.emit()
+	check(not map.is_open() and not map.overlay().visible and not map.has_still(),
+		"`instant` gives the base back at once, no star map")
+	await frames(2)
+	_check_restored(main, camera_size, camera_focus, "`instant`")
+	map.instant = false
+
+	# The device's back on the way in turns it back where it is, and it ends in the base.
+	hud.expedition_button().pressed.emit()
+	await main.get_tree().create_timer(SystemMap.SWITCH_IN * 0.4).timeout
+	map.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(map.phase() == SystemMap.Phase.OUT, "the device's back on the way in turns it back (phase %d)" % map.phase())
+	timed = await _watch_switch(main, map, camera_size, camera_focus, "the way in turned back", false)
+	check(timed.x < SystemMap.SWITCH_IN, "the way in turned back takes less than a way out (%.2f s)" % timed.x)
+	_check_restored(main, camera_size, camera_focus, "the device's back on the way in")
+	await _check_switch_gone(map, "the way in turned back")
+
+	# Ways in and out, each skipped part way: nothing left behind (counted after WARM_CYCLES, once
+	# whatever the first ones make for good is made).
+	var objects := 0
+	var orphans := 0
+	for cycle: int in WARM_CYCLES + CYCLES:
+		if cycle == WARM_CYCLES:
+			await frames(3)
+			objects = int(Performance.get_monitor(Performance.OBJECT_COUNT))
+			orphans = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+		hud.expedition_button().pressed.emit()
+		await frames(3)
+		map.finish_transition()
+		await frames(1)
+		map.close_button().pressed.emit()
+		await frames(3)
+		map.finish_transition()
+		await frames(1)
+	await frames(3)
+	var objects_after := int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	var orphans_after := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	say("system_map: %d ways in and out: objects %d to %d, orphan nodes %d to %d" % [CYCLES, objects, objects_after,
+		orphans, orphans_after])
+	check(objects_after <= objects + CYCLE_SLACK and orphans_after <= orphans,
+		"%d ways in and out leave no objects (%d to %d) or orphan nodes (%d to %d) behind" % [CYCLES, objects,
+		objects_after, orphans, orphans_after])
+	_check_restored(main, camera_size, camera_focus, "the ways in and out")
+
+	hud.expedition_button().pressed.emit()
 	while map.is_moving():
 		await frames(1)
 	map.instant = true
@@ -435,7 +573,7 @@ func run(main: MainScript) -> void:
 	await frames(3)
 	await screenshot("back-to-base")
 
-	# Back from a battle: straight into the system, no pull-back, then out.
+	# Back from a battle: straight into the system, no star map, then out.
 	main.open_system_map(true)
 	await frames(1)
 	check(map.phase() == SystemMap.Phase.OPEN and map.view().is_inside_tree(),
@@ -445,25 +583,39 @@ func run(main: MainScript) -> void:
 	map.close()
 	await frames(2)
 	_check_restored(main, camera_size, camera_focus, "close() after a quick open")
-	# Left at once after a quick open: the fade ends with the phase, the iris whole on the way out.
+	# Left at once after a quick open: the leave waits for the fade, then the way out runs on a clean
+	# picture of the system.
 	map.instant = false
 	main.open_system_map(true)
 	await frames(1)
 	map.close_button().pressed.emit()
-	await frames(3)
-	check(map.is_moving() and is_equal_approx(map.iris().modulate.a, 1.0) and map.iris().visible,
-		"leaving within the quick open's fade keeps the iris whole on the way out (alpha %.2f)" % map.iris().modulate.a)
+	await frames(1)
+	check(map.phase() == SystemMap.Phase.OPEN, "leaving within the quick open's fade waits for it (phase %d)" % map.phase())
+	var asked := Time.get_ticks_msec()
+	while not map.has_still() and Time.get_ticks_msec() - asked < 1000:
+		await frames(1)
+	var waited := Time.get_ticks_msec() - asked
+	await frames(2)
+	check(map.is_moving() and map.overlay().visible and map.has_still(),
+		"leaving within the quick open's fade then runs the way out (after %d ms)" % waited)
+	if not harness.headless and map.has_still():
+		var picture := _mean(map.still_picture().get_image())
+		say("system_map: the picture of a way out asked for within the quick open's fade: mean brightness %.3f" % picture)
+		check(picture >= DARK_FLOOR, "the way out asked for within the quick open's fade shows a clean picture (%.3f, at least %.2f)"
+			% [picture, DARK_FLOOR])
 	while map.is_open():
 		await frames(1)
-	# The device's back on the way in: it ends and the way out runs; on the way out: it ends.
+	_check_restored(main, camera_size, camera_focus, "leaving within the quick open's fade")
+	# The device's back on the way out: it ends.
 	hud.expedition_button().pressed.emit()
+	while map.is_moving():
+		await frames(1)
+	map.close_button().pressed.emit()
 	await frames(2)
-	map.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-	check(map.phase() == SystemMap.Phase.SYSTEM_OUT, "the device's back on the way in turns it to the way out")
 	map.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	await frames(2)
 	check(not map.is_open(), "the device's back on the way out ends it")
-	_check_restored(main, camera_size, camera_focus, "the device's back during the transitions")
+	_check_restored(main, camera_size, camera_focus, "the device's back on the way out")
 
 	# The device's back.
 	map.instant = true
@@ -518,6 +670,85 @@ func _time_until(main: MainScript, done: Callable) -> Vector3:
 			check(false, "still waiting after 5 s")
 			break
 	return Vector3((last - started) / 1000000.0, slowest, count)
+
+
+## Waits out the way in or out under way, timing every frame and watching it: the base's camera at
+## `size` and `focus` throughout, the system's camera never easing, the overlay showing; `bright`
+## (rendered) samples every frame's mean brightness against DARK_FLOOR instead of timing it, the
+## reading back being slow. Returns (seconds in all, the slowest frame in ms, frames).
+func _watch_switch(main: MainScript, map: SystemMap, size: float, focus: Vector3, what: String, bright: bool) -> Vector3:
+	var started := Time.get_ticks_usec()
+	var last := started
+	var slowest := 0.0
+	var count := 0
+	var camera_held := true
+	var never_eased := true
+	var overlay_shown := true
+	var darkest := 1.0
+	while map.is_moving():
+		camera_held = camera_held and is_equal_approx(main.camera.size, size) and main.camera.focus.is_equal_approx(focus)
+		never_eased = never_eased and not map.view().camera.is_easing()
+		overlay_shown = overlay_shown and map.overlay().visible
+		await frames(1)
+		if bright and map.is_moving():
+			darkest = minf(darkest, _brightness(main))
+		var at := Time.get_ticks_usec()
+		slowest = maxf(slowest, (at - last) / 1000.0)
+		last = at
+		count += 1
+		if at - started > 5000000:
+			check(false, "still waiting after 5 s")
+			break
+	camera_held = camera_held and is_equal_approx(main.camera.size, size) and main.camera.focus.is_equal_approx(focus)
+	if bright:
+		say("system_map: %s's darkest frame of %d has a mean brightness of %.3f" % [what, count, darkest])
+		check(darkest >= DARK_FLOOR, "no frame of %s is near-black (the darkest %.3f, at least %.2f)" % [what, darkest,
+			DARK_FLOOR])
+		return Vector3((last - started) / 1000000.0, slowest, count)
+	say("system_map: %s took %.2f s over %d frames, the slowest %.1f ms" % [what, (last - started) / 1000000.0, count,
+		slowest])
+	check(camera_held, "the base's camera keeps its size and focus through %s (%.2f at %s)" % [what, main.camera.size,
+		main.camera.focus])
+	check(never_eased, "the system's camera never eases during %s" % what)
+	check(overlay_shown, "the star map's overlay shows through %s" % what)
+	return Vector3((last - started) / 1000000.0, slowest, count)
+
+
+## Waits out the way under way, counting the frames the HUD's toast shows live.
+func _toast_frames(main: MainScript, map: SystemMap) -> int:
+	var live := 0
+	while map.is_moving():
+		if main.hud.toast_text() != "":
+			live += 1
+		await frames(1)
+	return live
+
+
+## The window's last frame's mean brightness, its channels averaged, from a small copy.
+func _brightness(main: MainScript) -> float:
+	return _mean(main.get_viewport().get_texture().get_image())
+
+
+## An image's mean brightness, its channels averaged, from a small copy.
+func _mean(image: Image) -> float:
+	image.resize(32, 18, Image.INTERPOLATE_BILINEAR)
+	var sum := 0.0
+	for y: int in 18:
+		for x: int in 32:
+			var colour := image.get_pixel(x, y)
+			sum += (colour.r + colour.g + colour.b) / 3.0
+	return sum / (32.0 * 18.0)
+
+
+## After the way in or out: the overlay hidden and, a frame on, no still picture or its viewport.
+func _check_switch_gone(map: SystemMap, what: String) -> void:
+	await frames(1)
+	var viewports := 0
+	for child: Node in map.get_children():
+		if child is SubViewport:
+			viewports += 1
+	check(not map.overlay().visible and not map.has_still() and viewports == 0,
+		"after %s the star map's overlay is hidden and no picture kept (%d viewports)" % [what, viewports])
 
 
 ## The base as it was before the map opened: the camera's size and focus and its being current, the

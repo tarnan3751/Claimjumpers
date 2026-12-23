@@ -46,12 +46,21 @@ extends Control
 ## camera eases to frame it centred in the room the sheet leaves, _select_framing), anything else
 ## deselects.
 ##
-## In and out: opening pulls back from the base (the base's camera zooms out while an iris in the
-## HUD's ink closes, BASE_OUT seconds), swaps the system in, tight on the home planet, and eases out
-## to the whole system while the iris opens (SYSTEM_IN); leaving (the close button, the home planet,
-## the device's back) plays it the other way and gives the base back exactly as it was (its camera's
-## size and focus). A touch during either skips it (finish_transition); `instant` (a harness hook)
-## makes both complete at once. close() ends it at once and quietly, for Attack's battle.
+## In and out, the star map: the base stays where it is and the system switches on over it like a
+## projected map (SWITCH_IN seconds): the base and its HUD dim under ink while a bright cyan line grows
+## across the screen's middle and opens into the whole screen, the system inside it (its world, its
+## labels and its header, clipped, not squashed) under a cyan tint and scanlines that fade, its edges
+## glowing until it fills the screen. The system is swapped in from the first frame, at the whole
+## system's framing, and the base shows as a still picture of the screen taken as the map opened (a
+## SubViewport rendered once from the screen's last frame, freed with the way in). Leaving (the close
+## button, the home planet, the device's back) plays it backwards (SWITCH_OUT): the base is swapped
+## back at once, live under the dim, and the system is the still picture; on the way in, it turns
+## back where it is. Neither camera moves. The HUD's toast is held hidden on the way (toast_held), the
+## picture carrying any that was up. A touch during either skips it (finish_transition) and is
+## swallowed whole, pressing nothing under it; a resize cuts it short; `instant` (a harness hook)
+## makes both complete at once. close() ends it at once and quietly, for Attack's battle. A quick open
+## (the return from a battle) goes straight into the system under a fade from ink (QUICK_FADE); a
+## leave within it waits for it. Open or closed, the overlay is hidden and no picture is kept.
 ##
 ## Touch: the screen's root, the labels and every layout container are IGNORE, so a touch on empty
 ## space reaches the view's WorldInput; the header's buttons, the title's slab, the hint and the
@@ -64,6 +73,9 @@ signal attack_pressed(index: int, field: Dictionary)
 ## Where the HUD's toast shows while the map is open: the header's room between the title and Scan,
 ## in the HUD's coordinates; a rect with no area once the map has closed.
 signal toast_zone_changed(zone: Rect2)
+## The HUD's toast is to hide (true) while the way in or out shows a still picture of the screen,
+## which carries any toast up as it was taken, or to show again (false).
+signal toast_held(held: bool)
 ## The system's scene is to take the base's place in the world (true), or give it back (false):
 ## main.gd swaps the view in or out, with the light and the HUD's base parts.
 signal world_swapped(system_shown: bool)
@@ -135,19 +147,28 @@ const ROOM_MARGIN := 6.0
 const EDGE_ROOM := 24.0
 const APPEAR_SCALE := 0.85
 const MARKER_SCALE := 1.2
-## The transition: the base's pull-back and the system's ease out, the system's ease in and the
-## base's return, in seconds; how far the base's camera pulls back (its size times this), and the
-## share of the pull-back done before the iris starts to close; the fade of a quick opening (the
-## return from a battle).
-const BASE_OUT := 0.5
-const SYSTEM_IN := 0.5
-const SYSTEM_OUT := 0.45
-const BASE_IN := 0.4
-const PULL := 5.0
-const IRIS_LATE := 0.4
+## The star map's switching on and off, and the fade from ink of a quick opening (the return from a
+## battle), in seconds.
+const SWITCH_IN := 0.8
+const SWITCH_OUT := 0.8
 const QUICK_FADE := 0.2
+## The star map's shape over its progress p (0 the base, 1 the system), as the mock the maintainer chose
+## drew it on a screen 720 px tall: the line's height, and the share of p it grows across in; when its
+## opening starts and how long it takes; the dim's most and its share of p; the tint's fade, and the
+## edges'.
+const LINE := 6.0
+const LINE_GROWS := 0.32
+const OPENS_AT := 0.26
+const OPENS := 0.6
+const DIM := 0.7
+const DIM_UNTIL := 0.35
+const TINT_FROM := 0.45
+const TINT_UNTIL := 0.95
+const GLOW_FROM := 0.8
+## The screen height the star map's sizes are given at.
+const MOCK_HEIGHT := 720.0
 
-enum Phase { CLOSED, BASE_OUT, SYSTEM_IN, OPEN, SYSTEM_OUT, BASE_IN }
+enum Phase { CLOSED, IN, OPEN, OUT }
 
 ## Plays the screen's sounds (main.gd sets it): its buttons' taps, opening, a selection; handed on to
 ## the sheet, which plays its own buttons' taps.
@@ -156,8 +177,7 @@ var audio: Audio:
 		audio = value
 		if _sheet != null:
 			_sheet.audio = value
-## The base's camera, pulled back on the way in and put back as it was on the way out (main.gd sets
-## it).
+## The base's camera, which warm() draws under (main.gd sets it).
 var base_camera: IsoCamera
 ## A harness hook: the way in and out complete at once.
 var instant: bool = false
@@ -166,15 +186,18 @@ var _state: BaseState
 var _view: SystemView
 var _layouts: OutpostLayouts
 var _phase: Phase = Phase.CLOSED
-## Seconds into the phase.
-var _phase_at: float = 0.0
+## The star map's progress, 0 the base to 1 the system.
+var _switch: float = 0.0
+## The window's size when the way began (a resize cuts it short: the still picture never stretches).
+var _switch_window: Vector2i = Vector2i.ZERO
+## A leave asked for during a quick open's fade, made once the fade is over.
+var _leave_waiting: bool = false
+## Whether the rest of the touch that skipped a way is still being swallowed.
+var _swallowing: bool = false
 ## Whether the system has taken the base's place.
 var _swapped: bool = false
-## A quick open's fade of the iris, while it runs.
+## A quick open's fade from ink, while it runs.
 var _fade: Tween
-## The base's camera as it was when the map opened.
-var _base_size: float = 0.0
-var _base_focus: Vector3 = Vector3.ZERO
 ## Whether the game quit on the device's back before the map took it.
 var _quit_on_back: bool = true
 var _header: HBoxContainer
@@ -193,8 +216,11 @@ var _sheet_scroll: ScrollContainer
 var _sheet_boxes: Array[InkBox] = []
 ## The header's column (the header and the hint).
 var _column: Control
-var _iris: ColorRect
-var _iris_material: ShaderMaterial
+## The star map's overlay over the whole screen, shown only on the way in or out or in a quick open's
+## fade, and the still picture of the screen it shows for one side (null but on the way).
+var _overlay: ColorRect
+var _overlay_material: ShaderMaterial
+var _still: SubViewport
 var _labels_holder: Control
 ## The planets' labels: the home planet's first, then a target's each, in the view's order.
 var _labels: Array[PlanetLabel] = []
@@ -434,21 +460,21 @@ func setup(catalog: Catalog) -> void:
 	_sheet.back_pressed.connect(deselect)
 	_sheet.attack_pressed.connect(func(index: int, field: Dictionary) -> void: attack_pressed.emit(index, field))
 
-	_iris_material = ShaderMaterial.new()
-	_iris_material.shader = preload("res://src/game/iris.gdshader")
-	_iris_material.set_shader_parameter(&"ink", Hud.INK)
-	_iris_material.set_shader_parameter(&"band", Hud.GOLD)
-	_iris = ColorRect.new()
-	_iris.material = _iris_material
-	_iris.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_iris.visible = false
-	add_child(_iris)
+	_overlay_material = ShaderMaterial.new()
+	_overlay_material.shader = preload("res://src/game/starmap.gdshader")
+	_overlay_material.set_shader_parameter(&"ink", Hud.INK)
+	_overlay_material.set_shader_parameter(&"cyan", Hud.ACCENT)
+	_overlay = ColorRect.new()
+	_overlay.material = _overlay_material
+	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overlay.visible = false
+	add_child(_overlay)
 	set_process(false)
 
 
-## Opens the map: the pull-back from the base, then the system (at once when `instant`); `quick`
-## (the return from a battle) goes straight into the system under a short fade. Nothing while it is
-## open or on its way in or out.
+## Opens the map: the star map switching on over the base, then the system (at once when `instant`);
+## `quick` (the return from a battle) goes straight into the system under a short fade from ink.
+## Nothing while it is open or on its way in or out.
 func open(state: BaseState, quick: bool = false) -> void:
 	if _phase != Phase.CLOSED:
 		return
@@ -456,46 +482,62 @@ func open(state: BaseState, quick: bool = false) -> void:
 	_quit_on_back = get_tree().quit_on_go_back
 	get_tree().quit_on_go_back = false
 	_fit_scan()
-	_base_size = base_camera.size
-	_base_focus = base_camera.focus
 	visible = true
-	_header.get_parent().visible = false
-	_labels_holder.visible = false
 	_selected = -1
 	_show_sheet(false)
 	_reset_labels(0)
 	# A selection's widened limits never outlive the screen (Attack's close() keeps the selection).
 	_view.camera.drop_allowance()
 	refresh(state)
-	_set_phase(Phase.BASE_OUT)
+	# The base's last frame kept as the picture before the system takes its place.
+	if not instant and not quick:
+		_freeze(1)
+	_swap(true)
+	_show_whole(false)
+	_header.get_parent().visible = true
+	_labels_holder.visible = true
+	_place_toast()
 	set_process(true)
 	if instant or quick:
-		finish_transition()
+		_set_phase(Phase.OPEN)
+	else:
+		_switch = 0.0
+		_set_phase(Phase.IN)
+		_draw_switch(_switch)
 	if instant:
 		_view.finish_build()
 	elif quick:
-		# The way in finished at once above set the phase, so the fade starts after it.
-		# The iris shut over everything (its edge and dots out past the screen), faded out.
-		_set_iris(-_iris_full())
-		_iris.modulate.a = 1.0
-		_fade = _iris.create_tween()
-		_fade.tween_property(_iris, "modulate:a", 0.0, QUICK_FADE)
-		_fade.tween_callback(func() -> void:
-			_iris.visible = false
-			_iris.modulate.a = 1.0)
+		# The opening shut and the dim whole: the screen all ink, fading out.
+		_overlay_material.set_shader_parameter(&"side", 0)
+		_draw_switch(0.0)
+		_overlay_material.set_shader_parameter(&"dim", 1.0)
+		_fade = _overlay.create_tween()
+		_fade.tween_method(_set_dim, 1.0, 0.0, QUICK_FADE)
+		_fade.tween_callback(_end_fade)
 
 
-## Leaves the map the way it came in: the system eases in on the home planet under the iris, then
-## the base comes back as it was (at once when `instant`); on the way in, that ends first. The close
-## button, the home planet and the device's back call it.
+## Leaves the map the way it came in: the star map switching off, the base live under it and the
+## system a picture of the screen (at once when `instant`); on the way in, the way in turns back where
+## it is. The close button, the home planet and the device's back call it. During a quick open's fade
+## it waits for the fade to end and a clean frame of the system to be drawn, then leaves.
 func leave() -> void:
-	if _phase != Phase.OPEN and _phase != Phase.BASE_OUT and _phase != Phase.SYSTEM_IN:
+	if _fade != null and _fade.is_valid():
+		_leave_waiting = true
 		return
-	if _phase != Phase.OPEN:
-		finish_transition()
-	deselect()
-	_set_phase(Phase.SYSTEM_OUT)
-	_view.camera.ease_to(Vector3.ZERO, _view.camera.min_distance, SYSTEM_OUT)
+	if _phase == Phase.IN:
+		_set_phase(Phase.OUT)
+	elif _phase == Phase.OPEN:
+		deselect()
+		_header.get_parent().visible = false
+		_labels_holder.visible = false
+		toast_zone_changed.emit(Rect2())
+		_switch = 1.0
+		_freeze(2)
+		_swap(false)
+		_set_phase(Phase.OUT)
+		_draw_switch(_switch)
+	else:
+		return
 	if instant:
 		finish_transition()
 
@@ -505,22 +547,16 @@ func leave() -> void:
 func close() -> void:
 	if _phase == Phase.CLOSED:
 		return
-	_set_phase(Phase.BASE_IN)
-	finish_transition()
+	_set_phase(Phase.CLOSED)
 
 
-## Ends the way in or out under way at once: in, the system shown whole; out, the base as it was and
-## the map closed.
+## Ends the way in or out under way at once: in, the system shown whole; out, the base back and the
+## map closed.
 func finish_transition() -> void:
 	match _phase:
-		Phase.BASE_OUT, Phase.SYSTEM_IN:
-			_swap(true)
-			_show_whole(false)
+		Phase.IN:
 			_set_phase(Phase.OPEN)
-		Phase.SYSTEM_OUT, Phase.BASE_IN:
-			_swap(false)
-			base_camera.size = _base_size
-			base_camera.nudge(_base_focus - base_camera.focus)
+		Phase.OUT:
 			_set_phase(Phase.CLOSED)
 
 
@@ -533,15 +569,22 @@ func show_whole() -> void:
 	_lay_out_labels()
 
 
-## Compiles the system screen's one new shader (SpaceBackdrop.warm, about 70 ms) where its hitch does not
-## show: main.gd calls it once at boot. The quad goes under the base's camera at its focus's depth,
-## inside its near and far planes, so it draws.
+## Compiles the system screen's new shaders (SpaceBackdrop.warm, about 70 ms, and the star map's)
+## where their hitch does not show: main.gd calls it once at boot. The quad goes under the base's
+## camera at its focus's depth, inside its near and far planes, so it draws; the star map's overlay
+## is drawn as a pixel beside the screen (the screen is hidden), clear at its uniforms' defaults.
 func warm() -> void:
 	var holder := Node3D.new()
 	base_camera.add_child(holder)
 	holder.position = Vector3(0.0, 0.0, 1.0 - IsoCamera.DISTANCE)
 	SpaceBackdrop.warm(holder)
 	get_tree().create_timer(0.3).timeout.connect(holder.queue_free)
+	var pixel := ColorRect.new()
+	pixel.material = _overlay_material
+	pixel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pixel.size = Vector2.ONE
+	get_parent().add_child(pixel)
+	get_tree().create_timer(0.3).timeout.connect(pixel.queue_free)
 
 
 ## Whether the map is open, or on its way in or out.
@@ -551,38 +594,30 @@ func is_open() -> bool:
 
 ## Whether the way in or out is under way.
 func is_moving() -> bool:
-	return _phase != Phase.CLOSED and _phase != Phase.OPEN
+	return _phase == Phase.IN or _phase == Phase.OUT
 
 
-## The phase's start: what each shows and does.
+## The phase's start. Open, the overlay goes (a quick open's fade apart, which follows); closed, the
+## base is back and the screen hidden.
 func _set_phase(phase: Phase) -> void:
 	_phase = phase
-	_phase_at = 0.0
-	# A quick open's fade ends with any change of phase, the iris whole again for the way out.
 	if _fade != null and _fade.is_valid():
 		_fade.kill()
-		_iris.modulate.a = 1.0
 	_fade = null
+	toast_held.emit(phase == Phase.IN or phase == Phase.OUT)
 	match phase:
-		Phase.BASE_OUT:
-			_set_iris(_iris_full())
-		Phase.SYSTEM_IN:
-			_header.get_parent().visible = true
-			_labels_holder.visible = true
-			_place_toast()
 		Phase.OPEN:
-			_iris.visible = false
-			_header.get_parent().visible = true
-			_labels_holder.visible = true
-			_place_toast()
-		Phase.SYSTEM_OUT:
-			_labels_holder.visible = false
-		Phase.BASE_IN:
+			_switch = 1.0
+			_overlay.visible = false
+			_unfreeze()
+		Phase.CLOSED:
+			_switch = 0.0
+			_leave_waiting = false
+			_swap(false)
+			_overlay.visible = false
+			_unfreeze()
 			_header.get_parent().visible = false
 			_labels_holder.visible = false
-			toast_zone_changed.emit(Rect2())
-		Phase.CLOSED:
-			_iris.visible = false
 			visible = false
 			_layouts.release()
 			get_tree().quit_on_go_back = _quit_on_back
@@ -610,7 +645,7 @@ func _swap(system: bool) -> void:
 
 
 ## The camera at the whole system's framing: eased there over `seconds`, at once for 0.
-func _show_whole(animate: bool, seconds: float = SYSTEM_IN) -> void:
+func _show_whole(animate: bool, seconds: float = 0.0) -> void:
 	var at := Vector3(_whole.x, 0.0, _whole.z)
 	if animate:
 		_view.camera.ease_to(at, _whole.w, seconds)
@@ -620,10 +655,10 @@ func _show_whole(animate: bool, seconds: float = SYSTEM_IN) -> void:
 
 func _process(delta: float) -> void:
 	if is_moving():
-		_advance_phase(delta)
+		_advance_switch(delta)
 	if _view.collect():
 		_laid_revision = -1
-	if _phase == Phase.OPEN or _phase == Phase.SYSTEM_IN:
+	if _swapped and _phase != Phase.CLOSED:
 		var view_size := get_viewport_rect().size
 		if _view.camera.revision != _laid_revision or view_size != _laid_size or _moving:
 			if view_size != _laid_size and _laid_size != Vector2.ZERO:
@@ -633,71 +668,107 @@ func _process(delta: float) -> void:
 			_lay_out_labels(delta)
 
 
-## The way in or out, a frame on: the iris and the base's camera for the phase's share done.
-func _advance_phase(delta: float) -> void:
-	_phase_at += delta
-	var length := _phase_length(_phase)
-	var t := clampf(_phase_at / length, 0.0, 1.0)
-	match _phase:
-		Phase.BASE_OUT:
-			# The base falls away (its size grows by a constant factor a moment, speeding up), and
-			# the iris closes over it once it is well under way.
-			var late := clampf((t - IRIS_LATE) / (1.0 - IRIS_LATE), 0.0, 1.0)
-			_set_iris(lerpf(_iris_full(), 0.0, late * late))
-			base_camera.size = _base_size * pow(PULL, t * t)
-			base_camera.nudge(Vector3.ZERO)
-		Phase.SYSTEM_IN:
-			_set_iris(lerpf(0.0, _iris_full(), 1.0 - (1.0 - t) * (1.0 - t)))
-		Phase.SYSTEM_OUT:
-			_set_iris(lerpf(_iris_full(), 0.0, t * t))
-		Phase.BASE_IN:
-			_set_iris(lerpf(0.0, _iris_full(), 1.0 - (1.0 - t) * (1.0 - t)))
-			var eased := 1.0 - (1.0 - t) * (1.0 - t)
-			base_camera.size = _base_size * pow(PULL, 1.0 - eased)
-			base_camera.nudge(Vector3.ZERO)
-	if t < 1.0:
-		return
-	match _phase:
-		Phase.BASE_OUT:
-			_swap(true)
-			_set_phase(Phase.SYSTEM_IN)
-			_show_whole(true)
-		Phase.SYSTEM_IN:
-			_view.camera.finish_ease()
-			_set_phase(Phase.OPEN)
-		Phase.SYSTEM_OUT:
-			_swap(false)
-			base_camera.size = _base_size * PULL
-			base_camera.nudge(_base_focus - base_camera.focus)
-			_set_phase(Phase.BASE_IN)
-		Phase.BASE_IN:
-			finish_transition()
-
-
-static func _phase_length(phase: Phase) -> float:
-	match phase:
-		Phase.BASE_OUT:
-			return BASE_OUT
-		Phase.SYSTEM_IN:
-			return SYSTEM_IN
-		Phase.SYSTEM_OUT:
-			return SYSTEM_OUT
-		Phase.BASE_IN:
-			return BASE_IN
-	return 1.0
-
-
-## A touch while the way in or out runs skips it.
-func _input(event: InputEvent) -> void:
-	if is_moving() and event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+## The way in or out, a frame on: the star map's progress, and the phase's end once it is through.
+func _advance_switch(delta: float) -> void:
+	if get_window().size != _switch_window:
 		finish_transition()
+		return
+	if _phase == Phase.IN:
+		_switch = minf(_switch + delta / SWITCH_IN, 1.0)
+	else:
+		_switch = maxf(_switch - delta / SWITCH_OUT, 0.0)
+	_draw_switch(_switch)
+	if (_phase == Phase.IN and _switch >= 1.0) or (_phase == Phase.OUT and _switch <= 0.0):
+		finish_transition()
+
+
+## The overlay at the star map's progress `p`: over the whole screen, whatever the safe area, its opening,
+## dim, tint and edges as the mock drew them, its sizes scaled by the screen's height.
+func _draw_switch(p: float) -> void:
+	var rect := get_viewport_rect()
+	var scale := rect.size.y / MOCK_HEIGHT
+	var wide := 1.0 - pow(1.0 - clampf(p / LINE_GROWS, 0.0, 1.0), 3.0)
+	var t := clampf((p - OPENS_AT) / OPENS, 0.0, 1.0)
+	var tall := 4.0 * t * t * t if t < 0.5 else 1.0 - pow(2.0 - 2.0 * t, 3.0) * 0.5
+	_overlay.visible = true
+	_overlay.global_position = rect.position
+	_overlay.size = rect.size
+	_overlay_material.set_shader_parameter(&"size", rect.size)
+	_overlay_material.set_shader_parameter(&"scale", scale)
+	_overlay_material.set_shader_parameter(&"opening", Vector2(wide * rect.size.x, lerpf(LINE * scale, rect.size.y, tall)))
+	_overlay_material.set_shader_parameter(&"dim", DIM * smoothstep(0.0, DIM_UNTIL, p))
+	_overlay_material.set_shader_parameter(&"tint", 1.0 - smoothstep(TINT_FROM, TINT_UNTIL, p))
+	_overlay_material.set_shader_parameter(&"glow", 1.0 - smoothstep(GLOW_FROM, 1.0, p))
+
+
+## A quick open's fade: the overlay's ink at `alpha`.
+func _set_dim(alpha: float) -> void:
+	_overlay_material.set_shader_parameter(&"dim", alpha)
+
+
+## A quick open's fade over: the overlay hidden and, if a leave waits, the leave made at the next
+## frame's start, once this frame has drawn the system clean for the picture.
+func _end_fade() -> void:
+	_overlay.visible = false
+	_fade = null
+	if _leave_waiting:
+		_leave_waiting = false
+		get_tree().process_frame.connect(leave, CONNECT_ONE_SHOT)
+
+
+## The screen's last frame kept as the overlay's picture, for `side` (1 the base's, the way in; 2 the
+## system's, the way out): a SubViewport the screen's size that draws the screen's texture once,
+## before the screen draws its next frame, and keeps it, on the GPU (no read back).
+func _freeze(side: int) -> void:
+	_unfreeze()
+	var screen := get_viewport().get_texture()
+	_still = SubViewport.new()
+	_still.size = Vector2i(screen.get_size())
+	_still.disable_3d = true
+	_still.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var copy := TextureRect.new()
+	copy.texture = screen
+	_still.add_child(copy)
+	add_child(_still)
+	_overlay_material.set_shader_parameter(&"picture", _still.get_texture())
+	_overlay_material.set_shader_parameter(&"side", side)
+	_switch_window = get_window().size
+
+
+## The picture dropped, its viewport and its texture freed.
+func _unfreeze() -> void:
+	if _still == null:
+		return
+	_overlay_material.set_shader_parameter(&"picture", null)
+	_still.queue_free()
+	_still = null
+
+
+## A touch while the way in or out runs skips it, and the whole of that touch (its press, drags and
+## release, as a touch and as the mouse events emulated from it or it from them) is swallowed, so it
+## presses nothing under it: the base's HUD, the system's header, the world.
+func _input(event: InputEvent) -> void:
+	var pointer := event is InputEventScreenTouch or event is InputEventMouseButton
+	if is_moving() and pointer and event.is_pressed():
+		finish_transition()
+		_swallowing = true
+	if not _swallowing:
+		return
+	if pointer or event is InputEventScreenDrag or event is InputEventMouseMotion:
 		get_viewport().set_input_as_handled()
+	if pointer and not event.is_pressed():
+		# The touch's other events (emulated) come in the same flush; stop once it is through.
+		_stop_swallowing.call_deferred()
+
+
+func _stop_swallowing() -> void:
+	_swallowing = false
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _phase != Phase.CLOSED:
-		# On the way in, the way in ends and the way out starts; on the way out, it ends.
-		if _phase == Phase.SYSTEM_OUT or _phase == Phase.BASE_IN:
+		# On the way in, it turns back; on the way out, it ends.
+		if _phase == Phase.OUT:
 			finish_transition()
 			return
 		_tap(&"map_close")
@@ -705,22 +776,6 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_PREDELETE and _view != null and not _view.is_inside_tree():
 		# The scene is out of the tree while the base shows, so nothing else frees it.
 		_view.free()
-
-
-## The iris's reach that clears the screen's corners, and the iris at `reach` (hidden past it).
-func _iris_full() -> float:
-	return get_viewport_rect().size.length() * 0.62 + 40.0
-
-
-func _set_iris(reach: float) -> void:
-	var rect := get_viewport_rect()
-	_iris.visible = reach < _iris_full()
-	# Over the whole screen, whatever the safe area.
-	_iris.global_position = rect.position
-	_iris.size = rect.size
-	_iris_material.set_shader_parameter(&"size", rect.size)
-	_iris_material.set_shader_parameter(&"centre", rect.size * 0.5)
-	_iris_material.set_shader_parameter(&"reach", reach)
 
 
 ## Fills the header, the hint and the planets from the state (a scan, a field cleared, the Command
@@ -935,7 +990,8 @@ func _on_tapped(at: Vector2) -> void:
 	var k := pick(at)
 	if k == 0:
 		_tap(&"map_close")
-		leave()
+		# Deferred: the way out takes the view, whose input is still handling this tap, out of the tree.
+		leave.call_deferred()
 	elif k < 0 or not select(k - 1):
 		deselect()
 
@@ -1425,9 +1481,18 @@ func marker_shown() -> bool:
 	return _sheet_panel.visible and _selected >= 0 and _selected < _view.targets.size()
 
 
-## The iris of the way in and out.
-func iris() -> Control:
-	return _iris
+## The star map's overlay of the way in and out, and whether it holds a still picture of the screen.
+func overlay() -> Control:
+	return _overlay
+
+
+func has_still() -> bool:
+	return _still != null
+
+
+## The still picture of the screen the way in or out shows, or null.
+func still_picture() -> Texture2D:
+	return _still.get_texture() if _still != null else null
 
 
 func label(k: int) -> Control:

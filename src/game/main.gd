@@ -478,7 +478,7 @@ func practice_setup() -> Dictionary:
 
 ## Opens the system map: the world's input out of the tree and the HUD's base parts hidden while it
 ## is open; nothing while a battle runs or a map is open. `quick` (back from a battle) goes straight
-## into the system, without the pull-back from the base.
+## into the system, without the star map switching on.
 func open_system_map(quick: bool = false) -> void:
 	if battle != null or system_map.is_open():
 		return
@@ -489,7 +489,8 @@ func open_system_map(quick: bool = false) -> void:
 	system_map.open(state, quick)
 
 
-## The system map's scene in the base's place, with its own light, or the base back.
+## The system map's scene in the base's place, with its own light, or the base back with the HUD's
+## base parts (the map's way out dims them live).
 func _show_system(shown: bool) -> void:
 	var view := system_map.view()
 	if shown:
@@ -499,6 +500,7 @@ func _show_system(shown: bool) -> void:
 		remove_child(view)
 		add_child(base_view)
 	_sun.visible = not shown
+	hud.show_base(not shown)
 
 
 func _on_system_map_closed() -> void:

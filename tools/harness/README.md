@@ -378,12 +378,24 @@ the closest zoom, a selection, 20:9 and a notched safe area.
 
 `scenarios/system_map.gd` drives the system map (`docs/reference/hud.md`, **System map**;
 `docs/reference/input-camera.md`, **SystemCamera**, **The system view**) on the Template base, its
-sector seed 20261222. The way in, for real from the Expedition button: timed frame by frame with the
-planets building in the background (the slowest frame logged, under 33 ms rendered), about a second,
-the system in the base's place with its camera current and the HUD's base parts hidden; the close
-button's way out gives the base back exactly as it was (the camera's size and focus and its being
-current, the base's view, the world's input, the HUD's base parts, the base's light); a touch half
-way in skips to the system; the way in again as a strip; then `instant`. At the whole system, on
+sector seed 20261222. The way in, the star map, for real from the Expedition button, and the close
+button's way out: each timed frame by frame (the slowest frame logged, under 33 ms rendered), the way
+in about 0.8 s with the planets building in the background, and watched at every frame: the base's
+camera keeps its size and focus, the system's camera never eases, the overlay shows. After the way in
+the system is in the base's place with its camera current and the HUD's base parts hidden; the way
+out gives the base and its HUD back at once, and at its end exactly as they were (the camera's size
+and focus and its being current, the base's view, the world's input, the HUD's base parts, the base's
+light), the map no longer processing; after each the overlay is hidden with no still picture or its
+viewport kept. Rendered, a second way in and out read every frame back for its mean brightness, at
+least 0.1 (`DARK_FLOOR`; logged, about 0.17 at the darkest; the HUD's ink all over is 0.064), and a
+third is shot as two strips. A toast up as either way starts never shows live during it (the
+picture carries it) and shows after. A touch half way in skips to the system and one half way out
+to the base, each pressing nothing under it (where Scan sits on the way in, no scan; where Build sits
+on the way out, the build panel shut); rendered, a resize of the window during either cuts it short;
+`instant` opens and leaves at once with no star map; the device's back on the way in turns it back
+to the base, in less than a way out; forty ways in and out, each skipped part way (after two to warm
+up), leave the object count within 12 in all (one object left a way would be forty) and the orphan
+nodes where they were; then `instant`. At the whole system, on
 16:9, 20:9 (a 1600×720 window, rendered only) and a notch-like safe area, and after a scan and
 under the hint: every planet on screen clear of the header, the planets spanning at least 80 % of the
 room along its tighter side (logged), no label over another, a planet, the header, the hint or the
@@ -414,10 +426,11 @@ empty space and a real touch down on a planet and up off it leave nothing select
 selected into the sheet's cleared state. A scan changes the planets over (`scan` heard; timed
 headless, a strip rendered). The home planet's real tap leaves the map the real way; a quick open
 (back from a battle) goes straight into the system and `close()` gives the base back; left within
-the quick open's fade, the iris stays whole on the way out; the device's back
-(`NOTIFICATION_WM_GO_BACK_REQUEST`) on the way in turns it to the way out, on the way out ends it,
-and when open leaves the map, the game quitting on back again after.
-Screenshots: the way in (a strip), the whole system, the closest zoom, the pinch, a fling to each
+the quick open's fade, the leave waits for the fade, then the way out runs on a clean picture of the
+system (its mean brightness at least 0.1, rendered) and gives the base back; the device's back
+(`NOTIFICATION_WM_GO_BACK_REQUEST`) on the way out ends it, and when open leaves the map, the game
+quitting on back again after.
+Screenshots: the way in and the way out (strips), the whole system, the closest zoom, the pinch, a fling to each
 edge, the selection, a cleared target and its sheet, the scan (a strip), the hint, 20:9 and its
 sheet, the narrow safe area, its sheet open and cleared, back on the base, the quick open (a strip).
 

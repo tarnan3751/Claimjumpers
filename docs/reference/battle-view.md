@@ -57,8 +57,8 @@ the base comes back as after any battle, then `_apply_expedition` applies the re
 so it is not checked first: `expeditions.md`) and toasts the outcome: "Field cleared: N star(s)"
 or "Field still open", with a second line of what came home, each resource's rise up to storage,
 "+N metal, +M crystal", when anything did; a refusal toasts its error ("That expedition does not add up"
-for `bad_expedition`). Then the system map opens again, straight into the system with no pull-back
-(`open_system_map(true)`), the field's planet stamped once cleared. A battle's
+for `bad_expedition`). Then the system map opens again, straight into the system under a short fade from ink, without
+the star map's switching on (`open_system_map(true)`), the field's planet stamped once cleared. A battle's
 `expedition` is kept from its start, so the result names the epoch it was fought in.
 
 ## The faction tint

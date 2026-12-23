@@ -83,13 +83,13 @@ for offline progress; an unreadable file starts a new base with a warning. `_res
 `_apply_expedition` and a refused battle, back from a battle) cancels any placement and selection,
 takes the `WorldInput` out of the tree, so no touch reaches the base while the map is open, hides
 the HUD's base parts (`hud.show_base(false)`) and opens the map (`hud.md`, **System map**). The map
-asks for the world when its way in has pulled back from the base (`world_swapped(true)`):
-`_show_system` takes the `BaseView` out of the tree, adds the map's `SystemView` in its place and
-hides the base's key light (`_sun`; the view has its own); `world_swapped(false)` puts them back.
-`closed` shows the HUD's base parts and puts the input back. The base's camera is the map's to pull
-back and put back as it was (its size and focus). At the end of `_ready` main calls
-`system_map.warm()`, which compiles the system screen's one new shader in the boot's slow frames
-(`SpaceBackdrop.warm`).
+asks for the world as its way in starts (`world_swapped(true)`): `_show_system` takes the `BaseView`
+out of the tree, adds the map's `SystemView` in its place, hides the base's key light (`_sun`; the
+view has its own) and the HUD's base parts; `world_swapped(false)`, as the way out starts, puts them
+back, the HUD's base parts with them, live under the star map's dim. `closed` shows the HUD's base
+parts and puts the input back. The map never moves the base's camera. At the end of `_ready` main
+calls `system_map.warm()`, which compiles the system screen's new shaders in the boot's slow frames
+(`SpaceBackdrop.warm`, the star map's).
 
 **A battle.** `open_battle(setup, practice, expedition = {})` runs a `BattleView` in the base's
 place: the base's `BaseView` and `WorldInput` leave the tree, the HUD is hidden, the camera is
@@ -208,8 +208,8 @@ main thread: one `WorkerThreadPool` task (`BuildJob`) runs `PlanetModels.home_da
 `target_data` for it (about 70 ms for all seven, which a pool spreading them would not shorten), and
 `collect()`, which the map calls every frame it is open, makes their nodes on the main thread once
 the task has finished (`PlanetModels.node`, a fraction of a millisecond each). Opening, the task
-runs under the pull-back's half second; a planet not in by the time the iris opens pops in as it
-arrives. A set of other ids (a scan) changes over when `animate`: the old planets shrink out
+runs while the star map's line grows, about a quarter second before it opens (`SystemMap.OPENS_AT`);
+a planet not in by then pops in as it arrives. A set of other ids (a scan) changes over when `animate`: the old planets shrink out
 (`CHANGE_OUT`, 0.22 s, one tween each) and the new pop in (after `CHANGE_OUT`, over `CHANGE_IN`, 0.3
 s, overshooting). A call while a task runs waits for it, then builds what is still missing; a
 task's result for an older call is dropped. `is_changing()` says whether a build or a change-over
