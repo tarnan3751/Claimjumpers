@@ -12,7 +12,7 @@ extends SceneTree
 ## each field as OutpostGenerator.generate_field returns it; without --out it goes to stdout.
 ## --ascii also prints each field as a map (H the Command Center, S storage, C collector, O other,
 ## D defence, T trap, # wall, . free, a space inside the margin). A summary line per field goes to
-## stderr with its band, design and wall time, read here, in the tool, never in the generator.
+## stderr with its band, design and variant (design/variant) and wall time, read here, in the tool, never in the generator.
 
 const MARKS := {"hq": "H", "storage": "S", "collector": "C", "other": "O", "defense": "D", "trap": "T",
 	"wall": "#"}
@@ -48,8 +48,8 @@ func _init() -> void:
 			return
 		var defender: Dictionary = field["defender"]
 		var buildings: Array = defender["buildings"]
-		printerr("field %d: %s, %s, outpost CC %d, %d buildings, %d rings, dropped %d, loot %s, %d ms" % [
-			index, field["band"], field["design"], field["cc"], buildings.size(), (field["rings"] as Array).size(),
+		printerr("field %d: %s, %s/%d, outpost CC %d, %d buildings, %d rings, dropped %d, loot %s, %d ms" % [
+			index, field["band"], field["design"], field["variant"], field["cc"], buildings.size(), (field["rings"] as Array).size(),
 			field["dropped"], field["loot"], ms])
 		if options.has("ascii"):
 			print(_ascii(catalog, field))
@@ -113,8 +113,8 @@ func _ascii(catalog: Catalog, field: Dictionary) -> String:
 		for dy: int in catalog.size_of(type):
 			for dx: int in catalog.size_of(type):
 				rows[int(cell[1]) + dy][int(cell[0]) + dx] = mark
-	var lines := PackedStringArray(["field %d (%s, %s, CC %d)" % [field["index"], field["band"], field["design"],
-		field["cc"]]])
+	var lines := PackedStringArray(["field %d (%s, %s/%d, CC %d)" % [field["index"], field["band"],
+		field["design"], field["variant"], field["cc"]]])
 	for row: PackedStringArray in rows:
 		lines.append("".join(row))
 	return "\n".join(lines)

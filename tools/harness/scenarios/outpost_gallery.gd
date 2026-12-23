@@ -4,17 +4,22 @@ extends HarnessScenario
 ## battle view as a rival colony (a practice, so nothing is applied), framed on the whole field
 ## from the battle's camera angle, shot, then left by surrendering. First the first field of each
 ## band of sector seeds SEEDS for a player of each level in LEVELS (the same fields before and
-## after a change to the generator); then, where the generator names designs, one field of each of
-## Catalog.OUTPOST_DESIGNS at DESIGN_LEVEL, the first found in sector seeds 1 to DESIGN_SEEDS.
-## The log gives each shot's field, band, design and counts. Headless, the outposts are laid out,
-## opened and checked (a battle sets up, nothing dropped) and the shots skipped.
-## Then the EXTRA fields. Screenshots: cc<level>-s<seed>-<band>, then design-<name>, then the
-## EXTRA fields' cc<level>-s<seed>-<band>.
+## after a change to the generator); then, where the generator names designs, one field of each
+## variant of each of Catalog.OUTPOST_DESIGNS, the first found for a player of the levels in
+## VARIANT_LEVELS in sector seeds 1 to VARIANT_SEEDS, side by side in design order; then, where it
+## draws variants, one of each of the compact's, the first found at COMPACT_LEVELS. The log gives each shot's field,
+## band, design, variant and counts. Headless, the outposts are laid out, opened and checked (a
+## battle sets up, nothing dropped, every variant found) and the shots skipped. Then the EXTRA
+## fields. Screenshots: cc<level>-s<seed>-<band>, then design-<name>-<variant> (compact-<variant>
+## for the compact's), then the EXTRA fields' cc<level>-s<seed>-<band>.
 
 const SEEDS: Array[int] = [1, 2]
 const LEVELS: Array[int] = [3, 5, 10]
-const DESIGN_LEVEL := 6
-const DESIGN_SEEDS := 40
+const VARIANT_LEVELS: Array[int] = [8, 10]
+const VARIANT_SEEDS := 60
+const COMPACT_LEVELS: Array[int] = [3, 4]
+## Read by path, so the scenario also runs on a generator from before the variants.
+const DESIGNS_SCRIPT := "res://src/core/expedition/outpost_designs.gd"
 ## Fields shot last, each [level, sector seed, band]: the first field of the band (after the
 ## design examples, so the shots before keep their numbers).
 const EXTRA: Array[Array] = [[7, 1, "easy"]]
@@ -37,19 +42,29 @@ func run(main: MainScript) -> void:
 	var designs: Array[String] = []
 	# Read by name, so the scenario also runs on a generator from before the designs.
 	designs.assign((Catalog as Script).get_script_constant_map().get("OUTPOST_DESIGNS", []))
-	for design: String in designs:
-		var found := false
-		for seed_value: int in range(1, DESIGN_SEEDS + 1):
-			for index: int in Sector.field_count_of(catalog, seed_value, 0):
-				var field := OutpostGenerator.generate_field(catalog, seed_value, 0, index, DESIGN_LEVEL,
-					_capacity(catalog, DESIGN_LEVEL))
-				if str(field.get("design", "")) == design:
-					await _show(main, seed_value, index, DESIGN_LEVEL, "design-" + design)
-					found = true
-					break
-			if found:
-				break
-		check(found, "a %s found in seeds 1 to %d" % [design, DESIGN_SEEDS])
+	var variants := 0
+	if ResourceLoader.exists(DESIGNS_SCRIPT):
+		variants = int((load(DESIGNS_SCRIPT) as Script).get_script_constant_map().get("VARIANTS", 0))
+	if not designs.is_empty() and variants > 0:
+		var wanted: Array[String] = []
+		for design: String in designs:
+			for variant: int in range(1, variants + 1):
+				wanted.append("%s/%d" % [design, variant])
+		var found := _find(catalog, wanted, VARIANT_LEVELS)
+		for key: String in wanted:
+			check(found.has(key), "a %s found at levels %s in seeds 1 to %d" % [key, VARIANT_LEVELS, VARIANT_SEEDS])
+			if found.has(key):
+				var at: Array = found[key]
+				await _show(main, int(at[1]), int(at[2]), int(at[0]), "design-" + key.replace("/", "-"))
+		var compacts: Array[String] = []
+		for variant: int in range(1, variants + 1):
+			compacts.append("compact/%d" % variant)
+		var found_compact := _find(catalog, compacts, COMPACT_LEVELS)
+		for key: String in compacts:
+			check(found_compact.has(key), "a %s found at levels %s" % [key, COMPACT_LEVELS])
+			if found_compact.has(key):
+				var at: Array = found_compact[key]
+				await _show(main, int(at[1]), int(at[2]), int(at[0]), key.replace("/", "-"))
 	for extra: Array in EXTRA:
 		var index := _first_of(catalog, int(extra[1]), str(extra[2]))
 		if index >= 0:
@@ -62,8 +77,9 @@ func _show(main: MainScript, seed_value: int, index: int, cc: int, name: String)
 	var catalog: Catalog = main.catalog
 	var field := OutpostGenerator.generate_field(catalog, seed_value, 0, index, cc, _capacity(catalog, cc))
 	var buildings: Array = (field["defender"] as Dictionary)["buildings"]
-	say("%s: seed %d field %d, %s band, design %s, outpost CC %d, %d buildings, %d rings, dropped %d" % [
-		name, seed_value, index, field["band"], field.get("design", "(none)"), field["cc"], buildings.size(),
+	say("%s: seed %d field %d, %s band, design %s/%d, outpost CC %d, %d buildings, %d rings, dropped %d" % [
+		name, seed_value, index, field["band"], field.get("design", "(none)"), int(field.get("variant", 0)),
+		field["cc"], buildings.size(),
 		(field["rings"] as Array).size(), field["dropped"]])
 	check(int(field["dropped"]) == 0, "%s drops nothing" % name)
 	var setup := OutpostGenerator.battle_setup(field, {"ranger": 1}, {})
@@ -86,6 +102,22 @@ func _show(main: MainScript, seed_value: int, index: int, cc: int, name: String)
 	while not finished[0]:
 		await frames(1)
 	await frames(2)
+
+
+## By "design/variant" of `wanted`: the first [level, sector seed, index] laying one out, the levels
+## in turn, then the seeds 1 to VARIANT_SEEDS, then the fields.
+func _find(catalog: Catalog, wanted: Array[String], levels: Array[int]) -> Dictionary:
+	var found := {}
+	for cc: int in levels:
+		for seed_value: int in range(1, VARIANT_SEEDS + 1):
+			for index: int in Sector.field_count_of(catalog, seed_value, 0):
+				var field := OutpostGenerator.generate_field(catalog, seed_value, 0, index, cc, _capacity(catalog, cc))
+				var key := "%s/%d" % [field.get("design", ""), int(field.get("variant", 0))]
+				if wanted.has(key) and not found.has(key):
+					found[key] = [cc, seed_value, index]
+					if found.size() == wanted.size():
+						return found
+	return found
 
 
 ## The first field of band `band` in sector seed `seed_value`'s epoch 0; -1 when it has none.

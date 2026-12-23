@@ -31,8 +31,8 @@ extends SceneTree
 ## Each unit is deployed at a tick in the first three seconds of its wave; then, for each ability
 ## brought (none by default), a tick from 3 to 8 seconds and a cell: a swarm on one of the deploy
 ## points, a burst or a strike on a defence's cell. Without --out the CSV goes to stdout; a
-## summary line (the stars and the mean destruction) goes to stderr. The design column is the
-## outpost's design (expeditions.md), empty for the template base or a save. The ms column is
+## summary line (the stars and the mean destruction) goes to stderr. The design and variant columns
+## are the outpost's design and its variant (expeditions.md), empty for the template base or a save. The ms column is
 ## the wall time of the battle's first run, stepped tick by tick with each step timed (a little
 ## more than a bare BattleSim.run), and max_tick_ms its slowest tick, each tick the faster of two
 ## runs (as the battle scenario times them, so a moment the machine spent elsewhere does not
@@ -96,13 +96,14 @@ func _init() -> void:
 	var header := PackedStringArray(["seed", "ticks", "destruction", "stars"])
 	for res: String in catalog.resources:
 		header.append("loot_" + res)
-	header.append_array(PackedStringArray(["deployed", "abilities", "ms", "max_tick_ms", "design"]))
+	header.append_array(PackedStringArray(["deployed", "abilities", "ms", "max_tick_ms", "design", "variant"]))
 	lines.append(",".join(header))
 	var star_counts := [0, 0, 0, 0]
 	var destruction_sum := 0
 	var fought := 0
 	for seed_value: int in range(1, seeds + 1):
 		var design := ""
+		var variant := ""
 		if outpost >= 0 or band != "":
 			var index := outpost if band == "" else _first_of(catalog, seed_value, band)
 			var field := OutpostGenerator.generate_field(catalog, seed_value, 0, index, cc, capacity)
@@ -110,6 +111,7 @@ func _init() -> void:
 				continue
 			defender = field["defender"]
 			design = field["design"]
+			variant = str(field["variant"])
 		fought += 1
 		var probe := BattleSim.create(catalog, _setup(1, army, levels, abilities, ability_levels, defender, []))
 		if probe.setup_error != "":
@@ -154,7 +156,7 @@ func _init() -> void:
 		for res: String in catalog.resources:
 			row.append(str(loot[res]))
 		row.append_array(PackedStringArray([str(deployed), str(used), str(ms), "%.3f" % (slowest / 1000.0),
-			design]))
+			design, variant]))
 		lines.append(",".join(row))
 	var skipped := "" if fought == seeds else " (%d skipped: no such field)" % (seeds - fought)
 	printerr("sim_battles: %s, %d seeds%s: stars 0/1/2/3 %d/%d/%d/%d, mean destruction %d%%" % [

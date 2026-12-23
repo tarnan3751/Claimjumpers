@@ -173,7 +173,7 @@ deploys, so an attack without them is the same as before. It writes one CSV row 
 ticks, destruction, stars, loot per resource, units deployed, abilities used, the wall time in ms
 of the first run, stepped tick by tick with each step timed,
 the slowest tick's step in ms as `max_tick_ms`, each tick the faster of two runs, and the
-outpost's `design`, empty for the template base or a save) to
+outpost's `design` and `variant`, empty for the template base or a save) to
 `--out` or stdout, and a summary line (the stars and the mean destruction) to stderr. The gate
 does not run it.
 
@@ -203,8 +203,9 @@ shipped data for a player's Command Center level (`--cc`, the capacity a base of
 with every storage at its count and best level) and sector seed, every field or `--index`, and
 writes `{"fields": [...]}` as JSON to `--out` or stdout. `--ascii` prints each field as a map
 instead of the JSON on stdout (H the Command Center, S storage, C collector, O other, D defence,
-T trap, # wall, $ deposit, ! hazard), its title with its band, design and level. A line per field
-on stderr gives its band, design, level, counts, loot and wall time. The gate does not run it.
+T trap, # wall, $ deposit, ! hazard), its title with its band, design and variant (`fort/2`) and
+level. A line per field on stderr gives its band, design and variant, level, counts, loot and wall
+time. The gate does not run it.
 
 ## The texture generator: `tools/gen_textures.gd`
 
