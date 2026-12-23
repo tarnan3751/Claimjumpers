@@ -250,7 +250,8 @@ a deploy zone exists all round.
    drawn places among them, each with its own slot round the walls: spread evenly from a drawn
    start, each moved along by a drawn third of the pitch at most and out to a drawn 2 to 4 cells,
    so they stagger rather than line up. The deposits go first, each with its hazards on the nearest
-   free spiral cells, then the rest, largest first, each from its slot with `spacing`, then without.
+   free spiral cells, then the rest, largest first, each from its slot with `spacing` within
+   `PLACE_REACH` (6) rings of it, then without spacing anywhere in the box.
 10. **Traps**, where the attack walks (below).
 
 **Traps.** A search like the sim's ground path search (**Pathing** in `battle.md`: an orthogonal

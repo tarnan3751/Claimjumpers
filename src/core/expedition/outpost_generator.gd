@@ -31,7 +31,7 @@ extends RefCounted
 ##     mixed, each at its own slot round the walls, staggered along and out;
 ##   traps: one on each gap, the rest on the cells a search like the sim's ground path search
 ##     says attacks walk most, the air traps beside the defences farthest out (_traps).
-## A building of the belt with no room is searched for again without spacing, then
+## A building of the belt with no room near its slot is searched for again without spacing, then
 ## over the whole field, and dropped (counted in `dropped`) only when none is left; every search
 ## visits each cell once, so generation always ends.
 ##
@@ -63,6 +63,9 @@ const DECK_SALT := 0x0DEC4B5E
 ## from one another on the paths.
 const TRAP_REACH := 3
 const TRAP_APART := 2
+## How far round its slot a building outside the walls looks for room with spacing, before it
+## packs without (a crowded belt would else search the whole field for each).
+const PLACE_REACH := 6
 ## The trap search's cost of a cell not reached.
 const UNREACHED := 1 << 30
 ## The eight steps of the trap search: the orthogonal four, then the diagonal four.
@@ -1105,11 +1108,12 @@ func _slots(track: Rect2i, count: int) -> Array[Vector2i]:
 	return slots
 
 
-## The entry at the first spiral cell from `slot` inside `area`, outside `hole`, with spacing, then
-## without; else anywhere. Its id, 0 when dropped.
+## The entry at the first spiral cell from `slot` inside `area`, outside `hole`, with spacing within
+## PLACE_REACH rings of it, then without spacing anywhere in the area; else anywhere. Its id, 0
+## when dropped.
 func _place_at(entry: Array, slot: Vector2i, area: Rect2i, hole: Rect2i) -> int:
 	var size := _catalog.size_of(str(entry[0]))
-	var cell := _spiral(slot, size, area, hole, _spacing)
+	var cell := _spiral(slot, size, area, hole, _spacing, PLACE_REACH)
 	if cell == NO_CELL and _spacing > 0:
 		cell = _spiral(slot, size, area, hole, 0)
 	return _add(entry, cell) if cell != NO_CELL else _place_anywhere(entry, slot)
@@ -1371,8 +1375,9 @@ func _heat(bound: Rect2i) -> PackedInt32Array:
 
 ## The first cell, spiralling out from `anchor`, where a footprint of `size` centred there is
 ## inside `area`, clear of `hole` and free with `spacing`; NO_CELL when none is. Each ring of the
-## spiral is walked in the field's drawn turn and mirror; every cell is visited once.
-func _spiral(anchor: Vector2i, size: int, area: Rect2i, hole: Rect2i, spacing: int) -> Vector2i:
+## spiral is walked in the field's drawn turn and mirror; every cell is visited once. `limit`, when
+## not -1, stops it that many rings out (a search cut short says nothing of the zone's room).
+func _spiral(anchor: Vector2i, size: int, area: Rect2i, hole: Rect2i, spacing: int, limit: int = -1) -> Vector2i:
 	var zone := [area, hole, spacing, _among_defences]
 	if _full.has(zone) and size >= int(_full[zone]):
 		return NO_CELL
@@ -1381,6 +1386,9 @@ func _spiral(anchor: Vector2i, size: int, area: Rect2i, hole: Rect2i, spacing: i
 	for corner: Vector2i in [area.position, area.end, Vector2i(area.position.x, area.end.y),
 			Vector2i(area.end.x, area.position.y)]:
 		reach = maxi(reach, maxi(absi(corner.x - origin.x), absi(corner.y - origin.y)))
+	if limit >= 0 and limit < reach:
+		reach = limit
+		zone = []
 	for r: int in reach + 1:
 		var steps := maxi(1, 8 * r)
 		for step: int in steps:
@@ -1388,7 +1396,8 @@ func _spiral(anchor: Vector2i, size: int, area: Rect2i, hole: Rect2i, spacing: i
 			var cell := origin + _oriented(offset)
 			if _fits(cell, size, area, hole, spacing):
 				return cell
-	_full[zone] = size
+	if not zone.is_empty():
+		_full[zone] = size
 	return NO_CELL
 
 
