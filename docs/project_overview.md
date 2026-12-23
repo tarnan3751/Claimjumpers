@@ -346,7 +346,7 @@ any of them can be reversed as a data or model change.
   the raid log keeps an expedition's battle without its defender, with the field's inputs; a
   catalog without `rules.expedition` has no fields and `scan` still works; the hard band's
   density is 85% of `max_count`, a density that lays out with nothing dropped on every seed tried;
-  drops begin around 88%.
+  drops begin around 88% (the band's density is 70% since the designed outposts, below).
 
 - **The retune** (the coordinator under the maintainer's mandate, 2026-10-24; step 6a;
   `docs/plans/retune.md`): one data-only pass sets real timers and a tuned economy to the pace of
@@ -636,6 +636,44 @@ any of them can be reversed as a data or model change.
   variety and say nothing of its loot, which the sheet states; every scan has a sky of its own, in
   five layers that slide against each other; a label that has just changed rests 0.4 s before it
   changes again. Each is a view or data change the maintainer may reverse.
+- **Designed outposts** (the maintainer's ask of 2026-12-23, […]; the calls the coordinator's;
+  `docs/reference/expeditions.md`, **The designs**): an outpost is one of four designs, a fort, a
+  keep, a horseshoe and a twin, each a grid of rooms in a walled hull, with the compact fallback
+  (a hull split into the core room and another) where the walls are few, and the ring only where
+  they are too few for a hull and a line (easy at player Command Center 1 and 2, even at 1); each
+  band of a scan deals its fields from a design deck shuffled from the sector's seed and the epoch,
+  so a band's fields are different designs; the defences stand inside by role and range, never
+  sharing an edge or a corner, the air-only ones spread round the whole base, the band's
+  `forward_pct` of them forward of the walls (at most 34% on even and 15% on hard, the
+  coordinator's caps), the walls pushing at most 15% of the defences more forward before a design
+  gives way to the compact one; the inner wall lines are laid only where every room they close
+  holds a building, so no room stands empty; the storages round the core, a staggered belt of army
+  buildings and collectors all the way round (but along the keep's thin side), traps where a path
+  search says attacks walk. The walls are a knob of their own, `wall_pct`, so a band has the walls
+  its compartments need: easy's and hard's at 100% of the level's walls, even's at 80%. Measured
+  over seeds 1 to 200, the share of a field's defences outside the walls (hazards apart) averages
+  50 to 65% on easy (forward 50%) from player Command Center 3, 31 to 50% on even (34%) from 3,
+  and 12 to 25% on hard (15%), no field more than 30 points over its band's share, but even at 2,
+  whose one defence meant for inside does not fit the compact its 40 walls afford; on hard at 9
+  and 10, where the box cannot hold the whole roster spaced with its storages inside, the outer
+  defences that find no room stand forward, 17 of 394 fields there more than the 15% beyond the
+  band's share. Walling the defences made even and hard much harder, so the bands were brought
+  back with fewer defenders in the same layouts: even's `density_pct` 80 to 55, hard's 85 to 70;
+  easy unchanged. Measured with `tools/sim_matrix.sh`, 40 seeds, before and after (mean
+  destruction over the edge, two_edges and waves strategies; the best strategy's share of seeds
+  with one star or more, then two or more): even at 3: 98%, 100, 97 to 97%, 100, 100; at 5: 69%,
+  95, 72 to 69%, 97, 75; at 7: 89%, 100, 100 to 93%, 100, 90; at 10: 80%, 100, 87 to 74%, 100,
+  42. Hard at 3: 48%, 60, 10 to 57%, 82, 52; at 5: 56%, 72, 40 to 51%, 62, 7; at 7: 65%, 97, 62
+  to 66%, 100, 50; at 10: 55%, 75, 27 to 61%, 100, 30. Easy stays three stars on 97 to 100% of
+  seeds with every judged strategy at every level. Known shifts: even's two stars at 10 (42% of
+  seeds against 87%), the endgame's even band harder to two-star, its Command Center now behind
+  two wall lines; hard's two stars rarer at 5 and 7 (7% against 40%, 50% against 62%); hard at 3
+  easier (57% mean destruction against 48%, one star on 82% of seeds against 60%); and one star
+  on hard at 10 easier (100% against 75%). Weighting even's deck toward the twin and the keep did
+  not lift its two stars and made Command Center 5 too easy, and the bands' densities move in
+  steps too coarse to trim these (even below 50% loses every type allowed once), so they are
+  accepted. The loot targets are unchanged; the loot taken follows destruction. A save keeps
+  loading: nothing in it changes, and its raid records are never laid out again.
 
 ### 3.2 Open
 
