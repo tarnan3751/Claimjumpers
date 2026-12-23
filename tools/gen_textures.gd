@@ -55,6 +55,35 @@ const FIELD_TILES := [
 	[64, 2, 3, 0, 8, false, false, Vector2(269, 328)],
 	[45, 0, 2, 1, 0, false, true, Vector2(155, 387)],
 ]
+## A planet's ground atlases (Biome.GRIT, LITTER, FRACTURES), in the field texture's layout and
+## channels, each from its own seed: four tiles of marks other than craters (no bowl, ring or pit:
+## those are the home's, and the rock and shattered worlds'), each tile's counts of pebbles, shards,
+## cracks (short, three steps), crack stars (four to six cracks from a point), angular plates, leaves
+## (a lens with a midrib), twigs (a forked line), spores (small light dots, no ink) and grains (tiny
+## light or dark specks, no ink).
+## Marks keep TILE_MARGIN from a tile's edges, so every channel is flat along them.
+const GROUND_SIZE := 1024
+const GROUND_ATLASES := {
+	"res://assets/textures/ground_grit.png": [
+		{"grains": 60, "pebbles": 9, "shards": 2, "cracks": 2},
+		{"grains": 40, "pebbles": 16, "shards": 4, "cracks": 1},
+		{"grains": 80, "pebbles": 5, "shards": 3, "cracks": 3},
+		{"grains": 30, "pebbles": 22, "shards": 6, "cracks": 0},
+	],
+	"res://assets/textures/ground_litter.png": [
+		{"leaves": 9, "twigs": 2, "spores": 10},
+		{"leaves": 4, "twigs": 4, "spores": 18},
+		{"leaves": 14, "twigs": 1, "spores": 4},
+		{"leaves": 6, "twigs": 3, "spores": 26, "pebbles": 3},
+	],
+	"res://assets/textures/ground_fractures.png": [
+		{"plates": 3, "stars": 1, "cracks": 2},
+		{"plates": 5, "cracks": 3, "shards": 3},
+		{"plates": 2, "stars": 2, "shards": 4},
+		{"plates": 4, "stars": 1, "shards": 5, "cracks": 1},
+	],
+}
+const GROUND_SEED := SEED + 19
 ## The rock texture: one tile of the terrain's steep faces, drawn after the field from its own
 ## seed. Its strata: how many bands a tile, the spacing of the corners along a band's jagged edge
 ## and how far they wander up or down, and how deep the lean runs below a band's top edge (its lit
@@ -128,6 +157,13 @@ func _initialize() -> void:
 	_draw_space_noise()
 	if not _save(NOISE_PATH):
 		return
+	var index := 0
+	for path: String in GROUND_ATLASES:
+		_begin(GROUND_SIZE, GROUND_SIZE, GROUND_SEED + index)
+		_draw_ground(GROUND_ATLASES[path])
+		if not _save(path):
+			return
+		index += 1
 	quit(0)
 
 
@@ -698,6 +734,137 @@ func _draw_field() -> void:
 				fposmod(along + side * deg_to_rad(_rng.range_int(55, 80)), TAU))
 	for dot: Vector2 in dots:
 		_disc(dot, 1.0, _grey(1.0))
+	var ink := _channel()
+
+	for i: int in _rgb.size():
+		_rgb[i] = Color(lean[i].r, lean[i].g, ink[i], 1.0)
+		_mask[i] = tone[i]
+
+
+## A planet's ground atlas (GROUND_ATLASES): four tiles, quadrant q at column q % 2 and row q / 2
+## as the field's, each with the marks `tiles[q]` counts, placed clear of each other and of the
+## tile's edges; in the field texture's channels (R and G the lean, B ink, A tone). Pebbles, shards
+## and plates lean out from their middles, inked round, the plates large, three- to five-cornered
+## and angular in two tones;
+## leaves are lenses in a light or a dark tone with an inked outline and midrib; twigs, cracks and
+## crack stars are ink lines; spores small dots in a light tone and grains tiny specks in a light or
+## a dark one, leaning out a little, with no ink. Nothing leans in: there is no bowl, as pits and
+## craters are the field texture's alone.
+func _draw_ground(tiles: Array) -> void:
+	# Chunks as their corners, their spot (x, y, reach), their lean and their tone.
+	var chunks: Array[PackedVector2Array] = []
+	var spots: Array[Vector3] = []
+	var leans := PackedFloat32Array()
+	var tones := PackedFloat32Array()
+	var ribs: Array[PackedVector2Array] = []
+	# Lines to draw in the ink pass: (x, y, heading or -1), with their kind: 0 a crack, 1 a twig,
+	# 2 a crack star's middle.
+	var lines: Array[Vector3] = []
+	var kinds := PackedInt32Array()
+	var dots: Array[Vector3] = []
+	var grains: Array[Vector3] = []
+	for q: int in tiles.size():
+		var tile: Dictionary = tiles[q]
+		var area := Rect2i(TILE * (q % 2), TILE * (q / 2), TILE, TILE)
+		var inner := Rect2(area).grow(-TILE_MARGIN)
+		var taken: Array[Vector3] = []
+		for k: int in int(tile.get("plates", 0)):
+			var spot := _free_spot(taken, _rng.range_int(30, 58), inner)
+			taken.append(spot)
+			chunks.append(_chunk(spot, _rng.range_int(3, 5)))
+			spots.append(spot)
+			leans.append(0.35)
+			tones.append(0.42 if k % 2 == 0 else 0.62)
+		for k: int in int(tile.get("stars", 0)):
+			var spot := _free_spot(taken, 40.0, inner)
+			taken.append(spot)
+			lines.append(Vector3(spot.x, spot.y, -1.0))
+			kinds.append(2)
+		for k: int in int(tile.get("leaves", 0)):
+			var spot := _free_spot(taken, _rng.range_int(10, 19), inner)
+			taken.append(spot)
+			var turn := TAU * _rng.range_int(0, 359) / 360.0
+			var along := Vector2(cos(turn), sin(turn))
+			var across := Vector2(-along.y, along.x)
+			var leaf := PackedVector2Array()
+			for c: int in 10:
+				var angle := TAU * c / 10.0
+				leaf.append(Vector2(spot.x, spot.y) + along * cos(angle) * spot.z + across * sin(angle) * spot.z * 0.42)
+			chunks.append(leaf)
+			spots.append(spot)
+			leans.append(0.3)
+			tones.append(0.66 if _rng.range_int(0, 1) == 0 else 0.38)
+			ribs.append(PackedVector2Array([Vector2(spot.x, spot.y) - along * spot.z * 0.9,
+				Vector2(spot.x, spot.y) + along * spot.z * 0.9]))
+		for k: int in int(tile.get("pebbles", 0)):
+			var spot := _free_spot(taken, _rng.range_int(60, 140) / 10.0, inner)
+			taken.append(spot)
+			chunks.append(_chunk(spot, 6))
+			spots.append(spot)
+			leans.append(0.7)
+			tones.append(0.6)
+		for k: int in int(tile.get("shards", 0)):
+			var spot := _free_spot(taken, _rng.range_int(80, 140) / 10.0, inner)
+			taken.append(spot)
+			chunks.append(_chunk(spot, 3))
+			spots.append(spot)
+			leans.append(0.7)
+			tones.append(0.6)
+		for k: int in int(tile.get("twigs", 0)):
+			var spot := _free_spot(taken, 34.0, inner)
+			taken.append(spot)
+			lines.append(Vector3(spot.x, spot.y, -1.0))
+			kinds.append(1)
+		for k: int in int(tile.get("cracks", 0)):
+			var spot := _free_spot(taken, 30.0, inner)
+			taken.append(spot)
+			lines.append(Vector3(spot.x, spot.y, -1.0))
+			kinds.append(0)
+		for k: int in int(tile.get("spores", 0)):
+			var spot := _free_spot(taken, _rng.range_int(25, 45) / 10.0, inner)
+			taken.append(spot)
+			dots.append(spot)
+		for k: int in int(tile.get("grains", 0)):
+			var spot := _free_spot(taken, _rng.range_int(12, 26) / 10.0, inner)
+			taken.append(spot)
+			grains.append(spot)
+
+	_fill(Color(0.5, 0.5, 0.0))
+	for i: int in chunks.size():
+		_lean(Vector2(spots[i].x, spots[i].y), 0.0, spots[i].z, leans[i], chunks[i])
+	for dot: Vector3 in dots + grains:
+		_lean(Vector2(dot.x, dot.y), 0.0, dot.z, 0.6)
+	var lean := _rgb.duplicate()
+
+	_fill(_grey(0.5))
+	for i: int in chunks.size():
+		_polygon(chunks[i], _grey(tones[i]))
+	for dot: Vector3 in dots:
+		_disc(Vector2(dot.x, dot.y), dot.z, _grey(0.7))
+	for k: int in grains.size():
+		_disc(Vector2(grains[k].x, grains[k].y), grains[k].z, _grey(0.68 if k % 3 != 0 else 0.36))
+	var tone := _channel()
+
+	_fill(_grey(0.0))
+	for i: int in chunks.size():
+		var width := 2.5 if spots[i].z > 24.0 else 1.5
+		for k: int in chunks[i].size():
+			_line(chunks[i][k], chunks[i][(k + 1) % chunks[i].size()], width, _grey(1.0))
+	for rib: PackedVector2Array in ribs:
+		_line(rib[0], rib[1], 1.2, _grey(1.0))
+	for i: int in lines.size():
+		var start := Vector2(lines[i].x, lines[i].y)
+		match kinds[i]:
+			0:
+				_crack(start, 3, 1.5, _grey(1.0), Vector2i(5, 10))
+			1:
+				var twig := _crack(start, 3, 2.2, _grey(1.0), Vector2i(8, 12))
+				_crack(twig[1], 2, 1.6, _grey(1.0), Vector2i(5, 8))
+			_:
+				var rays := _rng.range_int(4, 6)
+				var turn := TAU * _rng.range_int(0, 359) / 360.0
+				for r: int in rays:
+					_crack(start, 3, 1.5, _grey(1.0), Vector2i(6, 11), fposmod(turn + TAU * r / rays, TAU))
 	var ink := _channel()
 
 	for i: int in _rgb.size():

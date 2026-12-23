@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://b7edeahlv8hmn"
+path="res://.godot/imported/ground_litter.png-53d61cf94431110fc484bb94a077a971.image"
+
+[deps]
+
+source_file="res://assets/textures/ground_litter.png"
+dest_files=["res://.godot/imported/ground_litter.png-53d61cf94431110fc484bb94a077a971.image"]
+
+[params]
+

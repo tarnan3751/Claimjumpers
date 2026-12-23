@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://d0pnmrxdmcu4d"
+path="res://.godot/imported/ground_grit.png-7550d57e1791f10b422600cd2dd50870.image"
+
+[deps]
+
+source_file="res://assets/textures/ground_grit.png"
+dest_files=["res://.godot/imported/ground_grit.png-7550d57e1791f10b422600cd2dd50870.image"]
+
+[params]
+
