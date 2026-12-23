@@ -154,8 +154,8 @@ class Template:
 	## The room whose interior is the middle and outer tracks (the compact's room below), -1 for
 	## the rings round the core.
 	var track_room: int = -1
-	## A room beside the core the storages go to first (its walls optional, so it stands only when
-	## they fill it), -1 none.
+	## A room the storages go to first (its walls optional, so it stands only when they fill it,
+	## unless it is a key room: the fort's strongroom band, the keep's strongroom wing), -1 none.
 	var vault: int = -1
 	## The rooms its essential lines close besides the core and the court, which need a building
 	## each: the least middle and outer defences (with the storages, `stored`) the design takes.
@@ -246,17 +246,21 @@ static func _template(design: String, variant: int) -> Template:
 		"keep":
 			match variant:
 				2:
-					# The core in a corner, an L of rooms round it, skins on both its open sides.
-					t = _grid("COO", "CDD", ["H12", "345", "678"])
+					# The core in a corner, two rooms wrapping it in nested Ls, their lines standing,
+					# skins on both its open sides.
+					t = _grid("COO", "CDD", ["H12", "112", "222"])
+					t.key = PackedInt32Array([1, 2])
+					t.rooms = 2
 					t.skins = PackedInt32Array([0, 3])
 				3:
 					# One deep row only, and skins on both flanks of the core.
 					t = _grid("OCO", "CD", ["1H2", "345"])
 					t.skins = PackedInt32Array([0, 1, 3])
 				4:
-					# A vault for the storages under the core, then the deep rooms.
-					t = _grid("OCO", "CKD", ["1H2", "394", "567"])
+					# A strongroom wing: a walled vault for the storages down the whole of one side.
+					t = _grid("DOCO", "CDD", ["91H2", "9345", "9678"])
 					t.vault = 9
+					t.key = PackedInt32Array([9])
 					t.skins = PackedInt32Array([0])
 				_:
 					t = _grid("OCO", "CDD", ["1H2", "345", "678"])
@@ -366,9 +370,11 @@ static func _template(design: String, variant: int) -> Template:
 					# Lopsided: a deep side and a thin one.
 					t = _grid("DCK", "OCO", ["123", "4H5", "678"])
 				4:
-					# A vault for the storages beside the core.
-					t = _grid("OCCO", "OCO", ["1223", "4H95", "6778"])
+					# A strongroom band: a walled vault for the storages across the whole base, between
+					# the core's rooms and the back rooms.
+					t = _grid("OCO", "OCDO", ["123", "4H5", "999", "678"])
 					t.vault = 9
+					t.key = PackedInt32Array([9])
 				_:
 					t = _grid("OCO", "OCO", ["123", "4H5", "678"])
 	return t
