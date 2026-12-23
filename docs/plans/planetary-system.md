@@ -263,3 +263,43 @@ opening view.
 two scans), `tools/harness/run.sh system_labels --rendered` and `system_labels_sweep` (the labels
 under every gesture), `tools/harness/run.sh planet_gallery --rendered` (the ten bodies and their
 modifiers), `tools/harness/run.sh raid_targets --rendered` (the scatter over many scans).
+
+## 10. The way in and out: the star map (2026-12-22)
+
+**As built** (`1679fb2`, one Opus developer, one independent review, one fold): the base stays and
+dims under the HUD's ink; a cyan line grows across the screen's middle and opens into the whole
+screen, the system inside it clipped, under a tint and scanlines that fade; 0.8 s in, the same
+backwards out (`SWITCH_IN`, `SWITCH_OUT`). Neither camera moves: the base's is never touched and
+the system's is at the whole system from its first frame. One overlay with `starmap.gdshader`
+(`iris.gdshader` is gone), shown only on the way. One side is a still picture of the screen's last
+frame, copied on the GPU by a SubViewport that draws once: the base on the way in, the system on
+the way out, where the base under the dim is live. The two worlds are never in the tree together.
+The close button, a tap on the home planet and the device's back still leave; a touch skips either
+way and is swallowed whole; a quick open (the return from a battle) keeps its fade from ink.
+
+**Measured on the development Mac**: the slowest frame 5.3 ms on the way in and 6.0 ms on the way
+out (the pull-back's was 7 to 12 ms), no read-back; the darkest frame's mean brightness 0.166 both
+ways (ink over the whole screen is 0.064, the scenario's floor 0.1); forty ways in and out leave
+the object count within six and the orphan count unchanged; `profile` with the map open 54 draw
+calls, as on the commit before.
+
+**What review caught**: a leave within the quick open's fade froze a nearly black frame as the
+system's picture (a leave now waits for the fade); a leak check whose slack hid one object a cycle;
+a stale line in `battle-view.md`. The coordinator's own, from a 60 fps recording: a toast up when
+the map opens drawn twice, live and in the picture (the HUD now holds it hidden on the way); the
+touch that skips the way out also pressing the base's button under it (now swallowed, on the way in
+too); a resize stretching the picture (it now cuts the way short).
+
+**Left by it.**
+- The way in turned back shows the base as it was when the map opened; its idle animations jump a
+  little when the live base returns.
+- On a first open after boot the planets finish building about 70 ms in, while the line is still
+  thin; a slow phone could show one arrive inside the opening.
+- The still picture is a render target the screen's size, made once a way. A phone is unmeasured,
+  and so is whether every phone's driver keeps the screen's last frame for the copy.
+- If a touch's release never arrives (the app loses focus mid-touch), the next touch is swallowed.
+- The `system_labels` scenario fails one rendered check on `main` since §9's last label series (an
+  8 px jump of one label in a quick pinch at eight targets); in hand in the labels lane.
+
+**Seeing it again**: `tools/harness/run.sh system_map --rendered` (strips of the way in, the way out
+and the quick open, and the checks).

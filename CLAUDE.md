@@ -63,8 +63,9 @@ its wall and flies the jet trooper, seen in the `troop_gallery` and `anim_troops
 selection screen is a pannable, zoomable 3D system of comic planets round a persistent purple home
 planet that grows with the Command Center, each scan's raid targets random planets at random places,
 drawn from a list of raid targets (`RaidTargets`) that Milestone 3's players will join; the home
-planet is the way in and out, with a pull-back from the base; seen in the `planet_gallery` and
-`system_map` scenarios. The maintainer's first review of it is built too (the same day; the record's
+planet is a way out, and the screen switches on over the dimmed base as a star map (the maintainer's pick
+of eleven mock-ups, in place of the first pull-back; the record's §10); seen in the `planet_gallery`
+and `system_map` scenarios. The maintainer's first review of it is built too (the same day; the record's
 §9): a layered comic sky with parallax, new each scan (`SpaceBackdrop`, the `system_sky` scenario),
 labels that ease, fade and rest (`system_labels`), target planets of ten bodies with free colours,
 sizes, rings, belts and moons, and five to seven targets a scan, every band one to three, scattered
