@@ -3387,24 +3387,31 @@ func _build_expedition_button() -> void:
 	_expedition_button.offset_right = MARGIN + EXPEDITION_SIZE.x
 	_expedition_button.offset_top = -MARGIN - EXPEDITION_SIZE.y
 	_expedition_button.offset_bottom = -MARGIN
+	_expedition_count = _add_badge(_expedition_button, BADGE_AT)
+	_expedition_badge = _expedition_count.get_parent() as Control
+
+
+## A yellow starburst BADGE_SIZE across on `button`, centred `at` from its top right corner, and the
+## count on it (returned; the burst is its parent), turned BADGE_TURN. It takes no touch.
+func _add_badge(button: Button, at: Vector2) -> Label:
 	var burst := HudIcon.new()
 	burst.kind = "starburst"
 	burst.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_expedition_button.add_child(burst)
+	button.add_child(burst)
 	burst.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	burst.offset_left = BADGE_AT.x - BADGE_SIZE.x / 2.0
-	burst.offset_right = BADGE_AT.x + BADGE_SIZE.x / 2.0
-	burst.offset_top = BADGE_AT.y - BADGE_SIZE.y / 2.0
-	burst.offset_bottom = BADGE_AT.y + BADGE_SIZE.y / 2.0
-	_expedition_badge = burst
-	_expedition_count = Label.new()
-	_expedition_count.theme_type_variation = &"BadgeText"
-	_expedition_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_expedition_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_expedition_count.rotation_degrees = BADGE_TURN
-	_expedition_count.pivot_offset_ratio = Vector2(0.5, 0.5)
-	burst.add_child(_expedition_count)
-	_expedition_count.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	burst.offset_left = at.x - BADGE_SIZE.x / 2.0
+	burst.offset_right = at.x + BADGE_SIZE.x / 2.0
+	burst.offset_top = at.y - BADGE_SIZE.y / 2.0
+	burst.offset_bottom = at.y + BADGE_SIZE.y / 2.0
+	var count := Label.new()
+	count.theme_type_variation = &"BadgeText"
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	count.rotation_degrees = BADGE_TURN
+	count.pivot_offset_ratio = Vector2(0.5, 0.5)
+	burst.add_child(count)
+	count.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return count
 
 
 ## The Expedition button shows with Build, and not while a bottom panel (the build panel or the
