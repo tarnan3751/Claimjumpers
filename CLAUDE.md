@@ -129,7 +129,7 @@ or `data/`.
 | Data format: `rules.json`, `buildings.json`, the fixtures, the save file | `data/`, `test/support/fixtures/` | `docs/reference/data-format.md` |
 | Input and camera: the scene, camera, gestures, placement, views | `src/game/` (all but the HUD's, the art style's, the battle view's and the profile's files) | `docs/reference/input-camera.md` |
 | Battle view: the battle scene, driving the sim, the field and its falls, the units' MultiMeshes, the weapons, shots and impacts, deploying, the practice raid | `src/game/battle_view.gd`, `battle_units.gd`, `battle_effects.gd`, `weapons.gd`, `src/game/models/rubble.gd` | `docs/reference/battle-view.md` |
-| Art style: the look, light, colours, the material kit, `LowPolyMesh`, outlines, models, unit models, planets, a raid's ground in its planet's colours, a planet's scenery, the system screen's sky, animation, the construction drone, view states | `src/game/models/`, `unit_models.gd`, `planet_models.gd`, `ground_palette.gd`, `space_backdrop.gd`, `construction_drone.gd`, `src/game/*.gdshader*`, `material_kit.gd`, `surf.gd`, `motion.gd`, `rig.gd`, `low_poly_mesh.gd`, `assets/textures/kit/`, `assets/textures/*.png`, `tools/gen_textures.gd` | `docs/reference/art-style.md` |
+| Art style: the look, light, colours, the material kit, `LowPolyMesh`, outlines, models, unit models, planets, a raid's ground in its planet's colours and on its kind of land, a planet's scenery, the system screen's sky, animation, the construction drone, view states | `src/game/models/`, `unit_models.gd`, `planet_models.gd`, `ground_palette.gd`, `biome.gd`, `space_backdrop.gd`, `construction_drone.gd`, `src/game/*.gdshader*`, `material_kit.gd`, `surf.gd`, `motion.gd`, `rig.gd`, `low_poly_mesh.gd`, `assets/textures/kit/`, `assets/textures/*.png`, `tools/gen_textures.gd` | `docs/reference/art-style.md` |
 | HUD: the theme and fonts, top bar (meters, drone meter), Build button and build panel, Train button and Train panel, place bar, info panel, toasts, the cards' pictures, the attack HUD, the Expedition button and the system map (the planetary system: raid targets, the system view and its camera, the target sheet, the outposts' layouts) | `src/game/hud.gd`, `battle_hud.gd`, `hud_icon.gd`, `ink_box.gd`, `drone_ring.gd`, `model_preview.gd`, `system_map.gd`, `system_view.gd`, `system_camera.gd`, `raid_target.gd`, `raid_targets.gd`, `target_sheet.gd`, `outpost_layouts.gd`, `meter.gdshader`, `locked.gdshader`, `starmap.gdshader`, `format.gd`, `assets/fonts/`, `assets/textures/emblems.png` | `docs/reference/hud.md` |
 | Audio: the sound identity, the recipes and the generator that renders them, the `Audio` node (voices, buses, cooldowns, loops, music, stings, volume settings), the hooks | `src/game/audio.gd`, `sounds.gd`, `tools/gen_sounds.gd`, `assets/audio/` | `docs/reference/audio.md` |
 | Testing and tools: runner, fixtures, gate, harness, the profile, landing, API dump | `test/`, `tools/`, `src/game/profile.gd` | `docs/reference/testing-tools.md`, `tools/harness/README.md` |
@@ -197,10 +197,11 @@ src/game/        main, template_base, iso_camera, world_input, placement_control
                  battle_view, battle_units, battle_effects, weapons, battle_hud,
                  motion, rig, material_kit, hud, hud_icon, ink_box, drone_ring, format, model_preview, profile, audio,
                  sounds, system_map, system_view, system_camera, raid_target, raid_targets, target_sheet,
-                 outpost_layouts, planet_models, ground_palette, space_backdrop, toon.gdshader,
+                 outpost_layouts, planet_models, ground_palette, biome, space_backdrop, toon.gdshader,
                  toon_move.gdshader, toon_body.gdshaderinc, toon_common.gdshaderinc, effects.gdshaderinc, ink.gdshader,
                  ink_move.gdshader, ink_body.gdshaderinc, holo.gdshader, holo_move.gdshader, holo_body.gdshaderinc,
-                 ground.gdshader, terrain.gdshader, field_marks.gdshaderinc, meter.gdshader, locked.gdshader,
+                 ground.gdshader, terrain.gdshader, field_marks.gdshaderinc, ground_pattern.gdshaderinc,
+                 liquid.gdshader, meter.gdshader, locked.gdshader,
                  starmap.gdshader, backdrop.gdshader
 src/game/models/ parts (the model being built, shared helpers and surfaces), then one file of
                  model builders per category: core, resources, army, defense, traps; walls, the wall's own; and
@@ -215,7 +216,8 @@ tools/           run_tests.sh, test_runner.gd, gates.sh, land_series.sh, dump_ap
 tools/harness/   driver.gd, scenario.gd, scenarios/, run.sh, README.md (output in out/, gitignored)
 .claude/agents/  scout, researcher, developer, reviewer
 assets/          textures/kit/ (the material kit, generated); textures/field.png and
-                 terrain_rock.png (the ground's and the terrain's, generated) and space_noise.png
+                 terrain_rock.png (the ground's and the terrain's, generated), ground_grit.png,
+                 ground_litter.png and ground_fractures.png (a planet's ground's, generated) and space_noise.png
                  (the system screen's sky's, generated); textures/emblems.png (the HUD's emblems'
                  pictures, baked by the bake_emblems scenario); fonts/ (the HUD's two
                  fonts, each with its OFL.txt); audio/sfx/ (the sound effects, generated);
@@ -355,9 +357,10 @@ Constraints:
 
 - Exclude `test/*`, `tools/*`, `server/*` in export presets.
 - If `data/*.json` goes missing in an export, add it to the preset's include filter.
-- The material kit's PNGs under `assets/textures/kit/`, and the field and rock textures and the
-  sky's `space_noise.png` beside it, are loaded by path (`MaterialKit`, `BaseView`,
-  `SpaceBackdrop`), so a preset that exports selected resources only must include them.
+- The material kit's PNGs under `assets/textures/kit/`, and the field and rock textures, a planet's
+  ground atlases (`ground_*.png`) and the sky's `space_noise.png` beside it, are loaded by path
+  (`MaterialKit`, `BaseView` through `Biome`, `SpaceBackdrop`), so a preset that exports selected
+  resources only must include them.
 - The HUD's fonts under `assets/fonts/` are imported resources (each `.ttf` with its `.import`),
   preloaded by `hud.gd`, so they export with it; the `OFL.txt` beside each is not a resource and
   needs the preset's include filter to ship.

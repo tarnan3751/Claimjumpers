@@ -8,7 +8,7 @@ render_mode ambient_light_disabled;
 // - the field's grain and its large value noise (field_marks), on the same cells as the field's,
 //   so the grain runs on unbroken from the field under the curb;
 // - on flats and dunes, the field texture's marks (craters, pits, pebbles, cracks), projected from
-//   above in tiles MARK_TILE units square, each one of the atlas's four tiles from its cell hash,
+//   above in tiles mark_tile units square (6, the home's), each one of the atlas's four tiles from its cell hash,
 //   mirrored or not from its cell hash, and turned by its place (field_marks' turn_by_place), so
 //   no two touching tiles look the same; toned and lit from sun_across as on the field;
 // - across slopes between RIPPLES_FROM and RIPPLES_TO degrees, wind ripples: ridges along the
@@ -29,6 +29,7 @@ render_mode ambient_light_disabled;
 
 #include "res://src/game/toon_common.gdshaderinc"
 #include "res://src/game/field_marks.gdshaderinc"
+#include "res://src/game/ground_pattern.gdshaderinc"
 
 uniform sampler2D field : filter_linear_mipmap, repeat_enable;
 uniform sampler2D rock : filter_linear_mipmap, repeat_enable;
@@ -40,12 +41,18 @@ uniform vec4 ink_color : source_color = vec4(0.106, 0.102, 0.18, 1.0);
 uniform vec2 grid_size = vec2(40.0, 40.0);
 // Towards the key light across the ground, in world x and z: BaseView's SUN_ACROSS.
 uniform vec2 sun_across = vec2(-0.5, 0.866);
+// How much the marks show (a planet's ground may hold them back; the home's is 1), and how many
+// units a tile of them spans.
+uniform float marks_strength = 1.0;
+uniform float mark_tile = 6.0;
+// How much of the rock texture's strata a steep face shows (a soft-bodied land may show none; the
+// home's is 1).
+uniform float strata_strength = 1.0;
 
 // The key light's elevation in radians: main.gd's sun is pitched 55 degrees down.
 const float SUN_ELEVATION = 0.9599;
-// Units a tile of the field texture's marks spans on the ring, and the offsets of the cell hash
-// that picks a tile's variant and whether it is mirrored (its turn comes from its place).
-const float MARK_TILE = 6.0;
+// The offsets of the cell hash that picks a tile's variant and whether it is mirrored (its turn
+// comes from its place).
 const float VARIANT_HASH = 95.0;
 const float MIRROR_HASH = 79.0;
 // The macro value noise, as on the field: its period in cells and its strength either way.
@@ -102,6 +109,9 @@ void fragment() {
 	vec3 normal = normalize(world_normal);
 	float slope = degrees(acos(clamp(normal.y, 0.0, 1.0)));
 	float strata = smoothstep(STRATA_FROM, STRATA_FULL, slope);
+	if (strata_strength < 1.0) {
+		strata *= strata_strength;
+	}
 	vec2 cell = world_pos.xz + grid_size * 0.5;
 	vec2 cells_per_px = vec2(length(vec2(dFdx(cell.x), dFdy(cell.x))), length(vec2(dFdx(cell.y), dFdy(cell.y))));
 	float px_scale = VIEWPORT_SIZE.y / 720.0;
@@ -109,9 +119,13 @@ void fragment() {
 	vec3 albedo = COLOR.rgb * grain(cell, cells_per_px);
 
 	mat2 turn;
-	vec4 marks = field_marks(field, cell, MARK_TILE, vec2(VARIANT_HASH, MIRROR_HASH), true, turn);
+	vec4 marks = field_marks(field, cell, mark_tile, vec2(VARIANT_HASH, MIRROR_HASH), true, turn);
 	vec3 marked = shade_marks(albedo, marks, turn, sun_across, terrain_light.rgb, terrain_dark.rgb, ink_color.rgb);
-	albedo = mix(albedo, marked, 1.0 - strata);
+	albedo = mix(albedo, marked, (1.0 - strata) * (marks_strength < 1.0 ? marks_strength : 1.0));
+	vec3 glow = vec3(0.0);
+	if (ripple.x > 0.0 || veins.x > 0.0) {
+		albedo = mix(albedo, ground_pattern(albedo, cell, terrain_light.rgb, terrain_dark.rgb, glow), 1.0 - strata);
+	}
 
 	// The ripples, along the contours: their phase rises one a ripple uphill.
 	float rise = RIPPLE_SPACING * tan(radians(RIPPLE_SLOPE));
@@ -153,6 +167,9 @@ void fragment() {
 
 	albedo *= 1.0 + MACRO * (2.0 * value_noise(cell / MACRO_CELLS) - 1.0);
 	ALBEDO = albedo;
+	if (veins.w > 0.0) {
+		EMISSION = glow * (1.0 - strata);
+	}
 	SPECULAR = 0.0;
 	ROUGHNESS = 1.0;
 }

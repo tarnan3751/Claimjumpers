@@ -27,6 +27,7 @@ render_mode ambient_light_disabled;
 
 #include "res://src/game/toon_common.gdshaderinc"
 #include "res://src/game/field_marks.gdshaderinc"
+#include "res://src/game/ground_pattern.gdshaderinc"
 
 uniform sampler2D field : filter_linear_mipmap, repeat_enable;
 uniform vec4 field_color : source_color = vec4(0.416, 0.373, 0.659, 1.0);
@@ -46,6 +47,8 @@ uniform vec2 sun_across = vec2(-0.5, 0.866);
 uniform sampler2D deploy_mask : filter_nearest, repeat_disable;
 uniform vec4 deploy_color : source_color = vec4(0.902, 0.224, 0.275, 1.0);
 uniform float deploy_strength = 0.0;
+// How much the marks show (a planet's ground may hold them back; the home's is 1).
+uniform float marks_strength = 1.0;
 const float HATCH_CELLS = 0.5;
 
 // Cells a tile of the field texture spans.
@@ -73,7 +76,10 @@ void fragment() {
 	mat2 turn;
 	vec4 marks = field_marks(field, cell, TILE, vec2(VARIANT_HASH, MIRROR_HASH), true, turn);
 	vec3 albedo = mix(plate_color.rgb, field_color.rgb, DUST_SHOWS) * grain(cell, cells_per_px);
-	albedo = shade_marks(albedo, marks, turn, sun_across, field_light.rgb, field_dark.rgb, ink_color.rgb);
+	vec3 marked = shade_marks(albedo, marks, turn, sun_across, field_light.rgb, field_dark.rgb, ink_color.rgb);
+	albedo = marks_strength < 1.0 ? mix(albedo, marked, marks_strength) : marked;
+	vec3 glow = vec3(0.0);
+	albedo = ground_pattern(albedo, cell, field_light.rgb, field_dark.rgb, glow);
 
 	albedo *= 1.0 + MACRO * (2.0 * value_noise(cell / MACRO_CELLS) - 1.0);
 
@@ -88,6 +94,9 @@ void fragment() {
 		albedo = mix(albedo, deploy_color.rgb, blocked * deploy_strength * (0.6 + 0.4 * hatch));
 	}
 	ALBEDO = albedo;
+	if (veins.w > 0.0) {
+		EMISSION = glow;
+	}
 	SPECULAR = 0.0;
 	ROUGHNESS = 1.0;
 }

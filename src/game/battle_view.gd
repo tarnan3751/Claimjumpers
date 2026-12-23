@@ -396,7 +396,10 @@ func setup(battle_catalog: Catalog, setup_data: Dictionary, iso_camera: IsoCamer
 	field = BaseView.new()
 	add_child(field)
 	var field_seed := BattleMath.whole(setup_data.get("seed", 0)) & SeededRng.MASK_32
-	field.setup(grid, field_seed, GroundPalette.of_planet(field_seed) if rival else null)
+	if rival:
+		field.setup(grid, field_seed, GroundPalette.of_planet(field_seed), Biome.of_planet(field_seed))
+	else:
+		field.setup(grid, field_seed)
 	_rubble_rng = SeededRng.new(field_seed)
 	var area := AABB(Vector3(-grid.x * 0.5 - 2.0, -2.0, -grid.y * 0.5 - 2.0),
 		Vector3(grid.x + 4.0, 16.0, grid.y + 4.0))

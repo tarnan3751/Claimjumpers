@@ -52,6 +52,19 @@ const MARK_ACCENT := 0.3
 const GLOW_SATURATION := Vector2(0.55, 0.9)
 const GLOW_LIGHTNESS := Vector2(0.62, 0.8)
 const GLOW_TURN := 0.06
+## A sea's shore line: its shallows this far towards white. Lava's shallows and its deep (its
+## brightest, away from the shore): the glow at these OK-HSL lightnesses. A cloud sea's shallows and
+## deep: the field's and the terrain's light tones this far towards white.
+const LIQUID_EDGE := 0.7
+## An ice world's deep shade: its ground this much darker (Oklab L), at least this chroma, its hue
+## turned ICE_DEEP_TURN of the way to ICE_BLUE's.
+const ICE_DEEP := Vector2(0.18, 0.06)
+const ICE_BLUE := Color(0.35, 0.55, 0.9)
+const ICE_DEEP_TURN := 0.5
+## A sea's shallows: its light tone this far towards white, so they read as water over sand.
+const SHALLOWS := 0.25
+const LAVA_LIGHTNESS := Vector2(0.68, 0.84)
+const CLOUD_PALE := Vector2(0.55, 0.35)
 
 var field := MaterialKit.FIELD
 var field_light := MaterialKit.FIELD_LIGHT
@@ -65,6 +78,11 @@ var rock_lit := MaterialKit.ROCK_LIT
 var shards: Array[Color] = [MaterialKit.CRYSTAL, MaterialKit.METAL, MaterialKit.ANTIMATTER]
 ## How much stronger the deploy mask is drawn on this ground than on the home's (MASK_CONTRAST).
 var mask_boost := 1.0
+## A liquid's colours round a planet's land (Biome.liquid; liquid.gdshader): its shallows, its
+## deep and its shore line. The home has none.
+var liquid_shallow := Color.BLACK
+var liquid_deep := Color.BLACK
+var liquid_edge := Color.WHITE
 ## Whether these are the home's roles (new()), which the kit's shared terrain material draws.
 var home := true
 
@@ -73,7 +91,45 @@ var home := true
 ## (PlanetModels.ground_colours). The same seed always gives the same palette.
 static func of_planet(seed: int) -> GroundPalette:
 	var colours := PlanetModels.ground_colours(seed)
-	return derive(colours[0], colours[1], colours[2])
+	var kind := PlanetModels.body_kind(seed)
+	# An ocean world's field stands on its land, its second colour; its sea is the liquid round it.
+	# An ice world's steep faces (its crevasses' walls) are its ice's own deep shade, a darker,
+	# bluer step of its ground, not its second colour.
+	var made: GroundPalette
+	match kind:
+		"ocean":
+			made = derive(colours[1], colours[0], colours[2])
+		"ice":
+			var ice := _lch(colours[0])
+			var deep := Vector3(ice.x - ICE_DEEP.x, maxf(ice.y, ICE_DEEP.y),
+				ice.z + angle_difference(ice.z, _lch(ICE_BLUE).z) * ICE_DEEP_TURN)
+			made = derive(colours[0], _from_lch(deep), colours[2])
+		_:
+			made = derive(colours[0], colours[1], colours[2])
+	match kind:
+		"ocean":
+			made._water(_lch(colours[0]))
+		"jungle":
+			made._water(_lch(colours[1]))
+		"fungal":
+			made._water(_lch(colours[2]))
+		"molten", "crystal":
+			var lava := made.shards[0]
+			made.liquid_shallow = Color.from_ok_hsl(lava.ok_hsl_h, lava.ok_hsl_s, LAVA_LIGHTNESS.x)
+			made.liquid_deep = Color.from_ok_hsl(lava.ok_hsl_h, lava.ok_hsl_s, LAVA_LIGHTNESS.y)
+		"giant":
+			made.liquid_shallow = made.field_light.lerp(Color.WHITE, CLOUD_PALE.x)
+			made.liquid_deep = made.terrain_light.lerp(Color.WHITE, CLOUD_PALE.y)
+	return made
+
+
+## A water's colours (a sea, a stream, a spore pool) from the colour `liquid` (OKLCh) it takes: its
+## shallows its light tone SHALLOWS towards white, its deep its dust's tone, its shore line the
+## shallows LIQUID_EDGE towards white.
+func _water(liquid: Vector3) -> void:
+	liquid_shallow = _moved(MaterialKit.TERRAIN_LIGHT, MaterialKit.TERRAIN, liquid).lerp(Color.WHITE, SHALLOWS)
+	liquid_deep = _moved(MaterialKit.TERRAIN, MaterialKit.TERRAIN, liquid)
+	liquid_edge = liquid_shallow.lerp(Color.WHITE, LIQUID_EDGE)
 
 
 ## The palette of a planet whose ground is `ground`, its second colour `second` and its glow

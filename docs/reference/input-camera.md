@@ -422,13 +422,17 @@ the origin, cell (x, y) on world (x, z).
 | `clear()` | Frees every view (used when the state is replaced). |
 | `terrain`, `boundary`, `rocks`, `outcrops` | The scenery's body instances, each with its ink outline beside it (`terrain_outline`, `boundary_outline`, `rocks_outline`, `outcrops_outline`), which casts no shadow. |
 | `craters`, `mesas`, `outcrop_spots` | The terrain's craters as (x, z, radius) and mesas as (x, z, radius, top height), and each crystal outcrop's centre on the ground. |
+| `cones`, `liquid` | A planet's land's (`art-style.md`, **A planet's land**): its volcanic cones as (x, z, radius, height); its liquid's mesh (null without one). |
 | `mesa_profile(k, turn)`, `mesa_ledges`, `mesa_indices` | Mesa `k`'s profile `turn` radians round it, as (distance from its middle, height) from the top's inner ring through the rim (`MESA_RIM`) and the wall's rings to the fillet (from `MESA_FILLET_TOP`), which the mesh and `terrain_height` share; each mesa's ledge as (start, length, step out); and each mesa's triangles in the terrain body's index array as (first index, end), for the harness. |
 
-`setup(size, landscape_seed = SCENERY_SEED, ground = null)` builds the ground and the scenery once; the terrain,
+`setup(size, landscape_seed = SCENERY_SEED, ground = null, land = null)` builds the ground and the scenery once; the terrain,
 the rocks and the outcrops are drawn from `SeededRng.new(landscape_seed)` in that order: the base's
 from `SCENERY_SEED` (7), so every player's base sits in the same landscape, and a battle's field
 from the battle's seed (`battle-view.md`); `scenery_seed` keeps it. They are coloured by `ground`, a
-`GroundPalette` (a raid's target planet's), or the home's roles when null; `palette` keeps it. How each looks is in `art-style.md`, **Environment**:
+`GroundPalette` (a raid's target planet's), or the home's roles when null; `palette` keeps it. The land
+is `land`, a `Biome` (a raid's target planet's, by its kind: its relief, features, liquid, ground
+pattern and scenery's counts; `art-style.md`, **A planet's land**), or the home's when null; `biome`
+keeps it. How each looks is in `art-style.md`, **Environment**:
 
 - **The ground**: a `PlaneMesh` of the grid's size, flat at y = 0 (the camera picks against that
   plane), with `ground.gdshader` on the field texture (`assets/textures/field.png`, an atlas of
@@ -457,8 +461,8 @@ from the battle's seed (`battle-view.md`); `scenery_seed` keeps it. They are col
   there, which the harness checks wanders along each side. At the widest zoom it fills the view
   with the focus anywhere on the grid on every aspect up to about 2.87:1 (a 19.5:9 phone is
   2.17:1); beyond that the sky shows.
-- **The rocks**: `ROCK_COUNT` (88) chamfered rocks, some stacked, on the terrain clear of the
-  curb (those that would meet a mesa left out), and `RUBBLE_ROCKS` (44) small ones strewn round the field 2.4 to 7.4 units out, all in one
+- **The rocks**: the biome's count (`Biome.rocks`, the home's 88) of chamfered rocks, some stacked, on the terrain clear of the
+  curb (those that would meet a mesa left out), and the biome's count (`Biome.rubble`, the home's 44) of small ones strewn round the field 2.4 to 7.4 units out, all in one
   mesh with its outline.
 - **The outcrops**: six to ten clusters of glowing crystal shards in one mesh with its outline,
   never within `OUTCROP_GAP` (4) of the field.

@@ -52,8 +52,8 @@ first", the map left open) and the abilities the stock's entries above 0, for th
 (`hud.show_error`) and the map opens again, straight into the system. The setup's seed is the field's, so
 the field stands in the landscape of its seed (`BaseView.setup(size, seed, palette)`), and the view is made
 with `rival` set, which draws the defender as a rival colony (**The faction tint**) and the field in
-the colours of the planet tapped, whose seed it is (`GroundPalette.of_planet(seed)`, `art-style.md`,
-**A planet's ground**). On `finished`
+the colours and on the land of the planet tapped, whose seed it is (`GroundPalette.of_planet(seed)`,
+`Biome.of_planet(seed)`, `art-style.md`, **A planet's ground** and **A planet's land**). On `finished`
 the base comes back as after any battle, then `_apply_expedition` applies the result once through
 `PlacementController.raid_result(setup, result, expedition)` (the check lays the field out again,
 so it is not checked first: `expeditions.md`) and toasts the outcome: "Field cleared: N star(s)"
@@ -128,9 +128,10 @@ The view stays on the field after the end, its last effects finishing, until `le
 
 - **The field** is a `BaseView` of the view's own, built with the battle's seed
   (`BaseView.setup(size, seed, palette)`, `input-camera.md`), the grid off: the base's landscape when the
-  seed is `SCENERY_SEED`, another for any other; in the home's colours, or with `rival` set in the
-  colours of the target planet of that seed (`GroundPalette.of_planet`), so whatever replays the setup
-  as a rival battle stands on the same ground.
+  seed is `SCENERY_SEED`, another for any other; in the home's colours on the home's kind of land, or
+  with `rival` set in the colours and on the land of the target planet of that seed
+  (`GroundPalette.of_planet`, `Biome.of_planet`), so whatever replays the setup as a rival battle
+  stands on the same ground.
 - **Walls** are the field's merged `WallMesh`, built from the standing walls' levels by cell
   (`rebuild_cells`); a fallen wall leaves it (one rebuild at the end of a frame, however many fell)
   and a low strip of stones takes its cell (`BattleEffects.wall_rubble`, one MultiMesh pair).

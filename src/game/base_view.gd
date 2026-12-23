@@ -18,8 +18,7 @@ extends Node3D
 signal building_finished(id: int)
 
 const GROUND_SHADER := preload("res://src/game/ground.gdshader")
-## The field texture the ground is drawn from, imported as an Image (tools/gen_textures.gd).
-const FIELD_TEXTURE := "res://assets/textures/field.png"
+const LIQUID_SHADER := preload("res://src/game/liquid.gdshader")
 const SCENERY_SEED := 7
 ## Strength of the ground's cell lines, normally (hidden) and while building.
 const GRID_LINES := 0.0
@@ -97,10 +96,38 @@ const MESA_LEDGE_TAPER := 8.0
 ## then the fillet's, the last at its outer edge.
 const MESA_RIM := 1
 const MESA_FILLET_TOP := 5
-## The dry channel's half width, depth, and how far it wanders either side of its course (radians).
-const CHANNEL_WIDTH := 2.2
-const CHANNEL_DEPTH := 1.2
+## How far a channel wanders either side of its course (radians); its half width and depth are the
+## biome's (Biome.channel_width, channel_depth: the home's 2.2 and 1.2).
 const CHANNEL_MEANDER := 0.22
+## A planet's relief (_relief): the share of a dune ridge's spacing its windward side takes, the
+## rest its slip face; the steps of a geode's terraces; where a cone's flank meets its crater's
+## rim, in radii; and over how many units the land falls away past a shore.
+const RIDGE_WINDWARD := 0.7
+## A jungle terrace's tread, as a share of its step; the rest its riser, steep enough to show a face.
+const TERRACE_TREAD := 0.86
+const GEODE_STEPS := 5.0
+## A geode terrace's tread, as a share of its step: the rest its riser, steep enough to show a face.
+const GEODE_TREAD := 0.8
+const CONE_CRATER := 0.28
+const SHORE_SLOPE := 4.0
+## How far under a liquid's surface a carved channel's bed lies; a faceted pit's depth and the share
+## of its radius its flat floor spans.
+const CHANNEL_BED := 0.6
+const PIT_DEPTH := 0.3
+const PIT_FLOOR := 0.35
+## How far a molten world's plates are sunk where its relief is full, so the lowest lie in lava.
+const BASALT_SINK := 1.7
+## A liquid's shore strip (_build_liquid): the cells within this depth of its surface, a hair over
+## its deep ring.
+const LIQUID_SHALLOW := 1.6
+const LIQUID_LIFT := 0.01
+## A planet's veins (_pattern): a light vein's tone, the field's light this far towards white; how
+## brightly a glowing one lights itself.
+const VEIN_LIGHT := 0.35
+const VEIN_GLOW := 0.9
+## The share of a planet's veins the field shows (the land shows them in full), so the field stays
+## quiet under the battle.
+const FIELD_VEINS := 0.5
 ## The terrain's tint: the rock tint where its normal's y is below ROCK_SLOPE_Y (slopes over 35
 ## degrees); the shadow side of slopes over 18 degrees (SHADOW_SLOPE_Y) dark and the lit side of
 ## slopes over 25 degrees (LIT_SLOPE_Y) light; crater floors (within CRATER_FLOOR radii of the
@@ -113,20 +140,17 @@ const CRATER_FLOOR := 0.75
 ## Towards the key light across the ground (main.gd's sun), in world x and z: the terrain's
 ## tint, and the ground and terrain shaders' light on their marks.
 const SUN_ACROSS := Vector2(-0.5, 0.866)
-## The rocks: how many, their radii (world units, most of them small), and how many in a hundred
-## of those over 0.8 in radius carry a smaller rock on top.
-const ROCK_COUNT := 88
+## The rocks: their radii (world units, most of them small), and how many in a hundred of those
+## over 0.8 in radius carry a smaller rock on top; how many is the biome's (Biome.rocks, the home's 88).
 const ROCK_SMALLEST := 0.4
 const ROCK_LARGEST := 2.5
 const ROCK_STACKED := 25
-## The rubble beside the curb: how many small rocks, their radii, and how far outside the field
-## they lie, spread evenly round its four sides.
-const RUBBLE_ROCKS := 44
+## The rubble beside the curb: its small rocks' radii, and how far outside the field they lie, spread
+## evenly round its four sides; how many is the biome's (Biome.rubble, the home's 44).
 const RUBBLE_ROCK_RADIUS := Vector2(0.15, 0.4)
 const RUBBLE_ROCK_OUT := Vector2(2.4, 7.4)
-## The crystal outcrops: how many clusters, shards in each, the shards' lengths, and how close any
-## part of one may come to the field.
-const OUTCROP_COUNT := Vector2i(6, 10)
+## The crystal outcrops: shards in each cluster, the shards' lengths, and how close any part of one
+## may come to the field; how many clusters is the biome's (Biome.outcrops, the home's 6 to 10).
 const OUTCROP_SHARDS := Vector2i(3, 7)
 const SHARD_LENGTH := Vector2(0.6, 2.0)
 const OUTCROP_GAP := 4.0
@@ -175,6 +199,8 @@ var grid_size: Vector2i = Vector2i.ZERO
 var scenery_seed: int = SCENERY_SEED
 ## The colours the landscape is drawn in (setup): the home's roles unless a planet's were given.
 var palette := GroundPalette.new()
+## What the land is made of (setup): the home's unless a planet's was given.
+var biome := Biome.new()
 var views: Dictionary[int, BuildingView] = {}
 ## Plays a sound of the base by its key and a pitch jitter, handed to every view it makes for its
 ## construction drone's laser (main's _base_sound; none on a battle's field).
@@ -194,6 +220,8 @@ var rocks: MeshInstance3D
 var rocks_outline: MeshInstance3D
 var outcrops: MeshInstance3D
 var outcrops_outline: MeshInstance3D
+## A planet's liquid round its land (_build_liquid); null on land without one.
+var liquid: MeshInstance3D
 ## The centre of each crystal outcrop, on the ground.
 var outcrop_spots: PackedVector3Array = PackedVector3Array()
 ## The terrain's craters, each as (x, z, radius), and its mesas, each as (x, z, radius, the
@@ -243,18 +271,23 @@ var _mesa_wall_noise: Array[PackedFloat32Array] = []
 var _mesa_notches: Array[PackedVector3Array] = []
 ## The dry channel: the angle of its course from the centre, the phase of its meander, and the
 ## distance from the centre it starts at; and its course as a direction.
-var _channel: Vector3 = Vector3.ZERO
-var _channel_course: Vector2 = Vector2.ZERO
+var _channels: Array[Vector3] = []
+var _channel_courses: Array[Vector2] = []
+## The volcanic cones, each as (x, z, radius, height).
+var cones: Array[Vector4] = []
 
 
 ## Builds the field for a `size` grid in the landscape of `landscape_seed`: SCENERY_SEED for the
 ## base, a battle's own seed for the field it is fought on (BattleView), drawn in `ground`'s colours,
 ## a target planet's for a battle on one, the home's (MaterialKit's roles) when null.
-func setup(size: Vector2i, landscape_seed: int = SCENERY_SEED, ground: GroundPalette = null) -> void:
+func setup(size: Vector2i, landscape_seed: int = SCENERY_SEED, ground: GroundPalette = null,
+		land: Biome = null) -> void:
 	grid_size = size
 	scenery_seed = landscape_seed
 	if ground != null:
 		palette = ground
+	if land != null:
+		biome = land
 	_rock_side = Surf.make(MaterialKit.Layer.ROCK, palette.rock)
 	_rock_top = Surf.make(MaterialKit.Layer.ROCK, palette.rock_lit)
 	for colour: Color in palette.shards:
@@ -448,7 +481,7 @@ func clear() -> void:
 
 
 func _build_ground() -> void:
-	var field: Image = load(FIELD_TEXTURE)
+	var field: Image = load(biome.atlas)
 	# Mipmapped here: the image importer keeps the PNG as it is.
 	field.generate_mipmaps()
 	_ground_material = ShaderMaterial.new()
@@ -463,12 +496,34 @@ func _build_ground() -> void:
 	_ground_material.set_shader_parameter("ink_color", MaterialKit.INK)
 	_ground_material.set_shader_parameter("sun_across", SUN_ACROSS)
 	_ground_material.set_shader_parameter("line_strength", GRID_LINES)
+	if biome.kind != "home":
+		_pattern(_ground_material, FIELD_VEINS)
+		_ground_material.set_shader_parameter("marks_strength", biome.marks)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(grid_size)
 	var ground := MeshInstance3D.new()
 	ground.mesh = plane
 	ground.material_override = _ground_material
 	add_child(ground)
+
+
+## A planet's ground pattern (ground_pattern.gdshaderinc) on `material`, from the biome: its
+## ripples along the wind, and its veins, at `vein_share` of their strength, in the ink, a light
+## tone or the glow, lit from within when they glow.
+func _pattern(material: ShaderMaterial, vein_share: float) -> void:
+	material.set_shader_parameter("ripple", biome.ripples)
+	material.set_shader_parameter("ripple_dir", biome.wind)
+	var glow := 0.0
+	var colour := MaterialKit.INK
+	match biome.vein:
+		Biome.Vein.LIGHT:
+			colour = palette.field_light.lerp(Color.WHITE, VEIN_LIGHT)
+		Biome.Vein.GLOW:
+			colour = palette.liquid_deep if palette.liquid_deep != Color.BLACK else palette.shards[0]
+			glow = VEIN_GLOW
+	material.set_shader_parameter("veins", Vector4(biome.veins.x * vein_share, biome.veins.y, biome.veins.z,
+		glow * vein_share))
+	material.set_shader_parameter("vein_color", colour)
 
 
 ## The perimeter round the field (CURB_*, PYLON_*, RAIL_*), in one mesh with its outline: the
@@ -867,12 +922,95 @@ func _build_terrain(rng: SeededRng) -> void:
 		material.set_shader_parameter("terrain_light", palette.terrain_light)
 		material.set_shader_parameter("terrain_dark", palette.terrain_dark)
 		material.set_shader_parameter("rock_lit", palette.rock_lit)
+	if biome.kind != "home":
+		_pattern(material, 1.0)
+		material.set_shader_parameter("marks_strength", biome.marks)
+		material.set_shader_parameter("mark_tile", biome.mark_tile)
+		material.set_shader_parameter("strata_strength", biome.strata)
 	material.set_shader_parameter("field", _field_texture)
 	material.set_shader_parameter("grid_size", Vector2(grid_size))
 	material.set_shader_parameter("sun_across", SUN_ACROSS)
 	body.surface_set_material(0, material)
 	terrain = _add_mesh(body, false)
 	terrain_outline = _add_mesh(hull, false)
+	if biome.liquid != Biome.Liquid.NONE:
+		_build_liquid(cells, ids, heights, columns, low, half)
+
+
+## The liquid round a planet's land (Biome.liquid), at its level, in one mesh on liquid.gdshader: a
+## flat square ring from the field's flat border out to TERRAIN_EXTENT, all of it deep, under the
+## land wherever the land stands above it, and never under the field; and over it, on the terrain's
+## own lattice cells, a strip along the shore, each of its points carrying how deep the ground lies
+## below the surface there (its colour's alpha, in halves of a unit), so the shallows and the shore
+## line follow the land exactly. A cell is in the strip when part of it is under the surface and part
+## of it within LIQUID_SHALLOW of it. Casts no shadow.
+func _build_liquid(cells: Array[Vector3i], ids: PackedInt32Array, heights: PackedFloat32Array, columns: int,
+		low: Vector2i, half: Vector2) -> void:
+	var level := biome.liquid_level
+	var vertices := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	# A sea's deep ring: the outer square and the inner one round the field's flat border. A land
+	# with a liquid only in its hollows (lava) has none: its strip takes every wet cell.
+	var sea := biome.relief == Biome.Relief.SHORE or biome.relief == Biome.Relief.BILLOWS
+	var shallow := LIQUID_SHALLOW if sea else INF
+	if sea:
+		var inner := half + Vector2(TERRAIN_FLAT, TERRAIN_FLAT)
+		var corners: Array[Vector2] = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+		for corner: Vector2 in corners:
+			vertices.append(Vector3(corner.x * TERRAIN_EXTENT, level, corner.y * TERRAIN_EXTENT))
+			colors.append(Color(1, 1, 1, 1))
+		for corner: Vector2 in corners:
+			vertices.append(Vector3(corner.x * inner.x, level, corner.y * inner.y))
+			colors.append(Color(1, 1, 1, 1))
+		for k: int in 4:
+			var j := (k + 1) % 4
+			indices.append_array(PackedInt32Array([k, j, 4 + k, j, 4 + j, 4 + k]))
+	# The shore strip, a hair over the ring.
+	var points := {}
+	for cell: Vector3i in cells:
+		var span := cell.z
+		var place := (cell.y - low.y) * columns + cell.x - low.x
+		var quad := PackedInt32Array([place, place + span, place + span * columns + span, place + span * columns])
+		var lowest := INF
+		var highest := -INF
+		for at: int in quad:
+			lowest = minf(lowest, heights[at])
+			highest = maxf(highest, heights[at])
+		if lowest >= level or highest < level - shallow:
+			continue
+		var made := PackedInt32Array()
+		for at: int in quad:
+			if not points.has(at):
+				points[at] = vertices.size()
+				var x := (at % columns + low.x) * 0.5 - half.x
+				var z := (at / columns + low.y) * 0.5 - half.y
+				vertices.append(Vector3(x, level + LIQUID_LIFT, z))
+				colors.append(Color(1, 1, 1, clampf((level - heights[at]) * 0.5, 0.0, 1.0)))
+			var id: int = points[at]
+			made.append(id)
+		indices.append_array(PackedInt32Array([made[0], made[1], made[2], made[0], made[2], made[3]]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var normals := PackedVector3Array()
+	normals.resize(vertices.size())
+	normals.fill(Vector3.UP)
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var material := ShaderMaterial.new()
+	material.shader = LIQUID_SHADER
+	material.set_shader_parameter("mode", [0, 0, 1, 2][biome.liquid])
+	material.set_shader_parameter("shallow", palette.liquid_shallow)
+	material.set_shader_parameter("deep", palette.liquid_deep)
+	material.set_shader_parameter("edge", palette.liquid_edge)
+	material.set_shader_parameter("ink_color", MaterialKit.INK)
+	material.set_shader_parameter("drift", biome.wind)
+	mesh.surface_set_material(0, material)
+	liquid = _add_mesh(mesh, false)
 
 
 ## The two triangles of a terrain cell going round `a`, `b`, `c`, `d` (which faces up), split along
@@ -1125,21 +1263,34 @@ func _mesa_reach(k: int) -> float:
 ## field and of each other; and the channel's course, away from the mesas.
 func _place_features(rng: SeededRng) -> void:
 	var half := Vector2(grid_size) * 0.5
+	var wanted := _count(rng, biome.mesas)
 	for attempt: int in 80:
-		if mesas.size() == 2:
+		if mesas.size() == wanted:
 			break
-		var angle := deg_to_rad(225.0 + rng.range_int(15, 45) * (1 if rng.range_int(0, 1) == 0 else -1))
-		var radius := rng.range_int(50, 75) / 10.0
+		var angle := 0.0
+		if biome.mesa_far:
+			angle = deg_to_rad(225.0 + rng.range_int(15, 45) * (1 if rng.range_int(0, 1) == 0 else -1))
+		else:
+			angle = TAU * rng.range_int(0, 359) / 360.0
+		var radius := rng.range_int(biome.mesa_radius.x, biome.mesa_radius.y) / 10.0
 		var at := Vector2(cos(angle), sin(angle)) * rng.range_int(340, 460) / 10.0
-		var height := rng.range_int(40, 60) / 10.0
+		var height := rng.range_int(biome.mesa_rise.x, biome.mesa_rise.y) / 10.0
 		var phases := Vector2(rng.range_int(0, 359), rng.range_int(0, 359)) * TAU / 360.0
 		var out := _out_of_field(at.x, at.y)
 		if maxf(absf(at.x), absf(at.y)) + radius + 2.0 <= TERRAIN_FINE_REACH and out >= radius + 6.0 \
-				and _clear(at, radius + 3.0):
-			mesas.append(Vector4(at.x, at.y, radius, 0.8 * _dune_height(out, blend_end(at.x, at.y)) + out * RISE + height))
+				and _clear(at, radius + 3.0) and (biome.mesa_far or out > biome.shore.y + radius + 3.0):
+			# The home's tops stand over its dunes' crests; a planet's over the ground at its middle, or
+			# over its liquid (a sea stack).
+			var top := 0.8 * _dune_height(out, blend_end(at.x, at.y)) + out * RISE + height
+			if biome.kind != "home":
+				var under := _height(at.x, at.y, false)
+				if biome.liquid != Biome.Liquid.NONE:
+					under = maxf(under, biome.liquid_level)
+				top = under + height
+			mesas.append(Vector4(at.x, at.y, radius, top))
 			_mesa_phases.append(phases)
 			_shape_mesa(mesas.size() - 1)
-	var count := rng.range_int(3, 5)
+	var count := _count(rng, biome.craters)
 	for attempt: int in 80:
 		if craters.size() == count:
 			break
@@ -1150,22 +1301,49 @@ func _place_features(rng: SeededRng) -> void:
 		if _out_of_field(at.x, at.y) >= radius * 1.4 + 4.0 and _clear(at, radius * 1.5) \
 				and maxf(absf(at.x), absf(at.y)) + radius * 1.5 <= TERRAIN_FINE_REACH:
 			craters.append(Vector3(at.x, at.y, radius))
-	var course := 0.0
-	for attempt: int in 40:
-		course = TAU * rng.range_int(0, 3599) / 3600.0
-		var apart := true
-		for mesa: Vector4 in mesas:
-			apart = apart and absf(angle_difference(course, atan2(mesa.y, mesa.x))) > 0.9
-		if apart:
+	for c: int in biome.channels:
+		var course := 0.0
+		for attempt: int in 40:
+			course = TAU * rng.range_int(0, 3599) / 3600.0
+			var apart := true
+			for mesa: Vector4 in mesas:
+				apart = apart and absf(angle_difference(course, atan2(mesa.y, mesa.x))) > 0.9
+			for other: Vector3 in _channels:
+				apart = apart and absf(angle_difference(course, other.x)) > 0.9
+			if apart:
+				break
+		var edge := minf(half.x / maxf(absf(cos(course)), 0.001), half.y / maxf(absf(sin(course)), 0.001))
+		_channels.append(Vector3(course, TAU * rng.range_int(0, 359) / 360.0, edge + 6.0))
+		_channel_courses.append(Vector2(cos(course), sin(course)))
+	# The cones (none at home), well out from the field, clear of the rest.
+	var wanted_cones := _count(rng, biome.cones)
+	for attempt: int in 80:
+		if cones.size() >= wanted_cones:
 			break
-	var edge := minf(half.x / maxf(absf(cos(course)), 0.001), half.y / maxf(absf(sin(course)), 0.001))
-	_channel = Vector3(course, TAU * rng.range_int(0, 359) / 360.0, edge + 6.0)
-	_channel_course = Vector2(cos(course), sin(course))
+		var angle := TAU * rng.range_int(0, 3599) / 3600.0
+		var radius := lerpf(biome.cone_radius.x, biome.cone_radius.y, rng.range_int(0, 100) / 100.0)
+		var at := Vector2(cos(angle), sin(angle)) * (maxf(half.x, half.y) + radius + rng.range_int(80, 220) / 10.0)
+		var height := lerpf(biome.cone_height.x, biome.cone_height.y, rng.range_int(0, 100) / 100.0)
+		var clear := _out_of_field(at.x, at.y) >= radius + 6.0 and _clear(at, radius * 1.2) \
+			and maxf(absf(at.x), absf(at.y)) + radius <= TERRAIN_FINE_REACH
+		for cone: Vector4 in cones:
+			clear = clear and at.distance_to(Vector2(cone.x, cone.y)) > radius + cone.z + 2.0
+		if clear:
+			cones.append(Vector4(at.x, at.y, radius, height))
+
+
+## A count from `bounds` (min, max): drawn from `rng` only when they differ, so the home's fixed
+## counts draw nothing and its landscape's draws stay as they were.
+static func _count(rng: SeededRng, bounds: Vector2i) -> int:
+	return bounds.x if bounds.x == bounds.y else rng.range_int(bounds.x, bounds.y)
 
 
 ## Whether a feature reaching `extent` from `at` stays clear of every crater so far, and of every
 ## mesa so far by MESA_CLEAR beyond its fillet's outer edge towards it.
 func _clear(at: Vector2, extent: float) -> bool:
+	for cone: Vector4 in cones:
+		if at.distance_to(Vector2(cone.x, cone.y)) < extent + cone.z:
+			return false
 	for crater: Vector3 in craters:
 		if at.distance_to(Vector2(crater.x, crater.y)) < extent + crater.z * 1.5:
 			return false
@@ -1195,14 +1373,14 @@ func _build_rocks(mesh: LowPolyMesh, rng: SeededRng) -> Array[Vector3]:
 	var half := Vector2(grid_size) * 0.5
 	var spots: Array[Vector3] = []
 	var placed := 0
-	while placed < ROCK_COUNT:
+	while placed < biome.rocks:
 		var angle := TAU * rng.range_int(0, 3599) / 3600.0
 		var distance := maxf(half.x, half.y) + 2.0 + rng.range_int(0, 4000) / 100.0
 		var size := rng.range_int(0, 1000) / 1000.0
 		var radius := lerpf(ROCK_SMALLEST, ROCK_LARGEST, size * size)
 		var x := cos(angle) * distance
 		var z := sin(angle) * distance
-		if _out_of_field(x, z) < radius + 1.5:
+		if _out_of_field(x, z) < radius + 1.5 or not _dry(x, z):
 			continue
 		placed += 1
 		var into := mesh
@@ -1218,15 +1396,15 @@ func _build_rocks(mesh: LowPolyMesh, rng: SeededRng) -> Array[Vector3]:
 	return spots
 
 
-## Rubble beside the curb: RUBBLE_ROCKS small rocks into `mesh`, a quarter along each side of the
+## Rubble beside the curb: the biome's count of small rocks (Biome.rubble) into `mesh`, a quarter along each side of the
 ## field, each in a stretch of the side of its own and a random RUBBLE_ROCK_OUT out, so they spread
 ## evenly and form no line. A rock that would come near a crater or a mesa (_clear), the channel, a
 ## rock in `taken` (each (x, z, reach); it adds its own) or an outcrop tries again in its stretch,
 ## up to 20 times. Each rests on the lowest ground under it.
 func _scatter_rubble(mesh: LowPolyMesh, taken: Array[Vector3], rng: SeededRng) -> void:
 	var half := Vector2(grid_size) * 0.5
-	var stretches := RUBBLE_ROCKS / 4
-	for k: int in RUBBLE_ROCKS:
+	var stretches := biome.rubble / 4
+	for k: int in biome.rubble:
 		# The side's outward direction, +x, +z, -x and -z in turn, and the direction along it.
 		var normal: Vector2 = [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP][k % 4]
 		var along := Vector2(-normal.y, normal.x)
@@ -1235,7 +1413,7 @@ func _scatter_rubble(mesh: LowPolyMesh, taken: Array[Vector3], rng: SeededRng) -
 			var out := lerpf(RUBBLE_ROCK_OUT.x, RUBBLE_ROCK_OUT.y, rng.range_int(0, 1000) / 1000.0)
 			var t := (k / 4 + rng.range_int(0, 1000) / 1000.0) / stretches * 2.0 - 1.0
 			var at := normal * (absf(normal.dot(half)) + out) + along * t * absf(along.dot(half))
-			var fits := _clear(at, radius) and _off_channel(at, radius)
+			var fits := _clear(at, radius) and _off_channel(at, radius) and _dry(at.x, at.y)
 			for spot: Vector3 in taken:
 				fits = fits and at.distance_to(Vector2(spot.x, spot.y)) > spot.z + radius + 0.2
 			# No part of an outcrop reaches 3 from its centre.
@@ -1285,14 +1463,16 @@ func _rock(mesh: LowPolyMesh, pos: Vector3, radius: float, rng: SeededRng) -> fl
 	return pos.y + height
 
 
-## Crystal outcrops on the ring: OUTCROP_COUNT clusters of OUTCROP_SHARDS glowing shards, each a
+## Crystal outcrops on the ring: the biome's count of clusters (Biome.outcrops, scaled by its
+## outcrop_scale) of OUTCROP_SHARDS glowing shards, each a
 ## six-sided crystal leaning out from its cluster's middle, in the palette's shard colours (the
 ## home's are the resource colours) in turn from a seeded start. Every part of a cluster stays
 ## OUTCROP_GAP clear of the field, and clusters keep off the mesas, out of the craters' bowls and
 ## apart. One mesh with its outline.
 func _build_outcrops(rng: SeededRng) -> void:
 	var half := Vector2(grid_size) * 0.5
-	var count := rng.range_int(OUTCROP_COUNT.x, OUTCROP_COUNT.y)
+	var count := rng.range_int(biome.outcrops.x, biome.outcrops.y)
+	var scale := biome.outcrop_scale
 	var first := rng.range_int(0, _shards.size() - 1)
 	var mesh := LowPolyMesh.new()
 	for attempt: int in 200:
@@ -1301,22 +1481,22 @@ func _build_outcrops(rng: SeededRng) -> void:
 		var angle := TAU * rng.range_int(0, 3599) / 3600.0
 		var centre := Vector2(cos(angle), sin(angle)) * (maxf(half.x, half.y) + rng.range_int(60, 260) / 10.0)
 		var shards := rng.range_int(OUTCROP_SHARDS.x, OUTCROP_SHARDS.y)
-		var spread := 0.3 + 0.15 * shards
+		var spread := (0.3 + 0.15 * shards) * scale
 		# A shard's tip leans at most SHARD_LENGTH.y * sin(30 degrees) out, plus its radius.
-		if _out_of_field(centre.x, centre.y) < OUTCROP_GAP + spread + SHARD_LENGTH.y * 0.75 \
-				or not _outcrop_clear(centre, spread + 2.0):
+		if _out_of_field(centre.x, centre.y) < OUTCROP_GAP + spread + SHARD_LENGTH.y * 0.75 * scale \
+				or not _outcrop_clear(centre, spread + 2.0) or not _dry(centre.x, centre.y):
 			continue
 		var surf := _shards[(first + outcrop_spots.size()) % _shards.size()]
 		var ground := terrain_height(centre.x, centre.y)
 		for s: int in shards:
 			var offset := Vector2.ZERO
-			var length := lerpf(SHARD_LENGTH.x, SHARD_LENGTH.y, rng.range_int(50, 100) / 100.0)
+			var length := lerpf(SHARD_LENGTH.x, SHARD_LENGTH.y, rng.range_int(50, 100) / 100.0) * scale
 			var tilt := rng.range_int(0, 10)
 			var yaw := rng.range_int(0, 359)
 			if s > 0:
 				var turn := TAU * rng.range_int(0, 359) / 360.0
 				offset = Vector2(cos(turn), sin(turn)) * spread * rng.range_int(45, 100) / 100.0
-				length = lerpf(SHARD_LENGTH.x, SHARD_LENGTH.y, rng.range_int(0, 55) / 100.0)
+				length = lerpf(SHARD_LENGTH.x, SHARD_LENGTH.y, rng.range_int(0, 55) / 100.0) * scale
 				tilt = rng.range_int(12, 30)
 				yaw = roundi(rad_to_deg(atan2(offset.x, offset.y)))
 			var foot := centre + offset
@@ -1366,30 +1546,55 @@ func _height(x: float, z: float, with_mesas: bool) -> float:
 		full_out = blend_end(x, z)
 	var rubble := RUBBLE * (2.0 * _noise_at(x * 3.0 + 7.0, z * 3.0 + 13.0) - 1.0) \
 		* smoothstep(TERRAIN_FLAT, TERRAIN_FLAT + 2.0, out)
-	var ridge := 1.0 - absf(2.0 * _noise_at(x * DUNE_SCALE, z * DUNE_SCALE) - 1.0)
-	# _dune_height(out, full_out), written out: this runs for every point of the lattice.
-	var dunes := lerpf(DUNES_NEAR, DUNES_FAR, smoothstep(full_out, 20.0, out)) \
-		* (0.8 * ridge + 0.2 * _noise_at(x * 2.3 + 37.0, z * 2.3 + 11.0))
+	var dunes := 0.0
+	if biome.relief == Biome.Relief.DUNES:
+		var ridge := 1.0 - absf(2.0 * _noise_at(x * DUNE_SCALE, z * DUNE_SCALE) - 1.0)
+		# _dune_height(out, full_out), written out: this runs for every point of the lattice.
+		dunes = lerpf(DUNES_NEAR, biome.relief_height, smoothstep(full_out, 20.0, out)) \
+			* (0.8 * ridge + 0.2 * _noise_at(x * 2.3 + 37.0, z * 2.3 + 11.0))
+	else:
+		dunes = _relief(x, z, out, full_out)
 	var height := out * RISE
 	var distance := sqrt(x * x + z * z)
-	# The channel wanders at most CHANNEL_MEANDER from its course: a point well off it is skipped.
-	if distance > _channel.z and x * _channel_course.x + z * _channel_course.y > distance * cos(CHANNEL_MEANDER + 0.3):
-		var across := _channel_across(x, z, distance)
-		if absf(across) < CHANNEL_WIDTH:
-			var u := 1.0 - (across / CHANNEL_WIDTH) * (across / CHANNEL_WIDTH)
-			height -= CHANNEL_DEPTH * u * u * smoothstep(_channel.z, _channel.z + 5.0, distance)
+	# On land with a liquid, a channel is carved down to a bed under its surface (a stream, a lava
+	# channel), after the relief; elsewhere it is cut into the ground here, as at home.
+	var carve := 0.0
+	for c: int in _channels.size():
+		var channel := _channels[c]
+		# A channel wanders at most CHANNEL_MEANDER from its course: a point well off it is skipped.
+		if distance > channel.z and x * _channel_courses[c].x + z * _channel_courses[c].y \
+				> distance * cos(CHANNEL_MEANDER + 0.3):
+			var across := _channel_across(c, x, z, distance)
+			if absf(across) < biome.channel_width:
+				var u := 1.0 - (across / biome.channel_width) * (across / biome.channel_width)
+				if biome.liquid == Biome.Liquid.NONE:
+					height -= biome.channel_depth * u * u * smoothstep(channel.z, channel.z + 5.0, distance)
+				else:
+					carve = maxf(carve, u * u * smoothstep(channel.z, channel.z + 5.0, distance))
 	# The craters and mesas all lie inside the fine lattice.
 	if absf(x) > TERRAIN_FINE_REACH or absf(z) > TERRAIN_FINE_REACH:
-		return height + dunes + rubble
+		return _carved(_beyond_shore(x, z, out, height + dunes + rubble), carve)
 	for crater: Vector3 in craters:
 		var dx := x - crater.x
 		var dz := z - crater.y
 		if dx * dx + dz * dz < 4.0 * crater.z * crater.z:
 			var t := sqrt(dx * dx + dz * dz) / crater.z
+			if biome.faceted:
+				t = _facet_distance(dx, dz, crater.z)
+				dunes *= smoothstep(0.9, 1.3, t)
+				height += crater.z * _pit_profile(t)
+				continue
 			dunes *= smoothstep(0.8, 1.9, t)
 			height += crater.z * _crater_profile(t)
+	for cone: Vector4 in cones:
+		var dx := x - cone.x
+		var dz := z - cone.y
+		if dx * dx + dz * dz < cone.z * cone.z:
+			var t := sqrt(dx * dx + dz * dz) / cone.z
+			dunes = maxf(dunes, cone.w * _cone_profile(t))
 	height += dunes
 	height = height * smoothstep(TERRAIN_FLAT, full_out, out) + rubble
+	height = _carved(_beyond_shore(x, z, out, height), carve)
 	if not with_mesas:
 		return height
 	for k: int in mesas.size():
@@ -1405,15 +1610,19 @@ func _height(x: float, z: float, with_mesas: bool) -> float:
 
 ## How far across the dry channel's meandering course a point `distance` from the centre lies, in
 ## world units, either way.
-func _channel_across(x: float, z: float, distance: float) -> float:
-	var course := _channel.x + CHANNEL_MEANDER * sin(distance / 9.0 + _channel.y)
+func _channel_across(c: int, x: float, z: float, distance: float) -> float:
+	var course := _channels[c].x + CHANNEL_MEANDER * sin(distance / 9.0 + _channels[c].y)
 	return angle_difference(course, atan2(z, x)) * distance
 
 
-## Whether a point reaching `extent` from `at` keeps out of the dry channel's bed.
+## Whether a point reaching `extent` from `at` keeps out of every channel's bed.
 func _off_channel(at: Vector2, extent: float) -> bool:
 	var distance := at.length()
-	return distance + extent < _channel.z or absf(_channel_across(at.x, at.y, distance)) > CHANNEL_WIDTH + extent
+	for c: int in _channels.size():
+		if distance + extent >= _channels[c].z \
+				and absf(_channel_across(c, at.x, at.y, distance)) <= biome.channel_width + extent:
+			return false
+	return true
 
 
 ## How far out from the field the terrain's relief is full at a point: between TERRAIN_BLEND_NEAR
@@ -1454,6 +1663,132 @@ func _crater_floor(x: float, z: float) -> float:
 		if squared < reach * reach:
 			return 1.0 - smoothstep(CRATER_FLOOR, CRATER_FLOOR + 0.1, sqrt(squared) / crater.z)
 	return 0.0
+
+
+## A planet's relief at a point `out` from the field, where it is full `full_out` out (the home's
+## dunes are written out in _height): by the biome's rule (Biome.Relief), before the blend from the
+## flat ground by the field scales it.
+func _relief(x: float, z: float, out: float, full_out: float) -> float:
+	var grow := smoothstep(full_out, 20.0, out)
+	var s := biome.relief_scale
+	match biome.relief:
+		Biome.Relief.RIDGES:
+			# Ridges across the wind, meandering: a long windward side and a steep slip face.
+			var d := (x * biome.wind.x + z * biome.wind.y) / biome.spacing \
+				+ 1.4 * (_noise_at(x * 0.35 + 17.0, z * 0.35 + 3.0) - 0.5)
+			var t := d - floorf(d)
+			var p := t / RIDGE_WINDWARD if t < RIDGE_WINDWARD else (1.0 - t) / (1.0 - RIDGE_WINDWARD)
+			p = p * p * (3.0 - 2.0 * p)
+			var crest := 0.55 + 0.45 * _noise_at(x * 0.6 + 5.0, z * 0.6 + 41.0)
+			return lerpf(DUNES_NEAR, biome.relief_height, grow) * p * crest
+		Biome.Relief.SHORE:
+			var ripple := 1.0 - absf(2.0 * _noise_at(x * 0.9, z * 0.9) - 1.0)
+			return biome.relief_height * (0.4 + 0.6 * grow) * (0.7 * ripple + 0.3 * _noise_at(x * 2.3 + 37.0, z * 2.3 + 11.0))
+		Biome.Relief.TERRACES:
+			var hill := biome.relief_height * _noise_at(x * s + 9.0, z * s + 27.0) * (0.25 + 0.75 * grow)
+			return _stepped(hill, biome.spacing, TERRACE_TREAD)
+		Biome.Relief.BILLOWS:
+			var b := smoothstep(0.3, 0.8, _noise_at(x * s + 3.0, z * s + 19.0))
+			var puff := 1.0 - (1.0 - b) * (1.0 - b)
+			var small := smoothstep(0.5, 0.85, _noise_at(x * s * 2.2 + 61.0, z * s * 2.2 + 5.0))
+			return biome.relief_height * (0.35 + 0.65 * grow) * (0.75 * puff + 0.35 * small * small)
+		Biome.Relief.GLACIER:
+			var sheet := biome.relief_height * _noise_at(x * s + 11.0, z * s + 31.0) * (0.3 + 0.7 * grow)
+			var height := _stepped(sheet, biome.spacing, 0.85)
+			var crack := absf(2.0 * _noise_at(x * biome.cuts.z + 51.0, z * biome.cuts.z + 7.0) - 1.0)
+			height -= biome.cuts.x * (1.0 - smoothstep(0.04, 0.14, crack)) * smoothstep(5.0, 9.0, out)
+			var ridge := absf(2.0 * _noise_at(x * biome.cuts.z * 0.6 + 71.0, z * biome.cuts.z * 0.6 + 13.0) - 1.0)
+			return height + biome.cuts.y * (1.0 - smoothstep(0.0, 0.12, ridge)) * grow
+		Biome.Relief.BASALT:
+			var plates := biome.relief_height * _noise_at(x * s + 23.0, z * s + 2.0) * (0.3 + 0.7 * grow)
+			# The lowest plates sink under the lava's surface, so the plates stand in a lava sea.
+			var height := _stepped(plates, biome.spacing, 0.9) - BASALT_SINK * grow
+			# Pools, sunk below the lava's surface.
+			var pool := smoothstep(0.62, 0.65, _noise_at(x * 0.5 + 91.0, z * 0.5 + 3.0)) * smoothstep(6.0, 10.0, out)
+			return lerpf(height, biome.liquid_level - 0.6, pool)
+		Biome.Relief.GEODE:
+			# Terraces rising outwards from the field in rings, wobbling round it.
+			var ring := (out - full_out + 4.0 * (_noise_at(x * 0.4 + 13.0, z * 0.4 + 57.0) - 0.5)) / biome.spacing
+			var steps := clampf(ring, 0.0, GEODE_STEPS)
+			return biome.relief_height / GEODE_STEPS * _stepped(steps, 1.0, GEODE_TREAD) \
+				+ 0.4 * _noise_at(x * 1.7 + 3.0, z * 1.7 + 9.0) * grow
+		Biome.Relief.FAULTS:
+			var blocks := biome.relief_height * _noise_at(x * s + 41.0, z * s + 17.0) * (0.3 + 0.7 * grow)
+			var height := _stepped(blocks, biome.spacing, 0.93)
+			var chasm := absf(2.0 * _noise_at(x * biome.cuts.z + 29.0, z * biome.cuts.z + 83.0) - 1.0)
+			return height - biome.cuts.x * (1.0 - smoothstep(0.05, 0.13, chasm)) * smoothstep(5.0, 9.0, out)
+		Biome.Relief.MOUNDS:
+			# Fat swollen mounds, bulging ridges like something growing under the ground, and sunken
+			# hollows with a soft rim round them, their floors under the spore pools' surface.
+			var mound := smoothstep(0.42, 0.76, _noise_at(x * s + 3.0, z * s + 77.0))
+			mound = mound * mound * (3.0 - 2.0 * mound)
+			var swell := 0.85 + 0.3 * _noise_at(x * 1.9 + 5.0, z * 1.9 + 23.0)
+			var ridge := smoothstep(0.78, 0.97, 1.0 - absf(2.0 * _noise_at(x * s * 0.9 + 61.0, z * s * 0.9 + 17.0) - 1.0))
+			var deep := _noise_at(x * s * 0.8 + 33.0, z * s * 0.8 + 9.0)
+			var hollow := smoothstep(0.64, 0.78, deep)
+			var rim := exp(-pow((deep - 0.6) / 0.06, 2.0))
+			return biome.relief_height * (0.3 + 0.7 * grow) * (mound * swell + 0.6 * ridge * ridge + 0.35 * rim) \
+				- (biome.relief_height + 1.4) * hollow * grow
+	return 0.0
+
+
+## `height` in steps of `step`: flat treads, each rising to the next over the last (1 - `tread`)
+## of the step, smoothly, so the risers are steep but not vertical.
+static func _stepped(height: float, step: float, tread: float) -> float:
+	var q := height / step
+	var floor_q := floorf(q)
+	return step * (floor_q + smoothstep(tread, 1.0, q - floor_q))
+
+
+## `height` carved down by `carve` (0 to 1) towards a channel's bed under the land's liquid.
+func _carved(height: float, carve: float) -> float:
+	return height if carve <= 0.0 else lerpf(height, biome.liquid_level - CHANNEL_BED, carve)
+
+
+## How far out a point (`dx`, `dz`) from a faceted pit's middle lies, in its radii, measured to a
+## hexagon (the pit's outline), turned by a phase of the pit's own: 1 on the outline.
+static func _facet_distance(dx: float, dz: float, radius: float) -> float:
+	var sector := TAU / 6.0
+	var a := fposmod(atan2(dz, dx) + radius * 1.7, sector) - sector * 0.5
+	return sqrt(dx * dx + dz * dz) * cos(a) / (radius * cos(sector * 0.5))
+
+
+## A faceted pit's height `t` (_facet_distance) from its middle, in radii: a flat floor PIT_DEPTH
+## deep out to PIT_FLOOR, then walls rising in three steps of flat ledges to the ground at the
+## outline, with no rim.
+static func _pit_profile(t: float) -> float:
+	if t >= 1.0:
+		return 0.0
+	var up := clampf((t - PIT_FLOOR) / (1.0 - PIT_FLOOR), 0.0, 1.0)
+	return -PIT_DEPTH * (1.0 - _stepped(up * 3.0, 1.0, 0.6) / 3.0)
+
+
+## A cone's height `t` radii from its middle, as a share of its height: a concave flank up to a
+## crater rim at CONE_CRATER radii, and the crater's floor sunk below it.
+static func _cone_profile(t: float) -> float:
+	if t >= CONE_CRATER:
+		var u := (1.0 - t) / (1.0 - CONE_CRATER)
+		return u * u * (3.0 - 2.0 * u) * (0.6 + 0.4 * u)
+	return 1.0 - 0.35 * (1.0 - smoothstep(0.0, CONE_CRATER, t))
+
+
+## Past the shore of a land with a liquid round it (a sea, a cloud sea), the ground `height` falls
+## away below the liquid's surface; islets rise from it here and there. Without one, `height` as it is.
+func _beyond_shore(x: float, z: float, out: float, height: float) -> float:
+	if biome.relief != Biome.Relief.SHORE and biome.relief != Biome.Relief.BILLOWS:
+		return height
+	var shore := lerpf(biome.shore.x, biome.shore.y, _noise_at(x * 0.45 + 47.0, z * 0.45 + 19.0))
+	var away := smoothstep(shore, shore + SHORE_SLOPE, out)
+	if away <= 0.0:
+		return height
+	var islet := smoothstep(0.68, 0.8, _noise_at(x * 0.45 + 63.0, z * 0.45 + 37.0)) * smoothstep(shore + 6.0, shore + 10.0, out)
+	var bed := biome.liquid_level - biome.shore_drop * (0.6 + 0.4 * _noise_at(x * 0.7 + 3.0, z * 0.7 + 71.0))
+	return lerpf(height, bed, away * (1.0 - islet))
+
+
+## Whether the ground at a point stands clear of the land's liquid (always, with none).
+func _dry(x: float, z: float) -> bool:
+	return biome.liquid == Biome.Liquid.NONE or terrain_height(x, z) > biome.liquid_level + 0.25
 
 
 ## How far a point lies outside the field, in world units (0 inside).

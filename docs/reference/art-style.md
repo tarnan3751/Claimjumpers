@@ -21,6 +21,9 @@ camera and the views' wiring are in `input-camera.md`.
 | `src/game/field_marks.gdshaderinc` | the field texture's tiles, the marks' light and the grain, shared by the ground and the terrain |
 | `src/game/base_view.gd` | builds the ground, the perimeter, the terrain ring, the rocks and the outcrops (**Environment**) |
 | `src/game/ground_palette.gd` | `GroundPalette`: the colours a landscape is drawn in, the home's or a target planet's (**Environment**, **A planet's ground**) |
+| `src/game/biome.gd` | `Biome`: what a landscape is made of, the home's or a target planet's by its kind (**A planet's land**) |
+| `src/game/ground_pattern.gdshaderinc`, `src/game/liquid.gdshader` | a planet's ground pattern (ripples, veins) and its liquid (**A planet's land**) |
+| `assets/textures/ground_grit.png`, `ground_litter.png`, `ground_fractures.png` | a planet's ground atlases, committed PNGs (**A planet's land**) |
 | `src/game/building_models.gd`, `src/game/models/` | the dispatcher and one model file per category, `Parts` in `models/parts.gd` |
 | `src/game/construction_drone.gd`, `src/game/models/drone.gd` | the builder drone over a busy site, its flight and its laser (**Construction drone**) |
 | `src/game/models/rubble.gd` | the heap a building leaves when it falls in battle, per footprint size, accent and variant, and a fallen wall's strip (`battle-view.md`) |
@@ -1858,7 +1861,8 @@ The ground and everything round it, drawn in the buildings' language: a levelled
 plain inside a wilder landscape of the same ground, so the base reads as a settlement. `BaseView.setup`
 builds it all once; the terrain, the rocks and the outcrops come from `SeededRng` on
 `SCENERY_SEED` (7), so every base sits in the same landscape (`input-camera.md`, **BaseView**); a
-battle's field is the same landscape drawn from the battle's seed. Its colours are a `GroundPalette`
+battle's field is the same landscape drawn from the battle's seed, and on a target planet one of its
+kind's (**A planet's land**). Its colours are a `GroundPalette`
 (`BaseView.palette`, given to `setup`): the home's, the roles below, for the base, the practice raid
 and any battle with no planet; a target planet's for a raid on one (**A planet's ground**, below).
 
@@ -2113,7 +2117,7 @@ where the rays pass under the ring's raised outer edge.
   Their rule keeps a rock only its radius plus 1.5 outside the field, which does not by itself
   keep it off the perimeter; that clearance is checked (the `environment` scenario), not enforced.
 - **Rubble**: 44 more rocks of the same make, 0.3 to 0.8 units across, strewn beside the curb
-  between 2.4 and 7.4 units outside the field (`RUBBLE_ROCKS`, `RUBBLE_ROCK_RADIUS`,
+  between 2.4 and 7.4 units outside the field (`Biome.rubble`, `RUBBLE_ROCK_RADIUS`,
   `RUBBLE_ROCK_OUT`), eleven along each side, each in a stretch of the side of its own at a random
   distance out, so they spread evenly, form no line, and none comes within about half a unit of
   the curb's outer face, the nearest centres about a unit past it. Each keeps clear of the craters,
@@ -2145,10 +2149,10 @@ unmeasured. Nothing runs per frame beyond the shaders.
 in the landscape of its target's seed, the planet's own (`RaidTarget.seed`, the setup's `seed`),
 drawn in that planet's colours: `GroundPalette.of_planet(seed)`, which asks the planet's plan for its
 ground colours (`PlanetModels.ground_colours(seed)`, **Planets**) and derives the landscape's roles
-from them by rule, so a replay of the setup stands on the same ground. The shape is the home's
-procedure on the target's seed, so the same planet always gives the same ground and another planet
-another; the body type does not flavour it. The rule (`GroundPalette.derive`), in OKLCh (Oklab's
-lightness, chroma and hue):
+from them by rule, so a replay of the setup stands on the same ground. Its shape, its ground's
+pattern and its scenery follow the planet's kind (**A planet's land**, below). An ocean world's
+field stands on its land, its second colour, and its sea, its base colour, is the liquid round it.
+The rule (`GroundPalette.derive`), in OKLCh (Oklab's lightness, chroma and hue):
 
 - every role keeps its place relative to the home's: the field's four roles and the terrain's three
   move with the planet's ground colour against `TERRAIN`, the rocks' two (the scenery rocks, the
@@ -2178,14 +2182,84 @@ A planet colour with no chroma to speak of (under 0.002: a grey, black or white;
 today) keeps the reference's hue (`GREY_CHROMA`), not one of float noise. A colour out of the
 screen's gamut loses chroma until it fits. A planet's terrain takes a copy of the
 kit's terrain material with its three colours set (the base's landscape, kept while a battle runs,
-keeps the shared one); the rest are vertex tints and the ground's uniforms, so the textures, the
-meshes, the triangles and the draws are the home's, and the build costs the same (the
-`raid_terrain` scenario: a landscape builds in 125 to 140 ms on a planet and at home alike, the
-medians of four built in turn, on the development Mac; a battle opens in 165 to 200 ms, a rival
-colony's a little slower for its buildings' faction tint). Over 3,000 seeds the ground roles run
+keeps the shared one); the rest are vertex tints and the ground's uniforms. A liquid's colours: a
+sea's shallows its light tone 25 % towards white, its deep its dust's tone, its shore line the
+shallows 70 % towards white; lava the glow at OK-HSL lightness 0.68 at the shore and 0.84 out in it;
+a cloud sea the field's and the terrain's light tones 55 % and 35 % towards white. Over 3,000 seeds the ground roles run
 L 0.28 to 0.80 in OK-HSL (the hulls 0.91, the ink 0.13), and the mask keeps at least 0.47 of its
 contrast at home.
 The sky's haze beyond the ring stays the home's violet.
+
+**A planet's land.** The land of a raid on a target planet follows the planet's kind
+(`PlanetModels.body_kind(seed)`, the ten bodies of **Planets**) in its shape, its ground's pattern
+and its scenery: a `Biome` (`src/game/biome.gd`) describes it, `Biome.of_planet(seed)` from the kind's
+rule with the rule's numbers (heights, spacings, the wind's direction, counts) drawn from the seed on
+a stream of its own, so two planets of a kind differ in more than colour and the same planet always
+gives the same land. `Biome.new()` is the home's: the numbers the base's landscape has always been
+drawn with, its draws from `SCENERY_SEED` unchanged, so the base and the practice raid are what they
+were (the `raid_terrain` scenario logs their landscapes' hashes, the same as before). `BaseView.setup`
+takes it beside the palette; `BattleView` gives a rival colony's field both.
+
+Every kind keeps the field flat and the ground flat out to `TERRAIN_FLAT` round it, the relief blended
+in from a wandering distance (`blend_end`) as at home, the mesh's lattice, its normals, tint by slope
+and outline as at home. What differs, by kind (`_relief`, the features, `_beyond_shore`):
+
+| Kind | Landforms | Ground pattern | Scenery today |
+| --- | --- | --- | --- |
+| rock | the home's dunes, lower (2 to 3.2 high): rolling hills; six to eight craters; a lone mesa or none; a channel or none | the home's craters (`field.png`) | 80 rocks |
+| desert | dune ridges across the wind, 9 to 14 apart, 2.6 to 4.2 high, meandering, each a long windward side and a slip face over its last 30 % (`RIDGE_WINDWARD`), crests varying; two or three mesas | grit (`ground_grit.png`); wind ripples 0.9 to 1.3 apart along the wind, broken into strokes | 16 rocks |
+| ocean | the field on an island of low dunes whose shore wanders 3.5 to 18 past the field's edge; beyond it the land falls over 4 (`SHORE_SLOPE`) to a sea bed under a sea at −0.4, islets rising from it, three to five sea stacks (narrow mesas) standing in it | grit, the marks at 60 %; tide lines 1.4 to 2 apart, wavering | 10 rocks, 30 rubble, none in the sea |
+| jungle | hills 8 to 11 high cut into terraces of real steps 1.9 to 2.5 high, each riser the last 14 % of its step (`TERRACE_TREAD`), steep enough to show a face; two or three gullies 3.4 wide carved down to a stream's bed 0.6 under the water's surface at −0.6 (`CHANNEL_BED`) | litter, 4 a tile: leaves, twigs, spores; root veins in the ink | 10 rocks |
+| giant | the field on a shelf of cloud: soft billows round it (two octaves of rounded puffs), the shelf's edge wandering 4 to 20 out, then a cloud sea at −0.8 with islets of cloud | grit, the marks at 35 %; broad soft streaks 2.6 to 3.6 apart | none |
+| ice | glacier plates in steps of 1 to 1.5 (the tread 85 % of a step), crevasses cut 1.8 to 2.6 deep along one noise's zero lines from 5 out, their walls in the ice's own deep shade (below), pressure ridges 1 to 1.5 high along another's; a mesa or none | fractures (`ground_fractures.png`): plates, crack stars; crack veins in the ink | 15 rocks, no crystals |
+| molten | basalt plates in steps of 0.7 to 1 sunk 1.7 (`BASALT_SINK`) where the relief is full, the lowest under a lava sea at −0.5; pools sunk under it; two or three lava channels carved to a bed under it; two or three cones with craters (`_cone_profile`) | fractures; seams glowing in the lava's colour (veins lit from within, half as strong on the field) | 30 rocks |
+| crystal | geode terraces: up to seven steps rising outward in rings round the field, wobbling; two to four faceted pits (`Biome.faceted`, `_pit_profile`): six-sided, turned by a phase of their own, walls stepping down in three ledges to a flat floor 0.3 radii deep, no rim, their walls in the crystal colour (the steep tint), a glow pooled in their floors at −1 | fractures; light facet veins | 15 rocks, 10 to 14 crystal clusters 1.4 times the home's |
+| shattered | blocks broken at faults into ledges (steps 1.6 to 2.4, the riser the last 7 %), chasms cut 3 to 4 deep from 5 out, two to four craters, one or two broken mesas | the home's craters; crack veins in the ink | 60 rocks |
+| fungal | fat swollen mounds 2.6 to 3.4 high with soft flanks, bulging ridges like something growing under the ground, sunken hollows with a soft rim round them, their floors under spore pools at −0.5; no strata on any face (`strata_strength` 0), so nothing reads as eroded rock | litter, 4 a tile; broad light mycelium veins, 5 to 6.5 across | none |
+
+An ice world's steep faces take its ice's own deep shade, not its second colour: its ground 0.18
+darker in Oklab L, at least 0.06 in chroma, its hue turned half way to blue (`ICE_DEEP`, `ICE_BLUE`),
+so a crevasse reads as a deep step of the ice under a pale lip. A land with a liquid carves its
+channels after its relief, down to a bed `CHANNEL_BED` under the surface (`_carved`): a jungle's
+streams, a molten world's lava channels; without one, a channel is cut into the ground as at home.
+
+**Ground pattern** (`ground_pattern.gdshaderinc`, in both the ground and the terrain shader; the
+home sets none of it, and the terrain skips it entirely there): the marks come from the biome's
+atlas (`Biome.atlas`, only that one loaded; the home's craters, pits and their stipple only on rock
+and shattered worlds, the three new atlases holding none: grit is grains, pebbles, shards and short
+cracks, litter leaves, twigs and spores, fractures three- to five-cornered plates, crack stars and
+shards; the three new atlases are the field texture's layout and
+channels, `tools/gen_textures.gd`'s `_draw_ground`), at `marks_strength` (the home's 1). Over them,
+on the field's cells carried outward so they run on under the kerb: ripples, crests across the wind
+`ripple.y` apart, a dark band `ripple.z` of the period wide and a light one after it, wandering
+`ripple.w` periods on a value noise and broken into strokes; and veins, the zero lines of two value
+noises thickened to a share of their range, in the ink, a light tone (the field's light 35 % towards
+white) or the glow, lit from within (`EMISSION`) when they glow. Both fade out before their lines fall
+under a pixel or two.
+
+**Liquids** (`liquid.gdshader`, `BaseView._build_liquid`): one mesh at the liquid's level, never under
+the field: a sea (ocean, giant) has a flat square ring from the field's flat border out to
+`TERRAIN_EXTENT`, all of it deep, and over it, a hundredth higher, a strip on the terrain's own lattice
+cells wherever part of a cell is under the surface and part within 1.6 of it (`LIQUID_SHALLOW`), each
+point carrying how deep the ground lies under it in its colour's alpha, so the shallows and the shore
+line follow the land exactly; a liquid only in hollows (lava, a jungle's streams, a fungal world's
+spore pools, a crystal world's glowing pit floors) has the strip alone, on every wet cell.
+In flat bands: the shallows to 0.7 deep, the deep beyond, a shore line 0.06 deep (white foam, a dark
+crust on lava), short streaks drifting along the wind on the animation clock (pale glints on water,
+dark crust on lava, none on cloud), lava lit from within (a crystal world's pit glow the same, in the
+glow colour). A sea, a stream and a spore pool take a water's colours (`GroundPalette._water`): from
+the planet's sea (ocean), its swamps' second colour (jungle), its glow (fungal). Scenery stands only on
+ground 0.25 or more above a liquid (`_dry`).
+
+**Budgets**: a planet's land stays within 20 % of the home's 102,018 triangles (93,000 to 112,000 over
+the `raid_terrain` scenario's 30 planets, its props included: the lattice is the home's, the mesas, sea
+stacks, the liquid's strip and the props vary; the rocks are fewer where props stand), up to three
+draws more (a liquid, the props' body and outline), and a battle's frame within 15 draw calls of the
+home's (339 to 345 against 341 at the scenario's framing). The atlases add 3 × 1024² RGBA8 images to
+the repository (about 0.4 MB of PNG) and, while a battle runs, one of them, about 5.6 MB with its
+mipmaps, to video memory. A planet's land builds in about the home's time (medians 150 and 151 ms
+headless on the development Mac, props included), and a planet's battle opens in about a practice
+raid's, the two opened in turn (medians 260 and 261 ms headless; the scenario checks it rendered too).
 
 ## Planets
 
