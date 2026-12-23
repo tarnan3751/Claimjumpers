@@ -12,12 +12,9 @@ extends HarnessScenario
 ## it now (its offset), its side, its look and whether it is shown; and the selection marker's alpha
 ## and its centre less its planet's. Then, per phase:
 ##   (a) no jump: no frame moves a label's offset by more than JUMP_SHARE of what it moves over the
-##       WINDOW frames either side (while it is kept inside the room, SystemMap.label_kept_in, where it
-##       may ride along the room's edge or stop there as its planet moves on, the less of that and how
-##       much farther it moved on screen than its planet did; the marker's, how far it went); a step
-##       of under JUMP_FLOOR px always passes, and one within WINDOW frames of the phase's start or
-##       end, or of a frame the label was not seen in, is not judged; so every move is spread over
-##       frames;
+##       WINDOW frames either side (the marker's, how far it went); a step of under JUMP_FLOOR px
+##       always passes, and one within WINDOW frames of the phase's start or end, or of a frame the
+##       label was not seen in, is not judged; so every move is spread over frames;
 ##   (b) no pop: the same of its alpha and the marker's (a step under POP_FLOOR passes);
 ##   (c) no chatter: no label changes twice within CHATTER_SECONDS, its side, its look (seen) and
 ##       its being shown counted together;
@@ -105,8 +102,6 @@ var _checking: bool = true
 var _steps: Array[PackedFloat32Array] = []
 var _fades: Array[PackedFloat32Array] = []
 var _offset: PackedVector2Array = PackedVector2Array()
-var _screens: PackedVector2Array = PackedVector2Array()
-var _kept: PackedByteArray = PackedByteArray()
 var _alpha: PackedFloat32Array = PackedFloat32Array()
 var _side: PackedInt32Array = PackedInt32Array()
 var _near: PackedByteArray = PackedByteArray()
@@ -423,8 +418,6 @@ func _begin(edges: bool = false) -> void:
 		_fades.append(PackedFloat32Array())
 		_changed[k] = -INF
 	_offset.resize(count)
-	_screens.resize(count)
-	_kept.resize(count)
 	_alpha.resize(count)
 	_side.resize(count)
 	_near.resize(count)
@@ -437,8 +430,6 @@ func _begin(edges: bool = false) -> void:
 	_frames = 0
 	for k: int in count:
 		_offset[k] = _offset_of(k)
-		_screens[k] = _map.label(k).get_global_rect().get_center() if k < count - 1 else _offset[k]
-		_kept[k] = 1 if k < count - 1 and _map.label_kept_in(k) else 0
 		_alpha[k] = _alpha_of(k)
 		_side[k] = _side_of(k)
 		_near[k] = 1 if k < count - 1 and _map.label_near(k) else 0
@@ -462,18 +453,10 @@ func _sample() -> void:
 		var offset := _offset_of(k)
 		var alpha := _alpha_of(k)
 		var both := alpha > 0.0 and _alpha[k] > 0.0
-		# A label's step: its offset's from its planet, or, kept inside the room (where it may ride
-		# along the room's edge, or stop there, while its planet moves on), the less of that and how
-		# much farther it moved on screen than its planet did; the marker's, how far it moved.
+		# A label's step: its offset's from its planet (a label held at the room's edge while its
+		# planet moves on changes its offset as steadily as the planet moves); the marker's, how far
+		# it moved.
 		var step := offset.distance_to(_offset[k])
-		if k < count - 1:
-			var on_screen := _map.label(k).get_global_rect().get_center()
-			var kept := _map.label_kept_in(k)
-			if kept or _kept[k] == 1:
-				var planet_moved := camera.unproject_position(_world(k)).distance_to(_truths[k])
-				step = minf(step, maxf(on_screen.distance_to(_screens[k]) - planet_moved, 0.0))
-			_screens[k] = on_screen
-			_kept[k] = 1 if kept else 0
 		# Unseen this frame or the last: no step (-1), and the steps near it are not judged.
 		_steps[k].append(step if both else -1.0)
 		_fades[k].append(absf(alpha - _alpha[k]))

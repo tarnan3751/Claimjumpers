@@ -1528,12 +1528,6 @@ func label_held(k: int) -> bool:
 	return _holding[k] == 1
 
 
-## Whether label `k` is kept inside the labels' room as drawn (gliding, held, or fading out after),
-## so it may stand still at the room's edge while its planet moves on.
-func label_kept_in(k: int) -> bool:
-	return _clamped[k] == 1
-
-
 ## The room the labels keep inside at the last layout (under the header and the hint, left of the
 ## sheet, on screen).
 func label_room() -> Rect2:
