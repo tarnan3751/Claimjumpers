@@ -21,11 +21,12 @@ extends RefCounted
 ##   twin       two walled compounds CHANNEL cells apart, each split by one wall line into an
 ##              inner room by the channel and an outer room: A's inner room the core, B's the
 ##              storages (or B one room stacked below A);
-##   citadel    three rings: the core room, an inner ring round it along the hull's top side (a
-##              U, a stepped ring, a ring cut in two, a T: never a plain rectangle), and the outer
-##              ring round it on the other three, every line between them essential and the
-##              hull's gaps out of line with the core, so the Command Center is three wall lines
-##              in from three sides;
+##   citadel    three rings: a small core room (the Command Center and the support), an inner
+##              ring round it against the hull's top side (never a plain rectangle), and the yard
+##              round it on the other three; the rings sit in a corner, along the whole top, over
+##              a yard split in two, or centred over a gate court. Every line between them is
+##              essential and the hull's gaps out of line with the core, so the Command Center is
+##              three wall lines in from three sides;
 ##   pinwheel   the core room, the rooms round it spokes turning one way, every spoke's line
 ##              essential and each spoke given a defence first, the hull's gaps never in line with
 ##              the core room, so no straight line in crosses fewer than two wall lines;
@@ -122,6 +123,9 @@ class Plan:
 	## Inside a room each that must hold a building (the pinwheel's spokes): the room's largest
 	## cell of the grid, inside its walls, for one middle or outer defence first.
 	var fill: Array[Rect2i] = []
+	## Whether the core room holds the Command Center and the support only, its other defences in
+	## the middle (the compact's and the citadel's).
+	var small_core: bool = false
 
 
 ## A design's rooms on one hull, in the canonical frame: a grid of cells, each a room's id, the
@@ -161,6 +165,9 @@ class Template:
 	var gaps_off_core: bool = false
 	## Whether each key room gets a defence first (Plan.fill).
 	var fill: bool = false
+	## Whether the core room holds the Command Center and the support only, as the compact's
+	## (Plan.small_core): the citadel's, so its rings stay small in a wide yard.
+	var small_core: bool = false
 
 
 const CORE := 0
@@ -269,28 +276,37 @@ static func _template(design: String, variant: int) -> Template:
 					t = _grid("OCO", "OCO", ["1C2", "3H4", "567"])
 			t.mouth = 0
 		"citadel":
-			# Three rings: the core room, an inner ring round it on the hull's top side, and the
-			# outer ring round the other three, so the Command Center is three wall lines in from
-			# three sides; the inner ring is never a plain rectangle.
+			# Three rings: the core room, an inner ring round it against the hull's top side, and
+			# the outer ring, the yard, round it on the other three, so the Command Center is
+			# three wall lines in from three sides. The variants differ at the scale of the whole
+			# base, where the rings sit along the top and how the yard lies, and in the inner
+			# ring's shape, never a plain rectangle.
+			var rooms := 2
 			match variant:
 				2:
-					# The inner ring stepped: the outer ring cuts into one corner of it.
-					t = _grid("KDCDK", "DCDK", ["12221", "12H21", "12211", "11111"])
+					# Rings along the whole top: the inner ring a T whose bar spans the hull, a deep
+					# yard below.
+					t = _grid("OKCKO", "KCKO", ["22222", "12H21", "12221", "11111"])
 				3:
-					# The rings offset to one side, the inner ring cut in two by radial lines.
-					t = _grid("KDCDO", "DCDK", ["12231", "12H31", "12231", "11111"])
-					t.key = PackedInt32Array([1, 2, 3])
+					# Two yards: the rings centred on the top, the yard split in two by a long wall
+					# from the inner ring down to the hull.
+					t = _grid("OKCKO", "KCKO", ["12223", "12H23", "12223", "11333"])
+					t.key = PackedInt32Array([1, 3])
+					rooms = 3
 				4:
-					# The inner ring a T: a bar along the whole top, a stem round the core.
-					t = _grid("KDCDK", "DCDK", ["22222", "12H21", "12221", "11111"])
+					# A keep centred on the top: a small ring, the yard deep on three sides, a gate
+					# court between the core and the yard.
+					t = _grid("OKCKO", "KCKO", ["12221", "12H21", "11C11", "11111"])
 				_:
-					# The inner ring a U round the core, a gate court closing its open side.
-					t = _grid("KDCDK", "DCKK", ["12221", "12H21", "11C11", "11111"])
+					# Rings in a corner: the inner ring against the top and a thin strip of yard from
+					# the side, the yard deep beyond; the inner ring stepped where it faces the yard.
+					t = _grid("KKCKO", "KCKO", ["12221", "12H21", "12211", "11111"])
 			if t.key.is_empty():
 				t.key = PackedInt32Array([1])
 			# The inner ring takes the middle defences, the outer the outer ones: one of each at
 			# least, and each ring room one first.
-			t.rooms = 2 if t.key.size() == 1 else t.key.size()
+			t.rooms = rooms
+			t.small_core = true
 			t.stored = false
 			t.fill = true
 			t.gaps_off_core = true
@@ -367,13 +383,14 @@ func _single(design: String, t: Template, box: Rect2i, centre: Vector2i, needs: 
 	var compact := design == "compact"
 	if not compact and needs.pods + (needs.stores if t.stored else 0) < t.rooms:
 		return null
-	var sizes := _size(t, needs, Vector2i.ONE * _room(box, needs), compact)
+	var sizes := _size(t, needs, Vector2i.ONE * _room(box, needs), compact or t.small_core)
 	var size := _extent(t, sizes)
 	if maxi(size.x, size.y) > mini(box.size.x, box.size.y):
 		return null
 	var plan := Plan.new()
 	plan.design = design
 	plan.gaps_off_core = t.gaps_off_core
+	plan.small_core = compact or t.small_core
 	_place_frame(box, centre, size, push)
 	_emit(plan, t, Vector2i.ZERO, _band(t.cols, sizes), _band(t.rows, sizes), needs)
 	return plan

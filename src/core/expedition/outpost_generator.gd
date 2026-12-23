@@ -929,7 +929,7 @@ func _inside(built: OutpostDesigns.Plan, inner: Array, depths: PackedInt32Array,
 			air.append(inner[i])
 			continue
 		var depth := depths[i]
-		if built.design == "compact" and depth == 0 and _targets(inner[i]) != "":
+		if built.small_core and depth == 0 and _targets(inner[i]) != "":
 			depth = 1
 		var hull := 0
 		if twin and depths[i] > 0:

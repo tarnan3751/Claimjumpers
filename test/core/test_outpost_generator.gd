@@ -794,7 +794,7 @@ func test_shipped_fields_keep_the_belt_out_and_the_storages_in() -> void:
 const GOLDEN := [
 	["keep", 1, [27, 8], [16, 7, 19, 19]],
 	["fort", 2, [26, 21], [15, 16, 19, 19]],
-	["citadel", 3, [20, 29], [11, 14, 27, 23]],
+	["citadel", 3, [21, 27], [12, 15, 24, 20]],
 	["pinwheel", 3, [17, 27], [12, 12, 23, 23]],
 	["twin", 3, [32, 16], [15, 26, 14, 11]],
 	["horseshoe", 4, [26, 23], [15, 12, 20, 25]],

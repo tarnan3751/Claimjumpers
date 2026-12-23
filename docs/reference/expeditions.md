@@ -182,15 +182,18 @@ the rest optional (the compact's deferred):
   the defences, B the storages in its inner room and the other half (its second variant stacks B,
   one room as wide as A, below A). It is drawn only where both compounds fit and B has something
   to hold.
-- **citadel**: three rings, the core room, an inner ring round it (along the hull's top side) and
-  the outer ring round the inner on the other three sides, every line between them essential and
-  the hull's gaps out of line with the core room, so the Command Center is three wall lines in
-  from three sides (two from the top). The inner ring is
-  never a plain rectangle: a U closed by a gate court, a ring with a step cut into it, a ring
-  offset to one side and cut in two by radial lines, or a T. The middle defences stand in the inner
-  ring and the outer defences in the outer, one in the outer ring first, so each breach opens a
-  closed ring with defences in it rather than the next wall. It is drawn only where the walls cover
-  its rings and it has a middle and an outer defence at least.
+- **citadel**: three rings: a small core room holding the Command Center and the support only (as
+  the compact's; its other core defences stand in the inner ring), an inner ring round it against
+  the hull's top side, and the outer ring, a yard, round that on the other three sides. Every line
+  between them is essential and the hull's gaps keep out of line with the core room, so the Command
+  Center is three wall lines in from three sides (two from the top). The variants differ at the
+  scale of the whole base, where the rings sit and how the yard lies, and in the inner ring's
+  shape, never a plain rectangle: the rings in a corner with the yard deep on two sides, the inner
+  ring stepped; the rings along the whole top, the inner ring a T; the yard split in two by a long
+  wall down from the rings; a small keep centred on the top, a gate court between it and the yard.
+  The middle defences stand in the inner ring and the outer ones in the yard, one in each yard
+  first, so each breach opens a closed ring with defences in it. It is drawn only where the walls
+  cover its rings and it has a middle and an outer defence at least.
 - **pinwheel**: the core room and the rooms round it long spokes turning one way, every spoke's
   line essential and every spoke holding a defence (one placed in each first), and the hull's gaps
   never in line with the core room, so every straight line in from the field's edge to the Command
@@ -259,17 +262,18 @@ twin (A left, B right, the channel between)
                         +----+
                         | S  |
                         +----+
-citadel (the inner ring 2 and 3, the outer ring 1; the hull's top side is the inner ring's)
- 1 U and a gate court  2 stepped inner ring  3 offset, radial cuts  4 a T round the core
- +-+-------+-+         +-+-------+-+         +-+-----+-+---+       +-----------+
- | |   2   | |         | |   2   | |         | |  2  |3|   |       |     2     |
- | | +---+ | |         | | +---+ | |         | | +---+ |   |       +-+ +---+ +-+
- |1| | H | |1|         |1| | H | |1|         |1| | H | | 1 |       |1| | H | |1|
- | +-+---+-+ |         | | +---+-+ |         | | +---+ |   |       | | +---+ | |
- |   | C |   |         | |  2  |   |         | |  2  | |   |       | |   2   | |
- |   +---+   |         | +-----+   |         | +-----+-+   |       | +-------+ |
- |     1     |         |     1     |         |      1      |       |     1     |
- +-----------+         +-----------+         +-------------+       +-----------+
+citadel (the core room H small, the inner ring 2, the yard 1 and 3; the hull's top side is the inner ring's)
+ 1 rings in a corner   2 rings along the top 3 two yards           4 a keep, a gate court
+ +-+---------+------+  +----------------+    +-----+-------+---+   +-----+-------+-----+
+ | |    2    |      |  |       2        |    |     |   2   |   |   |     |   2   |     |
+ | | +---+   |      |  +---+ +---+ +----+    |     | +---+ |   |   |     | +---+ |     |
+ |1| | H |   |      |  |   | | H | |    |    |  1  | | H | | 3 |   |  1  | | H | |  1  |
+ | | +---+ +-+   1  |  | 1 | +---+ |  1 |    |     | +---+ |   |   |     +-+---+-+     |
+ | |   2   |        |  |   |   2   |    |    |     |   2   |   |   |       | C |       |
+ | +-------+        |  |   +-------+    |    |     +---+---+   |   |       +---+       |
+ |                  |  |       1        |    |         |       |   |          1        |
+ |                  |  +----------------+    |    1    |   3   |   +-------------------+
+ +------------------+                        +---------+-------+
 
 pinwheel (every spoke's line standing, no gap in line with the core)
  1 four spokes         2 three spokes        3 hooked spokes       4 core off centre
@@ -329,7 +333,7 @@ while the deck has enough of them.
 **Designs by level.** On the shipped data (easy and even weighing the eight designs alike, hard
 the citadel at half the others), the share of fields of each design by the player's Command
 Center, measured over sector seeds 1 to 200 (the fallbacks where the walls are few; the twin does
-not fit hard from 6, nor the citadel even):
+not fit hard from 6):
 
 | Player CC | easy | even | hard |
 |---|---|---|---|
@@ -338,9 +342,9 @@ not fit hard from 6, nor the citadel even):
 | 3 | compact | compact | compact |
 | 4 | twin 63%, compact 36% | compact | fort 19%, keep 19%, horseshoe 18%, twin 19%, courtyard 22% |
 | 5 | keep 32%, horseshoe 33%, twin 33% | keep 26%, horseshoe 23%, twin 23%, courtyard 25% | fort, keep, horseshoe, twin, pinwheel, bastions, courtyard (11 to 16%) |
-| 6 | fort, keep, horseshoe, twin, pinwheel, courtyard (14 to 18%) | the same six (13 to 19%) | fort, keep, horseshoe, pinwheel, bastions, courtyard (14 to 18%) |
-| 7, 8 | those six and bastions (12 to 15%) | the same seven (10 to 17%) | those six and the citadel (7%) |
-| 9, 10 | all eight (10 to 15%) | as at 7 | as at 7 |
+| 6 | fort, keep, horseshoe, twin, pinwheel, courtyard (14 to 18%) | the same six (13 to 19%) | fort, keep, horseshoe, pinwheel, bastions, courtyard (13 to 17%), citadel 7% |
+| 7 | all eight (10 to 15%) | those six and bastions (10 to 17%) | as at 6 |
+| 8 to 10 | as at 7 | all eight (8 to 15%) | as at 6 |
 
 The compact's variants appear as its walls allow: below Command Center 5, 65% of fields are the
 compact's first variant or the ring (every easy and even field at 1 to 3, whose 50 to 60 walls
@@ -401,7 +405,8 @@ a deploy zone exists all round.
    The core room and the inner lines have no gaps: the band's gaps are the only openings, and the
    horseshoe's mouth leads only into its closed court.
 7. **Inside**: the Command Center at its place in the core room; the core defences at slots spread
-   round the core room (the compact's core holds only the support; its other defences go below);
+   round the core room (the compact's and the citadel's core holds only the support; their other
+   core defences go with the middle ones);
    the air-only defences at slots spread round the whole hull (a twin's dealt to its two compounds
    in turn); one inside defence in each of the bastions' pods, the shortest-ranged first; the middle
    defences at slots spread on their track; the storages round the core (the
