@@ -25,7 +25,8 @@ HUD never lets a tap through to select or drag what lies under it. Each meter's 
 drone meter are `MOUSE_FILTER_STOP`, and a meter's own parts (trough, fill, amount, icon) are IGNORE,
 so the root is what a touch lands on; the gaps between the meters pass a touch to the world. The
 toast is IGNORE, so it never blocks the world while it shows. The Expedition button's starburst is
-IGNORE, so a touch on it presses the button. The system map's root, its labels and its layout
+IGNORE, so a touch on it presses the button, and so are the Train button's, its mark and a locked
+Train tab's padlock. The system map's root, its labels and its layout
 containers are IGNORE, so a touch on its empty space reaches its scene's own `WorldInput`; its
 buttons, its title's slab, its hint and its sheet's panel stop theirs (**System map**).
 
@@ -90,13 +91,13 @@ space every other text, the building view's timer label included, wider.
 | Trough `TROUGH` | `1A124F` | the meters' troughs, the info panel's stats' bars, a refused upgrade button |
 | Stat green `STAT_FILL` | `6FE06A` | the one fill of the info panel's stats' bars (the mock-up's green) |
 | Yellow `GOLD` and its band `GOLD_BAND` | `FFE135`, `FFF48F` | commit and spend: Build, Place, the upgrade button, Attack, the battle's Return; the toast, the bursts, the lock strips, the deploy cards' and the result tiles' count chips, a full meter's digits and line, the cleared stamp, won stars, a victory's banner, the result's destruction; the info panel's name, a next level's value and its gain's stripes |
-| Select cyan `ACCENT` and its band `ACCENT_BAND` | `3EDCFF`, `A8F3FF` | the selected and the safe only: the selected tab, Done, Train, Make and Research, Scan, Keep fighting, free drones |
+| Select cyan `ACCENT` and its band `ACCENT_BAND` | `3EDCFF`, `A8F3FF` | the selected and the safe only: the selected tab, Done, Train, Make and Research, the Train button, the Train panel's chosen chip, Scan, Keep fighting, free drones |
 | Raid orange `RAID` and its band `RAID_BAND` | `FF4A2E`, `FF9166` | the Expedition button |
 | Alert red `ALERT` | `FF3B5C` | the close buttons, a shortfall's strip and every other reason a build card gives, a refusal's toast mark; in battle End and End battle, a defeat's banner and the slab behind a victory's |
 | Shortfall `SHORT` | `E3183D` | a cost number the base cannot pay |
 | Text `TEXT`, dim `TEXT_DIM` | `FFFDF3`, `D5CDFA` | text on the dark panel |
 | Ink dim `INK_DIM` | `57506B` | dim text on paper (a build card's time) |
-| Locked `LOCKED_CARD`, `LOCKED_BLOCK`, `DARK_STRIP` | `CFCBD8`, `8B86A0`, `4A4560` | a locked build card's face, its header block and its name strip; `DARK_STRIP` also a maxed card's "Max built" |
+| Locked `LOCKED_CARD`, `LOCKED_BLOCK`, `DARK_STRIP` | `CFCBD8`, `8B86A0`, `4A4560` | a locked build card's face, its header block and its name strip; `DARK_STRIP` also a maxed card's "Max built"; `LOCKED_CARD` a locked Train tab (`TabLocked`, its words `INK_DIM`) |
 | Disabled `DISABLED_FILL` | `8B86A0` | a button that cannot be pressed now, without its band, its text at 55 % |
 | Card `CARD`, `CARD_DISABLED` | `3B3670`, `2E2B55` | `CARD` no surface's since the sector map's restyle (the icon sheet's card page); `CARD_DISABLED` the debug row's chips |
 | Resource colours | `rules.json`, `Catalog.resource_color`: metal `7FB2EE`, crystal `D05CFF`, antimatter `6B5BFF`, the set's own (**Icons**) | the meters' fills (the icons have their own colours) |
@@ -155,7 +156,9 @@ border, 12 thick (`SCROLL_BAR`), its grabber paper in a 2 px ink border (yellow 
 `StyleBoxFlat`s, so a scroll builds nothing.
 
 **Touch sizes.** The tabs are 56 tall and at least 110 wide (`TAB_SIZE`), their words setting the
-rest, the close buttons and the gear 56×56, Build 150×72 and Expedition 220×72, the place bar's
+rest, the close buttons and the gear 56×56, Build 150×72, Train 176×72 (compact on a 16:9 screen: Build
+108×72, Train 112×72) and Expedition 220×72, the Train panel's chooser chips 184×56 (`CHOICE_SIZE`), the
+place bar's
 Cancel and Place 170×72; the build cards 204×224; the settings panel's sliders, Mute and close 56
 tall, the info panel's Upgrade 72 tall, its Train, Make or Research 150×72 at least (`ACTION_SIZE`)
 and its Move 120×72 (`MOVE_SIZE`); the army panel's cards the build cards' 204×224 and its queue's
@@ -178,12 +181,13 @@ area**), every other part. The root comes after the panel, so its parts draw ove
 | Part | Where | Contents |
 | --- | --- | --- |
 | Top bar | top, `MARGIN` (16) in, a column across the width | First row, from the left: a meter per resource in catalog order, then the drone meter (**Top bar**). The army's housing is not here: it shows in the training facilities' UI (**Info panel**, **Army panel**). |
-| Build button | bottom right, `MARGIN` from the safe area's corner, 150×72 | "BUILD" in Bangers 38, ink on yellow with its band; opens the build panel (**Build panel**). Hidden while placing or painting, and while the build panel or the army panel is open. |
-| Expedition button | bottom left, `MARGIN` from the safe area's corner, 220×72 | "EXPEDITION" in Bangers 38, paper outlined in ink (5 px) on raid orange with its band, with a starburst 54 across (`HudIcon` "starburst", yellow) centred on its top right corner: the open fields' count in `BadgeText` (Bangers 24, ink), turned 8 degrees, hidden at none. Emits `expedition_pressed`. Shown with Build, and hidden while the build panel or the army panel is open across its corner (`_show_expedition`). |
+| Train button | bottom right, `MARGIN` from the safe area's corner, 176×72 (`TRAIN_SIZE`) | "TRAIN" in Bangers 38, ink on cyan with its band (`TrainButton`: Build's shape, the cyan of the info panel's Train, the selected and the safe), after the army's sticker (`HudIcon` "army", 40 across, 18 in from its left, sinking with the button); a starburst as Expedition's centred 21 px in from its top right corner (`TRAIN_BADGE_AT`, so it keeps inside the margin) counting the units and abilities queued in every producer and the Foundry, hidden at none. Opens the army panel as the Train panel (**Train panel**). Shown and hidden with Build (`_show_buttons`). Compact where the full pair leaves the info panel no room (**Info panel**): 112×72, `TrainCompact`, 12 px round its word, no sticker, the badge kept. |
+| Build button | bottom right, left of Train, 16 px between them (`BAR_GAP`), 150×72 | "BUILD" in Bangers 38, ink on yellow with its band; opens the build panel (**Build panel**). Hidden while placing or painting, and while the build panel or the army panel is open. Compact with Train: 108×72, `BuildCompact`, 12 px from Train (`COMPACT_GAP`). |
+| Expedition button | bottom left, `MARGIN` from the safe area's corner, 220×72 | "EXPEDITION" in Bangers 38, paper outlined in ink (5 px) on raid orange with its band, with a starburst 54 across (`HudIcon` "starburst", yellow) centred on its top right corner: the open fields' count in `BadgeText` (Bangers 24, ink), turned 8 degrees, hidden at none. Emits `expedition_pressed`. Hidden while placing and while the build panel or the army panel is open across its corner (`_show_expedition`). |
 | Build panel | bottom, the screen's full width | Slides up over the bottom of the screen (**Build panel**). |
 | Place bar | bottom centre | The floating panel holding `Cancel` (paper) and `Place` (170×72); `Place`, yellow, is disabled unless the ghost is valid. While walls are painted it reads `Done`, cyan, and is always enabled: there is nothing to confirm. |
-| Info panel | bottom centre, 716 wide | The building's picture on its tile, its name, its level's chip and the close button; a row per stat with its mark and bar; Upgrade (or its progress while busy, or "MAX LEVEL"), Train, Make or Research, and Move (**Info panel**). |
-| Army panel | bottom, the screen's full width | Slides up in the build panel's place: a producer's training, the Foundry's making or the lab's research, its cards beside a queue column (**Army panel**). |
+| Info panel | bottom, 716 wide, between Expedition and Build | The building's picture on its tile, its name, its level's chip and the close button; a row per stat with its mark and bar; Upgrade (or its progress while busy, or "MAX LEVEL"), Train, Make or Research, and Move (**Info panel**). |
+| Army panel | bottom, the screen's full width | Slides up in the build panel's place: a producer's training, the Foundry's making or the lab's research, its cards beside a queue column (**Army panel**); opened by Train, the Train panel, a tab per training building type (**Train panel**). |
 | Toast | top centre, 96 down (`TOAST_TOP`), clear of the top bar; while the system map is open, in its header (**Messages**) | A yellow caption box with its kind's mark and a line (**Messages**), that fades out after 1.8 s over 0.6 s, then hides. |
 | Settings gear | top right, `MARGIN` from the safe area's corner, 56×56 | The gear (`HudIcon`'s `gear` mark, 36 px, in ink) on paper (`GearButton`, slanted, a 5 px shadow); toggles the settings panel under it (**Settings**). |
 | Debug row | debug builds only (`OS.is_debug_build()`): under the top bar's row, at the left | A "DEV" label (Lilita One 14, dim, outlined over the world) over three grey chips, 132×40 (`DEBUG_SIZE`; `CARD_DISABLED`, a 2 px ink border, dim Lilita One 16), 10 apart: Practice raid, which emits `practice_pressed`, Template base, which emits `template_pressed`, then Reset base, which emits `reset_pressed`. Demoted so a tester never takes them for the game's; the only text under 17 px. |
@@ -414,16 +418,21 @@ are busy" toast and the cards' "No free drone" also name the drones.
 `refresh(state, selected_id, placing, ghost_ok, painting)` is called by `main.gd` once in a
 frame after the tick or any state change (`main._process`, `input-camera.md`), and on every
 selection change; `painting` is `PlacementController.is_painting()`, which turns `Place` into
-`Done`. It updates the meters, the drone meter and the Expedition button's badge (the field count
-less the sector's cleared fields), each text set only when what it shows changed, then:
+`Done`. It updates the meters, the drone meter, the Expedition button's badge (the field count
+less the sector's cleared fields) and the Train button's (the units and abilities queued, counted
+with the capacities, once per `buildings_revision`, which every command and every unit trained or
+ability made moves), each text set only when what it shows changed, then:
 
 - **placing** (painting included) → the build panel closes, Build hides and the place bar shows;
 - **a building selected** (`selected_id` in `state.buildings`) → the build panel closes and the
   info panel shows, unless the army panel is open on that building;
-- **otherwise** → neither bar nor panel shows; Build does, unless the build panel is open.
+- **otherwise** → neither bar nor panel shows; Build and Train do, unless the build panel is open.
+
+Build and Train hide together (`_show_buttons`): while placing and while a bottom panel is open.
 
 The army panel belongs to the building it opened on: placing, a deselection or the selection of
-another building closes it. The cards are refreshed only while the build panel is open (and when
+another building closes it (the Train panel selects the building it acts on, so the same rule holds
+for it; on a locked tab it acts on none, 0, and nothing is selected). The cards are refreshed only while the build panel is open (and when
 it opens), and only the selected tab's, the buildings counted by type once for every card's
 "built / max". The army panel's content is rebuilt after `BaseState.changed`, which the HUD
 connects to itself from the state `refresh` is given (`_watch`): a change marks it stale, and the
@@ -460,7 +469,7 @@ they catch up on the next state change or tick.
 **Opening and closing.** Closed at start. The Build button opens it; opening it over a selected
 building's info panel, or over the army panel, first emits `close_pressed`, as the info panel's
 Close would, so the two never show together. It spans the screen's full width and owns its bottom
-edge: while it is open Build and Expedition are hidden (they come back as it closes, unless placing
+edge: while it is open Build, Train and Expedition are hidden (they come back as it closes, unless placing
 has begun), and its own close button closes it, as do picking a card, starting placement or
 painting, and selecting a building in the world (`refresh`). `is_menu_open()` is true from the press
 that opens it until the one that closes it. It slides by a `Tween` on its position: up from below
@@ -652,9 +661,14 @@ panel opens.
 
 The selected building's panel, the floating panel (`PanelContainer`'s shape, the halftone in its
 corner) at the bottom centre, `MARGIN` up from the safe area's bottom, between Expedition and Build,
-which stay shown. **One width for every building**: 716 px (`INFO_WIDTH`), narrower only where the
-safe area leaves less than that between 274 px (`INFO_CLEAR`: Expedition, its burst and some room) in
-from either side of it (`apply_safe_area`); it grows upward with its rows. The target is the chosen
+which stay shown, and Train. **One width for every building**: 716 px (`INFO_WIDTH`), narrower only
+where the safe area leaves less than that between 274 px (`INFO_CLEAR`: Expedition, its burst and some
+room) in from either side of it (`apply_safe_area`). The room it leaves at its right holds Build and
+Train: where that is less than 380 px (`INFO_CLEAR_RIGHT`: Train, the gap, Build and room for the
+panel's shadow), as on a 16:9 screen (282 at 1280 wide; a 19.5:9 phone has 422), the pair goes
+**compact** (`_set_compact`, `bar_compact()`: Build 108 and Train 112 wide, 12 apart, Train without its
+sticker; 270 px with the room, `INFO_CLEAR_COMPACT`), which always fits, as the panel leaves at least
+`INFO_CLEAR`. So all three buttons show beside the panel at every size. It grows upward with its rows. The target is the chosen
 mock-up's `ref-building-selected.png`.
 
 **Header.** At the left the picture's tile, 104 px square (`INFO_TILE`), its block in the building's
@@ -755,9 +769,12 @@ a `PanelContainer` outside the root in the build panel's shape (`BuildPanel`: th
 opaque, the 6 px ink line along its top, the halftone), the screen's full width at its bottom edge,
 its content padded into the safe area (`apply_safe_area`), the same slide (`_slide`, **Build panel**)
 with `ui_open` and `ui_close`, its height the build panel's (336 at 720p), more if its content needs
-it. It owns the bottom edge as the build panel does: **Build and Expedition are hidden while it is
-open** (`_open_army`) and come back on every way it closes (`_close_army`: its close button, a
-deselection, another building selected, placing begun, which keeps Build hidden till it ends). It
+it. It owns the bottom edge as the build panel does: **Build, Train and Expedition are hidden while
+it is open** (`_open_army`) and come back on every way it closes (`_close_army`: its close button, a
+deselection, another building selected, placing begun, which keeps Build hidden till it ends). It has
+two ways in, the info panel's Train, Make or Research (below) and the Train button (**Train panel**);
+`_open_army(page, id)` slides it up and `_show_army(page, id)` sets what it shows for building `id`,
+which the Train panel calls again to change tab or building with the panel up. It
 stops every touch on it; its layout containers take none. Hidden while closed.
 
 **Header**, across the top, 20 px in from the left: the building's name in the info panel's style
@@ -872,6 +889,60 @@ as its large entry, without a cancel (there is nothing to cancel): its picture o
 left (`research_seconds_left`); "Nothing researching" with none. `research_line()` reads it in words,
 "Researching Ranger to Lv 2: 30s left" (`research_unit`, `research_ability`; a unit's and an
 ability's share the one slot).
+
+## Train panel
+
+The Train button opens the army panel as the **Train panel**: one panel for every producer's training
+and the Foundry's making. Its content is the army panel's own, the same nodes built by the same code
+from the same state (`_show_army`, `_refresh_training`, `_refresh_making`, the queue column): a unit
+trained, a cancel, a unit finishing or a resource spent shows in whichever way the panel was opened,
+since only one bottom panel is ever open and both ways show the one. Every command still goes through
+the signals the building's panel emits (`train_pressed`, `cancel_training_pressed`, `make_pressed`,
+`cancel_making_pressed`) with the id of the building the panel acts on.
+
+**Header.** In place of the building's name and level (`_set_door`): a tab per type in
+`_train_types`, the producing types (`catalog.units_of_producer` not empty) in `catalog.menu_order`
+order, then the Foundry (`catalog.foundry_type`), each the build panel's tab (`TabButton`, 56 tall,
+its display name in Bangers 27, `ui_tab`), the one shown `TabSelected`, raised cyan; then the close
+button, which closes the panel and selects again what was selected when Train opened it (`_train_from`):
+that building, whose info panel comes back, as the building's own panel's close goes back to its info
+panel, or nothing (`select_pressed`). A tab whose type the base has
+none of is **locked**: grey (`TabLocked`: `LOCKED_CARD`, its words `INK_DIM`) with the `lock` sticker,
+24 across, on its top right corner (`LOCK_MARK_AT`), and the padlock stays while it is the one shown.
+The housing meter moves from the header to the queue column's heading, at its right, on the
+training tabs.
+
+**Body.** Before the cards, the **chooser**: a chip per building of the tab's type, by id (184×56,
+`CHOICE_SIZE`, 8 apart; paper, `ChoiceButton`, or for the building acted on cyan, `ChoiceSelected`,
+not raised; `ui_tab`), each its building's level ("LV 10", `LevelText`) over its queue's state, 17 px
+(`QueueHeadTime`, dim on paper; on the chosen chip's cyan in ink, `ChoiceStatus`): "Idle", "2 queued",
+"Upgrading" or, with units waiting, "Upgrading · 3 queued" (the chip is as wide as that with two
+digits), or `_building_word` while it is first built (its cards then locked, at level 0). Each building trains or makes in a queue of its own and the housing
+is shared (`core-economy.md`), so the chooser says which queue the cards fill. Pressing a chip shows
+the page on that building and **selects it in the world** (`select_pressed(id)`, which `main.gd`
+connects to `placement.select`), so it is outlined as a tap would; the panel is set on the building
+before the selection, so the refresh the selection makes keeps it open. Then the page's cards and the
+queue column, as on the building's own panel.
+
+**Which tab, which building.** Train opens on the tab of the producer or Foundry selected, on that
+building; else on the tab last used while the game runs (not saved), else the first whose type the
+base has, else the first. Opening a tab, the panel acts on the building of its type that would
+finish what is queued at it soonest (`_soonest`: the least time left in its queue, the head's
+`training_seconds_left` or `making_seconds_left` and the rest's whole times, plus its upgrade's
+`seconds_left` while it is busy, a building still first built last, ties by id), which is selected.
+
+**A locked tab** shows its type's cards locked, at level 0 (each "DRYDOCK 1" and so on, as a producer
+too low shows them), no chooser, and in the queue column, in place of "Nothing queued", a notice on
+the locked cards' yellow lock strip (`LockNotice`: a 4 px border and shadow, slanted, turned -3
+degrees) with the padlock: what it needs in the build panel's words, "Needs Command Center 5" while
+the Command Center allows none of the type (level 1's `requires_cc`), else "Build a Drydock"
+(`_train_need`). Nothing is selected.
+
+The Train panel reads the state as the army panel does: rebuilt after `BaseState.changed`, its
+chooser's chips and the tabs' padlocks with it (`_refresh_train_door`, which counts the buildings by
+type and reads each chip's queue size, copying nothing); a tick only counts the head down. A new
+state (Reset base, Template base) closes the army panel, whichever way it opened (`_watch`): a locked
+tab acts on no building, so the deselection the new base makes would not close it. `train_menu` checks it (`tools/harness/README.md`).
 
 ## System map
 
@@ -1251,8 +1322,8 @@ system map hides it with the other base parts (`show_base`).
 
 The HUD plays its own sounds on `audio` (main's `Audio`, `audio.md`, **Hooks**). `_button(text,
 size, variation, tap)` connects its `pressed` to the tap it names: `ui_tap` (the default: Build,
-Expedition, Place, Train, the upgrade), `ui_tap_soft` (the close buttons, Close, the debug chips,
-the gear, Mute), `ui_tab` (the tabs), `card_press` (the build and army cards), `cancel` (Cancel), or none
+the Train button, Expedition, Place, Train, the upgrade), `ui_tap_soft` (the close buttons, Close,
+the debug chips, the gear, Mute), `ui_tab` (the tabs, the Train panel's and its chooser's chips), `card_press` (the build and army cards), `cancel` (Cancel), or none
 (a queue entry's cancel, whose refund or refusal sounds). The build and army panels play `ui_open` and
 `ui_close` whenever they slide, by any path, while the HUD shows. A disabled card (locked, or refused for now) takes no
 press, so its `gui_input` is read: a finger lifted within 16 px of where it came down
@@ -1407,6 +1478,7 @@ shows at that edge), `toast_text()`.
 | `cancel_making_pressed(id, ability)` | a making queue entry | `main._on_cancel_making_pressed`: `placement.cancel_making`, "Refunded" or the error toasted |
 | `research_ability_pressed(ability)` | an ability's research card | `main._on_research_ability_pressed`: `placement.research_ability`, an error toasted in `research_error_text` |
 | `expedition_pressed` | the Expedition button | `main.open_system_map` (**System map**) |
+| `select_pressed(id)` | the Train panel: opening, a tab, a chip (0 on a locked tab) | `placement.select` |
 
 ## Queries for the harness
 
@@ -1452,7 +1524,13 @@ meter's fill, the queue column's head's;
 `toast_text()` the toast's text while it shows, `toast_rect()` its box on the screen (no rect while
 hidden) and `toast_kind()` the kind of the last one.
 `expedition_button()` is the Expedition button and `expedition_badge()` its badge's count ("" while
-the badge is hidden). The system map's own queries are under **System map**.
+the badge is hidden); `train_button()` and `train_badge()` the same for Train (its count of what is
+queued), and `bar_compact()` whether Build and Train are compact (**Info panel**). The Train
+panel: `is_train_panel_open()` (open or opening), `train_tab()` the type shown, `train_tab_button(type)`
+and `train_tab_locked(type)`, `train_notice()` a locked tab's words ("" while none shows),
+`army_building()` the building the army panel acts on (0 on a locked tab), `train_choices()` the
+chooser's buildings in its order, `train_choice(index)` a chip's button and `train_choice_text(index)`
+its words, "Lv 10, 2 queued". The system map's own queries are under **System map**.
 `MENU_OPEN_SECONDS` and `MENU_CLOSE_SECONDS` say how long to wait for a slide.
 `is_panel_open()` whether the build, army or settings panel is open or opening. The settings:
 `gear_button()`, `settings_open()`, `settings_values()` (`{"music", "sound"}`, 0 to 100, and

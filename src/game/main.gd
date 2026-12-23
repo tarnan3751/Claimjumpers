@@ -174,6 +174,7 @@ func _ready() -> void:
 	hud.cancel_making_pressed.connect(_on_cancel_making_pressed)
 	hud.research_ability_pressed.connect(_on_research_ability_pressed)
 	hud.expedition_pressed.connect(open_system_map)
+	hud.select_pressed.connect(placement.select)
 	system_map.closed.connect(_on_system_map_closed)
 	system_map.world_swapped.connect(_show_system)
 	system_map.scan_pressed.connect(_on_scan_pressed)

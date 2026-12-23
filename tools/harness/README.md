@@ -1116,7 +1116,10 @@ defence tab, the top bar, the Build button, the tabs and the first card keep ins
 less `Hud.MARGIN` (Build hidden under the open panel), while the panel reaches the screen's sides
 and bottom edge; it screenshots
 that. Back on the whole screen, a real one-finger drag across the card strip scrolls it and
-presses nothing. Last, it presses Build, resizes the window to 1280x900 two frames into the
+presses nothing. Then at the whole screen and under the inset it selects the Command Center: its info
+panel is centred, and Expedition, Build and Train all show beside it, inside the inset, none of them
+touching the panel or its hard shadow (Build and Train compact at both; `info-1280`, `info-1184`).
+Last, it presses Build, resizes the window to 1280x900 two frames into the
 opening slide, and checks that the panel ends open on the new bottom edge, and screenshots it. On
 the fresh base it also checks each resource meter's icon, its sticker's edge and shadow included
 (`HudIcon.drawn_rect()`), ends before its amount's digits, at the amount shown and at "9.9M / 9.9M".
@@ -1168,6 +1171,41 @@ reaches the world (a counter on `WorldInput.tapped`). It screenshots the academy
 Train, the training panel with the queue, after the first unit trained, the research panel with a
 research running, the building selected outside, the Hangar's info panel, and the level 1
 academy's locked cards.
+
+`scenarios/train_menu.gd` checks the Train button and the Train panel (`docs/reference/hud.md`,
+**Train panel**). On a fresh base: Train and Build inside the safe area at their sizes, Build left of
+Train 16 px apart, both clear of Expedition, Train's burst inside the safe area; both hidden while
+placing and under the build panel; Train opening the Train panel (`ui_tap`, `ui_open`) on the Cadet
+Academy's tab with Build, Train and Expedition hidden, every tab locked, the tab's notice "Build a
+Cadet Academy", no building acted on or selected, the Ranger's card locked; the Drydock's tab
+(`ui_tab`) reading "Needs Command Center 5" with its own cards locked, a real touch on one buzzing and
+queuing nothing; the close (`ui_close`) bringing the buttons back. A Cadet Academy placed and not
+finished: Train opens on it, its chip "Lv 1, Building…", its cards locked; finished, "Lv 1, Idle". The
+Command Center upgraded and a Hangar built (the stock set high enough, as `construction_drone` does),
+Train touched beside the academy's info panel, a Ranger queued and the academy's upgrade started: its
+chip reads "Lv 1, Upgrading · 1 queued" and the head "Paused"; the chosen chip's state line is in ink
+and "Upgrading · 99 queued" fits the chip. Then the Drydock's locked tab open and Template base pressed:
+the panel closes. On the Template base: the tab last used kept; the academy's tab on the academy that would finish
+soonest (worked out independently from `queue_of` and `training_seconds_left`), selected in the world
+(`placement.selected_id`, `base_view.selected_id`), the chooser listing every academy, the housing
+meter in the queue's heading; a Ranger trained by a real touch from the Train panel, in `BaseState`
+and the queue, its chip "1 queued", Train's badge "1" once closed; the academy's own panel (its info
+panel's Train) showing the Ranger, a Breacher trained there; Train pressed with the academy selected
+opening on it, showing both (Train touched beside the info panel, both shown with it); the Breacher
+cancelled from the Train panel; another academy chosen by its chip, then the close selecting the first
+academy again with its info panel back; the Breacher gone from the academy's own panel; the Ranger trained while the Train panel shows it (its card's count, its chip "Idle"). The
+Foundry's tab the same for an ability: made from the Train panel, seen and cancelled in the Foundry's
+own panel, gone from the Train panel. The chooser: two Rangers at one academy move the default to an
+idle one (the close of a panel opened with nothing selected selecting nothing); its chip chooses the
+first again, selected in the world, its queue shown. Then at 16:9, under a notch-like inset and in a
+window widened to 19.5:9: Build and Train compact at the first two and full at the last; the info panel
+of the Command Center, an academy and a turret centred at the width the rule gives, clear of
+Expedition, Build and Train and its shadow clear of Build; Build and Train shown once deselected; the Train panel's tabs, close and chips inside the inset and at the touch floor. Last the
+cost against the build panel's, once every picture is made: the press's own time and, rendered, the
+draw calls once open (the Train panel's at most 1.5 times the build panel's), and no object made while
+it rests through a tick and 30 frames. It screenshots the bottom bar, the locked tab, the academy being
+built, the academy upgrading, the academy's tab with a Ranger queued, the badge, the Foundry's tab,
+the chooser on another academy, and the info panel and the Train panel at each of the three sizes.
 
 `scenarios/paint_walls.gd` checks wall painting and the edge scroll on a fresh base: Barrier Wall
 from the menu enters paint mode with Done on the place bar; a drag along a row of twelve cells

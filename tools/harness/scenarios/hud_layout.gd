@@ -4,7 +4,9 @@ extends HarnessScenario
 ## button and the open build panel's content keep inside the inset while the panel reaches the
 ## screen's edges, and the settings gear inside it at the top right; a drag across the card strip
 ## scrolls it and presses nothing, silently (no card's press, no refusal's buzz); and a window
-## resized while the panel slides open leaves it open on the new bottom edge. Each resource meter's
+## resized while the panel slides open leaves it open on the new bottom edge. At the full size and
+## under the inset a building's info panel is centred with Expedition, Build and Train beside it, none
+## of them overlapping it. Each resource meter's
 ## icon, its sticker's edge and shadow included, ends before its amount's digits.
 
 ## A phone's safe area at 1280x720: its top, bottom and sides, in the HUD's coordinates.
@@ -67,6 +69,10 @@ func run(main: MainScript) -> void:
 	check_heard(main, heard, &"ui_denied", 0, "a drag across the strip")
 	hud.close_button().pressed.emit()
 	await main.get_tree().create_timer(Hud.MENU_CLOSE_SECONDS + 0.05).timeout
+	for area: Rect2 in [full, inset]:
+		await _info_beside(main, area)
+	hud.apply_safe_area(full)
+	await frames(2)
 
 	# Resized two frames into the opening slide, the panel still ends open on the bottom edge.
 	hud.build_button().pressed.emit()
@@ -79,6 +85,33 @@ func run(main: MainScript) -> void:
 	say("the window is %s, the screen %s; the panel spans %s" % [RESIZED, main.get_viewport().get_visible_rect(), panel])
 	check(absf(panel.end.y - bottom) < 1.0, "resized mid-slide, the panel ends on the bottom edge (%d, %d)" % [panel.end.y, bottom])
 	await screenshot("resized-open")
+
+
+## The Command Center's info panel inside `area`: centred, and Expedition, Build and Train all shown
+## beside it, nothing overlapping it or its hard shadow, Build and Train inside the inset (compact on a
+## 16:9 screen).
+func _info_beside(main: MainScript, area: Rect2) -> void:
+	var hud: Hud = main.hud
+	hud.apply_safe_area(area)
+	var cc := 0
+	for id: int in main.state.buildings:
+		if main.state.buildings[id].type == "command_center":
+			cc = id
+	main.placement.select(cc)
+	await frames(3)
+	var info := hud.info_panel().get_global_rect()
+	var shadow := info.grow_individual(0, 0, Hud.SHADOW_PANEL.x, Hud.SHADOW_PANEL.y)
+	var inner := area.grow(-Hud.MARGIN + 0.5)
+	var clear := absf(info.get_center().x - area.get_center().x) < 1.0
+	for button: Button in [hud.expedition_button(), hud.build_button(), hud.train_button()]:
+		clear = clear and button.visible and not shadow.intersects(button.get_global_rect()) \
+			and inner.encloses(button.get_global_rect())
+	check(clear and not hud.build_button().get_global_rect().intersects(hud.train_button().get_global_rect()),
+		"in %s the info panel (%.0f..%.0f) is centred with Expedition, Build and Train shown beside it, inside the inset (compact: %s)"
+		% [area, info.position.x, info.end.x, hud.bar_compact()])
+	await screenshot("info-%d" % roundi(area.size.x))
+	main.placement.select(0)
+	await frames(2)
 
 
 ## A finger pressed at `from`, moved by `by` in ten steps and lifted. Input events arrive in

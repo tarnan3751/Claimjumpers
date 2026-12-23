@@ -15,7 +15,9 @@ extends CanvasLayer
 ## indicator), refitted when the window resizes; apply_safe_area() sets it directly. The
 ## build panel alone reaches the screen's edges, with its content inside the safe area, and so
 ## does the army panel, which slides up in the same place: a producer's training (its unit
-## cards and its queue) or the research lab's research.
+## cards and its queue) or the research lab's research. The army panel has two ways in: a
+## building's info panel, and the Train button, which opens it with a tab per producing building
+## type and the Foundry (the Train panel); either way its content is the same.
 
 signal build_pressed(type: String)
 signal confirm_pressed
@@ -40,6 +42,8 @@ signal cancel_making_pressed(id: int, ability: String)
 signal research_ability_pressed(ability: String)
 ## The Expedition button: open the system map.
 signal expedition_pressed
+## The Train panel: select building `id` in the world (0 for none), the one its tab acts on.
+signal select_pressed(id: int)
 
 ## What the army panel shows: nothing (closed or closing), a producer's training, the lab's
 ## research, or the Foundry's making.
@@ -227,6 +231,28 @@ const LOCK_STRIP_ICON := 22.0
 ## A locked card's picture (locked.gdshader).
 const LOCKED_SHADER: Shader = preload("res://src/game/locked.gdshader")
 const BUILD_SIZE := Vector2(150, 72)
+## The Train button, bottom right, Build BAR_GAP to its left; its mark, the army's sticker, TRAIN_MARK
+## across, TRAIN_MARK_LEFT in from its left and TRAIN_MARK_GAP before its word; its starburst of what is
+## queued centred TRAIN_BADGE_AT from its top right corner, far enough in to keep inside the margin.
+const TRAIN_SIZE := Vector2(176, 72)
+const BAR_GAP := 16.0
+const TRAIN_MARK := 40.0
+const TRAIN_MARK_LEFT := 18.0
+const TRAIN_MARK_GAP := 4.0
+const TRAIN_BADGE_AT := Vector2(-21, -1)
+## The pair compact (_set_compact), where the info panel leaves the full pair no room beside it (a 16:9
+## screen): Build and Train narrower boxes, their words with less room round them, Train without its
+## mark, COMPACT_GAP apart; the same height, and the badge kept.
+const COMPACT_BUILD := Vector2(108, 72)
+const COMPACT_TRAIN := Vector2(112, 72)
+const COMPACT_GAP := 12.0
+const COMPACT_PAD := 12.0
+## The Train panel's chooser of the tab's buildings: a chip each, CHOICE_SIZE, CHOICE_GAP apart; a
+## locked tab's padlock, LOCK_MARK across, centred LOCK_MARK_AT from the tab's top right corner.
+const CHOICE_SIZE := Vector2(184, 56)
+const CHOICE_GAP := 8
+const LOCK_MARK := 24.0
+const LOCK_MARK_AT := Vector2(-9, 3)
 ## The Expedition button, bottom left, and the starburst of open fields on its corner: BADGE_SIZE
 ## across, its centre BADGE_AT from the button's top right corner, its count turned BADGE_TURN.
 const EXPEDITION_SIZE := Vector2(220, 72)
@@ -301,11 +327,16 @@ const ABILITY_COLORS := {
 }
 ## A unit level with no train_cost, shared so a lookup builds none.
 const _NO_COST := {}
-## The info panel (docs/reference/hud.md, **Info panel**): INFO_WIDTH wide for every building, narrower
-## only where the safe area leaves less than that between INFO_CLEAR in from either side (Expedition,
-## its burst and some room); the content's margins inside it (left, right); between its rows.
+## The info panel (docs/reference/hud.md, **Info panel**): INFO_WIDTH wide for every building, centred,
+## narrower only where the safe area leaves less than that between INFO_CLEAR in from either side
+## (Expedition, its burst and some room). The room it leaves at its right holds Train and Build with
+## room for the panel's shadow: the full pair in INFO_CLEAR_RIGHT, else the compact pair, which
+## INFO_CLEAR_COMPACT (no more than INFO_CLEAR) always leaves room for. The content's margins inside it
+## (left, right); between its rows.
 const INFO_WIDTH := 716.0
 const INFO_CLEAR := 274.0
+const INFO_CLEAR_RIGHT := MARGIN + TRAIN_SIZE.x + BAR_GAP + BUILD_SIZE.x + 22.0
+const INFO_CLEAR_COMPACT := MARGIN + COMPACT_TRAIN.x + COMPACT_GAP + COMPACT_BUILD.x + 22.0
 const INFO_MARGINS: Array[float] = [20.0, 24.0]
 const INFO_GAP := 14
 ## Its picture's tile: INFO_TILE square, turned TILE_TURN, showing TILE_CROP of the picture's texture.
@@ -447,6 +478,19 @@ var _rates_read: bool = false
 var _info_key: Array = []
 var _drone_ring: DroneRing
 var _build_button: Button
+## The Train button and its starburst, which counts the units and abilities queued in every producer
+## and Foundry (read with the capacities, _count), hidden at none; the count it last showed.
+var _train_button: Button
+var _train_badge: Control
+var _train_count: Label
+var _queued: int = 0
+var _queued_shown: int = -1
+## Whether Build and Train are compact (apply_safe_area).
+var _compact: bool = false
+## Train's mark, which the compact pair leaves out.
+var _train_mark: Control
+## The building selected when Train opened the Train panel (0 for none), selected again when it closes.
+var _train_from: int = 0
 var _expedition_button: Button
 var _expedition_badge: Control
 var _expedition_count: Label
@@ -608,6 +652,28 @@ var _research_seconds: int = -1
 var _denied_frame: int = -1
 var _press_at: Vector2 = Vector2.ZERO
 ## The gear at the top right and the settings panel it opens: Music and Sound, the mute, the close.
+## The army panel opened by Train (the Train panel) rather than by a building's info panel: its tabs,
+## a type each (_train_types: the producing types in menu order, then the Foundry), in the header in
+## place of the building's name, each with its padlock shown while the base has none of the type; the
+## tab shown, kept while the game runs; the header's parts the Train panel hides, and the queue
+## column's heading row, where the housing meter moves for it.
+var _train_door: bool = false
+var _train_types: PackedStringArray = PackedStringArray()
+var _train_tab_row: HBoxContainer
+var _train_tabs: Dictionary[String, Button] = {}
+var _train_locks: Dictionary[String, Control] = {}
+var _train_tab: String = ""
+var _army_header: HBoxContainer
+var _army_chip: Control
+var _queue_heading_row: HBoxContainer
+## The chooser: a chip per building of the tab's type, by id (its level and its queue's state), made
+## as a type first has that many; the one chosen is the building the panel acts on, selected in the
+## world. A locked tab's notice, in the queue column, says what it needs.
+var _chooser: Control
+var _chooser_list: VBoxContainer
+var _choices: Array[Choice] = []
+var _train_notice: Control
+var _train_notice_text: Label
 var _gear_button: Button
 var _settings: PanelContainer
 var _settings_close: Button
@@ -924,6 +990,15 @@ class QueueEntry:
 	var cancel: Button
 
 
+## A chip of the Train panel's chooser: its button, its level and its queue's state, and the building
+## it stands for.
+class Choice:
+	var button: Button
+	var level: Label
+	var status: Label
+	var id: int = 0
+
+
 ## A progress fill: the meters' stripes (meter.gdshader) grown across a `track` by a fraction, cut to
 ## the track's slanted sides and ending in an ink line. Setting it sizes `clip` (its width the fill's,
 ## for the harness; it clips nothing, the shader cuts) and sets the shader's fill_width, and only
@@ -973,6 +1048,11 @@ func setup(catalog: Catalog) -> void:
 	for type: String in catalog.types():
 		if not catalog.units_of_producer(type).is_empty():
 			_producers[type] = true
+	for type: String in catalog.menu_order:
+		if _producers.has(type):
+			_train_types.append(type)
+	if catalog.foundry_type != "":
+		_train_types.append(catalog.foundry_type)
 	_base_panels = Control.new()
 	_base_panels.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_base_panels.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -994,6 +1074,7 @@ func setup(catalog: Catalog) -> void:
 		_times = "×"
 	_build_top_bar()
 	_build_build_button()
+	_build_train_button()
 	_build_expedition_button()
 	_build_settings()
 	_build_place_bar()
@@ -1045,15 +1126,15 @@ func refresh(state: BaseState, selected_id: int, placing: bool, ghost_ok: bool, 
 	# selection closes it.
 	if _army_page != ArmyPage.NONE and (placing or _selected_id != _army_id):
 		_close_army()
-	# A bottom panel (the build panel, the army panel) owns the bottom edge while it is open: Build
-	# hides, and comes back as the panel closes.
-	_build_button.visible = not placing and not _menu_open and _army_page == ArmyPage.NONE
+	if _queued != _queued_shown:
+		_queued_shown = _queued
+		_train_count.text = str(_queued)
+	_train_badge.visible = _queued > 0
 	var open_fields := state.sector.field_count(_catalog) - state.sector.cleared.size()
 	if open_fields != _open_fields:
 		_open_fields = open_fields
 		_expedition_count.text = str(open_fields)
 	_expedition_badge.visible = open_fields > 0
-	_show_expedition()
 	_place_bar.visible = placing
 	# Place commits a spend (gold); Done only ends painting (the safe cyan).
 	var place_text := "Done" if painting else "Place"
@@ -1063,6 +1144,10 @@ func refresh(state: BaseState, selected_id: int, placing: bool, ghost_ok: bool, 
 	_place_button.disabled = not ghost_ok and not painting
 	var info_shown := _info_panel.visible
 	_info_panel.visible = not placing and has_selection and _army_page == ArmyPage.NONE
+	# A bottom panel (the build panel, the army panel) owns the bottom edge while it is open: Build
+	# and Train hide, and come back as the panel closes.
+	_show_buttons()
+	_show_expedition()
 	if _menu_open:
 		_refresh_entries(state)
 	if _info_panel.visible:
@@ -1106,9 +1191,12 @@ func apply_safe_area(inset: Rect2) -> void:
 		padding.add_theme_constant_override("margin_right", roundi(full.x - inset.end.x))
 		padding.add_theme_constant_override("margin_bottom", roundi(full.y - inset.end.y))
 	_menu.custom_minimum_size.y = minf(MENU_HEIGHT, full.y * MENU_MAX_SHARE)
-	# The info panel keeps its width but where the safe area leaves less between Expedition and
-	# Build; its upgrade's layout follows at the next refresh.
+	# The info panel keeps its width, centred, but where the safe area leaves less between Expedition
+	# and Build; its upgrade's layout follows at the next refresh. Build and Train beside it go compact
+	# where the full pair does not fit there (a 16:9 screen); the compact pair always does, as the
+	# panel leaves INFO_CLEAR at least.
 	_info_panel.custom_minimum_size.x = minf(INFO_WIDTH, inset.size.x - 2.0 * INFO_CLEAR)
+	_set_compact((inset.size.x - _info_panel.custom_minimum_size.x) / 2.0 < INFO_CLEAR_RIGHT)
 	_info_key = []
 	_army.custom_minimum_size.y = _menu.custom_minimum_size.y
 	if _menu_open:
@@ -1278,6 +1366,65 @@ func expedition_button() -> Button:
 
 func expedition_badge() -> String:
 	return _expedition_count.text if _expedition_badge.visible else ""
+
+
+## The Train button, and its badge's count of what is queued ("" while it is hidden).
+func train_button() -> Button:
+	return _train_button
+
+
+func train_badge() -> String:
+	return _train_count.text if _train_badge.visible else ""
+
+
+## Whether Build and Train are compact, so they fit beside the info panel (a 16:9 screen).
+func bar_compact() -> bool:
+	return _compact
+
+
+## Whether the army panel is open (or opening) as the Train panel; the tab it shows (a building type);
+## a tab's button, and whether it is locked (the base has none of its type); the locked tab's notice
+## ("" while none shows).
+func is_train_panel_open() -> bool:
+	return _train_door and _army_page != ArmyPage.NONE
+
+
+func train_tab() -> String:
+	return _train_tab
+
+
+func train_tab_button(type: String) -> Button:
+	return _train_tabs[type]
+
+
+func train_tab_locked(type: String) -> bool:
+	return _train_locks[type].visible
+
+
+func train_notice() -> String:
+	return _train_notice_text.text if _train_notice.visible else ""
+
+
+## The building the army panel acts on (0 on a locked tab); the Train panel's chooser's buildings, in
+## its order, and a chip's button and its words ("Lv 3, 2 queued").
+func army_building() -> int:
+	return _army_id
+
+
+func train_choices() -> Array[int]:
+	var ids: Array[int] = []
+	for choice: Choice in _choices:
+		if choice.button.visible and _chooser.visible:
+			ids.append(choice.id)
+	return ids
+
+
+func train_choice(index: int) -> Button:
+	return _choices[index].button
+
+
+func train_choice_text(index: int) -> String:
+	return "%s, %s" % [_choices[index].level.text, _choices[index].status.text]
 
 
 ## Whether the build panel is open, or sliding open.
@@ -1662,7 +1809,7 @@ func _slide_menu(open: bool) -> void:
 	if open == _menu_open:
 		return
 	_menu_open = open
-	_build_button.visible = not open and not _place_bar.visible
+	_show_buttons()
 	if visible:
 		audio.play(&"ui_open" if open else &"ui_close")
 	if open and _state != null:
@@ -1733,7 +1880,162 @@ func _slide(panel: Control, open: bool, under_way: Tween) -> Tween:
 func _on_action_pressed() -> void:
 	if _selected_id == 0 or _state == null:
 		return
+	_set_door(false)
 	_open_army(_page_for(_state.buildings[_selected_id].type), _selected_id)
+
+
+## Train: the army panel slides up as the Train panel, on the tab of the producer or Foundry
+## selected, on that building; else on the tab last used, or the first whose type the base has, on
+## its building that would finish soonest (_soonest). The panel is set on the building before the
+## building is selected, so the refresh the selection makes keeps it open.
+func _on_train_button() -> void:
+	if _state == null:
+		return
+	var tab := _train_tab
+	var id := 0
+	if _selected_id != 0 and _train_types.has(_state.buildings[_selected_id].type):
+		tab = _state.buildings[_selected_id].type
+		id = _selected_id
+	if tab == "":
+		tab = _train_types[0]
+		for type: String in _train_types:
+			if not _ids_of(_state, type).is_empty():
+				tab = type
+				break
+	if id == 0:
+		id = _soonest(_state, tab)
+	_train_tab = tab
+	_train_from = _selected_id
+	_set_door(true)
+	_open_army(_page_for(tab), id)
+	select_pressed.emit(id)
+
+
+## A tab of the Train panel: its type's page, on its building that would finish soonest, selected.
+func _on_train_tab(type: String) -> void:
+	if type == _train_tab or _state == null:
+		return
+	_train_tab = type
+	var id := _soonest(_state, type)
+	_show_army(_page_for(type), id)
+	select_pressed.emit(id)
+
+
+## A chip of the chooser: the page on its building, selected.
+func _on_choice(index: int) -> void:
+	var id := _choices[index].id
+	if id == _army_id:
+		return
+	_show_army(_army_page, id)
+	select_pressed.emit(id)
+
+
+## The army panel's header as the Train panel's (`train`: the tabs in place of the building's name
+## and level, the housing meter in the queue column's heading) or as a building's.
+func _set_door(train: bool) -> void:
+	_train_door = train
+	_train_tab_row.visible = train
+	_army_title.visible = not train
+	_army_chip.visible = not train
+	var home: Control = _queue_heading_row if train else _army_header
+	if _housing_row.get_parent() != home:
+		_housing_row.reparent(home, false)
+		if not train:
+			_army_header.move_child(_housing_row, _army_chip.get_index() + 1)
+	if not train:
+		_chooser.visible = false
+		_train_notice.visible = false
+
+
+## The buildings of `type`, by id.
+func _ids_of(state: BaseState, type: String) -> Array[int]:
+	var ids: Array[int] = []
+	for id: int in state.buildings:
+		if state.buildings[id].type == type:
+			ids.append(id)
+	ids.sort()
+	return ids
+
+
+## The building of `type` that would finish what is queued at it now soonest: the least time left in
+## its queue, and in its upgrade while it is busy, ties by id; one still first being built comes last,
+## as it trains nothing yet. 0 when the base has none.
+func _soonest(state: BaseState, type: String) -> int:
+	var making := type == _catalog.foundry_type
+	var best := 0
+	var best_seconds := 0
+	for id: int in _ids_of(state, type):
+		var building: BuildingState = state.buildings[id]
+		var units := state.making_queue_of(id) if making else state.queue_of(id)
+		var seconds := 0
+		if not units.is_empty():
+			seconds = state.making_seconds_left(id) if making else state.training_seconds_left(id)
+		for i: int in range(1, units.size()):
+			seconds += _catalog.ability_make_seconds(units[i]) if making else _catalog.unit_train_seconds(units[i])
+		if building.is_busy():
+			seconds += state.seconds_left(id)
+		if building.level == 0:
+			seconds += 1 << 40
+		if best == 0 or seconds < best_seconds:
+			best = id
+			best_seconds = seconds
+	return best
+
+
+## What a Train panel's tab for `type` needs while the base has none, in the build panel's words:
+## "Needs Command Center N" while the Command Center allows none, else "Build a Drydock"; "" while
+## the base has one.
+func _train_need(state: BaseState, type: String, count: int) -> String:
+	if count > 0:
+		return ""
+	if _catalog.max_count(type, state.cc_level()) == 0:
+		return "Needs Command Center %d" % int(_catalog.level_stats(type, 1).get("requires_cc", 1))
+	var building_name := _catalog.display_name(type)
+	return "Build %s %s" % ["an" if "AEIOU".contains(building_name.left(1)) else "a", building_name]
+
+
+## The Train panel's own parts, after a page's refresh: each tab's padlock and look (the shown one
+## selected), the chooser's chips (each building's level and its queue's state, the one acted on
+## selected), and on a locked tab the notice of what it needs in place of the queue.
+func _refresh_train_door(state: BaseState) -> void:
+	var counts: Dictionary[String, int] = {}
+	for id: int in state.buildings:
+		var type := state.buildings[id].type
+		counts[type] = counts.get(type, 0) + 1
+	for type: String in _train_types:
+		var locked: bool = counts.get(type, 0) == 0
+		_train_locks[type].visible = locked
+		_train_tabs[type].theme_type_variation = &"TabSelected" if type == _train_tab \
+			else (&"TabLocked" if locked else &"TabButton")
+	var ids := _ids_of(state, _train_tab)
+	var making := _train_tab == _catalog.foundry_type
+	while _choices.size() < ids.size():
+		_choices.append(_build_choice(_choices.size()))
+	for i: int in _choices.size():
+		var choice := _choices[i]
+		choice.button.visible = i < ids.size()
+		if not choice.button.visible:
+			continue
+		var building: BuildingState = state.buildings[ids[i]]
+		choice.id = building.id
+		choice.level.text = "Lv %d" % maxi(building.level, 1)
+		var queues := state.making if making else state.training
+		var queued := queues[building.id].units.size() if queues.has(building.id) else 0
+		var waiting := "%d queued" % queued if queued > 0 else "Idle"
+		if building.level == 0:
+			choice.status.text = _building_word
+		elif building.is_busy():
+			choice.status.text = "Upgrading" if queued == 0 else "Upgrading · " + waiting
+		else:
+			choice.status.text = waiting
+		var chosen := building.id == _army_id
+		choice.button.theme_type_variation = &"ChoiceSelected" if chosen else &"ChoiceButton"
+		choice.status.theme_type_variation = &"ChoiceStatus" if chosen else &"QueueHeadTime"
+	var need := _train_need(state, _train_tab, ids.size())
+	_chooser.visible = need == ""
+	_train_notice.visible = need != ""
+	_train_notice_text.text = need
+	_queue_empty.visible = _queue_units.is_empty() and need == ""
 
 
 ## The army panel's page for a building type: a producer's training, the research, or none.
@@ -1754,8 +2056,8 @@ func _open_army(page: ArmyPage, id: int) -> void:
 	if visible:
 		audio.play(&"ui_open")
 	_info_panel.visible = false
-	_build_button.visible = false
 	_show_army(page, id)
+	_show_buttons()
 	_army_tween = _slide(_army, true, _army_tween)
 	_show_expedition()
 
@@ -1786,18 +2088,25 @@ func _close_army() -> void:
 	if visible:
 		audio.play(&"ui_close")
 	_army_page = ArmyPage.NONE
-	_build_button.visible = not _place_bar.visible and not _menu_open
+	_show_buttons()
 	_run_preview()
 	_army_tween = _slide(_army, false, _army_tween)
 	_show_expedition()
 
 
-## The panel's close button: back to the building's info panel, still selected.
+## The panel's close button: back to the building's info panel, still selected. The Train panel's
+## goes back to what was selected when Train opened it: that building's info panel, or nothing.
 func _on_army_close() -> void:
 	_close_army()
+	if _train_door and _state != null:
+		var back := _train_from if _state.buildings.has(_train_from) else 0
+		if back != _selected_id:
+			select_pressed.emit(back)
+			return
 	if _state != null and _state.buildings.has(_selected_id):
 		_info_panel.visible = true
 		_refresh_info(_state, _state.buildings[_selected_id])
+		_show_buttons()
 
 
 ## Rebuilds the army panel's content after `state.changed`, which the HUD connects to itself from
@@ -1810,9 +2119,12 @@ func _watch(state: BaseState) -> void:
 		_watched.changed.disconnect(_on_state_changed)
 	_watched = state
 	state.changed.connect(_on_state_changed)
-	# What was kept of the last state goes with it, so it is freed (Reset base, Template base).
+	# What was kept of the last state goes with it, so it is freed (Reset base, Template base); an
+	# open army panel closes, as it showed the old base (the Train panel's locked tab, which acts on no
+	# building, is not closed by the deselection).
 	_counted = null
 	_info_key = []
+	_close_army()
 
 
 func _on_state_changed() -> void:
@@ -1829,16 +2141,22 @@ func _tick_army(state: BaseState) -> void:
 
 
 ## Everything the army panel shows, on opening it and on each state change.
+## On the Train panel's locked tab there is no building: its type's cards show locked, at level 0.
 func _refresh_army(state: BaseState) -> void:
-	var building: BuildingState = state.buildings[_army_id]
-	_army_title.text = _catalog.display_name(building.type)
-	_army_level.text = "Lv %d" % building.level
+	var building: BuildingState = state.buildings.get(_army_id)
+	var type := _train_tab if building == null else building.type
+	var level := 0 if building == null else building.level
+	if building != null:
+		_army_title.text = _catalog.display_name(type)
+		_army_level.text = "Lv %d" % level
 	if _army_page == ArmyPage.TRAIN:
-		_refresh_training(state, building.type, building.level)
+		_refresh_training(state, type, level)
 	elif _army_page == ArmyPage.MAKE:
-		_refresh_making(state, building.type, building.level)
+		_refresh_making(state, type, level)
 	else:
 		_refresh_research(state)
+	if _train_door:
+		_refresh_train_door(state)
 	_set_pictures(state)
 
 
@@ -2851,9 +3169,12 @@ func _count(state: BaseState) -> void:
 	_drones_total = state.builders_total()
 	_drones_busy = state.builders_busy()
 	_rates_read = false
+	_queued = state.making_queued()
+	for id: int in state.training:
+		_queued += state.training[id].units.size()
 
 
-## Bottom right: toggles the build panel.
+## Bottom right, left of Train: toggles the build panel.
 func _build_build_button() -> void:
 	_build_button = _button("BUILD", BUILD_SIZE, &"BuildButton")
 	_build_button.pressed.connect(_on_build_button)
@@ -2861,10 +3182,59 @@ func _build_build_button() -> void:
 	_build_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_build_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_build_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_build_button.offset_left = -MARGIN - BUILD_SIZE.x
-	_build_button.offset_right = -MARGIN
 	_build_button.offset_top = -MARGIN - BUILD_SIZE.y
 	_build_button.offset_bottom = -MARGIN
+
+
+## Bottom right, Build to its left: opens the army panel as the Train panel. Cyan, the selected and
+## the safe (as the info panel's Train), with the army's sticker at its left, sinking with it, and a
+## starburst counting what is queued on its top right corner, kept inside the margin. The burst takes
+## no touch.
+func _build_train_button() -> void:
+	_train_button = _button("TRAIN", TRAIN_SIZE, &"TrainButton")
+	_train_button.pressed.connect(_on_train_button)
+	_base.add_child(_train_button)
+	_train_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_train_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_train_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_train_button.offset_right = -MARGIN
+	_train_button.offset_top = -MARGIN - TRAIN_SIZE.y
+	_train_button.offset_bottom = -MARGIN
+	var mark := HudIcon.new()
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.kind = "army"
+	_card_body(_train_button, SHADOW_BIG.x).add_child(mark)
+	mark.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	mark.offset_left = TRAIN_MARK_LEFT
+	mark.offset_right = TRAIN_MARK_LEFT + TRAIN_MARK
+	mark.offset_top = -TRAIN_MARK / 2.0
+	mark.offset_bottom = TRAIN_MARK / 2.0
+	_train_mark = mark
+	_train_count = _add_badge(_train_button, TRAIN_BADGE_AT)
+	_train_badge = _train_count.get_parent() as Control
+
+
+## Build and Train at their full size, Train with its mark, or `compact`: narrower boxes, the same
+## height, Train without its mark, closer together; Build to Train's left either way.
+func _set_compact(compact: bool) -> void:
+	_compact = compact
+	var train := COMPACT_TRAIN if compact else TRAIN_SIZE
+	var build := COMPACT_BUILD if compact else BUILD_SIZE
+	_train_button.theme_type_variation = &"TrainCompact" if compact else &"TrainButton"
+	_train_button.custom_minimum_size = train
+	_train_button.offset_left = -MARGIN - train.x
+	_train_mark.visible = not compact
+	_build_button.theme_type_variation = &"BuildCompact" if compact else &"BuildButton"
+	_build_button.custom_minimum_size = build
+	_build_button.offset_right = -MARGIN - train.x - (COMPACT_GAP if compact else BAR_GAP)
+	_build_button.offset_left = _build_button.offset_right - build.x
+
+
+## Build and Train show together: not while placing, nor while a bottom panel owns the bottom edge.
+func _show_buttons() -> void:
+	var shown := not _place_bar.visible and not _menu_open and _army_page == ArmyPage.NONE
+	_build_button.visible = shown
+	_train_button.visible = shown
 
 
 ## The tabs and the close button over a horizontal strip of cards across the panel's whole width,
@@ -3414,10 +3784,10 @@ func _add_badge(button: Button, at: Vector2) -> Label:
 	return count
 
 
-## The Expedition button shows with Build, and not while a bottom panel (the build panel or the
+## The Expedition button shows but while placing and while a bottom panel (the build panel or the
 ## army panel) is open across its corner.
 func _show_expedition() -> void:
-	_expedition_button.visible = _build_button.visible and not _menu_open and _army_page == ArmyPage.NONE
+	_expedition_button.visible = not _place_bar.visible and not _menu_open and _army_page == ArmyPage.NONE
 
 
 ## The army panel (docs/reference/hud.md, **Army panel**): docked as the build panel is, the screen's
@@ -3456,6 +3826,30 @@ func _build_army_panel() -> void:
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	header.add_theme_constant_override("separation", 14)
 	head.add_child(header)
+	_army_header = header
+	# The Train panel's tabs, in the name's place: the build panel's tabs, a padlock sticker on the
+	# corner of one whose type the base has none of.
+	_train_tab_row = HBoxContainer.new()
+	_train_tab_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_train_tab_row.add_theme_constant_override("separation", 10)
+	_train_tab_row.visible = false
+	header.add_child(_train_tab_row)
+	for type: String in _train_types:
+		var tab := _button(_catalog.display_name(type), TAB_SIZE, &"TabButton", &"ui_tab")
+		tab.pressed.connect(_on_train_tab.bind(type))
+		_train_tab_row.add_child(tab)
+		_train_tabs[type] = tab
+		var lock := HudIcon.new()
+		lock.kind = "lock"
+		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lock.visible = false
+		tab.add_child(lock)
+		lock.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		lock.offset_left = LOCK_MARK_AT.x - LOCK_MARK / 2.0
+		lock.offset_right = LOCK_MARK_AT.x + LOCK_MARK / 2.0
+		lock.offset_top = LOCK_MARK_AT.y - LOCK_MARK / 2.0
+		lock.offset_bottom = LOCK_MARK_AT.y + LOCK_MARK / 2.0
+		_train_locks[type] = lock
 	_army_title = Label.new()
 	_army_title.theme_type_variation = &"InfoName"
 	_army_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -3470,6 +3864,7 @@ func _build_army_panel() -> void:
 	_army_level = Label.new()
 	_army_level.theme_type_variation = &"LevelText"
 	chip.add_child(_army_level)
+	_army_chip = chip
 	_build_housing_line(header)
 	var gap := Control.new()
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3491,6 +3886,18 @@ func _build_army_body(parent: Control) -> void:
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 0)
 	parent.add_child(body)
+	# The Train panel's chooser, before the cards: a chip per building of the tab's type.
+	var chooser := MarginContainer.new()
+	chooser.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chooser.add_theme_constant_override("margin_left", STRIP_ROOM[0])
+	chooser.add_theme_constant_override("margin_top", STRIP_ROOM[3])
+	chooser.visible = false
+	body.add_child(chooser)
+	_chooser = chooser
+	_chooser_list = VBoxContainer.new()
+	_chooser_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_chooser_list.add_theme_constant_override("separation", CHOICE_GAP)
+	chooser.add_child(_chooser_list)
 	var train_row := _card_strip(body, _army)
 	_train_strip = train_row.get_parent().get_parent().get_parent() as Control
 	for unit: String in _catalog.unit_types():
@@ -3556,6 +3963,33 @@ func _build_queue_column(parent: Control) -> void:
 	_queue_count = Label.new()
 	_queue_count.theme_type_variation = &"QueueCount"
 	heading.add_child(_queue_count)
+	# Room before the housing meter, which the Train panel moves here (_set_door).
+	var gap := Control.new()
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(gap)
+	_queue_heading_row = heading
+	# The Train panel's locked tab: what it needs, on a yellow lock strip as a locked card's, with
+	# its padlock.
+	_train_notice = PanelContainer.new()
+	_train_notice.theme_type_variation = &"LockNotice"
+	_train_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_train_notice.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_train_notice.visible = false
+	column.add_child(_train_notice)
+	var notice := HBoxContainer.new()
+	notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	notice.add_theme_constant_override("separation", 8)
+	_train_notice.add_child(notice)
+	var padlock := HudIcon.new()
+	padlock.kind = "lock"
+	padlock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	padlock.custom_minimum_size = Vector2.ONE * LOCK_MARK
+	padlock.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	notice.add_child(padlock)
+	_train_notice_text = Label.new()
+	_train_notice_text.theme_type_variation = &"InkLockText"
+	notice.add_child(_train_notice_text)
 	# The scroll and its fade, one over the other: no scroll bar, the fade says there is more.
 	var strip := MarginContainer.new()
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3603,6 +4037,30 @@ func _build_army_card(id: String, ability: bool, alternate: int) -> ArmyCard:
 		face.add_child(army.glyph)
 		face.move_child(army.glyph, army.card.picture.get_index() + 1)
 	return army
+
+
+## A chip of the Train panel's chooser, `index` in its list: a slanted button, paper or (chosen) cyan,
+## its building's level over its queue's state; pressed, the panel acts on that building.
+func _build_choice(index: int) -> Choice:
+	var choice := Choice.new()
+	choice.button = _button("", CHOICE_SIZE, &"ChoiceButton", &"ui_tab")
+	choice.button.pressed.connect(_on_choice.bind(index))
+	_chooser_list.add_child(choice.button)
+	var lines := VBoxContainer.new()
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.alignment = BoxContainer.ALIGNMENT_CENTER
+	lines.add_theme_constant_override("separation", -2)
+	_card_body(choice.button, SHADOW_SMALL.x).add_child(lines)
+	lines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	choice.level = Label.new()
+	choice.level.theme_type_variation = &"LevelText"
+	choice.level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lines.add_child(choice.level)
+	choice.status = Label.new()
+	choice.status.theme_type_variation = &"QueueHeadTime"
+	choice.status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lines.add_child(choice.status)
+	return choice
 
 
 ## An entry of the queue column, the head (`index` 0) or a waiting one: a paper card (QueueCard) with
@@ -4232,6 +4690,17 @@ func _make_theme() -> Theme:
 		BAR_TEXT, 0, INK)
 	_ink_button(ui, &"ConfirmButton", _ink(ACCENT, ACCENT_BAND, SLANT, BORDER_BIG, SHADOW_BIG, big), wide,
 		BAR_TEXT, 0, INK)
+	# Train: Build's shape in the cyan of the info panel's Train, room at its left for its mark.
+	var train := _ink(ACCENT, ACCENT_BAND, SLANT, BORDER_BIG, SHADOW_BIG, big)
+	train.content_margin_left = TRAIN_MARK_LEFT + TRAIN_MARK + TRAIN_MARK_GAP
+	_ink_button(ui, &"TrainButton", train, wide, BIG_TEXT, 0, INK)
+	# The compact pair (_set_compact): the same boxes with less room round their words, Train's mark
+	# left out.
+	var compact := Vector2(COMPACT_PAD, big.y)
+	_ink_button(ui, &"BuildCompact", _ink(GOLD, GOLD_BAND, SLANT, BORDER_BIG, SHADOW_BIG, compact), wide, BIG_TEXT, 0,
+		INK)
+	_ink_button(ui, &"TrainCompact", _ink(ACCENT, ACCENT_BAND, SLANT, BORDER_BIG, SHADOW_BIG, compact), wide,
+		BIG_TEXT, 0, INK)
 	_ink_button(ui, &"BarButton", _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER_BIG, SHADOW_BIG, big), wide,
 		BAR_TEXT, 0, INK)
 	# The info panel's upgrade: yellow; refused, on the trough's fill; short of resources only, still
@@ -4259,6 +4728,25 @@ func _make_theme() -> Theme:
 	_ink_button(ui, &"TabSelected", selected, spaced, TAB_TEXT, 0, INK)
 	for item: String in ["hover", "pressed", "hover_pressed"]:
 		ui.set_stylebox(item, &"TabSelected", selected)
+	# The Train panel's tab of a type the base has none of: the locked card's grey, its words dim.
+	_ink_button(ui, &"TabLocked", _ink(LOCKED_CARD, Color.TRANSPARENT, SLANT_TAB, BORDER, SHADOW_SMALL, tab_margin),
+		spaced, TAB_TEXT, 0, INK_DIM)
+	# The chosen chip's state line in ink, which reads on its cyan; the others' dim on paper.
+	_label_variation(ui, &"ChoiceStatus", 17, INK, 0)
+	# Its chooser's chips: a tab's paper, or the selected tab's cyan, not raised (their words are
+	# their own labels).
+	var chip_margin := Vector2.ONE * BUTTON_MARGIN
+	_ink_button(ui, &"ChoiceButton", _ink(PAPER, Color.TRANSPARENT, SLANT_TAB, BORDER, SHADOW_SMALL, chip_margin),
+		spaced, TAB_TEXT, 0, INK)
+	var chosen := _ink(ACCENT, ACCENT_BAND, SLANT_TAB, BORDER, SHADOW_SMALL, chip_margin)
+	_ink_button(ui, &"ChoiceSelected", chosen, spaced, TAB_TEXT, 0, INK)
+	for item: String in ["hover", "pressed", "hover_pressed"]:
+		ui.set_stylebox(item, &"ChoiceSelected", chosen)
+	# A locked tab's notice: a locked card's yellow lock strip, slanted and turned, over a hard shadow.
+	var notice := _ink(GOLD, Color.TRANSPARENT, SLANT, BORDER, LOCK_SHADOW, Vector2(12, 4))
+	notice.turn = LOCK_TURN
+	ui.set_type_variation(&"LockNotice", &"PanelContainer")
+	ui.set_stylebox("panel", &"LockNotice", notice)
 	_ink_button(ui, &"GearButton", _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL,
 		Vector2.ONE * BUTTON_MARGIN), DISPLAY_FONT, 28, 0, INK)
 	# The cards (InkCard...), the build panel's and the army panel's: paper with the category's header
