@@ -52,9 +52,9 @@ func run(main: MainScript) -> void:
 			if probe.is_deploy_cell(Vector2i(x, y)):
 				cells.append(Vector2i(x, y))
 	check(not cells.is_empty(), "%d deploy cells round the template base" % cells.size())
-	# The army in three groups a second apart: in the open pockets the template leaves at the
-	# right of the resources and army bands, and below the base.
-	var points: Array[Vector2i] = [Vector2i(42, 9), Vector2i(40, 19), Vector2i(24, catalog.grid_size.y - 1)]
+	# The army in three groups a second apart, on the open ground beyond the template's buffer
+	# ring: at the left, the top and the right.
+	var points: Array[Vector2i] = [Vector2i(0, 24), Vector2i(24, 1), Vector2i(catalog.grid_size.x - 2, 24)]
 	for point: Vector2i in points:
 		check(probe.is_deploy_cell(point), "%s is a deploy cell" % point)
 	var commands := []

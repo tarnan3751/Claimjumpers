@@ -31,8 +31,9 @@ const ARMY := {"ranger": 40, "breacher": 10, "jet_trooper": 16, "brawler": 16, "
 	"siege_walker": 6, "hover_tank": 6, "titan": 3, "gunship": 6, "bomber": 4}
 const ABILITIES := {"repair_swarm": 2, "emp_burst": 2, "orbital_strike": 2}
 ## Each trap moved beside the defence its army group attacks, so the group springs it: the ground
-## ones by the railgun, the flak mine by the missile battery, which the aircraft attack.
-const TRAP_HOSTS := {"proximity_mine": "railgun", "grav_trap": "railgun", "mega_mine": "railgun",
+## ones by the railgun (the proximity mine) and the laser turret (the grav trap and the mega mine),
+## the flak mine by the missile battery, which the aircraft attack.
+const TRAP_HOSTS := {"proximity_mine": "railgun", "grav_trap": "laser_turret", "mega_mine": "laser_turret",
 	"flak_mine": "missile_battery"}
 ## No group is deployed beside these: a group there fells the missile battery before its first
 ## salvo; the army reaches it from its neighbours, the aircraft over the flak mine on the way.

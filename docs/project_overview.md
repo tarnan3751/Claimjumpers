@@ -79,7 +79,7 @@ matchmaking, an attack log, revenge and shields, then alliances. The design of e
 | Catalog and game data | Built | `data/rules.json`, `data/buildings.json`, `data/units.json`; validated on load; all numbers ints |
 | Building roster | Built | 33 types: the Command Center (levels 1–10) and 32 more in four build-menu categories, each with the levels and counts of the upgrade pass's level map (`docs/plans/upgrade-pass.md` §3), every level of every type modelled (259 models); metal, crystal and antimatter (from CC 4); one development-scale curve, checked by tests for affordability and for never going down; the build menu has a tab per category |
 | Tiers | Built | Each level's theme by the Command Center band it unlocks in (its `requires_cc`; the Command Center's by its own level): Base, Gold, Chrome, Obsidian and Crown, so a maxed base reads black and gold with violet cores, crowns and escorts (`docs/reference/art-style.md`, **Tiers**) |
-| The field | Built | 48×48 cells (`data/rules.json`), the start layout at its centre, inside the perimeter (kerb, pylons, hologram fence) and the terrain ring; the debug build's template base lays out every type at its Command Center 10 count in 46 of its 48 rows |
+| The field | Built | 48×48 cells (`data/rules.json`), the start layout at its centre, inside the perimeter (kerb, pylons, hologram fence) and the terrain ring; the debug build's template base holds every type at its Command Center 10 count in a designed base of nine walled rooms with a buffer ring outside (`docs/reference/input-camera.md`, **The template base**) |
 | Base state: place, move, upgrade | Built | Commands through `BaseState.apply`; `check_*` for the UI; error codes |
 | Timers and builders | Built | Construction and upgrade timers; drone bays supply builders; instant builds skip the builder check |
 | Economy | Built | Per-hour integer rates; remainders carried in resource-seconds; storage caps; busy buildings don't produce |
@@ -151,11 +151,16 @@ in one second at most (`Catalog.apply_dev_cheats`; `-- --no-cheats` for the real
   from a model of maxing each Command Center level (four raids a day, builders busy 75% of the
   time) and the beatability of the expedition fields from scripted attacks without abilities;
   no player has played it through. A maxed base holds well against a maxed army: on the template
-  base the three edge strategies reach 16 to 22% mean destruction, a scattered deploy into its
-  open pockets about 50% and two stars on about four seeds in ten, which Milestone 3's PvP has to
-  weigh.
-- **The template base fills 46 of the field's 48 rows** at the Command Center 10 counts, so more
-  walls or another type at the top needs its layout reworked (`docs/reference/input-camera.md`).
+  base as designed (2026-12-23, `docs/reference/input-camera.md`, **The template base**), seven
+  armies of 280 housing at Command Center 10's levels, one with abilities, reach 22 to 39% mean
+  destruction by army, about half of it the buffer ring outside its walls, and win a star in at
+  most one battle in twenty-five, but for the heavy army (Titans and Siege Walkers first), one in
+  seventeen; air raids from one edge still take about as much metal as from the old layout. All of
+  which Milestone 3's PvP has to weigh.
+- **The template base is drawn by hand** for the shipped roster at the Command Center 10 counts
+  (`TemplateBase.DESIGN`), so a change to a type's count or size, or a new type, falls back to the
+  old layout by category with an error until the design is redrawn
+  (`docs/reference/input-camera.md`).
 - **`capacity` is display-only on the Alliance Beacon**; on the Hangar it drives the army's
   housing and on the Nanite Foundry the ability stock's cap.
 - **The unit budgets are study values** until the phone measurement; the units articulate on the

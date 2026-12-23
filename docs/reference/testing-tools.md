@@ -292,7 +292,7 @@ measurement needs a device in hand and is the maintainer's:
 4. **The battle.** Train a full army (the Hangars' 280 housing; the battle scenario's mix, 100
    Rangers, 40 Brawlers, 20 Jet Troopers, 5 Hover Tanks and 2 Gunships, or 280 Rangers for the
    most instances), press Practice raid, zoom to the widest, and deploy every unit within the
-   first five seconds by dragging along the open pockets (the smear), so the whole army is on
+   first five seconds by dragging along the open ground round the base (the smear), so the whole army is on
    screen at once. Read the lowest fps over the first 30 s, while the army walks and fights, and
    the slowest `time/process` (it holds the sim's steps: its slowest tick is a deploy wave with
    the searches' budget of cells spent, `battle.md`, **Determinism and performance**).

@@ -52,9 +52,9 @@ const ARMY := {"ranger": 100, "brawler": 40, "jet_trooper": 20, "hover_tank": 5,
 const LEVEL := 8
 ## The battle's seed: not BaseView.SCENERY_SEED, so the field stands in a landscape of its own.
 const SEED := 1793856615
-## The deploy points (the battle scenario's): open pockets right of the resources and army bands,
-## and below the base.
-const POINTS: Array[Vector2i] = [Vector2i(42, 9), Vector2i(40, 19), Vector2i(24, 47)]
+## The deploy points (the battle scenario's): the open ground beyond the buffer ring, at the left,
+## the top and the right.
+const POINTS: Array[Vector2i] = [Vector2i(0, 24), Vector2i(24, 1), Vector2i(46, 24)]
 ## How far round its point a group spreads, in cells; the tick the scripted groups start at,
 ## after the HUD's own deploys; the Rangers a drag deploys.
 const SPREAD := 2
@@ -176,7 +176,7 @@ func run(main: MainScript) -> void:
 			commands.append({"op": "deploy", "tick": SCRIPT_TICK + (n % 3) * 20, "unit": unit, "cell": [cell.x, cell.y]})
 			n += 1
 	view.script_commands(commands)
-	var focus := main.base_view.cell_to_world(Vector2i(38, 14), 1)
+	var focus := main.base_view.cell_to_world(Vector2i(4, 24), 1)
 	zoom_to(main, CLOSE_ZOOM, focus)
 
 	# The Ranger's card selects it; a tap deploys one; a tap in the zone is refused with a toast.

@@ -251,7 +251,8 @@ the meters' short form and the cost rows' compact form, rounded up ("1.1K" for 1
 `scenarios/battle.gd` runs the battle sim on the real data (`docs/reference/battle.md`): the
 five of the eleven unit types (100 Rangers, 40 Brawlers, 20 Jet Troopers, 5 Hover Tanks and 2
 Gunships, the Hangars' 280 housing) at their top levels, deployed in three groups on the
-template base (`TemplateBase`), two in the open pockets it leaves inside and one below it, with
+template base (`TemplateBase`), on the open ground beyond its buffer ring at the left, the top and
+the right, with
 one Orbital Strike at its top level called at tick 40 on the template's first defence (stepped
 to its landing in a second copy, which must show the defence's hull lowered), run
 to the end and logged (battle seconds and ticks,
@@ -1203,8 +1204,17 @@ extractor, at camera size 10.
 `docs/reference/input-camera.md`): it presses the HUD's button (`template_button()`) and checks
 that every type is there at its count for the top Command Center level (`max_count` at
 `max_cc_level()`), all at their top level and finished; that no two footprints overlap and all
-lie inside the grid (on a `BaseGrid` of its own); that every wall has another wall beside it,
-so each is part of a fence; that every resource is at its cap; that every drone is free, on
+lie inside the grid (on a `BaseGrid` of its own); that every wall has another wall beside it;
+the design (`docs/reference/input-camera.md`, **The template base**): flood-filled four ways through
+every cell but the walls', the walls close nine rooms (a region that reaches the field's edge is
+the outside), the Command Center, the storages, the defences, the Alliance Beacon and the Drone
+Bays stand in rooms and the collectors and the other army buildings outside, no footprint across
+two regions, no wall of the Command Center's room has the outside on its other side, no two
+defences of a type stand within a cell of each other, no Orbital Strike or EMP Burst, its point
+on any half cell of the field, takes more than two of the key defences (`KEYS`: the Plasma
+Mortars, the Orbital Cannon, the Railguns, the Ion Beams, the EMP Towers, the Gravity Wells, the
+Shield Generators; a strike by footprint within its radius, a burst by centre, as the sim counts
+them), and every edge of the field has open ground for deploys (`BattleSim.is_deploy_cell` on a probe of the layout); that every resource is at its cap; that every drone is free, on
 the drone meter too; that the base was saved to the run's own file while `user://base.json`'s
 modification time stayed the same; that every moving part of every model that is a node (carrying
 `BuildingModels.MOVE_META`) moves: sampled every four frames for 1.5 seconds, a part
@@ -1223,10 +1233,10 @@ a frame and the render thread's CPU time a frame on average (measured on the roo
 the measured figures (`docs/reference/art-style.md`, **Cost**), and the slowest frame's process
 time (`TIME_PROCESS`, the slowest of the last second) and the frame rate (`TIME_FPS`), logged
 only, since they are only as good as the machine is quiet. Then
-it screenshots the whole base at the widest zoom in a 1560x720 window, then each category's
-band with the fence under it (the Command Center's with the first category's; the walls are the
-fences, so they are left out of the Defence band's frame), a band wider than 16 cells in even parts, each part centred and at camera
-size 16 or as far out as it takes for the part, as tall as the band's tallest model (each
+it screenshots the whole base at the widest zoom in a 1560x720 window, then the plan: the field
+straight from above in a 1000x1000 window with the HUD hidden (the camera set by hand, given its
+own angle back after), then the field in three by three parts of 16 cells, each part centred and at camera
+size 16 or as far out as it takes for the part, as tall as the tallest model standing on it (each
 view's `site_height()`, said in the log), to fill no more
 than 70% of the screen, so none runs under the HUD or off the screen; each part again a second
 later where a part turns in it, to compare the two.
@@ -1268,7 +1278,8 @@ key or `&""`, every `Weapons.Kind`, `Impact`, `Death` and trap kind and every `B
 `Sounds`' maps, every key they name in the table. Then a practice battle against the template base
 trimmed to one of each defence and trap, the Command Center, the buildings under the shield
 generator's bubble and the walls within two cells of them, the traps moved beside the railgun (the
-ground ones) and the missile battery (the flak mine), raided by every unit type with two of each
+proximity mine), the laser turret (the grav trap and the mega mine) and the missile battery (the
+flak mine), raided by every unit type with two of each
 ability; it checks the opening's `battle_start`, the bed and the shield's hum held from the start,
 the speed toggled to 2x (`speed_toggle`), End asked and kept (`confirm_open`), a deploy refused on a
 defence's cell (`ui_denied`), the deploys of both classes, the strike, EMP and swarm cast (a

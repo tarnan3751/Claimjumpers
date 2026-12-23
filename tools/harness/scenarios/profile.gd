@@ -69,7 +69,7 @@ const BATTLE_LEAD := 20
 const TOAST_SECONDS := 2.5
 const ARMY := {"ranger": 100, "brawler": 40, "jet_trooper": 20, "hover_tank": 5, "gunship": 2}
 const SEED := 1793856615
-const POINTS: Array[Vector2i] = [Vector2i(42, 9), Vector2i(40, 19), Vector2i(24, 47)]
+const POINTS: Array[Vector2i] = [Vector2i(0, 24), Vector2i(24, 1), Vector2i(46, 24)]
 const SPREAD := 2
 ## The battle's speed between samples, to reach the late tick sooner; samples run at 1.
 const FAST := 3

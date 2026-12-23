@@ -106,22 +106,91 @@ showcase base the same way and saves at once: `TemplateBase.build(catalog, grid,
 (`template_base.gd`) returns a save dictionary (`data-format.md`, **The save file**), loaded
 through `BaseState.from_dict`. Every type in the catalog, hidden ones included, is there as many
 times as the top Command Center level allows (`max_count` at `max_cc_level()`), at its top level
-and finished, grouped by category with the walls (`PlacementController.PAINT_TYPE`) as fences
-between the groups, and every resource is at the cap of the base as laid out, which a throwaway
-`BaseState` works out. The bands are `catalog.categories` in tab order, from the top of the
-field (cell y 0) down, with the Command Center (`core`) leading the first and the walls left out
-of the Defence band; in a band, the types in `menu_order` run left to right from x 0, each
-type's copies side by side, a cell apart, wrapping to a new row a cell below the row's tallest
-footprint when the next would pass the field's right edge. The row under each band is a fence:
-walls, one per cell from x 0 rightwards until they run out, and the next band starts on the
-row after it, so buildings touch a fence on both sides; walls left over once every band has its
-fence carry on in rows below. With the shipped roster at Command Center 10 the bands are 12, 10,
-16 and 2 rows deep (resources, army, defence, traps), so with their fences and the walls left
-over (the 250 walls are four full fences, a fifth row and a run of 10) they fill 46 of the
-field's 48 rows. The layout is checked on a `BaseGrid` as it is
-made: a building that does not fit is left out, with an error naming the first, rather than
-overlap. The `template_base` harness scenario checks it
-(`tools/harness/README.md`).
+and finished, and every resource is at the cap of the base as laid out, which a throwaway
+`BaseState` works out. It is the base the practice raid, `tools/sim_battles.gd` and most harness
+scenarios fight or look at.
+
+For the shipped roster the layout is drawn by hand: `TemplateBase.DESIGN`, a 48×48 map of one
+character a cell (`LEGEND` names the type; a footprint is filled with its character, so the first
+cell of a character met reading row by row is a building's cell, and the ids follow that order). It
+is a base designed against this game's attackers (`battle.md`, **Targeting**, **Pathing**) and
+tuned with `tools/sim_battles.gd` against them:
+
+- **A walled core** at the centre, 12 cells across inside its walls: the Command Center, both
+  Antimatter Vaults, a Metal and a Crystal Silo, the Orbital Cannon (its range covers the field),
+  a Railgun, a Plasma Mortar, a Shield Generator and a Drone Bay.
+- **Eight rooms round it**, inside an outer wall 34 cells across and 32 high with its corners
+  stepped in: the spokes from the core to the outer wall are turned like a pinwheel (two off each
+  side of the core, at its corner and 9 cells along; two of them step a cell aside halfway), so
+  the four corner rooms are 9 or 13 by 8 or 12 and the four side rooms 8 or 9 by 8, every room
+  closed by walls of its own, and a breach opens one room. Six of the rooms hold a silo against
+  the core; the Alliance Beacon and four Drone Bays stand in rooms too.
+- **The guns**: no point on the field puts more than two of the key defences (Plasma Mortars,
+  the Orbital Cannon, Railguns, Ion Beams, EMP Towers, Gravity Wells, Shield Generators) under
+  one Orbital Strike or one EMP Burst, by the sim's own rules (a strike by footprint within its
+  radius, a burst by centre); the Plasma Mortars, the frailest, stand at least four cells in from
+  the outer wall, one in the core; every cell of the outer wall is under at least two ground guns
+  that are not hidden, the stepped corners included; no two defences of a type stand within a
+  cell of each other.
+- **The buffer ring** outside the walls: the collectors and the army buildings but the Alliance
+  Beacon and the Drone Bays, 34 of the 92 buildings that count, on all four sides and a Hangar in
+  each corner, a cell apart and a cell or two from the wall, staggered a cell in and out. Two rows
+  of open ground run round the field's edge for deploys.
+- **The traps** where scripted attacks were traced walking (a unit's cell every half second,
+  over hundreds of battles): a Mega Mine in each side's corridor between the ring and the wall,
+  where ground units gather to break in; Proximity Mines at the corridors' other busy cells; Grav
+  Traps in the four stepped corners' notches, where units stand to break the corners, and in two
+  corridors; Flak Mines where aircraft gather, by the ring and in a top room.
+
+The `template_base` harness scenario checks it: the counts, the overlaps, the rooms by flood fill,
+what stands inside and outside, no two of a defence side by side, no ability over more than two
+key defences, the open edges (`tools/harness/README.md`). Against the old layout by category
+(below) and the first design (2026-12-23 morning), scripted attacks with `tools/sim_battles.gd`
+(`--cc=10`, four deploy strategies, 20 seeds each, 80 battles an army) gave, as mean destruction,
+the share of battles won with a star, and metal and crystal looted:
+
+| Army (280 housing) | Old layout | First design | This design |
+|---|---|---|---|
+| mixed (the `sim_matrix` Command Center 10 army) | 29%, 21%, 468K | 35%, 0%, 60K | 31%, 0%, 49K |
+| Rangers and Brawlers with a few tanks and aircraft (100 Rangers, 40 Brawlers, 20 Jet Troopers, 5 Hover Tanks, 2 Gunships) | 22%, 16%, 364K | 33%, 0%, 21K | 26%, 0%, 19K |
+| heavy (4 Titans, 6 Siege Walkers, 8 Hover Tanks, 20 Breachers, 40 Rangers) | 34%, 20%, 417K | 42%, 22%, 245K | 39%, 6%, 274K |
+| air (8 Gunships, 10 Bombers, 30 Skimmers, 40 Jet Troopers) | 35%, 32%, 558K | 33%, 0%, 226K | 32%, 0%, 235K |
+| swarm (200 Rangers, 20 Breachers, 20 Brawlers) | 20%, 11%, 408K | 28%, 0%, 42K | 22%, 0%, 26K |
+| mixed with two of each ability | 32%, 24%, 508K | 37%, 1%, 66K | 33%, 4%, 63K |
+| 80 Rangers, 30 Brawlers, 5 Hover Tanks, 4 Titans | 30%, 15%, 476K | 42%, 31%, 113K | 38%, 4%, 91K |
+
+The first design's buffer ring held 40 of the 92 buildings that count, so a star needed few falls
+inside the walls: the last army above won one in 13 of 20 battles from two sides; here in 3.
+Every army's destruction and its battles won are lower than the first design's, but for the
+abilities army (3 battles of 80 against 1). The trade is in the loot, and in two cases it is not
+small:
+
+- **Air from one edge takes about as much metal as from the old layout**: 155K against 165K a
+  battle (the first design 148K), though far less crystal (163K against 261K). Air raids reach the
+  silos in the rooms behind the outer wall; this design holds them a little less well than the
+  first did.
+- **The heavy army takes more than from the first design** (274K against 245K a battle, metal and
+  crystal), most from one edge and in waves; from two edges, where its 20 Breachers open the walls
+  in two places, its metal is 81K against the old layout's 147K. Its stars are fewer (6% against
+  22%).
+
+The anti-air is spread so that no stretch of the outer wall stands under less than about 200
+damage a second against aircraft, the stepped corners included (71 at the top-left corner before
+the last change, which put a Flak Cannon in the top-left room's top corner and the Arc Tower from
+there in the top room).
+
+`DESIGN` is read only when the catalog is the one it was drawn for: a 48×48 field and every type
+it names at its count and size, and no other. Otherwise (the tests' fixture catalog, a changed
+roster) `build()` logs an error naming the first type that does not match and lays the base out
+by category instead: the bands are `catalog.categories` in tab order, from the top of the field
+(cell y 0) down, with the Command Center (`core`) leading the first and the walls
+(`PlacementController.PAINT_TYPE`) left out of the Defence band; in a band, the types in
+`menu_order` run left to right from x 0, each type's copies side by side, a cell apart, wrapping to
+a new row a cell below the row's tallest footprint when the next would pass the field's right edge.
+The row under each band is a fence: walls, one per cell from x 0 rightwards until they run out, and
+the next band starts on the row after it; walls left over once every band has its fence carry on in
+rows below. That layout is checked on a `BaseGrid` as it is made: a building that does not fit is
+left out, with an error naming the first, rather than overlap.
 
 ## IsoCamera (`iso_camera.gd`)
 

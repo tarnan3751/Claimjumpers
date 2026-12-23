@@ -2,17 +2,23 @@ extends HarnessScenario
 ## The debug build's Template base (TemplateBase, main._template_base), pressed through the HUD's
 ## button. Checks every type at its count for the top Command Center level, all at the top level
 ## and finished; no two footprints overlapping and all inside the grid; every wall
-## (PlacementController.PAINT_TYPE) joined to another (each is part of a fence); every resource
-## at its cap; every drone free, on the drone meter too; every moving part moving (a node's pose changing,
+## (PlacementController.PAINT_TYPE) joined to another; the design (_check_design): ROOMS rooms
+## closed by the walls (flood-filled four ways through every cell but the walls'), the Command
+## Center, the storages, the defences, the Alliance Beacon and the Drone Bays (GUARDED) inside
+## them, the Command Center's room behind a second wall, the collectors and the other army
+## buildings outside them, no footprint across
+## two, no two defences of a type within a cell of each other, no Orbital Strike or EMP Burst
+## able to take more than MOST_KEYS of the KEYS at once (_check_abilities), and open ground for
+## deploys along every edge (BattleSim.is_deploy_cell); every resource at its cap; every drone free, on the drone
+## meter too; every moving part moving (a node's pose changing,
 ## a part folded into its body unheld, BuildingModels.held_at, and carrying a motion that moves), but
 ## for the aiming parts whose idle is still by design (_idles); the save written to
 ## the run's own file, user://base.json untouched. Screenshots: the whole base at the widest zoom
-## in a WIDE window, then each band, framed on its buildings but the walls, with the fence under
-## it (the Command Center's with the first category's), in even parts
-## PART_CELLS wide at most, each centred and at BAND_ZOOM or as far out as it takes for the part
-## and its models, as tall as the band's tallest, to fill no more than FILL of the screen, so none
-## runs under the HUD or off the
-## screen; each again a second later where a part turns. The first shot waits until the
+## in a WIDE window; the plan, straight down on the field in a PLAN window; then the field in
+## PARTS by PARTS parts, each centred and at BAND_ZOOM or as far out as it takes for the part
+## and its models, as tall as the tallest standing on it, to fill no more than FILL of the
+## screen, so none runs under the HUD or off the screen; each again a second later where a part
+## turns. The first shot waits until the
 ## "Template base" toast, which covers the Command Center's antenna, has faded. Before the shots,
 ## rendered only, the whole base is measured in a MEASURE window at the widest zoom and at the
 ## start zoom (_measure): the draw calls and primitives in a frame, the render thread's CPU time a
@@ -20,9 +26,23 @@ extends HarnessScenario
 ## ceilings below.
 
 const WIDE := Vector2i(1560, 720)
+const PLAN := Vector2i(1000, 1000)
 const BAND_ZOOM := 16.0
-const PART_CELLS := 16
-## The share of the screen a band part may fill (its models framed at the band's tallest).
+## The field is shot in PARTS by PARTS parts.
+const PARTS := 3
+## The rooms the design's walls close: the core and the eight round it.
+const ROOMS := 9
+## The buildings of the class "other" (the army buildings and the Drone Bay) the design keeps in
+## the rooms: the Alliance Beacon, the alliance's prize, and the Drone Bays, so the buffer ring
+## outside holds fewer of the buildings that count.
+const GUARDED: Array[String] = ["alliance_beacon", "drone_bay"]
+## The key defences: the splash, the long reach and the controls a raid plans its abilities
+## round. No point takes more than MOST_KEYS of them under one ability: a strike by footprint
+## within its radius, an EMP burst by centre (docs/reference/battle.md, **Abilities**).
+const KEYS: Array[String] = ["plasma_mortar", "orbital_cannon", "railgun", "ion_beam", "emp_tower",
+	"gravity_well", "shield_generator"]
+const MOST_KEYS := 2
+## The share of the screen a part may fill (its models framed at the tallest standing on it).
 const FILL := 0.7
 ## How long the moving parts are sampled, and how many frames apart.
 const MOVE_SAMPLE_SECONDS := 1.5
@@ -77,6 +97,7 @@ func run(main: MainScript) -> void:
 				joined += 1
 				break
 	check(walls > 0 and joined == walls, "%d of %d walls joined to another" % [joined, walls])
+	_check_design(state, grid)
 	for res: String in catalog.resources:
 		var cap := state.capacity(res)
 		check(state.resources[res] == cap, "%s %d of a cap of %d" % [res, state.resources[res], cap])
@@ -88,21 +109,16 @@ func run(main: MainScript) -> void:
 	check(main.save_path == harness.save_path and (saved["buildings"] as Array).size() == state.buildings.size()
 		and real_saved.call() == real_saved_before, "saved to %s, %s untouched" % [main.save_path, real])
 
-	# Each band's footprints, the walls' left out (they are the fences), and every turning part
-	# with its pose.
-	var bands := {}
-	var tallest := {}
+	# Every footprint with its model's height, and every turning part with its pose.
+	var feet: Array[Rect2i] = []
+	var heights: Array[float] = []
 	var turning := []
 	# The models whose idle parts are folded into their bodies, which the shaders move unless held.
 	var folding := []
 	for view: BuildingView in main.base_view.views.values():
 		var building: BuildingState = state.buildings[view.building_id]
-		var band := catalog.category_of(building.type)
-		band = catalog.categories[0] if band == Catalog.CORE_CATEGORY else band
-		var foot := Rect2i(building.cell, Vector2i.ONE * view.footprint_size)
-		if building.type != PlacementController.PAINT_TYPE:
-			bands[band] = (bands.get(band, foot) as Rect2i).merge(foot)
-			tallest[band] = maxf(float(tallest.get(band, 0.0)), view.site_height())
+		feet.append(Rect2i(building.cell, Vector2i.ONE * view.footprint_size))
+		heights.append(view.site_height())
 		turning.append_array(view.find_children("*", "Node3D", true, false).filter(
 			func(node: Node) -> bool: return node.has_meta(BuildingModels.MOVE_META)))
 		folding.append_array(view.find_children("*", "Node3D", true, false).filter(
@@ -147,22 +163,189 @@ func run(main: MainScript) -> void:
 		await _measure(main, "start", IsoCamera.START_ZOOM_SIZE)
 	main.get_window().size = WIDE
 	await shot_at(main, "whole", Vector3.ZERO, IsoCamera.MAX_ZOOM_SIZE)
-	for band: String in catalog.categories:
-		# The band with the fence under it.
-		var box: Rect2i = (bands[band] as Rect2i).grow_side(SIDE_BOTTOM, 1)
-		var height: float = tallest[band]
-		say("band %s: tallest model %.2f" % [band, height])
-		var parts := ceili(box.size.x / float(PART_CELLS))
-		for i: int in parts:
-			var part := Rect2i(box.position.x + box.size.x * i / parts, box.position.y, 0, box.size.y)
-			part.end.x = box.position.x + box.size.x * (i + 1) / parts
-			var name := "band-%s-%d" % [band, i + 1] if parts > 1 else "band-" + band
+	await _plan(main)
+	main.get_window().size = WIDE
+	for row: int in PARTS:
+		for column: int in PARTS:
+			var part := Rect2i(catalog.grid_size.x * column / PARTS, catalog.grid_size.y * row / PARTS, 0, 0)
+			part.end = Vector2i(catalog.grid_size.x * (column + 1) / PARTS, catalog.grid_size.y * (row + 1) / PARTS)
+			var height := 0.0
+			for i: int in feet.size():
+				height = maxf(height, heights[i] if feet[i].intersects(part) else 0.0)
+			var name := "part-%d-%d" % [row + 1, column + 1]
+			say("%s: cells %s, tallest model %.2f" % [name, part, height])
 			var at := main.base_view.cell_to_world(part.position, 0) + Vector3(part.size.x, 0, part.size.y) * 0.5
 			await shot_at(main, name, at, _fit(main, part, height))
 			if (turning + folding).any(func(mover: Node3D) -> bool:
 					return part.has_point(main.base_view.world_to_cell(mover.global_position))):
 				await main.get_tree().create_timer(1.0).timeout
 				await screenshot(name + "-later")
+
+
+## The design's checks (the header): the rooms the walls close, what stands in them and what
+## outside, no two defences of a type side by side, and the open ground along the edges.
+func _check_design(state: BaseState, grid: BaseGrid) -> void:
+	var catalog := state.catalog
+	var size := catalog.grid_size
+	# Per cell: -1 a wall, 0 the outside (a region that reaches the field's edge), else its room.
+	var region := PackedInt32Array()
+	region.resize(size.x * size.y)
+	region.fill(-2)
+	var rooms := 0
+	for start: int in region.size():
+		if region[start] != -2:
+			continue
+		var cell := Vector2i(start % size.x, start / size.x)
+		var on: BuildingState = state.buildings.get(grid.occupant_at(cell))
+		if on != null and on.type == PlacementController.PAINT_TYPE:
+			region[start] = -1
+			continue
+		var cells: Array[Vector2i] = [cell]
+		region[start] = -3
+		var edge := false
+		var i := 0
+		while i < cells.size():
+			var at := cells[i]
+			i += 1
+			edge = edge or at.x == 0 or at.y == 0 or at.x == size.x - 1 or at.y == size.y - 1
+			for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				var next := at + step
+				if next.x < 0 or next.y < 0 or next.x >= size.x or next.y >= size.y \
+						or region[next.y * size.x + next.x] != -2:
+					continue
+				var there: BuildingState = state.buildings.get(grid.occupant_at(next))
+				if there != null and there.type == PlacementController.PAINT_TYPE:
+					continue
+				region[next.y * size.x + next.x] = -3
+				cells.append(next)
+		if not edge:
+			rooms += 1
+		for at: Vector2i in cells:
+			region[at.y * size.x + at.x] = rooms if not edge else 0
+	check(rooms == ROOMS, "the walls close %d rooms (%d expected)" % [rooms, ROOMS])
+	var misplaced := PackedStringArray()
+	var core_room := 0
+	for building: BuildingState in state.buildings.values():
+		var kind := catalog.battle_class(building.type)
+		if kind == Catalog.CLASS_WALL:
+			continue
+		var foot := catalog.size_of(building.type)
+		var room := region[building.cell.y * size.x + building.cell.x]
+		var one := true
+		for dy: int in foot:
+			for dx: int in foot:
+				one = one and region[(building.cell.y + dy) * size.x + building.cell.x + dx] == room
+		var stores := catalog.level_stats(building.type, building.level).has("storage")
+		var inside := kind == Catalog.CLASS_HQ or kind == Catalog.CLASS_DEFENSE or (kind == Catalog.CLASS_RESOURCE and stores)
+		var outside := (kind == Catalog.CLASS_OTHER and not GUARDED.has(building.type)) \
+			or (kind == Catalog.CLASS_RESOURCE and not stores)
+		if not one or (inside and room == 0) or (outside and room != 0):
+			misplaced.append("%s at %s" % [building.type, building.cell])
+		if kind == Catalog.CLASS_HQ:
+			core_room = room
+	check(misplaced.is_empty(), "the Command Center, the storages, the defences and the %s in the rooms, the collectors and the other army buildings outside, none across two: %s"
+		% [" and ".join(GUARDED), "all" if misplaced.is_empty() else ", ".join(misplaced)])
+	# The Command Center's room borders no wall that has the outside on its other side.
+	var exposed := 0
+	for index: int in region.size():
+		if region[index] != -1:
+			continue
+		var cell := Vector2i(index % size.x, index / size.x)
+		var sides := {}
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var next := cell + step
+			if next.x >= 0 and next.y >= 0 and next.x < size.x and next.y < size.y:
+				sides[region[next.y * size.x + next.x]] = true
+		exposed += 1 if sides.has(core_room) and sides.has(0) else 0
+	check(core_room > 0 and exposed == 0, "the Command Center's room %d behind a second wall (%d of its walls face the outside)"
+		% [core_room, exposed])
+	var defences: Array[BuildingState] = []
+	for building: BuildingState in state.buildings.values():
+		if catalog.battle_class(building.type) == Catalog.CLASS_DEFENSE:
+			defences.append(building)
+	var touching := PackedStringArray()
+	for a: int in defences.size():
+		for b: int in range(a + 1, defences.size()):
+			var one := defences[a]
+			var other := defences[b]
+			if one.type == other.type and Rect2i(one.cell, Vector2i.ONE * catalog.size_of(one.type)).grow(1).intersects(
+					Rect2i(other.cell, Vector2i.ONE * catalog.size_of(other.type))):
+				touching.append("%s at %s and %s" % [one.type, one.cell, other.cell])
+	check(touching.is_empty(), "no two defences of a type within a cell of each other: %s"
+		% ("none" if touching.is_empty() else ", ".join(touching)))
+	_check_abilities(state, defences)
+	var buildings := []
+	for building: BuildingState in state.buildings.values():
+		buildings.append({"id": building.id, "type": building.type, "level": building.level,
+			"cell": [building.cell.x, building.cell.y]})
+	var probe := BattleSim.create(catalog, {"seed": 1, "attacker": {"army": {}},
+		"defender": {"buildings": buildings, "resources": {}}, "commands": []})
+	var open := PackedStringArray()
+	for side: int in 4:
+		var count := 0
+		for along: int in size.x:
+			var cell: Vector2i = [Vector2i(along, 0), Vector2i(size.x - 1, along), Vector2i(along, size.y - 1),
+				Vector2i(0, along)][side]
+			count += 1 if probe.is_deploy_cell(cell) else 0
+		open.append(str(count))
+	check(probe.setup_error == "" and not open.has("0"), "open ground for deploys along every edge (top, right, bottom, left): %s of %d cells%s"
+		% [", ".join(open), size.x, "" if probe.setup_error == "" else " (" + probe.setup_error + ")"])
+
+
+## No ability's radius, its point anywhere on the field (every half cell), takes more than
+## MOST_KEYS of the KEYS: a strike counts a footprint within its radius, an EMP burst a centre
+## within it (BattleSim's own rules, in field units).
+func _check_abilities(state: BaseState, defences: Array[BuildingState]) -> void:
+	var catalog := state.catalog
+	var keys: Array[BuildingState] = defences.filter(func(b: BuildingState) -> bool: return KEYS.has(b.type))
+	for ability: String in catalog.ability_types():
+		var effect := catalog.ability_effect(ability)
+		if effect != Catalog.EFFECT_STRIKE and effect != Catalog.EFFECT_EMP:
+			continue
+		var radius := catalog.ability_radius(ability)
+		var most := 0
+		var worst := PackedStringArray()
+		for py: int in catalog.grid_size.y * 2 + 1:
+			for px: int in catalog.grid_size.x * 2 + 1:
+				var point := Vector2i(px * 500, py * 500)
+				var hit := PackedStringArray()
+				for building: BuildingState in keys:
+					var size := catalog.size_of(building.type) * 1000
+					var corner := building.cell * 1000
+					var far := 0
+					if effect == Catalog.EFFECT_STRIKE:
+						var dx := maxi(maxi(corner.x - point.x, 0), point.x - corner.x - size)
+						var dy := maxi(maxi(corner.y - point.y, 0), point.y - corner.y - size)
+						far = dx * dx + dy * dy
+					else:
+						var centre := corner + Vector2i(size / 2, size / 2)
+						far = (centre - point).length_squared()
+					if far <= radius * radius:
+						hit.append("%s %s" % [building.type, building.cell])
+				if hit.size() > most:
+					most = hit.size()
+					worst = hit
+		check(most <= MOST_KEYS, "the %s (radius %d) takes at most %d key defences anywhere (%d expected at most): %s"
+			% [ability, radius, most, MOST_KEYS, ", ".join(worst)])
+
+
+## The plan: the field straight from above, in a PLAN window with the HUD hidden, then the HUD
+## shown and the camera given back its own angle (IsoCamera sets it on its next pan or zoom).
+func _plan(main: MainScript) -> void:
+	main.get_window().size = PLAN
+	var centre := main.base_view.cell_to_world(Vector2i.ZERO, 0) + Vector3(main.catalog.grid_size.x, 0,
+		main.catalog.grid_size.y) * 0.5
+	main.camera.global_transform = Transform3D(Basis.from_euler(Vector3(-PI / 2.0, 0.0, 0.0)),
+		centre + Vector3.UP * IsoCamera.DISTANCE)
+	main.camera.size = main.catalog.grid_size.y + 2.0
+	main.camera.near = 1.0
+	main.camera.far = IsoCamera.DISTANCE + 5.0
+	main.hud.visible = false
+	await frames(6)
+	await screenshot("plan")
+	main.hud.visible = true
+	zoom_to(main, IsoCamera.MAX_ZOOM_SIZE, Vector3.ZERO)
+	await frames(2)
 
 
 ## Whether a moving part's node moves at idle: its Motion moves (a spin at a rate, a swing or a slide
