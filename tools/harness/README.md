@@ -902,6 +902,16 @@ colonists, which share the troops' figure, each alone at size 3: the dune runner
 Academy's hologram cadet (`cadet-academy-3`) and a pair of escort troopers (`Parts.escort_troopers`,
 `troopers-3`).
 
+`scenarios/outpost_gallery.gd` shows the expedition outposts as the player sees them
+(`docs/reference/expeditions.md`, **The designs**), about three minutes rendered: the first field of
+each band of sector seeds 1 and 2 for a player of Command Center 3, 5 and 10, then one field of each
+design at Command Center 6 (the first found in seeds 1 to 40), then the easy band's first field of seed 1 at Command Center 7, each laid out on the shipped data,
+opened in the battle view as a rival colony (a practice, nothing applied), framed on the whole
+field from the battle's camera and shot, then surrendered. It logs each field's band, design and
+counts and checks that each drops nothing, opens, and that every design is found. It reads the
+designs by name, so it runs on a generator from before them too (for before-and-after sheets,
+which then have no design shots). Screenshots: `cc<level>-s<seed>-<band>`, `design-<name>`.
+
 `scenarios/planet_gallery.gd` is the planets' look study (`docs/reference/art-style.md`,
 **Planets**), about two minutes rendered: `PlanetModels`' home planet and target planets and
 `SpaceBackdrop`'s backdrop away from the base (its views and the HUD hidden), under a camera of the scenario's own looking 60
