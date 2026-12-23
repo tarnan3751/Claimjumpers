@@ -37,6 +37,9 @@ const BACKDROP_EXTENT := 45.0
 ## A scan's change-over: the old set's shrink and the new set's pop, seconds.
 const CHANGE_OUT := 0.22
 const CHANGE_IN := 0.3
+## How long (seconds) the sky's far features take to fade in once placed, and out before they move.
+const FEATURES_IN := 0.4
+const FEATURES_OUT := 0.2
 
 var camera: SystemCamera
 var input: WorldInput
@@ -48,6 +51,16 @@ var backdrop: Node3D
 ## The sky's seed for the targets shown, and whether it has been laid out for their opening view yet.
 var _sky_seed: int = BACKDROP_SEED
 var _sky_framed: bool = false
+## What frame_sky() did to the sky: nothing, laid a new one out, or hid its far features for a new
+## screen size.
+enum { SKY_KEPT, SKY_NEW, SKY_RESIZED }
+## The sky's opening eye, its planets (x, z, reach) and the screen it was framed on, for fit_sky().
+var _sky_eye := SpaceBackdrop.OPENING_EYE
+var _sky_planets := PackedVector3Array()
+var _sky_view := Vector2.ZERO
+## Whether the far features fade at once (the map's `instant`, a harness hook), and their fade.
+var fade_at_once: bool = false
+var _features_fade: Tween
 var _home_level: int = -1
 var _sun: DirectionalLight3D
 ## The planets shrinking out, freed when their tween ends.
@@ -102,6 +115,8 @@ func setup() -> void:
 	add_child(_sun)
 	backdrop = SpaceBackdrop.make(BACKDROP_SEED, BACKDROP_EXTENT)
 	add_child(backdrop)
+	# No far feature shows until fit_sky() places one.
+	SpaceBackdrop.material_of(backdrop).set_shader_parameter("features_alpha", 0.0)
 	input = WorldInput.new()
 	add_child(input)
 
@@ -161,7 +176,10 @@ func show_planets(cc_level: int, new_targets: Array[RaidTarget], animate: bool) 
 		if not targets.is_empty():
 			_sky_seed = sky_seed(targets)
 			_sky_framed = false
-			SpaceBackdrop.set_seed(backdrop, _sky_seed)
+			# The new set's clouds and stars at once; the old far features fade out, the new ones in
+			# once fit_sky() places them.
+			SpaceBackdrop.set_seed(backdrop, _sky_seed, SpaceBackdrop.OPENING_EYE, PackedVector3Array(), [], Vector2.ZERO, false)
+			_fade_features(0.0)
 		planets.clear()
 		planets.resize(targets.size())
 		_pop = animate
@@ -276,14 +294,71 @@ func finish_change() -> void:
 ## The system's framing, from the screen (SystemMap, whenever it frames the system): the whole
 ## system's view at `focus` from `distance`, the camera's pan bounds and widest zoom as set up, on a
 ## screen of `view` pixels. The first framing of a set of targets lays its sky out round the home
-## planet as that opening view sees it (SpaceBackdrop.set_seed's eye), the uniforms alone; later ones
+## planet as that opening view sees it (SpaceBackdrop.set_seed's eye), the uniforms alone, its far
+## features hidden until fit_sky() places them (it returns SKY_NEW then, SKY_RESIZED when a resized
+## or turned screen hides them for fit_sky() to place afresh, else SKY_KEPT); later ones
 ## (the hint, a turned screen) leave the sky where it is. Every one sizes the quad to what the camera
 ## can see (SpaceBackdrop.reach_for).
-func frame_sky(focus: Vector3, distance: float, view: Vector2) -> void:
-	if not _sky_framed and not targets.is_empty():
-		SpaceBackdrop.set_seed(backdrop, _sky_seed, SpaceBackdrop.eye_of(focus, distance))
+func frame_sky(focus: Vector3, distance: float, view: Vector2) -> int:
+	var fresh := SKY_KEPT
+	if _sky_framed and view != _sky_view and not targets.is_empty():
+		# A resized or turned screen: the clouds and stars stay as they were laid out, the far features
+		# hidden until fit_sky() places them afresh on the new screen.
+		_sky_view = view
+		_fade_features(0.0)
+		fresh = SKY_RESIZED
+	elif not _sky_framed and not targets.is_empty():
+		# The planets the far features keep clear of: the home planet and every target.
+		_sky_planets = PackedVector3Array([Vector3(0.0, 0.0, PlanetModels.HOME_REACH)])
+		for target: RaidTarget in targets:
+			_sky_planets.append(Vector3(target.place.x, target.place.y, reach_of(target)))
+		_sky_eye = SpaceBackdrop.eye_of(focus, distance)
+		_sky_view = view
+		SpaceBackdrop.set_seed(backdrop, _sky_seed, _sky_eye, _sky_planets, [], view, false)
+		_fade_features(0.0)
 		_sky_framed = true
+		fresh = SKY_NEW
 	SpaceBackdrop.cover(backdrop, SpaceBackdrop.reach_for(camera.bounds, camera.max_distance, view.x / maxf(view.y, 1.0)))
+	return fresh
+
+
+## Places the far features of the sky frame_sky() last laid out, clear of the planets and of the
+## rectangles `blocked` (screen pixels as the camera at `eye` sees them: the labels where they settle
+## and the HUD's plates), the far world kept under SpaceBackdrop.WORLD_SHARE of the smallest target, and fades
+## them in (SpaceBackdrop.set_seed, _fade_features). The map calls it once its labels have settled.
+func fit_sky(blocked: Array[Rect2], eye: Vector3) -> void:
+	var smallest := INF
+	for target: RaidTarget in targets:
+		smallest = minf(smallest, target.radius)
+	var place := func() -> void:
+		SpaceBackdrop.set_seed(backdrop, _sky_seed, _sky_eye, _sky_planets, blocked, _sky_view, true,
+			smallest if smallest < INF else 0.0, eye)
+		_fade_features(1.0)
+	# Placed out of sight, then faded in: any shown now faded out first.
+	var alpha: float = SpaceBackdrop.material_of(backdrop).get_shader_parameter("features_alpha")
+	if alpha <= 0.01 or fade_at_once or not is_inside_tree():
+		_fade_features(0.0, true)
+		place.call()
+		return
+	_fade_features(0.0)
+	_features_fade.tween_callback(place)
+
+
+## Fades the sky's far features to `to` (0 out, 1 in): in over FEATURES_IN and out over FEATURES_OUT,
+## eased, or at once with `now` or fade_at_once. One uniform (features_alpha); a fade under way gives
+## way to the new one.
+func _fade_features(to: float, now: bool = false) -> void:
+	var material := SpaceBackdrop.material_of(backdrop)
+	if _features_fade != null:
+		_features_fade.kill()
+		_features_fade = null
+	if now or fade_at_once or not is_inside_tree():
+		material.set_shader_parameter("features_alpha", to)
+		return
+	var from: float = material.get_shader_parameter("features_alpha")
+	_features_fade = create_tween()
+	_features_fade.tween_method(func(alpha: float) -> void: material.set_shader_parameter("features_alpha", alpha), from, to,
+		FEATURES_IN if to > from else FEATURES_OUT).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 ## The sky of a set of targets: their seeds (which the sector's seed and epoch made) folded in

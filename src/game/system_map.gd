@@ -123,6 +123,9 @@ const SELECT_SECONDS := 0.45
 ## TAP_MIN pixels across.
 const NEAR_PX := 90.0
 const LABEL_GAP := 8.0
+## How long (seconds) the sky's far features wait for the camera to rest on the whole framing before
+## they are fitted wherever it rests (a player who pans or zooms at once).
+const SKY_FIT_WAIT := 0.6
 const COIN_SMALL := 22.0
 const SKULL := 20.0
 const LABEL_BORDER := 3.0
@@ -244,6 +247,20 @@ var _targets_key: Array = []
 ## The whole system's framing (focus x, z and distance as x, z and w), and the view's revision and
 ## the screen's size at the labels' last layout.
 var _whole: Vector4 = Vector4.ZERO
+## Set when the view laid a new sky out (a new set's whole framing, or a new screen size): its far
+## features are placed (_fit_sky) once the camera rests and the labels have settled.
+var _sky_fit: bool = false
+## Whether that fit waits for the camera only to rest (a new screen size, where the camera keeps its
+## view), not to rest on the whole framing too (a new set, which the map frames whole).
+var _sky_fit_anywhere: bool = false
+## How long the fit has waited for the camera to rest on the whole framing (seconds), whether the labels
+## have been laid out since the sky was, and how many and the header's foot then.
+var _sky_fit_waited: float = 0.0
+var _fit_labels_laid: bool = false
+## Whether the far features were last fitted with the camera on the whole framing.
+var _fitted_whole: bool = false
+var _fit_count: int = 0
+var _fit_top: float = 0.0
 var _laid_revision: int = -1
 var _laid_size: Vector2 = Vector2.ZERO
 ## Per planet (the home planet's first), at the last layout: its screen centre and radius; and per
@@ -666,6 +683,7 @@ func _process(delta: float) -> void:
 				_show_sheet(_sheet_panel.visible)
 				_fresh = true
 			_lay_out_labels(delta)
+		_fit_sky(delta)
 
 
 ## The way in or out, a frame on: the star map's progress, and the phase's end once it is through.
@@ -850,7 +868,13 @@ func _frame_system() -> void:
 	_whole = camera.fit(centres, radii, room, get_viewport_rect().size, LABEL_GAP + FAR_LABEL_ROOM)
 	bounds = bounds.expand(Vector2(_whole.x, _whole.z))
 	camera.setup(bounds, camera.min_distance, maxf(_whole.w, camera.min_distance))
-	_view.frame_sky(Vector3(_whole.x, 0.0, _whole.z), _whole.w, get_viewport_rect().size)
+	var sky := _view.frame_sky(Vector3(_whole.x, 0.0, _whole.z), _whole.w, get_viewport_rect().size)
+	_view.fade_at_once = instant
+	if sky != SystemView.SKY_KEPT:
+		_sky_fit = true
+		_sky_fit_waited = 0.0
+		_fit_labels_laid = false
+		_sky_fit_anywhere = sky == SystemView.SKY_RESIZED
 
 
 ## The room the planets are framed in, in screen pixels: under the header (and the hint when it
@@ -1058,6 +1082,43 @@ func _lay_out_labels(delta: float = 0.0) -> void:
 		_step_label(k, delta, fresh)
 		_draw_label(k, to_local)
 	_lay_out_marker(count, delta, to_local)
+	_fit_count = count
+	_fit_top = top
+	_fit_labels_laid = true
+
+
+## Once the camera rests after the view laid a new sky out (a new set's whole framing, or a resized or
+## turned screen; or SKY_FIT_WAIT after the labels were first laid, wherever it rests), places the sky's
+## far features (SystemView.fit_sky) as that camera sees them, clear of where the labels the last
+## layout placed head and of the HUD: the band across the top down to the header's (and the hint's)
+## foot. Fitted off the whole framing, they are fitted again when the camera comes back to rest on it,
+## so they are right there too. Called every frame the map shows, so a camera at rest still gets them.
+func _fit_sky(delta: float) -> void:
+	if is_moving() or not _fit_labels_laid or _view.camera.is_easing():
+		_sky_fit_waited += delta if _sky_fit else 0.0
+		return
+	var camera := _view.camera
+	var whole := camera.focus.distance_to(Vector3(_whole.x, 0.0, _whole.z)) < 0.01 and absf(camera.distance - _whole.w) < 0.01
+	# Fitted off the whole framing, they are fitted again for it when the camera comes back to rest on it.
+	if not _sky_fit and not _fitted_whole and whole:
+		_sky_fit = true
+		_sky_fit_anywhere = false
+	if not _sky_fit:
+		return
+	_sky_fit_waited += delta
+	# A player who pans or zooms away at once still gets the far features, SKY_FIT_WAIT after the
+	# labels began to settle, fitted where the camera rests then.
+	if not whole and not _sky_fit_anywhere and _sky_fit_waited < SKY_FIT_WAIT:
+		return
+	_sky_fit = false
+	_fitted_whole = whole
+	_view.fade_at_once = instant
+	var view := get_viewport_rect().size
+	var blocked: Array[Rect2] = [Rect2(0.0, 0.0, view.x, _fit_top)]
+	for k: int in _fit_count:
+		if label_shown(k):
+			blocked.append(_rects[k])
+	_view.fit_sky(blocked, camera.global_position)
 
 
 ## Label `k`'s place for a box of `box` (the look it is heading for), the room it keeps inside

@@ -2471,12 +2471,12 @@ stars, and the far stars hardly move. Back to front:
   against it, unlike the base's near-black sky) with broad irregular patches of `SPACE_DEEP` (their noise turned by the seed) and a halftone at
   their edges; on two skies in three a star river, a band of `SPACE_LIFT` with brighter knots; a
   dense dust of fine stars, thickest in the river; a few small smudge galaxies; and one or two far
-  features (**The far features**, below): a spiral galaxy, a second, or a ringed world.
+  features (**The far features**, below): a spiral galaxy, a second, or a ringed world, and on some
+  skies a comet.
 - **Deep** (32): one or two large clouds, their tones fallen a third of the way to `SPACE_DEEP`, so
   they sit back.
 - **Middle** (16): one to five clouds, one large on half the skies, the rest small or long
-  (stretched up to three times, bent, with ragged edges); clusters of bright krackle dots; on three
-  skies in five a comet (**The far features**); stars of several sizes in
+  (stretched up to three times, bent, with ragged edges); clusters of bright krackle dots; stars of several sizes in
   two tints (`STAR_COOL`, `STAR_WARM`, value 0.85 at most), some four- or eight-pointed.
 - **Wisps** (8): none to two thin, long, ragged clouds, over the middle stars.
 - **Near** (3): a few big sparkle stars over flat halos.
@@ -2498,48 +2498,79 @@ veil keeps its colour rather than vanishing. A cloud's size, place and clear cir
 plane's `PLANE_SCALE`, so the clouds look alike in size on the screen whatever their depth. At the
 opening framing they change 10 to 24 % of the screen (their halftone edges let most of it through).
 
-**The far features**, each drawn by distances to its edges antialiased over a pixel, so it holds at
-the few dozen pixels it is drawn across:
+**The far features** are photographs of models, as the HUD's emblems are (**Emblems**): built on the kit
+in `src/game/models/sky_features.gd`, photographed once by the `bake_sky_features` scenario into
+`assets/textures/sky_features.png` (`SpaceBackdrop.FEATURE_SHEET`, 1024×688, committed with its
+`.import`, mipmaps on: 0.4 MB on disk, about 3.8 MB of video memory as RGBA8 with its mipmaps), so
+none is ever drawn in the world or costs a frame but its picture. Each is seen from the system
+camera's angle under the system's light (`PlanetModels.SUN`, `SystemView.SUN_ENERGY`, the world's
+ambient), orthographic, at four times its cell's size with MSAA, its ink line 2.6 px of the final
+picture (a far world's faded 55 % towards the sky), and scaled down; the render is premultiplied (its
+edge resolved against the clear black), so the bake divides its colour by its alpha into the straight
+alpha the sky blends with, and carries its edge colours six texels out into its clear texels (the rest
+`SPACE`), so neither the blend nor the mipmaps darken its edge. The bake depends on the GPU: it writes
+the models' fingerprint beside the sheet (`sky_features_fingerprint.txt`, the framing, the cells, the
+light and the look included), and the scenario fails headless when any of them changed without a
+rebake, or the sheet disagrees with the layout (`feature_cell`: each kind's cells sized to its
+pictures, `FEATURE_CELLS`, worlds 160×128 and galaxies 160×144, six a row, two rows each, comets
+320×96, three in the last row, `FEATURE_GUTTER` (8) apart on multiples of 8, so mipmaps down to the
+eighth never blend one picture into the next; no picture touches its cell's border).
 
-- **A spiral galaxy** (`galaxy`; radius 4.2 to 5.6 far units, `GALAXY_RADIUS`, about 80 to 105
-  pixels across at the opening framing): a disc seen at a slant (squeezed to `GALAXY_TILT`, 0.6) in
-  two flat steps of `SPACE_LIFT`, two arms winding out of the core (`GALAXY_WIND`), each a band of
-  lifted cool tone with a brighter crest along its inner part and a thin dark lane inking its sides,
-  wider outward, a paler flat step past 0.62 of the radius and ending at the rim, every edge about a
-  pixel soft, so the spiral reads at the smallest size drawn; the core a warm bulge stepping in to a
-  pale heart.
-- **A ringed world** (`ringed_world`; radius 1.8 to 2.3, `WORLD_RADIUS`): a comic planet in the
-  distance in one of four muted families (`WORLD_TONES`: dusty gold, rose, sea teal, ice blue, each a
-  lit and a shadow tone, none in the violet, under value 0.65), lit from the upper left and well to
-  the side, so the planet's shadow falls across the ring beside it rather than all behind it: its shadow
-  side behind a clean terminator with a halftone of the lit tone along it, a paler band at its lit
-  limb, a thin ink line round it; a ring of two bands with a gap (`WORLD_RING_IN`, `WORLD_RING_OUT`,
-  `WORLD_GAP`), its far half behind the planet and its near half in front, the ring's shadow across
-  the planet and the planet's shadow across the ring on the side away from the light. No star of any
-  plane, nor the bright krackle, draws over it (stars lie behind every world); clouds may pass over
-  it.
-- **A comet** (middle plane), small and crisp, with no halftone (the sky's is too coarse for it): a
-  bright blue-white head with a small sparkle and one thin coma ring; a narrow fan of dust behind it,
-  bending a little aside as it trails (`COMET_BEND`), tapering in three flat steps of a cool, pale
-  tone (`COMET_STEPS`, `COMET_ALPHA`) with antialiased edges; down its middle a sharp, straight ion
-  streak tapering to a point at two thirds of its length. Its tail points away from the home planet.
-  It keeps off the far features as the opening view sees them: where the seed would put it within
-  `COMET_CLEAR` (2 far units) of a galaxy's or the ringed world's reach (points along it carried to
-  the far plane along the opening eye's rays), it takes up to `COMET_TRIES` (4) more turns round the
-  middle plane's clear middle, drawn after every other draw, and a sky where it still would has no
-  comet.
+| Feature | Pictures | What |
+| --- | --- | --- |
+| Ringed world | 8 (`WORLD_SEEDS`) | a target planet of the system's own kit (`PlanetModels.world_data`: the target's builder without its colony), each a seed whose plan has a ring and no moon, a different body each (giant, molten, ocean, ice, fungal, desert, rock, crystal), framed `WORLD_FRAME` (2.1) of its radius each way, its ink faded towards the sky |
+| Spiral galaxy | 8 (`GALAXIES`) | a disc of radius 1 leaned back from the view (8 to 42 degrees) and turned about the camera's line of sight (-30 to 34 degrees, so its long axis slopes), each family twice at other turns, tilts and arm counts: a glow of two flat lifted tones, two to four arms winding out of the core as raised ridges whose faces take a lit or a shaded tone by the system's light, a bright crest along each ridge's inner part, a dark dust lane beside it, star knots along it, and a glowing bulge round a pale heart (unlit); cool blue-violet, warm gold-rose, teal and lilac; framed `GALAXY_FRAME` (1.06) |
+| Comet | 3 (`COMETS`) | a faceted icy head (glossy, no outline) round a white core over a pale coma, a tail of three blades fanning back from it, widest and darkest under, narrowest and brightest on top, tapering and bending aside as it trails, and a white streak down the middle; blue, mint and amber; in a picture its length `COMET_FRAME` (0.6) each way along it, its head `COMET_HEAD_AT` (0.88) of the way along |
 
-Every edge is antialiased without a derivative taken under a branch some pixels of a pixel quad skip
-(undefined, and a compiler may move one there from before it): the comet's steps from their worked
-out rate of change and the plane's pixel size, a cloud's from its field's derivative taken before its
-edge test, which leaves a margin (`GAS_MARGIN`) where its pixels draw nothing.
+The sky draws up to four (`features`: the galaxies, the ringed world, the comet), each on the far
+plane, so with the far plane's parallax: its picture upright on the screen round its middle's point
+on the far plane projected, half its width `GALAXY_FRAME` or `WORLD_FRAME` times its radius (galaxies
+4.2 to 5.6 far units, about 80 to 105 pixels across at the opening framing), each galaxy at the turn
+it was baked at, so its lit faces agree with the scene's light, and the comet along its tail. Its
+middle on the screen, its scale there (a far unit's pixels at its middle) and its turn are worked out
+once a vertex (flat varyings), not a pixel; each pixel inside its box samples it with its gradients
+worked out (a pixel's step, no derivative under the box test). Its colours go a fifth of the way to
+their grey and 38 % of the way to `SPACE` (half that at their brightest, so a core and a head still
+glow), so it sits behind the targets; the far world takes `WORLD_HAZE` (0.18) more of both and a cool
+cast (`HAZE_COOL`). No star of any plane, nor the bright
+krackle, draws over one; clouds pass over them. Which picture each shows is drawn from the seed after
+the rest of the sky (the world's in the draw that once picked its tones).
 
-The galaxies were a third smaller and the ringed world a dark disc with a line until the second
-review of the screen: at their old sizes a galaxy's arms had too few pixels to read, so they grew,
-and the far features keep `FAR_CLEAR` (20 units; was 16, `FAR_SPREAD` 10, was 12) from the far
-plane's clear middle, so their discs keep clear of the home planet. That moved every seed's far
-features from where they were before (none of the old skies was released), and the comet's rule
-moves a few skies' comets.
+A far feature is shown only where all of its picture's box is clear, on the screen as the camera then
+sees it (its real size and shape), of every planet's body and reach, every label where it settles,
+the header's band (the title, Scan, the close button and the hint) and the screen's edge,
+`ROOM_MARGIN` (6) pixels round each, and of the features placed before it (`Room`); where nothing is
+clear, it is left out of that sky. So the sky is laid out twice: the system view's first framing of a
+set (`frame_sky`) lays it out with its far features hidden, and once the camera rests and the labels
+have settled, the map hands the labels' rectangles and the header's band to `SystemView.fit_sky`,
+which places them and fades them in (`features_alpha`, one uniform, 0.4 s eased, `FEATURES_IN`); the
+clouds and the stars do not move between the two. A new scan fades the old ones out (0.2 s,
+`FEATURES_OUT`) as its clouds come, and the new ones in once placed; a resized or turned screen fades
+them out and fits them afresh to the new screen as the camera then sees it. The fit waits for the
+camera to rest on the whole framing, or `SKY_FIT_WAIT` (0.6 s) after the labels were first laid,
+wherever it rests, so a player who pans or zooms at once still gets them; a fit taken off the whole
+framing (through the camera as it then is, the comet's box checked and drawn through the same eye) is
+taken again, faded out and in, when the camera comes back to rest on the whole framing, so the
+features are right there too. The map tries the fit every frame it shows, not only when its labels
+move, so a camera at rest still gets it. Measured (`system_sky`): opening the map the player's way on
+a set not shown before, the features are wholly in 1.2 s after the Expedition button's press (the
+star map's way in included); the quick way back from a battle, 0.3 s; opened again on the same set,
+at once (already fitted); after a scan with a two-finger pan ten frames in, 1.2 s. The ringed world goes first, then the galaxies,
+then the comet, each from where the seed put it (to the left or the right of the home planet,
+`SIDE_SPREAD`, `FEATURE_JITTER`; the comet on the middle plane, carried to the far plane along the
+opening eye's rays, its tail away from the home planet) and, where that is not clear, at each of
+`FIT_REACHES` of its distance from its plane's clear middle, turned round it by each of `FIT_TURNS`.
+The ringed world is placed only beyond the targets' ring (their middles' farthest distance from the home
+planet on the screen, with their reaches), and its body is never more than `WORLD_SHARE` (half) the
+smallest target's on the screen, its radius cut to that where it would be, so nobody takes it for a
+target. Over 300 skies with their labels (`system_sky`), at 16:9 99 show three far features, 147 two,
+53 one and one none; at a phone's 19.5:9 106, 146, 48 and none; at 4:3, where the screen is narrowest,
+48, 136, 99 and 17.
+
+The shader once drew these three itself, twice judged bad by the maintainer; at the third review they
+became these photographs. The far features keep `FAR_CLEAR` (20 units) from the far plane's clear
+middle; the side rule and the fit round the planets, the labels and the HUD move every seed's far
+features and comet from where earlier versions put them (none of those skies was released).
 
 Some stars twinkle and the near plane drifts round a 0.6-unit circle every 600 s, on `anim_time`;
 no script runs per frame. Every star, ink line and dot is sized in screen pixels from the plane's
@@ -2563,14 +2594,17 @@ wisps), three or four a pixel; everything else is arithmetic.
 Everything that differs from sky to sky (the clouds' count, kinds, places, shapes and colours, the
 river, the far features, the comet, the shift of every layer's stars and noise) comes from a seed
 through `SeededRng`; the same seed and opening view always give the same sky. `make(seed, extent)` builds it;
-`set_seed(backdrop, seed)` turns a backdrop to another seed's sky by its uniforms alone. The system
+`set_seed(backdrop, seed, eye, planets, blocked, screen, show_features, smallest)` turns a backdrop to
+another seed's sky by its uniforms alone. The system
 view shows each scan's own sky (`SystemView.sky_seed`, input-camera.md). The `system_sky` scenario
 checks it (`tools/harness/README.md`). On the development Mac, in a 1,600×900 window with vsync off, the
 backdrop itself cost about 0.47 ms a frame against the old single-plane sky's 0.24 (the open map's
 frame with it shown against hidden, both measured in turn), with no draw call added. The gas clouds
-and the redrawn far features of the second review left the open map's frame where it was (the
-`profile` scenario, two runs each in turn: 1.65 and 1.66 ms before, 1.49 and 1.70 after), with no
-draw call added.
+of the second review left the open map's frame where it was, and so did the far features' pictures
+of the third (the `profile` scenario, three runs each in turn, none of this lane's others running:
+1.92, 2.03 and 1.90 ms before, 2.08, 1.88 and 1.90 after), with no draw call added: a feature's
+picture is one texture read a pixel inside its box, its place on the screen worked out once a vertex,
+and the sheet one more texture on the backdrop's one draw.
 
 It is the one new shader the planets bring: the
 planets draw with the kit's toon, ink and hologram shaders (the outline on a material of the ink

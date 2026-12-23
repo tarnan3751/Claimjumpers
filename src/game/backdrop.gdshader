@@ -10,14 +10,14 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 // middle clouds and stars 0.56, the deep clouds 0.39 and the far layer 0.18. Back to front:
 // - FAR: the base tone (SPACE, with broad patches of the deeper tone, a halftone at their edges), a
 //   star river on some skies (a band of lifted tone with brighter knots), a dense dust of fine
-//   stars thickest in the river, small smudge galaxies, and the far features: spiral galaxies and a
-//   ringed world, lit, with its ring before and behind it.
+//   stars thickest in the river, small smudge galaxies, and the far features: pictures of models
+//   (SpaceBackdrop.FEATURE_SHEET) of spiral galaxies, a ringed world and a comet.
 // - DEEP and MID: up to six nebula clouds over the two planes and the wisps' (one or two large,
 //   dark ones deep; large, small or long ones in the middle, stretched, bent and ragged), each
 //   gas painted over the last in three flat tones, a halftone of the next tone up at each step,
 //   Kirby krackle (ink dots in clusters) in their cores, the gas thinning from each cloud's own
 //   density to nothing at its edge through a halftone; on the middle plane clusters of
-//   bright krackle dots, a comet, and stars of a few sizes and two tints, some twinkling, some four-
+//   bright krackle dots, and stars of a few sizes and two tints, some twinkling, some four-
 //   or eight-pointed.
 // - WISPS: thin, long, ragged clouds over the middle stars.
 // - NEAR: a few big sparkle stars (four or eight points over a flat halo), drifting very slowly
@@ -54,15 +54,20 @@ uniform int wisp_first = 0;
 // The star river on the far plane: a point on its middle line (x, z), its angle and its half
 // width (0 for none).
 uniform vec4 river = vec4(0.0);
-// Up to two spiral galaxies on the far plane: middle (x, z), radius (0 for none), turn.
-uniform vec4 galaxies[2];
-// A ringed world on the far plane: middle (x, z), radius (0 for none), its ring's tilt (its height
-// on the screen against its width); its lit and its shadow side's tones.
-uniform vec4 world = vec4(0.0);
-uniform vec4 world_lit : source_color = vec4(0.5, 0.45, 0.4, 1.0);
-uniform vec4 world_shade : source_color = vec4(0.25, 0.2, 0.3, 1.0);
-// A comet on the middle plane: head (x, z), angle of its tail, length (0 for none).
-uniform vec4 comet = vec4(0.0);
+// The far features' pictures (SpaceBackdrop.FEATURE_SHEET: photographs of models, baked by the
+// bake_sky_features scenario), and up to four on the far plane, the galaxies, the ringed world and the
+// comet in that order: per feature its middle (x, z), half its picture's width (far units, 0 for
+// none) and its turn on the screen (radians); and its cell in the sheet (u, v, width, height, in the
+// sheet's shares).
+uniform sampler2D features_sheet : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec4 features[4];
+uniform vec4 feature_cells[4];
+// How far the far features are faded in, 0 to 1 (SystemView fades them in once placed and out before
+// they move).
+uniform float features_alpha = 1.0;
+// Each picture's height against its width, and how much more than the rest it is hazed (a far world).
+uniform float feature_tall[4];
+uniform float feature_haze[4];
 // Shifts every layer's stars and noise, from the seed.
 uniform vec2 offset = vec2(0.0);
 // The middles of the clear circles the big near stars (x, y) and the bright krackle (z, w) keep
@@ -107,24 +112,13 @@ const float GAS_LIFT = 0.6;
 const float GAS_MARGIN = 0.06;
 // How dark the krackle's dots are in a cloud's core: ink over the gas, not holes through it.
 const float KRACKLE_INK = 0.6;
-// The comet's head's radius (middle-plane units) and how far its dust fan bends aside over its
-// length.
-const float COMET_HEAD = 0.26;
-const float COMET_BEND = 0.12;
-// The comet's tail's three flat steps: where each begins (a share of the way from its edge to its
-// head and middle line) and how much of the sky it lifts to its tone.
-const float COMET_STEPS[3] = float[3](0.1, 0.28, 0.52);
-const float COMET_ALPHA[3] = float[3](0.35, 0.45, 0.6);
-// The spiral galaxies: how far their discs are squeezed by the slant they are seen at, and how
-// tightly their arms wind.
-const float GALAXY_TILT = 0.6;
-const float GALAXY_WIND = 2.8;
-// The ringed world's ring, in the planet's radii: its inner and outer edge, the gap between its two
-// bands (half width, middle), and how much of what is behind it it hides.
-const float WORLD_RING_IN = 1.32;
-const float WORLD_RING_OUT = 2.05;
-const vec2 WORLD_GAP = vec2(0.035, 1.66);
-const float WORLD_RING_ALPHA = 0.9;
+// How far a far feature's picture is pulled towards the space colour (half that at its brightest), and
+// how far its colours fall towards their grey: muted by distance, under the targets' and the labels'
+// contrast.
+const float FEATURE_MUTE = 0.38;
+const float FEATURE_GREY = 0.2;
+// The cool cast a hazed feature takes.
+const vec3 HAZE_COOL = vec3(0.86, 0.94, 1.12);
 // The near layer's drift: its circle's radius (units) and its period (seconds, dividing the hour).
 const float DRIFT = 0.6;
 const float DRIFT_SECONDS = 600.0;
@@ -134,9 +128,25 @@ const float NEAR_CLEAR = 3.6;
 const float MID_CLEAR_K = 7.0;
 
 varying vec3 world_pos;
+// Each far feature's picture on the screen, worked out once a vertex (the same at every vertex, so
+// flat): its middle (x, y, pixels, y down), half its width (pixels, the far plane's scale at its
+// middle; 0 for none) and its turn (radians). Four slots, a small phone's varyings to spare.
+varying flat vec4 feature_px[4];
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	mat4 to_clip = PROJECTION_MATRIX * VIEW_MATRIX;
+	for (int k = 0; k < 4; k++) {
+		vec4 f = features[k];
+		feature_px[k] = vec4(0.0);
+		if (f.z > 0.0) {
+			vec4 clip = to_clip * vec4(f.x / FAR_SCALE, -FAR_DEPTH, f.y / FAR_SCALE - FAR_DEPTH * BACK, 1.0);
+			vec4 step = to_clip * vec4((f.x + 1.0) / FAR_SCALE, -FAR_DEPTH, f.y / FAR_SCALE - FAR_DEPTH * BACK, 1.0);
+			vec2 middle = (clip.xy / clip.w * 0.5 + 0.5) * VIEWPORT_SIZE;
+			vec2 onward = (step.xy / step.w * 0.5 + 0.5) * VIEWPORT_SIZE;
+			feature_px[k] = vec4(middle, f.z * length(onward - middle), f.w);
+		}
+	}
 }
 
 vec3 hash32(vec2 p) {
@@ -222,122 +232,6 @@ vec3 star(vec2 q, mat2 px, float cell, float share, vec2 radius, float sparkles,
 	// it moves between them: no crawl, no flicker.
 	float light = (1.0 - smoothstep(r - 0.5, r + 1.0, length(to))) * min(1.0, r + 0.35);
 	return vec3(light * tone, g.y, 0.0);
-}
-
-// A spiral galaxy `g` painted over `colour` at `p` (far plane), `aa` its radius's share a pixel
-// covers: a disc seen at a slant, a halo in two flat steps, two arms winding out of a bright core,
-// each a band of the arm tone in two flat steps (paler past 0.62 of the radius) with a brighter crest
-// along its inner part and a thin dark lane inking its sides, the core a warm bulge stepping in to a
-// pale heart. Every edge measured as a distance and antialiased over about a pixel, so the arms hold
-// at the few dozen pixels it is drawn across.
-vec3 galaxy(vec3 colour, vec2 p, vec4 g, float aa) {
-	vec2 d = p - g.xy;
-	if (g.z <= 0.0 || dot(d, d) > g.z * g.z * 1.3) {
-		return colour;
-	}
-	float c = cos(g.w);
-	float s = sin(g.w);
-	d = mat2(vec2(c, s), vec2(-s, c)) * d / g.z;
-	d.y /= GALAXY_TILT;
-	float r = length(d);
-	// The distance to the nearer arm's crest: the arms are the curves 2 angle - WIND ln r = 2 pi k.
-	float turn = (2.0 * atan(d.y, d.x) - GALAXY_WIND * log(max(r, 0.04))) / 6.2832;
-	float off = abs(fract(turn) - 0.5) * 2.0;
-	off = (1.0 - off) * 0.5;
-	float to_crest = off * 6.2832 / GALAXY_WIND * r;
-	// An edge's softness in the disc's own units, about a pixel across where the tilt squeezes it.
-	float soft = 0.6 * aa / GALAXY_TILT;
-	vec3 halo_tone = mix(colour, space_lift.rgb, 0.4);
-	vec3 inner_halo = mix(colour, space_lift.rgb, 0.65);
-	vec3 arm_tone = mix(space_lift.rgb, star_cool.rgb, 0.45);
-	vec3 outer_arm = mix(space_lift.rgb, star_cool.rgb, 0.25);
-	vec3 crest_tone = mix(space_lift.rgb, star_cool.rgb, 0.75);
-	vec3 bulge_tone = mix(space_lift.rgb, star_warm.rgb, 0.55);
-	vec3 heart_tone = mix(star_warm.rgb, star_cool.rgb, 0.3);
-	// The halo: two flat steps of the lifted tone.
-	colour = mix(colour, halo_tone, 1.0 - smoothstep(0.92 - soft, 0.92 + soft, r));
-	colour = mix(colour, inner_halo, 1.0 - smoothstep(0.55 - soft, 0.55 + soft, r));
-	// The arms: wider outward, in two flat steps of the arm tone (the outer one paler), ending at
-	// the halo's rim, a brighter crest along the inner part.
-	float half_width = 0.07 + 0.11 * r;
-	float arm = 1.0 - smoothstep(half_width - soft, half_width + soft, to_crest);
-	arm *= smoothstep(0.1 - soft, 0.1 + soft, r) * (1.0 - smoothstep(0.95 - soft, 0.95 + soft, r));
-	float inner_part = 1.0 - smoothstep(0.62 - soft, 0.62 + soft, r);
-	// A thin dark lane along each side of an arm, inking it, where it is solid.
-	float lane = (1.0 - smoothstep(soft * 0.6, soft * 1.6, abs(to_crest - half_width - soft))) * inner_part;
-	colour = mix(colour, mix(space_deep.rgb, ink_color.rgb, 0.5), lane * 0.7 * step(0.26, r));
-	colour = mix(colour, mix(outer_arm, arm_tone, inner_part), arm);
-	float crest_width = half_width * 0.4;
-	float crest = 1.0 - smoothstep(crest_width - soft, crest_width + soft, to_crest);
-	colour = mix(colour, crest_tone, crest * (1.0 - smoothstep(0.55 - soft, 0.55 + soft, r)));
-	// The core: the bulge, then the heart.
-	colour = mix(colour, bulge_tone, 1.0 - smoothstep(0.24 - soft, 0.24 + soft, r));
-	colour = mix(colour, mix(bulge_tone, heart_tone, 0.55), 1.0 - smoothstep(0.15 - soft, 0.15 + soft, r));
-	return mix(colour, heart_tone, 1.0 - smoothstep(0.07 - soft, 0.07 + soft, r));
-}
-
-// A ringed world `w` painted over `colour` at `p` (far plane), `aa` its radius's share a pixel covers,
-// its tones `lit` and `shade`; `cover` gets how much of what is behind it hides (the far stars do not
-// show through it). A comic planet in the distance, muted towards the sky: lit from the upper left,
-// its shadow side a darker tone behind a clean terminator with a halftone along it, a paler band at
-// its lit limb, a thin ink line round it, the ring's shadow across it; a ring of two bands with a gap,
-// its far half passing behind the planet and its near half in front, the planet's shadow across it
-// on the side away from the light.
-vec3 ringed_world(vec3 colour, vec2 p, vec4 w, vec3 lit, vec3 shade, vec2 grid, float aa, inout float cover) {
-	vec2 d = (p - w.xy) / w.z;
-	if (w.z <= 0.0 || abs(d.x) > WORLD_RING_OUT + 0.1 || abs(d.y) > 1.1) {
-		return colour;
-	}
-	// From the upper left and well to the side, so the planet's shadow falls across the ring beside
-	// it rather than all behind it.
-	vec3 light = normalize(vec3(-0.8, -0.3, 0.45));
-	float tilt = w.w;
-	float lean = sqrt(1.0 - tilt * tilt);
-	// The ring: in its own plane a point d is (d.x, d.y / tilt) from the middle, at depth
-	// d.y / tilt * lean towards the camera (its lower half the near one).
-	float rho = length(vec2(d.x, d.y / tilt));
-	// Half a pixel's worth of rho here: its rate of change across the screen, steeper across the
-	// ring's squeezed height than along its width.
-	float ring_soft = 0.5 * aa * length(vec2(d.x, d.y / (tilt * tilt))) / max(rho, 0.01);
-	float band = smoothstep(WORLD_RING_IN - ring_soft, WORLD_RING_IN + ring_soft, rho)
-		* (1.0 - smoothstep(WORLD_RING_OUT - ring_soft, WORLD_RING_OUT + ring_soft, rho));
-	band *= smoothstep(WORLD_GAP.x - ring_soft, WORLD_GAP.x + ring_soft, abs(rho - WORLD_GAP.y));
-	vec3 q = vec3(d.x, d.y, d.y / tilt * lean);
-	float t = -dot(q, light);
-	vec3 nearest = q + t * light;
-	// Only a point whose ray to the light passes the planet (the nearest approach ahead of it, t > 0)
-	// can lie in its shadow.
-	float shadowed = t < 0.0 ? 0.0 : 1.0 - smoothstep(0.96, 1.04, dot(nearest, nearest));
-	// Its inner band paler than its outer, the planet's shadow across it.
-	vec3 ring_tone = mix(lit, star_warm.rgb, 0.2);
-	ring_tone = mix(ring_tone, lit, smoothstep(WORLD_GAP.y - 0.01, WORLD_GAP.y + 0.01, rho));
-	ring_tone = mix(ring_tone, mix(shade, space_deep.rgb, 0.3), shadowed);
-	float r = length(d);
-	float disc = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, r);
-	// The far half of the ring, then the planet over it, then the near half over the planet.
-	colour = mix(colour, ring_tone, band * WORLD_RING_ALPHA * step(d.y, 0.0));
-	if (r < 1.0 + aa) {
-		vec3 n = vec3(d, sqrt(max(1.0 - r * r, 0.0)));
-		float facing = dot(n, light);
-		// The ring's shadow on the planet: where the ray from it to the light crosses the ring.
-		vec3 plane = vec3(0.0, -lean, tilt);
-		float along = -dot(plane, n) / dot(plane, light);
-		vec3 hit = n + along * light;
-		float h = length(vec2(hit.x, hit.y / tilt));
-		float in_ring = along > 0.0 && h > WORLD_RING_IN && h < WORLD_RING_OUT && abs(h - WORLD_GAP.y) > WORLD_GAP.x ? 1.0 : 0.0;
-		float lit_side = smoothstep(-0.03, 0.03, facing) * (1.0 - in_ring * 0.8);
-		vec3 body = mix(shade, lit, lit_side);
-		// A halftone of the lit tone in the shadow along the terminator, and a paler limb band.
-		body = mix(body, lit, dots(grid, smoothstep(-0.3, -0.02, facing) * 0.45) * step(facing, 0.0));
-		body = mix(body, mix(lit, star_warm.rgb, 0.3), smoothstep(0.78, 0.8, facing) * (1.0 - in_ring));
-		// The ink line round its edge.
-		float line = smoothstep(1.0 - 2.6 * aa, 1.0 - 1.2 * aa, r);
-		body = mix(body, mix(ink_color.rgb, space_deep.rgb, 0.25), line);
-		colour = mix(colour, body, disc);
-	}
-	colour = mix(colour, ring_tone, band * WORLD_RING_ALPHA * step(0.0, d.y));
-	cover = max(disc, band * WORLD_RING_ALPHA);
-	return colour;
 }
 
 // Paints cloud `k` over `colour` at `p` on its plane, with that plane's `n`oise and the world
@@ -474,20 +368,51 @@ void fragment() {
 		colour = mix(colour, bright, step(0.72, knots) * lift);
 	}
 
-	// --- Far features: galaxies and a ringed world. No star of any plane, nor the bright krackle,
-	// draws over the world (behind_world): stars lie behind every world; clouds may pass over it.
-	float far_aa = 1.0 / length(far_px[0]);
-	for (int k = 0; k < 2; k++) {
-		colour = galaxy(colour, far_p, galaxies[k], far_aa / max(galaxies[k].z, 0.01));
+	// --- Far features: the pictures of the galaxies, the ringed world and the comet, each drawn
+	// upright on the screen round its middle's point on the far plane projected, at the far plane's
+	// scale there, sampled with gradients worked out (a pixel's step, no derivative under the branch),
+	// muted by distance. No star of any plane, nor the bright krackle, draws over one
+	// (behind_feature); clouds may pass over them.
+	float behind_feature = 0.0;
+	{
+		for (int k = 0; k < 4; k++) {
+			vec4 on_screen = feature_px[k];
+			if (on_screen.z <= 0.0 || features_alpha <= 0.0) {
+				continue;
+			}
+			vec4 cell = feature_cells[k];
+			float tall = feature_tall[k];
+			// Past the circle round its picture: nothing of it here (its turn is worked out only inside).
+			vec2 from_middle = FRAGCOORD.xy - on_screen.xy;
+			if (dot(from_middle, from_middle) > on_screen.z * on_screen.z * (1.0 + tall * tall)) {
+				continue;
+			}
+			mat2 unturn = mat2(vec2(cos(on_screen.w), -sin(on_screen.w)), vec2(sin(on_screen.w), cos(on_screen.w)));
+			// Pixels to the picture's shares (FRAGCOORD's y runs down the screen, as the picture's rows do).
+			vec2 per_px = vec2(0.5, 0.5 / tall) / on_screen.z;
+			vec2 at = (unturn * from_middle) * per_px + 0.5;
+			vec2 grad_x = (unturn * vec2(1.0, 0.0)) * per_px * cell.zw;
+			vec2 grad_y = (unturn * vec2(0.0, 1.0)) * per_px * cell.zw;
+			if (at.x > 0.0 && at.x < 1.0 && at.y > 0.0 && at.y < 1.0) {
+				vec4 picture = textureGrad(features_sheet, cell.xy + at * cell.zw, grad_x, grad_y);
+				// The brightest parts (a core, a comet's head) muted less, so they still glow; a feature's
+				// haze (a far world's) greys it further, cools it and pulls it further towards the sky.
+				float haze = feature_haze[k];
+				float light = dot(picture.rgb, vec3(0.299, 0.587, 0.114));
+				vec3 muted = mix(picture.rgb, vec3(light), FEATURE_GREY + haze);
+				muted = mix(muted, muted * HAZE_COOL, haze * 2.0);
+				muted = mix(muted, space.rgb, (FEATURE_MUTE + haze) * (1.0 - 0.5 * smoothstep(0.6, 0.95, light)));
+				colour = mix(colour, muted, picture.a * features_alpha);
+				behind_feature = max(behind_feature, picture.a * features_alpha);
+			}
+		}
 	}
-	float behind_world = 0.0;
-	colour = ringed_world(colour, far_p, world, world_lit.rgb, world_shade.rgb, grid, far_aa / max(world.z, 0.01), behind_world);
 
 	// --- Far stars: a fine dust, much denser in the river, and a sparser grid of brighter ones.
 	float far_share = (0.07 + 0.75 * in_river) * (0.6 + 0.8 * far_noise.g);
 	vec3 s1 = star(far_p, far_px, 0.42, far_share, vec2(0.55, 0.85), 0.0, vec2(0.0), 13.0 + offset.x * 97.0, scale);
 	vec3 s2 = star(far_p, far_px, 1.3, 0.35, vec2(0.7, 1.3), 0.0, vec2(0.0), 29.0 + offset.y * 89.0, scale);
-	float far_light = max(s1.x * 0.6, s2.x * 0.8) * (1.0 - behind_world);
+	float far_light = max(s1.x * 0.6, s2.x * 0.8) * (1.0 - behind_feature);
 	colour = mix(colour, mix(star_cool.rgb, star_warm.rgb, step(0.75, s2.y)), far_light);
 	// Smudge galaxies: little tilted ellipses, a brighter core in each.
 	{
@@ -501,7 +426,7 @@ void fragment() {
 			float size = mix(2.5, 5.5, gg.y);
 			float e = length(gd / vec2(size, size * mix(0.3, 0.6, gg.z)));
 			vec3 tone = mix(mix(space_lift.rgb, star_warm.rgb, 0.2), mix(space_lift.rgb, star_cool.rgb, 0.2), step(0.5, gg.z));
-			float open_sky = 1.0 - behind_world;
+			float open_sky = 1.0 - behind_feature;
 			colour = mix(colour, tone, clamp((1.0 - e) * size * 0.5 + 0.5, 0.0, 1.0) * open_sky);
 			colour = mix(colour, star_warm.rgb * 0.7, clamp(1.1 - length(gd), 0.0, 1.0) * open_sky);
 		}
@@ -518,50 +443,6 @@ void fragment() {
 			grid, scale);
 	}
 
-	// --- The comet, small and crisp: a bright blue-white head with a small sparkle; a narrow fan of
-	// dust behind it, bending a little aside as it trails, tapering in three flat steps of a cool,
-	// pale tone with antialiased edges; down its middle a sharp, straight ion streak. No halftone: the
-	// sky's is too coarse for a feature this small.
-	if (comet.w > 0.0) {
-		vec2 d = mid_p - comet.xy;
-		vec2 along = vec2(cos(comet.z), sin(comet.z));
-		float u = dot(d, along);
-		float v = dot(d, vec2(-along.y, along.x));
-		float t = clamp(u / comet.w, 0.0, 1.0);
-		// The fan: `left` falls from the head down its length and from its middle line to its
-		// sides, so each step (where `left` passes COMET_STEPS) is a shape tapering to a point
-		// inside the last.
-		float bent = v - COMET_BEND * comet.w * t * t;
-		float fan_width = COMET_HEAD * 0.75 + comet.w * 0.11 * sqrt(t);
-		float left = pow(1.0 - t, 1.4) * (1.0 - abs(bent) / fan_width);
-		// Half a pixel's worth of `left`, so every step's edge is a pixel soft down the fan's length
-		// as across it: its rate of change worked out (a derivative here, used only inside the box
-		// below, would be undefined on the quads the box's edge splits) times the plane's units a
-		// pixel.
-		vec2 left_rate = vec2(1.4 * pow(1.0 - t, 0.4) / comet.w * abs(1.0 - abs(bent) / fan_width),
-			pow(1.0 - t, 1.4) / fan_width);
-		float left_aa = 0.5 * mid_unit * length(left_rate);
-		if (u > -COMET_HEAD * 4.0 && u < comet.w && abs(v) < comet.w * 0.3) {
-			float behind = step(0.0, u);
-			vec3 tail_tone = mix(space_lift.rgb, star_cool.rgb, 0.55);
-			for (int k = 0; k < 3; k++) {
-				float edge = COMET_STEPS[k];
-				float inside = smoothstep(edge - left_aa, edge + left_aa, left) * behind;
-				colour = mix(colour, tail_tone, inside * COMET_ALPHA[k]);
-			}
-			// The ion streak: straight, sharp, tapering to a point at two thirds of the length.
-			float ion_width = COMET_HEAD * 0.3 * (1.0 - t / 0.66);
-			float ion = clamp((ion_width - abs(v)) / mid_unit + 0.5, 0.0, 1.0) * behind * step(t, 0.66);
-			colour = mix(colour, mix(star_cool.rgb, vec3(1.0), 0.15), ion * 0.9);
-			// The head: a bright core, a small sparkle on it, one thin coma ring of light round it.
-			float r = length(d);
-			colour = mix(colour, mix(colour, star_cool.rgb, 0.35), clamp((COMET_HEAD * 1.35 - r) / mid_unit + 0.5, 0.0, 1.0));
-			vec2 to = mid_px * d / scale;
-			float head = sparkle(to, 6.0, false, COMET_HEAD / (mid_unit / scale) * 0.6);
-			colour = mix(colour, mix(star_cool.rgb, vec3(1.0), 0.2), head);
-		}
-	}
-
 	// --- Bright krackle: clusters of flat round dots of the lifted tone, some large, on the middle
 	// plane where the noise gathers them.
 	float cluster = smoothstep(0.72 - 0.12 * CLUSTERS, 0.9, mid_noise.a) * step(MID_CLEAR_K, length(mid_p - clear.zw));
@@ -571,12 +452,12 @@ void fragment() {
 		vec3 kh = hash32(kc + 307.0 + offset * 53.0);
 		float kr = cell * (0.08 + 0.32 * kh.z * kh.z) * cluster;
 		float krackle = clamp((kr - length(mid_p - (kc + 0.3 + 0.4 * kh.xy) * cell)) / mid_unit + 0.5, 0.0, 1.0);
-		colour = mix(colour, mix(space_lift.rgb, star_cool.rgb, 0.25 + 0.2 * kh.x), krackle * step(kh.x, 0.75) * (1.0 - behind_world));
+		colour = mix(colour, mix(space_lift.rgb, star_cool.rgb, 0.25 + 0.2 * kh.x), krackle * step(kh.x, 0.75) * (1.0 - behind_feature));
 	}
 
 	// --- Mid stars: a few sizes, two tints, some sparkles.
 	vec3 m = star(mid_p, mid_px, 1.1, 0.42, vec2(0.7, 1.6), 0.08, vec2(4.0, 7.0), 47.0 + offset.x * 61.0, scale);
-	colour = mix(colour, mix(star_cool.rgb, star_warm.rgb, step(0.7, m.y)) * 0.9, m.x * (1.0 - behind_world));
+	colour = mix(colour, mix(star_cool.rgb, star_warm.rgb, step(0.7, m.y)) * 0.9, m.x * (1.0 - behind_feature));
 
 	// --- The wisps, nearer than the middle stars.
 	for (int k = 0; k < 6; k++) {
@@ -601,7 +482,7 @@ void fragment() {
 		float halo_r = arm * 0.55;
 		vec3 tint = mix(star_cool.rgb, star_warm.rgb, step(0.65, ng.x));
 		float halo = clamp(halo_r + 0.5 - length(to), 0.0, 1.0);
-		float open_sky = 1.0 - behind_world;
+		float open_sky = 1.0 - behind_feature;
 		colour = mix(colour, mix(colour, tint, 0.22), halo * open_sky);
 		colour = mix(colour, tint * 0.95, sparkle(to, arm, ng.y > 0.5, 1.8) * open_sky);
 	}

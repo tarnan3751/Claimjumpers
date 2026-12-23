@@ -208,7 +208,8 @@ src/game/models/ parts (the model being built, shared helpers and surfaces), the
                  drone, the construction drone and its laser; and the units': infantry, vehicles,
                  aircraft; rubble, what a building leaves when it falls in battle; planets, the system
                  screen's home planet and target planets; emblems, the HUD's resource, drone and ability emblems;
-                 scenery, the props on a target planet's land by its kind
+                 scenery, the props on a target planet's land by its kind; sky_features, the system
+                 screen's sky's ringed worlds, galaxies and comets
 test/core/       test_*.gd (one file per core area)
 test/support/    TestCase base class, fixtures and fixture JSON
 tools/           run_tests.sh, test_runner.gd, gates.sh, land_series.sh, dump_api.sh,
@@ -219,7 +220,8 @@ assets/          textures/kit/ (the material kit, generated); textures/field.png
                  terrain_rock.png (the ground's and the terrain's, generated), ground_grit.png,
                  ground_litter.png and ground_fractures.png (a planet's ground's, generated) and space_noise.png
                  (the system screen's sky's, generated); textures/emblems.png (the HUD's emblems'
-                 pictures, baked by the bake_emblems scenario); fonts/ (the HUD's two
+                 pictures, baked by the bake_emblems scenario) and textures/sky_features.png (the system
+                 sky's far features' pictures, baked by the bake_sky_features scenario); fonts/ (the HUD's two
                  fonts, each with its OFL.txt); audio/sfx/ (the sound effects, generated);
                  audio/music/ (the two music tracks, with LICENSES.md); real models later
 server/          Nakama TypeScript runtime later (.gdignore keeps Godot out)
@@ -358,7 +360,7 @@ Constraints:
 - Exclude `test/*`, `tools/*`, `server/*` in export presets.
 - If `data/*.json` goes missing in an export, add it to the preset's include filter.
 - The material kit's PNGs under `assets/textures/kit/`, and the field and rock textures, a planet's
-  ground atlases (`ground_*.png`) and the sky's `space_noise.png` beside it, are loaded by path
+  ground atlases (`ground_*.png`), and the sky's `space_noise.png` and `sky_features.png` beside them, are loaded by path
   (`MaterialKit`, `BaseView` through `Biome`, `SpaceBackdrop`), so a preset that exports selected
   resources only must include them.
 - The HUD's fonts under `assets/fonts/` are imported resources (each `.ttf` with its `.import`),

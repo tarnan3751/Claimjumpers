@@ -10,7 +10,8 @@ extends HarnessScenario
 ## every far feature's at least FAR_LEAST from the far plane's, one or two far features a sky, some
 ## skies with a river and some without, every cloud tone out of the home planet's violet and no
 ## darker than the ink, under CLOUD_VALUE, every cloud's densest gas in OPACITY_RANGE and spread
-## OPACITY_SPREAD over the skies, the ringed world's tones out of the violet and under WORLD_VALUE,
+## OPACITY_SPREAD over the skies, every far feature a picture of its kind from the sheet (its cell one
+## of SpaceBackdrop.feature_cell's), comets on some skies each clear of the far features,
 ## the stars under STAR_VALUE; the planes' depths strictly
 ## increasing and the shader's; the quad reaching past every screen corner's ray, inside the camera's
 ## far plane, at the widest zoom with the focus at each corner of the pan's bounds, at 16:9 and 20:9.
@@ -20,12 +21,17 @@ extends HarnessScenario
 ##   (a quarter of the disc SIDE_RADII of its radius round it) at least SIDE_OPEN of open sky, and the
 ##   same with the opening view pushed OFF_CENTRE units to each side and the sky laid out for it;
 ## - the parallax: over a pan of PARALLAX_PAN units, a probe cloud on each cloud plane (pure green)
-##   and the ringed world on the far plane (its ink made green) move on the screen, against the home
+##   and a ringed world's picture on the far plane (the pixels it changes) move on the screen, against the home
 ##   planet, each plane at least RATE_STEP slower than the one before it, and within RATE_FIT of
 ##   h / (h + depth), h the camera's height;
-## - the comet draws nothing past its own shape (_comet_clean), the planet's shadow lies across its
-##   ring away from the light (_ring_shadow); and, in both modes, every comet keeps off the far features
-##   at the opening framing (_comet_placement);
+## - the far features (_features_shown): on SCANS skies not shown before at the opening framing, each
+##   placed feature's picture drawn (the frame against the same without the features), wholly on the
+##   screen under the header and clear of every planet's reach and every label, and a far world's body
+##   under WORLD_SHARE of the smallest target's; over COUNT_SKIES skies at each of COUNT_SCREENS, how
+##   many show three, two, one and no far features (_feature_counts: at least TWO_OR_MORE two or more,
+##   at most NONE_MOST none); no star drawn over one (_no_star_over: a ringed world under the screen's middle, its body's
+##   pixels the same whatever the stars' shift);
+## - the far features fade, never pop, and come in however the map opens and is handled (_fades);
 ## - the clouds are gas: a probe cloud of pure green under the screen's middle, its densest
 ##   the densest any cloud can be (SpaceBackdrop.CLOUD_OPACITY's most), hides at least GAS_HIDES of
 ##   the sky behind it at its middle, at most GAS_MOST anywhere, its middle band under GAS_BAND and
@@ -45,7 +51,7 @@ extends HarnessScenario
 ## to the other) and "zoom-0" to "zoom-6" (the whole system to the closest): the planets slide over
 ## the wisps, the wisps over the middle clouds, those over the deep ones, the far stars hardly move;
 ## "pale-on-cloud" and "dark-on-cloud" (the palest and the darkest target at the closest zoom with a
-## cloud put behind it), "vivid-on-magenta" and "vivid-on-teal" (the most colourful one on those), "gas-probe", "comet-probe", "ring-0.25" and "ring-0.40", "closest", "selected", "wide" (20:9) and "notched" (a notched safe area).
+## cloud put behind it), "vivid-on-magenta" and "vivid-on-teal" (the most colourful one on those), "gas-probe", "world-over-stars", "closest", "selected", "wide" (20:9) and "notched" (a notched safe area).
 
 const SECTOR_SEED := 20261222
 const OTHER_SEED := 20261999
@@ -55,8 +61,6 @@ const SCANS := 6
 const PURPLE_HUES := Vector2(0.64, 0.80)
 const PURPLE_SATURATION := 0.15
 const CLOUD_VALUE := 0.45
-## The ringed world's tones at most this light, muted by distance under the targets' lit sides.
-const WORLD_VALUE := 0.65
 ## Every cloud's densest gas within this range (never the whole sky hidden), spread at least this
 ## much over the skies.
 const OPACITY_RANGE := Vector2(0.5, 0.92)
@@ -93,24 +97,36 @@ const SHIMMER_MOST := 0.015
 const SHIMMER_AREA := Vector2i(480, 320)
 ## A pixel counts as changed past this much in any channel (of 255).
 const CHANGED := 6
-## The comet's turns the clean-edge check draws it at, its length there, and the pixels round its head
-## left out of the band (its sparkle's arms).
-const COMET_TURNS: Array[float] = [0.4, 2.0, 3.6, 5.2]
-const COMET_PROBE_LENGTH := 5.5
-## And where the first scan's sky put its comet before it was kept off the far features (head, turn,
-## length on the middle plane), where the box's dotted edge was first seen.
-const COMET_SEEN := Vector4(8.2082, 7.081995, 0.894867, 4.286519)
-const COMET_HEAD_PX := 12.0
-## The ringed world's tilts the shadow check draws it at; the planet's radius there (60) and the
-## pixels round its middle left out (its disc and ink line); how much darker than its mirror a ring
-## pixel must be to count, and how many of them the shadow makes at least.
-const RING_TILTS: Array[float] = [0.25, 0.4]
-const RING_DISC_PX := 64.0
-const RING_DARKER := 0.04
-const RING_SHADOW_LEAST := 20
-## The comet's head's radius (the shader's COMET_HEAD), and how many skies the placement check makes.
-const COMET_HEAD := 0.26
-const PLACEMENT_SEEDS := 300
+## How far (pixels) past its placed box a picture's drawn pixels are looked for, and how far on the
+## sector seeds the skies the feature checks lay out lie from those shown before.
+const FEATURE_SLACK := 4.0
+const FRESH_SKIES := 50000
+## The star shifts the no-star check draws the world under, and the share of its picture's half width
+## round its middle that is its body.
+const STAR_SHIFTS: Array[Vector2] = [Vector2(0.1, 0.2), Vector2(0.7, 0.45)]
+const BODY_SHARE := 0.3
+## A far world's body's radius on the screen, at most, as a share of the smallest target's on its sky.
+const WORLD_SHARE := 0.6
+## The skies the feature count runs over, the screens it runs at (16:9, a phone's 19.5:9 and 4:3), and
+## how many of them must show two features or more, and how few none.
+const COUNT_SKIES := 300
+const COUNT_SCREENS: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1560, 720), Vector2i(960, 720)]
+## How many of those skies are checked as drawn (_drawn_check) at each screen, and how far apart (pixels)
+## two far features' drawn boxes keep.
+const DRAWN_SKIES := 30
+## Where the fringe check crosses a comet's blade (shares of its half width behind its middle), and how
+## much darker than the darker of its middle and the sky an edge pixel may be (light, 0 to 1).
+const FRINGE_ACROSS: Array[float] = [0.1, 0.3, 0.5]
+const FRINGE_SLACK := 0.02
+const FRINGE_SKY := Color(0.6, 0.6, 0.62)
+## The longest (seconds) the far features may take to be wholly in after the map opens the player's
+## way, and after a scan with the camera pulled away; the fewest frames their fade is seen part-way.
+const FADE_IN_MOST := 3.0
+const FIT_LATE_MOST := 2.5
+const FADE_FRAMES := 3
+const FEATURE_APART := 4.0
+const TWO_OR_MORE := 0.6
+const NONE_MOST := 0.1
 const WIDE := Vector2i(1600, 720)
 const PAN_FRAMES := 7
 const NOTCH := Vector4(48, 44, 48, 34)
@@ -118,6 +134,8 @@ const BACK := 0.57735
 const MID_DEPTH := 16.0
 
 var _epoch: int = 0
+## The opening view's eye, every sky the checks make laid out for it, as the system view lays its own.
+var _opening := SpaceBackdrop.OPENING_EYE
 
 
 func run(main: MainScript) -> void:
@@ -145,6 +163,7 @@ func run(main: MainScript) -> void:
 	check(first_seed == SystemView.sky_seed(view.targets), "the sky is the target set's (%d)" % first_seed)
 	var whole := map.whole_framing()
 	var opening := SpaceBackdrop.eye_of(Vector3(whole.x, 0.0, whole.z), whole.w)
+	_opening = opening
 	check(SpaceBackdrop.eye_of_sky(backdrop).distance_to(opening) < 0.001,
 		"the sky is laid out for the opening view (%s, the framing's %s)" % [SpaceBackdrop.eye_of_sky(backdrop), opening])
 	_check_depths()
@@ -177,9 +196,11 @@ func run(main: MainScript) -> void:
 	await _off_centre(main, map)
 	await _parallax(main, map)
 	await _gas(main, map)
-	await _comet_clean(main, map)
-	await _ring_shadow(main, map)
-	await _comet_placement(map)
+	await _features_shown(main, map)
+	await _feature_counts(main, map)
+	await _no_star_over(main, map)
+	await _no_fringe(main, map)
+	await _fades(main, map)
 	await _coverage(main, map)
 	await _moves(main, map)
 	await _shimmer(main, map)
@@ -208,7 +229,7 @@ func _scan(main: MainScript, map: SystemMap, seed: int) -> void:
 ## Every uniform that follows the seed the same from the same seed and another from another.
 func _check_seeds() -> void:
 	var names: Array[String] = ["clouds", "cloud_shapes", "cloud_outer", "cloud_mid", "cloud_core", "cloud_opacity", "river",
-		"galaxies", "world", "world_lit", "world_shade", "comet", "offset"]
+		"features", "feature_cells", "feature_tall", "feature_haze", "offset"]
 	var a := _material(41)
 	var b := _material(41)
 	var c := SpaceBackdrop.make(42, 10.0)
@@ -220,7 +241,7 @@ func _check_seeds() -> void:
 		differ += 1 if a.get_shader_parameter(name) != other.get_shader_parameter(name) else 0
 	check(same, "the same seed sets every uniform the same")
 	check(differ >= 6, "another seed changes the sky's uniforms (%d of %d)" % [differ, names.size()])
-	SpaceBackdrop.set_seed(c, 41)
+	SpaceBackdrop.set_seed(c, 41, _opening)
 	same = true
 	for name: String in names:
 		same = same and a.get_shader_parameter(name) == other.get_shader_parameter(name)
@@ -239,6 +260,9 @@ func _check_skies() -> void:
 	var planes := PackedInt32Array([0, 0, 0])
 	var thinnest := 1.0
 	var densest := 0.0
+	var comets := 0
+	var comet_clear := INF
+	var cells_ok := true
 	for seed: int in range(1, SEEDS + 1):
 		var material := _material(seed)
 		var clouds: PackedVector4Array = material.get_shader_parameter("clouds")
@@ -252,17 +276,24 @@ func _check_skies() -> void:
 				densest = maxf(densest, opacity[k])
 				long += 1 if shapes[k].y > 1.5 else 0
 				planes[int(clouds[k].w)] += 1
-				near_cloud = minf(near_cloud, (Vector2(clouds[k].x, clouds[k].y).length()
+				var plane_middle := SpaceBackdrop.clear_middle(_opening, SpaceBackdrop.CLOUD_DEPTHS[int(clouds[k].w)])
+				near_cloud = minf(near_cloud, ((Vector2(clouds[k].x, clouds[k].y) - plane_middle).length()
 					- SpaceBackdrop.CLOUD_REACH * clouds[k].z * shapes[k].y) / SpaceBackdrop.PLANE_SCALE[int(clouds[k].w)])
 		counts[count] = counts.get(count, 0) + 1
 		var features := 0
-		var galaxies: PackedVector4Array = material.get_shader_parameter("galaxies")
-		var world: Vector4 = material.get_shader_parameter("world")
-		for feature: Vector4 in [galaxies[0], galaxies[1], world]:
-			if feature.z > 0.0:
+		var placed: PackedVector4Array = material.get_shader_parameter("features")
+		var cells: PackedVector4Array = material.get_shader_parameter("feature_cells")
+		for k: int in 3:
+			if placed[k].z > 0.0:
 				features += 1
-				near_feature = minf(near_feature, Vector2(feature.x, feature.y).length() - 2.0 * feature.z)
+				var far_middle := SpaceBackdrop.clear_middle(_opening, SpaceBackdrop.LAYER_DEPTHS[4]) * SpaceBackdrop.FAR_SCALE
+				near_feature = minf(near_feature, (Vector2(placed[k].x, placed[k].y) - far_middle).length() - placed[k].z)
 		features_ok = features_ok and features >= 1 and features <= 2
+		comets += 1 if placed[3].z > 0.0 else 0
+		var clear := _comet_clear(placed)
+		comet_clear = minf(comet_clear, clear)
+		for k: int in 4:
+			cells_ok = cells_ok and _cell_known(cells[k], k)
 		var river: Vector4 = material.get_shader_parameter("river")
 		rivers += 1 if river.w > 0.0 else 0
 	say("system_sky: over %d skies, clouds a sky %s, %d long clouds, %d deep, %d middle, %d wisps, %d rivers" % [SEEDS,
@@ -273,15 +304,15 @@ func _check_skies() -> void:
 	check(near_feature >= FAR_LEAST, "every far feature at least %.1f from the far plane's clear middle (nearest edge %.2f)" % [
 		FAR_LEAST, near_feature])
 	check(features_ok, "one or two far features on every sky")
+	check(cells_ok, "every far feature shows a picture of its own kind from the sheet's layout")
+	say("system_sky: over %d skies, %d comets; the nearest a comet's picture comes to a far feature's: %.2f far units" % [SEEDS,
+		comets, comet_clear])
+	check(comets > SEEDS / 4 and comet_clear > 0.0, "comets on some skies, every one clear of the far features (nearest %.2f)"
+		% comet_clear)
 	check(rivers > SEEDS / 3 and rivers < SEEDS, "a river on some skies, not all (%d of %d)" % [rivers, SEEDS])
 	check(long > 0 and counts.size() > 1, "the clouds vary in count and kind")
 	check(thinnest >= OPACITY_RANGE.x and densest <= OPACITY_RANGE.y and densest - thinnest >= OPACITY_SPREAD,
 		"the clouds' densest gas varies from cloud to cloud and never hides the sky whole (%.2f to %.2f)" % [thinnest, densest])
-	for tones: Array in SpaceBackdrop.WORLD_TONES:
-		for tone: Color in tones:
-			check(not (tone.s > PURPLE_SATURATION and tone.h >= PURPLE_HUES.x and tone.h <= PURPLE_HUES.y)
-				and tone.v <= WORLD_VALUE, "ringed world tone %s: out of the violet, value %.2f (under %.2f)" % [
-				tone.to_html(false), tone.v, WORLD_VALUE])
 	var ink := MaterialKit.INK
 	for tones: Array in SpaceBackdrop.CLOUD_TONES:
 		for tone: Color in tones:
@@ -383,10 +414,10 @@ func _shimmer(main: MainScript, map: SystemMap) -> void:
 	main.hud.visible = false
 	var material := SpaceBackdrop.material_of(view.backdrop)
 	var clouds: PackedVector4Array = material.get_shader_parameter("clouds")
-	var comet: Vector4 = material.get_shader_parameter("comet")
+	var placed: PackedVector4Array = material.get_shader_parameter("features")
 	material.set_shader_parameter("clouds", PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO,
 		Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]))
-	material.set_shader_parameter("comet", Vector4.ZERO)
+	material.set_shader_parameter("features", PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]))
 	map.show_whole()
 	await frames(3)
 	var camera := view.camera
@@ -416,7 +447,7 @@ func _shimmer(main: MainScript, map: SystemMap) -> void:
 	check(worst <= SHIMMER_MOST, "no shimmer in a slow pan: no frame's star light out of line with its neighbours by over %.1f%% (%.2f%%)" % [
 		SHIMMER_MOST * 100.0, worst * 100.0])
 	material.set_shader_parameter("clouds", clouds)
-	material.set_shader_parameter("comet", comet)
+	material.set_shader_parameter("features", placed)
 	for planet: Node3D in hidden:
 		planet.visible = true
 	main.hud.visible = true
@@ -576,6 +607,7 @@ func _differs(a: Color, b: Color) -> bool:
 ## A backdrop's material from `seed`, its nodes freed.
 func _material(seed: int) -> ShaderMaterial:
 	var root := SpaceBackdrop.make(seed, 10.0)
+	SpaceBackdrop.set_seed(root, seed, _opening)
 	var material := SpaceBackdrop.material_of(root)
 	root.free()
 	return material
@@ -639,7 +671,7 @@ func _parallax(main: MainScript, map: SystemMap) -> void:
 	var material := SpaceBackdrop.material_of(view.backdrop)
 	var saved := {}
 	for name: String in ["clouds", "cloud_shapes", "cloud_outer", "cloud_mid", "cloud_core", "cloud_count", "wisp_first",
-			"world", "galaxies", "comet", "ink_color"]:
+			"features", "feature_cells", "feature_tall", "feature_haze"]:
 		saved[name] = material.get_shader_parameter(name)
 	var hidden: Array[Node3D] = [view.home]
 	hidden.append_array(view.planets)
@@ -653,9 +685,8 @@ func _parallax(main: MainScript, map: SystemMap) -> void:
 	var height := camera.global_position.y
 	var green := Color(0, 1, 0)
 	var none := Vector4.ZERO
-	material.set_shader_parameter("galaxies", PackedVector4Array([none, none]))
-	material.set_shader_parameter("comet", none)
-	# Probes: wisps, middle, deep (cloud planes 2, 1, 0), then the far plane's ringed world.
+	material.set_shader_parameter("features", PackedVector4Array([none, none, none, none]))
+	# Probes: wisps, middle, deep (cloud planes 2, 1, 0), then a ringed world's picture on the far plane.
 	var probes: Array[Array] = [[2, SpaceBackdrop.LAYER_DEPTHS[1]], [1, SpaceBackdrop.LAYER_DEPTHS[2]],
 		[0, SpaceBackdrop.LAYER_DEPTHS[3]], [-1, SpaceBackdrop.LAYER_DEPTHS[4]]]
 	var rates := PackedFloat32Array()
@@ -675,20 +706,18 @@ func _parallax(main: MainScript, map: SystemMap) -> void:
 				material.set_shader_parameter(name, PackedColorArray([green, green, green, green, green, green]))
 			material.set_shader_parameter("cloud_count", 1)
 			material.set_shader_parameter("wisp_first", 0 if plane == 2 else 1)
-			material.set_shader_parameter("world", none)
-			material.set_shader_parameter("ink_color", saved["ink_color"])
+			material.set_shader_parameter("features", PackedVector4Array([none, none, none, none]))
 		else:
 			material.set_shader_parameter("cloud_count", 0)
 			material.set_shader_parameter("wisp_first", 0)
-			material.set_shader_parameter("world", Vector4(at.x, at.y, span * 0.5, 0.32))
-			material.set_shader_parameter("ink_color", green)
+			_show_one(material, Vector4(at.x, at.y, span, 0.0), SpaceBackdrop.FEATURE_WORLD, 0)
 		await frames(2)
 		var home_a := map.planet_centre(0)
-		var a := _centroid(_frame(main), plane < 0)
+		var a := await _probe_at(main, material, plane < 0)
 		camera.place(start + Vector3(PARALLAX_PAN, 0, 0), camera.distance)
 		await frames(2)
 		var home_b := map.planet_centre(0)
-		var b := _centroid(_frame(main), plane < 0)
+		var b := await _probe_at(main, material, plane < 0)
 		var planets := absf(home_b.x - home_a.x)
 		var rate := absf(b.x - a.x) / maxf(planets, 0.001) if a.x >= 0.0 and b.x >= 0.0 else -1.0
 		var expected := height / (height + depth)
@@ -712,97 +741,313 @@ func _parallax(main: MainScript, map: SystemMap) -> void:
 	await frames(2)
 
 
-## The comet draws nothing past its own shape: on the first scan's sky (its clouds kept, under which
-## the fault showed; its far features taken out), at
-## COMET_TURNS under the screen's middle and as COMET_SEEN, every pixel in the border band of the box the shader tests it in (more than 0.24 of its
-## length off its middle line, past 0.9 of its length, or before its head, its sparkle's pixels
-## aside) the same with the comet as without it. A derivative taken under that box's branch marked
-## the box's edge with a dotted line of tail tone.
-func _comet_clean(main: MainScript, map: SystemMap) -> void:
+## The far features as the opening framing shows them, on the first scan's sky and SCANS - 1 more: for
+## each feature the seed placed, its picture drawn (pixels the frame without the features does not have,
+## round its placed middle) and every one of them on the screen, under the header.
+func _features_shown(main: MainScript, map: SystemMap) -> void:
 	if harness.headless:
 		return
+	var shown := 0
+	var faults := 0
+	var biggest_share := 0.0
+	for k: int in SCANS:
+		# Skies not shown before, so each is laid out and fitted as a scan lays it out (the checks
+		# before set some skies' uniforms by hand).
+		await _scan(main, map, SECTOR_SEED + 101 * k + FRESH_SKIES)
+		var seen: Array = await _drawn_check(main, map, "scan %d" % k)
+		faults += seen[0]
+		shown += seen[1]
+		biggest_share = maxf(biggest_share, seen[2])
+	say("system_sky: %d far features drawn on %d skies, %d faults" % [shown, SCANS, faults])
+	say("system_sky: a far world's body at most %.2f of the smallest target's on its sky" % biggest_share)
+	check(biggest_share < WORLD_SHARE, "a far world's body under %.2f of the smallest target's (at most %.2f)" % [WORLD_SHARE,
+		biggest_share])
+	await _scan(main, map, SECTOR_SEED)
+
+
+## The far features of the sky shown now, as drawn (`what` names it in the log): each placed one's
+## pixels (the frame with it alone against the same without any, round its placed middle) all on the
+## screen under the header and clear of every planet's reach and every shown label (checked); the
+## features' boxes clear of each other by FEATURE_APART (checked). Returns [faults, features drawn,
+## the far world's body against the smallest target's].
+func _drawn_check(main: MainScript, map: SystemMap, what: String) -> Array:
 	var view := map.view()
 	var camera := view.camera
 	var material := SpaceBackdrop.material_of(view.backdrop)
-	var saved := {}
-	for name: String in ["cloud_count", "wisp_first", "galaxies", "world", "comet"]:
-		saved[name] = material.get_shader_parameter(name)
+	var size := main.get_viewport().get_visible_rect().size
+	var header := 0.0
+	for control: Control in map.header_controls():
+		header = maxf(header, control.get_global_rect().end.y)
 	var hidden: Array[Node3D] = [view.home]
 	hidden.append_array(view.planets)
 	for planet: Node3D in hidden:
 		planet.visible = false
 	main.hud.visible = false
-	map.show_whole()
-	await frames(3)
+	var placed: PackedVector4Array = material.get_shader_parameter("features")
 	var none := Vector4.ZERO
-	material.set_shader_parameter("galaxies", PackedVector4Array([none, none]))
-	material.set_shader_parameter("world", none)
-	var middle := main.get_viewport().get_visible_rect().size * 0.5
-	var centre := _plane_point(camera, middle, MID_DEPTH)
-	var cases: Array[Vector4] = []
-	for turn: float in COMET_TURNS:
-		cases.append(Vector4(centre.x, centre.y, turn, COMET_PROBE_LENGTH))
-	cases.append(COMET_SEEN)
-	var worst := 0
-	var lines := PackedStringArray()
-	for case: Vector4 in cases:
-		var head := Vector2(case.x, case.y)
-		var turn := case.z
-		var length := case.w
-		var head_px := camera.unproject_position(Vector3(head.x, -MID_DEPTH, head.y - MID_DEPTH * BACK))
-		material.set_shader_parameter("comet", none)
+	material.set_shader_parameter("features", PackedVector4Array([none, none, none, none]))
+	await frames(2)
+	var without := _frame(main)
+	# Each feature drawn alone, so its pixels are its own.
+	var alone: Array[Image] = []
+	for f: int in 4:
+		alone.append(null)
+		if placed[f].z <= 0.0:
+			continue
+		var only := PackedVector4Array([none, none, none, none])
+		only[f] = placed[f]
+		material.set_shader_parameter("features", only)
 		await frames(2)
-		var without := _frame(main)
-		material.set_shader_parameter("comet", case)
-		await frames(2)
-		var with_comet := _frame(main)
-		if case == COMET_SEEN:
-			await screenshot("comet-probe")
-		var along := Vector2(cos(turn), sin(turn))
-		var across := Vector2(-along.y, along.x)
-		# The box's corners on the screen, and the pixels round them.
-		var box := Rect2(head_px, Vector2.ZERO)
-		for corner: Vector2 in [along * -COMET_HEAD * 4.0 + across * length * 0.3, along * -COMET_HEAD * 4.0 - across * length * 0.3,
-				along * length + across * length * 0.3, along * length - across * length * 0.3]:
-			var at := head + corner
-			box = box.expand(camera.unproject_position(Vector3(at.x, -MID_DEPTH, at.y - MID_DEPTH * BACK)))
-		box = box.grow(4.0).intersection(Rect2(Vector2.ZERO, with_comet.get_size()))
-		var stray := 0
-		for y: int in range(int(box.position.y), int(box.end.y)):
-			for x: int in range(int(box.position.x), int(box.end.x)):
-				if Vector2(x, y).distance_to(head_px) < COMET_HEAD_PX:
-					continue
-				var d := _plane_point(camera, Vector2(x, y) + Vector2(0.5, 0.5), MID_DEPTH) - head
-				var u := d.dot(along)
-				var v := absf(d.dot(across))
-				var band := v > length * 0.24 or u > length * 0.9 or u < -COMET_HEAD * 2.5
-				if band and _differs(with_comet.get_pixel(x, y), without.get_pixel(x, y)):
-					stray += 1
-		worst = maxi(worst, stray)
-		lines.append("%.2f: %d" % [turn, stray])
-	say("system_sky: the comet on the first sky, pixels it changes in its box's border band, by its turn: %s" % ", ".join(lines))
-	check(worst == 0, "the comet draws nothing past its own shape at any turn (at most %d stray pixels)" % worst)
-	for name: String in saved:
-		material.set_shader_parameter(name, saved[name])
+		alone[f] = _frame(main)
+	material.set_shader_parameter("features", placed)
 	for planet: Node3D in hidden:
 		planet.visible = true
 	main.hud.visible = true
-	await frames(2)
+	await frames(1)
+	var faults := 0
+	var shown := 0
+	var share := 0.0
+	var boxes: Array[Rect2] = []
+	# The frames are the window's pixels; the camera, the labels and the header are in the canvas's
+	# units, which a screen narrower than 16:9 stretches (the project's expand aspect).
+	var pixels := Vector2(without.get_size()) / size
+	for f: int in 4:
+		var feature := placed[f]
+		if feature.z <= 0.0:
+			continue
+		var middle := _far_screen(camera, Vector2(feature.x, feature.y), SpaceBackdrop.LAYER_DEPTHS[4])
+		var half := _far_screen(camera, Vector2(feature.x + feature.z, feature.y), SpaceBackdrop.LAYER_DEPTHS[4]).distance_to(middle)
+		var box := Rect2(middle - Vector2(half, half), Vector2(half, half) * 2.0).grow(FEATURE_SLACK + half * 0.1)
+		var drawn := 0
+		var low := Vector2(INF, INF)
+		var high := Vector2(-INF, -INF)
+		var image_box := Rect2(box.position * pixels, box.size * pixels)
+		var image_size := Vector2(without.get_size())
+		var with_feature := alone[f]
+		for y: int in range(maxi(int(image_box.position.y), 0), mini(int(image_box.end.y), int(image_size.y))):
+			for x: int in range(maxi(int(image_box.position.x), 0), mini(int(image_box.end.x), int(image_size.x))):
+				if _differs(with_feature.get_pixel(x, y), without.get_pixel(x, y)):
+					drawn += 1
+					low = low.min(Vector2(x, y))
+					high = high.max(Vector2(x, y))
+		var inside := drawn > 0 and low.x > 0.0 and low.y / pixels.y > header and high.x < image_size.x - 1.0 \
+			and high.y < image_size.y - 1.0
+		low /= pixels
+		high /= pixels
+		var drawn_box := Rect2(low, high - low).grow(1.0)
+		var touches := ""
+		if not inside:
+			touches += " the screen's edge or the header (%d px drawn, %s to %s)" % [drawn, low.round(), high.round()]
+		for p: int in map.planet_count():
+			var centre := map.planet_centre(p)
+			var nearest := Vector2(clampf(centre.x, drawn_box.position.x, drawn_box.end.x), clampf(centre.y, drawn_box.position.y,
+				drawn_box.end.y))
+			if nearest.distance_to(centre) < map.planet_reach(p):
+				touches += " planet %d" % p
+			if map.label_shown(p) and map.label_rect(p).intersects(drawn_box):
+				touches += " label %d" % p
+		for other: Rect2 in boxes:
+			if other.grow(FEATURE_APART).intersects(drawn_box):
+				touches += " another far feature"
+		boxes.append(drawn_box)
+		shown += 1 if drawn > 0 else 0
+		faults += 0 if touches.is_empty() else 1
+		check(touches.is_empty(), "%s: far feature %d drawn on the screen under the header, clear of every planet, label and far feature (%s)" % [
+			what, f, "clear" if touches.is_empty() else "touches" + touches])
+		if f == 2:
+			# The far world's body against the smallest target's, as drawn.
+			var world_px := _far_screen(camera, Vector2(feature.x + feature.z / SpaceBackdrop.Features.WORLD_FRAME,
+				feature.y), SpaceBackdrop.LAYER_DEPTHS[4]).distance_to(middle)
+			var smallest := INF
+			for p: int in range(1, map.planet_count()):
+				smallest = minf(smallest, map.planet_radius(p))
+			share = maxf(share, world_px / smallest)
+	return [faults, shown, share]
 
 
-## The planet's shadow lies across its ring on the side away from the light (the upper left): the
-## ringed world under the screen's middle at RING_TILTS (its ring always lies level, its near half
-## below, the light fixed at the upper left, so these are all the ways the ring can lie to the light),
-## each ring pixel outside the disc against its mirror across the planet's middle, the darker of each
-## pair counted on its side: many on the right, few on the left.
-func _ring_shadow(main: MainScript, map: SystemMap) -> void:
+## How many far features (the galaxies, the world, the comet) COUNT_SKIES skies show at the opening
+## framing once placed round the labels, at each of COUNT_SCREENS: logged, three, two, one and none; at
+## least TWO_OR_MORE of them showing two or more, at most NONE_MOST none.
+func _feature_counts(main: MainScript, map: SystemMap) -> void:
+	if harness.headless:
+		return
+	var material := SpaceBackdrop.material_of(map.view().backdrop)
+	var window := main.get_window().size
+	for shape: Vector2i in COUNT_SCREENS:
+		# The sky laid out on the screen before, re-fitted on this one.
+		main.get_window().size = shape
+		await frames(6)
+		map.show_whole()
+		await frames(6)
+		await _drawn_check(main, map, "%dx%d, re-fitted after a resize" % [shape.x, shape.y])
+		var counts := PackedInt32Array([0, 0, 0, 0])
+		var faults := 0
+		for k: int in COUNT_SKIES:
+			await _scan(main, map, SECTOR_SEED + 7919 * (k + 1))
+			await frames(2)
+			var placed: PackedVector4Array = material.get_shader_parameter("features")
+			var n := 0
+			for f: Vector4 in placed:
+				n += 1 if f.z > 0.0 else 0
+			counts[mini(n, 3)] += 1
+			if k < DRAWN_SKIES:
+				var seen: Array = await _drawn_check(main, map, "%dx%d sky %d" % [shape.x, shape.y, k])
+				faults += seen[0]
+		say("system_sky: %dx%d, over %d skies, three features %d, two %d, one %d, none %d; %d faults over the first %d as drawn" % [
+			shape.x, shape.y, COUNT_SKIES, counts[3], counts[2], counts[1], counts[0], faults, DRAWN_SKIES])
+		check(counts[3] + counts[2] >= COUNT_SKIES * TWO_OR_MORE and counts[0] <= COUNT_SKIES * NONE_MOST,
+			"%dx%d: most skies show two far features or more (%d of %d), few none (%d)" % [shape.x, shape.y,
+			counts[3] + counts[2], COUNT_SKIES, counts[0]])
+	main.get_window().size = window
+	await frames(4)
+	await _scan(main, map, SECTOR_SEED)
+
+
+## The far features fade, never pop, and come in on every way the map opens and every way a player
+## handles it, the map not `instant`:
+## - opened the player's way on a set not shown before: wholly in within FADE_IN_MOST
+##   of the press and seen part-way on FADE_FRAMES frames at least;
+## - opened the quick way back from a battle on a set not shown before, and opened again on the same
+##   set: wholly in within FADE_IN_MOST each; after each opening, every feature as drawn clear of every
+##   planet, label and other feature (_drawn_check);
+## - a scan, a two-finger pan ten frames in and then nothing: wholly in within FIT_LATE_MOST of the scan;
+##   a planet selected and let go: still wholly in;
+## - back on the whole framing after that fit (taken off it), the features fitted again for it (out and
+##   in), and every feature as drawn clear of every planet, label, other feature, the header and the
+##   screen's edge (_drawn_check);
+## - a resize: faded out, and in again.
+func _fades(main: MainScript, map: SystemMap) -> void:
+	if harness.headless:
+		return
+	var material := SpaceBackdrop.material_of(map.view().backdrop)
+	map.instant = false
+	var state: BaseState = main.state
+	for way: Array in [["the player's way", false, 313131], ["the quick way back from a battle", true, 323232],
+			["again on the same set", false, 323232]]:
+		map.close()
+		while map.is_open():
+			await frames(1)
+		await frames(4)
+		state.sector.sector_seed = SECTOR_SEED + int(way[2])
+		state.sector.epoch = _epoch + int(way[2])
+		await frames(2)
+		var start := Time.get_ticks_msec()
+		main.open_system_map(bool(way[1]))
+		var part_way := 0
+		var shown_at := -1.0
+		while Time.get_ticks_msec() - start < 8000:
+			await frames(1)
+			var alpha := _alpha(material)
+			if alpha > 0.02 and alpha < 0.98:
+				part_way += 1
+			if alpha >= 0.999 and _any_feature(material):
+				shown_at = (Time.get_ticks_msec() - start) / 1000.0
+				break
+		say("system_sky: opened %s, the far features wholly in %.2f s after it, %d frames part-way" % [way[0], shown_at,
+			part_way])
+		check(shown_at > 0.0 and shown_at <= FADE_IN_MOST and (part_way >= FADE_FRAMES or way[0] != "the player's way"),
+			"opened %s, the far features in within %.1f s (%.2f s; %d frames part-way)" % [way[0], FADE_IN_MOST, shown_at,
+			part_way])
+		# And placed for this sky: clear of every planet, label and each other as drawn.
+		while map.view().camera.is_easing():
+			await frames(1)
+		await frames(4)
+		await _drawn_check(main, map, "opened %s" % way[0])
+	# A scan, a two-finger pan ten frames in, then nothing.
+	var view := map.view()
+	state.sector.sector_seed = SECTOR_SEED + 424242
+	state.sector.epoch = _epoch + 424242
+	var start := Time.get_ticks_msec()
+	state.changed.emit()
+	await frames(10)
+	var middle := main.get_viewport().get_visible_rect().size * 0.5
+	for k: int in 6:
+		view.input.panned.emit(middle, Vector2(-14.0, 6.0))
+		await frames(1)
+	var in_at := -1.0
+	while Time.get_ticks_msec() - start < 8000:
+		await frames(1)
+		var alpha := _alpha(material)
+		if alpha >= 0.999 and _any_feature(material):
+			in_at = (Time.get_ticks_msec() - start) / 1000.0
+			break
+	say("system_sky: a scan, a two-finger pan ten frames in, then nothing: the far features wholly in %.2f s after it" % in_at)
+	check(in_at > 0.0 and in_at <= FIT_LATE_MOST, "a pan during a scan's ease still gets the far features within %.1f s (%.2f s)" % [
+		FIT_LATE_MOST, in_at])
+	map.select(1)
+	while view.camera.is_easing():
+		await frames(1)
+	await frames(10)
+	map.deselect()
+	while view.camera.is_easing():
+		await frames(1)
+	await frames(10)
+	var kept := _alpha(material)
+	check(kept >= 0.999 and _any_feature(material), "a planet selected and let go: the far features still in (%.2f)" % kept)
+	# Back on the whole framing: fitted again for it, and clear there.
+	map.show_whole()
+	while view.camera.is_easing():
+		await frames(1)
+	start = Time.get_ticks_msec()
+	var refitted := false
+	var dipped := false
+	while Time.get_ticks_msec() - start < 4000:
+		await frames(1)
+		var alpha := _alpha(material)
+		dipped = dipped or alpha < 0.98
+		if dipped and alpha >= 0.999:
+			refitted = true
+			break
+	check(refitted, "back on the whole framing after a fit taken off it, the far features fitted again for it")
+	await frames(4)
+	await _drawn_check(main, map, "the whole framing after a fit taken off it")
+	# A resize: out, then in again.
+	var window := main.get_window().size
+	main.get_window().size = Vector2i(1500, 720)
+	dipped = false
+	var back := false
+	start = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < 8000:
+		await frames(1)
+		var alpha := _alpha(material)
+		dipped = dipped or alpha < 0.98
+		if dipped and alpha >= 0.999:
+			back = true
+			break
+	say("system_sky: a resize: the far features faded out %s, in again %s" % [dipped, back])
+	check(dipped and back, "a resize fades the far features out and in again (out %s, in %s)" % [dipped, back])
+	main.get_window().size = window
+	await frames(30)
+	map.instant = true
+	await _scan(main, map, SECTOR_SEED)
+
+
+## The far features' fade (1 where the shader has none).
+func _alpha(material: ShaderMaterial) -> float:
+	var alpha: Variant = material.get_shader_parameter("features_alpha")
+	return 1.0 if alpha == null else float(alpha)
+
+
+func _any_feature(material: ShaderMaterial) -> bool:
+	var placed: PackedVector4Array = material.get_shader_parameter("features")
+	for f: Vector4 in placed:
+		if f.z > 0.0:
+			return true
+	return false
+
+
+## No dark fringe round a far feature's picture: each comet, level, under the screen's middle on the
+## sky without its clouds, its space made light (FRINGE_SKY), crossed at FRINGE_ACROSS of its half width behind its middle: the two pixels
+## at each end of what it draws there no darker than both its darkest pixel inside them and the sky
+## behind them, by FRINGE_SLACK.
+func _no_fringe(main: MainScript, map: SystemMap) -> void:
 	if harness.headless:
 		return
 	var view := map.view()
 	var camera := view.camera
 	var material := SpaceBackdrop.material_of(view.backdrop)
 	var saved := {}
-	for name: String in ["cloud_count", "wisp_first", "galaxies", "world", "comet"]:
+	for name: String in ["cloud_count", "wisp_first", "features", "feature_cells", "feature_tall", "feature_haze", "space"]:
 		saved[name] = material.get_shader_parameter(name)
 	var hidden: Array[Node3D] = [view.home]
 	hidden.append_array(view.planets)
@@ -811,44 +1056,40 @@ func _ring_shadow(main: MainScript, map: SystemMap) -> void:
 	main.hud.visible = false
 	map.show_whole()
 	await frames(3)
-	var none := Vector4.ZERO
 	material.set_shader_parameter("cloud_count", 0)
 	material.set_shader_parameter("wisp_first", 0)
-	material.set_shader_parameter("galaxies", PackedVector4Array([none, none]))
-	material.set_shader_parameter("comet", none)
+	# A light sky, against which a dark fringe shows (on the dark one it hides).
+	material.set_shader_parameter("space", FRINGE_SKY)
 	var middle := main.get_viewport().get_visible_rect().size * 0.5
-	var far_depth: float = SpaceBackdrop.LAYER_DEPTHS[4]
-	var at := _plane_point(camera, middle, far_depth)
-	# A world 60 pixels in radius.
-	var radius := _plane_point(camera, middle + Vector2(60, 0), far_depth).distance_to(at)
-	for tilt: float in RING_TILTS:
-		material.set_shader_parameter("world", none)
+	var at := _plane_point(camera, middle, SpaceBackdrop.LAYER_DEPTHS[4])
+	var half := _plane_point(camera, middle + Vector2(150, 0), SpaceBackdrop.LAYER_DEPTHS[4]).distance_to(at)
+	var worst := 1.0
+	for index: int in SpaceBackdrop.Features.COMETS.size():
+		_show_one(material, Vector4(at.x, at.y, half, 0.0), SpaceBackdrop.FEATURE_COMET, index)
+		await frames(2)
+		var with_comet := _frame(main)
+		material.set_shader_parameter("features", PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]))
 		await frames(2)
 		var without := _frame(main)
-		material.set_shader_parameter("world", Vector4(at.x, at.y, radius, tilt))
-		await frames(2)
-		var with_world := _frame(main)
-		await screenshot("ring-%.2f" % tilt)
-		# The ring is the same on both sides of the planet but for the planet's shadow: each ring
-		# pixel against its mirror across the planet's middle, the darker of the two counted on its side.
-		var right := 0
-		var left := 0
-		for y: int in range(int(middle.y - 150), int(middle.y + 150)):
-			for x: int in range(int(middle.x + 1), int(middle.x + 160)):
-				var mirror := int(2.0 * middle.x) - x
-				var off := Vector2(x, y) - middle
-				if off.length() <= RING_DISC_PX or not _differs(with_world.get_pixel(x, y), without.get_pixel(x, y)):
-					continue
-				var here := with_world.get_pixel(x, y).get_luminance()
-				var there := with_world.get_pixel(mirror, y).get_luminance()
-				if here < there - RING_DARKER:
-					right += 1
-				elif there < here - RING_DARKER:
-					left += 1
-		say("system_sky: the ringed world at tilt %.2f: ring pixels darker than their mirror, right of the planet (away from the light) %d, left %d" % [
-			tilt, right, left])
-		check(right >= RING_SHADOW_LEAST and right > left * 3, "tilt %.2f: the planet's shadow lies across its ring away from the light (%d darker pixels right, %d left)" % [
-			tilt, right, left])
+		for across: float in FRINGE_ACROSS:
+			var x := int(middle.x - 150.0 * across)
+			var drawn: Array[int] = []
+			for y: int in range(int(middle.y - 60), int(middle.y + 60)):
+				if _differs(with_comet.get_pixel(x, y), without.get_pixel(x, y)):
+					drawn.append(y)
+			if drawn.size() < 6:
+				continue
+			# Its inside: the drawn run less two pixels at each end, its darkest; its edges: those ends.
+			var inside := INF
+			for i: int in range(2, drawn.size() - 2):
+				inside = minf(inside, with_comet.get_pixel(x, drawn[i]).get_luminance())
+			for i: int in [0, 1, drawn.size() - 2, drawn.size() - 1]:
+				var y := drawn[i]
+				var here := with_comet.get_pixel(x, y).get_luminance()
+				var floor_light := minf(inside, without.get_pixel(x, y).get_luminance())
+				worst = minf(worst, here - floor_light)
+	say("system_sky: across each comet's blade, its edge pixels at most %.3f darker than both its middle and the sky" % -minf(worst, 0.0))
+	check(worst >= -FRINGE_SLACK, "no dark fringe round a far feature's picture (%.3f past the darker of its middle and the sky)" % worst)
 	for name: String in saved:
 		material.set_shader_parameter(name, saved[name])
 	for planet: Node3D in hidden:
@@ -857,48 +1098,109 @@ func _ring_shadow(main: MainScript, map: SystemMap) -> void:
 	await frames(2)
 
 
-## Over PLACEMENT_SEEDS skies laid out for the opening view, every comet's footprint (points along it
-## from its coma to its tail's end, on the screen) clear of every far feature's disc (a galaxy's
-## radius, the ringed world's ring), the planes projected through the camera at the opening framing.
-func _comet_placement(map: SystemMap) -> void:
-	var camera := map.view().camera
+## No star is drawn over a far feature: a ringed world's picture under the screen's middle, the clouds
+## out, its body's pixels (BODY_SHARE of its half width round its middle) the same under every shift of
+## the stars (STAR_SHIFTS), which moves every star of every plane.
+func _no_star_over(main: MainScript, map: SystemMap) -> void:
+	if harness.headless:
+		return
+	var view := map.view()
+	var camera := view.camera
+	var material := SpaceBackdrop.material_of(view.backdrop)
+	var saved := {}
+	for name: String in ["cloud_count", "wisp_first", "features", "feature_cells", "feature_tall", "feature_haze", "offset"]:
+		saved[name] = material.get_shader_parameter(name)
+	var hidden: Array[Node3D] = [view.home]
+	hidden.append_array(view.planets)
+	for planet: Node3D in hidden:
+		planet.visible = false
+	main.hud.visible = false
 	map.show_whole()
 	await frames(3)
-	var whole := map.whole_framing()
-	var eye := SpaceBackdrop.eye_of(Vector3(whole.x, 0.0, whole.z), whole.w)
-	var far_depth: float = SpaceBackdrop.LAYER_DEPTHS[4]
-	var comets := 0
-	var nearest := INF
-	for seed: int in range(1, PLACEMENT_SEEDS + 1):
-		var root := SpaceBackdrop.make(seed, 10.0)
-		SpaceBackdrop.set_seed(root, seed, eye)
-		var material := SpaceBackdrop.material_of(root)
-		var comet: Vector4 = material.get_shader_parameter("comet")
-		var galaxies: PackedVector4Array = material.get_shader_parameter("galaxies")
-		var world: Vector4 = material.get_shader_parameter("world")
-		root.free()
-		if comet.w <= 0.0:
-			continue
-		comets += 1
-		var discs: Array[Vector3] = []
-		var features: Array[Vector4] = [galaxies[0], galaxies[1], world]
-		for k: int in features.size():
-			var feature := features[k]
-			if feature.z <= 0.0:
+	material.set_shader_parameter("cloud_count", 0)
+	material.set_shader_parameter("wisp_first", 0)
+	var middle := main.get_viewport().get_visible_rect().size * 0.5
+	var at := _plane_point(camera, middle, SpaceBackdrop.LAYER_DEPTHS[4])
+	var half := _plane_point(camera, middle + Vector2(70, 0), SpaceBackdrop.LAYER_DEPTHS[4]).distance_to(at)
+	_show_one(material, Vector4(at.x, at.y, half, 0.0), SpaceBackdrop.FEATURE_WORLD, 0)
+	var frames_seen: Array[Image] = []
+	for shift: Vector2 in STAR_SHIFTS:
+		material.set_shader_parameter("offset", shift)
+		await frames(2)
+		frames_seen.append(_frame(main))
+	await screenshot("world-over-stars")
+	var body := 70.0 * BODY_SHARE
+	var changed := 0
+	var total := 0
+	for y: int in range(int(middle.y - body), int(middle.y + body)):
+		for x: int in range(int(middle.x - body), int(middle.x + body)):
+			if Vector2(x, y).distance_to(middle) > body:
 				continue
-			var reach := feature.z * (2.05 if k == 2 else 1.0)
-			var centre := _far_screen(camera, Vector2(feature.x, feature.y), far_depth)
-			var rim := _far_screen(camera, Vector2(feature.x + reach, feature.y), far_depth)
-			discs.append(Vector3(centre.x, centre.y, centre.distance_to(rim)))
-		var along := Vector2(cos(comet.z), sin(comet.z))
-		for k: int in 11:
-			var point := Vector2(comet.x, comet.y) + along * lerpf(-COMET_HEAD * 1.35, comet.w, k / 10.0)
-			var screen := camera.unproject_position(Vector3(point.x, -MID_DEPTH, point.y - MID_DEPTH * BACK))
-			for disc: Vector3 in discs:
-				nearest = minf(nearest, screen.distance_to(Vector2(disc.x, disc.y)) - disc.z)
-	say("system_sky: over %d skies, %d comets; the nearest a comet's footprint comes to a far feature's disc on the screen: %.0f px" % [
-		PLACEMENT_SEEDS, comets, nearest])
-	check(comets > PLACEMENT_SEEDS / 3 and nearest > 0.0, "every comet clear of the far features at the opening framing (nearest %.0f px)" % nearest)
+			total += 1
+			if _differs(frames_seen[0].get_pixel(x, y), frames_seen[1].get_pixel(x, y)):
+				changed += 1
+	say("system_sky: a ringed world under two shifts of the stars: %d of its body's %d pixels change" % [changed, total])
+	check(total > 0 and changed == 0, "no star draws over a far feature (%d of %d body pixels change with the stars)" % [changed,
+		total])
+	for name: String in saved:
+		material.set_shader_parameter(name, saved[name])
+	for planet: Node3D in hidden:
+		planet.visible = true
+	main.hud.visible = true
+	await frames(2)
+
+
+## Shows one far feature, `feature` (middle x, z on the far plane, half width, turn), with picture
+## `index` of `kind`, in the world's slot, the others none.
+func _show_one(material: ShaderMaterial, feature: Vector4, kind: int, index: int) -> void:
+	var none := Vector4.ZERO
+	var cell := SpaceBackdrop.feature_cell(kind, index)
+	var size := Vector2(SpaceBackdrop.FEATURE_SHEET_SIZE)
+	material.set_shader_parameter("features", PackedVector4Array([none, none, feature, none]))
+	material.set_shader_parameter("feature_cells", PackedVector4Array([none, none, Vector4(cell.position.x / size.x,
+		cell.position.y / size.y, cell.size.x / size.x, cell.size.y / size.y), none]))
+	material.set_shader_parameter("feature_tall", PackedFloat32Array([1.0, 1.0, float(cell.size.y) / cell.size.x, 1.0]))
+	material.set_shader_parameter("feature_haze", PackedFloat32Array([0.0, 0.0,
+		SpaceBackdrop.WORLD_HAZE if kind == SpaceBackdrop.FEATURE_WORLD else 0.0, 0.0]))
+
+
+## How far (far units) the comet's picture (the shader's features[3]) comes to the other far features'
+## pictures: points along its length, from its head to its tail's end, against each feature's half
+## width round its middle; INF with no comet.
+func _comet_clear(placed: PackedVector4Array) -> float:
+	var comet := placed[3]
+	if comet.z <= 0.0:
+		return INF
+	var Features := SpaceBackdrop.Features
+	# The picture's +x on the screen undone to the far plane: its head's way.
+	var forward := Vector2(cos(comet.w), sin(comet.w) / SpaceBackdrop.PLANE_SQUASH).normalized()
+	var length := comet.z / Features.COMET_FRAME
+	var head := Vector2(comet.x, comet.y) + forward * (Features.COMET_HEAD_AT - 0.5) * comet.z * 2.0
+	var nearest := INF
+	for k: int in 3:
+		var feature := placed[k]
+		if feature.z <= 0.0:
+			continue
+		for i: int in 11:
+			var point := head - forward * length * i / 10.0
+			nearest = minf(nearest, point.distance_to(Vector2(feature.x, feature.y)) - feature.z)
+	return nearest
+
+
+## Whether `cell` (u, v, width, height, the shader's) is a cell of the sheet's layout of the kind slot
+## `slot` holds (the galaxies, the galaxies, the world, the comet).
+func _cell_known(cell: Vector4, slot: int) -> bool:
+	var kind: int = [SpaceBackdrop.FEATURE_GALAXY, SpaceBackdrop.FEATURE_GALAXY, SpaceBackdrop.FEATURE_WORLD,
+		SpaceBackdrop.FEATURE_COMET][slot]
+	var count: int = [SpaceBackdrop.Features.WORLD_SEEDS.size(), SpaceBackdrop.Features.GALAXIES.size(),
+		SpaceBackdrop.Features.COMETS.size()][kind]
+	var size := Vector2(SpaceBackdrop.FEATURE_SHEET_SIZE)
+	for index: int in count:
+		var known := SpaceBackdrop.feature_cell(kind, index)
+		var uv := Vector4(known.position.x / size.x, known.position.y / size.y, known.size.x / size.x, known.size.y / size.y)
+		if (uv - cell).length() < 0.0001:
+			return true
+	return false
 
 
 func _far_screen(camera: Camera3D, at: Vector2, depth: float) -> Vector2:
@@ -906,7 +1208,7 @@ func _far_screen(camera: Camera3D, at: Vector2, depth: float) -> Vector2:
 	return camera.unproject_position(Vector3(point.x, -depth, point.y - depth * BACK))
 
 
-## The clouds are gas: a probe cloud of pure green under the screen's middle, the frame with it against
+## The clouds are gas: a probe cloud of pure green## The clouds are gas: a probe cloud of pure green under the screen's middle, the frame with it against
 ## the frame without, the share of the sky it hides worked out per pixel from the green channel: some
 ## of it at its middle, none of it whole anywhere, and thinning towards its edge.
 func _gas(main: MainScript, map: SystemMap) -> void:
@@ -917,7 +1219,7 @@ func _gas(main: MainScript, map: SystemMap) -> void:
 	var material := SpaceBackdrop.material_of(view.backdrop)
 	var saved := {}
 	for name: String in ["clouds", "cloud_shapes", "cloud_outer", "cloud_mid", "cloud_core", "cloud_opacity", "cloud_count",
-			"wisp_first", "comet"]:
+			"wisp_first", "features"]:
 		saved[name] = material.get_shader_parameter(name)
 	var hidden: Array[Node3D] = [view.home]
 	hidden.append_array(view.planets)
@@ -932,7 +1234,7 @@ func _gas(main: MainScript, map: SystemMap) -> void:
 	var span := _plane_point(camera, middle + Vector2(size.y * 0.3, 0), MID_DEPTH).distance_to(at)
 	var none := Vector4.ZERO
 	var green := Color(0, 1, 0)
-	material.set_shader_parameter("comet", none)
+	material.set_shader_parameter("features", PackedVector4Array([none, none, none, none]))
 	material.set_shader_parameter("cloud_shapes", PackedVector4Array([Vector4(0, 1, 0, 0), none, none, none, none, none]))
 	for name: String in ["cloud_outer", "cloud_mid", "cloud_core"]:
 		material.set_shader_parameter(name, PackedColorArray([green, green, green, green, green, green]))
@@ -995,15 +1297,24 @@ func _gas(main: MainScript, map: SystemMap) -> void:
 	await frames(2)
 
 
-## The middle of the probe's pixels: pure green for a cloud, the ringed world's green-inked disc for
-## the far plane; (-1, -1) for none.
-func _centroid(image: Image, far: bool) -> Vector2:
+## The middle of the probe's pixels: a cloud's pure green; for the far plane, the world's picture, the
+## pixels the frame has and the same frame without it does not; (-1, -1) for none.
+func _probe_at(main: MainScript, material: ShaderMaterial, far: bool) -> Vector2:
+	var image := _frame(main)
+	var without: Image = null
+	if far:
+		var placed: PackedVector4Array = material.get_shader_parameter("features")
+		material.set_shader_parameter("features", PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]))
+		await frames(2)
+		without = _frame(main)
+		material.set_shader_parameter("features", placed)
+		await frames(2)
 	var sum := Vector2.ZERO
 	var count := 0
 	for y: int in range(0, image.get_height(), 2):
 		for x: int in range(0, image.get_width(), 2):
 			var c := image.get_pixel(x, y)
-			var hit := c.g > 0.45 and c.r < 0.2 and c.b < 0.25 if far else c.g > 0.9 and c.r < 0.1 and c.b < 0.1
+			var hit := _differs(c, without.get_pixel(x, y)) if far else c.g > 0.9 and c.r < 0.1 and c.b < 0.1
 			if hit:
 				sum += Vector2(x, y)
 				count += 1

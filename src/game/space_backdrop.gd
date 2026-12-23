@@ -9,20 +9,23 @@ extends RefCounted
 ##
 ## Everything in it that differs from sky to sky comes from a seed through SeededRng: the clouds'
 ## count, planes, sizes, shapes, places, colours and densities, whether a star river crosses it and
-## where, the far features (spiral galaxies, a ringed world and its colours), the comet, and the shift
-## of every layer's stars and noise. The same seed and opening view always give the same sky; set_seed() turns a backdrop to
+## where, the far features (spiral galaxies, a ringed world, a comet: which, where and which of their
+## pictures, src/game/models/sky_features.gd's, baked into FEATURE_SHEET), and the shift of every
+## layer's stars and noise. The same seed and opening view always give the same sky; set_seed() turns a backdrop to
 ## another seed's sky by setting its uniforms alone (the system view does at every scan).
 ##
 ## Places are in each plane's own coordinates (backdrop.gdshader's) and measured from its clear
 ## middle (clear_middle()): where the ray from the opening view's camera through the home planet meets
 ## the plane. The clouds keep MID_CLEAR (on the middle plane; scaled by PLANE_SCALE on the others)
 ## from it and the far features FAR_CLEAR, so the home planet at the opening framing sits on open
-## stars wherever that framing looks; the system view passes the opening view (set_seed()'s `eye`).
+## stars wherever that framing looks; the system view passes the opening view (set_seed()'s `eye`)
+## and its planets, which the far features keep clear of where they can, all of them on its screen.
 ## The quad's reach follows what the camera can see (reach_for(), cover()).
 
 ## How far below the system's plane the quad lies.
 const DEPTH := 6.0
 const SHADER := preload("res://src/game/backdrop.gdshader")
+const Features := preload("res://src/game/models/sky_features.gd")
 ## The depths of the sky's planes below the system's, mirroring backdrop.gdshader's NEAR_DEPTH,
 ## WISP_DEPTH, MID_DEPTH, DEEP_DEPTH and FAR_DEPTH (the system_sky scenario checks they agree): on the
 ## screen a plane D deep moves h / (h + D) as far as the planets do, h the camera's height.
@@ -101,27 +104,29 @@ const RIVER_WIDTH := Vector2(2.6, 4.2)
 const COMET_CHANCE := 3
 const COMET_DISTANCE := Vector2(10.0, 14.0)
 const COMET_LENGTH := Vector2(4.0, 5.5)
-## How many more turns the comet may take to keep off the far features, how far (far-plane units) it
-## keeps from their reach, and how that is tested: points along it, from COMET_HEAD_REACH (middle-plane
-## units) before its head, past its coma, to its tail's end; a galaxy's reach and the ringed world's
-## (its ring's), in their radii.
-const COMET_TRIES := 4
-const COMET_CLEAR := 2.0
-const COMET_SAMPLES := 10
-const COMET_HEAD_REACH := 0.5
-const GALAXY_REACH := 1.15
-const WORLD_REACH := 2.1
+## How far from level (radians, all told) a far feature or the comet may lie round its clear middle,
+## to its right or its left.
+const SIDE_SPREAD := 1.0
+## How far (radians, all told) each far feature's own draw turns it off the side's angle.
+const FEATURE_JITTER := 0.6
+## The most a far world's body may be on the screen, as a share of the smallest target's on its sky, and
+## how much more haze it takes than the other far features (backdrop.gdshader's feature_haze), so
+## nobody takes it for a target.
+const WORLD_SHARE := 0.5
+const WORLD_HAZE := 0.18
+## How many pixels a far feature's picture keeps from the screen's edge, a label, the HUD's plates, a
+## planet and another feature's picture.
+const ROOM_MARGIN := 6.0
+## The turns round its clear middle (radians) a far feature tries, in order, its drawn angle first; and
+## the shares of its drawn distance it tries them at, in order.
+const FIT_TURNS: Array[float] = [0.0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.25, -1.25, PI, PI - 0.3, PI + 0.3, PI - 0.6,
+	PI + 0.6, PI - 0.9, PI + 0.9, PI - 1.25, PI + 1.25, 1.6, -1.6]
+const FIT_REACHES: Array[float] = [1.0, 1.25, 0.8, 1.5, 0.65, 1.8]
 ## The galaxies' radii and the ringed world's radius on the far plane.
 const GALAXY_RADIUS := Vector2(4.2, 5.6)
-const WORLD_RADIUS := Vector2(1.8, 2.3)
-## The ringed world's families, its lit and its shadow side: dusty gold, rose, sea teal and ice blue,
-## muted towards the sky as a planet far off is, none in the home planet's violet.
-const WORLD_TONES: Array[Array] = [
-	[Color("7d6c58"), Color("45383f")],
-	[Color("7f5a68"), Color("472d40")],
-	[Color("4f7379"), Color("263f55")],
-	[Color("677c9b"), Color("2c3a5e")],
-]
+const WORLD_RADIUS := Vector2(1.5, 1.9)
+## How far the far plane is squeezed on the screen from top to bottom: the sine of the camera's pitch.
+const PLANE_SQUASH := 0.866
 
 ## The far features' pictures (src/game/models/sky_features.gd, baked by the bake_sky_features
 ## scenario): the sheet, committed with its `.import` (mipmaps on), its size, and its cells, each sized
@@ -148,6 +153,7 @@ static func make(seed: int, extent: float) -> Node3D:
 	var material := ShaderMaterial.new()
 	material.shader = SHADER
 	material.set_shader_parameter("noise", noise_texture())
+	material.set_shader_parameter("features_sheet", load(FEATURE_SHEET))
 	material.set_shader_parameter("space", SPACE)
 	material.set_shader_parameter("space_deep", SPACE_DEEP)
 	material.set_shader_parameter("space_lift", SPACE_LIFT)
@@ -178,9 +184,15 @@ static func make(seed: int, extent: float) -> Node3D:
 
 ## Turns `backdrop` (made by make()) to the sky of `seed`, its uniforms alone, its clear circles
 ## round the home planet as the camera at `eye` sees it (the opening view's position; OPENING_EYE,
-## any camera looking at the origin down the system camera's axis, by default).
-static func set_seed(backdrop: Node3D, seed: int, eye: Vector3 = OPENING_EYE) -> void:
-	_apply(material_of(backdrop), seed, eye)
+## any camera looking at the origin down the system camera's axis, by default), its far features
+## placed in the Room a camera at `fit_eye` (`eye` when none) leaves on a screen `screen` units across
+## clear of `planets` (x, z on the system's plane, reach), the rectangles `blocked` and the far world
+## under WORLD_SHARE of a target of radius `smallest`; with `show_features` false the far features'
+## uniforms are left as they are (the system view fades them out, then fits them).
+static func set_seed(backdrop: Node3D, seed: int, eye: Vector3 = OPENING_EYE,
+		planets: PackedVector3Array = PackedVector3Array(), blocked: Array[Rect2] = [], screen: Vector2 = Vector2.ZERO,
+		show_features: bool = true, smallest: float = 0.0, fit_eye: Vector3 = Vector3.ZERO) -> void:
+	_apply(material_of(backdrop), seed, eye, planets, blocked, screen, show_features, smallest, fit_eye)
 	backdrop.set_meta(&"seed", seed)
 	backdrop.set_meta(&"eye", eye)
 
@@ -285,8 +297,11 @@ static func noise_texture() -> ImageTexture:
 
 
 ## Sets every uniform that follows the seed, every place round its plane's clear middle as the camera
-## at `eye` sees it (clear_middle()).
-static func _apply(material: ShaderMaterial, seed: int, eye: Vector3) -> void:
+## at `eye` sees it (clear_middle()), the far features and the comet clear of `planets` (x, z on the
+## system's plane, reach) where they can be.
+static func _apply(material: ShaderMaterial, seed: int, eye: Vector3,
+		planets: PackedVector3Array = PackedVector3Array(), blocked: Array[Rect2] = [], screen: Vector2 = Vector2.ZERO,
+		show_features: bool = true, smallest: float = 0.0, fit_eye: Vector3 = Vector3.ZERO) -> void:
 	var middles: Array[Vector2] = []
 	for depth: float in CLOUD_DEPTHS:
 		middles.append(clear_middle(eye, depth))
@@ -359,19 +374,26 @@ static func _apply(material: ShaderMaterial, seed: int, eye: Vector3) -> void:
 	var kinds: Array[int] = [0, 1, 2]
 	var galaxies := PackedVector4Array([Vector4.ZERO, Vector4.ZERO])
 	var world := Vector4.ZERO
-	var far_turn := TAU * _unit(rng)
+	# To the left or the right of the home planet, where the wide screen has room for a feature
+	# under the header and above the bottom edge.
+	var far_turn := _side(_unit(rng))
 	for k: int in features:
 		var kind: int = kinds.pop_at(rng.range_int(0, kinds.size() - 1))
-		var angle := far_turn + PI * k + 0.8 * (_unit(rng) - 0.5)
+		var angle := far_turn + PI * k + FEATURE_JITTER * (_unit(rng) - 0.5)
 		var distance := FAR_CLEAR + FAR_SPREAD * _unit(rng)
 		var at := far_middle + Vector2(cos(angle), sin(angle)) * distance
 		if kind == 2:
+			# Its .w, the tilt the shader's ring once took, is drawn still and unused, so what follows
+			# keeps its draws.
 			world = Vector4(at.x, at.y, lerpf(WORLD_RADIUS.x, WORLD_RADIUS.y, _unit(rng)), lerpf(0.25, 0.4, _unit(rng)))
 		else:
-			galaxies[kind] = Vector4(at.x, at.y, lerpf(GALAXY_RADIUS.x, GALAXY_RADIUS.y, _unit(rng)), TAU * _unit(rng))
+			galaxies[kind] = Vector4(at.x, at.y, lerpf(GALAXY_RADIUS.x, GALAXY_RADIUS.y, _unit(rng)), 0.0)
+			# Its turn's draw, kept so what follows stays: a galaxy shows at the turn it was baked at, lit
+			# as the scene is; the pictures' own turns and tilts vary them.
+			_unit(rng)
 	# The comet, on three skies in five, its tail pointing away from the origin.
 	var comet := Vector4.ZERO
-	var comet_angle := TAU * _unit(rng)
+	var comet_angle := _side(_unit(rng))
 	var comet_distance := lerpf(COMET_DISTANCE.x, COMET_DISTANCE.y, _unit(rng))
 	var comet_length := lerpf(COMET_LENGTH.x, COMET_LENGTH.y, _unit(rng))
 	if rng.chance(COMET_CHANCE, 5):
@@ -383,8 +405,6 @@ static func _apply(material: ShaderMaterial, seed: int, eye: Vector3) -> void:
 	material.set_shader_parameter("cloud_mid", middle)
 	material.set_shader_parameter("cloud_core", core)
 	material.set_shader_parameter("river", river)
-	material.set_shader_parameter("galaxies", galaxies)
-	material.set_shader_parameter("world", world)
 	material.set_shader_parameter("cloud_count", deep + middle_count + wisps)
 	material.set_shader_parameter("wisp_first", deep + middle_count)
 	material.set_shader_parameter("offset", Vector2(_unit(rng), _unit(rng)))
@@ -394,43 +414,89 @@ static func _apply(material: ShaderMaterial, seed: int, eye: Vector3) -> void:
 	for k: int in CLOUDS:
 		opacity.append(lerpf(CLOUD_OPACITY.x, CLOUD_OPACITY.y, _unit(rng)))
 	material.set_shader_parameter("cloud_opacity", opacity)
-	var world_tones: Array = WORLD_TONES[rng.range_int(0, WORLD_TONES.size() - 1)]
-	material.set_shader_parameter("world_lit", world_tones[0])
-	material.set_shader_parameter("world_shade", world_tones[1])
-	# The comet kept off the far features as the opening view sees them: up to COMET_TRIES more turns
-	# round the middle plane's clear middle, drawn after every other draw, and no comet if it still
-	# crosses one.
-	var tries := 0
-	while comet.w > 0.0 and tries < COMET_TRIES and _comet_crosses(comet, eye, galaxies, world):
-		var comet_turn := TAU * _unit(rng)
-		comet = Vector4(comet_middle.x + cos(comet_turn) * comet_distance, comet_middle.y + sin(comet_turn) * comet_distance,
-			comet_turn + 0.5 * (_unit(rng) - 0.5), comet_length)
-		tries += 1
-	if comet.w > 0.0 and _comet_crosses(comet, eye, galaxies, world):
-		comet = Vector4.ZERO
-	material.set_shader_parameter("comet", comet)
+	# Which ringed world's picture (in the draw that once picked its tones, so what follows stays).
+	var world_picture := rng.range_int(0, Features.WORLD_SEEDS.size() - 1)
+	# Which galaxies' and comet's pictures, drawn after everything else.
+	var galaxy_pictures: Array[int] = [rng.range_int(0, Features.GALAXIES.size() - 1),
+		rng.range_int(0, Features.GALAXIES.size() - 1)]
+	if galaxy_pictures[1] == galaxy_pictures[0]:
+		galaxy_pictures[1] = (galaxy_pictures[0] + 1) % Features.GALAXIES.size()
+	var comet_picture := rng.range_int(0, Features.COMETS.size() - 1)
+	# Each far feature and the comet fitted into the room the opening view leaves (Room): the world
+	# first, then the galaxies, then the comet, each kept clear of those placed before it; one that
+	# finds no clear place is left out of the sky.
+	var room_eye := eye if fit_eye == Vector3.ZERO else fit_eye
+	var room := Room.new(room_eye, screen, planets, blocked, smallest)
+	world = room.place(world, Features.WORLD_FRAME, _tall(FEATURE_WORLD), far_middle, true)
+	for k: int in 2:
+		galaxies[k] = room.place(galaxies[k], Features.GALAXY_FRAME, _tall(FEATURE_GALAXY), far_middle, false)
+	comet = room.place_comet(comet, comet_middle)
+	# The far features as the shader draws them: [galaxy, galaxy, world, comet], each its middle on
+	# the far plane, half its picture's width and its turn on the screen, and its cell.
+	var placed := PackedVector4Array()
+	var cells := PackedVector4Array()
+	for k: int in 2:
+		var galaxy := galaxies[k]
+		placed.append(Vector4(galaxy.x, galaxy.y, galaxy.z * Features.GALAXY_FRAME, galaxy.w))
+		cells.append(_cell_uv(FEATURE_GALAXY, galaxy_pictures[k]))
+	placed.append(Vector4(world.x, world.y, world.z * Features.WORLD_FRAME, 0.0))
+	cells.append(_cell_uv(FEATURE_WORLD, world_picture))
+	# Carried to the far plane through the eye it was fitted for, as Room checked it.
+	placed.append(_comet_feature(comet, room_eye))
+	cells.append(_cell_uv(FEATURE_COMET, comet_picture))
 	var near_middle := clear_middle(eye, LAYER_DEPTHS[0])
 	material.set_shader_parameter("clear", Vector4(near_middle.x, near_middle.y, middles[1].x, middles[1].y))
+	if not show_features:
+		# The far features as they are, for the system view to fade out before fit_sky places them.
+		return
+	material.set_shader_parameter("features", placed)
+	material.set_shader_parameter("feature_cells", cells)
+	var tall := PackedFloat32Array()
+	for cell: Vector4 in cells:
+		tall.append(cell.w * FEATURE_SHEET_SIZE.y / maxf(cell.z * FEATURE_SHEET_SIZE.x, 0.001))
+	material.set_shader_parameter("feature_tall", tall)
+	material.set_shader_parameter("feature_haze", PackedFloat32Array([0.0, 0.0, WORLD_HAZE, 0.0]))
 
 
-## Whether `comet` (the shader's: head, tail's angle, length, on the middle plane) comes within
-## COMET_CLEAR far units of a far feature's reach as a camera at `eye` sees them: points along it, from
-## before its head to its tail's end, carried to the far plane along the eye's rays.
-static func _comet_crosses(comet: Vector4, eye: Vector3, galaxies: PackedVector4Array, world: Vector4) -> bool:
-	var reaches: Array[Vector3] = []
-	for galaxy: Vector4 in galaxies:
-		if galaxy.z > 0.0:
-			reaches.append(Vector3(galaxy.x, galaxy.y, galaxy.z * GALAXY_REACH))
-	if world.z > 0.0:
-		reaches.append(Vector3(world.x, world.y, world.z * WORLD_REACH))
-	var along := Vector2(cos(comet.z), sin(comet.z))
-	var head := Vector2(comet.x, comet.y)
-	for k: int in COMET_SAMPLES + 1:
-		var at := _mid_to_far(eye, head + along * lerpf(-COMET_HEAD_REACH, comet.w, float(k) / COMET_SAMPLES))
-		for reach: Vector3 in reaches:
-			if at.distance_to(Vector2(reach.x, reach.y)) < reach.z + COMET_CLEAR:
-				return true
-	return false
+## A kind's picture's height against its width (FEATURE_CELLS).
+static func _tall(kind: int) -> float:
+	return float(FEATURE_CELLS[kind].y) / FEATURE_CELLS[kind].x
+
+
+## Where the world point `point` shows on a screen `screen` units across of a camera at `eye`
+## (SystemCamera's tilt and field of view), from its top left corner.
+static func screen_point(eye: Vector3, point: Vector3, screen: Vector2) -> Vector2:
+	var basis := _camera_basis()
+	var to := point - eye
+	var ahead := maxf(-to.dot(basis.z), 0.001)
+	var half := tan(deg_to_rad(SystemCamera.FOV_DEG) * 0.5) * ahead
+	var at := Vector2(to.dot(basis.x) / (half * screen.x / screen.y), to.dot(basis.y) / half)
+	return Vector2((at.x * 0.5 + 0.5) * screen.x, (0.5 - at.y * 0.5) * screen.y)
+
+
+## A cell of the sheet (feature_cell) in the sheet's shares: (u, v, width, height).
+static func _cell_uv(kind: int, index: int) -> Vector4:
+	var cell := feature_cell(kind, index)
+	var size := Vector2(FEATURE_SHEET_SIZE)
+	return Vector4(cell.position.x / size.x, cell.position.y / size.y, cell.size.x / size.x, cell.size.y / size.y)
+
+
+## `comet` (head, tail's angle and length on the middle plane, as placed) carried to the far plane along
+## the rays of a camera at `eye`, as the shader draws its picture: the middle of the picture, half its
+## width (it spans its length COMET_FRAME each way, its head COMET_HEAD_AT of the way along) and its
+## turn on the screen (the picture's +x, its head's side, pointing from its tail to its head, the far
+## plane's slant (PLANE_SQUASH) taken into account); all zero for none.
+static func _comet_feature(comet: Vector4, eye: Vector3) -> Vector4:
+	if comet.w <= 0.0:
+		return Vector4.ZERO
+	var head_mid := Vector2(comet.x, comet.y)
+	var head := _mid_to_far(eye, head_mid)
+	var tail := _mid_to_far(eye, head_mid + Vector2(cos(comet.z), sin(comet.z)) * comet.w)
+	var length := head.distance_to(tail)
+	var forward := (head - tail) / maxf(length, 0.001)
+	var width := 2.0 * Features.COMET_FRAME * length
+	var middle := head - forward * (Features.COMET_HEAD_AT - 0.5) * width
+	return Vector4(middle.x, middle.y, width * 0.5, atan2(forward.y * PLANE_SQUASH, forward.x))
 
 
 ## A point of the middle plane (its coordinates) where the ray from `eye` through it meets the far
@@ -441,6 +507,141 @@ static func _mid_to_far(eye: Vector3, at: Vector2) -> Vector2:
 	var point := Vector3(at.x, -mid, at.y - mid * BACK)
 	var hit := eye + (point - eye) * ((eye.y + far) / (eye.y + mid))
 	return Vector2(hit.x, hit.z + far * BACK) * FAR_SCALE
+
+
+## The room the opening view leaves the far features (_apply): the screen `screen` pixels (16:9 at 1280
+## by 720 when none is given) of a camera at `eye`, less the planets' bodies and reaches (`planets`: x, z
+## on the system's plane, reach) and the rectangles `blocked` (screen pixels: the planets' labels and
+## the HUD's plates), a margin of ROOM_MARGIN pixels round each and round the screen's edge, and the
+## pictures placed so far. A far feature's picture is placed only where all of it, the whole picture's
+## box, lies in that room.
+class Room:
+	var eye: Vector3
+	var screen: Vector2
+	var planets: Array[Vector3] = []
+	var blocked: Array[Rect2] = []
+	var taken: Array[Rect2] = []
+	## The home planet's middle on the screen, and how far from it the targets stand at most (their
+	## middles plus their reaches): the ring a far world keeps out of where it can.
+	var home := Vector2.ZERO
+	var ring := 0.0
+	## The most a far world's body's radius may be on the screen, pixels: WORLD_SHARE of the smallest
+	## target's (none when no target is given).
+	var world_most := INF
+
+	func _init(at_eye: Vector3, size: Vector2, planet_list: PackedVector3Array, rects: Array[Rect2],
+			smallest: float) -> void:
+		eye = at_eye
+		screen = size if size.x > 0.0 else Vector2(1280, 720)
+		blocked = rects
+		home = to_px(Vector3.ZERO)
+		if smallest > 0.0:
+			world_most = (to_px(SpaceBackdrop._camera_basis().x * smallest) - home).length() * SpaceBackdrop.WORLD_SHARE
+		for planet: Vector3 in planet_list:
+			var middle := to_px(Vector3(planet.x, 0.0, planet.y))
+			var reach := (to_px(Vector3(planet.x, 0.0, planet.y) + SpaceBackdrop._camera_basis().x * planet.z) - middle).length()
+			planets.append(Vector3(middle.x, middle.y, reach))
+			if not is_zero_approx(planet.x) or not is_zero_approx(planet.y):
+				ring = maxf(ring, middle.distance_to(home) + reach)
+
+	## Where the world point `point` shows on the screen, pixels from its top left corner.
+	func to_px(point: Vector3) -> Vector2:
+		return SpaceBackdrop.screen_point(eye, point, screen)
+
+	## Where the point `at` of the far plane shows on the screen, pixels.
+	func far_px(at: Vector2) -> Vector2:
+		var depth: float = SpaceBackdrop.LAYER_DEPTHS[4]
+		return to_px(Vector3(at.x / SpaceBackdrop.FAR_SCALE, -depth, at.y / SpaceBackdrop.FAR_SCALE - depth * SpaceBackdrop.BACK))
+
+	## The box on the screen of a picture `half` far units wide each way and `tall` times as high,
+	## upright round the far plane's point `at`, as the shader draws it.
+	func box(at: Vector2, half: float, tall: float) -> Rect2:
+		var middle := far_px(at)
+		var across := far_px(at + Vector2(half, 0.0)).distance_to(middle)
+		return Rect2(middle - Vector2(across, across * tall), Vector2(across, across * tall) * 2.0)
+
+	## Whether all of `rect` lies in the room.
+	func clear(rect: Rect2) -> bool:
+		var inside := Rect2(Vector2.ZERO, screen).grow(-SpaceBackdrop.ROOM_MARGIN)
+		if not inside.encloses(rect):
+			return false
+		var wider := rect.grow(SpaceBackdrop.ROOM_MARGIN)
+		for other: Rect2 in blocked + taken:
+			if wider.intersects(other):
+				return false
+		for planet: Vector3 in planets:
+			var nearest := Vector2(clampf(planet.x, wider.position.x, wider.end.x), clampf(planet.y, wider.position.y, wider.end.y))
+			if nearest.distance_to(Vector2(planet.x, planet.y)) < planet.z:
+				return false
+		return true
+
+	## `feature` (middle x, z on the far plane, radius, turn) placed in the room, its picture `frame`
+	## of its radius each way and `tall` times as high: the first clear place of FIT_TURNS round the
+	## far plane's clear middle `middle` (its drawn angle first) at each of FIT_REACHES of its drawn
+	## distance (no nearer than FAR_CLEAR); with `outside_ring` (the far world), only beyond the targets'
+	## ring. None (radius 0) where nothing is clear, or for none.
+	func place(feature: Vector4, frame: float, tall: float, middle: Vector2, outside_ring: bool) -> Vector4:
+		if feature.z <= 0.0:
+			return Vector4.ZERO
+		var at := Vector2(feature.x, feature.y)
+		var angle := (at - middle).angle()
+		var distance := (at - middle).length()
+		for reach: float in SpaceBackdrop.FIT_REACHES:
+			for turn: float in SpaceBackdrop.FIT_TURNS:
+				var tried := middle + Vector2(cos(angle + turn), sin(angle + turn)) * maxf(distance * reach, SpaceBackdrop.FAR_CLEAR)
+				var radius := feature.z
+				if outside_ring:
+					# A far world no larger on the screen than world_most.
+					var unit := far_px(tried + Vector2(1.0, 0.0)).distance_to(far_px(tried))
+					radius = minf(radius, world_most / maxf(unit, 0.001))
+				var rect := box(tried, radius * frame, tall)
+				if outside_ring and rect.get_center().distance_to(home) - rect.size.x * 0.5 < ring:
+					continue
+				if clear(rect):
+					taken.append(rect)
+					return Vector4(tried.x, tried.y, radius, feature.w)
+		return Vector4.ZERO
+
+	## `comet` (head, tail's angle and length on the middle plane) placed in the room: its head at the
+	## first clear place of FIT_TURNS round the middle plane's clear middle `middle` at each of
+	## FIT_REACHES of its drawn distance, its tail turned with it, away from the home planet. None where
+	## nothing is clear, or for none.
+	func place_comet(comet: Vector4, middle: Vector2) -> Vector4:
+		if comet.w <= 0.0:
+			return Vector4.ZERO
+		var head := Vector2(comet.x, comet.y)
+		var angle := (head - middle).angle()
+		var lean := comet.z - angle
+		var distance := (head - middle).length()
+		for reach: float in SpaceBackdrop.FIT_REACHES:
+			for turn: float in SpaceBackdrop.FIT_TURNS:
+				var tried := middle + Vector2(cos(angle + turn), sin(angle + turn)) * distance * reach
+				var placed := Vector4(tried.x, tried.y, angle + turn + lean, comet.w)
+				var picture := SpaceBackdrop._comet_feature(placed, eye)
+				var rect := _comet_box(picture)
+				if clear(rect):
+					taken.append(rect)
+					return placed
+		return Vector4.ZERO
+
+	## The box on the screen round a comet's picture (the shader's features[3]): the picture's own box,
+	## half its width and its height round its middle, turned as the shader turns it, bounded.
+	func _comet_box(picture: Vector4) -> Rect2:
+		var middle := far_px(Vector2(picture.x, picture.y))
+		var across := far_px(Vector2(picture.x + picture.z, picture.y)).distance_to(middle)
+		var along := Vector2(cos(picture.w), sin(picture.w)) * across
+		var up := Vector2(-sin(picture.w), cos(picture.w)) * across * SpaceBackdrop._tall(SpaceBackdrop.FEATURE_COMET)
+		var bound := Rect2(middle + along + up, Vector2.ZERO)
+		for corner: Vector2 in [middle + along - up, middle - along + up, middle - along - up]:
+			bound = bound.expand(corner)
+		return bound
+
+## An angle round a plane's clear middle from a unit draw `unit`: to the right (its first half) or the
+## left (its second), within SIDE_SPREAD of level, so what is placed there keeps to the wide screen's
+## sides, clear of the header and the bottom edge.
+static func _side(unit: float) -> float:
+	var half := 0.0 if unit < 0.5 else PI
+	return half + SIDE_SPREAD * (fmod(unit * 2.0, 1.0) - 0.5)
 
 
 static func _unit(rng: SeededRng) -> float:
