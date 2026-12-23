@@ -122,6 +122,7 @@ func test_every_design_lays_out_a_valid_outpost_at_every_level() -> void:
 					_check_counts_and_levels(field, cc, label, forced)
 					var fallbacks: Array = [design, "compact", "ring"]
 					assert_true(fallbacks.has(field["design"]), "%s: built %s" % [label, field["design"]])
+					_check_held(forced, field, label)
 					if field["design"] == design:
 						built += 1
 						_check_sealed(forced, field, true, label)
@@ -736,6 +737,20 @@ func test_shipped_data_lays_out_every_field() -> void:
 				_check_sealed(shipped, field, false, label + " (%s) closed" % field["design"])
 
 
+func test_shipped_fields_keep_the_belt_out_and_the_storages_in() -> void:
+	# The data check: on the shipped data, where the box is crowded, no belt building or forward
+	# defence stands in a hull, a pod or a court, every storage but the deposits is inside, and the
+	# defences forward stay within the bound (_check_held), at the levels the walled designs reach.
+	var shipped := Catalog.load_default()
+	for cc: int in range(5, 9):
+		var capacity := _capacity(cc)
+		for seed_value: int in range(1, 21):
+			for index: int in Sector.field_count_of(shipped, seed_value, 0):
+				var field := OutpostGenerator.generate_field(shipped, seed_value, 0, index, cc, capacity)
+				_check_held(shipped, field, "shipped cc %d seed %d field %d (%s/%d)" % [cc, seed_value, index,
+					field["design"], field["variant"]], seed_value)
+
+
 # --- Helpers -------------------------------------------------------------------
 
 ## Fixture seed 7's six fields at Command Center 10 on the roomy catalog, every design weighed
@@ -1056,6 +1071,55 @@ func _check_counts_and_levels(field: Dictionary, player_cc: int, label: String, 
 	for type: String in counts:
 		assert_true(int(counts[type]) <= on.max_count(type, cc), "%s: %s count" % [label, type])
 	assert_eq(counts.get(Catalog.HQ_TYPE, 0), 1, label + ": one Command Center")
+
+
+## The belt and the forward defences stand outside every hull, pod and court; every storage but
+## the deposits inside a hull (the ring fallback apart); no more defences outside than the band's
+## share and EXTRA_FORWARD_PCT of them beyond it (hazards apart; the compact fallback apart).
+func _check_held(on: Catalog, field: Dictionary, label: String, seed_value: int = 7) -> void:
+	if field["design"] == "ring":
+		return
+	var hulls := _hulls(field)
+	var walled: Array[Rect2i] = []
+	for ring: Dictionary in field["rings"]:
+		walled.append(_rect_of(ring))
+	var court_list: Array = field["court"]
+	if not court_list.is_empty():
+		walled.append(Rect2i(int(court_list[0]), int(court_list[1]), int(court_list[2]), int(court_list[3])).grow(1))
+	var deposits: Array = field["deposits"]
+	var hazards: Array = field["hazards"]
+	var defences := 0
+	var outside := 0
+	for building: Dictionary in _buildings(field):
+		var type: String = building["type"]
+		var battle_class := on.battle_class(type)
+		if battle_class == Catalog.CLASS_WALL or battle_class == Catalog.CLASS_TRAP or type == Catalog.HQ_TYPE:
+			continue
+		var rect := _footprint(on, building)
+		var inside := false
+		for hull: Rect2i in hulls:
+			if hull.grow(-1).encloses(rect):
+				inside = true
+		var in_walls := false
+		for area: Rect2i in walled:
+			if area.intersects(rect):
+				in_walls = true
+		var storage := battle_class == Catalog.CLASS_RESOURCE \
+			and on.level_stats(type, int(building["level"])).has("storage")
+		if battle_class == Catalog.CLASS_DEFENSE and not hazards.has(building["id"]):
+			defences += 1
+			if not inside:
+				outside += 1
+				assert_false(in_walls, "%s: forward %s %s clear of the walls" % [label, type, rect])
+		elif storage and not deposits.has(building["id"]):
+			assert_true(inside, "%s: storage %s %s inside" % [label, type, rect])
+		else:
+			assert_false(in_walls, "%s: belt %s %s outside every hull and court" % [label, type, rect])
+	if field["design"] != "compact":
+		var band := Sector.band_of(on, seed_value, 0, int(field["index"]))
+		var share: int = band["forward_pct"]
+		var bound := (defences * share + 50) / 100 + (defences * OutpostGenerator.EXTRA_FORWARD_PCT + 99) / 100
+		assert_true(outside <= bound, "%s: %d of %d defences outside, at most %d" % [label, outside, defences, bound])
 
 
 func _wall_cells(on: Catalog, field: Dictionary) -> Dictionary:

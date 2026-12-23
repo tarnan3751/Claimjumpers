@@ -346,7 +346,13 @@ a deploy zone exists all round.
    compact one's first,
    sized with one storage fewer at a time (the last of their order, which still try the rooms),
    then one defence fewer, as far; then that with as many defences moved as it takes; with none,
-   the ring fallback.
+   the ring fallback. Each plan the walls cover is laid out whole (steps 6 to 9) and kept only if
+   it holds: every closed room holds a building, no storage stands outside the walls (but where the
+   compact sheds them), no more defences stand forward than the band's share and
+   `EXTRA_FORWARD_PCT` of all of them beyond it (but in the last resort), and every forward defence
+   and belt building finds room outside every hull, pod and court. Else the field is laid out
+   afresh from the same draws with the next plan, so a design whose rooms or box cannot hold its
+   roster does not stand for it.
    The walls are the band's `wall_pct` of the wall's `max_count` at the level, the other types'
    counts its `density_pct`; a band whose outposts push defences forward for want of walls takes
    more walls (`wall_pct`), not a larger forward share.
@@ -376,14 +382,15 @@ a deploy zone exists all round.
    forward. A storage with no room in any hull goes to the belt.
 8. **Forward**: the forward defences at slots spread along the track two cells outside the walls,
    `spacing` from every other defence there or, failing that, anywhere in the box; packed only in a
-   box with no room left for the spacing (none on the shipped data). The hazards beside their
-   deposits are placed the same way.
+   box with no room left for the spacing (none on the shipped data), never inside a hull, a pod or a
+   court. The hazards beside their deposits are placed the same way.
 9. **The belt**: the army and other buildings and the collectors mixed evenly, the deposits put at
    drawn places among them, each with its own slot round the walls: spread evenly from a drawn
    start, each moved along by a drawn third of the pitch at most and out to a drawn 2 to 4 cells,
    so they stagger rather than line up. The deposits go first, each with its hazards on the nearest
    free spiral cells, then the rest, largest first, each from its slot with `spacing` within
-   `PLACE_REACH` (6) rings of it, then without spacing anywhere in the box.
+   `PLACE_REACH` (6) rings of it, then without spacing anywhere in the box outside every hull, pod
+   and court (the twin's corridor); a belt building with no room there fails the plan (step 5).
 10. **Traps**, where the attack walks (below).
 
 **Traps.** A search like the sim's ground path search (**Pathing** in `battle.md`: an orthogonal
