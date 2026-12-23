@@ -823,7 +823,8 @@ func _hull(rect: Rect2i, gaps: int, walls: int, wall_type: String, wall_level: i
 
 
 ## Whether a gap of _gap_cells can open at `step` of the hull: on no corner, inner wall line,
-## mouth or open run already, and not by the core room.
+## mouth or open run already, and not by the core room (nor in line with it, where the plan keeps
+## its gaps off the core).
 func _gap_fits(rect: Rect2i, step: int, built: OutpostDesigns.Plan, lines: Dictionary[Vector2i, bool],
 		open: PackedByteArray) -> bool:
 	var perimeter := open.size()
@@ -837,6 +838,9 @@ func _gap_fits(rect: Rect2i, step: int, built: OutpostDesigns.Plan, lines: Dicti
 		if not inside_run:
 			continue
 		if lines.has(cell) or built.mouth.has(cell) or near_core.has_point(cell):
+			return false
+		if built.gaps_off_core and (built.core.position.x <= cell.x and cell.x < built.core.end.x
+				or built.core.position.y <= cell.y and cell.y < built.core.end.y):
 			return false
 		var corner := (cell.x == rect.position.x or cell.x == rect.end.x - 1) \
 			and (cell.y == rect.position.y or cell.y == rect.end.y - 1)
@@ -899,6 +903,20 @@ func _inside(built: OutpostDesigns.Plan, inner: Array, depths: PackedInt32Array,
 				forward.append(inner[i])
 			_among_defences = false
 			pod += 1
+	# Then the rooms that must each hold one (the pinwheel's spokes): one middle or outer defence
+	# each, the shortest-ranged first, in the room's largest cell.
+	var room := 0
+	for i: int in range(inner.size() - 1, -1, -1):
+		if room >= built.fill.size():
+			break
+		if depths[i] > 0 and not taken.has(i):
+			taken[i] = true
+			_among_defences = true
+			var area := built.fill[room]
+			if not _place_in(inner[i], area.get_center(), [area], built.court, _spacing):
+				forward.append(inner[i])
+			_among_defences = false
+			room += 1
 	# By hull and depth, the air-only apart: the core's to hull 0; the twin deals the rest to A and
 	# B in turn.
 	var groups: Array[Array] = [[], [], [], [], [], []]

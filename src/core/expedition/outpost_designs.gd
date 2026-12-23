@@ -20,12 +20,15 @@ extends RefCounted
 ##              hull wall (the mouth) and closed walls to its neighbours;
 ##   twin       two walled compounds CHANNEL cells apart, each split by one wall line into an
 ##              inner room by the channel and an outer room: A's inner room the core, B's the
-##              storages;
-##   citadel    three nested rings: the core room, an inner ring of rooms round it, and the outer
-##              ring between it and the hull, every line between them essential, so each breach
-##              opens a closed ring with defences in it;
-##   pinwheel   the core room in the middle, the rooms round it long spokes turning one way, so
-##              no side has a straight line to the core;
+##              storages (or B one room stacked below A);
+##   citadel    three rings: the core room, an inner ring round it along the hull's top side (a
+##              U, a stepped ring, a ring cut in two, a T: never a plain rectangle), and the outer
+##              ring round it on the other three, every line between them essential and the
+##              hull's gaps out of line with the core, so the Command Center is three wall lines
+##              in from three sides;
+##   pinwheel   the core room, the rooms round it spokes turning one way, every spoke's line
+##              essential and each spoke given a defence first, the hull's gaps never in line with
+##              the core room, so no straight line in crosses fewer than two wall lines;
 ##   bastions   a 3x3 body, the core in the middle, and two to four small walled pods (their own
 ##              hulls, with no gaps) POD_GAP cells off its corners or flanks, each holding one
 ##              defence;
@@ -113,6 +116,12 @@ class Plan:
 	## from the first, the middle and outer defences are dealt round (the twin's two).
 	var pods: int = 0
 	var deal: int = 1
+	## Whether the hulls' gaps keep out of line with the core room (the pinwheel's), so no gap opens
+	## a straight lane to it.
+	var gaps_off_core: bool = false
+	## Inside a room each that must hold a building (the pinwheel's spokes): the room's largest
+	## cell of the grid, inside its walls, for one middle or outer defence first.
+	var fill: Array[Rect2i] = []
 
 
 ## A design's rooms on one hull, in the canonical frame: a grid of cells, each a room's id, the
@@ -148,6 +157,10 @@ class Template:
 	## each: the least middle and outer defences (with the storages, `stored`) the design takes.
 	var rooms: int = 1
 	var stored: bool = true
+	## Whether the hull's gaps keep out of line with the core room (Plan.gaps_off_core).
+	var gaps_off_core: bool = false
+	## Whether each key room gets a defence first (Plan.fill).
+	var fill: bool = false
 
 
 const CORE := 0
@@ -256,38 +269,50 @@ static func _template(design: String, variant: int) -> Template:
 					t = _grid("OCO", "OCO", ["1C2", "3H4", "567"])
 			t.mouth = 0
 		"citadel":
+			# Three rings: the core room, an inner ring round it on the hull's top side, and the
+			# outer ring round the other three, so the Command Center is three wall lines in from
+			# three sides; the inner ring is never a plain rectangle.
 			match variant:
 				2:
-					# The rings pushed to the top: the inner ring on the hull's top, the outer round the
-					# other three sides.
-					t = _grid("ODCDO", "DCDO", ["12221", "12H21", "12221", "11111"])
+					# The inner ring stepped: the outer ring cuts into one corner of it.
+					t = _grid("KDCDK", "DCDK", ["12221", "12H21", "12211", "11111"])
 				3:
-					# The rings in a corner, the inner ring cut in two Ls.
-					t = _grid("DCDO", "DCDO", ["2231", "2H31", "2331", "1111"])
+					# The rings offset to one side, the inner ring cut in two by radial lines.
+					t = _grid("KDCDO", "DCDK", ["12231", "12H31", "12231", "11111"])
+					t.key = PackedInt32Array([1, 2, 3])
 				4:
-					# The rings pushed to the top, the inner ring cut unevenly in three rooms.
-					t = _grid("ODCDO", "DCDO", ["12221", "13H41", "13331", "11111"])
+					# The inner ring a T: a bar along the whole top, a stem round the core.
+					t = _grid("KDCDK", "DCDK", ["22222", "12H21", "12221", "11111"])
 				_:
-					# The rings pushed to a corner: the inner ring on two sides of the hull, the
-					# outer an L round the rest.
-					t = _grid("DCDO", "DCDO", ["2221", "2H21", "2221", "1111"])
-			t.key = PackedInt32Array([1])
-			# The inner ring takes the middle defences, the outer the outer ones: one of each.
-			t.rooms = 2
+					# The inner ring a U round the core, a gate court closing its open side.
+					t = _grid("KDCDK", "DCKK", ["12221", "12H21", "11C11", "11111"])
+			if t.key.is_empty():
+				t.key = PackedInt32Array([1])
+			# The inner ring takes the middle defences, the outer the outer ones: one of each at
+			# least, and each ring room one first.
+			t.rooms = 2 if t.key.size() == 1 else t.key.size()
 			t.stored = false
+			t.fill = true
+			t.gaps_off_core = true
 		"pinwheel":
 			match variant:
 				2:
 					# Three spokes: one room an L round two sides.
 					t = _grid("OCO", "OCO", ["112", "3H2", "322"])
 				3:
-					# One long spoke across the top.
-					t = _grid("OCO", "OCO", ["111", "4H2", "433"])
+					# Four hooked spokes, each an L round the next, the core off centre.
+					t = _grid("OCOO", "OCOO", ["1112", "4H22", "4432", "4333"])
 				4:
-					# The core off centre, spokes of two lengths.
+					# The core off centre, spokes of two lengths and a hooked room by the core.
 					t = _grid("OCOO", "OCOO", ["1112", "4H32", "4332", "4555"])
 				_:
 					t = _grid("OCO", "OCO", ["112", "4H2", "433"])
+			# Every spoke's line stands, each spoke a room with something in it, and no gap lines
+			# up with the core: a breach leads round, never straight in.
+			t.key = _rooms_of(t)
+			t.rooms = t.key.size()
+			t.gaps_off_core = true
+			t.fill = true
 		"courtyard":
 			match variant:
 				2:
@@ -348,6 +373,7 @@ func _single(design: String, t: Template, box: Rect2i, centre: Vector2i, needs: 
 		return null
 	var plan := Plan.new()
 	plan.design = design
+	plan.gaps_off_core = t.gaps_off_core
 	_place_frame(box, centre, size, push)
 	_emit(plan, t, Vector2i.ZERO, _band(t.cols, sizes), _band(t.rows, sizes), needs)
 	return plan
@@ -425,7 +451,7 @@ func _bastions(t: Template, corners: Array[int], flanks: bool, box: Rect2i, cent
 
 
 ## The twin: compounds A and B, each `h` tall inside, with a partition by the channel. Its
-## variants: 2, B one room; 3, B set half its height down; 4, a walled corridor across the channel,
+## variants: 2, B one room stacked below A across the channel; 3, B set half its height down; 4, a walled corridor across the channel,
 ## a court, joining the two.
 func _twin(variant: int, box: Rect2i, centre: Vector2i, needs: Needs) -> Plan:
 	# Compound B holds the storages or every second middle and outer defence.
@@ -452,6 +478,11 @@ func _twin(variant: int, box: Rect2i, centre: Vector2i, needs: Needs) -> Plan:
 	var wb := b1 + b2 + 3
 	var drop := (h + 2) / 2 if variant == 3 else 0
 	var size := Vector2i(wa + CHANNEL + wb, h + 2 + drop)
+	# Variant 2 stacks B, one room as wide as A, below A across the channel.
+	var hb := 0
+	if variant == 2:
+		hb = maxi(MIN_ROOM, _ceil_div((b1 + b2 + 1) * h, wa - 2))
+		size = Vector2i(wa, h + 2 + CHANNEL + hb + 2)
 	if size.x > room or size.y > room:
 		return null
 	var plan := Plan.new()
@@ -460,11 +491,14 @@ func _twin(variant: int, box: Rect2i, centre: Vector2i, needs: Needs) -> Plan:
 	var a := _grid("OC", "C", ["1H"])
 	a.open_core = true
 	var b := _grid("CO", "C", ["23"])
-	if variant == 2:
-		b = _grid("CO", "C", ["22"])
 	b.store = 2
 	_emit(plan, a, Vector2i.ZERO, [a1, a2] as Array[int], [h] as Array[int], needs)
-	_emit(plan, b, Vector2i(wa + CHANNEL, drop), [b2, b1] as Array[int], [h] as Array[int], needs)
+	if variant == 2:
+		b = _grid("C", "C", ["2"])
+		b.store = 2
+		_emit(plan, b, Vector2i(0, h + 2 + CHANNEL), [wa - 2] as Array[int], [hb] as Array[int], needs)
+	else:
+		_emit(plan, b, Vector2i(wa + CHANNEL, drop), [b2, b1] as Array[int], [h] as Array[int], needs)
 	plan.deal = 2
 	if variant == 4:
 		# The corridor: two walls across the channel, the hulls its ends.
@@ -491,6 +525,14 @@ func _emit(plan: Plan, t: Template, origin: Vector2i, col_sizes: Array[int], row
 	var hull := Rect2i(origin, Vector2i(u[nc] - u[0] + 1, v[nr] - v[0] + 1))
 	plan.hulls.append(_rect(hull))
 	plan.hull_gaps.append(true)
+	if t.fill:
+		for id: int in t.key:
+			var best := Rect2i()
+			for j: int in nr:
+				for i: int in nc:
+					if t.cells[j][i] == id and col_sizes[i] * row_sizes[j] > best.get_area():
+						best = Rect2i(u[i] + 1, v[j] + 1, col_sizes[i], row_sizes[j])
+			plan.fill.append(_rect(best))
 	# The middle track: half the width of the band beside the core room out from it.
 	var reach := 0
 	for j: int in nr:
@@ -565,6 +607,17 @@ static func _class(plan: Plan, t: Template, a: int, b: int, segment: Array) -> v
 		plan.essential.append(segment)
 	else:
 		plan.optional.append(segment)
+
+
+## Every room id of template `t` but the core and the court, ascending.
+static func _rooms_of(t: Template) -> PackedInt32Array:
+	var ids := PackedInt32Array()
+	for row: PackedInt32Array in t.cells:
+		for id: int in row:
+			if id != CORE and id != COURT and not ids.has(id):
+				ids.append(id)
+	ids.sort()
+	return ids
 
 
 ## The canonical rectangle, walls included, round every cell of room `id`; empty for none.

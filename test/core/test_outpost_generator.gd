@@ -444,6 +444,42 @@ func test_a_courtyards_court_holds_nothing_but_traps() -> void:
 	assert_true(checked > 0, "courtyards were built")
 
 
+func test_a_pinwheel_has_no_straight_lane_to_its_command_center() -> void:
+	# Every straight line in from the field's edge to the Command Center crosses two wall lines at
+	# least: the spokes stand and no gap lines up with the core.
+	var walled := _roomy({"pinwheel": 1})
+	var checked := 0
+	for seed_value: int in range(1, 9):
+		for cc: int in [6, 8, 10]:
+			for index: int in Sector.field_count_of(walled, seed_value, 0):
+				var field := OutpostGenerator.generate_field(walled, seed_value, 0, index, cc, _capacity(cc))
+				if field["design"] != "pinwheel":
+					continue
+				checked += 1
+				var lanes := _lanes(walled, field)
+				assert_true(lanes.min() >= 2, "seed %d cc %d field %d (pinwheel/%d): lanes %s" % [seed_value, cc,
+					index, field["variant"], lanes])
+	assert_true(checked > 0, "pinwheels were built")
+
+
+func test_a_citadel_holds_its_command_center_three_lines_in_from_three_sides() -> void:
+	var walled := _roomy({"citadel": 1})
+	var checked := 0
+	for seed_value: int in range(1, 9):
+		for index: int in Sector.field_count_of(walled, seed_value, 0):
+			var field := OutpostGenerator.generate_field(walled, seed_value, 0, index, 10, _capacity(10))
+			if field["design"] != "citadel":
+				continue
+			checked += 1
+			var deep := 0
+			for lane: int in _lanes(walled, field):
+				if lane >= 3:
+					deep += 1
+			assert_true(deep >= 3, "seed %d field %d (citadel/%d): lanes %s" % [seed_value, index, field["variant"],
+				_lanes(walled, field)])
+	assert_true(checked > 0, "citadels were built")
+
+
 func test_no_room_stands_empty() -> void:
 	# Every closed room inside the walls holds a building, but a court.
 	var weights := {}
@@ -758,8 +794,8 @@ func test_shipped_fields_keep_the_belt_out_and_the_storages_in() -> void:
 const GOLDEN := [
 	["keep", 1, [27, 8], [16, 7, 19, 19]],
 	["fort", 2, [26, 21], [15, 16, 19, 19]],
-	["citadel", 3, [18, 29], [13, 14, 23, 23]],
-	["pinwheel", 3, [19, 25], [14, 14, 19, 19]],
+	["citadel", 3, [20, 29], [11, 14, 27, 23]],
+	["pinwheel", 3, [17, 27], [12, 12, 23, 23]],
 	["twin", 3, [32, 16], [15, 26, 14, 11]],
 	["horseshoe", 4, [26, 23], [15, 12, 20, 25]],
 ]
@@ -1071,6 +1107,37 @@ func _check_counts_and_levels(field: Dictionary, player_cc: int, label: String, 
 	for type: String in counts:
 		assert_true(int(counts[type]) <= on.max_count(type, cc), "%s: %s count" % [label, type])
 	assert_eq(counts.get(Catalog.HQ_TYPE, 0), 1, label + ": one Command Center")
+
+
+## By side (top, right, bottom, left): the fewest wall cells a straight line in from the field's
+## edge crosses to reach the Command Center's footprint.
+func _lanes(on: Catalog, field: Dictionary) -> Array[int]:
+	var walls := _wall_cells(on, field)
+	var hq := Rect2i()
+	for building: Dictionary in _buildings(field):
+		if building["type"] == Catalog.HQ_TYPE:
+			hq = _footprint(on, building)
+	var size := on.grid_size
+	var lanes: Array[int] = [1 << 20, 1 << 20, 1 << 20, 1 << 20]
+	for x: int in range(hq.position.x, hq.end.x):
+		var top := 0
+		for y: int in hq.position.y:
+			top += 1 if walls.has(Vector2i(x, y)) else 0
+		var bottom := 0
+		for y: int in range(hq.end.y, size.y):
+			bottom += 1 if walls.has(Vector2i(x, y)) else 0
+		lanes[0] = mini(lanes[0], top)
+		lanes[2] = mini(lanes[2], bottom)
+	for y: int in range(hq.position.y, hq.end.y):
+		var left := 0
+		for x: int in hq.position.x:
+			left += 1 if walls.has(Vector2i(x, y)) else 0
+		var right := 0
+		for x: int in range(hq.end.x, size.x):
+			right += 1 if walls.has(Vector2i(x, y)) else 0
+		lanes[3] = mini(lanes[3], left)
+		lanes[1] = mini(lanes[1], right)
+	return lanes
 
 
 ## The belt and the forward defences stand outside every hull, pod and court; every storage but

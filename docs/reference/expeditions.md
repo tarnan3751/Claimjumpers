@@ -179,15 +179,23 @@ the rest optional (the compact's deferred):
   mouth is the cheapest way in and leads nowhere.
 - **twin**: two compounds `CHANNEL` (3) cells apart, each split by one wall line into an inner room
   by the channel and an outer one: compound A holds the Command Center in its inner room and half
-  the defences, B the storages in its inner room and the other half. It is drawn only where both
-  compounds fit and B has something to hold.
-- **citadel**: three nested rings, the core room, an inner ring of rooms round it and the outer
-  ring between that and the hull, every line between them essential. The middle defences stand in
-  the inner ring and the outer defences in the outer, so each breach opens a closed ring with
-  defences in it rather than the next wall. It is drawn only where the walls cover its three rings
-  and it has a middle and an outer defence at least.
-- **pinwheel**: the core room in the middle and the rooms round it long spokes turning one way, so
-  no side's breach has a straight line to the core: each room an attack opens leads round, not in.
+  the defences, B the storages in its inner room and the other half (its second variant stacks B,
+  one room as wide as A, below A). It is drawn only where both compounds fit and B has something
+  to hold.
+- **citadel**: three rings, the core room, an inner ring round it (along the hull's top side) and
+  the outer ring round the inner on the other three sides, every line between them essential and
+  the hull's gaps out of line with the core room, so the Command Center is three wall lines in
+  from three sides (two from the top). The inner ring is
+  never a plain rectangle: a U closed by a gate court, a ring with a step cut into it, a ring
+  offset to one side and cut in two by radial lines, or a T. The middle defences stand in the inner
+  ring and the outer defences in the outer, one in the outer ring first, so each breach opens a
+  closed ring with defences in it rather than the next wall. It is drawn only where the walls cover
+  its rings and it has a middle and an outer defence at least.
+- **pinwheel**: the core room and the rooms round it long spokes turning one way, every spoke's
+  line essential and every spoke holding a defence (one placed in each first), and the hull's gaps
+  never in line with the core room, so every straight line in from the field's edge to the Command
+  Center crosses two wall lines at least: each room an attack opens leads round, not in. It is
+  drawn only where the walls cover every spoke and it has a defence or a storage for each.
 - **bastions**: a 3×3 body with the core in the middle, and two to four small walled pods (hulls
   of their own, with no gaps) `POD_GAP` (2) cells off its corners or flanks, each holding one of
   the inside defences, the shortest-ranged first, which covers the body's walls from outside. It is
@@ -243,34 +251,37 @@ horseshoe (the mouth on the top)
                                                                    | 7 | 8 | 9 |
                                                                    +---+---+---+
 twin (A left, B right, the channel between)
- 1 two compounds       2 B one room          3 B half down         4 a corridor court
- +-+--+   +--+-+       +-+--+   +----+       +-+--+                +-+--+---+--+-+
- |1|H |   |S |2|       |1|H |   | S  |       |1|H |   +--+-+       |1|H | C |S |2|
- +-+--+   +--+-+       +-+--+   +----+       +-+--+   |S |2|       +-+--+---+--+-+
+ 1 two compounds       2 B stacked below A   3 B half down         4 a corridor court
+ +-+--+   +--+-+       +-+--+                +-+--+                +-+--+---+--+-+
+ |1|H |   |S |2|       |1|H |                |1|H |   +--+-+       |1|H | C |S |2|
+ +-+--+   +--+-+       +-+--+                +-+--+   |S |2|       +-+--+---+--+-+
                                                       +--+-+
-citadel (the inner ring 2 and 3, the outer ring 1)
- 1 rings in a corner   2 rings at the top    3 corner, ring in two 4 top, ring split
- +---------+---+       +-+---------+-+       +-----+---+---+       +-+---------+-+
- |    2    |   |       | |    2    | |       |  2  | 3 |   |       | |    2    | |
- |  +---+  |   |       | |  +---+  | |       |  +--+   |   |       | +--+---+--+ |
- |  | H |  | 1 |       |1|  | H |  |1|       |  | H |  | 1 |       |1|3 | H | 4|1|
- |  +---+  |   |       | |  +---+  | |       |  +---+  |   |       | |  +---+--+ |
- |         |   |       | |         | |       |  |  3   |   |       | |    3    | |
- +---------+   |       | +---------+ |       +--+------+   |       | +---------+ |
- |      1      |       |      1      |       |      1      |       |      1      |
- +-------------+       +-------------+       +-------------+       +-------------+
+                        +----+
+                        | S  |
+                        +----+
+citadel (the inner ring 2 and 3, the outer ring 1; the hull's top side is the inner ring's)
+ 1 U and a gate court  2 stepped inner ring  3 offset, radial cuts  4 a T round the core
+ +-+-------+-+         +-+-------+-+         +-+-----+-+---+       +-----------+
+ | |   2   | |         | |   2   | |         | |  2  |3|   |       |     2     |
+ | | +---+ | |         | | +---+ | |         | | +---+ |   |       +-+ +---+ +-+
+ |1| | H | |1|         |1| | H | |1|         |1| | H | | 1 |       |1| | H | |1|
+ | +-+---+-+ |         | | +---+-+ |         | | +---+ |   |       | | +---+ | |
+ |   | C |   |         | |  2  |   |         | |  2  | |   |       | |   2   | |
+ |   +---+   |         | +-----+   |         | +-----+-+   |       | +-------+ |
+ |     1     |         |     1     |         |      1      |       |     1     |
+ +-----------+         +-----------+         +-------------+       +-----------+
 
-pinwheel
- 1 four spokes         2 three spokes        3 long top spoke      4 core off centre
- +-----+---+           +-----+---+           +---------+           +-------+---+
- |  1  |   |           |  1  |   |           |    1    |           |   1   | 2 |
- +---+-+-+ |           +---+-+-+ |           +---+---+-+           +---+---+-+ |
- |   | H |2|           |   | H |2|           |   | H |2|           |   | H |3| |
- | 4 +---+-+           | 3 +---+ |           | 4 +---+-+           | 4 +---+ | |
- |   |  3  |           |   |   2 |           |   |  3  |           |   |  3  | |
- +---+-----+           +---+-----+           +---+-----+           |   +-----+-+
-                                                                   |   |   5   |
-                                                                   +---+-------+
+pinwheel (every spoke's line standing, no gap in line with the core)
+ 1 four spokes         2 three spokes        3 hooked spokes       4 core off centre
+ +-----+---+           +-----+---+           +-------+---+         +-------+---+
+ |  1  |   |           |  1  |   |           |   1   |   |         |   1   | 2 |
+ +---+-+-+ |           +---+-+-+ |           +---+---+   |         +---+---+-+ |
+ |   | H |2|           |   | H |2|           |   | H   2 |         |   | H |3| |
+ | 4 +---+-+           | 3 +---+ |           |   +---+-+ |         | 4 +---+ | |
+ |   |  3  |           |   |   2 |           | 4   | 3 | |         |   |  3  | |
+ +---+-----+           +---+-----+           |   +-+   +-+         |   +-----+-+
+                                             |   |   3   |         |   |   5   |
+                                             +---+-------+         +---+-------+
 
 bastions (P a pod, walled, no gaps)
  1 four corners        2 two flanks          3 two diagonals       4 three, a skin
