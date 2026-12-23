@@ -313,25 +313,30 @@ func _generate(catalog: Catalog, field_seed: int, index: int, band: Dictionary, 
 	_turn = _rng.range_int(0, 3)
 	_mirror = _rng.range_int(0, 1)
 	var centre := catalog.grid_size / 2 + Vector2i(_rng.range_int(-jitter, jitter), _rng.range_int(-jitter, jitter))
+	# The variants: the drawn design's, then the compact's, both drawn every time.
+	var variant := _rng.range_int(1, OutpostDesigns.VARIANTS)
+	var compact_variant := _rng.range_int(1, OutpostDesigns.VARIANTS)
 
-	# The first plan the walls can afford: the drawn design with the defences moved forward one at
-	# a time, the shortest-ranged first, at most EXTRA_FORWARD_PCT of all the defences beyond the
-	# band's share; then the compact one, sized to the contents with its rooms, the storages moved
-	# out to the belt one at a time first (the last of their order), then the defences, as far; then
-	# the compact one with as many defences moved as it takes.
+	# The first plan the walls can afford: the drawn design's drawn variant, then its first, with
+	# the defences moved forward one at a time, the shortest-ranged first, at most
+	# EXTRA_FORWARD_PCT of all the defences beyond the band's share; then the compact one's drawn
+	# variant the same way; then the compact one's first, sized to the contents with its rooms, the
+	# storages left out of its sizing one at a time first (the last of their order; they still try
+	# the rooms), then the defences, as far; then that with as many defences moved as it takes.
 	var built: OutpostDesigns.Plan = null
 	var kept := inner.size()
 	var stores: Array = _largest_first(roles[ROLE_STORAGE])
 	var least := maxi(0, inner.size() - ((inner.size() + forward.size()) * EXTRA_FORWARD_PCT + 99) / 100)
-	for attempt: Array in [[drawn, least], ["compact", least], ["compact", 0]]:
+	for attempt: Array in [[drawn, variant, least, false], [drawn, 1, least, false],
+			["compact", compact_variant, least, false], ["compact", 1, least, true], ["compact", 1, 0, true]]:
 		var design: String = attempt[0]
-		var shed := stores.size() if design == "compact" else 0
+		var shed := stores.size() if bool(attempt[3]) else 0
 		for step: int in shed + inner.size() + 1:
 			var s_kept := stores.size() - mini(step, shed)
 			var k := inner.size() - maxi(0, step - shed)
-			if k < int(attempt[1]):
+			if k < int(attempt[2]):
 				break
-			var tried := OutpostDesigns.make(design, _box, centre, _turn, _mirror,
+			var tried := OutpostDesigns.make(design, int(attempt[1]), _box, centre, _turn, _mirror,
 				_needs(cc_size, inner, depths, k, stores.slice(0, s_kept)))
 			if tried != null and _wall_cost(tried, gaps) <= walls:
 				built = tried
@@ -349,8 +354,10 @@ func _generate(catalog: Catalog, field_seed: int, index: int, band: Dictionary, 
 	# take the belt only when no room has space for them.
 	var bound: Rect2i
 	var design_name := "ring"
+	var built_variant := 1
 	if built != null:
 		design_name = built.design
+		built_variant = built.variant
 		bound = _build(built, gaps, walls, wall_type, wall_level, rings)
 		_inside(built, inner, depths, roles[ROLE_HQ], stores, forward, moved_out)
 		_lines(built, wall_type, wall_level)
@@ -429,6 +436,7 @@ func _generate(catalog: Catalog, field_seed: int, index: int, band: Dictionary, 
 		"band": str(band["id"]),
 		"cc": cc,
 		"design": design_name,
+		"variant": built_variant,
 		"defender": {"buildings": _buildings, "resources": stored},
 		"loot": loot_data,
 		"deposits": deposit_ids,
@@ -455,7 +463,7 @@ func _fitting(deck: Array[String], roles: Array[Array], deposits: Array, hazards
 		_belt_need += size * size * _slack / 100
 	var hq: Array = roles[ROLE_HQ]
 	var cc_size := _catalog.size_of(str(hq[0][0])) if not hq.is_empty() else 0
-	var twin := OutpostDesigns.make("twin", _box, _catalog.grid_size / 2, 0, 0,
+	var twin := OutpostDesigns.make("twin", 1, _box, _catalog.grid_size / 2, 0, 0,
 		_needs(cc_size, inner, _depths(inner), inner.size(), roles[ROLE_STORAGE])) != null
 	for design: String in deck:
 		if design != "twin" or twin:
@@ -812,8 +820,11 @@ func _inside(built: OutpostDesigns.Plan, inner: Array, depths: PackedInt32Array,
 			_spacing, forward)
 	_among_defences = false
 	var store_hull := 1 if twin else 0
-	_inside_group(_largest_first(storages), built.tracks[store_hull][0 if twin else 1],
-		[interiors[store_hull]] + interiors, built.court, 0, belt)
+	if built.vault.has_area():
+		_inside_group(_largest_first(storages), built.vault, [built.vault] + interiors, built.court, 0, belt)
+	else:
+		_inside_group(_largest_first(storages), built.tracks[store_hull][0 if twin else 1],
+			[interiors[store_hull]] + interiors, built.court, 0, belt)
 	_among_defences = true
 	for hull: int in built.hulls.size():
 		_inside_group(groups[hull * 3 + 2], built.tracks[hull][2], [interiors[hull]], built.court,

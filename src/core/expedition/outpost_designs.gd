@@ -26,6 +26,8 @@ extends RefCounted
 
 ## The least free cells round a hull to the margin box, so the belt has room.
 const BELT_MIN := 3
+## How many variants each design and the compact have.
+const VARIANTS := 4
 ## The free cells between the twin's two compounds.
 const CHANNEL := 3
 ## The least interior side of a room outside the core.
@@ -81,6 +83,10 @@ class Plan:
 	## Per hull: its tracks [core, middle, outer], rectangles whose borders hold the slots of
 	## what stands at that depth.
 	var tracks: Array[Array] = []
+	## The design's variant (1 to VARIANTS).
+	var variant: int = 1
+	## The vault's inside, where the storages go first; empty for none.
+	var vault: Rect2i = Rect2i()
 
 
 ## A design's rooms on one hull, in the canonical frame: a grid of cells, each a room's id, the
@@ -109,6 +115,9 @@ class Template:
 	## The room whose interior is the middle and outer tracks (the compact's room below), -1 for
 	## the rings round the core.
 	var track_room: int = -1
+	## A room beside the core the storages go to first (its walls optional, so it stands only when
+	## they fill it), -1 none.
+	var vault: int = -1
 
 
 const CORE := 0
@@ -121,17 +130,23 @@ var _turn: int = 0
 var _mirror: int = 0
 
 
-## The plan of `design` round `centre` inside `box`, or null when the design does not fit.
-static func make(design: String, box: Rect2i, centre: Vector2i, turn: int, mirror: int, needs: Needs) -> Plan:
+## The plan of `design`'s `variant` round `centre` inside `box`, or null when it does not fit.
+static func make(design: String, variant: int, box: Rect2i, centre: Vector2i, turn: int, mirror: int,
+		needs: Needs) -> Plan:
 	var designs := OutpostDesigns.new()
 	designs._turn = turn
 	designs._mirror = mirror
+	var plan: Plan
 	match design:
 		"twin":
-			return designs._twin(box, centre, needs)
+			plan = designs._twin(variant, box, centre, needs)
 		"keep":
-			return designs._single("keep", _template("keep"), box, centre, needs, 0)
-	return designs._single(design, _template(design), box, centre, needs, -1)
+			plan = designs._single("keep", _template("keep", variant), box, centre, needs, 0)
+		_:
+			plan = designs._single(design, _template(design, variant), box, centre, needs, -1)
+	if plan != null:
+		plan.variant = variant
+	return plan
 
 
 ## The smallest n with n * n >= value.
@@ -161,22 +176,73 @@ static func _grid(cols: String, rows: String, lines: Array[String]) -> Template:
 	return t
 
 
-static func _template(design: String) -> Template:
+## Design `design`'s template number `variant` (1 to VARIANTS; docs/reference/expeditions.md,
+## **The designs**, draws each).
+static func _template(design: String, variant: int) -> Template:
+	var t: Template
 	match design:
 		"keep":
-			var t := _grid("OCO", "CDD", ["1H2", "345", "678"])
-			t.skins = PackedInt32Array([0])
-			return t
+			match variant:
+				2:
+					# The core in a corner, an L of rooms round it, skins on both its open sides.
+					t = _grid("COO", "CDD", ["H12", "345", "678"])
+					t.skins = PackedInt32Array([0, 3])
+				3:
+					# One deep row only, and skins on both flanks of the core.
+					t = _grid("OCO", "CD", ["1H2", "345"])
+					t.skins = PackedInt32Array([0, 1, 3])
+				4:
+					# A vault for the storages under the core, then the deep rooms.
+					t = _grid("OCO", "CKD", ["1H2", "394", "567"])
+					t.vault = 9
+					t.skins = PackedInt32Array([0])
+				_:
+					t = _grid("OCO", "CDD", ["1H2", "345", "678"])
+					t.skins = PackedInt32Array([0])
 		"horseshoe":
-			var t := _grid("OCO", "OCO", ["1C2", "3H4", "567"])
+			match variant:
+				2:
+					# The court in a corner, its mouth on the top.
+					t = _grid("OCO", "OCO", ["C12", "3H4", "567"])
+				3:
+					# A front yard: the whole top row a court, open along its length.
+					t = _grid("OCO", "OCO", ["CCC", "1H2", "345"])
+				4:
+					# A long court two rooms deep, the core at its end.
+					t = _grid("OCO", "OOCO", ["1C2", "3C4", "5H6", "789"])
+				_:
+					t = _grid("OCO", "OCO", ["1C2", "3H4", "567"])
 			t.mouth = 0
-			return t
 		"compact":
-			var t := _grid("M", "CD", ["H", "1"])
+			match variant:
+				2:
+					# The core in a corner, the other room an L round it.
+					t = _grid("CO", "CD", ["H1", "11"])
+				3:
+					# The core across the top, two rooms below it.
+					t = _grid("MM", "CD", ["HH", "12"])
+				4:
+					# The core in a corner, a room beside it and a long one below both.
+					t = _grid("CO", "CD", ["H1", "22"])
+				_:
+					t = _grid("M", "CD", ["H", "1"])
+					t.track_room = 1
 			t.deferred = true
-			t.track_room = 1
-			return t
-	return _grid("OCO", "OCO", ["123", "4H5", "678"])
+		_:
+			match variant:
+				2:
+					# A cross: tall side rooms, the corners theirs.
+					t = _grid("OCO", "OCO", ["123", "1H3", "143"])
+				3:
+					# Lopsided: a deep side and a thin one.
+					t = _grid("DCK", "OCO", ["123", "4H5", "678"])
+				4:
+					# A vault for the storages beside the core.
+					t = _grid("OCCO", "OCO", ["1223", "4H95", "6778"])
+					t.vault = 9
+				_:
+					t = _grid("OCO", "OCO", ["123", "4H5", "678"])
+	return t
 
 
 # --- The designs -----------------------------------------------------------------
@@ -216,8 +282,10 @@ func _single(design: String, t: Template, box: Rect2i, centre: Vector2i, needs: 
 	return plan
 
 
-## The twin: compounds A and B, each `h` tall inside, with a partition by the channel.
-func _twin(box: Rect2i, centre: Vector2i, needs: Needs) -> Plan:
+## The twin: compounds A and B, each `h` tall inside, with a partition by the channel. Its
+## variants: 2, B one room; 3, B set half its height down; 4, a walled corridor across the channel,
+## a court, joining the two.
+func _twin(variant: int, box: Rect2i, centre: Vector2i, needs: Needs) -> Plan:
 	var room := _room(box, needs)
 	var h := maxi(2 * MIN_ROOM, ceil_sqrt(maxi(needs.a, needs.b)))
 	h = maxi(h, needs.cc + 2)
@@ -237,7 +305,8 @@ func _twin(box: Rect2i, centre: Vector2i, needs: Needs) -> Plan:
 	var b2: int = widths[3]
 	var wa := a1 + a2 + 3
 	var wb := b1 + b2 + 3
-	var size := Vector2i(wa + CHANNEL + wb, h + 2)
+	var drop := (h + 2) / 2 if variant == 3 else 0
+	var size := Vector2i(wa + CHANNEL + wb, h + 2 + drop)
 	if size.x > room or size.y > room:
 		return null
 	var plan := Plan.new()
@@ -246,9 +315,16 @@ func _twin(box: Rect2i, centre: Vector2i, needs: Needs) -> Plan:
 	var a := _grid("OC", "C", ["1H"])
 	a.open_core = true
 	var b := _grid("CO", "C", ["23"])
+	if variant == 2:
+		b = _grid("CO", "C", ["22"])
 	b.store = 2
 	_emit(plan, a, Vector2i.ZERO, [a1, a2] as Array[int], [h] as Array[int], needs, 0)
-	_emit(plan, b, Vector2i(wa + CHANNEL, 0), [b2, b1] as Array[int], [h] as Array[int], needs, 0)
+	_emit(plan, b, Vector2i(wa + CHANNEL, drop), [b2, b1] as Array[int], [h] as Array[int], needs, 0)
+	if variant == 4:
+		# The corridor: two walls across the channel, the hulls its ends.
+		plan.essential.append(_hseg(0, wa - 1, wa + CHANNEL))
+		plan.essential.append(_hseg(h + 1, wa - 1, wa + CHANNEL))
+		plan.court = _rect(Rect2i(wa, 1, CHANNEL, h))
 	return plan
 
 
@@ -301,6 +377,8 @@ func _emit(plan: Plan, t: Template, origin: Vector2i, col_sizes: Array[int], row
 		plan.cc_cell = _rect(Rect2i(core.position + Vector2i.ONE, Vector2i(needs.cc, needs.cc))).position
 		for side: int in t.skins:
 			plan.extras.append(_skin(side, core, hull))
+	if t.vault >= 0:
+		plan.vault = _rect(_bounds(t, t.vault, u, v).grow(-1))
 	var court := _bounds(t, COURT, u, v)
 	if court.has_area():
 		plan.court = _rect(court.grow(-1))

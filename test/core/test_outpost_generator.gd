@@ -130,6 +130,32 @@ func test_every_design_lays_out_a_valid_outpost_at_every_level() -> void:
 		assert_true(built > 0, "%s is built at some level" % design)
 
 
+func test_every_design_draws_each_of_its_variants() -> void:
+	for design: String in Catalog.OUTPOST_DESIGNS:
+		var forced := _forced({design: 1})
+		var seen := {}
+		for seed_value: int in range(1, 16):
+			for cc: int in [6, 10]:
+				for index: int in Sector.field_count_of(forced, seed_value, 0):
+					var field := OutpostGenerator.generate_field(forced, seed_value, 0, index, cc, _capacity(cc))
+					if field["design"] == design:
+						seen[field["variant"]] = true
+		for variant: int in range(1, OutpostDesigns.VARIANTS + 1):
+			assert_true(seen.has(variant), "%s builds variant %d: %s" % [design, variant, seen])
+
+
+func test_the_compact_varies_at_the_low_levels() -> void:
+	var walled := _forced({"fort": 1})
+	var seen := {}
+	for seed_value: int in range(1, 31):
+		for cc: int in range(1, 6):
+			for index: int in Sector.field_count_of(walled, seed_value, 0):
+				var field := OutpostGenerator.generate_field(walled, seed_value, 0, index, cc, _capacity(cc))
+				if field["design"] == "compact":
+					seen[field["variant"]] = true
+	assert_eq(seen.size(), OutpostDesigns.VARIANTS, "every compact variant: %s" % seen)
+
+
 func test_the_design_is_drawn_by_the_bands_weights() -> void:
 	var weighted := _forced({"fort": 1, "keep": 1})
 	var seen := {}
@@ -341,12 +367,14 @@ func test_the_core_room_is_a_ring_once_its_lines_stand() -> void:
 				if design == "ring" or design == "twin":
 					continue
 				var rings: Array = field["rings"]
-				var label := "cc %d field %d (%s)" % [cc, index, design]
-				if design == "compact" and _rooms_holding(walled, field) < 2:
-					assert_eq(rings.size(), 1, label + ": no line, the hull alone")
-					continue
-				assert_eq(rings.size(), 2, label + ": the core room and the hull")
-				assert_true(_rect_of(rings[1]).encloses(_rect_of(rings[0])), label + ": the core inside the hull")
+				var label := "cc %d field %d (%s/%d)" % [cc, index, design, field["variant"]]
+				if design == "compact":
+					# A compact's core is closed only when every line round it stands.
+					assert_true(rings.size() <= 2, label + ": the core room and the hull at most")
+				else:
+					assert_eq(rings.size(), 2, label + ": the core room and the hull")
+				if rings.size() == 2:
+					assert_true(_rect_of(rings[1]).encloses(_rect_of(rings[0])), label + ": the core inside the hull")
 
 
 func test_no_room_stands_empty() -> void:
@@ -416,7 +444,7 @@ func test_the_designs_are_pinned() -> void:
 			if building["type"] == Catalog.HQ_TYPE:
 				cell = building["cell"]
 		var rings: Array = field["rings"]
-		got.append([field["design"], cell, (rings[rings.size() - 1] as Dictionary)["rect"]])
+		got.append([field["design"], field["variant"], cell, (rings[rings.size() - 1] as Dictionary)["rect"]])
 	assert_eq(JSON.stringify(got), JSON.stringify(expected))
 
 
@@ -635,15 +663,15 @@ func test_shipped_data_lays_out_every_field() -> void:
 
 # --- Helpers -------------------------------------------------------------------
 
-## Fixture seed 7's six fields at Command Center 10, every wall built: [design, Command Center
-## cell, hull rect].
+## Fixture seed 7's six fields at Command Center 10, every wall built: [design, variant, Command
+## Center cell, hull rect].
 const GOLDEN := [
-	["horseshoe", [23, 14], [12, 9, 19, 19]],
-	["twin", [22, 12], [14, 24, 12, 9]],
-	["keep", [16, 29], [11, 14, 19, 19]],
-	["horseshoe", [15, 21], [10, 10, 19, 19]],
-	["keep", [29, 14], [14, 8, 19, 21]],
-	["horseshoe", [23, 16], [11, 10, 21, 21]],
+	["horseshoe", 1, [23, 14], [12, 9, 19, 19]],
+	["twin", 2, [22, 12], [14, 24, 12, 9]],
+	["keep", 3, [16, 29], [10, 18, 21, 15]],
+	["horseshoe", 3, [15, 21], [9, 9, 21, 21]],
+	["keep", 3, [29, 14], [17, 7, 16, 23]],
+	["horseshoe", 1, [23, 16], [11, 10, 21, 21]],
 ]
 
 

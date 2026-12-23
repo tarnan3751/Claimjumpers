@@ -119,7 +119,7 @@ same dictionary, byte for byte, in `JSON.stringify` (`test_outpost_generator.gd`
 is not a field gives `{}`.
 
 ```
-{"seed": int, "index": int, "band": "even", "cc": int, "design": "fort",
+{"seed": int, "index": int, "band": "even", "cc": int, "design": "fort", "variant": 1,
  "defender": {"buildings": [{"id", "type", "level", "cell": [x, y]}...], "resources": {res: n}},
  "loot": {res: n}, "deposits": [id...], "hazards": [id...],
  "rings": [{"rect": [x, y, width, height], "gaps": [[x, y]...], "mouth": [x, y]}...], "dropped": n}
@@ -130,7 +130,7 @@ placement order; `OutpostGenerator.battle_setup(field, army, unit_levels, abilit
 ability_levels = {})` builds the whole setup with no commands, the abilities the attacker brings
 (ability: count, the stock) and their levels in `attacker` (none when left out). `design` is the
 design built (**The designs**): `fort`, `keep`, `horseshoe`, `twin`, or the fallbacks `compact`
-and `ring`. `rings` are the closed wall loops, inner first: the core room when its four sides
+and `ring`; `variant` its variant (1 to 4; 1 for the ring). `rings` are the closed wall loops, inner first: the core room when its four sides
 stand, then each hull (the twin's A, then B), each with the middle cell of every gap, and the
 horseshoe's hull with the middle cell of its `mouth`; the walls inside a hull that are not the core
 room's are not listed. With the `ring` fallback there is one ring, round the Command Center and the
@@ -177,12 +177,67 @@ core room's and the court's essential, the rest optional (the compact's deferred
   the defences, B the storages in its inner room and the other half. It is drawn only where both
   compounds fit: on the shipped data, easy fields at player Command Center 4 to 7 and even ones at
   5 and 6, never a hard one, whose spaced roster does not fit two compounds and the belt.
-- the fallbacks: **compact**, one hull sized to its contents, the core room on top (the Command
-  Center and the support) and a room below (the other defences and the storages), split by a wall
-  line the walls are budgeted for and laid unless the room below would stand empty, when the drawn
-  design's walls are not affordable (the low levels); and **ring**, one
+- the fallbacks: **compact**, one hull sized to its contents, the core room (the Command Center and
+  the support) and one or two rooms for the rest, split by wall lines the walls are budgeted for and
+  laid unless a room would stand empty, when the drawn design's walls are not affordable (the low
+  levels); and **ring**, one
   ring round the Command Center and the storages, when the walls are too few for a hull and a line
   (on the shipped data: easy at player Command Center 1 and 2, even at 1).
+
+**Variants.** Every design and the compact have four (`OutpostDesigns.VARIANTS`), drawn from the
+field's own `SeededRng` after its turn, mirror and centre (the design's, then the compact's, both
+every time). Turn and mirror apply on top, so each design gives 4 × 4 × 2 oriented plans (fewer
+where a variant is symmetric), each sized to its roster. Drawn in the canonical frame (`H` the
+core room, `C` a court, `=` an open side, `V` a vault, `~` a skin wall, digits rooms; widths only
+suggest the sizes):
+
+```
+fort
+ 1 classic             2 cross               3 lopsided            4 vault by the core
+ +---+---+---+         +---+---+---+         +-----+---+-+         +---+-------+---+
+ | 1 | 2 | 3 |         |   | 2 |   |         |  1  | 2 |3|         | 1 |   2   | 3 |
+ +---+---+---+         |   +---+   |         +-----+---+-+         +---+---+---+---+
+ | 4 | H | 5 |         | 1 | H | 3 |         |  4  | H |5|         | 4 | H | V | 5 |
+ +---+---+---+         |   +---+   |         +-----+---+-+         +---+---+---+---+
+ | 6 | 7 | 8 |         |   | 4 |   |         |  6  | 7 |8|         | 6 |   7   | 8 |
+ +---+---+---+         +---+---+---+         +-----+---+-+         +---+-------+---+
+
+keep (the top the thin side, pushed to the box's edge)
+ 1 core top middle     2 core in a corner    3 one deep row        4 vault under the core
+   ~~~~~~~               ~~~~~~                ~~~~~~~               ~~~~~~~
+ +---+---+---+         ~+---+---+---+        ~+---+---+---+~       +---+---+---+
+ | 1 | H | 2 |         ~| H | 1 | 2 |        ~| 1 | H | 2 |~       | 1 | H | 2 |
+ +---+---+---+         ~+---+---+---+         +---+---+---+        +---+---+---+
+ | 3 | 4 | 5 |          | 3 | 4 | 5 |         | 3 | 4 | 5 |        | 3 | V | 4 |
+ +---+---+---+          +---+---+---+         +---+---+---+        +---+---+---+
+ | 6 | 7 | 8 |          | 6 | 7 | 8 |                              | 5 | 6 | 7 |
+ +---+---+---+          +---+---+---+                              +---+---+---+
+
+horseshoe (the mouth on the top)
+ 1 middle court        2 corner court        3 front yard          4 long court
+ +---+===+---+         +===+---+---+         +===========+         +---+===+---+
+ | 1 | C | 2 |         | C | 1 | 2 |         |     C     |         | 1 | C | 2 |
+ +---+---+---+         +---+---+---+         +---+---+---+         +---+   +---+
+ | 3 | H | 4 |         | 3 | H | 4 |         | 1 | H | 2 |         | 3 | C | 4 |
+ +---+---+---+         +---+---+---+         +---+---+---+         +---+---+---+
+ | 5 | 6 | 7 |         | 5 | 6 | 7 |         | 3 | 4 | 5 |         | 5 | H | 6 |
+ +---+---+---+         +---+---+---+         +---+---+---+         +---+---+---+
+                                                                   | 7 | 8 | 9 |
+                                                                   +---+---+---+
+twin (A left, B right, the channel between)
+ 1 two compounds       2 B one room          3 B half down         4 a corridor court
+ +-+--+   +--+-+       +-+--+   +----+       +-+--+                +-+--+---+--+-+
+ |1|H |   |S |2|       |1|H |   | S  |       |1|H |   +--+-+       |1|H | C |S |2|
+ +-+--+   +--+-+       +-+--+   +----+       +-+--+   |S |2|       +-+--+---+--+-+
+                                                      +--+-+
+compact (the low levels)
+ 1 core on top         2 core in a corner    3 core across the top 4 corner, two rooms
+ +-------+             +---+-----+           +---------+           +---+-----+
+ |   H   |             | H |     |           |    H    |           | H |  1  |
+ +-------+             +---+  1  |           +----+----+           +---+-----+
+ |   1   |             |   1     |           | 1  | 2  |           |    2    |
+ +-------+             +---------+           +----+----+           +---------+
+```
 
 Each band of a scan has a **design deck** (`OutpostGenerator.design_deck`): each design of its
 `designs` as many times as its weight, in `Catalog.OUTPOST_DESIGNS` order, shuffled with a
@@ -210,17 +265,20 @@ a deploy zone exists all round.
    longest-ranged that are not air-only; then 1 (the middle) for the first half of the rest and 2
    (by the hull) for the other half.
 4. **The design**: the field's card of its band's deck, less the designs that do not fit; then the draws of its turn (0 to 3), its
-   mirror (0 or 1) and the centre's jitter on x and y (`jitter`).
+   mirror (0 or 1), the centre's jitter on x and y (`jitter`), the design's variant and the
+   compact's (each 1 to 4).
 5. **The plan**: what the design must hold inside its walls (the Command Center, the core
    defences, the storages and the inside defences, defences with `spacing`, all times
    `slack_pct`), leaving the box the room the belt needs. The core room is the Command Center
    beside the largest core defence, or the room its contents need. The first plan whose walls (each
    hull less its gaps and the mouth, plus the core room's and the design's other essential lines)
-   the outpost's walls cover is built: the drawn design with every inside defence, then with one
-   fewer at a time (the shortest-ranged moved forward), at most `EXTRA_FORWARD_PCT` (15) percent of
-   all the outpost's defences beyond the band's share; then the compact one, sized with one storage
-   fewer at a time (the last of their order, which still try the rooms), then one defence fewer, as
-   far; then the compact one with as many defences moved as it takes; with none, the ring fallback.
+   the outpost's walls cover is built: the drawn design's drawn variant with every inside defence,
+   then with one fewer at a time (the shortest-ranged moved forward), at most `EXTRA_FORWARD_PCT`
+   (15) percent of all the outpost's defences beyond the band's share; then its first variant the
+   same way; then the compact one's drawn variant the same way; then the compact one's first,
+   sized with one storage fewer at a time (the last of their order, which still try the rooms),
+   then one defence fewer, as far; then that with as many defences moved as it takes; with none,
+   the ring fallback.
    The walls are the band's `wall_pct` of the wall's `max_count` at the level, the other types'
    counts its `density_pct`; a band whose outposts push defences forward for want of walls takes
    more walls (`wall_pct`), not a larger forward share.
