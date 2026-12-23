@@ -70,6 +70,13 @@ and `system_map` scenarios. The maintainer's first review of it is built too (th
 labels that ease, fade and rest (`system_labels`), target planets of ten bodies with free colours,
 sizes, rings, belts and moons, and five to seven targets a scan, every band one to three, scattered
 freely.
+**The maintainer's four asks of 2026-12-23 are built** (`docs/plans/changes-2026-12-23-1.md`): the
+resource and drone icons are pictures of 3D models baked into a sheet (the `bake_emblems` and
+`hud_emblems` scenarios); a raid's landscape is drawn in the colours of the planet tapped
+(`GroundPalette`, the `raid_terrain` scenario); the template base is a designed base of nine walled
+rooms, and the outposts are generated as one of four designs with their defences inside the walls
+(`outpost_designs.gd`, the `outpost_gallery` scenario; tier A, the bands retuned); the system
+screen's title plate fits, its clouds are gas and its galaxy, ringed world and comet are redrawn.
 `docs/project_overview.md` holds the roadmap (§2.2), the known limitations (§2.3) and the
 decisions (§3). The numbers in `data/` are the retune's real timers and economy
 (`docs/plans/retune.md`); a debug build's dev cheats make them free and one second at most.
