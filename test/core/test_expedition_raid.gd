@@ -128,6 +128,24 @@ func test_a_raid_without_the_key_keeps_its_defender() -> void:
 	assert_eq(state.sector.cleared, PackedInt32Array())
 
 
+func test_a_save_from_before_the_designs_still_loads_and_plays() -> void:
+	# Saved by the generator before the outpost designs (2026-12-23): field 0 raided with a star,
+	# cleared, its record in the log. Nothing reads a record again, so it loads as it was, the
+	# cleared field stays cleared, and the epoch's other fields, laid out anew, are fought.
+	var text := FileAccess.get_file_as_string("res://test/support/fixtures/save_before_designs.json")
+	var data: Dictionary = JSON.parse_string(text)
+	var state := BaseState.from_dict(Fixtures.expedition_catalog(), data)
+	assert_eq(state.raids.size(), 1)
+	assert_eq(JSON.stringify(state.raids[0]), JSON.stringify(Catalog.ints(data["raids"][0])), "the record as it was")
+	assert_true(state.sector.is_cleared(0))
+	assert_true(state.sector_fields()[0]["cleared"])
+	assert_eq(JSON.stringify(state.to_dict()), JSON.stringify(Catalog.ints(data)), "it saves as it loaded")
+	state.army["melee"] = 40
+	var command := _fight(state, 1, [{"op": "surrender", "tick": 0}])
+	assert_eq(state.apply(command, 2000), "", "another field of the old scan is fought")
+	assert_eq(state.raids.size(), 2)
+
+
 # --- Helpers -------------------------------------------------------------------
 
 ## A new expedition-fixture base at time 1000 with an army of 40 melee housed.

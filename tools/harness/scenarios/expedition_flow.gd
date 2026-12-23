@@ -503,8 +503,10 @@ func _rival_worn(material: Material) -> bool:
 	if material == MaterialKit.rival() or material == MaterialKit.hit_flash_rival() \
 			or material == MaterialKit.disabled_rival():
 		return true
+	# Or another rival body of the kit (a glint as a light hit lands, a cloaked defence's reveal), or
+	# a held copy of one: the toon or toon_move shader with `rival` on.
 	var held := material as ShaderMaterial
-	return held != null and held.shader == MaterialKit.TOON_MOVE_SHADER \
+	return held != null and (held.shader == MaterialKit.TOON_MOVE_SHADER or held.shader == MaterialKit.TOON_SHADER) \
 		and float(held.get_shader_parameter(&"rival")) > 0.5
 
 

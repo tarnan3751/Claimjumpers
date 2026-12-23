@@ -60,7 +60,8 @@ extends RefCounted
 ##   silo, crystal_silo 2x2 (storage)   vault 2x2 (antimatter storage, from CC 4)
 ##   hangar 3x3   academy 2x2 (trains every unit)   lab 2x2 (from CC 2)
 ##   turret 2x2 ground, range 4   cannon 2x2 both, range 8 (from CC 2)   shield 2x2 (from CC 3)
-##   sentry 1x1 hidden (from CC 4)   mine 1x1 trap (from CC 2)   mega_mine 2x2 trap (from CC 5)
+##   sentry 1x1 hidden (from CC 4)   flak 2x2 air, range 6 (from CC 5)   mine 1x1 trap (from CC 2)
+##   mega_mine 2x2 trap (from CC 5)   air_mine 1x1 trap, air (from CC 6)
 ##   wall 1x1, 30 at CC 1 up to 120 at CC 10, storing 5 antimatter: walls hold no loot share,
 ##     so none of it counts
 

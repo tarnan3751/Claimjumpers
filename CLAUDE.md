@@ -184,7 +184,7 @@ docs/            project_overview.md (scope, status, roadmap, decisions); vision
                  roadmap builds towards); reference/ (one file per area); plans/ (one record per pass)
 scenes/          main.tscn only
 src/core/        catalog, base_state, building_state, training_queue, base_grid, seeded_rng;
-                 battle/, the battle sim; expedition/, the sector and the outpost generator
+                 battle/, the battle sim; expedition/, the sector, the outpost generator and its designs
 src/game/        main, template_base, iso_camera, world_input, placement_controller, base_view,
                  building_view, construction_drone, building_models, unit_models, wall_mesh, low_poly_mesh, surf,
                  battle_view, battle_units, battle_effects, weapons, battle_hud,

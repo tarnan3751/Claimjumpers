@@ -5,23 +5,34 @@ extends RefCounted
 ## sector's seed, the epoch and the field's index (Sector.field_seed_of), so the same inputs give
 ## the same layout, byte for byte, on every device and on the server.
 ##
-## The field's band (Sector.band_of: the bands in order, each its epoch's count of fields) sets the outpost's Command Center (the
-## player's plus cc_offset, clamped), its counts (density_pct of each type's max_count at that
-## level, rounded half up) and levels (the highest that level allows, plus level_offset, never
-## below 1). The layout, as nested squares round a jittered centre, every footprint at least
-## `margin` cells from the edge so a deploy zone exists on every side:
-##   the inner compound: the Command Center, the storages and the other buildings (army, lab),
-##     packed tight; members the walls cannot ring move out to the middle band;
-##   ring 1: walls round the compound, with the band's gaps;
-##   the middle band: the moved members, then the defences on two tracks, the shorter-ranged
-##     half by the walls, the longer-ranged half further out;
-##   ring 2: walls round the middle band, when the walls left cover it;
-##   the outer zone: the collectors and the deposits (storages taken out of the compound), each
-##     deposit with its hazards (defences taken out of the middle band);
-##   traps: one on each gap, the rest on drawn free cells inside the outermost ring.
-## A building with no room in its zone is searched for over the whole field with no spacing, and
-## dropped (counted in `dropped`) only when none is left; every search visits each cell once, so
-## generation always ends.
+## The field's band (Sector.band_of: the bands in order, each its epoch's count of fields) sets the
+## outpost's Command Center (the player's plus cc_offset, clamped), its counts (density_pct of each
+## type's max_count at that level, wall_pct of the wall's, rounded half up) and levels (the highest
+## that level allows, plus level_offset, never below 1). The layout is a design (OutpostDesigns):
+## the field's card of its band's design deck (design_deck), every footprint at least `margin`
+## cells from the edge so a deploy zone exists on every side:
+##   the defences meant for inside, the support first, then by range, longest first; the band's
+##     forward_pct of them, the shortest-ranged, set forward of the walls instead;
+##   the design's plan, the first its walls afford: the drawn design with defences moved forward
+##     one at a time, then the compact one (always split) with storages, then defences, left out
+##     of its sizing one at a time; with none, one ring round the Command Center and the storages,
+##     as walls allow;
+##   the walls: each hull with the band's gaps (the horseshoe's mouth left open), the core room's
+##     and the design's other essential lines, then its optional lines and extras whole while the
+##     walls last;
+##   inside: the Command Center in the core room, the core defences (the support and the two
+##     longest-ranged not air-only) beside it, the air-only defences round the whole base (dealt to
+##     a twin's two compounds in turn), the storages round the core (the twin's in compound B), the
+##     middle and outer defences on their tracks; no defence shares an edge or a corner with
+##     another, so one with no room goes forward, and a storage with none to the belt;
+##   forward: the forward defences on a track two cells outside the walls, kept from every other
+##     defence the same way;
+##   the belt: the deposits with their hazards, the army and other buildings and the collectors,
+##     mixed, each at its own slot round the walls, staggered along and out;
+##   traps: one on each gap, the rest on drawn free cells inside the walls.
+## A building of the belt with no room is searched for again without spacing, then
+## over the whole field, and dropped (counted in `dropped`) only when none is left; every search
+## visits each cell once, so generation always ends.
 ##
 ## The outpost's resources are sized so that the battle's loot (loot_pct of what is stored) is the
 ## band's target: loot_pct of the player's capacity at the scan, for each resource some building
@@ -37,6 +48,16 @@ const ROLE_WALL := 6
 const ROLE_COUNT := 7
 
 const NO_CELL := Vector2i(-1, -1)
+## _reserved: a gap's or the mouth's cell (only a trap may take it), or an optional wall line's,
+## kept free until the rooms are filled.
+const GAP := 1
+## How many of an outpost's defences, as a percent, its walls may push forward beyond the band's
+## forward_pct before the drawn design gives way to the compact one.
+const EXTRA_FORWARD_PCT := 15
+const LINE := 2
+## Mixed with Sector.field_seed_of(seed, epoch, band index) to seed a band's design deck: the band's
+## index stands in a field's place, and the salt keeps the deck's stream apart from every field's.
+const DECK_SALT := 0x0DEC4B5E
 
 var _catalog: Catalog
 var _rng: SeededRng
@@ -45,16 +66,31 @@ var _grid: BaseGrid
 var _box: Rect2i
 ## By building id: 1 for a wall or a trap, which spacing ignores.
 var _soft: PackedByteArray = PackedByteArray([0])
+## By building id: 1 for a defence (hazards included).
+var _defence: PackedByteArray = PackedByteArray([0])
+## By building id: 1 for a wall.
+var _is_wall: PackedByteArray = PackedByteArray([0])
+## While true, spacing keeps a footprint clear of defences only (inside the walls, where the rest
+## packs tight); else of every building but walls and traps.
+var _among_defences: bool = false
 ## The smallest footprint size a search has failed for, by zone ([area, hole, spacing]): the field
 ## only fills, so a zone with no room for a size never has room for it or a larger one again.
 var _full: Dictionary = {}
-## By cell (y * width + x): 1 for a wall gap, which only a trap may take.
+## By cell (y * width + x): GAP for a wall gap or the mouth, which only a trap may take; LINE for an
+## optional wall line's cell, kept free until the rooms are filled.
 var _reserved: PackedByteArray = PackedByteArray()
 var _buildings: Array[Dictionary] = []
 var _next_id: int = 1
 var _dropped: int = 0
 var _spacing: int = 0
 var _gap_cells: int = 1
+var _slack: int = 100
+## The walls left after the hulls, the essential lines and the extras, for the optional lines.
+var _walls_left: int = 0
+## Each hull's ring as _build laid it, for _rings.
+var _hull_rings: Array = []
+## The area the belt needs, with the slack, for the designs to leave it.
+var _belt_need: int = 0
 ## The spiral's rotation (0-3) and mirror (0-1), drawn once per field.
 var _turn: int = 0
 var _mirror: int = 0
@@ -78,9 +114,37 @@ static func generate_field(catalog: Catalog, sector_seed: int, epoch: int, index
 	var band := Sector.band_of(catalog, sector_seed, epoch, index)
 	if band.is_empty():
 		return {}
+	# The field's place in its band (fields are numbered in band order) picks its card of the
+	# band's design deck, so the fields of one band in a scan are different designs.
+	var counts := Sector.band_counts_of(catalog, sector_seed, epoch)
+	var first := 0
+	var band_index := 0
+	while index >= first + counts[band_index]:
+		first += counts[band_index]
+		band_index += 1
+	var deck := design_deck(band, Sector.mix(Sector.field_seed_of(sector_seed, epoch, band_index), DECK_SALT))
 	var generator := OutpostGenerator.new()
 	return generator._generate(catalog, Sector.field_seed_of(sector_seed, epoch, index), index, band,
-		player_cc, capacity)
+		player_cc, capacity, deck, index - first)
+
+
+## A band's design deck for a scan: each design as many times as its weight, in
+## Catalog.OUTPOST_DESIGNS order, shuffled with a SeededRng of `deck_seed` (the band's:
+## Sector.mix(Sector.field_seed_of(seed, epoch, band index), DECK_SALT), from the sector's seed and
+## the epoch alone). Field k of the band takes card k of those whose design fits.
+static func design_deck(band: Dictionary, deck_seed: int) -> Array[String]:
+	var deck: Array[String] = []
+	var weights: Dictionary = band["designs"]
+	for design: String in Catalog.OUTPOST_DESIGNS:
+		for n: int in int(weights.get(design, 0)):
+			deck.append(design)
+	var rng := SeededRng.new(deck_seed)
+	for i: int in range(deck.size() - 1, 0, -1):
+		var j := rng.range_int(0, i)
+		var swap := deck[i]
+		deck[i] = deck[j]
+		deck[j] = swap
+	return deck
 
 
 ## The BattleSim setup for a field and an army, with no commands yet; `abilities` (ability: count)
@@ -121,13 +185,13 @@ static func outpost_cc(catalog: Catalog, band: Dictionary, player_cc: int) -> in
 ## and density_pct of every other type's max_count, rounded half up.
 static func plan(catalog: Catalog, band: Dictionary, cc: int) -> Dictionary[String, int]:
 	var counts: Dictionary[String, int] = {}
-	var density: int = band["density_pct"]
 	for type: String in catalog.types():
 		var allowed := catalog.max_count(type, cc)
+		var share: int = band["wall_pct"] if catalog.battle_class(type) == Catalog.CLASS_WALL else band["density_pct"]
 		if type == Catalog.HQ_TYPE:
 			counts[type] = mini(1, allowed)
 		else:
-			counts[type] = mini(allowed, (allowed * density + 50) / 100)
+			counts[type] = mini(allowed, (allowed * share + 50) / 100)
 	return counts
 
 
@@ -158,7 +222,7 @@ static func loot_targets(catalog: Catalog, band: Dictionary, capacity: Dictionar
 # --- Internals -----------------------------------------------------------------
 
 func _generate(catalog: Catalog, field_seed: int, index: int, band: Dictionary, player_cc: int,
-		capacity: Dictionary[String, int]) -> Dictionary:
+		capacity: Dictionary[String, int], deck: Array[String], rank: int) -> Dictionary:
 	_catalog = catalog
 	_rng = SeededRng.new(field_seed)
 	_grid = BaseGrid.new(catalog.grid_size.x, catalog.grid_size.y)
@@ -169,7 +233,7 @@ func _generate(catalog: Catalog, field_seed: int, index: int, band: Dictionary, 
 	_box = Rect2i(margin, margin, catalog.grid_size.x - 2 * margin, catalog.grid_size.y - 2 * margin)
 	_spacing = rules["spacing"]
 	_gap_cells = rules["wall_gap_cells"]
-	var slack: int = rules["slack_pct"]
+	_slack = rules["slack_pct"]
 	var jitter: int = rules["jitter"]
 	var gaps: int = band["wall_gaps"]
 	var cc := outpost_cc(catalog, band, player_cc)
@@ -202,109 +266,93 @@ func _generate(catalog: Catalog, field_seed: int, index: int, band: Dictionary, 
 		deposits.append(roles[ROLE_STORAGE][pick])
 		roles[ROLE_STORAGE].remove_at(pick)
 
-	# The draws, in this order: the shuffles, the jitter, the spiral's turn.
+	# The designs that fit, judged on the roster in catalog order, before any draw, so every field
+	# of a band at a level judges alike.
+	var designs := _fitting(deck, roles, deposits, int(band["hazards"]) * deposits.size(), int(band["forward_pct"]))
+
+	# The shuffles; hazards are the first defences after theirs.
 	_shuffle(roles[ROLE_STORAGE])
 	_shuffle(roles[ROLE_OTHER])
 	_shuffle(roles[ROLE_DEFENSE])
 	_shuffle(roles[ROLE_COLLECTOR])
-	var centre := catalog.grid_size / 2 + Vector2i(_rng.range_int(-jitter, jitter), _rng.range_int(-jitter, jitter))
-	_turn = _rng.range_int(0, 3)
-	_mirror = _rng.range_int(0, 1)
-
-	# Hazards come out of the defences, after their shuffle.
 	var hazards: Array = []
 	for n: int in mini(int(band["hazards"]) * deposits.size(), roles[ROLE_DEFENSE].size()):
 		hazards.append(roles[ROLE_DEFENSE].pop_front())
 
-	# The compound: as many members as ring 1 can close round, lowest priority moved out first.
-	var hq_size := 0
-	if not roles[ROLE_HQ].is_empty():
-		hq_size = catalog.size_of(str(roles[ROLE_HQ][0][0]))
-	var members: Array = roles[ROLE_STORAGE] + roles[ROLE_OTHER]
-	var moved: Array = []
-	var side := _compound_side(members, hq_size, slack)
-	while not members.is_empty() and _ring_walls(side, gaps) > walls:
-		moved.push_front(members.pop_back())
-		side = _compound_side(members, hq_size, slack)
-
-	# The middle band's depth: room for the moved members and the defences.
-	var middle_need := 0
-	for entry: Array in moved + roles[ROLE_DEFENSE]:
+	# The defences meant for inside, most needed first (the support, then by range, longest
+	# first); the band's forward share comes off the end, the shortest-ranged.
+	var inner := _by_need(roles[ROLE_DEFENSE])
+	var forward: Array = []
+	var forward_count := (inner.size() * int(band["forward_pct"]) + 50) / 100
+	for n: int in forward_count:
+		forward.push_front(inner.pop_back())
+	var depths := _depths(inner)
+	_belt_need = 0
+	for entry: Array in roles[ROLE_OTHER] + roles[ROLE_COLLECTOR] + deposits + hazards + forward:
 		var size := catalog.size_of(str(entry[0])) + _spacing
-		middle_need += size * size
-	middle_need = middle_need * slack / 100
-	var inner := side + 2
-	var depth := _depth(inner, middle_need)
-	# The outer zone's depth round ring 2: room for the collectors, the deposits and the hazards.
-	var outer_need := 0
-	for entry: Array in roles[ROLE_COLLECTOR] + deposits + hazards:
-		var size := catalog.size_of(str(entry[0])) + _spacing
-		outer_need += size * size
-	var outer_depth := _depth(inner + 2 * depth + 2, outer_need * slack / 100) if outer_need > 0 else 0
-	# Everything nested inside the box: the middle band gives way to the outer zone, then shrinks
-	# with the compound, until ring 2 fits.
-	var room := mini(_box.size.x, _box.size.y)
-	depth = mini(depth, maxi(1, (room - inner - 2 - 2 * outer_depth) / 2))
-	depth = mini(depth, maxi(0, (room - inner - 2) / 2))
-	side = mini(side, room - 2 - 2 * depth - 2)
-	var total := side + 4 + 2 * depth
-	var corner := centre - Vector2i(total / 2, total / 2)
-	corner = corner.clamp(_box.position, _box.end - Vector2i(total, total))
-	var outer := Rect2i(corner, Vector2i(total, total))
-	var middle := outer.grow(-1)
-	var ring1 := middle.grow(-depth)
-	var compound := ring1.grow(-1)
+		_belt_need += size * size * _slack / 100
+	var hq: Array = roles[ROLE_HQ]
+	var cc_size := catalog.size_of(str(hq[0][0])) if not hq.is_empty() else 0
 
-	# The compound, packed tight from its centre, the largest first so the small fill the corners.
-	members = _largest_first(members)
-	var compound_centre := compound.position + compound.size / 2
-	for entry: Array in roles[ROLE_HQ]:
-		var size := catalog.size_of(str(entry[0]))
-		var cell := compound.position + (compound.size - Vector2i(size, size)) / 2
-		if _fits(cell, size, compound, Rect2i(), 0):
-			_add(entry, cell)
-		else:
-			_place_anywhere(entry, compound_centre)
-	for entry: Array in members:
-		var cell := _spiral(compound_centre, catalog.size_of(str(entry[0])), compound, Rect2i(), 0)
-		if cell == NO_CELL:
-			moved.append(entry)
-		else:
-			_add(entry, cell)
+	# The design: the field's card of the band's deck less the designs that do not fit, so the
+	# fields of a band stay different designs; then its turn, mirror and centre.
+	var drawn := designs[rank % designs.size()] if not designs.is_empty() else "fort"
+	_turn = _rng.range_int(0, 3)
+	_mirror = _rng.range_int(0, 1)
+	var centre := catalog.grid_size / 2 + Vector2i(_rng.range_int(-jitter, jitter), _rng.range_int(-jitter, jitter))
+
+	# The first plan the walls can afford: the drawn design with the defences moved forward one at
+	# a time, the shortest-ranged first, at most EXTRA_FORWARD_PCT of all the defences beyond the
+	# band's share; then the compact one, sized to the contents with its rooms, the storages moved
+	# out to the belt one at a time first (the last of their order), then the defences, as far; then
+	# the compact one with as many defences moved as it takes.
+	var built: OutpostDesigns.Plan = null
+	var kept := inner.size()
+	var stores: Array = _largest_first(roles[ROLE_STORAGE])
+	var least := maxi(0, inner.size() - ((inner.size() + forward.size()) * EXTRA_FORWARD_PCT + 99) / 100)
+	for attempt: Array in [[drawn, least], ["compact", least], ["compact", 0]]:
+		var design: String = attempt[0]
+		var shed := stores.size() if design == "compact" else 0
+		for step: int in shed + inner.size() + 1:
+			var s_kept := stores.size() - mini(step, shed)
+			var k := inner.size() - maxi(0, step - shed)
+			if k < int(attempt[1]):
+				break
+			var tried := OutpostDesigns.make(design, _box, centre, _turn, _mirror,
+				_needs(cc_size, inner, depths, k, stores.slice(0, s_kept)))
+			if tried != null and _wall_cost(tried, gaps) <= walls:
+				built = tried
+				kept = k
+				break
+		if built != null:
+			break
+	for n: int in range(kept, inner.size()):
+		forward.append(inner[n])
+	inner = inner.slice(0, kept)
 
 	var rings: Array = []
-	# Both rings go down before anything outside the compound, their gaps reserved, so no later
-	# placement or fallback can sit on a ring or close a gap. Ring 2 only when the walls left
-	# cover it.
-	var walls_left := _ring(ring1, gaps, walls, wall_type, wall_level, rings)
-	var built_outer := _ring_walls(middle.size.x, gaps) <= walls_left
-	if built_outer:
-		walls_left = _ring(outer, gaps, walls_left, wall_type, wall_level, rings)
-	var held_rect := outer if built_outer else middle
+	var moved_out: Array = []
+	# The storages the plan sized the hull without still try the rooms first (largest first), and
+	# take the belt only when no room has space for them.
+	var bound: Rect2i
+	var design_name := "ring"
+	if built != null:
+		design_name = built.design
+		bound = _build(built, gaps, walls, wall_type, wall_level, rings)
+		_inside(built, inner, depths, roles[ROLE_HQ], stores, forward, moved_out)
+		_lines(built, wall_type, wall_level)
+		_rings(built, rings)
+	else:
+		bound = _ring_compound(roles[ROLE_HQ], roles[ROLE_STORAGE], gaps, walls, wall_type, wall_level,
+			centre, rings, moved_out)
+		forward.append_array(inner)
+	_forward(_by_need(forward), bound)
 
-	# The middle band: the moved members nearest the compound, then the defences on their tracks.
-	for entry: Array in _largest_first(moved):
-		var cell := _spiral(compound_centre, catalog.size_of(str(entry[0])), middle, ring1, _spacing)
-		if cell == NO_CELL:
-			_place_anywhere(entry, compound_centre)
-		else:
-			_add(entry, cell)
-	# By range, then by the shuffled order: one int key each (range * count + index), so the sort
-	# is the same everywhere.
-	var keys := PackedInt64Array()
-	var count: int = roles[ROLE_DEFENSE].size()
-	for i: int in count:
-		keys.append(_range_of(roles[ROLE_DEFENSE][i]) * count + i)
-	keys.sort()
-	var defences: Array = []
-	for key: int in keys:
-		defences.append(roles[ROLE_DEFENSE][key % count])
-	var near_count := (defences.size() + 1) / 2
-	_spread(defences.slice(0, near_count), ring1.grow(2), middle, ring1)
-	_spread(defences.slice(near_count), ring1.grow(2 + depth / 2), middle, ring1)
-
-	# The outer zone: the collectors, the deposits in drawn places among them, their hazards.
-	var outside: Array = roles[ROLE_COLLECTOR].duplicate()
+	# The belt: the deposits with their hazards, the army and other buildings and the collectors
+	# round the walls.
+	var held_rect := bound.grow(1)
+	var outside := _interleave(roles[ROLE_OTHER], roles[ROLE_COLLECTOR])
+	outside.append_array(moved_out)
 	var is_deposit: Array[bool] = []
 	for entry: Variant in outside:
 		is_deposit.append(false)
@@ -312,8 +360,7 @@ func _generate(catalog: Catalog, field_seed: int, index: int, band: Dictionary, 
 		var at := _rng.range_int(0, outside.size())
 		outside.insert(at, entry)
 		is_deposit.insert(at, true)
-	# The deposits and their hazards take their slots first, so a hazard finds room by its deposit.
-	var slots := _slots(outer.grow(2), outside.size())
+	var slots := _belt_slots(bound, outside.size())
 	var deposit_ids: Array = []
 	var hazard_ids: Array = []
 	var next_hazard := 0
@@ -330,21 +377,24 @@ func _generate(catalog: Catalog, field_seed: int, index: int, band: Dictionary, 
 				break
 			var hazard: Array = hazards[next_hazard]
 			next_hazard += 1
-			var cell := _spiral(at, catalog.size_of(str(hazard[0])), _box, held_rect, _spacing)
-			var hazard_id: int = _add(hazard, cell) if cell != NO_CELL else _place_anywhere(hazard, at)
+			var hazard_id := _place_defence(hazard, at, _box, held_rect)
 			if hazard_id != 0:
 				hazard_ids.append(hazard_id)
 	for n: int in range(next_hazard, hazards.size()):
-		var hazard_id := _place_anywhere(hazards[n], outer.position)
+		var hazard_id := _place_defence(hazards[n], bound.position, _box, held_rect)
 		if hazard_id != 0:
 			hazard_ids.append(hazard_id)
+	# The rest by size, largest first, each at its own slot, so the large find room.
+	var order := PackedInt64Array()
 	for i: int in outside.size():
 		if not is_deposit[i]:
-			_place_at(outside[i], slots[i], _box, held_rect)
+			order.append(-catalog.size_of(str(outside[i][0])) * outside.size() + i)
+	order.sort()
+	for key: int in order:
+		var i := posmod(key, outside.size())
+		_place_at(outside[i], slots[i], _box, held_rect)
 
-	var last: Array = (rings[rings.size() - 1] as Dictionary)["rect"] if not rings.is_empty() else []
-	var walled := Rect2i(int(last[0]), int(last[1]), int(last[2]), int(last[3])) if not last.is_empty() else held_rect
-	_traps(roles[ROLE_TRAP], rings, walled, held_rect)
+	_traps(roles[ROLE_TRAP], rings, bound, _box)
 
 	# The loot, from what the outpost holds.
 	var held := PackedStringArray()
@@ -365,6 +415,7 @@ func _generate(catalog: Catalog, field_seed: int, index: int, band: Dictionary, 
 		"index": index,
 		"band": str(band["id"]),
 		"cc": cc,
+		"design": design_name,
 		"defender": {"buildings": _buildings, "resources": stored},
 		"loot": loot_data,
 		"deposits": deposit_ids,
@@ -372,6 +423,518 @@ func _generate(catalog: Catalog, field_seed: int, index: int, band: Dictionary, 
 		"rings": rings,
 		"dropped": _dropped,
 	}
+
+
+## The deck's cards whose design fits the outpost (the twin needs room for two compounds), in
+## deck order, judged on the roster in catalog order: the defences less `hazards` from the front
+## and the band's forward share from the end, with the room the belt needs.
+func _fitting(deck: Array[String], roles: Array[Array], deposits: Array, hazards: int, forward_pct: int) -> Array[String]:
+	var fitting: Array[String] = []
+	var defences: Array = roles[ROLE_DEFENSE].slice(mini(hazards, roles[ROLE_DEFENSE].size()))
+	var inner := _by_need(defences)
+	var forward_count := (inner.size() * forward_pct + 50) / 100
+	var outside: Array = roles[ROLE_OTHER] + roles[ROLE_COLLECTOR] + deposits \
+		+ roles[ROLE_DEFENSE].slice(0, hazards) + inner.slice(inner.size() - forward_count)
+	inner = inner.slice(0, inner.size() - forward_count)
+	_belt_need = 0
+	for entry: Array in outside:
+		var size := _catalog.size_of(str(entry[0])) + _spacing
+		_belt_need += size * size * _slack / 100
+	var hq: Array = roles[ROLE_HQ]
+	var cc_size := _catalog.size_of(str(hq[0][0])) if not hq.is_empty() else 0
+	var twin := OutpostDesigns.make("twin", _box, _catalog.grid_size / 2, 0, 0,
+		_needs(cc_size, inner, _depths(inner), inner.size(), roles[ROLE_STORAGE])) != null
+	for design: String in deck:
+		if design != "twin" or twin:
+			fitting.append(design)
+	return fitting
+
+
+## The defences in the order a design keeps them inside: the support first (a defence that
+## targets nothing: the shield), then by range, longest first, ties in their shuffled order.
+func _by_need(entries: Array) -> Array:
+	var keys := PackedInt64Array()
+	var count := entries.size()
+	for i: int in count:
+		var support := 0 if _targets(entries[i]) == "" else 1
+		keys.append((support * 1000 - _range_of(entries[i])) * count + i)
+	keys.sort()
+	var sorted: Array = []
+	for key: int in keys:
+		sorted.append(entries[posmod(key, count)])
+	return sorted
+
+
+## Each inner defence's depth (in _by_need order): 0 in the core room (the support and the two
+## longest-ranged that are not air-only), 1 in the middle (the first half of the rest), 2 by the
+## hull.
+func _depths(inner: Array) -> PackedInt32Array:
+	var depths := PackedInt32Array()
+	depths.resize(inner.size())
+	var core := 0
+	var rest: Array[int] = []
+	for i: int in inner.size():
+		if _targets(inner[i]) == "":
+			depths[i] = 0
+		elif core < 2 and _targets(inner[i]) != "air":
+			depths[i] = 0
+			core += 1
+		else:
+			rest.append(i)
+	for n: int in rest.size():
+		depths[rest[n]] = 1 if n < (rest.size() + 1) / 2 else 2
+	return depths
+
+
+## What a design must hold with the first `kept` inner defences inside: areas with the slack,
+## defences with their spacing; for the twin, the defences dealt to A and B in turn, the core's to A.
+func _needs(cc_size: int, inner: Array, depths: PackedInt32Array, kept: int, storages: Array) -> OutpostDesigns.Needs:
+	var needs := OutpostDesigns.Needs.new()
+	needs.cc = cc_size
+	needs.belt = _belt_need
+	var core := cc_size * cc_size
+	var support := 0
+	var a := core
+	var b := 0
+	var dealt := 0
+	var rest := 0
+	for i: int in kept:
+		var size := _catalog.size_of(str(inner[i][0]))
+		var area := (size + 2 * _spacing) * (size + 2 * _spacing)
+		if depths[i] == 0:
+			core += area
+			a += area
+			needs.largest = maxi(needs.largest, size)
+			if _targets(inner[i]) == "":
+				support += area
+				needs.support_largest = maxi(needs.support_largest, size)
+		else:
+			rest += area
+			if dealt % 2 == 0:
+				a += area
+			else:
+				b += area
+			dealt += 1
+	var stored := 0
+	for entry: Array in storages:
+		var size := _catalog.size_of(str(entry[0]))
+		stored += size * size
+	needs.core = core * _slack / 100
+	needs.support = (cc_size * cc_size + support) * _slack / 100
+	needs.inner = (core + rest + stored) * _slack / 100
+	needs.a = a * _slack / 100
+	needs.b = (b + stored) * _slack / 100
+	needs.storages = stored * _slack / 100
+	return needs
+
+
+## The walls a plan needs before its optional ones: its hulls less their gaps and mouth, and its
+## essential segments.
+func _wall_cost(built: OutpostDesigns.Plan, gaps: int) -> int:
+	var cells: Dictionary[Vector2i, bool] = {}
+	for hull: Rect2i in built.hulls:
+		for step: int in 2 * (hull.size.x + hull.size.y) - 4:
+			cells[_border_cell(hull, step)] = true
+	for cell: Vector2i in built.mouth:
+		cells.erase(cell)
+	for list: Array[Array] in [built.essential, built.deferred]:
+		for segment: Array in list:
+			for cell: Vector2i in segment:
+				cells[cell] = true
+	return maxi(0, cells.size() - built.hulls.size() * gaps * _gap_cells)
+
+
+## Lays the plan's walls: each hull with its gaps (and the mouth left open), the essential
+## segments, then the extras whole while the walls last; the optional segments' cells are reserved
+## (LINE) for _lines, after the rooms are filled. Keeps each hull's ring for _rings. Returns the
+## hulls' bounding rect; the walls left in _walls_left.
+func _build(built: OutpostDesigns.Plan, gaps: int, walls: int, wall_type: String, wall_level: int,
+		rings: Array) -> Rect2i:
+	var lines: Dictionary[Vector2i, bool] = {}
+	for list: Array[Array] in [built.essential, built.deferred, built.optional, built.extras]:
+		for segment: Array in list:
+			for cell: Vector2i in segment:
+				lines[cell] = true
+	for cell: Vector2i in built.mouth:
+		_reserved[cell.y * _grid.width + cell.x] = GAP
+	var hull_rings: Array = []
+	var left := walls
+	for hull: Rect2i in built.hulls:
+		left = _hull(hull, gaps, left, wall_type, wall_level, built, lines, hull_rings)
+	for segment: Array in built.essential:
+		left = _segment(segment, left, wall_type, wall_level, true)
+	for segment: Array in built.extras:
+		left = _segment(segment, left, wall_type, wall_level, false)
+	# The deferred and optional lines wait until the rooms are filled (_lines); their cells are
+	# kept free.
+	for segment: Array in built.deferred + built.optional:
+		for cell: Vector2i in segment:
+			if _box.has_point(cell) and _grid.occupant_at(cell) == 0 and _reserved[cell.y * _grid.width + cell.x] == 0:
+				_reserved[cell.y * _grid.width + cell.x] = LINE
+	_walls_left = left
+	_hull_rings = hull_rings
+	var bound := built.hulls[0]
+	for hull: Rect2i in built.hulls:
+		bound = bound.merge(hull)
+	return bound
+
+
+## The deferred and optional wall lines, in the design's order, once the rooms are filled: each laid whole while
+## the walls last, and only when every closed room it leaves inside the hulls holds a building (the
+## horseshoe's court apart), so no room stands empty; then the cells of the lines not laid are free.
+func _lines(built: OutpostDesigns.Plan, wall_type: String, wall_level: int) -> void:
+	for segment: Array in built.deferred + built.optional:
+		var new_cells: Array[Vector2i] = []
+		var fits := true
+		for cell: Vector2i in segment:
+			var id := _grid.occupant_at(cell)
+			if id != 0 and _is_wall[id] == 1:
+				continue
+			if id != 0 or not _box.has_point(cell):
+				fits = false
+				break
+			new_cells.append(cell)
+		if not fits or new_cells.size() > _walls_left or not _rooms_hold(built, new_cells):
+			continue
+		for cell: Vector2i in new_cells:
+			_reserved[cell.y * _grid.width + cell.x] = 0
+			_add([wall_type, wall_level], cell)
+			_walls_left -= 1
+	for segment: Array in built.deferred + built.optional:
+		for cell: Vector2i in segment:
+			if _box.has_point(cell) and _reserved[cell.y * _grid.width + cell.x] == LINE:
+				_reserved[cell.y * _grid.width + cell.x] = 0
+
+
+## The rings, once every line stands: the core room when its four sides are walls, then each hull.
+func _rings(built: OutpostDesigns.Plan, rings: Array) -> void:
+	var closed := built.core.has_area()
+	for step: int in 2 * (built.core.size.x + built.core.size.y) - 4:
+		var cell := _border_cell(built.core, step)
+		if not closed:
+			break
+		var id := _grid.occupant_at(cell)
+		closed = id != 0 and _is_wall[id] == 1
+	if closed:
+		rings.append({"rect": [built.core.position.x, built.core.position.y, built.core.size.x,
+			built.core.size.y], "gaps": []})
+	rings.append_array(_hull_rings)
+
+
+## Whether every closed room inside the hulls, with `extra` cells walled too, holds a building
+## (the court apart): each region of the hulls' insides bounded by walls, flooded orthogonally.
+func _rooms_hold(built: OutpostDesigns.Plan, extra: Array[Vector2i]) -> bool:
+	var width := _grid.width
+	var seen := PackedByteArray()
+	seen.resize(width * _grid.height)
+	for cell: Vector2i in extra:
+		seen[cell.y * width + cell.x] = 1
+	for hull: Rect2i in built.hulls:
+		var inside := hull.grow(-1)
+		for y: int in range(inside.position.y, inside.end.y):
+			for x: int in range(inside.position.x, inside.end.x):
+				var at := y * width + x
+				var id := _grid.occupant_at(Vector2i(x, y))
+				if seen[at] == 1 or (id != 0 and _is_wall[id] == 1):
+					continue
+				var holds := false
+				var court := built.court.has_point(Vector2i(x, y))
+				var queue: Array[Vector2i] = [Vector2i(x, y)]
+				seen[at] = 1
+				var head := 0
+				while head < queue.size():
+					var cell := queue[head]
+					head += 1
+					var occupant := _grid.occupant_at(cell)
+					if occupant != 0 and _soft[occupant] == 0:
+						holds = true
+					for step: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
+						var next := cell + step
+						if not inside.has_point(next):
+							continue
+						var next_at := next.y * width + next.x
+						var next_id := _grid.occupant_at(next)
+						if seen[next_at] == 1 or (next_id != 0 and _is_wall[next_id] == 1):
+							continue
+						seen[next_at] = 1
+						queue.append(next)
+				if not holds and not court:
+					return false
+	return true
+
+
+## A hull's walls, clockwise from a drawn cell, with `gaps` runs of _gap_cells evenly spaced,
+## each slid along to the first place clear of the corners, the inner wall lines, the core room
+## and the mouth. Records the ring; returns the walls left.
+func _hull(rect: Rect2i, gaps: int, walls: int, wall_type: String, wall_level: int,
+		built: OutpostDesigns.Plan, lines: Dictionary[Vector2i, bool], rings: Array) -> int:
+	var perimeter := 2 * (rect.size.x + rect.size.y) - 4
+	var start := _rng.range_int(0, perimeter - 1)
+	var open := PackedByteArray()
+	open.resize(perimeter)
+	open.fill(0)
+	var gap_cells: Array = []
+	for g: int in gaps:
+		var at := (start + g * perimeter / gaps) % perimeter
+		for slide: int in perimeter:
+			var from := (at + slide) % perimeter
+			if _gap_fits(rect, from, built, lines, open):
+				at = from
+				break
+		gap_cells.append(_cell_list(_border_cell(rect, (at + _gap_cells / 2) % perimeter)))
+		for n: int in _gap_cells:
+			open[(at + n) % perimeter] = 1
+			var gap_cell := _border_cell(rect, (at + n) % perimeter)
+			_reserved[gap_cell.y * _grid.width + gap_cell.x] = GAP
+	for i: int in perimeter:
+		var step := (start + i) % perimeter
+		if open[step] == 1 or walls <= 0:
+			continue
+		var cell := _border_cell(rect, step)
+		if built.mouth.has(cell):
+			continue
+		if _grid.is_free(cell, 1):
+			_add([wall_type, wall_level], cell)
+			walls -= 1
+	var ring := {"rect": [rect.position.x, rect.position.y, rect.size.x, rect.size.y], "gaps": gap_cells}
+	if not built.mouth.is_empty() and rect.encloses(Rect2i(built.mouth[0], Vector2i.ONE)):
+		ring["mouth"] = _cell_list(built.mouth[built.mouth.size() / 2])
+	rings.append(ring)
+	return walls
+
+
+## Whether a gap of _gap_cells can open at `step` of the hull: on no corner, inner wall line,
+## mouth or open run already, and not by the core room.
+func _gap_fits(rect: Rect2i, step: int, built: OutpostDesigns.Plan, lines: Dictionary[Vector2i, bool],
+		open: PackedByteArray) -> bool:
+	var perimeter := open.size()
+	var near_core := built.core.grow(1)
+	for n: int in range(-1, _gap_cells + 1):
+		var at := posmod(step + n, perimeter)
+		var cell := _border_cell(rect, at)
+		var inside_run := n >= 0 and n < _gap_cells
+		if open[at] == 1 or built.mouth.has(cell):
+			return false
+		if not inside_run:
+			continue
+		if lines.has(cell) or built.mouth.has(cell) or near_core.has_point(cell):
+			return false
+		var corner := (cell.x == rect.position.x or cell.x == rect.end.x - 1) \
+			and (cell.y == rect.position.y or cell.y == rect.end.y - 1)
+		if corner:
+			return false
+	return true
+
+
+## A wall segment's cells not yet walls; laid when `must` or when the walls left cover it and
+## every cell is free in the box. Returns the walls left.
+func _segment(segment: Array, walls: int, wall_type: String, wall_level: int, must: bool) -> int:
+	var new_cells: Array[Vector2i] = []
+	for cell: Vector2i in segment:
+		var id := _grid.occupant_at(cell) if _box.has_point(cell) else -1
+		if id > 0 and _soft[id] == 1:
+			continue
+		if id != 0 or _reserved[cell.y * _grid.width + cell.x] == GAP:
+			if must:
+				continue
+			return walls
+		new_cells.append(cell)
+	if not must and new_cells.size() > walls:
+		return walls
+	for cell: Vector2i in new_cells:
+		if walls <= 0:
+			break
+		_add([wall_type, wall_level], cell)
+		walls -= 1
+	return walls
+
+
+## The buildings inside a built plan: the Command Center at its place, the core defences in the
+## core room, the air-only defences spread round the whole base (across both of a twin's
+## compounds), the middle defences on their track, the storages round the core (the twin's in
+## compound B), packed tight, then the outer defences on theirs. Defences keep `spacing` from one
+## another: one that finds no room so joins `forward`; a storage that finds none joins `belt`.
+func _inside(built: OutpostDesigns.Plan, inner: Array, depths: PackedInt32Array, hq: Array,
+		storages: Array, forward: Array, belt: Array) -> void:
+	var interiors: Array[Rect2i] = []
+	for hull: Rect2i in built.hulls:
+		interiors.append(hull.grow(-1))
+	for entry: Array in hq:
+		var size := _catalog.size_of(str(entry[0]))
+		if _fits(built.cc_cell, size, interiors[0], built.court, 0):
+			_add(entry, built.cc_cell)
+		else:
+			_place_anywhere(entry, built.cc_cell)
+	var twin := built.hulls.size() > 1
+	# By hull and depth, the air-only apart: the core's to hull 0; the twin deals the rest to A and
+	# B in turn.
+	var groups: Array[Array] = [[], [], [], [], [], []]
+	var air: Array = []
+	var dealt := 0
+	for i: int in inner.size():
+		if depths[i] > 0 and _targets(inner[i]) == "air":
+			air.append(inner[i])
+			continue
+		var depth := depths[i]
+		if built.design == "compact" and depth == 0 and _targets(inner[i]) != "":
+			depth = 1
+		var hull := 0
+		if twin and depths[i] > 0:
+			hull = dealt % 2
+			dealt += 1
+		groups[hull * 3 + depth].append(inner[i])
+	_among_defences = true
+	var core_area := Rect2i((built.tracks[0][0] as Rect2i).position, (built.tracks[0][0] as Rect2i).size)
+	_inside_group(groups[0], built.tracks[0][0], [core_area, interiors[0]], built.court, _spacing, forward)
+	# The air-only defences spread round the whole base: dealt in turn to a twin's two compounds,
+	# each at slots spread round its hull.
+	var airs: Array[Array] = [[], []]
+	for i: int in air.size():
+		airs[i % built.hulls.size()].append(air[i])
+	for hull: int in built.hulls.size():
+		_inside_group(airs[hull], built.hulls[hull].grow(-2), [interiors[hull]] + interiors, built.court,
+			_spacing, forward)
+	for hull: int in built.hulls.size():
+		_inside_group(groups[hull * 3 + 1], built.tracks[hull][1], [interiors[hull]], built.court,
+			_spacing, forward)
+	_among_defences = false
+	var store_hull := 1 if twin else 0
+	_inside_group(_largest_first(storages), built.tracks[store_hull][0 if twin else 1],
+		[interiors[store_hull]] + interiors, built.court, 0, belt)
+	_among_defences = true
+	for hull: int in built.hulls.size():
+		_inside_group(groups[hull * 3 + 2], built.tracks[hull][2], [interiors[hull]], built.court,
+			_spacing, forward)
+	_among_defences = false
+
+
+## Places `entries` at slots spread along the border of `track`, each at the first spiral cell
+## from its slot in the first of `areas` with room, clear of `hole`, with `spacing`; the rest join
+## `overflow`.
+func _inside_group(entries: Array, track: Rect2i, areas: Array, hole: Rect2i, spacing: int,
+		overflow: Array) -> void:
+	var slots := _slots(track, entries.size())
+	for i: int in entries.size():
+		if not _place_in(entries[i], slots[i], areas, hole, spacing):
+			overflow.append(entries[i])
+
+
+## The entry at the first spiral cell from `slot` in the first of `areas` with room, clear of
+## `hole`, with `spacing`; whether it found one.
+func _place_in(entry: Array, slot: Vector2i, areas: Array, hole: Rect2i, spacing: int) -> bool:
+	var size := _catalog.size_of(str(entry[0]))
+	for area: Rect2i in areas:
+		var cell := _spiral(slot, size, area, hole, spacing)
+		if cell != NO_CELL:
+			_add(entry, cell)
+			return true
+	return false
+
+
+## A defence outside the walls at the first spiral cell from `slot` in `area`, clear of `hole`,
+## `spacing` from every other defence; then anywhere in the box so; then packed anywhere (a box
+## with no room left for the spacing). Its id, 0 when dropped.
+func _place_defence(entry: Array, slot: Vector2i, area: Rect2i, hole: Rect2i) -> int:
+	var size := _catalog.size_of(str(entry[0]))
+	_among_defences = true
+	var cell := _spiral(slot, size, area, hole, _spacing)
+	if cell == NO_CELL:
+		cell = _spiral(slot, size, _box, Rect2i(), _spacing)
+	_among_defences = false
+	return _add(entry, cell) if cell != NO_CELL else _place_anywhere(entry, slot)
+
+
+## The forward defences, spread along the track two cells outside the walls, kept `spacing` from
+## every other defence (_place_defence).
+func _forward(entries: Array, bound: Rect2i) -> void:
+	var ordered := _interleave_air(entries)
+	var slots := _slots(bound.grow(2), ordered.size())
+	for i: int in ordered.size():
+		_place_defence(ordered[i], slots[i], _box, bound.grow(1))
+
+
+## The fallback with no design the walls afford: the Command Center and the storages packed in a
+## compound, one ring round it (gapped, and open where the walls run out). Members the ring
+## cannot close round join `belt`. Returns the ring's rect.
+func _ring_compound(hq: Array, storages: Array, gaps: int, walls: int, wall_type: String,
+		wall_level: int, centre: Vector2i, rings: Array, belt: Array) -> Rect2i:
+	var hq_size := 0
+	if not hq.is_empty():
+		hq_size = _catalog.size_of(str(hq[0][0]))
+	var members: Array = storages.duplicate()
+	var side := _compound_side(members, hq_size, _slack)
+	while not members.is_empty() and _ring_walls(side, gaps) > walls:
+		belt.push_front(members.pop_back())
+		side = _compound_side(members, hq_size, _slack)
+	side = mini(side, mini(_box.size.x, _box.size.y) - 2)
+	var corner := centre - Vector2i(side / 2 + 1, side / 2 + 1)
+	corner = corner.clamp(_box.position, _box.end - Vector2i(side + 2, side + 2))
+	var ring := Rect2i(corner, Vector2i(side + 2, side + 2))
+	var compound := ring.grow(-1)
+	var compound_centre := compound.position + compound.size / 2
+	for entry: Array in hq:
+		var cell := compound.position + (compound.size - Vector2i(hq_size, hq_size)) / 2
+		if _fits(cell, hq_size, compound, Rect2i(), 0):
+			_add(entry, cell)
+		else:
+			_place_anywhere(entry, compound_centre)
+	for entry: Array in _largest_first(members):
+		var cell := _spiral(compound_centre, _catalog.size_of(str(entry[0])), compound, Rect2i(), 0)
+		if cell == NO_CELL:
+			belt.append(entry)
+		else:
+			_add(entry, cell)
+	_ring(ring, gaps, walls, wall_type, wall_level, rings)
+	return ring
+
+
+## The belt's slots round `bound`: one each, spread evenly round from a drawn start, each moved
+## along by a drawn third of the pitch at most and out to a drawn 2 to 4 cells, so they stagger.
+func _belt_slots(bound: Rect2i, count: int) -> Array[Vector2i]:
+	var slots: Array[Vector2i] = []
+	if count == 0:
+		return slots
+	var start := _rng.range_int(0, 999)
+	var swing := 333 / count
+	for i: int in count:
+		var track := bound.grow(_rng.range_int(2, 4))
+		var at := posmod(start + i * 1000 / count + _rng.range_int(-swing, swing), 1000)
+		var perimeter := maxi(1, 2 * (track.size.x + track.size.y) - 4)
+		slots.append(_border_cell(track, at * perimeter / 1000))
+	return slots
+
+
+## `a` and `b` merged so each list's entries are spread evenly through the whole.
+static func _interleave(a: Array, b: Array) -> Array:
+	var merged: Array = []
+	var i := 0
+	var j := 0
+	var total := a.size() + b.size()
+	for n: int in total:
+		# Take from `a` while it is behind its share of the first n + 1.
+		if j >= b.size() or (i < a.size() and i * total < (n + 1) * a.size() and i * b.size() <= j * a.size()):
+			merged.append(a[i])
+			i += 1
+		else:
+			merged.append(b[j])
+			j += 1
+	return merged
+
+
+## The entries with the air-only defences spread evenly among the rest, each part in its order.
+func _interleave_air(entries: Array) -> Array:
+	var air: Array = []
+	var rest: Array = []
+	for entry: Array in entries:
+		if _targets(entry) == "air":
+			air.append(entry)
+		else:
+			rest.append(entry)
+	return _interleave(air, rest)
+
+
+func _targets(entry: Array) -> String:
+	return _catalog.targets_of(str(entry[0]))
 
 
 ## A type's role at a level, from its battle class and the level's stats.
@@ -462,14 +1025,6 @@ func _compound_side(members: Array, hq_size: int, slack: int) -> int:
 	return maxi(side, hq_size + 2)
 
 
-## The smallest depth of a square band round a square of `side` whose area is at least `need`.
-static func _depth(side: int, need: int) -> int:
-	var depth := 1
-	while (side + 2 * depth) * (side + 2 * depth) - side * side < need:
-		depth += 1
-	return depth
-
-
 ## The walls a ring round a square of `side` takes, less its gaps.
 func _ring_walls(side: int, gaps: int) -> int:
 	return maxi(0, 4 * side + 4 - gaps * _gap_cells)
@@ -497,7 +1052,7 @@ func _ring(rect: Rect2i, gaps: int, walls: int, wall_type: String, wall_level: i
 		for n: int in _gap_cells:
 			open[(at + n) % perimeter] = 1
 			var gap_cell := _border_cell(rect, (at + n) % perimeter)
-			_reserved[gap_cell.y * _grid.width + gap_cell.x] = 1
+			_reserved[gap_cell.y * _grid.width + gap_cell.x] = GAP
 	for i: int in perimeter:
 		var step := (start + i) % perimeter
 		if open[step] == 1:
@@ -528,13 +1083,6 @@ static func _border_cell(rect: Rect2i, step: int) -> Vector2i:
 	return rect.position + Vector2i(0, h - 1 - step)
 
 
-## Places `entries` at slots spread evenly along the border of `track`, each by _place_at.
-func _spread(entries: Array, track: Rect2i, area: Rect2i, hole: Rect2i) -> void:
-	var slots := _slots(track, entries.size())
-	for i: int in entries.size():
-		_place_at(entries[i], slots[i], area, hole)
-
-
 ## `count` cells spread evenly along the border of `track`, from a drawn start (no draw for none).
 func _slots(track: Rect2i, count: int) -> Array[Vector2i]:
 	var slots: Array[Vector2i] = []
@@ -547,10 +1095,13 @@ func _slots(track: Rect2i, count: int) -> Array[Vector2i]:
 	return slots
 
 
-## The entry at the first spiral cell from `slot` inside `area`, outside `hole`, with spacing; else
-## anywhere. Its id, 0 when dropped.
+## The entry at the first spiral cell from `slot` inside `area`, outside `hole`, with spacing, then
+## without; else anywhere. Its id, 0 when dropped.
 func _place_at(entry: Array, slot: Vector2i, area: Rect2i, hole: Rect2i) -> int:
-	var cell := _spiral(slot, _catalog.size_of(str(entry[0])), area, hole, _spacing)
+	var size := _catalog.size_of(str(entry[0]))
+	var cell := _spiral(slot, size, area, hole, _spacing)
+	if cell == NO_CELL and _spacing > 0:
+		cell = _spiral(slot, size, area, hole, 0)
 	return _add(entry, cell) if cell != NO_CELL else _place_anywhere(entry, slot)
 
 
@@ -608,7 +1159,7 @@ func _traps(traps: Array, rings: Array, inside: Rect2i, beyond: Rect2i) -> void:
 ## inside `area`, clear of `hole` and free with `spacing`; NO_CELL when none is. Each ring of the
 ## spiral is walked in the field's drawn turn and mirror; every cell is visited once.
 func _spiral(anchor: Vector2i, size: int, area: Rect2i, hole: Rect2i, spacing: int) -> Vector2i:
-	var zone := [area, hole, spacing]
+	var zone := [area, hole, spacing, _among_defences]
 	if _full.has(zone) and size >= int(_full[zone]):
 		return NO_CELL
 	var origin := anchor - Vector2i(size / 2, size / 2)
@@ -653,7 +1204,7 @@ func _oriented(offset: Vector2i) -> Vector2i:
 
 
 ## Whether a footprint at `cell` lies in `area` and the box, clear of `hole`, on free cells, with
-## no building but walls and traps within `spacing` of it.
+## no building but walls and traps within `spacing` of it (no defence, while _among_defences).
 func _fits(cell: Vector2i, size: int, area: Rect2i, hole: Rect2i, spacing: int) -> bool:
 	var footprint := Rect2i(cell, Vector2i(size, size))
 	if not area.encloses(footprint) or not _box.encloses(footprint):
@@ -664,14 +1215,14 @@ func _fits(cell: Vector2i, size: int, area: Rect2i, hole: Rect2i, spacing: int) 
 		return false
 	for y: int in range(cell.y, cell.y + size):
 		for x: int in range(cell.x, cell.x + size):
-			if _reserved[y * _grid.width + x] == 1:
+			if _reserved[y * _grid.width + x] != 0:
 				return false
 	if spacing <= 0:
 		return true
 	for y: int in range(cell.y - spacing, cell.y + size + spacing):
 		for x: int in range(cell.x - spacing, cell.x + size + spacing):
 			var id := _grid.occupant_at(Vector2i(x, y))
-			if id != 0 and _soft[id] == 0:
+			if id != 0 and _soft[id] == 0 and (not _among_defences or _defence[id] == 1):
 				return false
 	return true
 
@@ -694,6 +1245,8 @@ func _add(entry: Array, cell: Vector2i) -> int:
 	_grid.occupy(id, cell, _catalog.size_of(type))
 	var role := _role(type, level)
 	_soft.append(1 if role == ROLE_WALL or role == ROLE_TRAP else 0)
+	_defence.append(1 if role == ROLE_DEFENSE else 0)
+	_is_wall.append(1 if role == ROLE_WALL else 0)
 	_buildings.append({"id": id, "type": type, "level": level, "cell": [cell.x, cell.y]})
 	return id
 

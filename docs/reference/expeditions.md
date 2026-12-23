@@ -15,6 +15,7 @@ broken by order, and every draw from one `SeededRng` per field.
 | --- | --- | --- |
 | `sector.gd` | `Sector` | A base's sector: its seed, the epoch, the fields cleared this epoch, the last scan, and the snapshot of the base the epoch's fields are laid out against; the seeds; the save shape. |
 | `outpost_generator.gd` | `OutpostGenerator` | A field's layout, its band, its loot; the summary the map shows; the battle setup for a field. |
+| `outpost_designs.gd` | `OutpostDesigns` | The designs' geometry: from what an outpost must hold inside its walls, the hulls, rooms and wall segments of a design (a `Plan`). |
 
 ## The sector
 
@@ -87,9 +88,10 @@ queries. `OutpostGenerator.generate(catalog, state, index)` lays out a field of 
    as for any raid; with a star the field is cleared for the epoch. The raid is logged without
    its defender, with the field's inputs instead (`core-economy.md`, **Raids**): `seed`,
    `epoch`, `index`, `cc` and `capacity`, from which `generate_field` lays the field out again
-   with the band the rule gives that index. A record is tied to the catalog it was made under: a
-   change to the bands (their counts as much as their offsets) lays an old record's field out
-   differently, and nothing in the game reads the log, so a replay must know that catalog.
+   with the band the rule gives that index. A record is tied to the catalog and the generator it
+   was made under: a change to the bands (their counts as much as their offsets) or to the layout
+   (the designs of 2026-12-23 among them) lays an old record's field out differently, and nothing
+   in the game reads the log, so a replay must know that catalog and generator.
 4. `{"op": "scan"}` starts the next epoch once the cooldown allows.
 
 In the game: the HUD's Expedition button opens the system map in the base's place, a planet a field
@@ -102,7 +104,7 @@ says the field was cleared or is still open and what came home, and the map open
 field's planet stamped (`hud.md`, **System map**; `battle-view.md`, **Expeditions**). The
 `expedition_flow` harness scenario drives it end to end.
 
-`check_raid_result` with the expedition key lays the field out again (10 to 25 ms for a hard
+`check_raid_result` with the expedition key lays the field out again (10 to 30 ms for a hard
 Command Center 10 field on the development Mac), and `apply` runs the same check, so the game
 layer should call `apply` directly and read its code rather than check and then apply, or accept
 two layouts.
@@ -117,18 +119,24 @@ same dictionary, byte for byte, in `JSON.stringify` (`test_outpost_generator.gd`
 is not a field gives `{}`.
 
 ```
-{"seed": int, "index": int, "band": "even", "cc": int,
+{"seed": int, "index": int, "band": "even", "cc": int, "design": "fort",
  "defender": {"buildings": [{"id", "type", "level", "cell": [x, y]}...], "resources": {res: n}},
  "loot": {res: n}, "deposits": [id...], "hazards": [id...],
- "rings": [{"rect": [x, y, width, height], "gaps": [[x, y]...]}...], "dropped": n}
+ "rings": [{"rect": [x, y, width, height], "gaps": [[x, y]...], "mouth": [x, y]}...], "dropped": n}
 ```
 
 `defender` is the battle setup's (`battle.md`, **The setup and the commands**), with ids 1..n in
 placement order; `OutpostGenerator.battle_setup(field, army, unit_levels, abilities = {},
 ability_levels = {})` builds the whole setup with no commands, the abilities the attacker brings
-(ability: count, the stock) and their levels in `attacker` (none when left out). `rings` are the
-wall rings, inner first, each with the middle cell of every gap; `dropped` counts the buildings no room was left for (0 on the shipped data at every level, which
-`test_shipped_data_lays_out_every_field` checks).
+(ability: count, the stock) and their levels in `attacker` (none when left out). `design` is the
+design built (**The designs**): `fort`, `keep`, `horseshoe`, `twin`, or the fallbacks `compact`
+and `ring`. `rings` are the closed wall loops, inner first: the core room when its four sides
+stand, then each hull (the twin's A, then B), each with the middle cell of every gap, and the
+horseshoe's hull with the middle cell of its `mouth`; the walls inside a hull that are not the core
+room's are not listed. With the `ring` fallback there is one ring, round the Command Center and the
+storages, open where the walls ran out. `dropped` counts the buildings no room was left for (0 on
+the shipped data at every level, which `test_shipped_data_lays_out_every_field` checks, and on
+every field of sector seeds 1 to 200 at every level, measured when the designs were built).
 
 ### The plan
 
@@ -145,44 +153,106 @@ wall rings, inner first, each with the middle cell of every gap; `dropped` count
   wall; traps; defences; storages (resource class with `storage`); collectors (resource class
   without); other (the army buildings, the lab, the drone bay).
 
+### The designs
+
+An outpost is laid out as one of four designs, each a grid of rooms inside a walled hull
+(`OutpostDesigns`), drawn in a frame with its special side on top and then mirrored and turned a
+quarter 0 to 3 times onto the field:
+
+- **fort**: a 3×3 grid of rooms, the core room in the middle: two wall lines between every side
+  and the Command Center, each breach opening one room.
+- **keep**: a 3×3 grid with the core room in the top middle: the thin side one wall line from the
+  Command Center (and a skin wall two cells out, when walls are left), two rows of rooms on the
+  deep side. The hull is pushed to the thin side's edge of the box, so the belt is deep behind it
+  and thin or missing along the thin side: a deliberate exception to the belt all round, the skin
+  wall and its trap lane being that side's defence.
+- **horseshoe**: a 3×3 grid, the core in the middle, the top middle room a court: no hull wall
+  (the mouth), closed walls to its neighbours and the core, nothing built in it but traps. The
+  mouth is the cheapest way in and leads nowhere.
+- **twin**: two compounds `CHANNEL` (3) cells apart, each split by one wall line into an inner room
+  by the channel and an outer one: compound A holds the Command Center in its inner room and half
+  the defences, B the storages in its inner room and the other half. It is drawn only where both
+  compounds fit: on the shipped data, easy fields at player Command Center 4 to 7 and even ones at
+  5 and 6, never a hard one, whose spaced roster does not fit two compounds and the belt.
+- the fallbacks: **compact**, one hull sized to its contents, the core room on top (the Command
+  Center and the support) and a room below (the other defences and the storages), split by a wall
+  line the walls are budgeted for and laid unless the room below would stand empty, when the drawn
+  design's walls are not affordable (the low levels); and **ring**, one
+  ring round the Command Center and the storages, when the walls are too few for a hull and a line
+  (on the shipped data: easy at player Command Center 1 and 2, even at 1).
+
+Each band of a scan has a **design deck** (`OutpostGenerator.design_deck`): each design of its
+`designs` as many times as its weight, in `Catalog.OUTPOST_DESIGNS` order, shuffled with a
+`SeededRng` seeded with `Sector.mix(Sector.field_seed_of(seed, epoch, band_index), DECK_SALT)`,
+the band's index in place of a field's. The cards whose design does not fit are taken out (the twin's room is judged on
+the roster in catalog order, so every field of a band at a level judges alike), and a field takes
+the card of its place in its band (fields are numbered in band order) modulo what is left. The
+deck depends on the sector's seed and the epoch alone, so a field laid out alone is the field laid
+out among the others in any order, and the fields of one band in a scan are different designs
+while the deck has enough of them.
+
 ### The layout, step by step
 
 Every footprint stays inside the **margin box**, the field less `margin` cells on every side, so
-a deploy zone exists all round. The rectangles are nested squares round a centre drawn from the
-field's middle with `jitter`; from the inside out:
+a deploy zone exists all round.
 
 1. **Deposits** are the band's `deposits` storages, taken from the storages (the type with the
    most copies left each time, its last copy), so every count stays within `max_count`.
-2. **The draws**, in this order: a shuffle of the storages, the other buildings, the defences and
-   the collectors (Fisher-Yates); the jitter on x and y; the spiral's rotation and mirror (below).
-   **Hazards** are then the first `hazards` × deposits defences of the shuffled list.
-3. **The compound**: the Command Center, then the storages, then the other buildings. Its side is
-   the square root of their area times `slack_pct`, and at least the Command Center's size plus
-   two. While ring 1 round it would need more walls than the outpost has (less its gaps), the last
-   member moves out to the middle band. The Command Center sits at the compound's centre; the
-   members, largest first, at the first cell of a spiral from the centre where they fit inside the
-   compound, packed tight; a member that does not fit moves out too.
-4. **Ring 1**: walls along the square round the compound, clockwise from a drawn cell, with the
-   band's `wall_gaps` runs of `wall_gap_cells` cells left open, evenly spaced. When the walls run
-   out first (easy at the lowest levels), the rest of the ring is open.
-5. **Ring 2**, round the middle band, when the walls left cover it with its gaps; otherwise there
-   is none and the walls left are not placed. Both rings go down before anything outside the
-   compound, and every gap cell is reserved (only a trap may take it), so nothing sits on a ring
-   or closes a gap.
-6. **The middle band** between the rings: its depth holds `slack_pct` of the area of the moved
-   members and the defences with `spacing`, giving way first to the outer zone's need, then to the
-   box. The moved members, largest first, take the first spiral cells from the compound's centre
-   inside the band; then the defences, sorted by `range_cells` (ties in their shuffled order):
-   the shorter-ranged half on the track two cells outside ring 1, the longer-ranged half further
-   out, each at a slot spread evenly along its track from a drawn start, at the first spiral cell
-   from its slot that fits with `spacing` free cells round it (walls and traps do not count).
-7. **The outer zone**, outside the outermost ring: the deposits are put at drawn places among the
-   collectors, and slots are spread along the track two cells outside ring 2 (outside the square
-   ring 2 would take when it is not built). The deposits go
-   first, each with its hazards on the nearest free spiral cells, then the collectors.
-8. **Traps**: one 1×1 trap on the middle cell of each gap, inner ring first; the rest on drawn
-   free cells inside the outermost ring, then inside the middle band when those run out (the
-   candidates listed once per size in cell order; a drawn cell that no longer fits is struck off).
+2. **The shuffles** of the storages, the other buildings, the defences and the collectors
+   (Fisher-Yates); **hazards** are then the first `hazards` × deposits defences of the shuffled list.
+3. **Inside or forward**: the other defences, the support first (a defence that targets nothing,
+   the Shield Generator), then by `range_cells`, longest first (ties in their shuffled order). The
+   band's `forward_pct` of them, rounded half up, come off the end, the shortest-ranged, to stand
+   forward of the walls. The rest have a **depth**: 0, the core room, for the support and the two
+   longest-ranged that are not air-only; then 1 (the middle) for the first half of the rest and 2
+   (by the hull) for the other half.
+4. **The design**: the field's card of its band's deck, less the designs that do not fit; then the draws of its turn (0 to 3), its
+   mirror (0 or 1) and the centre's jitter on x and y (`jitter`).
+5. **The plan**: what the design must hold inside its walls (the Command Center, the core
+   defences, the storages and the inside defences, defences with `spacing`, all times
+   `slack_pct`), leaving the box the room the belt needs. The core room is the Command Center
+   beside the largest core defence, or the room its contents need. The first plan whose walls (each
+   hull less its gaps and the mouth, plus the core room's and the design's other essential lines)
+   the outpost's walls cover is built: the drawn design with every inside defence, then with one
+   fewer at a time (the shortest-ranged moved forward), at most `EXTRA_FORWARD_PCT` (15) percent of
+   all the outpost's defences beyond the band's share; then the compact one, sized with one storage
+   fewer at a time (the last of their order, which still try the rooms), then one defence fewer, as
+   far; then the compact one with as many defences moved as it takes; with none, the ring fallback.
+   The walls are the band's `wall_pct` of the wall's `max_count` at the level, the other types'
+   counts its `density_pct`; a band whose outposts push defences forward for want of walls takes
+   more walls (`wall_pct`), not a larger forward share.
+6. **The walls**: each hull clockwise from a drawn cell, with the band's `wall_gaps` runs of
+   `wall_gap_cells` open, evenly spaced, each slid along to the first place clear of a corner, an
+   inner wall line, the core room and the mouth; every gap and mouth cell reserved (only a trap may
+   take it). Then the essential lines and the extras (the keep's skin), each whole or not at all
+   while the walls last. The optional lines (the rest of the grid, and the compact's line, which
+   the plan budgets for) wait, their cells kept free (`LINE`), until the rooms are filled (step 7):
+   then each is laid in the design's order, whole, while the walls last, and only when every closed
+   room it leaves inside the hulls holds a building, the horseshoe's court apart, so no room stands
+   empty and the rooms are as many as their contents. The walls left are not placed. The rings
+   (the core room when its four sides stand, then each hull) are recorded once every line stands.
+   The core room and the inner lines have no gaps: the band's gaps are the only openings, and the
+   horseshoe's mouth leads only into its closed court.
+7. **Inside**: the Command Center at its place in the core room; the core defences at slots spread
+   round the core room (the compact's core holds only the support; its other defences go below);
+   the air-only defences at slots spread round the whole hull (a twin's dealt to its two compounds
+   in turn); the middle defences at slots spread on their track; the storages round the core (the
+   twin's in B's inner room, the compact's in its room below), packed tight; then the outer
+   defences at slots spread on theirs, so a storage never gives way to an outer defence. Each at the first spiral cell from its slot inside its hull, clear of the
+   court. A defence keeps `spacing` cells from every other defence, never sharing an edge or a
+   corner with one (storages and the Command Center pack against it); one with no room so goes
+   forward. A storage with no room in any hull goes to the belt.
+8. **Forward**: the forward defences at slots spread along the track two cells outside the walls,
+   `spacing` from every other defence there or, failing that, anywhere in the box; packed only in a
+   box with no room left for the spacing (none on the shipped data). The hazards beside their
+   deposits are placed the same way.
+9. **The belt**: the army and other buildings and the collectors mixed evenly, the deposits put at
+   drawn places among them, each with its own slot round the walls: spread evenly from a drawn
+   start, each moved along by a drawn third of the pitch at most and out to a drawn 2 to 4 cells,
+   so they stagger rather than line up. The deposits go first, each with its hazards on the nearest
+   free spiral cells, then the rest, largest first, each from its slot with `spacing`, then without.
+10. **Traps**: one 1×1 trap on the middle cell of each gap; the rest on drawn free cells inside the
+    walls, then anywhere.
 
 **The spiral** visits the square rings round its anchor outwards, each ring in the field's drawn
 rotation (0–3 quarter turns) and mirror, so it visits every cell of its area once and every
@@ -208,9 +278,10 @@ count is above 0, walls and traps left out as in the field.
 
 ### Cost
 
-Laying out a field takes 1 to 15 ms headless on the development Mac on the shipped data, the
-hard fields at the top levels the most; six fields at Command Center 10 take about 55 to 95
-ms (`tools/gen_outposts.gd` prints the times). Nothing lays a field out per frame: the map
+Laying out a field takes 1 to 30 ms headless on the development Mac on the shipped data, the
+hard fields at the top levels the most; the five to seven fields of a Command Center 10 scan take
+about 60 to 100 ms (`tools/gen_outposts.gd` prints the times; measured 2026-12-23 with the designs,
+the machine shared with other runs). The trap search is about 5 ms of a field. Nothing lays a field out per frame: the map
 reads the summaries, and a field is laid out when it is opened, fought or checked.
 
 ## Tools

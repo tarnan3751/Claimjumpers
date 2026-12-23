@@ -43,7 +43,8 @@
     ]
   },
   "menu_order": ["drone_bay", "extractor", "harvester", "siphon", "silo", "crystal_silo", "vault", "hangar",
-                 "academy", "lab", "turret", "cannon", "shield", "sentry", "mine", "mega_mine", "wall"],
+                 "academy", "lab", "turret", "cannon", "shield", "sentry", "flak", "mine", "mega_mine", "air_mine",
+                 "wall"],
   "start": {
     "resources": { "metal": 500, "crystal": 500, "antimatter": 0 },
     "buildings": [

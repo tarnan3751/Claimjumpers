@@ -1,0 +1,481 @@
+{
+ "abilities": {
+  "levels": {},
+  "making": [],
+  "stock": {}
+ },
+ "army": {},
+ "buildings": [
+  {
+   "cell": [
+    18,
+    18
+   ],
+   "finish_at": 0,
+   "id": 1,
+   "level": 1,
+   "target_level": 1,
+   "type": "command_center"
+  },
+  {
+   "cell": [
+    22,
+    18
+   ],
+   "finish_at": 0,
+   "id": 2,
+   "level": 1,
+   "target_level": 1,
+   "type": "drone_bay"
+  }
+ ],
+ "grid": {
+  "height": 40,
+  "width": 40
+ },
+ "next_id": 3,
+ "now": 1000,
+ "raids": [
+  {
+   "at": 1000,
+   "battle": {
+    "attacker": {
+     "abilities": {},
+     "ability_levels": {},
+     "army": {
+      "melee": 40
+     },
+     "unit_levels": {
+      "bomber": 1,
+      "breaker": 1,
+      "drone": 1,
+      "flyer": 1,
+      "grunt": 1,
+      "gunner": 1,
+      "hunter": 1,
+      "melee": 1,
+      "raider": 1,
+      "walker": 1
+     }
+    },
+    "commands": [
+     {
+      "cell": [
+       0,
+       0
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       39,
+       0
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       0,
+       39
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       39,
+       39
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       0,
+       0
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       39,
+       0
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       0,
+       39
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       39,
+       39
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       0,
+       0
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       39,
+       0
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       0,
+       39
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       39,
+       39
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       0,
+       0
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       39,
+       0
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       0,
+       39
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       39,
+       39
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       0,
+       0
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       39,
+       0
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       0,
+       39
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       39,
+       39
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       0,
+       0
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       39,
+       0
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       0,
+       39
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       39,
+       39
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       0,
+       0
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       39,
+       0
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       0,
+       39
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       39,
+       39
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       0,
+       0
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       39,
+       0
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       0,
+       39
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       39,
+       39
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       0,
+       0
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       39,
+       0
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       0,
+       39
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       39,
+       39
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       0,
+       0
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       39,
+       0
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       0,
+       39
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     },
+     {
+      "cell": [
+       39,
+       39
+      ],
+      "op": "deploy",
+      "tick": 0,
+      "unit": "melee"
+     }
+    ],
+    "seed": 1614963893
+   },
+   "expedition": {
+    "capacity": {
+     "antimatter": 0,
+     "crystal": 1000,
+     "metal": 1000
+    },
+    "cc": 1,
+    "epoch": 0,
+    "index": 0,
+    "seed": 4202431693
+   },
+   "result": {
+    "abilities_used": {},
+    "deployed": {
+     "melee": 40
+    },
+    "destruction": 100,
+    "hash": 2852430055,
+    "loot": {
+     "antimatter": 0,
+     "crystal": 150,
+     "metal": 150
+    },
+    "stars": 3,
+    "ticks": 737
+   }
+  }
+ ],
+ "remainders": {
+  "antimatter": 0,
+  "crystal": 0,
+  "metal": 0
+ },
+ "research": {},
+ "resources": {
+  "antimatter": 0,
+  "crystal": 650,
+  "metal": 650
+ },
+ "sector": {
+  "capacity": {
+   "antimatter": 0,
+   "crystal": 1000,
+   "metal": 1000
+  },
+  "cc": 1,
+  "cleared": [
+   0
+  ],
+  "epoch": 0,
+  "last_scan": 0,
+  "seed": 4202431693
+ },
+ "training": [],
+ "unit_levels": {},
+ "version": 6
+}

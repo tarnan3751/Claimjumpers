@@ -243,6 +243,16 @@
       {"cost": {"metal": 70}, "build_seconds": 0, "requires_cc": 10, "hp": 300, "damage": 22, "range_cells": 2, "fire_ms": 500}
     ]
   },
+  "flak": {
+    "name": "Flak",
+    "size": 2,
+    "category": "defense",
+    "targets": "air",
+    "max_count": [0, 0, 0, 0, 2, 2, 2, 2, 3, 3],
+    "levels": [
+      {"cost": {"metal": 10}, "build_seconds": 0, "requires_cc": 5, "hp": 500, "damage": 30, "range_cells": 6, "fire_ms": 1000}
+    ]
+  },
   "mine": {
     "name": "Mine",
     "size": 1,
@@ -263,6 +273,17 @@
     "max_count": [0, 0, 0, 0, 1, 1, 1, 2, 2, 2],
     "levels": [
       {"cost": {"metal": 10}, "build_seconds": 0, "requires_cc": 5, "damage": 200, "range_cells": 2}
+    ]
+  },
+  "air_mine": {
+    "name": "Air Mine",
+    "size": 1,
+    "category": "traps",
+    "hidden": true,
+    "targets": "air",
+    "max_count": [0, 0, 0, 0, 0, 2, 2, 2, 3, 3],
+    "levels": [
+      {"cost": {"metal": 10}, "build_seconds": 0, "requires_cc": 6, "damage": 60, "range_cells": 2}
     ]
   },
   "wall": {

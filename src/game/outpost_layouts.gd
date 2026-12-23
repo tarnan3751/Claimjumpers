@@ -4,7 +4,7 @@ extends Node
 ## **Layouts**), for a screen that shows them: a node the screen adds under itself, asked for a
 ## state's sector (request) and told when that is no longer wanted (release).
 ##
-## A field (OutpostGenerator.generate_field, up to 25 ms for a hard field, about 100 ms for six of an
+## A field (OutpostGenerator.generate_field, up to about 30 ms for a hard field, 60 to 100 ms for an
 ## epoch's five to seven at Command Center 10) is laid out by one WorkerThreadPool task (LayoutJob),
 ## started in _process while the fields are wanted and collected there as it finishes, one a frame;
 ## field_ready says each one kept. They are kept for the sector's seed and epoch, so a scan or
