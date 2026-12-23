@@ -1,31 +1,36 @@
 extends HarnessScenario
-## A raid's landscape on its target planet (docs/reference/art-style.md, **A planet's ground**;
-## battle-view.md, **Expeditions**): a rival colony's field stands in the landscape of its target's
-## seed, drawn in that planet's colours (GroundPalette.of_planet), the base and the practice raid in
-## the home's.
+## A raid's landscape on its target planet (docs/reference/art-style.md, **A planet's ground** and
+## **A planet's land**; battle-view.md, **Expeditions**): a rival colony's field stands in the
+## landscape of its target's seed, in that planet's colours (GroundPalette.of_planet) and on its kind
+## of land (Biome.of_planet), the base and the practice raid on the home's.
 ##
 ## Checked, headless too: the base's landscape and a practice raid's are drawn in the home's roles
-## on the kit's shared terrain material (their landscapes' hashes logged, to compare against an
-## earlier build); a planet's palette over SCAN seeds keeps the battlefield readable (_check_rule:
-## every ground role at least HULL_GAP under the hulls' lightness and INK_GAP over the ink's, the
-## deploy mask's contrast, its red's sRGB distance from the field's dust times the palette's
-## mask_boost, at least MASK_SHARE of the home's; a grey planet colour keeping the home's hues,
-## GREY_HUE); the same
-## target's landscape built twice is the same, colours included, and another target's differs in
-## shape and colour, the base's landscape keeping its own; a rival battle opened through
-## main.open_battle stands on its seed's planet's palette, on a terrain material of its own, its
-## landscape's triangles and surfaces the practice's; and a planet's landscape builds about as fast
-## as the home's (_check_build_time). The battles' opening times are logged, the planets' (rival
-## colonies, whose buildings take the faction tint too) against the home's tile's (a practice).
+## on the kit's shared terrain material, on the home's land with no liquid (their landscapes' hashes
+## logged, to compare against an earlier build); a planet's palette over SCAN seeds keeps the
+## battlefield readable (_check_rule: every ground role at least HULL_GAP under the hulls' lightness
+## and INK_GAP over the ink's, the deploy mask's contrast, its red's sRGB distance from the field's
+## dust times the palette's mask_boost, at least MASK_SHARE of the home's; a grey planet colour
+## keeping the home's hues, GREY_HUE); no kind but the crater worlds with a bowl in its atlas
+## (_check_atlases); the same target's landscape built twice is the same, colours
+## included, and another target's differs in shape and colour, the base's landscape keeping its own;
+## each kind's land over its first KIND_SEEDS seeds (_check_kinds: its biome the planet's kind, within
+## LAND_TRIANGLES of the home's triangles, nothing on the field or its flat border, two planets of a
+## kind on different land); a rival battle opened through main.open_battle stands on its seed's
+## planet's palette and kind, on a terrain material of its own; and a planet's land builds about as
+## fast as the home's (_check_build_time). The battles' opening times are logged, the planets'
+## (rival colonies, whose buildings take the faction tint too) against the home's tile's (a
+## practice).
 ##
-## Then the sheet: after the home's tile (the same field as a practice raid), each of the ten
-## bodies' first seed and the extreme palettes over SCAN seeds (the reddest ground, the palest, the
+## Then the sheets: after the home's tile (the same field as a practice raid), each kind's first
+## SHOT_SEEDS seeds and the extreme palettes over SCAN seeds (the reddest ground, the palest, the
 ## darkest, the most saturated, the greenest): the battle on that planet opened as a rival colony
 ## with the first scanned field's outpost, a few units deployed and KEPT Rangers held back so the
 ## deploy mask stays up, run to RUN_TICKS and paused. Rendered, its frame's draw calls and primitives
 ## against the home's tile's (DRAW_SLACK, PRIMITIVE_SLACK), then its planet as the system screen
-## draws it inset at the left: "planet-<n>-<what>" each, then "sheet.png", every shot at half size,
-## four to a row.
+## draws it inset at the left: "planet-<n>-<what>" each; for the home and each kind's first planet,
+## its land wide with no HUD over it, "land-<kind>", and its field's ground close at its far corner,
+## "field-<kind>"; then "sheet.png", "land.png" and "field.png", every shot at half size, four to a
+## row.
 
 const SECTOR_SEED := 20261024
 ## Seeds scanned for the extremes and checked against the rule.
@@ -59,10 +64,29 @@ const RIVAL_GREEN_HUE := 0.40
 ## time (of BUILDS), at most OPEN_SHARE of the home's and OPEN_SLACK ms more; its frame's draw calls and share of primitives (the same units
 ## at the same tick, the camera framed alike; the shards and rocks stand where their seed puts them).
 const BUILDS := 4
+## The kinds whose ground may show the home's craters; and the bowl search's stencil and step, in
+## pixels, and how far the lean must fall across it (_check_atlases).
+const CRATER_KINDS: Array[String] = ["rock", "shattered"]
+const BOWL_STENCIL := 6
+const BOWL_STEP := 2
+const BOWL_DROP := 0.5
+## How many battles of each are opened in turn to compare their opening times.
+const OPENINGS := 10
+## The seeds of each kind checked (_check_kinds) and shot, and the most triangles a planet's land
+## may have as a share of the home's.
+const KIND_SEEDS := 3
+const SHOT_SEEDS := 2
+const LAND_TRIANGLES := 1.2
 const OPEN_SHARE := 1.25
 const OPEN_SLACK := 15.0
-const DRAW_SLACK := 12
+const DRAW_SLACK := 15
 const PRIMITIVE_SLACK := 0.1
+## The wide shot of a kind's land: the camera's size and focus.
+const LAND_ZOOM := 80.0
+const LAND_FOCUS := Vector3(-8.0, 0.0, -8.0)
+## The close shot of the field's ground at its far corner, the kerb and the land beyond it.
+const FIELD_ZOOM := 16.0
+const FIELD_FOCUS := Vector3(-19.0, 0.0, -19.0)
 ## The sheet's tiles: half the window, four to a row.
 const TILE := Vector2i(640, 360)
 const COLUMNS := 4
@@ -74,6 +98,8 @@ var _planet_opens: PackedFloat32Array = PackedFloat32Array()
 var _home_frame: Vector2i = Vector2i.ZERO
 var _finished: bool = false
 var _tiles: Array[Image] = []
+var _land_tiles: Array[Image] = []
+var _field_tiles: Array[Image] = []
 
 
 func run(main: MainScript) -> void:
@@ -92,7 +118,10 @@ func run(main: MainScript) -> void:
 	say("raid_terrain: home landscape hash %d" % _hash(home))
 	_check_rule()
 	_check_stable(catalog, int(field["seed"]) & SeededRng.MASK_32, home)
-	_check_build_time(catalog, int(field["seed"]) & SeededRng.MASK_32)
+	var kinds := _kind_seeds()
+	_check_atlases(kinds)
+	_check_kinds(catalog, kinds, _cost(home))
+	_check_build_time(catalog, int(field["seed"]) & SeededRng.MASK_32, kinds)
 
 	var levels := {}
 	for unit: String in ARMY:
@@ -106,7 +135,8 @@ func run(main: MainScript) -> void:
 		"a practice raid stands in the home's colours: '%s'" % error)
 	if main.battle != null:
 		say("raid_terrain: practice landscape hash %d (seed %d)" % [_hash(main.battle.field), int(practice["seed"])])
-		var plain := _cost(main.battle.field)
+		check(main.battle.field.biome.kind == "home" and main.battle.field.liquid == null,
+			"a practice raid stands on the home's land")
 		await _leave(main)
 		var rival := OutpostGenerator.battle_setup(field, ARMY, levels)
 		error = main.open_battle(rival, true, {"epoch": state.sector.epoch, "index": 0})
@@ -118,28 +148,100 @@ func run(main: MainScript) -> void:
 			check(not view.field.palette.home and _same(view.field.palette, wanted) and material != MaterialKit.terrain()
 				and home.terrain.mesh.surface_get_material(0) == MaterialKit.terrain(),
 				"the rival battle stands on its target planet's palette, on a terrain material of its own")
-			var cost := _cost(view.field)
-			check(cost == plain, "the planet's landscape costs what the home's does (triangles and surfaces %s against %s)"
-				% [cost, plain])
+			check(view.field.biome.kind == PlanetModels.body_kind(int(field["seed"])) and main.battle.field != null,
+				"the rival battle's land is its planet's kind (%s)" % view.field.biome.kind)
 			await _leave(main)
 
-	var picks := _picks()
+	var picks := _picks(kinds)
 	for k: int in picks.size():
 		await _shoot(main, catalog, field, levels, k, picks[k])
 	say("raid_terrain: a battle opens in %.1f ms on a planet, a rival colony (median of %d), %.1f ms at home, a practice (%s)"
 		% [_median(_planet_opens), _planet_opens.size(), _median(_home_opens), _home_opens])
-	_sheet()
+	await _check_opening(main, field, levels, kinds)
+	_sheet(_tiles, "sheet.png")
+	_sheet(_land_tiles, "land.png")
+	_sheet(_field_tiles, "field.png")
 
 
-## A landscape on a planet builds about as fast as the home's: BUILDS of each on the same seed, in
-## turn, BaseView.setup timed, the medians compared (OPEN_SHARE, OPEN_SLACK).
-func _check_build_time(catalog: Catalog, seed_value: int) -> void:
+## No kind but the crater worlds (CRATER_KINDS) draws a bowl, ring or pit in its ground: its atlas
+## (Biome.atlas) is read for bowls, points where the surface's lean, BOWL_STENCIL pixels either side,
+## falls by more than BOWL_DROP along both x and y (a bowl leans in from all round; a pebble, a
+## plate or a leaf leans out), every BOWL_STEP pixels. The home's field texture has them (the check
+## would see one); the crater kinds may.
+func _check_atlases(kinds: Dictionary) -> void:
+	var counts := {Biome.CRATERS: _bowls(Biome.CRATERS)}
+	var bad := PackedStringArray()
+	for kind: String in kinds:
+		var atlas := Biome.of_planet(int(kinds[kind][0])).atlas
+		if not counts.has(atlas):
+			counts[atlas] = _bowls(atlas)
+		if not CRATER_KINDS.has(kind) and int(counts[atlas]) > 0:
+			bad.append("%s (%s: %d)" % [kind, atlas.get_file(), int(counts[atlas])])
+	say("raid_terrain: bowls in the atlases: %s" % [counts])
+	check(int(counts[Biome.CRATERS]) > 0 and bad.is_empty(),
+		"only the crater worlds' ground has bowls, rings or pits (the home's atlas %d; others: %s)"
+		% [int(counts[Biome.CRATERS]), ", ".join(bad)])
+
+
+## The bowl points (_check_atlases) in the atlas at `path`.
+func _bowls(path: String) -> int:
+	var image: Image = load(path)
+	var size := image.get_size()
+	var found := 0
+	for y: int in range(BOWL_STENCIL, size.y - BOWL_STENCIL, BOWL_STEP):
+		for x: int in range(BOWL_STENCIL, size.x - BOWL_STENCIL, BOWL_STEP):
+			var across := image.get_pixel(x + BOWL_STENCIL, y).r - image.get_pixel(x - BOWL_STENCIL, y).r
+			var down := image.get_pixel(x, y + BOWL_STENCIL).g - image.get_pixel(x, y - BOWL_STENCIL).g
+			if across < -BOWL_DROP and down < -BOWL_DROP:
+				found += 1
+	return found
+
+
+## A planet's battle opens about as fast as a practice raid on the home's land, the two opened in
+## turn OPENINGS times each under the same conditions (one of each kind's first planet in turn), the
+## field's outpost defending, main.open_battle timed, the medians compared (OPEN_SHARE, OPEN_SLACK).
+func _check_opening(main: MainScript, field: Dictionary, levels: Dictionary, kinds: Dictionary) -> void:
 	var homes := PackedFloat32Array()
 	var planets := PackedFloat32Array()
-	for k: int in BUILDS * 2:
+	var seeds: Array[int] = []
+	for kind: String in kinds:
+		seeds.append(int(kinds[kind][0]))
+	for k: int in OPENINGS * 2:
+		var setup := OutpostGenerator.battle_setup(field, ARMY, levels)
+		var planet := k % 2 == 1
+		setup["seed"] = seeds[(k / 2) % seeds.size()] if planet else int(setup["seed"]) & SeededRng.MASK_32
+		var began := Time.get_ticks_usec()
+		var error := main.open_battle(setup, true, {"epoch": 0, "index": 0} if planet else {})
+		var took := (Time.get_ticks_usec() - began) / 1000.0
+		if error != "" or main.battle == null:
+			continue
+		if planet:
+			planets.append(took)
+		else:
+			homes.append(took)
+		await frames(2)
+		await _leave(main)
+	check(_median(planets) <= _median(homes) * OPEN_SHARE + OPEN_SLACK,
+		"a planet's battle opens about as fast as the home's, opened in turn: %.1f ms against %.1f ms (medians of %s and %s)"
+		% [_median(planets), _median(homes), planets, homes])
+
+
+## A planet's land builds about as fast as the home's: BUILDS home landscapes and one of each kind
+## (its first seed) in turn, BaseView.setup timed, the medians compared (OPEN_SHARE, OPEN_SLACK).
+func _check_build_time(catalog: Catalog, seed_value: int, kinds: Dictionary) -> void:
+	var homes := PackedFloat32Array()
+	var planets := PackedFloat32Array()
+	var seeds: Array[int] = []
+	for kind: String in kinds:
+		seeds.append(int(kinds[kind][0]))
+	for k: int in maxi(BUILDS, seeds.size()) * 2:
 		var view := BaseView.new()
 		var began := Time.get_ticks_usec()
-		view.setup(catalog.grid_size, seed_value, GroundPalette.of_planet(seed_value) if k % 2 == 1 else null)
+		if k % 2 == 1:
+			var s: int = seeds[(k / 2) % seeds.size()]
+			view.setup(catalog.grid_size, s, GroundPalette.of_planet(s), Biome.of_planet(s))
+		else:
+			view.setup(catalog.grid_size, seed_value)
 		var took := (Time.get_ticks_usec() - began) / 1000.0
 		if k % 2 == 1:
 			planets.append(took)
@@ -201,7 +303,7 @@ func _check_stable(catalog: Catalog, seed_value: int, home: BaseView) -> void:
 	var fields: Array[BaseView] = []
 	for s: int in [seed_value, seed_value, other]:
 		var view := BaseView.new()
-		view.setup(catalog.grid_size, s, GroundPalette.of_planet(s))
+		view.setup(catalog.grid_size, s, GroundPalette.of_planet(s), Biome.of_planet(s))
 		hashes.append(_hash(view))
 		fields.append(view)
 	check(hashes[0] == hashes[1] and _same(fields[0].palette, fields[1].palette),
@@ -213,17 +315,94 @@ func _check_stable(catalog: Catalog, seed_value: int, home: BaseView) -> void:
 		view.free()
 
 
-## The planets shot: each body's first seed, then the extremes over SCAN seeds, as (seed, what).
-func _picks() -> Array[Array]:
+## The first KIND_SEEDS seeds of each kind, from 1 up, by kind.
+func _kind_seeds() -> Dictionary:
+	var kinds := {}
+	for name: String in PlanetModels.Builders.BODY_NAMES:
+		kinds[name] = []
+	var seed_value := 1
+	var full := 0
+	while full < kinds.size():
+		var kind := PlanetModels.body_kind(seed_value)
+		var seeds: Array = kinds[kind]
+		if seeds.size() < KIND_SEEDS:
+			seeds.append(seed_value)
+			if seeds.size() == KIND_SEEDS:
+				full += 1
+		seed_value += 1
+	return kinds
+
+
+## Each kind's land over its KIND_SEEDS seeds: its biome the planet's kind; the land within
+## LAND_TRIANGLES of the home's triangles; nothing on the field or its border (no scenery or liquid
+## vertex within the kerb's outer face, the ground flat out to TERRAIN_FLAT all round); and two
+## planets of a kind standing on different land. Each kind's triangles and build time logged.
+func _check_kinds(catalog: Catalog, kinds: Dictionary, home_cost: Vector2i) -> void:
+	var half := Vector2(catalog.grid_size) * 0.5
+	var bad := PackedStringArray()
+	for kind: String in kinds:
+		var hashes: Array[int] = []
+		for seed_value: int in kinds[kind]:
+			var view := BaseView.new()
+			var began := Time.get_ticks_usec()
+			view.setup(catalog.grid_size, seed_value, GroundPalette.of_planet(seed_value), Biome.of_planet(seed_value))
+			var took := (Time.get_ticks_usec() - began) / 1000.0
+			var cost := _cost(view)
+			hashes.append(_hash(view))
+			say("raid_terrain: %s %d: %d triangles, %d surfaces, built in %.1f ms" % [kind, seed_value, cost.x, cost.y, took])
+			if view.biome.kind != kind:
+				bad.append("%d is %s, not %s" % [seed_value, view.biome.kind, kind])
+			if cost.x > home_cost.x * LAND_TRIANGLES:
+				bad.append("%s %d: %d triangles" % [kind, seed_value, cost.x])
+			var inside := _inside(view, half + Vector2.ONE * (BaseView.CURB_GAP + BaseView.CURB_WIDTH))
+			if inside != "":
+				bad.append("%s %d: %s" % [kind, seed_value, inside])
+			# Round the field's edge, 0.95 TERRAIN_FLAT out: along each side, and off each corner.
+			for k: int in 64:
+				var turn := TAU * k / 64.0
+				var at := Vector2(cos(turn), sin(turn))
+				at = at / maxf(absf(at.x), absf(at.y)) * half
+				var out := Vector2(signf(at.x) if absf(at.x) >= half.x - 0.01 else 0.0,
+					signf(at.y) if absf(at.y) >= half.y - 0.01 else 0.0).normalized()
+				at += out * BaseView.TERRAIN_FLAT * 0.95
+				if view.terrain_height(at.x, at.y) != 0.0:
+					bad.append("%s %d: the ground at %s is %.2f high" % [kind, seed_value, at, view.terrain_height(at.x, at.y)])
+					break
+			view.free()
+		if hashes.size() > 1 and hashes[0] == hashes[1]:
+			bad.append("%s: two planets on the same land" % kind)
+	check(bad.is_empty(), "every kind's land is its own, within %d%% of the home's triangles, off the field and different per planet (%s)"
+		% [roundi(LAND_TRIANGLES * 100.0 - 100.0), ", ".join(bad.slice(0, 8))])
+
+
+## Which of `view`'s rocks', outcrops' and liquid's vertices lie inside the rectangle `reach` either
+## way of the centre, "" when none does.
+func _inside(view: BaseView, reach: Vector2) -> String:
+	var names := ["rocks", "outcrops", "liquid"]
+	var instances: Array[MeshInstance3D] = [view.rocks, view.outcrops, view.liquid]
+	for i: int in instances.size():
+		var instance := instances[i]
+		if instance == null or instance.mesh == null:
+			continue
+		for s: int in instance.mesh.get_surface_count():
+			var vertices: PackedVector3Array = instance.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
+			for vertex: Vector3 in vertices:
+				if absf(vertex.x) < reach.x - 0.001 and absf(vertex.z) < reach.y - 0.001:
+					return "%s at %s" % [names[i], vertex]
+	return ""
+
+
+## The planets shot: the home, each kind's first SHOT_SEEDS seeds, then the extremes over SCAN
+## seeds, as (seed, what).
+func _picks(kinds: Dictionary) -> Array[Array]:
 	var picks: Array[Array] = [[0, "home"]]
-	var bodies := {}
+	for kind: String in kinds:
+		for k: int in SHOT_SEEDS:
+			picks.append([int(kinds[kind][k]), "%s-%d" % [kind, k + 1]])
 	var best := {"reddest": [0, -1.0], "palest": [0, -1.0], "darkest": [0, -1.0], "most-saturated": [0, -1.0],
 		"greenest": [0, -1.0]}
 	var red := GroundPalette.MASK_RED.ok_hsl_h
 	for seed_value: int in range(1, SCAN + 1):
-		var plan := PlanetModels.Builders.plan(seed_value)
-		if not bodies.has(plan.body):
-			bodies[plan.body] = seed_value
 		var ground: Color = PlanetModels.ground_colours(seed_value)[0]
 		var near_red := 1.0 - absf(angle_difference(ground.ok_hsl_h * TAU, red * TAU)) / PI
 		var near_green := 1.0 - absf(angle_difference(ground.ok_hsl_h * TAU, RIVAL_GREEN_HUE * TAU)) / PI
@@ -233,8 +412,6 @@ func _picks() -> Array[Array]:
 		for what: String in scores:
 			if float(scores[what]) > float(best[what][1]):
 				best[what] = [seed_value, float(scores[what])]
-	for body: int in PlanetModels.Builders.Body.size():
-		picks.append([int(bodies[body]), PlanetModels.Builders.BODY_NAMES[body]])
 	for what: String in best:
 		picks.append([int(best[what][0]), what])
 	return picks
@@ -301,6 +478,23 @@ func _shoot(main: MainScript, catalog: Catalog, field: Dictionary, levels: Dicti
 	var image := main.get_viewport().get_texture().get_image()
 	image.resize(TILE.x, TILE.y, Image.INTERPOLATE_LANCZOS)
 	_tiles.append(image)
+	# The land itself, wide, with no HUD over it: the home's and each kind's first planet's.
+	if home or what.ends_with("-1"):
+		main.battle_hud.visible = false
+		frame_world(main, LAND_ZOOM, LAND_FOCUS)
+		await frames(6)
+		await screenshot("land-%s" % what.trim_suffix("-1"))
+		var land := main.get_viewport().get_texture().get_image()
+		land.resize(TILE.x, TILE.y, Image.INTERPOLATE_LANCZOS)
+		_land_tiles.append(land)
+		# And the field itself, close, at its corner by the land.
+		frame_world(main, FIELD_ZOOM, FIELD_FOCUS)
+		await frames(6)
+		await screenshot("field-%s" % what.trim_suffix("-1"))
+		var ground := main.get_viewport().get_texture().get_image()
+		ground.resize(TILE.x, TILE.y, Image.INTERPOLATE_LANCZOS)
+		_field_tiles.append(ground)
+		main.battle_hud.visible = true
 	inset.queue_free()
 	view.speed = 1
 	await _leave(main)
@@ -374,14 +568,14 @@ func _inset(seed_value: int, label: String) -> CanvasLayer:
 
 
 ## Every tile in one image, COLUMNS to a row, saved beside the screenshots as "sheet".
-func _sheet() -> void:
-	if _tiles.is_empty():
+func _sheet(tiles: Array[Image], file: String) -> void:
+	if tiles.is_empty():
 		return
-	var rows := (_tiles.size() + COLUMNS - 1) / COLUMNS
-	var sheet := Image.create(TILE.x * COLUMNS, TILE.y * rows, false, _tiles[0].get_format())
-	for k: int in _tiles.size():
-		sheet.blit_rect(_tiles[k], Rect2i(Vector2i.ZERO, TILE), Vector2i(k % COLUMNS, k / COLUMNS) * TILE)
-	var path := harness.out_dir.path_join("sheet.png")
+	var rows := (tiles.size() + COLUMNS - 1) / COLUMNS
+	var sheet := Image.create(TILE.x * COLUMNS, TILE.y * rows, false, tiles[0].get_format())
+	for k: int in tiles.size():
+		sheet.blit_rect(tiles[k], Rect2i(Vector2i.ZERO, TILE), Vector2i(k % COLUMNS, k / COLUMNS) * TILE)
+	var path := harness.out_dir.path_join(file)
 	check(sheet.save_png(path) == OK, "the sheet is saved: %s" % path)
 
 
@@ -402,7 +596,10 @@ func _leave(main: MainScript) -> void:
 ## and the field's and terrain's colours.
 func _hash(view: BaseView) -> int:
 	var parts := []
-	for instance: MeshInstance3D in [view.terrain, view.rocks, view.outcrops]:
+	for instance: MeshInstance3D in [view.terrain, view.rocks, view.outcrops, view.liquid]:
+		# A planet may stand no rocks or outcrops, and the home has no liquid: their parts are left out.
+		if instance == null or instance.mesh.get_surface_count() == 0:
+			continue
 		var arrays := instance.mesh.surface_get_arrays(0)
 		parts.append(arrays[Mesh.ARRAY_VERTEX])
 		parts.append(arrays[Mesh.ARRAY_COLOR])
@@ -415,13 +612,15 @@ func _hash(view: BaseView) -> int:
 	return hash(var_to_bytes(parts))
 
 
-## The landscape's triangles and surfaces: the terrain's, the rocks' and the outcrops', bodies and
-## outlines.
+## The landscape's triangles and surfaces: the terrain's, the rocks', the outcrops' and the
+## perimeter's, bodies and outlines, and the liquid's.
 func _cost(view: BaseView) -> Vector2i:
 	var triangles := 0
 	var surfaces := 0
 	for instance: MeshInstance3D in [view.terrain, view.terrain_outline, view.rocks, view.rocks_outline,
-			view.outcrops, view.outcrops_outline, view.boundary, view.boundary_outline]:
+			view.outcrops, view.outcrops_outline, view.boundary, view.boundary_outline, view.liquid]:
+		if instance == null or instance.mesh == null:
+			continue
 		for s: int in instance.mesh.get_surface_count():
 			surfaces += 1
 			var arrays := instance.mesh.surface_get_arrays(s)

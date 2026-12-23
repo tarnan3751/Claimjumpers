@@ -531,25 +531,32 @@ height: bodies 46 to 139 px across, 81 on average, the smallest selected 274 to 
 is put back after. About a minute headless.
 
 `scenarios/raid_terrain.gd` checks a raid's landscape on its target planet (`docs/reference/art-style.md`,
-**A planet's ground**) on the Template base, the sector seed 20261024 scanned once. Headless too: the
-base's landscape and a practice raid's are in the home's colours on the kit's shared terrain material
-(their landscapes' hashes logged, to compare against an earlier build); over 3,000 planets' palettes
-the rule keeps the field readable (every ground role at least 0.08 under the hulls' OK-HSL
-lightness and 0.12 over the ink's, the deploy mask's contrast, its red's sRGB distance from the
-field's dust times the palette's `mask_boost`, at least 0.35 of the home's; the range and the worst
-logged); the same target's landscape built twice is
-the same, colours included, another target's differs in shape and colour, and the base's is left as
-it was; the first field's battle opened as a rival colony stands on its planet's palette on a
-terrain material of its own, its landscape's triangles and surfaces the practice's; and a planet's
-landscape builds about as fast as the home's (four of each on one seed, `BaseView.setup` timed, the
-medians compared; the battles' opening times are logged). Then each of the ten bodies' first
-seed and the extreme palettes over the 3,000 (the reddest ground, the palest, the darkest, the most
-saturated, the greenest), after the home's tile (the same field as a practice raid): the first
-field's outpost on that planet as a rival colony, a few units deployed and four Rangers kept so the
-deploy mask stays up, run to tick 70 and paused; rendered, its frame's draw calls and primitives
-against the home's tile's, then the planet as the system screen draws it inset at the left, and the
-shot `planet-<n>-<what>`; last `sheet.png`, every shot at half size, four to a row. About a minute
-headless, two rendered.
+**A planet's ground** and **A planet's land**) on the Template base, the sector seed 20261024 scanned
+once. Headless too: the base's landscape and a practice raid's are in the home's colours on the kit's
+shared terrain material, on the home's land with no liquid (their landscapes' hashes logged, to compare
+against an earlier build); over 3,000 planets' palettes the rule keeps the field readable (every ground
+role at least 0.08 under the hulls' OK-HSL lightness and 0.12 over the ink's, the deploy mask's
+contrast, its red's sRGB distance from the field's dust times the palette's `mask_boost`, at least 0.35
+of the home's; the range and the worst logged), and a grey planet colour keeps the home's hues; no
+kind but rock and shattered has a bowl, ring or pit in its atlas (`_check_atlases`: points where the
+lean, 6 pixels either side, falls by over 0.5 along both x and y, which the home's field texture has);
+the same
+target's landscape built twice is the same, colours included, another target's differs in shape and
+colour, and the base's is left as it was; for each of the ten kinds, its first three seeds' land
+(`_check_kinds`): the biome the planet's kind, within 20 % of the home's triangles, no rock, outcrop or
+liquid vertex inside the kerb's outer face, the ground exactly flat 0.95 `TERRAIN_FLAT` out all
+round, and two planets of a kind on different land, each one's triangles and build time logged; the first
+field's battle opened as a rival colony stands on its planet's palette and kind on a terrain material
+of its own; and a planet's land builds about as fast as the home's (four home landscapes and one of each
+kind in turn, `BaseView.setup` timed, the medians compared; the battles' opening times are logged).
+Then, after the home's tile (the same field as a practice raid), each kind's first two seeds and the
+extreme palettes over the 3,000 (the reddest ground, the palest, the darkest, the most saturated, the
+greenest): the first field's outpost on that planet as a rival colony, a few units deployed and four
+Rangers kept so the deploy mask stays up, run to tick 70 and paused; rendered, its frame's draw calls
+and primitives against the home's tile's (within 15 calls and 10 %), then the planet as the system
+screen draws it inset at the left, and the shot `planet-<n>-<what>`; for the home and each kind's first
+planet, the land wide with no HUD, `land-<kind>`, and the field's ground close at its far corner,
+`field-<kind>`; last `sheet.png`, `land.png` and `field.png`, every shot at half size, four to a row. About two minutes headless, four rendered.
 
 `scenarios/battle_view.gd` drives the battle view and its attack HUD
 (`docs/reference/battle-view.md`, `docs/reference/hud.md`, **Battle HUD**) on the debug build's
