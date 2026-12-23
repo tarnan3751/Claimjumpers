@@ -1094,7 +1094,8 @@ func _lay_out_labels(delta: float = 0.0) -> void:
 ## foot. Fitted off the whole framing, they are fitted again when the camera comes back to rest on it,
 ## so they are right there too. Called every frame the map shows, so a camera at rest still gets them.
 func _fit_sky(delta: float) -> void:
-	if is_moving() or not _fit_labels_laid or _view.camera.is_easing():
+	# The camera at rest: no ease, no finger on it, no glide (SystemCamera.is_resting).
+	if is_moving() or not _fit_labels_laid or not _view.camera.is_resting():
 		_sky_fit_waited += delta if _sky_fit else 0.0
 		return
 	var camera := _view.camera

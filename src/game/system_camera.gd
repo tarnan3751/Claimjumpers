@@ -244,6 +244,11 @@ func is_easing() -> bool:
 	return _ease_at >= 0.0
 
 
+## Whether the camera is at rest: no ease under way, no finger holding it, no glide after a drag.
+func is_resting() -> bool:
+	return _ease_at < 0.0 and not _holding and not _gliding
+
+
 ## Ends the ease under way at its end.
 func finish_ease() -> void:
 	if _ease_at >= 0.0:

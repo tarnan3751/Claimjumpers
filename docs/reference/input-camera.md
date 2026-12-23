@@ -307,6 +307,7 @@ orthographic of the same framing at the focus. Every framing is worked out by ha
 | `zoom_at(factor, screen_pos)` | `factor > 1` zooms in; the plane's point under `screen_pos` stays put; it ends an ease or a glide (a drag that a second finger turned into a pinch let go into one). |
 | `hold()`, `release()` | A drag started and ended: while held the pan's speed is tracked from the drag's own pans only (a pinch's pans never count); let go, the view glides on at that speed, dying exponentially (`GLIDE_DECAY` 7 a second, at most `GLIDE_MAX` 30 units a second, stopping at a bound along its axis). |
 | `ease_to(focus, distance, seconds)`, `is_easing()`, `finish_ease()`, `stop()` | A smoothstep ease to a framing; a pan or a pinch ends it. |
+| `is_resting()` | No ease under way, no finger holding the camera and no glide after a drag: what the system map waits for before it fits the sky's far features. |
 | `project(point, focus, distance, view)`, `screen_radius(...)` | A point's screen position and a sphere's screen radius were the view there. |
 | `fit(centres, radii, room, view, below = 0, nearest = -1)` | The view (focus x, z and distance as a `Vector4`) that frames those spheres as large as they fit inside `room`, centred, each with `below` pixels kept under it, no nearer than `min_distance` (or `nearest` when given). |
 | `centre_at(point, spot, distance, view)` | The focus that puts a plane point at a screen point. |

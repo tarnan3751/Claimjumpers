@@ -910,6 +910,8 @@ func _feature_counts(main: MainScript, map: SystemMap) -> void:
 ## - opened the quick way back from a battle on a set not shown before, and opened again on the same
 ##   set: wholly in within FADE_IN_MOST each; after each opening, every feature as drawn clear of every
 ##   planet, label and other feature (_drawn_check);
+## - a scan: the old features, their places unchanged, seen part-way faded out on FADE_FRAMES frames
+##   before the new ones come;
 ## - a scan, a two-finger pan ten frames in and then nothing: wholly in within FIT_LATE_MOST of the scan;
 ##   a planet selected and let go: still wholly in;
 ## - back on the whole framing after that fit (taken off it), the features fitted again for it (out and
@@ -953,6 +955,23 @@ func _fades(main: MainScript, map: SystemMap) -> void:
 			await frames(1)
 		await frames(4)
 		await _drawn_check(main, map, "opened %s" % way[0])
+	# A scan: the old far features, as they were, fade out before the new ones come.
+	var old: PackedVector4Array = material.get_shader_parameter("features")
+	state.sector.sector_seed = SECTOR_SEED + 414141
+	state.sector.epoch = _epoch + 414141
+	var fading_out := 0
+	var scanned := Time.get_ticks_msec()
+	state.changed.emit()
+	while Time.get_ticks_msec() - scanned < 8000:
+		await frames(1)
+		var now: PackedVector4Array = material.get_shader_parameter("features")
+		var alpha := _alpha(material)
+		if now == old and alpha > 0.02 and alpha < 0.98:
+			fading_out += 1
+		if now != old and alpha >= 0.999:
+			break
+	say("system_sky: a scan: the old far features faded out on %d frames before the new ones came" % fading_out)
+	check(fading_out >= FADE_FRAMES, "a scan fades the old far features out, as they were (%d frames part-way)" % fading_out)
 	# A scan, a two-finger pan ten frames in, then nothing.
 	var view := map.view()
 	state.sector.sector_seed = SECTOR_SEED + 424242

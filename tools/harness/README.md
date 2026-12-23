@@ -393,7 +393,9 @@ however the map opens and is handled, the map not `instant`: opened the player's
 shown before, wholly in within 3 s of the Expedition button's press and seen part-way on 3 frames at
 least (measured 1.20 s); opened the quick way back from a battle on a set not shown before (0.30 s)
 and again on the same set (at once); after each opening, every feature as drawn clear of every planet,
-label and other feature; a scan with a two-finger pan ten frames in and then nothing, wholly in within
+label and other feature; a scan, the old features, their places unchanged, seen part-way faded out on
+3 frames at least before the new ones come (measured 148); a scan with a two-finger pan ten frames in
+and then nothing, wholly in within
 2.5 s (measured 1.15 s), a planet selected and let go and the features still in, and back on the
 whole framing the features fitted again for it and clear as drawn there; a resize fading them out and
 in again (round 2's code: no feature after an opening the player's way, none after the pan, no refit,
