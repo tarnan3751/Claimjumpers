@@ -1,8 +1,8 @@
 class_name HudIcon
 extends Control
 ## A HUD icon drawn in code, vector, from no asset file, in the set the maintainer chose, "Sticker"
-## (docs/reference/hud.md, **Icons**), but for the emblems: the three resources and the drones are
-## pictures of models (src/game/models/emblems.gd) from the emblems' sheet (EMBLEM_SHEET, baked by the
+## (docs/reference/hud.md, **Icons**), but for the emblems: the three resources, the drones and the
+## abilities' effects are pictures of models (src/game/models/emblems.gd) from the emblems' sheet (EMBLEM_SHEET, baked by the
 ## bake_emblems scenario), each baked in several sizes and drawn from the one for the pixels it covers
 ## (EMBLEM_TIERS), each with its sticker's edge in the picture. The set's icons are chunky objects in
 ## full colour, each part a
@@ -55,26 +55,31 @@ const BURST_INNER := 0.74
 const BURST_TURN := 10.0
 const BURST_OUTLINE := 2.5
 const BURST_SHADOW := Vector2(3, 3)
-## The emblems' sheet (the bake_emblems scenario writes it): each emblem's picture in seven tiers, in the
-## order of EMBLEMS, a tier's pictures side by side in a row of cells from its corner, each centred in
+## The emblems' sheet (the bake_emblems scenario writes it): each emblem's picture in seven tiers, the
+## abilities' in an eighth, in the order of EMBLEMS, a tier's pictures side by side in a row of cells from
+## its corner, each centred in
 ## its cell, the rest of the cell clear so no mipmap reaches a neighbour; and a white block
 ## (EMBLEM_WHITE). Imported with its mipmaps, and preloaded (EMBLEM_TEXTURE), so it ships with the HUD.
 ## EMBLEM_SHEET_SIZE is the layout the bake writes; the pens map texels by the texture's own size, and the
 ## icon_sheet scenario checks the two agree and every tier's cells lie inside the sheet.
-const EMBLEMS: Array[String] = ["metal", "crystal", "antimatter", "drones"]
+const EMBLEMS: Array[String] = ["metal", "crystal", "antimatter", "drones", "swarm", "emp", "strike"]
 const EMBLEM_SHEET := "res://assets/textures/emblems.png"
 const EMBLEM_TEXTURE: Texture2D = preload("res://assets/textures/emblems.png")
-const EMBLEM_SHEET_SIZE := Vector2i(1024, 384)
+const EMBLEM_SHEET_SIZE := Vector2i(1280, 696)
 ## Each tier: [its pictures' side, its cell's side, its row's corner x, y, whether it holds the small
-## builds]. The build follows the icon's size in canvas units: at SMALL_SIZE and under the models'
+## builds, the first emblem it holds (in EMBLEMS; the rest after it)]. The eighth, 224 px, holds only the
+## abilities, whose pictures fill their cards' art blocks: a make card's picture is 196 by 106 canvas
+## units (Hud.ABILITY_PICTURE_INSET), so its square 106 and its picture 138 across, 224 physical px on a
+## phone's 1.625 scale. The build follows the icon's size in canvas units: at SMALL_SIZE and under the models'
 ## small builds, under a heavier line, with no keyline and no shadow; above it the large builds as
 ## stickers. The resolution follows the physical pixels the picture covers (its size in canvas units
 ## times the canvas's scale on the screen, emblem_tier_for): the smallest tier of its build at least as
 ## large, so a picture is never enlarged while a larger one exists and is shrunk by at most about 1.5
 ## (the steps between tiers, and a 20 px cost icon on a 1280-wide screen, 1.55).
-const EMBLEM_TIERS: Array[Array] = [[36, 52, 704, 0, true], [48, 64, 704, 52, true], [72, 88, 0, 296, true],
-	[56, 72, 352, 296, false], [72, 88, 480, 176, false], [104, 120, 0, 176, false], [160, 176, 0, 0, false]]
-const EMBLEM_WHITE := Rect2i(960, 0, 48, 48)
+const EMBLEM_TIERS: Array[Array] = [[36, 52, 840, 176, true, 0], [48, 64, 504, 384, true, 0],
+	[72, 88, 0, 296, true, 0], [56, 72, 0, 384, false, 0], [72, 88, 616, 296, false, 0], [104, 120, 0, 176, false, 0],
+	[160, 176, 0, 0, false, 0], [224, 240, 0, 456, false, 4]]
+const EMBLEM_WHITE := Rect2i(1232, 0, 48, 48)
 ## How far an emblem's picture reaches past the icon's square, each way, as a share of its side: a
 ## sticker's, and a small build's, less, so a cost row's digits keep clear of it.
 const EMBLEM_GROW := 0.15
@@ -125,7 +130,7 @@ static func extent_of(rect: Rect2, kind: String = "") -> Rect2:
 	var emblem := EMBLEMS.find(kind)
 	if emblem >= 0:
 		var quad := _emblem_quad(box)
-		var cover := _emblem_cover(emblem, emblem_tier(side, 1.0))
+		var cover := _emblem_cover(emblem, emblem_tier(side, 1.0, emblem))
 		return Rect2(quad.position + cover.position * quad.size, cover.size * quad.size)
 	if side <= SMALL_SIZE:
 		return box.grow(SMALL_OUTLINE / 2.0 * side / ICON_BOX + Pen.FEATHER / 2.0)
@@ -134,30 +139,30 @@ static func extent_of(rect: Rect2, kind: String = "") -> Rect2:
 	return box.grow_individual(grow, grow, grow + STICKER_SHADOW.x * scale, grow + STICKER_SHADOW.y * scale)
 
 
-## Where emblem `index` (in EMBLEMS) lies in the emblems' sheet, in `tier` (EMBLEM_TIERS).
+## Where emblem `index` (in EMBLEMS) lies in the emblems' sheet, in `tier` (EMBLEM_TIERS), which holds it.
 static func emblem_rect(index: int, tier: int) -> Rect2i:
 	var entry: Array = EMBLEM_TIERS[tier]
 	var side: int = entry[0]
 	var cell: int = entry[1]
 	var gutter := (cell - side) / 2
-	return Rect2i(int(entry[2]) + index * cell + gutter, int(entry[3]) + gutter, side, side)
+	return Rect2i(int(entry[2]) + (index - int(entry[5])) * cell + gutter, int(entry[3]) + gutter, side, side)
 
 
-## The tier (EMBLEM_TIERS) an emblem `side` canvas units across is drawn from on a canvas scaled
-## `pixel_scale` times on the screen.
-static func emblem_tier(side: float, pixel_scale: float) -> int:
+## The tier (EMBLEM_TIERS) emblem `emblem`, `side` canvas units across, is drawn from on a canvas
+## scaled `pixel_scale` times on the screen.
+static func emblem_tier(side: float, pixel_scale: float, emblem: int) -> int:
 	var small := side <= SMALL_SIZE
-	return emblem_tier_for(small, _emblem_quad(Rect2(0, 0, side, side)).size.x * pixel_scale)
+	return emblem_tier_for(small, _emblem_quad(Rect2(0, 0, side, side)).size.x * pixel_scale, emblem)
 
 
-## The tier of the small or the large builds whose pictures cover `pixels` physical pixels: the smallest
-## at least that large, or the largest.
-static func emblem_tier_for(small: bool, pixels: float) -> int:
+## The tier of the small or the large builds, among those holding emblem `emblem`, whose pictures cover
+## `pixels` physical pixels: the smallest at least that large, or the largest.
+static func emblem_tier_for(small: bool, pixels: float, emblem: int) -> int:
 	var best := -1
 	var largest := -1
 	for tier: int in EMBLEM_TIERS.size():
 		var entry: Array = EMBLEM_TIERS[tier]
-		if bool(entry[4]) != small:
+		if bool(entry[4]) != small or emblem < int(entry[5]):
 			continue
 		var side: int = entry[0]
 		if largest < 0 or side > int(EMBLEM_TIERS[largest][0]):
@@ -655,21 +660,6 @@ static func _table() -> Dictionary[String, IconDef]:
 			_circ(32, 32, 4.5).ink().large(),
 			_path("M13,55 L51,9").accent("FF3B5C").stroked(7).sil(true),
 		]),
-		"swarm": IconDef.new("8CFF5A", "D8FFC2", "3FB81E", [
-			_hexagon(51, 15, 8.5, 30).dark(),
-			_hexagon(53, 46, 6.5, 30).dark(),
-			_hexagon(28, 34, 22, 30).shaded([_poly([28, 12, 8.9, 23, 8.9, 45, 14, 48, 14, 26, 28, 18]).light().large()]),
-			_plus(28, 34, 12, 4.4).paper(),
-		]),
-		"emp": IconDef.new("5B8CFF", "B9CEFF", "2A4FC0", [
-			_circ(32, 32, 24).stroked(6),
-			_poly([38, 2, 16, 35, 29, 35, 24, 62, 49, 26, 35, 26, 42, 2]).accent("FFE135").sil(true),
-		]),
-		"strike": IconDef.new("FF3B5C", "FF8FA3", "B8143A", [
-			_circ(27, 38, 19).stroked(6),
-			_circ(27, 38, 5.5),
-			_poly([53, 3, 61, 11, 40, 32, 44, 36, 22, 43, 29, 21, 33, 25]).accent("FFE135").sil(true),
-		]),
 		"human": IconDef.new("FF8A1F", "FFD08F", "C7500A", [
 			_rr(19, 48, 26, 9, 3).dark(),
 			_path("M9,36 C9,19 19,8 32,8 C45,8 55,19 55,36 L55,44 Q55,51 48,51 L16,51 Q9,51 9,44 Z").shaded([
@@ -783,14 +773,6 @@ static func _gear(cx: float, cy: float, r1: float, r2: float, n: int) -> Part:
 	for i: int in n:
 		for at: Vector2 in [Vector2(-0.30, r2), Vector2(-0.18, r1), Vector2(0.18, r1), Vector2(0.30, r2)]:
 			points.append(Vector2(cx, cy) + Vector2.from_angle(deg_to_rad(i * step + at.x * step - 90.0)) * at.y)
-	return _part_of([points], true)
-
-
-## A hexagon round (`cx`, `cy`), its corners `r` out, the first at `degrees`.
-static func _hexagon(cx: float, cy: float, r: float, degrees: float) -> Part:
-	var points := PackedVector2Array()
-	for i: int in 6:
-		points.append(Vector2(cx, cy) + Vector2.from_angle(deg_to_rad(degrees + i * 60.0)) * r)
 	return _part_of([points], true)
 
 
@@ -1105,7 +1087,7 @@ class Pen:
 		uvs.resize(_flat_points.size())
 		uvs.fill(Rect2(HudIcon.EMBLEM_WHITE).get_center() / sheet)
 		for k: int in _emblem_starts.size():
-			var tier := HudIcon.emblem_tier_for(_emblem_small[k], _emblem_widths[k] * pixel_scale)
+			var tier := HudIcon.emblem_tier_for(_emblem_small[k], _emblem_widths[k] * pixel_scale, _emblem_ids[k])
 			var texels := Rect2(HudIcon.emblem_rect(_emblem_ids[k], tier))
 			var corners := PackedVector2Array([texels.position, Vector2(texels.end.x, texels.position.y), texels.end,
 				Vector2(texels.position.x, texels.end.y)])

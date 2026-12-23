@@ -386,10 +386,14 @@ const UPGRADE_KEY := "upgrade"
 ## The abilities' cards' and tiles' variations' key, as a category's (card_variation, tile_variation):
 ## the Foundry's nanite green.
 const ABILITIES := "abilities"
-## The army panel (docs/reference/hud.md, **Army panel**): its cards are build cards (_build_card),
-## an ability's emblem EMBLEM_SIZE on its coin over the block; its queue column QUEUE_WIDTH wide
-## behind a QUEUE_DIVIDER ink line, its padding (left, top, right).
-const EMBLEM_SIZE := Vector2(96, 96)
+## The army panel (docs/reference/hud.md, **Army panel**): its cards are build cards (_build_card), an
+## ability's picture filling the block as a unit's does; its queue column QUEUE_WIDTH wide behind a
+## QUEUE_DIVIDER ink line, its padding (left, top, right).
+## An ability's picture on an army card: the unit picture's room, this much shorter and this much lower,
+## so the picture (which holds its sticker's edge and some room round it) reaches the block's top no
+## further than a unit's and overlaps the name plate as a unit's does.
+const ABILITY_PICTURE_INSET := 14.0
+const ABILITY_PICTURE_DROP := 10.0
 const QUEUE_WIDTH := 400.0
 const QUEUE_DIVIDER := 4.0
 const QUEUE_PAD: Array[int] = [16, 12, 16]
@@ -4021,8 +4025,8 @@ func _build_queue_column(parent: Control) -> void:
 
 ## An army card for the unit or, with `ability`, the ability `id`: a build card (_build_card) in the
 ## army's or the abilities' colour, turned one way or, `alternate`, the other, its name the unit's or
-## the ability's; a unit's picture is the card's (_set_pictures), an ability's emblem on its coin
-## stands over the block instead. Its refresh fills the rest.
+## the ability's; a unit's picture is the card's (_set_pictures), an ability's emblem fills the same
+## room over the block instead, as large as a unit's picture. Its refresh fills the rest.
 func _build_army_card(id: String, ability: bool, alternate: int) -> ArmyCard:
 	var army := ArmyCard.new()
 	var tint := ABILITIES if ability else _catalog.category_of(_catalog.unit_producer(id))
@@ -4030,8 +4034,8 @@ func _build_army_card(id: String, ability: bool, alternate: int) -> ArmyCard:
 	if ability:
 		army.glyph = HudIcon.new()
 		army.glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		army.glyph.size = EMBLEM_SIZE
-		army.glyph.position = Vector2((CARD_SIZE.x - EMBLEM_SIZE.x) / 2.0, BORDER + (CARD_HEADER - EMBLEM_SIZE.y) / 2.0 - 4)
+		army.glyph.position = army.card.picture.position + Vector2(0, ABILITY_PICTURE_DROP)
+		army.glyph.size = army.card.picture.size - Vector2(0, ABILITY_PICTURE_INSET)
 		show_ability_glyph(army.glyph, _catalog, id)
 		var face := army.card.face
 		face.add_child(army.glyph)

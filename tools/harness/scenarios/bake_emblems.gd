@@ -37,7 +37,10 @@ const SUPERSAMPLE := 4
 ## Each tier's look, in the order of HudIcon.EMBLEM_TIERS, in the picture's final pixels: the models'
 ## ink line, the paper keyline, the ink past it and the hard shadow's offset (the small tiers, as
 ## HudIcon's small drawing, no keyline and no shadow, a heavier line for their size), and how much the
-## picture is sharpened at its side (an unsharp mask).
+## picture is sharpened at its side (an unsharp mask). The abilities' pictures (LIGHT_EDGE) take the troop
+## pictures' lighter edge instead at TROOP_EDGE_FROM px and over, the sizes their cards draw them at as
+## large as a troop's, so it does not weigh on the card's block (_look); every other emblem keeps the
+## sticker's edge on every tier, the same on every screen.
 const LOOKS := [
 	{"ink_line": 1.6, "keyline": 0.0, "ink": 1.8, "shadow": Vector2.ZERO, "sharpen": 0.6},
 	{"ink_line": 1.9, "keyline": 0.0, "ink": 2.2, "shadow": Vector2.ZERO, "sharpen": 0.6},
@@ -46,7 +49,12 @@ const LOOKS := [
 	{"ink_line": 1.8, "keyline": 2.8, "ink": 2.0, "shadow": Vector2(2.4, 2.8), "sharpen": 0.5},
 	{"ink_line": 2.4, "keyline": 4.0, "ink": 2.8, "shadow": Vector2(3.4, 4.0), "sharpen": 0.5},
 	{"ink_line": 3.2, "keyline": 6.0, "ink": 4.0, "shadow": Vector2(5.0, 6.0), "sharpen": 0.5},
+	{"ink_line": 4.2, "keyline": 8.4, "ink": 5.6, "shadow": Vector2(7.0, 8.4), "sharpen": 0.4},
 ]
+## The emblems whose large pictures take the troop pictures' edge (the abilities, by their effects), and
+## the side from which they do.
+const LIGHT_EDGE: Array[String] = ["swarm", "emp", "strike"]
+const TROOP_EDGE_FROM := 104
 const DISTANCE := 50.0
 
 
@@ -71,7 +79,7 @@ func run(main: MainScript) -> void:
 	sheet.fill(Color(Hud.INK, 0.0))
 	sheet.fill_rect(HudIcon.EMBLEM_WHITE, Color.WHITE)
 	for tier: int in HudIcon.EMBLEM_TIERS.size():
-		for k: int in Emblems.NAMES.size():
+		for k: int in range(int(HudIcon.EMBLEM_TIERS[tier][5]), Emblems.NAMES.size()):
 			var name: String = Emblems.NAMES[k]
 			var picture := await _picture(main, name, tier)
 			var cell := HudIcon.emblem_rect(k, tier)
@@ -123,7 +131,8 @@ func _fingerprint() -> String:
 							numbers.append_array(array as PackedInt32Array)
 			lines.append("%s %s %d %s" % [name, "small" if small else "large", p.body.triangle_count(),
 				_md5(numbers.to_byte_array())])
-	lines.append("looks %s" % _md5(var_to_str([Emblems.POSES, HudIcon.EMBLEM_TIERS, LOOKS]).to_utf8_buffer()))
+	lines.append("looks %s" % _md5(var_to_str([Emblems.POSES, HudIcon.EMBLEM_TIERS, LOOKS, LIGHT_EDGE,
+		TROOP_EDGE_FROM]).to_utf8_buffer()))
 	return "\n".join(lines) + "\n"
 
 
@@ -134,9 +143,23 @@ func _md5(bytes: PackedByteArray) -> String:
 	return context.finish().hex_encode()
 
 
+## Emblem `name`'s look in `tier`: the tier's (LOOKS), or for an ability at TROOP_EDGE_FROM px and over
+## the troop pictures' edge (ModelPreview's KEYLINE, EDGE_INK and EDGE_SHADOW at its 160 px), scaled to
+## the picture's side.
+func _look(name: String, tier: int) -> Dictionary:
+	var look: Dictionary = (LOOKS[tier] as Dictionary).duplicate()
+	var side: int = HudIcon.EMBLEM_TIERS[tier][0]
+	if LIGHT_EDGE.has(name) and side >= TROOP_EDGE_FROM:
+		var scale := side / float(ModelPreview.SIZE)
+		look["keyline"] = ModelPreview.KEYLINE * scale
+		look["ink"] = ModelPreview.EDGE_INK * scale
+		look["shadow"] = ModelPreview.EDGE_SHADOW * scale
+	return look
+
+
 ## Emblem `name`'s picture in `tier`, edged, at its final side.
 func _picture(main: MainScript, name: String, tier: int) -> Image:
-	var look: Dictionary = LOOKS[tier]
+	var look := _look(name, tier)
 	var small: bool = HudIcon.EMBLEM_TIERS[tier][4]
 	var side: int = HudIcon.EMBLEM_TIERS[tier][0]
 	var render := side * SUPERSAMPLE

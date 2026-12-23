@@ -824,10 +824,11 @@ build's largest, shrunk by at most 1.6.
 
 `scenarios/bake_emblems.gd` is the emblems' generator (`docs/reference/hud.md`, **Icons**;
 `docs/reference/art-style.md`, **Emblems**), run by hand when an emblem's model or its look changes:
-`tools/harness/run.sh bake_emblems --rendered` renders each emblem model in each of the sheet's seven
-tiers (the small build in the three small ones; four times over, MSAA, shrunk, the sticker's edge added,
-sharpened, any gap the model encloses filled with ink so the paper keyline runs round the outer
-silhouette only) and writes the sheet over
+`tools/harness/run.sh bake_emblems --rendered` renders each emblem model in each of the sheet's tiers
+that holds it (the small build in the three small ones; the abilities also in their own 224 px tier,
+and with the troop pictures' lighter edge from 104 px; four times over, MSAA, shrunk, the sticker's
+edge added, sharpened, any gap the model encloses filled with ink so the paper keyline runs round the
+outer silhouette only) and writes the sheet over
 `assets/textures/emblems.png`, with a copy and a doubled view on the panel's colour
 (`emblems-on-panel-2x.png`) in its output directory, and the models' fingerprint beside the sheet,
 `assets/textures/emblems_fingerprint.txt` (per emblem and build its triangles and an MD5 of its meshes'
@@ -842,8 +843,14 @@ rebake fails it (shown: a shard's height changed fails it until the rebake).
 HUD draws, every meter shown (a fresh base's metal and crystal and the drone meter) carries its emblem,
 and, rendered, the picture is on the screen in that frame (at least 60 texels of its paper keyline
 inside what the icon covers); then on the first frame after Template base, the antimatter meter too.
-With the emblem's picture left out of the pen it fails on every meter (0 keyline texels); with a
-meter's kind changed it fails on that meter.
+Then the abilities' pictures, the same emblems: the Nanite Foundry's making page opened through its
+Make, every make card carrying its ability's effect's emblem on the frame after (the page slides in,
+so the pictures' pixels are checked once it is open: hiding them for a frame changes at least 300
+texels each); and the practice raid opened with every ability in stock, every deploy card carrying its
+picture, drawn, on the battle's first frame; last, one ability cast, its last in stock, and its card
+spent (`tray-spent`). With the emblem's picture left out of the pen it fails on
+every meter (0 keyline texels) and every ability card (0 texels); with a meter's kind changed it fails
+on that meter.
 
 `scenarios/figures.gd` is the humanoid design study (`docs/reference/art-style.md`, **Figures**):
 on the field, the base's own views hidden, a row of figures (`Figures`), each on a small concrete

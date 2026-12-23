@@ -283,20 +283,28 @@ icon takes the locked cards' shader (`locked.gdshader`, as its control's materia
 card's ability emblem, a spent deploy card's, the icon sheet's greyed column. Nothing in the HUD
 stands on a coin or a disc.
 
-**Emblems.** The kinds **metal**, **crystal**, **antimatter** and **drones** (`HudIcon.EMBLEMS`) are
-photographs of comic models on the material kit (`src/game/models/emblems.gd`; `art-style.md`,
-**Emblems**), so a resource has one face wherever the HUD shows it, the same world's as the buildings
+**Emblems.** The kinds **metal**, **crystal**, **antimatter** and **drones**, and the abilities' effects
+**swarm**, **emp** and **strike** (`HudIcon.EMBLEMS`), are photographs of comic models on the material
+kit (`src/game/models/emblems.gd`; `art-style.md`, **Emblems**), so a resource or an ability has one
+face wherever the HUD shows it, the same world's as the buildings
 and the troops: **metal** three steel-blue ingots stacked two and one, a bright bevel round each top
 (small, one chunky ingot, its light top, bevel and stamp); **crystal** a cluster of magenta-violet
 shards on a low rock, the harvester's crystal; **antimatter** an atom, the old icon's idea built as an object: a glossy
 indigo-blue core with a white highlight in two thick hot pink rings crossed as an X, passing in front of
 it and behind, with yellow electrons (small, the core larger, no electrons), its blue core and its X
 parting it from the crystal's magenta shards and from a ringed planet; **drones** the construction drone simplified, its orange saucer and
-canopy, a big cyan lens on its nose and four rotors in plain cream guards. The pictures are baked, never
+canopy, a big cyan lens on its nose and four rotors in plain cream guards; **swarm** (the repair swarm) a
+chunky nanite-green hexagon turned three quarters to the camera with a white cross on its face, smaller
+nanites tumbling round it; **emp** (the EMP burst) the old icon's lightning bolt as a solid object, a
+chunky yellow slab turned so its thickness shows, deeper orange-yellow sides and a white highlight, over
+an electric blue starburst with a paler core and fat blue-white spark shards, the blue holding it on the
+tray's yellow block; **strike** (the orbital strike) a long cream warhead,
+its red nose down and forward, big red fins, a small flame and white speed streaks behind it, diving at
+the red-and-white strike marker lying on the ground a clear drop below. The pictures are baked, never
 rendered while the game runs: the `bake_emblems` scenario (`tools/harness/run.sh bake_emblems
 --rendered`) renders each model four times over its picture's side with MSAA, shrinks it, fills the
 gaps it encloses with ink (between the atom's rings and its core), edges it round its outer silhouette
-and writes them into one sheet, `assets/textures/emblems.png` (1024x384), committed with its `.import`
+and writes them into one sheet, `assets/textures/emblems.png` (1280x696; 4.5 MB in video memory with its mipmaps), committed with its `.import`
 (lossless, mipmaps on) and preloaded by `HudIcon` (`EMBLEM_TEXTURE`), so the meters have them on the
 first frame drawn (the `hud_emblems` scenario). The bake depends on the GPU and its driver: rebaked on
 another machine the sheet comes out a little different, so it is rebaked only when an emblem changes.
@@ -306,11 +314,16 @@ Beside the sheet the bake writes the models' fingerprint (`emblems_fingerprint.t
 texels by the texture's own size) and every tier's cells lie inside it.
 
 Each emblem is baked in **seven tiers** (`EMBLEM_TIERS`): its small build at 36, 48 and 72 px, its large
-build at 56, 72, 104 and 160. The **build** follows the icon's size in canvas units: at 32 and under
+build at 56, 72, 104 and 160; the abilities in an eighth too, 224 px, for their cards' pictures on a
+phone (a make card's picture is 138 canvas units across, 224 physical px at 1.625; a tier names the
+first emblem it holds). The **build** follows the icon's size in canvas units: at 32 and under
 (`SMALL_SIZE`) the small build (fewer parts, fatter, flat surfaces, lighter tones) under a heavier line
 with no keyline and no shadow, as the set's small drawings; above it the large build with the cards'
-sticker (a paper keyline, ink past it, the ink again as the hard shadow; at 160 px the keyline 6 px, the
-ink 4 and the shadow (5, 6), less in step below). The **resolution** follows the physical pixels the
+sticker (a paper keyline, ink past it, the ink again as the hard shadow; at 104 px the keyline 4 px, the
+ink 2.8 and the shadow (3.4, 4), at 160 the keyline 6, the ink 4 and the shadow (5, 6), less in step
+below, the same on every screen; the abilities' pictures at 104 px and over take the troop pictures'
+lighter edge instead, the keyline 4 px, the ink 2.5 and the shadow (3, 3.5) at 160 and in step with
+their side, so the sticker does not weigh on their cards' blocks). The **resolution** follows the physical pixels the
 picture covers: its size in canvas units times the canvas's scale on the screen (the control's
 transform within its canvas times its viewport's to the screen, read when the pen draws, as the control
 is built or resized; `Pen.draw`, `emblem_tier_for`), and the picture is the smallest tier of its build
@@ -340,10 +353,10 @@ navy screen with a cyan sweep, a cyan ring and a yellow blip. The unit classes b
 (`catalog.unit_crew`), kept on the icon sheet (`icon_sheet`; the army panel's cards and queue show the
 unit's own picture, **Pictures**): **human** an orange helmet with a cyan visor, **piloted** an orange
 tank, a cyan window on its turret, three paper wheels, **autonomous** an orange robot head, cyan eyes on
-an ink visor, an antenna. An ability's emblem by its effect (`catalog.ability_effect`, set by
-`Hud.show_ability_glyph`), on the making and research cards, the making queue's entries and the
-battle's deploy tray and result: **swarm** a green hexagon nanite with a paper "+" and two small dark
-ones, **emp** a blue ring broken by a yellow bolt, **strike** a red target struck by a yellow arrow.
+an ink visor, an antenna. An ability's picture is its effect's emblem (**Emblems**, above;
+`catalog.ability_effect`, set by `Hud.show_ability_glyph`), on the making and research cards, the making
+queue's entries and the battle's deploy tray and result; a spent or locked card greys it with
+`locked.gdshader` as any icon.
 Any other kind draws a cyan gem. **starburst** is a count's badge, not an icon of the set: a
 12-point burst, its inner radius 74 % of its outer (`BURST_INNER`), turned 10 degrees, flat yellow in a
 2.5 px ink outline over a 3 px hard shadow, both in pixels whatever its size (the Expedition button's
@@ -804,7 +817,9 @@ scrolled back to its start when the panel opens.
 block in its colour with its band and halftone (a unit's its producer's category's, the army
 orange; an ability's the Foundry's nanite green, the `abilities` variations), the unit's picture
 filling the block (`ModelPreview.unit_key` at its researched level's tier, `UnitModels.tier_of`,
-cropped as a building's) or an ability's emblem, 96 px, over the block (**Icons**), the name on its slanted ink strip, the cost row under the same fit rule (`_show_cost`,
+cropped as a building's) or an ability's emblem filling the same room, as large as a unit's picture,
+10 px lower and 14 shorter (`ABILITY_PICTURE_DROP`, `ABILITY_PICTURE_INSET`: the picture holds its
+edge and some room round it, so it reaches the block's top no further than a unit's) (**Icons**), the name on its slanted ink strip, the cost row under the same fit rule (`_show_cost`,
 `COST_FITS`), and one line for the time after the paper `clock`, and on a training card the unit's
 housing after the army's icon, in `InkCardTime` (17 px, ink dim). Added to a build card's parts: the
 level on a paper chip at the top left ("LV 1", `LevelText` on a slanted paper strip with a 3 px ink
@@ -1387,8 +1402,8 @@ lower; a header block 80 tall (`CARD_HEADER`) in the card's colour with its ligh
 halftone, a 4 px ink line under it: the army's orange (`MaterialKit.ARMY`) for a unit, the ability's
 effect's colour (`Hud.ABILITY_COLORS`) for an ability. Their variations are
 `Hud.deploy_variation(tint, state, alternate)`, built for each of those colours in the theme. On the
-block the unit's picture (70×70, at its attacker's level's tier) or the ability's emblem
-(58 px, **Icons**); across the block's foot the name on a slanted ink strip, turned -2
+block the unit's picture (70×70, at its attacker's level's tier) or the ability's emblem at the same
+size (**Icons**); across the block's foot the name on a slanted ink strip, turned -2
 degrees, in Bangers 19 in paper with its letters spread 1 px (`DeployName`), or, when that is wider
 than 94 px (`NAME_ROOM`), tight (`DeployNameTight`), or at 17 (`DeployNameSmall`); a name wider than its room even then
 (none shipped is) is cut at 94 px with an ellipsis, so it never runs past its strip; at the
@@ -1426,7 +1441,9 @@ either side when that is less; its column, top to bottom, 10 apart:
 - "ARMY DEPLOYED" (or "NO UNITS DEPLOYED") over a tile per unit type deployed (the result's
   `deployed`) and then, after a 12 px gap, per ability used (`abilities_used`): paper, 72×72, a
   4 px ink border and a 5 px shadow, turned -2 and +1.5 degrees in turn (their boxes one triangle
-  array, `BattleHud.TileArt`), the unit's picture at 60 px or the ability's emblem at 50, and the
+  array, `BattleHud.TileArt`), the unit's picture at 60 px or the ability's emblem at 48 (`TILE_EMBLEM`: its picture reaches past
+its square, so at 48 it keeps inside the tile's paper and runs under the count's chip no further than a
+unit's picture, which `battle_view` checks), and the
   count "×40" in Bangers 20 in ink on a yellow chip reaching 8 px past the tile's lower right corner;
   the tiles 14 apart, in rows that wrap: eleven unit types and three abilities take two rows and fit
   at 1280×720 with nothing scrolled;

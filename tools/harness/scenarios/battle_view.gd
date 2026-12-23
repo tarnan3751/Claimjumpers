@@ -505,6 +505,23 @@ func _check_result(main: MainScript, hud: BattleHud) -> void:
 	check(safe.encloses(panel) and panel.size.y <= FIT_HEIGHT and panel.encloses(back),
 		"the result's panel (y %.0f to %.0f, %.0f tall) lies inside the safe area (%s) and fits %.0f px, Return (y %.0f to %.0f) inside it"
 		% [panel.position.y, panel.end.y, panel.size.y, safe, FIT_HEIGHT, back.position.y, back.end.y])
+	# Each ability's picture keeps inside its tile's paper, inside the border, and runs under its count's
+	# chip no further than a unit's picture does (an emblem's picture reaches past its square).
+	var unit_picture := Rect2((BattleHud.TILE_SIZE - BattleHud.TILE_PICTURE) / 2.0, BattleHud.TILE_PICTURE)
+	for node: Node in hud.result_content().find_children("*", "HudIcon", true, false):
+		var glyph := node as HudIcon
+		# An ability's picture, by its effect (the loot's coins above are resources' emblems).
+		if not Hud.ABILITY_COLORS.has(glyph.kind):
+			continue
+		var tile := glyph.get_parent() as Control
+		var paper := Rect2(Vector2.ZERO, tile.size).grow(-Hud.BORDER)
+		var chip: Control = tile.find_children("*", "PanelContainer", false, false)[0]
+		var drawn := glyph.drawn_rect()
+		var under := drawn.intersection(chip.get_rect()).get_area()
+		var unit_under := unit_picture.intersection(chip.get_rect()).get_area()
+		check(paper.encloses(drawn) and under <= unit_under,
+			"the result's %s picture (%s) keeps inside its tile's paper (%s) and runs under its chip %.0f px², a unit's %.0f"
+			% [glyph.kind, drawn, paper, under, unit_under])
 
 
 ## Waits for the pictures of `units`' cards, up to 240 frames.

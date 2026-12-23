@@ -41,13 +41,12 @@ const READY := 0
 const SELECTED := 1
 const SPENT := 2
 ## A deploy card, its header block, how far the selected one rises and its cyan border; the
-## picture and the emblem on the block.
+## picture on the block, a unit's or an ability's emblem alike.
 const CARD_SIZE := Vector2(112, 132)
 const CARD_HEADER := 80.0
 const CARD_LIFT := 8.0
 const SELECTED_BORDER := 5.0
 const PICTURE_SIZE := Vector2(70, 70)
-const GLYPH_SIZE := Vector2(58, 58)
 ## A card's name: its top, the widest it may be, the strip round it and its turn; the variations it
 ## tries, the widest first (spread letters, then tight, then 17 px), until one fits NAME_ROOM.
 const NAME_TOP := 76.0
@@ -87,7 +86,10 @@ const STAR_SCALE := 1.14
 const UNWON := Color("3b3480")
 const TILE_SIZE := Vector2(72, 72)
 const TILE_PICTURE := Vector2(60, 60)
-const TILE_GLYPH := Vector2(50, 50)
+## An ability's picture on a result tile: smaller than a unit's, since an emblem's picture reaches past
+## its square (HudIcon.EMBLEM_GROW) where a unit's stops at its rect, so it keeps inside the tile's paper
+## as a unit's does, about as large.
+const TILE_EMBLEM := Vector2(48, 48)
 const TILE_TURNS: Array[float] = [-2.0, 1.5]
 const TILE_GAP := 14
 const ABILITY_GAP := 12
@@ -569,7 +571,7 @@ func _build_tray() -> void:
 		var glyph := HudIcon.new()
 		Hud.show_ability_glyph(glyph, _catalog, ability)
 		_ability_cards[ability] = _card(_ability_bar, (units.size() + i) % 2,
-			Hud.ABILITY_COLORS.get(_catalog.ability_effect(ability), MaterialKit.ARMY), glyph, GLYPH_SIZE,
+			Hud.ABILITY_COLORS.get(_catalog.ability_effect(ability), MaterialKit.ARMY), glyph, PICTURE_SIZE,
 			_catalog.ability_name(ability), _on_ability_card.bind(ability))
 	_ability_bar.visible = not abilities.is_empty()
 
@@ -918,7 +920,7 @@ func _army_tiles(deployed: Dictionary, used: Dictionary) -> void:
 	for ability: String in used:
 		var glyph := HudIcon.new()
 		Hud.show_ability_glyph(glyph, _catalog, ability)
-		art.tiles.append(_tile(flow, ability, glyph, TILE_GLYPH, int(used[ability]), n % 2))
+		art.tiles.append(_tile(flow, ability, glyph, TILE_EMBLEM, int(used[ability]), n % 2))
 		n += 1
 
 

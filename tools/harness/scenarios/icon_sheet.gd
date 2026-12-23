@@ -145,7 +145,7 @@ func _check_emblem_sheet() -> void:
 	var cells: Array[Rect2i] = [HudIcon.EMBLEM_WHITE]
 	for tier: int in HudIcon.EMBLEM_TIERS.size():
 		var entry: Array = HudIcon.EMBLEM_TIERS[tier]
-		for k: int in HudIcon.EMBLEMS.size():
+		for k: int in range(int(entry[5]), HudIcon.EMBLEMS.size()):
 			var picture := HudIcon.emblem_rect(k, tier)
 			var gutter := (int(entry[1]) - int(entry[0])) / 2
 			cells.append(picture.grow(gutter))
@@ -160,11 +160,11 @@ func _check_emblem_sheet() -> void:
 		var picked := PackedStringArray()
 		var fits := true
 		for side: int in TIER_SIDES:
-			var tier := HudIcon.emblem_tier(side, scale)
+			var tier := HudIcon.emblem_tier(side, scale, 0)
 			var entry: Array = HudIcon.EMBLEM_TIERS[tier]
 			var pixels := _quad(side) * scale
 			var picture: int = entry[0]
-			var largest := HudIcon.emblem_tier_for(bool(entry[4]), INF) == tier
+			var largest := HudIcon.emblem_tier_for(bool(entry[4]), INF, 0) == tier
 			fits = fits and bool(entry[4]) == (side <= HudIcon.SMALL_SIZE) and (picture >= pixels or largest) \
 				and picture / pixels <= TIER_SHRINK
 			picked.append("%d->%d (%.0f px)" % [side, picture, pixels])
