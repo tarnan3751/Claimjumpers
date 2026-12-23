@@ -349,7 +349,8 @@ least 5 units (the middle plane's) from its plane's clear middle and every far f
 from the far plane's (the scenario's own bounds), one or two far features a sky, a river on some
 skies and not all, the clouds varying in count and kind, every sky with deep and middle clouds and
 some with wisps (all logged), every cloud tone out of the home planet's violet and between the ink's
-value and 0.45, the star tints at most 0.86; the planes' depths strictly increasing and the
+value and 0.45, every cloud's densest gas between 0.5 and 0.92 and spread at least 0.25 over the
+skies, the star tints at most 0.86; the planes' depths strictly increasing and the
 shader's; at the widest zoom with the focus at each corner of the pan's bounds (at 16:9 and 20:9
 rendered, the window's shape headless), every screen corner's ray meeting the quad inside it and
 inside the camera's far plane. Rendered, measured from the frames: the clouds' share of the screen
@@ -361,7 +362,12 @@ it; measured 97 to 100 %; both logged); the parallax, over a 2-unit pan with the
 hidden: a pure green probe cloud on each cloud plane and the ringed world on the far plane (its ink
 made green), put under the screen's middle, each moving on the screen within 0.05 of h / (h + depth)
 of the home planet's move and each at least 0.08 slower than the plane before it (logged: wisps 0.72,
-middle 0.56, deep 0.39, far 0.19 at the opening framing); no gap, the clear colour made magenta, at
+middle 0.56, deep 0.39, far 0.19 at the opening framing); the clouds are gas: a probe cloud of pure
+green under the screen's middle, as dense as any cloud can be (0.9), the share of the sky it hides
+worked out per pixel from the frames with and without it, hides at least 0.5 at its middle (the most
+within 12 pixels of it, the gas between the krackle's dots; measured 0.90), at most 0.92 anywhere,
+on average under 85 % of its middle's in the band between 0.4 and 0.6 of its reach (measured 0.72)
+and under half in its outer fifth (measured 0.11); no gap, the clear colour made magenta, at
 the widest zoom in each corner of the pan's bounds at 20:9 and 16:9; another scan's sky differing
 over at least 20 % of the screen, the first scan's again the first picture to the pixel (both
 without the HUD); and no
@@ -375,7 +381,7 @@ widest zoom at 20:9 and 16:9, a pan from one bound of the pan to the other and a
 system to the closest (seven frames each: the planets slide over the wisps, the wisps over the
 middle clouds, those over the deep ones, the far stars hardly move), the palest and the darkest
 target at the closest zoom with a cloud put right behind it (their ink line against a cloud's core)
-and the most colourful one on a magenta and on a teal cloud,
+and the most colourful one on a magenta and on a teal cloud, the gas probe,
 the closest zoom, a selection, 20:9 and a notched safe area.
 
 `scenarios/system_map.gd` drives the system map (`docs/reference/hud.md`, **System map**;

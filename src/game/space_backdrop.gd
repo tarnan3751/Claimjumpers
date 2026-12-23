@@ -8,9 +8,9 @@ extends RefCounted
 ## unlit, casting nothing; nothing on it is as bright as a planet's lit side.
 ##
 ## Everything in it that differs from sky to sky comes from a seed through SeededRng: the clouds'
-## count, planes, sizes, shapes, places and colours, whether a star river crosses it and where, the far
-## features (spiral galaxies, a ringed world's silhouette), the comet, and the shift of every
-## layer's stars and noise. The same seed and opening view always give the same sky; set_seed() turns a backdrop to
+## count, planes, sizes, shapes, places, colours and densities, whether a star river crosses it and
+## where, the far features (spiral galaxies, a ringed world's silhouette), the comet, and the shift
+## of every layer's stars and noise. The same seed and opening view always give the same sky; set_seed() turns a backdrop to
 ## another seed's sky by setting its uniforms alone (the system view does at every scan).
 ##
 ## Places are in each plane's own coordinates (backdrop.gdshader's) and measured from its clear
@@ -80,6 +80,9 @@ const WISP_STRETCH := Vector2(3.0, 4.0)
 const PLANE_SCALE: Array[float] = [1.48, 1.0, 0.76]
 ## How far the deep clouds' tones fall towards SPACE_DEEP, so they sit back.
 const DEEP_FADE := 0.35
+## How much of the sky behind it a cloud hides at its densest, the least and the most (it thins to
+## nothing at its edge).
+const CLOUD_OPACITY := Vector2(0.55, 0.9)
 ## How far past its radius (along its long axis) a cloud's ink edge reaches at most.
 const CLOUD_REACH := 1.06
 ## The circle round each layer's origin the clouds (middle plane) and the far features (far plane)
@@ -342,6 +345,12 @@ static func _apply(material: ShaderMaterial, seed: int, eye: Vector3) -> void:
 	material.set_shader_parameter("cloud_count", deep + middle_count + wisps)
 	material.set_shader_parameter("wisp_first", deep + middle_count)
 	material.set_shader_parameter("offset", Vector2(_unit(rng), _unit(rng)))
+	# Each cloud's density at its densest, drawn after everything else, so every sky keeps the clouds,
+	# features and stars it had.
+	var opacity := PackedFloat32Array()
+	for k: int in CLOUDS:
+		opacity.append(lerpf(CLOUD_OPACITY.x, CLOUD_OPACITY.y, _unit(rng)))
+	material.set_shader_parameter("cloud_opacity", opacity)
 	var near_middle := clear_middle(eye, LAYER_DEPTHS[0])
 	material.set_shader_parameter("clear", Vector4(near_middle.x, near_middle.y, middles[1].x, middles[1].y))
 

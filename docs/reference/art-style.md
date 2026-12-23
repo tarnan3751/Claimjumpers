@@ -2367,13 +2367,22 @@ stars, and the far stars hardly move. Back to front:
 - **Wisps** (8): none to two thin, long, ragged clouds, over the middle stars.
 - **Near** (3): a few big sparkle stars over flat halos.
 
-Four to six clouds a sky in all, back to front in that order. Every cloud is painted over what is
-behind it in three flat tones of one of five families (`CLOUD_TONES`: magenta, teal, deep blue,
+Four to six clouds a sky in all, back to front in that order. Every cloud is gas, painted over what
+is behind it in three flat tones of one of five families (`CLOUD_TONES`: magenta, teal, deep blue,
 ember, green; none in the home planet's violet, none brighter than value 0.45, the cores kept low
-so a pale planet on a cloud still stands out), ink-edged, a halftone of the next tone up at each
-step, black Kirby krackle in clusters in its core. A cloud's size, place and clear circle are given
-for the middle plane and scaled by its own plane's `PLANE_SCALE`, so the clouds look alike in size
-on the screen whatever their depth. At the opening framing they cover 15 to 24 % of the screen.
+so a pale planet on a cloud still stands out), a halftone of the next tone up at each step and Kirby
+krackle in clusters in its core (ink at 60 % over the gas, `KRACKLE_INK`); no ink line rings it or
+divides its steps. How much of the sky behind it the gas hides rises from nothing at its edge to the
+cloud's own densest (`cloud_opacity`, drawn per cloud from `CLOUD_OPACITY`, 0.55 to 0.9, after the
+draws that lay out the sky, so each sky keeps the clouds it had: some clouds thin veils, some dense)
+over the whole cloud, unevenly, the noise's broad patches thinning it here and thickening it there:
+from the core out flat steps of 100, 75 and 50 % of its densest (`GAS_STEPS`, each a quarter of its
+density, their edges antialiased), then a halftone of the thinnest step out to nothing
+(`GAS_STIPPLE`), so the stars and the layers behind show through its middle band and faintly through
+the core of a thin one. Where the gas is thin its tones show lighter (`GAS_LIFT`), so a dark cloud's
+veil keeps its colour rather than vanishing. A cloud's size, place and clear circle are given for the middle plane and scaled by its own
+plane's `PLANE_SCALE`, so the clouds look alike in size on the screen whatever their depth. At the
+opening framing they change 10 to 24 % of the screen (their halftone edges let most of it through).
 
 Some stars twinkle and the near plane drifts round a 0.6-unit circle every 600 s, on `anim_time`;
 no script runs per frame. Every star, ink line and dot is sized in screen pixels from the plane's

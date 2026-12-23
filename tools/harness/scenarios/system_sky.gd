@@ -9,7 +9,8 @@ extends HarnessScenario
 ## every cloud's reach at least CLEAR_LEAST (middle-plane units) from its plane's clear middle and
 ## every far feature's at least FAR_LEAST from the far plane's, one or two far features a sky, some
 ## skies with a river and some without, every cloud tone out of the home planet's violet and no
-## darker than the ink, under CLOUD_VALUE, the stars under STAR_VALUE; the planes' depths strictly
+## darker than the ink, under CLOUD_VALUE, every cloud's densest gas in OPACITY_RANGE and spread
+## OPACITY_SPREAD over the skies, the stars under STAR_VALUE; the planes' depths strictly
 ## increasing and the shader's; the quad reaching past every screen corner's ray, inside the camera's
 ## far plane, at the widest zoom with the focus at each corner of the pan's bounds, at 16:9 and 20:9.
 ## Rendered, measured from the frames:
@@ -21,6 +22,10 @@ extends HarnessScenario
 ##   and the ringed world on the far plane (its ink made green) move on the screen, against the home
 ##   planet, each plane at least RATE_STEP slower than the one before it, and within RATE_FIT of
 ##   h / (h + depth), h the camera's height;
+## - the clouds are gas: a probe cloud of pure green under the screen's middle, its densest
+##   the densest any cloud can be (SpaceBackdrop.CLOUD_OPACITY's most), hides at least GAS_HIDES of
+##   the sky behind it at its middle, at most GAS_MOST anywhere, its middle band under GAS_BAND and
+##   its outer fifth under GAS_THINS of what its middle hides;
 ## - no gap: the clear colour made magenta, the widest zoom at each corner of the pan's bounds, at 20:9
 ##   and 16:9, shows none;
 ## - another scan's sky differs from the first by DIFFER_LEAST of the screen at least; the first
@@ -36,7 +41,7 @@ extends HarnessScenario
 ## to the other) and "zoom-0" to "zoom-6" (the whole system to the closest): the planets slide over
 ## the wisps, the wisps over the middle clouds, those over the deep ones, the far stars hardly move;
 ## "pale-on-cloud" and "dark-on-cloud" (the palest and the darkest target at the closest zoom with a
-## cloud put behind it), "vivid-on-magenta" and "vivid-on-teal" (the most colourful one on those), "closest", "selected", "wide" (20:9) and "notched" (a notched safe area).
+## cloud put behind it), "vivid-on-magenta" and "vivid-on-teal" (the most colourful one on those), "gas-probe", "closest", "selected", "wide" (20:9) and "notched" (a notched safe area).
 
 const SECTOR_SEED := 20261222
 const OTHER_SEED := 20261999
@@ -46,6 +51,20 @@ const SCANS := 6
 const PURPLE_HUES := Vector2(0.64, 0.80)
 const PURPLE_SATURATION := 0.15
 const CLOUD_VALUE := 0.45
+## Every cloud's densest gas within this range (never the whole sky hidden), spread at least this
+## much over the skies.
+const OPACITY_RANGE := Vector2(0.5, 0.92)
+const OPACITY_SPREAD := 0.25
+## A probe cloud of pure green on the middle plane under the screen's middle, as dense as any cloud
+## can be: at its middle (the most within GAS_MIDDLE pixels, the gas between the krackle's dots) its
+## gas hides at least GAS_HIDES of the sky
+## behind it, nowhere more than GAS_MOST; the band between 0.4 and 0.6 of its reach on average under
+## GAS_BAND and its outer fifth under GAS_THINS of what its middle hides.
+const GAS_MIDDLE := 12
+const GAS_HIDES := 0.5
+const GAS_MOST := 0.92
+const GAS_BAND := 0.85
+const GAS_THINS := 0.5
 const STAR_VALUE := 0.86
 const COVER_MOST := 0.36
 const SIDE_RADII := 4.0
@@ -133,6 +152,7 @@ func run(main: MainScript) -> void:
 
 	await _off_centre(main, map)
 	await _parallax(main, map)
+	await _gas(main, map)
 	await _coverage(main, map)
 	await _moves(main, map)
 	await _shimmer(main, map)
@@ -160,8 +180,8 @@ func _scan(main: MainScript, map: SystemMap, seed: int) -> void:
 
 ## Every uniform that follows the seed the same from the same seed and another from another.
 func _check_seeds() -> void:
-	var names: Array[String] = ["clouds", "cloud_shapes", "cloud_outer", "cloud_mid", "cloud_core", "river", "galaxies",
-		"world", "comet", "offset"]
+	var names: Array[String] = ["clouds", "cloud_shapes", "cloud_outer", "cloud_mid", "cloud_core", "cloud_opacity", "river",
+		"galaxies", "world", "comet", "offset"]
 	var a := _material(41)
 	var b := _material(41)
 	var c := SpaceBackdrop.make(42, 10.0)
@@ -190,14 +210,19 @@ func _check_skies() -> void:
 	var counts := {}
 	var long := 0
 	var planes := PackedInt32Array([0, 0, 0])
+	var thinnest := 1.0
+	var densest := 0.0
 	for seed: int in range(1, SEEDS + 1):
 		var material := _material(seed)
 		var clouds: PackedVector4Array = material.get_shader_parameter("clouds")
 		var shapes: PackedVector4Array = material.get_shader_parameter("cloud_shapes")
+		var opacity: PackedFloat32Array = material.get_shader_parameter("cloud_opacity")
 		var count := 0
 		for k: int in clouds.size():
 			if clouds[k].z > 0.0:
 				count += 1
+				thinnest = minf(thinnest, opacity[k])
+				densest = maxf(densest, opacity[k])
 				long += 1 if shapes[k].y > 1.5 else 0
 				planes[int(clouds[k].w)] += 1
 				near_cloud = minf(near_cloud, (Vector2(clouds[k].x, clouds[k].y).length()
@@ -223,6 +248,8 @@ func _check_skies() -> void:
 	check(features_ok, "one or two far features on every sky")
 	check(rivers > SEEDS / 3 and rivers < SEEDS, "a river on some skies, not all (%d of %d)" % [rivers, SEEDS])
 	check(long > 0 and counts.size() > 1, "the clouds vary in count and kind")
+	check(thinnest >= OPACITY_RANGE.x and densest <= OPACITY_RANGE.y and densest - thinnest >= OPACITY_SPREAD,
+		"the clouds' densest gas varies from cloud to cloud and never hides the sky whole (%.2f to %.2f)" % [thinnest, densest])
 	var ink := MaterialKit.INK
 	for tones: Array in SpaceBackdrop.CLOUD_TONES:
 		for tone: Color in tones:
@@ -650,6 +677,95 @@ func _parallax(main: MainScript, map: SystemMap) -> void:
 		planet.visible = true
 	main.hud.visible = true
 	camera.place(start, camera.distance)
+	await frames(2)
+
+
+## The clouds are gas: a probe cloud of pure green under the screen's middle, the frame with it against
+## the frame without, the share of the sky it hides worked out per pixel from the green channel: some
+## of it at its middle, none of it whole anywhere, and thinning towards its edge.
+func _gas(main: MainScript, map: SystemMap) -> void:
+	if harness.headless:
+		return
+	var view := map.view()
+	var camera := view.camera
+	var material := SpaceBackdrop.material_of(view.backdrop)
+	var saved := {}
+	for name: String in ["clouds", "cloud_shapes", "cloud_outer", "cloud_mid", "cloud_core", "cloud_opacity", "cloud_count",
+			"wisp_first", "comet"]:
+		saved[name] = material.get_shader_parameter(name)
+	var hidden: Array[Node3D] = [view.home]
+	hidden.append_array(view.planets)
+	for planet: Node3D in hidden:
+		planet.visible = false
+	main.hud.visible = false
+	map.show_whole()
+	await frames(3)
+	var size := main.get_viewport().get_visible_rect().size
+	var middle := size * 0.5
+	var at := _plane_point(camera, middle, MID_DEPTH)
+	var span := _plane_point(camera, middle + Vector2(size.y * 0.3, 0), MID_DEPTH).distance_to(at)
+	var none := Vector4.ZERO
+	var green := Color(0, 1, 0)
+	material.set_shader_parameter("comet", none)
+	material.set_shader_parameter("cloud_shapes", PackedVector4Array([Vector4(0, 1, 0, 0), none, none, none, none, none]))
+	for name: String in ["cloud_outer", "cloud_mid", "cloud_core"]:
+		material.set_shader_parameter(name, PackedColorArray([green, green, green, green, green, green]))
+	var densest := SpaceBackdrop.CLOUD_OPACITY.y
+	material.set_shader_parameter("cloud_opacity", PackedFloat32Array([densest, 0, 0, 0, 0, 0]))
+	material.set_shader_parameter("cloud_count", 1)
+	material.set_shader_parameter("wisp_first", 1)
+	material.set_shader_parameter("clouds", PackedVector4Array([none, none, none, none, none, none]))
+	await frames(2)
+	var without := _frame(main)
+	material.set_shader_parameter("clouds", PackedVector4Array([Vector4(at.x, at.y, span, 1.0), none, none, none, none, none]))
+	await frames(2)
+	var with_cloud := _frame(main)
+	await screenshot("gas-probe")
+	# The share hidden per pixel, over every other pixel; the cloud's reach the farthest pixel it
+	# hides a tenth of the sky at; its middle and its outer fifth averaged over every pixel in them,
+	# the gaps between a halftone's dots too.
+	var shares := {}
+	var reach := 0.0
+	var most := 0.0
+	for y: int in range(0, with_cloud.get_height(), 2):
+		for x: int in range(0, with_cloud.get_width(), 2):
+			var behind := without.get_pixel(x, y).g
+			var share := maxf((with_cloud.get_pixel(x, y).g - behind) / maxf(1.0 - behind, 0.01), 0.0)
+			shares[Vector2i(x, y)] = share
+			most = maxf(most, share)
+			if share > 0.1:
+				reach = maxf(reach, Vector2(x, y).distance_to(middle))
+	var centre := 0.0
+	var band := 0.0
+	var band_n := 0
+	var rim := 0.0
+	var rim_n := 0
+	for key: Vector2i in shares:
+		var distance := Vector2(key).distance_to(middle)
+		var share: float = shares[key]
+		if distance <= GAS_MIDDLE:
+			centre = maxf(centre, share)
+		elif distance >= reach * 0.4 and distance <= reach * 0.6:
+			band += share
+			band_n += 1
+		elif distance >= reach * 0.8 and distance <= reach:
+			rim += share
+			rim_n += 1
+	band /= maxf(band_n, 1)
+	rim /= maxf(rim_n, 1)
+	say("system_sky: a probe cloud (densest %.2f, %.0f px across): its middle hides %.2f of the sky, its middle band %.2f, its outer fifth %.2f, the most anywhere %.2f" % [
+		densest, reach * 2.0, centre, band, rim, most])
+	check(centre >= GAS_HIDES, "a cloud's middle hides %.2f of the sky behind it (at least %.2f)" % [centre, GAS_HIDES])
+	check(most <= GAS_MOST, "a cloud hides at most %.2f of the sky anywhere (%.2f)" % [GAS_MOST, most])
+	check(band <= centre * GAS_BAND, "a cloud thins from its middle out: its middle band hides %.2f, under %.0f%% of its middle's" % [
+		band, GAS_BAND * 100.0])
+	check(rim <= centre * GAS_THINS, "a cloud thins to its edge: its outer fifth hides %.2f, under %.0f%% of its middle's" % [rim,
+		GAS_THINS * 100.0])
+	for name: String in saved:
+		material.set_shader_parameter(name, saved[name])
+	for planet: Node3D in hidden:
+		planet.visible = true
+	main.hud.visible = true
 	await frames(2)
 
 

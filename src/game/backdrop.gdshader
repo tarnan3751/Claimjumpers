@@ -14,8 +14,9 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 //   ringed world's silhouette.
 // - DEEP and MID: up to six nebula clouds over the two planes and the wisps' (one or two large,
 //   dark ones deep; large, small or long ones in the middle, stretched, bent and ragged), each
-//   painted over the last in three flat tones, ink-edged, a halftone of the next tone up at each
-//   step, Kirby krackle (ink dots in clusters) in their cores; on the middle plane clusters of
+//   gas painted over the last in three flat tones, a halftone of the next tone up at each step,
+//   Kirby krackle (ink dots in clusters) in their cores, the gas thinning from each cloud's own
+//   density to nothing at its edge through a halftone; on the middle plane clusters of
 //   bright krackle dots, a comet, and stars of a few sizes and two tints, some twinkling, some four-
 //   or eight-pointed.
 // - WISPS: thin, long, ragged clouds over the middle stars.
@@ -44,6 +45,8 @@ uniform vec4 cloud_shapes[6];
 uniform vec4 cloud_outer[6] : source_color;
 uniform vec4 cloud_mid[6] : source_color;
 uniform vec4 cloud_core[6] : source_color;
+// How dense each cloud is at its densest, 0 to 1: what it lets through of the sky behind it there.
+uniform float cloud_opacity[6];
 // How many clouds there are, and the first of the wisps among them (the deep and the middle clouds
 // come before it).
 uniform int cloud_count = 0;
@@ -90,6 +93,19 @@ const float CLUSTERS = 0.3;
 const float EDGE = 0.42;
 const float MID = 0.6;
 const float CORE = 0.78;
+// A cloud's gas: where its density is full (the cloud's field, past its core's); the share of its
+// density from its edge in that is a halftone; the share each flat
+// step inward takes; the steps' shares of the cloud's densest (cloud_opacity), core outward; how much
+// lighter its tones show where the gas is thin.
+const float GAS_FULL = 0.96;
+const float GAS_STIPPLE = 0.25;
+const float GAS_STEP = 0.25;
+const vec3 GAS_STEPS = vec3(1.0, 0.75, 0.5);
+const float GAS_LIFT = 0.6;
+// How far below a cloud's edge (in its field) its pixels still work out its gas, drawing nothing.
+const float GAS_MARGIN = 0.06;
+// How dark the krackle's dots are in a cloud's core: ink over the gas, not holes through it.
+const float KRACKLE_INK = 0.6;
 // The near layer's drift: its circle's radius (units) and its period (seconds, dividing the hour).
 const float DRIFT = 0.6;
 const float DRIFT_SECONDS = 600.0;
@@ -209,7 +225,11 @@ float galaxy(vec2 p, vec4 g) {
 }
 
 // Paints cloud `k` over `colour` at `p` on its plane, with that plane's `n`oise and the world
-// units a pixel covers there.
+// units a pixel covers there. A cloud is gas: its tones (outer, middle, core) step inward, but how
+// much of the sky behind it they hide rises from nothing at its edge to its cloud_opacity towards its
+// middle, unevenly (the noise's broad patches thin it here and thicken it there): a halftone of it
+// round its edge, its dots growing inward, then flat steps, so the stars and the layers behind show
+// through its thin parts and no line rings it.
 vec3 cloud(int k, vec3 colour, vec2 p, vec4 n, float unit, vec2 grid, float scale) {
 	vec4 shape_of = cloud_shapes[k];
 	vec2 off = p - clouds[k].xy;
@@ -223,9 +243,7 @@ vec3 cloud(int k, vec3 colour, vec2 p, vec4 n, float unit, vec2 grid, float scal
 	d = vec2(d.x * cos(shape_of.x) + d.y * sin(shape_of.x), d.y * cos(shape_of.x) - d.x * sin(shape_of.x));
 	d.x /= shape_of.y;
 	d.y += shape_of.z * d.x * d.x;
-	// Past where any noise could lift it to its edge: nothing of this cloud here. Pixels on either
-	// side of this test lie far outside the edge, so the derivative below is only needed where all
-	// of a pixel quad takes it.
+	// Past where any noise could lift it to its edge: nothing of this cloud here.
 	if (dot(d, d) > 1.4) {
 		return colour;
 	}
@@ -233,12 +251,15 @@ vec3 cloud(int k, vec3 colour, vec2 p, vec4 n, float unit, vec2 grid, float scal
 	// The broad billows, and the finer ones more strongly on a ragged cloud.
 	float shape = n.r * (0.85 - 0.35 * shape_of.w) + n.g * (0.3 + 0.45 * shape_of.w) - 0.05 * shape_of.w;
 	float f = fall * 0.75 + shape * 0.75 - 0.35;
-	// Its rate of change taken before the branch below, which pixels near its edge take apart.
+	// Its rate of change, for the steps' edges. A derivative is only defined where every pixel of a
+	// pixel quad takes the code it is in, and the compiler may move it into a branch after it, so the
+	// tests above and below leave a margin: every pixel that draws lies GAS_MARGIN of the field inside
+	// the last of them, two pixels or more from any quad they split, and a pixel in the margin draws
+	// nothing whatever the derivative.
 	float width = fwidth(f);
-	if (f < EDGE - 0.12) {
+	if (f < EDGE - GAS_MARGIN) {
 		return colour;
 	}
-	float ink = INK_PX * scale * width;
 	vec3 outer = cloud_outer[k].rgb;
 	vec3 mid_tone = cloud_mid[k].rgb;
 	vec3 core = cloud_core[k].rgb;
@@ -257,15 +278,25 @@ vec3 cloud(int k, vec3 colour, vec2 p, vec4 n, float unit, vec2 grid, float scal
 		float cluster = smoothstep(0.4, 0.75, n.a);
 		float kr = cell * (0.12 + 0.3 * kh.z) * cluster;
 		float krackle = 1.0 - smoothstep(kr - unit, kr + unit, length(kd));
-		fill = mix(fill, ink_color.rgb, krackle * step(CORE, f));
+		fill = mix(fill, ink_color.rgb, krackle * step(CORE, f) * KRACKLE_INK);
 	}
-	// The ink at the outer edge, and a lighter line at the mid tone's.
-	float line = 1.0 - smoothstep(ink * 0.5, ink * 0.5 + width, abs(f - EDGE));
-	float inner = 1.0 - smoothstep(ink * 0.3, ink * 0.3 + width, abs(f - MID));
-	fill = mix(fill, mix(outer, ink_color.rgb, 0.6), inner * 0.8);
-	float inside = smoothstep(EDGE - width, EDGE + width, f);
-	colour = mix(colour, fill, inside);
-	return mix(colour, ink_color.rgb, line);
+	// How dense the gas is here: nothing at the edge, rising all the way in to the core, thinned and
+	// thickened by the noise's broad patches.
+	float span = GAS_FULL - EDGE;
+	float density = clamp((f - EDGE) / span * (0.8 + 0.4 * n.b), 0.0, 1.0);
+	// A pixel's worth of density, for the steps' edges.
+	float step_aa = width / span;
+	// Flat steps of the cloud's densest from the core out (GAS_STEPS), then a halftone of the
+	// thinnest step thinning to nothing at the edge.
+	float alpha = GAS_STEPS.z * dots(grid, density / GAS_STIPPLE * 0.9) * step(density, GAS_STIPPLE);
+	alpha = mix(alpha, GAS_STEPS.z, smoothstep(GAS_STIPPLE - step_aa, GAS_STIPPLE + step_aa, density));
+	alpha = mix(alpha, GAS_STEPS.y, smoothstep(GAS_STIPPLE + GAS_STEP - step_aa, GAS_STIPPLE + GAS_STEP + step_aa, density));
+	alpha = mix(alpha, GAS_STEPS.x, smoothstep(GAS_STIPPLE + 2.0 * GAS_STEP - step_aa, GAS_STIPPLE + 2.0 * GAS_STEP + step_aa,
+		density));
+	alpha *= cloud_opacity[k] * step(EDGE, f);
+	// Thin gas a little lighter, so a dark cloud's veil still shows its colour.
+	fill = min(fill * (1.0 + GAS_LIFT * (1.0 - alpha)), vec3(1.0));
+	return mix(colour, fill, alpha);
 }
 
 // The world units a pixel covers on a plane, from its point's rate of change across the screen.
