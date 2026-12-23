@@ -132,7 +132,7 @@ func _check_props(seeds: Dictionary) -> void:
 					if built.height > float(info[4]):
 						tall += 1
 						say("TALL %s v%d seed %d: %.2f > %.2f" % [prop, variant, seed, built.height, info[4]])
-					if built.floats or _flagged(built, Surf.PULSE) or _flagged(built, Surf.FLOW):
+					if built.floats or _flagged(built, Surf.PULSE) or _flagged(built, Surf.FLOW) or _flagged(built, Surf.FLICKER):
 						if not _all_flagged(built, Surf.SPREAD):
 							unspread += 1
 							say("UNSPREAD %s v%d seed %d" % [prop, variant, seed])

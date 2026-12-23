@@ -2561,22 +2561,26 @@ on a slope or in shallow liquid (`INFO`, which also states each prop's largest r
   0.68), `pale` (bone, snow, shells, stalks: the ground's hue at 0.32, 0.9), `deep` (basalt, bark,
   cables: the rocks' hue at 0.42, 0.34, dark but never grey), `ice` (pale blue-white whatever the
   planet, `ICE_HUE` 0.66 at 0.45, 0.9) and `ice_shade` under it (a third of the way to the ground's
-  hue), and `hot` (lava's white-hot heart, the first glow 65% of the way to white).
+  hue), `lava` (the first glow's hue at full saturation, lightness 0.62) and `hot` (its white-hot
+  heart, saturation 0.75, lightness 0.95): a molten world's lava may be any hue, so it reads hot by
+  value and saturation, not by hue.
 - **Layers**: rocks on the rock layer (sandstone and sea stacks striped in strata of the rock, the
   ground's light and the lit rock), crystals on the crystal layer (outcrop glows unlit, the rest
   glossy), ice flat and glossy (blocky seracs cut flat and capped in snow, rounded wind-cut shells, no
-  glow and no facets), obsidian on obsidian, glows (vent throats, tethers, storm-rod tips, spore
-  bulbs) unlit and pulsing on the glow layer, and everything living on the flat layer, caps, canopies,
-  clouds and puffballs smooth. Molten is the most dramatic kind: dark basalt and crust a foil for lava
-  in the planet's glow with a white-hot core (`hot`) in every crack, throat, run and pool, and lava
-  ropes split along their tops by a glowing seam. A glowing crack in
+  glow and no facets), obsidian on obsidian with a pale glossy glint at its tips, glows (vent throats,
+  tethers, spore bulbs) unlit and pulsing on the glow layer, a storm world's conductors (bent spires
+  of banded rock forked at the top, or wind-carved fins) with a small arc crackling between their tips
+  (`Parts.spark`), and everything living on the flat layer, caps, canopies,
+  clouds and puffballs smooth. Molten is the most dramatic kind: dark basalt and crust a foil for
+  lava, a wide flat bright body (`lava`) with a flat near-white core half as wide (`hot`) in every
+  crack, throat, run, pool and flow, the crust only a dark skirt at a flow's edges (`_lava_strip`). A glowing crack in
   the ground is a zigzag strip of light, unlit and not outlined, never a cut-out.
 - **One mesh**: a prop is one body on the kit's toon material, its colours in its vertex data, and
   its ink outline, `upright` (only ever turned about +Y and scaled evenly), so a MultiMesh of it or its
   arrays merged draw it as built. Its origin is on the ground at its middle; its grounded parts reach
   `SINK` (0.12) below it, and nothing lower (a tilted slab's buried corner is raised to it), so it
   sits into uneven ground. A floating part (an island, a chunk, a chip, a cloud) bobs (`Surf.BOB`)
-  and glows pulse (`Surf.PULSE`); nothing else moves. Every prop that moves is stamped `Surf.SPREAD`
+  and glows pulse (`Surf.PULSE`), and the storm rods' arc crackles; nothing else moves. Every prop that moves is stamped `Surf.SPREAD`
   on every vertex, so each instance runs on a clock of its own by the cell it stands over, as a
   building does, and a field of one prop in a MultiMesh does not bob or pulse in step. A few small
   props are built larger than drawn so they read at the battle's zoom (`GROWN`: the spiny plant, the

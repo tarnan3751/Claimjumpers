@@ -109,8 +109,9 @@ const SALT := 0x5CE7E2
 ## caps, the ground's hue vivid, and `life_dark` under it; `accent`, flowers and spots, the rocks' hue
 ## vivid and light; `pale`, bone, snow, shells and stalks, the ground's hue near white; `deep`, basalt,
 ## bark and cables, the rocks' hue dark but never grey; `ice`, pale blue-white whatever the planet
-## (ICE_HUE), and `ice_shade` under it, a hint of the ground's hue in it; `hot`, lava's white-hot
-## heart, the first glow paled towards white.
+## (ICE_HUE), and `ice_shade` under it, a hint of the ground's hue in it; `lava`, the first glow's hue
+## at full saturation and bright, and `hot`, its white-hot heart, near white: a molten world's lava may
+## be any hue, so it reads hot by value and saturation, not by hue.
 class Colours:
 	var ground := Color.WHITE
 	var ground_light := Color.WHITE
@@ -126,6 +127,7 @@ class Colours:
 	var ice := Color.WHITE
 	var ice_shade := Color.WHITE
 	var hot := Color.WHITE
+	var lava := Color.WHITE
 
 
 ## One built prop: what it is, its body's and its outline's surface arrays (the kit's layout:
@@ -199,7 +201,8 @@ static func colours_from(palette: GroundPalette) -> Colours:
 	c.deep = Color.from_ok_hsl(stone, 0.42, 0.34)
 	c.ice = Color.from_ok_hsl(ICE_HUE, 0.45, 0.9)
 	c.ice_shade = Color.from_ok_hsl(ICE_HUE, 0.4, 0.76).lerp(Color.from_ok_hsl(land, 0.35, 0.76), 0.35)
-	c.hot = c.glows[0].lerp(Color.WHITE, 0.65)
+	c.lava = Color.from_ok_hsl(c.glows[0].ok_hsl_h, 1.0, 0.62)
+	c.hot = Color.from_ok_hsl(c.glows[0].ok_hsl_h, 0.75, 0.95)
 	return c
 
 
@@ -223,7 +226,7 @@ static func build(prop: String, variant: int, colours: Colours, seed: int = 0, s
 	made.outline = m.to_outline_arrays()
 	made.triangles = m.triangle_count()
 	made.floats = m.has_flag(Surf.BOB)
-	var animated := m.has_flag(Surf.BOB) or m.has_flag(Surf.PULSE) or m.has_flag(Surf.FLOW)
+	var animated := m.has_flag(Surf.BOB) or m.has_flag(Surf.PULSE) or m.has_flag(Surf.FLOW) or m.has_flag(Surf.FLICKER)
 	var grown: float = GROWN.get(prop, 1.0)
 	for arrays: Array in [made.body, made.outline]:
 		if grown != 1.0:
@@ -468,12 +471,12 @@ static func _at(distance: float, degrees: float, y: float) -> Vector3:
 
 ## A glowing crack in the ground from `from` to `to`: a zigzag strip `width` wide in its middle,
 ## tapering to nothing at both ends, lying just over the ground, unlit and not outlined (a line of
-## light, not a cut-out), with a core of `core` half as wide along its middle when given (lava's
-## white-hot heart); 2 faces a segment, twice that with a core.
+## light, not a cut-out), with a core of `core` along its middle when given (lava's white-hot heart),
+## `core_share` of the strip's width; 2 faces a segment, twice that with a core.
 static func _crack(m: LowPolyMesh, rng: SeededRng, from: Vector3, to: Vector3, width: float, segments: int,
-		tint: Color, core: Color = Color(0, 0, 0, 0)) -> void:
+		tint: Color, core: Color = Color(0, 0, 0, 0), core_share: float = 0.45) -> void:
 	var s := Surf.make(MaterialKit.Layer.GLOW, tint, 1.0, Surf.UNLIT | Surf.PULSE, false, false)
-	var hot := Surf.make(MaterialKit.Layer.GLOW, core, 1.0, Surf.UNLIT, false, false)
+	var hot := Surf.make(MaterialKit.Layer.GLOW, core, 1.0, Surf.UNLIT | Surf.PULSE, false, false)
 	var along := to - from
 	var side := Vector3(-along.z, 0, along.x).normalized()
 	var middle := PackedVector3Array()
@@ -483,7 +486,7 @@ static func _crack(m: LowPolyMesh, rng: SeededRng, from: Vector3, to: Vector3, w
 		middle.append(from + along * t + side * zig + Vector3.UP * 0.025)
 	var passes := 2 if core.a > 0.0 else 1
 	for p: int in passes:
-		var share := 0.5 if p == 0 else 0.22
+		var share := 0.5 if p == 0 else 0.5 * core_share
 		for k: int in segments:
 			var a := middle[k] + Vector3.UP * 0.01 * p
 			var b := middle[k + 1] + Vector3.UP * 0.01 * p
@@ -493,6 +496,45 @@ static func _crack(m: LowPolyMesh, rng: SeededRng, from: Vector3, to: Vector3, w
 			var surf := s if p == 0 else hot
 			_tri(m, a - side * wa, a + side * wa, b + side * wb, under, surf)
 			_tri(m, a - side * wa, b + side * wb, b - side * wb, under, surf)
+
+
+## Lava, flat on the ground or down a slope, along `points`: a wide flat body in the lava's bright
+## rim colour (`Colours.lava`, unlit, pulsing) `width` across, tapering round at both ends, a flat
+## near-white core (`Colours.hot`) half as wide along its middle just over it, and dark crust only as
+## a skirt down its two edges to the ground. `ups` is each point's up (the ground's normal there).
+## 8 faces a segment.
+static func _lava_strip(m: LowPolyMesh, points: PackedVector3Array, ups: PackedVector3Array, width: float,
+		c: Colours, phase: float = 0.0) -> void:
+	var body := Surf.make(MaterialKit.Layer.GLOW, c.lava, 1.0, Surf.UNLIT | Surf.PULSE, false, false, phase)
+	var core := Surf.make(MaterialKit.Layer.GLOW, c.hot, 1.0, Surf.UNLIT | Surf.PULSE, false, false, phase)
+	var crust := _rock(c.deep.darkened(0.3), 1.5)
+	var count := points.size()
+	var left := PackedVector3Array()
+	var right := PackedVector3Array()
+	var core_left := PackedVector3Array()
+	var core_right := PackedVector3Array()
+	for k: int in count:
+		var along := (points[mini(k + 1, count - 1)] - points[maxi(k - 1, 0)]).normalized()
+		var side := along.cross(ups[k]).normalized()
+		var t := float(k) / (count - 1)
+		var w := width * 0.5 * (0.6 + 0.4 * sin(PI * clampf(t * 2.0, 0.0, 0.5)) * sin(PI * clampf((1.0 - t) * 2.0, 0.0, 0.5)))
+		left.append(points[k] - side * w)
+		right.append(points[k] + side * w)
+		core_left.append(points[k] + ups[k] * 0.012 - side * w * 0.5)
+		core_right.append(points[k] + ups[k] * 0.012 + side * w * 0.5)
+	for k: int in count - 1:
+		var below := (points[k] + points[k + 1]) * 0.5 - ups[k]
+		_tri(m, left[k], right[k], right[k + 1], below, body)
+		_tri(m, left[k], right[k + 1], left[k + 1], below, body)
+		_tri(m, core_left[k], core_right[k], core_right[k + 1], below, core)
+		_tri(m, core_left[k], core_right[k + 1], core_left[k + 1], below, core)
+		for edge: Array in [[left[k], left[k + 1]], [right[k], right[k + 1]]]:
+			var a: Vector3 = edge[0]
+			var b: Vector3 = edge[1]
+			var inside := (points[k] + points[k + 1]) * 0.5 - ups[k] * 0.1
+			_tri(m, a, b, b - ups[k] * (0.1 + SINK), inside, crust)
+			_tri(m, a, b - ups[k] * (0.1 + SINK), a - ups[k] * (0.1 + SINK), inside, crust)
+
 
 
 ## A glowing pool lying on the ground at `centre`: an irregular fan of `sides` corners about `radius`
@@ -1104,26 +1146,69 @@ static func _cloud_puff(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> v
 				m.dome(0.4, 0.34, 7, 2, _at(0.32 * (2 * k - 1), turn, -SINK), white if k == 0 else shade)
 
 
-## Storm rods: crooked spires of dark rock, their tips glowing where the lightning strikes: three,
-## two, or one great forked spire.
+## Storm rods, a storm world's lightning conductors: a thin bent spire of weathered rock banded in its
+## strata, forked at the top, an arc crackling between the fork's tips; two bent spires with the arc
+## between them; or a pair of thin wind-carved fins, curved like sails, the arc between their crests.
 static func _storm_rods(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
-	var rod := _rock(c.deep)
-	var stone := _rock(c.rock)
+	var weathered: Array[Surf] = [_rock(c.rock), _rock(c.rock_lit), _rock(c.deep.lerp(c.rock, 0.5)), _rock(c.rock_lit)]
+	var spark := Parts.spark(c.glows[0].lerp(Color.WHITE, 0.4))
 	var turn := _f(rng, 0.0, 360.0)
-	var prongs := [3, 2, 2][v] as int
-	_lump(m, rng, Vector3.ZERO, 0.5 if v != 2 else 0.6, 0.35, 5, stone, _rock(c.rock_lit))
-	for k: int in prongs:
-		var tall := _f(rng, 1.9, 2.25) * (1.0 if k == 0 else _f(rng, 0.6, 0.8))
-		var a := turn + 360.0 * k / prongs
-		var foot := _at(0.0 if v == 2 else 0.22, a, 0.0)
-		var lean := _at(_f(rng, 0.2, 0.35) * (2.0 if v == 2 else 1.0), a, 0.0)
-		var kink := _at(_f(rng, 0.05, 0.15), a + 90.0, 0.0)
-		var r := 0.17 if v != 2 else 0.24
-		var tip := Surf.make(MaterialKit.Layer.GLOW, c.glows[k % c.glows.size()], 1.0, Surf.UNLIT | Surf.PULSE, false, true,
-			k * 0.3)
-		var rings: Array[Vector4] = [Vector4(r, -SINK, 0, 0), Vector4(r * 0.7, tall * 0.45, lean.x * 0.3 + kink.x,
-			lean.z * 0.3 + kink.z), Vector4(r * 0.45, tall * 0.8, lean.x * 0.8, lean.z * 0.8), Vector4(0, tall, lean.x, lean.z)]
-		_stack(m, rng, foot, rings, 4, 0.15, [rod, rod, tip] as Array[Surf], null, _f(rng, 0.0, TAU))
+	_lump(m, rng, Vector3.ZERO, 0.5, 0.3, 5, _rock(c.rock), _rock(c.rock_lit))
+	var tips: Array[Vector3] = []
+	if v == 2:
+		for k: int in 2:
+			var a := turn + 180.0 * k
+			var foot := _at(0.28, a, -SINK)
+			var tall := _f(rng, 1.3, 1.6) * (1.0 if k == 0 else 0.8)
+			var sweep := _at(0.25, a + 90.0, 0.0)
+			var across := _at(0.32, a + 90.0, 0.0).normalized()
+			var spine := PackedVector3Array()
+			for j: int in 4:
+				var t := j / 3.0
+				spine.append(foot + Vector3.UP * tall * t + sweep * t * t + _at(0.12, a, 0.0) * sin(t * PI))
+			# A fin: a thin slab round the spine, wide at its foot and narrowing to its crest.
+			var widths: Array[float] = [0.34, 0.4, 0.34, 0.16]
+			for j: int in 3:
+				var w0 := widths[j]
+				var w1 := widths[j + 1]
+				var s := weathered[j % weathered.size()]
+				var thin := _at(0.06, a, 0.0)
+				var corners: Array[Vector3] = [spine[j] - across * w0, spine[j] + across * w0, spine[j + 1] + across * w1,
+					spine[j + 1] - across * w1]
+				for side: float in [1.0, -1.0]:
+					var off := thin * side
+					_tri(m, corners[0] + off, corners[1] + off, corners[2] + off, (spine[j] + spine[j + 1]) * 0.5 - off * 4.0, s)
+					_tri(m, corners[0] + off, corners[2] + off, corners[3] + off, (spine[j] + spine[j + 1]) * 0.5 - off * 4.0, s)
+				for e: int in 4:
+					var p := corners[e]
+					var q := corners[(e + 1) % 4]
+					_tri(m, p + thin, p - thin, q - thin, (spine[j] + spine[j + 1]) * 0.5, s)
+					_tri(m, p + thin, q - thin, q + thin, (spine[j] + spine[j + 1]) * 0.5, s)
+			tips.append(spine[3])
+	else:
+		var count := 1 if v == 0 else 2
+		for k: int in count:
+			var a := turn + 180.0 * k
+			var foot := _at(0.0 if count == 1 else 0.3, a, -SINK)
+			var tall := _f(rng, 1.6, 1.9) * (1.0 if k == 0 else 0.8)
+			var bend := _at(_f(rng, 0.12, 0.22), a + _f(rng, 60.0, 120.0), 0.0)
+			var lean := _at(0.15 if count == 2 else 0.0, a, 0.0)
+			var spine := PackedVector3Array([foot, foot + Vector3.UP * tall * 0.35 + bend * 0.6,
+				foot + Vector3.UP * tall * 0.7 + bend + lean * 0.5, foot + Vector3.UP * tall + bend * 0.6 + lean])
+			_tube(m, spine, PackedFloat32Array([0.16, 0.11, 0.09, 0.08]), 5, weathered, Vector3.UP)
+			if count == 1:
+				# The fork: two short prongs out of the top, apart along the bend's side.
+				var top := spine[3]
+				for s: float in [1.0, -1.0]:
+					var prong := top + _at(0.22, a + 90.0 * s, 0.35)
+					_tube(m, PackedVector3Array([top - Vector3.UP * 0.05, top + _at(0.1, a + 90.0 * s, 0.18), prong]),
+						PackedFloat32Array([0.07, 0.06, 0.0]), 4, [weathered[3]] as Array[Surf])
+					tips.append(prong)
+			else:
+				_tube(m, PackedVector3Array([spine[3], spine[3] + Vector3.UP * 0.25]), PackedFloat32Array([0.08, 0.0]), 4,
+					[weathered[3]] as Array[Surf])
+				tips.append(spine[3] + Vector3.UP * 0.2)
+	Parts.arc(m, tips[0], tips[1], 3, 0.06, spark)
 
 
 # --- Ice --------------------------------------------------------------------------------
@@ -1230,11 +1315,12 @@ static func _snow_drift(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> v
 
 # --- Molten -----------------------------------------------------------------------------
 
-## A cluster of hexagonal basalt columns of stepped heights, their tops lit, lava glowing white-hot
-## in the cracks at their foot; in a tight honeycomb, a stepped line, or a ring round a lava pool.
+## A cluster of hexagonal basalt columns of stepped heights, dark, their tops lit, lava in the cracks
+## at their foot (a bright body, a white-hot core); in a tight honeycomb, a stepped line, or a ring
+## round a lava pool.
 static func _basalt_columns(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
-	var side := _rock(c.deep)
-	var top := _rock(c.rock_lit)
+	var side := _rock(c.deep.darkened(0.3))
+	var top := _rock(c.deep.lerp(c.rock_lit, 0.5))
 	var turn := _f(rng, 0.0, 360.0)
 	var r := 0.3
 	var spots: Array[Vector2] = []
@@ -1251,8 +1337,9 @@ static func _basalt_columns(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) 
 		_:
 			for k: int in 7:
 				spots.append(Vector2.from_angle(deg_to_rad(turn + 360.0 * k / 7.0)) * r * 2.9)
-			_pool(m, rng, Vector3.ZERO, 0.7, 7, _glow(c.glows[0]))
-			_pool(m, rng, Vector3.UP * 0.01, 0.35, 6, Surf.make(MaterialKit.Layer.GLOW, c.hot, 1.0, Surf.UNLIT, false))
+			_pool(m, rng, Vector3.ZERO, 0.72, 7, Surf.make(MaterialKit.Layer.GLOW, c.lava, 1.0, Surf.UNLIT | Surf.PULSE, false))
+			_pool(m, rng, Vector3.UP * 0.012, 0.42, 6, Surf.make(MaterialKit.Layer.GLOW, c.hot, 1.0, Surf.UNLIT | Surf.PULSE,
+				false))
 	for k: int in spots.size():
 		var s := spots[k]
 		var tall := 0.0
@@ -1269,84 +1356,89 @@ static func _basalt_columns(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) 
 	if v != 2:
 		for k: int in 2:
 			var a := turn + 150.0 * k + 30.0
-			_crack(m, rng, _at(0.55, a, 0.0), _at(1.8, a + 15.0, 0.0), 0.34, 4, c.glows[0], c.hot)
+			_crack(m, rng, _at(0.55, a, 0.0), _at(1.75, a + 15.0, 0.0), 0.55, 4, c.lava, c.hot, 0.55)
 
 
-## A cinder cone with a throat of lava glowing white-hot at its heart, a lava run down its side; a
-## pair of cones; or a squat cone breached on one side.
+## A cinder cone of dark crust with a throat of lava white-hot at its heart, a broad lava run down its
+## side and out over the ground; a pair of cones; or a squat cone breached on one side.
 static func _vent_cone(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
-	var crust := _rock(c.deep)
-	var rim := _rock(c.rock)
-	var lava := _glow(c.glows[0])
-	var heart := Surf.make(MaterialKit.Layer.GLOW, c.hot, 1.0, Surf.UNLIT, true)
+	var crust := _rock(c.deep.darkened(0.3))
+	var rim := _rock(c.deep)
+	var lava := Surf.make(MaterialKit.Layer.GLOW, c.lava, 1.0, Surf.UNLIT | Surf.PULSE, true)
+	var heart := Surf.make(MaterialKit.Layer.GLOW, c.hot, 1.0, Surf.UNLIT | Surf.PULSE, true)
 	var turn := _f(rng, 0.0, 360.0)
 	var count := 2 if v == 1 else 1
 	for k: int in count:
 		var r := _f(rng, 0.95, 1.1) * (1.0 if k == 0 else 0.55) * (1.15 if v == 2 else 1.0)
 		var tall := r * (0.95 if v != 2 else 0.6)
 		var foot := _at(0.0 if k == 0 else 1.0, turn + 120.0, -SINK)
-		var sides := 8 if k == 0 else 7
+		var sides := 8 if k == 0 else 6
 		m.lathe(PackedVector2Array([Vector2(r, 0), Vector2(r * 0.7, tall * 0.45)]), sides, foot, crust)
 		m.lathe(PackedVector2Array([Vector2(r * 0.7, tall * 0.45), Vector2(r * 0.44, tall), Vector2(r * 0.3, tall * 0.92)]),
 			sides, foot, rim)
-		m.disc(r * 0.36, 8, foot + Vector3(0, tall * 0.9, 0), lava)
-		m.disc(r * 0.17, 6, foot + Vector3(0, tall * 0.9 + 0.02, 0), heart)
+		m.disc(r * 0.38, sides, foot + Vector3(0, tall * 0.9, 0), lava)
+		m.disc(r * 0.24, sides - 2, foot + Vector3(0, tall * 0.9 + 0.02, 0), heart)
 		if k == 0:
+			# The run: from the throat's lip down the cone's flank and out over the ground, lying on the
+			# cone's surface (its height at each distance out) a little over it.
 			var dir := _at(1.0, turn, 0.0)
-			_tube(m, PackedVector3Array([foot + dir * r * 0.4 + Vector3.UP * tall, foot + dir * r * 0.65 + Vector3.UP * tall * 0.5,
-				foot + dir * r * 1.05 + Vector3.UP * 0.05, foot + dir * r * 1.45 + Vector3.UP * 0.08]),
-				PackedFloat32Array([0.2, 0.24, 0.22, 0.0]), 4, [lava, lava, heart] as Array[Surf], Vector3.UP, 0.55)
-			var end := foot + dir * r * 1.6 + Vector3(0, SINK, 0)
-			_pool(m, rng, end, 0.4, 5, lava)
-			_pool(m, rng, end + Vector3.UP * 0.01, 0.18, 5, heart)
+			var points := PackedVector3Array()
+			var ups := PackedVector3Array()
+			var outs: Array[float] = [0.5, 0.72, 1.0, 1.3, 1.6]
+			for d: float in outs:
+				var y := 0.0
+				if d < 0.7:
+					y = lerpf(tall, tall * 0.45, (d - 0.44) / 0.26)
+				elif d < 1.0:
+					y = lerpf(tall * 0.45, 0.0, (d - 0.7) / 0.3)
+				var up := (dir * (0.9 if d < 1.0 else 0.0) + Vector3.UP).normalized()
+				points.append(foot + dir * r * d + Vector3.UP * (maxf(y, 0.0) + SINK) + up * 0.05)
+				ups.append(up)
+			_lava_strip(m, points, ups, r * 0.75, c)
 
 
-## Glossy obsidian shards, lit glass over a glowing crack: three, two crossed, or a cluster.
+## Glossy obsidian shards: dark glass with a pale glint along their tips, standing round a lava crack
+## glowing white-hot; three, two crossed, or a cluster.
 static func _obsidian_shard(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
 	var glass := Surf.make(MaterialKit.Layer.OBSIDIAN, Color.from_ok_hsl(c.rock.ok_hsl_h, 0.55, 0.95), 1.5, Surf.GLOSSY)
+	var glint := Surf.make(MaterialKit.Layer.FLAT, Color.from_ok_hsl(c.rock.ok_hsl_h, 0.35, 0.93), 1.0, Surf.GLOSSY)
 	var turn := _f(rng, 0.0, 360.0)
 	var count := [3, 2, 3][v] as int
 	for k: int in count:
 		var length := _f(rng, 0.85, 1.05) * (1.0 if k == 0 else 0.7)
 		var r := length * 0.24
-		m.lathe(PackedVector2Array([Vector2(r, 0), Vector2(r * 0.8, length * 0.6), Vector2(0, length)]), 4,
-			_at(0.0 if k == 0 else 0.2, turn + 120.0 * k, -SINK), glass,
-			Vector3(_f(rng, 10.0, 30.0) * (1.0 if v != 1 else 1.3), turn + 140.0 * k, 0))
-	_crack(m, rng, _at(0.3, turn + 60.0, 0.0), _at(0.62, turn + 240.0, 0.0), 0.14, 3, c.glows[0], c.hot)
+		var foot := _at(0.0 if k == 0 else 0.2, turn + 120.0 * k, -SINK)
+		var rot := Vector3(_f(rng, 10.0, 30.0) * (1.0 if v != 1 else 1.3), turn + 140.0 * k, 0)
+		m.lathe(PackedVector2Array([Vector2(r, 0), Vector2(r * 0.8, length * 0.6)]), 4, foot, glass, rot)
+		m.lathe(PackedVector2Array([Vector2(r * 0.8, length * 0.6), Vector2(0, length)]), 4, foot, glint, rot)
+	_crack(m, rng, _at(0.38, turn + 60.0, 0.0), _at(0.65, turn + 240.0, 0.0), 0.24, 3, c.lava, c.hot, 0.6)
 
 
-## Lava ropes lying in coils: thick ropes of cooled crust split along their tops by a seam of lava
-## glowing white-hot; two ropes, two by a lava pool, or one long coil.
+## Lava ropes lying in coils on the ground: broad flat flows of lava glowing bright, a white-hot core
+## along each, dark crust only at their edges; two flows, two by a lava pool, or one long coil.
 static func _lava_rope(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
-	var crust := _rock(c.deep, 1.5)
-	var seam := Surf.make(MaterialKit.Layer.GLOW, c.hot, 1.0, Surf.UNLIT | Surf.PULSE, true, false)
 	var turn := _f(rng, 0.0, 360.0)
 	var count := [2, 2, 1][v] as int
 	for k: int in count:
 		var points := PackedVector3Array()
-		var radii := PackedFloat32Array()
-		var tops := PackedVector3Array()
-		var seams := PackedFloat32Array()
-		var steps := 5 if count > 1 else 7
+		var ups := PackedVector3Array()
+		var steps := 5 if count > 1 else 8
 		var length := 1.4 if count > 1 else 2.6
 		var yaw := deg_to_rad(turn + 40.0 * k)
 		var along := Vector3(cos(yaw), 0, -sin(yaw))
 		var side := Vector3(sin(yaw), 0, cos(yaw))
-		var thick := 0.26
 		for j: int in steps + 1:
 			var t := float(j) / steps
 			var wiggle := sin(t * TAU * (1.0 if count > 1 else 1.6) + k) * 0.2
 			var p := along * (t - 0.5) * length + side * ((k - (count - 1) * 0.5) * 0.62 + wiggle)
 			if count == 1:
 				p = along * cos(t * 4.5) * (0.4 + 0.9 * t) * 0.75 + side * sin(t * 4.5) * (0.4 + 0.9 * t) * 0.75
-			points.append(p)
-			radii.append(thick if j < steps else 0.0)
-			tops.append(p + Vector3.UP * thick * 0.66)
-			seams.append(thick * 0.5 if j > 0 and j < steps else 0.0)
-		_tube(m, points, radii, 4, [crust] as Array[Surf], Vector3.UP, 0.6)
-		_tube(m, tops, seams, 3, [seam] as Array[Surf], Vector3.UP, 0.45)
+			points.append(p + Vector3.UP * 0.08)
+			ups.append(Vector3.UP)
+		_lava_strip(m, points, ups, 0.72, c, 0.3 * k)
 	if v == 1:
-		_pool(m, rng, _at(0.8, turn + 90.0, 0.0), 0.45, 6, _glow(c.glows[0], 0.3))
+		_pool(m, rng, _at(0.8, turn + 90.0, 0.0), 0.45, 6, Surf.make(MaterialKit.Layer.GLOW, c.lava, 1.0,
+			Surf.UNLIT | Surf.PULSE, false, false, 0.3))
 
 
 # --- Crystal ----------------------------------------------------------------------------
