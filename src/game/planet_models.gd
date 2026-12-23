@@ -127,6 +127,15 @@ static func target_data(seed: int, radius: float, band: String, kind: String, cl
 	return _data("Target %s" % kind, Builders.build_target(seed, r, band, cleared, style(look)))
 
 
+## `seed`'s target planet at `radius` without its colony: its plan's body, palette, rings, moons and
+## clouds as a target's. For the sky's far worlds (src/game/models/sky_features.gd), photographed once
+## by the bake_sky_features scenario, never drawn in the world. Any thread.
+static func world_data(seed: int, radius: float, look: Look = LOOK) -> PlanetData:
+	var built := Builders.build_target(seed, radius, "easy", false, style(look))
+	built.colony = null
+	return _data("World", built)
+
+
 ## The radius `seed`'s target planet is drawn at, world units: its body's size (in TARGET_SIZES,
 ## giants large, rocks and shattered worlds small). Replays the seed's plan, builds nothing: any
 ## thread.

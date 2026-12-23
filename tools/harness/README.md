@@ -849,6 +849,23 @@ that each emblem's model is within 600 triangles; headless it writes nothing and
 fingerprint against the committed one, so an edit to `emblems.gd`, a pose, a tier or a look without a
 rebake fails it (shown: a shard's height changed fails it until the rebake).
 
+`scenarios/bake_sky_features.gd` is the generator of the system sky's far features' sheet
+(`docs/reference/art-style.md`, **Planets**: the far features), run by hand when a feature's model
+changes, as `bake_emblems` is: `tools/harness/run.sh bake_sky_features --rendered` renders each ringed
+world, galaxy and comet of `src/game/models/sky_features.gd` from the system camera's angle under the
+system's light into its cell (four times over, MSAA, its ink line 2.6 px, a far world's faded, shrunk,
+turned to straight alpha, its edge colours bled into its clear texels) and writes the sheet
+over `assets/textures/sky_features.png`, with a copy and a view over the sky's colour
+(`sky_features-on-space.png`) in its output directory, and the models' fingerprint beside it,
+`assets/textures/sky_features_fingerprint.txt` (per picture its triangles and an MD5 of its arrays
+rounded to a ten-thousandth, then an MD5 of the framing and the look); commit both (the sheet's
+`.import` keeps mipmaps on). In both modes it checks each model is within 2,400 triangles and the
+committed sheet is the layout's size, every cell holding its picture (none touching the cell's
+border) and nothing drawn outside the cells, and that it holds straight alpha (its edge texels, alpha a
+quarter to two thirds, at a median of at least 0.75 of their opaque neighbours' light; measured 0.94,
+round 1's premultiplied sheet 0.41); headless it writes nothing and checks the fingerprint, so
+an edit to `sky_features.gd`, a world's planet or the framing without a rebake fails it.
+
 `scenarios/hud_emblems.gd` checks the top bar's emblems from the first frame: on the first frame the
 HUD draws (waited for as a draw, not a frame: a hidden window's frame can pass undrawn, and more so
 while a second rendered run shares the machine, when reading the frame after it once found the meters'

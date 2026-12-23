@@ -123,6 +123,19 @@ const WORLD_TONES: Array[Array] = [
 	[Color("677c9b"), Color("2c3a5e")],
 ]
 
+## The far features' pictures (src/game/models/sky_features.gd, baked by the bake_sky_features
+## scenario): the sheet, committed with its `.import` (mipmaps on), its size, and its cells, each sized
+## to its kind's picture (FEATURE_CELLS: worlds, galaxies, comets), FEATURE_GUTTER apart and on
+## multiples of it, so mipmaps down to the eighth never blend one picture into the next: six worlds a
+## row in the first two rows, six galaxies a row in the next two, the three comets in the last.
+const FEATURE_SHEET := "res://assets/textures/sky_features.png"
+const FEATURE_SHEET_SIZE := Vector2i(1024, 688)
+const FEATURE_CELLS: Array[Vector2i] = [Vector2i(160, 128), Vector2i(160, 144), Vector2i(320, 96)]
+const FEATURE_GUTTER := 8
+## How many rows of cells each kind takes.
+const FEATURE_ROWS: Array[int] = [2, 2, 1]
+enum { FEATURE_WORLD, FEATURE_GALAXY, FEATURE_COMET }
+
 ## Mixed into a seed before its sky is drawn from it.
 const SKY_SALT := 0x5C1E5EED
 
@@ -216,6 +229,18 @@ static func extent_of(backdrop: Node3D) -> float:
 
 static func _camera_basis() -> Basis:
 	return Basis.from_euler(Vector3(deg_to_rad(SystemCamera.PITCH_DEG), deg_to_rad(SystemCamera.YAW_DEG), 0.0))
+
+
+## The cell of the far feature `index` of `kind` (FEATURE_WORLD, FEATURE_GALAXY, FEATURE_COMET) in the
+## sheet, pixels.
+static func feature_cell(kind: int, index: int) -> Rect2i:
+	var size := FEATURE_CELLS[kind]
+	var step := size + Vector2i.ONE * FEATURE_GUTTER
+	var top := FEATURE_GUTTER
+	for before: int in kind:
+		top += (FEATURE_CELLS[before].y + FEATURE_GUTTER) * FEATURE_ROWS[before]
+	var across := (FEATURE_SHEET_SIZE.x - FEATURE_GUTTER) / step.x
+	return Rect2i(Vector2i(FEATURE_GUTTER + (index % across) * step.x, top + (index / across) * step.y), size)
 
 
 ## The seed of the sky `backdrop` shows.

@@ -31,6 +31,7 @@ camera and the views' wiring are in `input-camera.md`.
 | `src/game/space_backdrop.gd`, `src/game/backdrop.gdshader` | `SpaceBackdrop`: the space behind the system's planets (**Planets**) |
 | `src/game/models/figures.gd` | `Figures`: the colonist and the automaton, posed (**Figures**) |
 | `src/game/models/emblems.gd`, `assets/textures/emblems.png` | the HUD's resource and drone emblems as models, and the sheet of their pictures (**Emblems**) |
+| `src/game/models/sky_features.gd`, `assets/textures/sky_features.png` | the system screen's sky's ringed worlds, galaxies and comets as models, and the sheet of their pictures (**Planets**: the far features) |
 | `src/game/unit_models.gd`, `src/game/models/infantry.gd`, `vehicles.gd`, `aircraft.gd` | `UnitModels`: the army's unit models, their dispatcher, tier palette and shared helpers, and their builders (**Units**) |
 | `assets/textures/kit/` | the twenty layers, committed PNGs |
 | `assets/textures/field.png` | the field texture, a committed PNG |
