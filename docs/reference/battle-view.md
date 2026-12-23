@@ -35,7 +35,7 @@ HUD's debug row, `hud.md`): `practice_setup()` is the template base (`TemplateBa
 `battle` harness scenario builds it) defending with its resources, the Hangars' army at its
 researched levels attacking with the Foundry's stock (`attacker.abilities`, every ability above 0)
 at its levels (`attacker.ability_levels`), and a seed from the clock, so each practice stands in a landscape of
-its own. With no units it is refused ("Train some units first"). Its result is never applied:
+its own, in the home's colours. With no units it is refused ("Train some units first"). Its result is never applied:
 `finished` returns to the base with the toast "Practice: nothing applied", and the save and the
 real base are untouched.
 
@@ -50,8 +50,10 @@ first", the map left open) and the abilities the stock's entries above 0, for th
 (`hud.md`, **Battle HUD**); it closes the map and opens the battle with
 `expedition` `{"epoch": state.sector.epoch, "index": index}`; a setup the sim refuses is toasted
 (`hud.show_error`) and the map opens again, straight into the system. The setup's seed is the field's, so
-the field stands in the landscape of its seed (`BaseView.setup(size, seed)`), and the view is made
-with `rival` set, which draws the defender as a rival colony (**The faction tint**). On `finished`
+the field stands in the landscape of its seed (`BaseView.setup(size, seed, palette)`), and the view is made
+with `rival` set, which draws the defender as a rival colony (**The faction tint**) and the field in
+the colours of the planet tapped, whose seed it is (`GroundPalette.of_planet(seed)`, `art-style.md`,
+**A planet's ground**). On `finished`
 the base comes back as after any battle, then `_apply_expedition` applies the result once through
 `PlacementController.raid_result(setup, result, expedition)` (the check lays the field out again,
 so it is not checked first: `expeditions.md`) and toasts the outcome: "Field cleared: N star(s)"
@@ -125,8 +127,10 @@ The view stays on the field after the end, its last effects finishing, until `le
 ## The field and the buildings
 
 - **The field** is a `BaseView` of the view's own, built with the battle's seed
-  (`BaseView.setup(size, seed)`, `input-camera.md`), the grid off: the base's landscape when the
-  seed is `SCENERY_SEED`, another for any other.
+  (`BaseView.setup(size, seed, palette)`, `input-camera.md`), the grid off: the base's landscape when the
+  seed is `SCENERY_SEED`, another for any other; in the home's colours, or with `rival` set in the
+  colours of the target planet of that seed (`GroundPalette.of_planet`), so whatever replays the setup
+  as a rival battle stands on the same ground.
 - **Walls** are the field's merged `WallMesh`, built from the standing walls' levels by cell
   (`rebuild_cells`); a fallen wall leaves it (one rebuild at the end of a frame, however many fell)
   and a low strip of stones takes its cell (`BattleEffects.wall_rubble`, one MultiMesh pair).

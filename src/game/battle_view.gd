@@ -9,9 +9,11 @@ extends Node3D
 ## interpolated in the view only, between the last two ticks.
 ##
 ## The scene: the defender's field in the landscape of the battle's seed (a BaseView of its own,
-## the grid off), its walls in the field's merged WallMesh, every other building a BuildingView at
-## its level and tier, the units (BattleUnits, a MultiMesh pair a type) and the effects
-## (BattleEffects, each kind one MultiMesh). A defence whose head carries a muzzle socket (every
+## the grid off; a rival colony's in the colours of the target planet of that seed,
+## GroundPalette.of_planet, so a replay of the setup stands on the same ground), its walls in the
+## field's merged WallMesh, every other building a BuildingView at its level and tier, the units
+## (BattleUnits, a MultiMesh pair a type) and the effects (BattleEffects, each kind one MultiMesh).
+## A defence whose head carries a muzzle socket (every
 ## defence with a direction: the laser turret, missile battery, plasma mortar, flak cannon, cloaked
 ## sentry, railgun, ion beam and orbital cannon) turns it towards its target
 ## (BattleSim.building_target) at its type's AIM_TURN rate, pitching its barrels at the unit's
@@ -233,7 +235,7 @@ var deploy_unit: String = ""
 ## The ability selected to cast (select_ability); "" for none. One of this and deploy_unit at most.
 var cast_ability: String = ""
 ## Set before setup: the defender is a rival colony (an expedition), its buildings and walls
-## tinted.
+## tinted, its field in its planet's colours.
 var rival: bool = false
 var camera: IsoCamera
 ## The defender's field: ground, scenery, the merged walls.
@@ -393,8 +395,9 @@ func setup(battle_catalog: Catalog, setup_data: Dictionary, iso_camera: IsoCamer
 	var grid := catalog.grid_size
 	field = BaseView.new()
 	add_child(field)
-	field.setup(grid, BattleMath.whole(setup_data.get("seed", 0)) & SeededRng.MASK_32)
-	_rubble_rng = SeededRng.new(BattleMath.whole(setup_data.get("seed", 0)) & SeededRng.MASK_32)
+	var field_seed := BattleMath.whole(setup_data.get("seed", 0)) & SeededRng.MASK_32
+	field.setup(grid, field_seed, GroundPalette.of_planet(field_seed) if rival else null)
+	_rubble_rng = SeededRng.new(field_seed)
 	var area := AABB(Vector3(-grid.x * 0.5 - 2.0, -2.0, -grid.y * 0.5 - 2.0),
 		Vector3(grid.x + 4.0, 16.0, grid.y + 4.0))
 

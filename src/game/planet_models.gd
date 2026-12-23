@@ -134,6 +134,13 @@ static func target_radius(seed: int) -> float:
 	return Builders.plan(seed).size
 
 
+## The colours of `seed`'s target planet's ground, [ground, second, glow] (Builders.ground_colours):
+## what a battle on it draws its landscape from (GroundPalette.of_planet). Replays the seed's plan,
+## builds nothing: any thread.
+static func ground_colours(seed: int) -> PackedColorArray:
+	return Builders.ground_colours(Builders.plan(seed))
+
+
 ## How far from its centre anything of `seed`'s target planet at `radius` reaches over its whole
 ## motion, world units (its rings or belt, its moons' orbits, its colony): about 1.3 to 2 times the
 ## radius without moons, up to MAX_TARGET_REACH times it with them. The node's REACH_META never

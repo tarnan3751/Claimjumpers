@@ -355,10 +355,11 @@ the origin, cell (x, y) on world (x, z).
 | `craters`, `mesas`, `outcrop_spots` | The terrain's craters as (x, z, radius) and mesas as (x, z, radius, top height), and each crystal outcrop's centre on the ground. |
 | `mesa_profile(k, turn)`, `mesa_ledges`, `mesa_indices` | Mesa `k`'s profile `turn` radians round it, as (distance from its middle, height) from the top's inner ring through the rim (`MESA_RIM`) and the wall's rings to the fillet (from `MESA_FILLET_TOP`), which the mesh and `terrain_height` share; each mesa's ledge as (start, length, step out); and each mesa's triangles in the terrain body's index array as (first index, end), for the harness. |
 
-`setup(size, landscape_seed = SCENERY_SEED)` builds the ground and the scenery once; the terrain,
+`setup(size, landscape_seed = SCENERY_SEED, ground = null)` builds the ground and the scenery once; the terrain,
 the rocks and the outcrops are drawn from `SeededRng.new(landscape_seed)` in that order: the base's
 from `SCENERY_SEED` (7), so every player's base sits in the same landscape, and a battle's field
-from the battle's seed (`battle-view.md`); `scenery_seed` keeps it. How each looks is in `art-style.md`, **Environment**:
+from the battle's seed (`battle-view.md`); `scenery_seed` keeps it. They are coloured by `ground`, a
+`GroundPalette` (a raid's target planet's), or the home's roles when null; `palette` keeps it. How each looks is in `art-style.md`, **Environment**:
 
 - **The ground**: a `PlaneMesh` of the grid's size, flat at y = 0 (the camera picks against that
   plane), with `ground.gdshader` on the field texture (`assets/textures/field.png`, an atlas of

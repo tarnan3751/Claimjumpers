@@ -518,6 +518,18 @@ static func _body(built: Built, rng: SeededRng, radius: float, plan: Plan, palet
 			_fungal(built, rng, radius, palette, caps, style)
 
 
+## The colours of a target's ground from `plan`, as a battlefield on it takes them: [ground,
+## second, glow]. The ground is its base colour, the one most of its surface shows (an ocean world's
+## sea, a giant's main band). The second is its second surface (patches, bands, continents, swamps,
+## dots), or where a body has none, an ice, molten or crystal world, its feature colour (the shards,
+## the lava, the spires). The glow is its feature colour, what glows on it.
+static func ground_colours(plan: Plan) -> PackedColorArray:
+	var c := plan.colours
+	if plan.body in [Body.ICE, Body.MOLTEN, Body.CRYSTAL]:
+		return PackedColorArray([c[0], c[3], c[3]])
+	return PackedColorArray([c[0], c[4], c[3]])
+
+
 ## What `seed` plans for a target (Plan): no mesh built, so cheap, and safe on any thread.
 static func plan(seed: int) -> Plan:
 	return _plan(_stream(seed))

@@ -20,6 +20,7 @@ camera and the views' wiring are in `input-camera.md`.
 | `src/game/terrain.gdshader` | the terrain ring's body: its marks, ripples and rock strata over the vertex tint |
 | `src/game/field_marks.gdshaderinc` | the field texture's tiles, the marks' light and the grain, shared by the ground and the terrain |
 | `src/game/base_view.gd` | builds the ground, the perimeter, the terrain ring, the rocks and the outcrops (**Environment**) |
+| `src/game/ground_palette.gd` | `GroundPalette`: the colours a landscape is drawn in, the home's or a target planet's (**Environment**, **A planet's ground**) |
 | `src/game/building_models.gd`, `src/game/models/` | the dispatcher and one model file per category, `Parts` in `models/parts.gd` |
 | `src/game/construction_drone.gd`, `src/game/models/drone.gd` | the builder drone over a busy site, its flight and its laser (**Construction drone**) |
 | `src/game/models/rubble.gd` | the heap a building leaves when it falls in battle, per footprint size, accent and variant, and a fallen wall's strip (`battle-view.md`) |
@@ -1856,7 +1857,9 @@ The ground and everything round it, drawn in the buildings' language: a levelled
 plain inside a wilder landscape of the same ground, so the base reads as a settlement. `BaseView.setup`
 builds it all once; the terrain, the rocks and the outcrops come from `SeededRng` on
 `SCENERY_SEED` (7), so every base sits in the same landscape (`input-camera.md`, **BaseView**); a
-battle's field is the same landscape drawn from the battle's seed.
+battle's field is the same landscape drawn from the battle's seed. Its colours are a `GroundPalette`
+(`BaseView.palette`, given to `setup`): the home's, the roles below, for the base, the practice raid
+and any battle with no planet; a target planet's for a raid on one (**A planet's ground**, below).
 
 **The field** (`ground.gdshader`, on the 48×48 `PlaneMesh` at y = 0): one seamless levelled plain
 of regolith with natural marks scattered over it. Everywhere the ground is the plate tint covered
@@ -2101,7 +2104,7 @@ where the rays pass under the ring's raised outer edge.
 
 - **Rocks**: 88 chamfered chunks drawn, 0.8 to 5 units across and most of them small, of five to seven
   sides, a shoulder ring, a chamfer and a low peak, flat shaded, sides in `ROCK` and chamfers and
-  tops in `ROCK_LIT`; about a quarter of those over 1.6 units across carry a smaller rock on top.
+  tops in `ROCK_LIT` (the palette's rock roles); about a quarter of those over 1.6 units across carry a smaller rock on top.
   Each sits on the lowest ground under it. A rock whose footprint meets a mesa (within its
   fillet's outer edge) is left out, built into a mesh that is thrown away so that the rest keep
   their places: nine today, which the `environment` scenario checks by every rock vertex lying
@@ -2117,8 +2120,9 @@ where the rays pass under the ring's raised outer edge.
   the rocks' mesh, and draw from the seed after the outcrops, so the rocks and the outcrops keep
   their places.
 - **Crystal outcrops**: six to ten clusters of three to seven shards, each a six-sided crystal 0.6
-  to 2 units long leaning out from the cluster's middle, on the crystal layer, unlit, in
-  `CRYSTAL`, `METAL` and `ANTIMATTER` in turn from a seeded start, outlined. No part of one comes
+  to 2 units long leaning out from the cluster's middle, on the crystal layer, unlit, in the
+  palette's three shard colours (the home's: `CRYSTAL`, `METAL` and `ANTIMATTER`) in turn from a
+  seeded start, outlined. No part of one comes
   within 4 units of the field; they keep off the mesas and out of the craters' bowls. One mesh with
   its outline; the body casts shadows.
 
@@ -2136,6 +2140,52 @@ included; the mesas' fillets, rough walls and jagged rims left it about the same
 to 66 ms of it (45 to 49 before), the perimeter about 25 and the rubble about 5; phones are
 unmeasured. Nothing runs per frame beyond the shaders.
 
+**A planet's ground.** A raid on a target planet (an expedition's battle, `BattleView.rival`) stands
+in the landscape of its target's seed, the planet's own (`RaidTarget.seed`, the setup's `seed`),
+drawn in that planet's colours: `GroundPalette.of_planet(seed)`, which asks the planet's plan for its
+ground colours (`PlanetModels.ground_colours(seed)`, **Planets**) and derives the landscape's roles
+from them by rule, so a replay of the setup stands on the same ground. The shape is the home's
+procedure on the target's seed, so the same planet always gives the same ground and another planet
+another; the body type does not flavour it. The rule (`GroundPalette.derive`), in OKLCh (Oklab's
+lightness, chroma and hue):
+
+- every role keeps its place relative to the home's: the field's four roles and the terrain's three
+  move with the planet's ground colour against `TERRAIN`, the rocks' two (the scenery rocks, the
+  terrain's steep tint and its strata's lit edges) with its second colour against `ROCK`;
+- the hue turns by the planet colour's from the reference's; a ground hue within 0.07 turns of the
+  deploy mask's red is first turned out to 0.07, to the side its own hue lies on, pink or coral
+  (`MASK_TURN`), and one within 15 degrees of yellow (OK hue 110) 18 degrees towards amber, eased out
+  by 30 (`YELLOW`, `YELLOW_WARM`), since yellow at a battlefield's lightness reads olive: a cream
+  world gives warm sand, a yellow one gold;
+- the chroma scales by theirs, held to 0.4 to 0.6 of the role's (`C_SHARE`): a pale world's ground
+  is softer, and no planet's is as loud as the home's violet, which leaves the buildings, the rival
+  faction's green, the units and the shots the loudest things on the field;
+- the lightness moves by half of theirs, at most 0.07 down and 0.18 up (`L_FOLLOW`, `L_REACH`), so
+  an ice world's ground is paler and a dark world's darker but the hulls stay the lightest things
+  on screen and the ink reads;
+- the deploy mask is drawn stronger on a ground whose dust lies nearer its red than the home's
+  (`mask_boost`, which `BaseView.set_deploy_mask` multiplies the strength by, at most 1): by what
+  brings its contrast, the red's sRGB distance from the field's dust times the strength, to 0.6 of
+  the home's, 1.6 times the home's strength at most (`MASK_CONTRAST`, `MASK_BOOST_MOST`); about 1.5
+  on a pink or orange world, none on the home's;
+- the field's and the terrain's light tones lean 30 % towards the lit rock (`MARK_ACCENT`), so the
+  marks' lit sides carry a little of the second colour;
+- the outcrops glow in the planet's glow colour, held to OK-HSL saturation 0.55 to 0.9 and lightness
+  0.62 to 0.8, the same turned 0.06 round the hue, and the second colour lit.
+
+A planet colour with no chroma to speak of (under 0.002: a grey, black or white; no plan makes one
+today) keeps the reference's hue (`GREY_CHROMA`), not one of float noise. A colour out of the
+screen's gamut loses chroma until it fits. A planet's terrain takes a copy of the
+kit's terrain material with its three colours set (the base's landscape, kept while a battle runs,
+keeps the shared one); the rest are vertex tints and the ground's uniforms, so the textures, the
+meshes, the triangles and the draws are the home's, and the build costs the same (the
+`raid_terrain` scenario: a landscape builds in 125 to 140 ms on a planet and at home alike, the
+medians of four built in turn, on the development Mac; a battle opens in 165 to 200 ms, a rival
+colony's a little slower for its buildings' faction tint). Over 3,000 seeds the ground roles run
+L 0.28 to 0.80 in OK-HSL (the hulls 0.91, the ink 0.13), and the mask keeps at least 0.47 of its
+contrast at home.
+The sky's haze beyond the ring stays the home's violet.
+
 ## Planets
 
 The planetary system screen's planets (`docs/plans/planetary-system.md`, §3.2): `PlanetModels`
@@ -2143,7 +2193,7 @@ The planetary system screen's planets (`docs/plans/planetary-system.md`, §3.2):
 make their parts; `SpaceBackdrop` (`src/game/space_backdrop.gd`) makes the space behind them, drawn
 by `backdrop.gdshader`. Three calls return a node at the
 origin, pole up (+Y; a target's tilted), its body and its ink outline set with their materials, and
-two say what a target planet will be without building it:
+three say what a target planet will be without building it:
 
 | Call | What |
 | --- | --- |
@@ -2151,6 +2201,7 @@ two say what a target planet will be without building it:
 | `target(seed, radius, band, kind, cleared)` | a raid target's planet of `radius` (the screen passes `target_radius(seed)`; clamped to `TARGET_RADII`, 0.4 to 1.3, the range the kit is drawn for, everything on it, the colony included, keeping its proportion to the radius across it), its look from `seed`, fortified by `band` (`"easy"`, `"even"`, `"hard"`), dark and smoking when `cleared`; `kind` (`"outpost"`, `"player"`) draws the same for now. What it holds is not drawn: its label and sheet say it |
 | `target_radius(seed)` | the radius the seed's planet is drawn at, world units, 0.45 to 1.25 (`TARGET_SIZES`) |
 | `target_reach(seed, radius)` | how far anything of that planet at `radius` reaches from its centre over its whole motion, world units (below) |
+| `ground_colours(seed)` | that planet's ground colours, [ground, second, glow], from its plan alone (`Builders.ground_colours`): its base colour; its second colour (an ice, molten or crystal world, which has no second ground, its feature colour); its feature colour. A raid on it draws its landscape from them (**A planet's ground**) |
 | `SpaceBackdrop.make(seed, extent)` | the sky of `seed` behind the system (**The backdrop**, below), on a quad `SpaceBackdrop.DEPTH` (6) below the system's plane, `extent` units from the origin each way along x and z |
 
 `SUN` is the direction the system's one light shines along (0.55, −0.60, −0.58): from the upper left

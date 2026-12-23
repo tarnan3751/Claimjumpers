@@ -7,7 +7,8 @@ extends Node3D
 ## (x, y) maps to world (x, z).
 ##
 ## The terrain, the rocks and the crystal outcrops are generated from SCENERY_SEED, so every
-## player's base sits in the same landscape (a battle's field is given its own seed in setup()): a
+## player's base sits in the same landscape (a battle's field is given its own seed in setup(), and
+## on a target planet that planet's colours, a GroundPalette; the base's are MaterialKit's roles): a
 ## ring of dunes, craters, mesas and a dry channel rising from low, rough ground beside the curb
 ## along an edge that wanders, smooth shaded, tinted by slope and drawn over by the terrain shader
 ## (the field's marks, wind ripples, rock strata), with chamfered rocks, small ones strewn beside
@@ -168,19 +169,12 @@ static var PYLON_LAMP := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1
 static var PYLON_BEACON := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.HAZARD, 1.0, Surf.UNLIT | Surf.BLINK, true)
 ## The fence's panels: a low hologram in energy cyan, phased per side.
 static var FENCE_FIELD := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.HOLO)
-## The rocks' sides and their chamfers and tops, flat shaded and outlined.
-static var ROCK_SIDE := Surf.make(MaterialKit.Layer.ROCK, MaterialKit.ROCK)
-static var ROCK_TOP := Surf.make(MaterialKit.Layer.ROCK, MaterialKit.ROCK_LIT)
-## The outcrops' shards: glowing faceted crystal in the three resource colours, outlined.
-static var SHARDS: Array[Surf] = [
-	Surf.make(MaterialKit.Layer.CRYSTAL, MaterialKit.CRYSTAL, 0.7, Surf.UNLIT),
-	Surf.make(MaterialKit.Layer.CRYSTAL, MaterialKit.METAL, 0.7, Surf.UNLIT),
-	Surf.make(MaterialKit.Layer.CRYSTAL, MaterialKit.ANTIMATTER, 0.7, Surf.UNLIT),
-]
 
 var grid_size: Vector2i = Vector2i.ZERO
 ## The seed the landscape was generated from (setup).
 var scenery_seed: int = SCENERY_SEED
+## The colours the landscape is drawn in (setup): the home's roles unless a planet's were given.
+var palette := GroundPalette.new()
 var views: Dictionary[int, BuildingView] = {}
 ## Plays a sound of the base by its key and a pitch jitter, handed to every view it makes for its
 ## construction drone's laser (main's _base_sound; none on a battle's field).
@@ -212,6 +206,12 @@ var mesa_ledges: Array[Vector3] = []
 var mesa_indices: Array[Vector2i] = []
 
 var _ground_material: ShaderMaterial
+## The rocks' sides and their chamfers and tops, flat shaded and outlined; the outcrops' shards,
+## glowing faceted crystal in the palette's three shard colours (the home's: the resource colours),
+## outlined. Made from the palette in setup.
+var _rock_side: Surf
+var _rock_top: Surf
+var _shards: Array[Surf] = []
 ## The field texture, which the ground and the terrain draw their marks from.
 var _field_texture: ImageTexture
 ## The walls `walls` draws, as (x << 32 | y << 16 | level) in id order: unchanged, no rebuild.
@@ -248,10 +248,17 @@ var _channel_course: Vector2 = Vector2.ZERO
 
 
 ## Builds the field for a `size` grid in the landscape of `landscape_seed`: SCENERY_SEED for the
-## base, a battle's own seed for the field it is fought on (BattleView).
-func setup(size: Vector2i, landscape_seed: int = SCENERY_SEED) -> void:
+## base, a battle's own seed for the field it is fought on (BattleView), drawn in `ground`'s colours,
+## a target planet's for a battle on one, the home's (MaterialKit's roles) when null.
+func setup(size: Vector2i, landscape_seed: int = SCENERY_SEED, ground: GroundPalette = null) -> void:
 	grid_size = size
 	scenery_seed = landscape_seed
+	if ground != null:
+		palette = ground
+	_rock_side = Surf.make(MaterialKit.Layer.ROCK, palette.rock)
+	_rock_top = Surf.make(MaterialKit.Layer.ROCK, palette.rock_lit)
+	for colour: Color in palette.shards:
+		_shards.append(Surf.make(MaterialKit.Layer.CRYSTAL, colour, 0.7, Surf.UNLIT))
 	# The invalid spot's tile, made once now rather than at the first invalid drag.
 	MaterialKit.footprint_over()
 	_build_ground()
@@ -302,10 +309,11 @@ func set_grid_highlight(on: bool) -> void:
 
 
 ## A battle's deploy mask over the ground (BattleView): `mask` one texel a cell, red over 0 where a
-## unit cannot be deployed, tinted at `strength`; 0 hides it.
+## unit cannot be deployed, tinted at `strength` (times the palette's mask_boost, at most 1); 0 hides
+## it.
 func set_deploy_mask(mask: Texture2D, strength: float) -> void:
 	_ground_material.set_shader_parameter("deploy_mask", mask)
-	_ground_material.set_shader_parameter("deploy_strength", strength)
+	_ground_material.set_shader_parameter("deploy_strength", minf(strength * palette.mask_boost, 1.0))
 
 
 ## The deploy mask's strength now (set_deploy_mask); 0 when it is hidden.
@@ -448,10 +456,10 @@ func _build_ground() -> void:
 	_ground_material.set_shader_parameter("grid_size", Vector2(grid_size))
 	_field_texture = ImageTexture.create_from_image(field)
 	_ground_material.set_shader_parameter("field", _field_texture)
-	_ground_material.set_shader_parameter("field_color", MaterialKit.FIELD)
-	_ground_material.set_shader_parameter("field_light", MaterialKit.FIELD_LIGHT)
-	_ground_material.set_shader_parameter("field_dark", MaterialKit.FIELD_DARK)
-	_ground_material.set_shader_parameter("plate_color", MaterialKit.FIELD_PLATE)
+	_ground_material.set_shader_parameter("field_color", palette.field)
+	_ground_material.set_shader_parameter("field_light", palette.field_light)
+	_ground_material.set_shader_parameter("field_dark", palette.field_dark)
+	_ground_material.set_shader_parameter("plate_color", palette.field_plate)
 	_ground_material.set_shader_parameter("ink_color", MaterialKit.INK)
 	_ground_material.set_shader_parameter("sun_across", SUN_ACROSS)
 	_ground_material.set_shader_parameter("line_strength", GRID_LINES)
@@ -851,7 +859,14 @@ func _build_terrain(rng: SeededRng) -> void:
 	arrays[Mesh.ARRAY_COLOR] = colors
 	var body := ArrayMesh.new()
 	body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	# The home's roles are the kit's shared material's; a planet's take a copy of their own, so the
+	# base's landscape, kept while a battle runs, keeps its colours.
 	var material := MaterialKit.terrain()
+	if not palette.home:
+		material = material.duplicate() as ShaderMaterial
+		material.set_shader_parameter("terrain_light", palette.terrain_light)
+		material.set_shader_parameter("terrain_dark", palette.terrain_dark)
+		material.set_shader_parameter("rock_lit", palette.rock_lit)
 	material.set_shader_parameter("field", _field_texture)
 	material.set_shader_parameter("grid_size", Vector2(grid_size))
 	material.set_shader_parameter("sun_across", SUN_ACROSS)
@@ -871,17 +886,18 @@ static func _cell_quad(a: int, b: int, c: int, d: int, even: bool) -> PackedInt3
 ## The terrain's tint at a point whose normal is `normal`, `floor_weight` on a crater's floor: by
 ## slope and place (ROCK_SLOPE_Y, SHADOW_SLOPE_Y, LIT_SLOPE_Y). Each weight steps smoothly from 0
 ## to 1 across its threshold; a slope is steeper than a threshold where its normal's y is below it.
-static func _tint(normal: Vector3, floor_weight: float) -> Color:
+## In the palette's terrain and rock roles.
+func _tint(normal: Vector3, floor_weight: float) -> Color:
 	var steep := smoothstep(ROCK_SLOPE_Y + 0.1, ROCK_SLOPE_Y - 0.1, normal.y)
 	if steep >= 1.0:
-		return MaterialKit.ROCK
+		return palette.rock
 	var facing := normal.x * SUN_ACROSS.x + normal.z * SUN_ACROSS.y
 	var shadow_side := smoothstep(SHADOW_SLOPE_Y + 0.03, SHADOW_SLOPE_Y - 0.03, normal.y) \
 		* smoothstep(-0.05, -0.15, facing)
 	var lit_side := smoothstep(LIT_SLOPE_Y + 0.03, LIT_SLOPE_Y - 0.03, normal.y) * smoothstep(0.1, 0.2, facing)
-	return MaterialKit.TERRAIN.lerp(MaterialKit.TERRAIN_LIGHT, lit_side) \
-		.lerp(MaterialKit.TERRAIN_DARK, maxf(shadow_side, floor_weight)) \
-		.lerp(MaterialKit.ROCK, steep)
+	return palette.terrain.lerp(palette.terrain_light, lit_side) \
+		.lerp(palette.terrain_dark, maxf(shadow_side, floor_weight)) \
+		.lerp(palette.rock, steep)
 
 
 ## The triangle `a`, `b`, `c` of `points`, in the order that faces `front` (the terrain's meshes
@@ -1243,8 +1259,8 @@ func _lowest_ground(x: float, z: float, radius: float) -> float:
 
 ## One rock, a chamfered chunk: a jittered ring of corners on the ground, a shoulder ring a
 ## little in and most of the way up, a top ring cut in from it (the chamfer) and a low peak,
-## flat shaded. Returns the height of its top.
-static func _rock(mesh: LowPolyMesh, pos: Vector3, radius: float, rng: SeededRng) -> float:
+## flat shaded, in the palette's rock roles. Returns the height of its top.
+func _rock(mesh: LowPolyMesh, pos: Vector3, radius: float, rng: SeededRng) -> float:
 	var sides := rng.range_int(5, 7)
 	var turn := TAU * rng.range_int(0, 359) / 360.0
 	var height := radius * rng.range_int(60, 95) / 100.0
@@ -1261,22 +1277,23 @@ static func _rock(mesh: LowPolyMesh, pos: Vector3, radius: float, rng: SeededRng
 	var peak := pos + Vector3(lean.x, height * 1.06, lean.y)
 	for j: int in sides:
 		var k := (j + 1) % sides
-		mesh.triangle(lower[j], shoulder[j], shoulder[k], ROCK_SIDE)
-		mesh.triangle(lower[j], shoulder[k], lower[k], ROCK_SIDE)
-		mesh.triangle(shoulder[j], upper[j], upper[k], ROCK_TOP)
-		mesh.triangle(shoulder[j], upper[k], shoulder[k], ROCK_TOP)
-		mesh.triangle(upper[j], peak, upper[k], ROCK_TOP)
+		mesh.triangle(lower[j], shoulder[j], shoulder[k], _rock_side)
+		mesh.triangle(lower[j], shoulder[k], lower[k], _rock_side)
+		mesh.triangle(shoulder[j], upper[j], upper[k], _rock_top)
+		mesh.triangle(shoulder[j], upper[k], shoulder[k], _rock_top)
+		mesh.triangle(upper[j], peak, upper[k], _rock_top)
 	return pos.y + height
 
 
 ## Crystal outcrops on the ring: OUTCROP_COUNT clusters of OUTCROP_SHARDS glowing shards, each a
-## six-sided crystal leaning out from its cluster's middle, in the resource colours in turn from a
-## seeded start. Every part of a cluster stays OUTCROP_GAP clear of the field, and clusters keep
-## off the mesas, out of the craters' bowls and apart. One mesh with its outline.
+## six-sided crystal leaning out from its cluster's middle, in the palette's shard colours (the
+## home's are the resource colours) in turn from a seeded start. Every part of a cluster stays
+## OUTCROP_GAP clear of the field, and clusters keep off the mesas, out of the craters' bowls and
+## apart. One mesh with its outline.
 func _build_outcrops(rng: SeededRng) -> void:
 	var half := Vector2(grid_size) * 0.5
 	var count := rng.range_int(OUTCROP_COUNT.x, OUTCROP_COUNT.y)
-	var first := rng.range_int(0, SHARDS.size() - 1)
+	var first := rng.range_int(0, _shards.size() - 1)
 	var mesh := LowPolyMesh.new()
 	for attempt: int in 200:
 		if outcrop_spots.size() == count:
@@ -1289,7 +1306,7 @@ func _build_outcrops(rng: SeededRng) -> void:
 		if _out_of_field(centre.x, centre.y) < OUTCROP_GAP + spread + SHARD_LENGTH.y * 0.75 \
 				or not _outcrop_clear(centre, spread + 2.0):
 			continue
-		var surf := SHARDS[(first + outcrop_spots.size()) % SHARDS.size()]
+		var surf := _shards[(first + outcrop_spots.size()) % _shards.size()]
 		var ground := terrain_height(centre.x, centre.y)
 		for s: int in shards:
 			var offset := Vector2.ZERO
