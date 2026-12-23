@@ -4351,13 +4351,14 @@ func _make_theme() -> Theme:
 		ui.set_stylebox(item, &"MutedButton", muted)
 
 	# The system map (SystemMap): the title in ink on a slanted paper slab with an ink border and a
-	# hard shadow, which reads on the dark of space; Scan, the cyan confirm button with room at its
+	# hard shadow, which reads on the dark of space, the caps with room above and below them inside the
+	# border as at its sides; Scan, the cyan confirm button with room at its
 	# left for its mark; the hint, a yellow caption strip.
 	ui.set_type_variation(&"SectorTitleBox", &"PanelContainer")
-	var caption := _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL, Vector2(16, 0))
+	var caption := _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL, Vector2(16, 4))
 	caption.turn = SystemMap.TITLE_TURN
 	ui.set_stylebox("panel", &"SectorTitleBox", caption)
-	_label_variation(ui, &"SectorTitle", 44, INK, 0, wide)
+	_label_variation(ui, &"SectorTitle", 42, INK, 0, wide)
 	var scan := _ink(ACCENT, ACCENT_BAND, SLANT, BORDER_BIG, SHADOW_BIG, big)
 	scan.content_margin_left = SystemMap.SCAN_MARK_LEFT + SystemMap.SCAN_MARK + SystemMap.SCAN_MARK_GAP
 	_ink_button(ui, &"ScanButton", scan, wide, BAR_TEXT, 0, INK)
