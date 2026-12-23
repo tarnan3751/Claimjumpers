@@ -585,8 +585,8 @@ var _queue_list: VBoxContainer
 var _queue_entries: Array[QueueEntry] = []
 var _queue_units: PackedStringArray = PackedStringArray()
 var _queue_fill: Fill
-## The producer whose queue the column last showed, 0 when the panel has opened since: a rebuild
-## whose queue is the one shown only counts the head down.
+## The producer whose queue the column last showed, -1 when the panel's content has been set since
+## (_show_army): a rebuild whose queue is the one shown only counts the head down.
 var _queue_id: int = 0
 var _queue_empty: Label
 ## What the head entry last showed: its status and its seconds left, so a tick that changes
@@ -1733,7 +1733,7 @@ func _slide(panel: Control, open: bool, under_way: Tween) -> Tween:
 func _on_action_pressed() -> void:
 	if _selected_id == 0 or _state == null:
 		return
-	_open_army(_page_for(_state.buildings[_selected_id].type))
+	_open_army(_page_for(_state.buildings[_selected_id].type), _selected_id)
 
 
 ## The army panel's page for a building type: a producer's training, the research, or none.
@@ -1745,16 +1745,28 @@ func _page_for(type: String) -> ArmyPage:
 	return ArmyPage.RESEARCH if type == _catalog.research_type else ArmyPage.NONE
 
 
-## Slides the army panel up on `page` for the selected building. It owns the bottom edge, as the
-## build panel does: Build and Expedition hide while it is open and come back as it closes.
-func _open_army(page: ArmyPage) -> void:
+## Slides the army panel up on `page` for building `id`. It owns the bottom edge, as the build
+## panel does: Build and Expedition hide while it is open and come back as it closes. What it shows
+## is _show_army's.
+func _open_army(page: ArmyPage, id: int) -> void:
 	if page == ArmyPage.NONE:
 		return
 	if visible:
 		audio.play(&"ui_open")
+	_info_panel.visible = false
+	_build_button.visible = false
+	_show_army(page, id)
+	_army_tween = _slide(_army, true, _army_tween)
+	_show_expedition()
+
+
+## The army panel's content, `page` for building `id`: the page's strip shown and scrolled back to its
+## start, the queue column's too, and everything on them built from the state. The panel stays where
+## it is.
+func _show_army(page: ArmyPage, id: int) -> void:
 	_army_page = page
-	_army_id = _selected_id
-	_queue_id = 0
+	_army_id = id
+	_queue_id = -1
 	_housing_row.visible = page == ArmyPage.TRAIN
 	_train_strip.visible = page == ArmyPage.TRAIN
 	_make_strip.visible = page == ArmyPage.MAKE
@@ -1762,12 +1774,8 @@ func _open_army(page: ArmyPage) -> void:
 	for strip: Control in [_train_strip, _make_strip, _research_strip]:
 		(strip.get_child(0) as ScrollContainer).scroll_horizontal = 0
 	_queue_scroll.scroll_vertical = 0
-	_info_panel.visible = false
-	_build_button.visible = false
 	_refresh_army(_state)
 	_run_preview()
-	_army_tween = _slide(_army, true, _army_tween)
-	_show_expedition()
 
 
 ## Slides the army panel down. The selection stays as it is: refresh() shows its info panel. Build
@@ -1826,9 +1834,9 @@ func _refresh_army(state: BaseState) -> void:
 	_army_title.text = _catalog.display_name(building.type)
 	_army_level.text = "Lv %d" % building.level
 	if _army_page == ArmyPage.TRAIN:
-		_refresh_training(state, building)
+		_refresh_training(state, building.type, building.level)
 	elif _army_page == ArmyPage.MAKE:
-		_refresh_making(state, building)
+		_refresh_making(state, building.type, building.level)
 	else:
 		_refresh_research(state)
 	_set_pictures(state)
@@ -1883,23 +1891,23 @@ func _show_entry_picture(state: BaseState, entry: QueueEntry, unit: String, miss
 		entry.picture_key = key
 
 
-## The producer's unit cards, then its queue. A card is locked, disabled and greyed under a strip of
-## the producer's level it needs, until the producer's finished level trains the unit; one that
-## cannot be queued now says why on its last line's strip (the Hangars full, or the first resource
-## short) and still takes a tap, which toasts the refusal.
-func _refresh_training(state: BaseState, building: BuildingState) -> void:
+## The unit cards of a producer of `type` at finished `level`, then its queue. A card is locked,
+## disabled and greyed under a strip of the producer's level it needs, until the producer's finished
+## level trains the unit; one that cannot be queued now says why on its last line's strip (the Hangars
+## full, or the first resource short) and still takes a tap, which toasts the refusal.
+func _refresh_training(state: BaseState, type: String, level: int) -> void:
 	var room := state.housing_capacity()
 	for unit: String in _train_cards:
 		var army := _train_cards[unit]
 		var card := army.card
-		card.button.visible = _catalog.unit_producer(unit) == building.type
+		card.button.visible = _catalog.unit_producer(unit) == type
 		if not card.button.visible:
 			continue
-		var level := state.unit_level(unit)
-		var cost: Dictionary = _catalog.unit_level_stats(unit, level).get("train_cost", _NO_COST)
+		var unit_level := state.unit_level(unit)
+		var cost: Dictionary = _catalog.unit_level_stats(unit, unit_level).get("train_cost", _NO_COST)
 		_show_cost(card, cost)
 		card.time = Format.duration(_catalog.unit_train_seconds(unit))
-		army.level = "Lv %d" % level
+		army.level = "Lv %d" % unit_level
 		card.level.text = army.level
 		var housed := state.army_count(unit)
 		army.chip = "Housed %d" % housed
@@ -1907,9 +1915,9 @@ func _refresh_training(state: BaseState, building: BuildingState) -> void:
 		army.info = "Housing %d" % _catalog.unit_housing(unit)
 		card.extra.text = str(_catalog.unit_housing(unit))
 		var needed := _catalog.unit_producer_level(unit)
-		var locked := building.level < needed
-		army.reason = "Needs %s %d" % [_catalog.display_name(building.type), needed] if locked else ""
-		card.lock_text.text = "%s %d" % [_short_name(building.type), needed]
+		var locked := level < needed
+		army.reason = "Needs %s %d" % [_catalog.display_name(type), needed] if locked else ""
+		card.lock_text.text = "%s %d" % [_short_name(type), needed]
 		card.button.disabled = locked
 		var why := ""
 		if not locked:
@@ -1939,26 +1947,27 @@ func _refresh_housing(state: BaseState) -> void:
 	_set_full(HOUSING_KEY, used >= capacity)
 
 
-## The Foundry's ability cards, then its queue. A card is locked, disabled and greyed under a strip of
-## the Foundry's level it needs, until the Foundry's finished level makes the ability; one that
-## cannot be queued now says why (the stock full, or the first resource short) and still takes a tap.
-func _refresh_making(state: BaseState, building: BuildingState) -> void:
+## The ability cards of a Foundry of `type` at finished `level`, then its queue. A card is locked,
+## disabled and greyed under a strip of the Foundry's level it needs, until the Foundry's finished
+## level makes the ability; one that cannot be queued now says why (the stock full, or the first
+## resource short) and still takes a tap.
+func _refresh_making(state: BaseState, type: String, level: int) -> void:
 	for ability: String in _make_cards:
 		var army := _make_cards[ability]
 		var card := army.card
-		var level := state.ability_level(ability)
-		var cost: Dictionary = _catalog.ability_level_stats(ability, level).get("make_cost", _NO_COST)
+		var ability_level := state.ability_level(ability)
+		var cost: Dictionary = _catalog.ability_level_stats(ability, ability_level).get("make_cost", _NO_COST)
 		_show_cost(card, cost)
 		card.time = Format.duration(_catalog.ability_make_seconds(ability))
-		army.level = "Lv %d" % level
+		army.level = "Lv %d" % ability_level
 		card.level.text = army.level
 		var stock := state.stock(ability)
 		army.chip = "In stock %d" % stock
 		card.count.text = "%s%d" % [_times, stock]
 		var needed := _catalog.ability_requires_foundry(ability)
-		var locked := building.level < needed
-		army.reason = "Needs %s %d" % [_catalog.display_name(building.type), needed] if locked else ""
-		card.lock_text.text = "%s %d" % [_short_name(building.type), needed]
+		var locked := level < needed
+		army.reason = "Needs %s %d" % [_catalog.display_name(type), needed] if locked else ""
+		card.lock_text.text = "%s %d" % [_short_name(type), needed]
 		card.button.disabled = locked
 		var why := ""
 		if not locked:
@@ -2093,7 +2102,7 @@ func _refresh_research(state: BaseState) -> void:
 	_queue_empty.visible = not head.root.visible
 	_queue_empty.text = "Nothing researching"
 	_queue_units = PackedStringArray()
-	_queue_id = 0
+	_queue_id = -1
 	if head.root.visible:
 		var next: Dictionary
 		var level := 0
@@ -3463,12 +3472,18 @@ func _build_army_panel() -> void:
 	add_cross(_army_close)
 	_army_close.pressed.connect(_on_army_close)
 	header.add_child(_army_close)
+	_build_army_body(column)
 
+
+## The army panel's body in `parent`, under its header: on the left the pages' strips of cards, each a
+## build card (_build_army_card); on the right, behind an ink divider, the queue column
+## (_build_queue_column). What it shows is set by _show_army, whichever way the panel opened.
+func _build_army_body(parent: Control) -> void:
 	var body := HBoxContainer.new()
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 0)
-	column.add_child(body)
+	parent.add_child(body)
 	var train_row := _card_strip(body, _army)
 	_train_strip = train_row.get_parent().get_parent().get_parent() as Control
 	for unit: String in _catalog.unit_types():
