@@ -51,6 +51,28 @@ const BURST_INNER := 0.74
 const BURST_TURN := 10.0
 const BURST_OUTLINE := 2.5
 const BURST_SHADOW := Vector2(3, 3)
+## The emblems' sheet (the bake_emblems scenario writes it): each emblem's picture in seven tiers, in the
+## order of EMBLEMS, a tier's pictures side by side in a row of cells from its corner, each centred in
+## its cell, the rest of the cell clear so no mipmap reaches a neighbour; and a white block
+## (EMBLEM_WHITE). Imported with its mipmaps.
+const EMBLEMS: Array[String] = ["metal", "crystal", "antimatter", "drones"]
+const EMBLEM_SHEET := "res://assets/textures/emblems.png"
+const EMBLEM_SHEET_SIZE := Vector2i(1024, 384)
+## Each tier: [its pictures' side, its cell's side, its row's corner x, y, whether it holds the small
+## builds]. The build follows the icon's size in canvas units: at SMALL_SIZE and under the models'
+## small builds, under a heavier line, with no keyline and no shadow; above it the large builds as
+## stickers. The resolution follows the physical pixels the picture covers (its size in canvas units
+## times the canvas's scale on the screen, emblem_tier_for): the smallest tier of its build at least as
+## large, so a picture is never enlarged while a larger one exists and is shrunk by at most about 1.5
+## (the steps between tiers, and a 20 px cost icon on a 1280-wide screen, 1.55).
+const EMBLEM_TIERS: Array[Array] = [[36, 52, 704, 0, true], [48, 64, 704, 52, true], [72, 88, 0, 296, true],
+	[56, 72, 352, 296, false], [72, 88, 480, 176, false], [104, 120, 0, 176, false], [160, 176, 0, 0, false]]
+const EMBLEM_WHITE := Rect2i(960, 0, 48, 48)
+## How far an emblem's picture reaches past the icon's square, each way, as a share of its side: a
+## sticker's, and a small build's, less, so a cost row's digits keep clear of it.
+const EMBLEM_GROW := 0.15
+const EMBLEM_GROW_SMALL := 0.08
+
 
 ## The resources, "metal", "crystal" and "antimatter", and "drones"; "army" (the army's housing);
 ## a unit's crew, "human", "piloted" or "autonomous"; an ability's effect, "swarm", "emp" or
@@ -94,6 +116,46 @@ static func extent_of(rect: Rect2) -> Rect2:
 	var scale := side / ICON_BOX
 	var grow := (STICKER_OUTLINE / 2.0 + KEYLINE + KEY_INK) * scale + Pen.FEATHER / 2.0
 	return box.grow_individual(grow, grow, grow + STICKER_SHADOW.x * scale, grow + STICKER_SHADOW.y * scale)
+
+
+## Where emblem `index` (in EMBLEMS) lies in the emblems' sheet, in `tier` (EMBLEM_TIERS).
+static func emblem_rect(index: int, tier: int) -> Rect2i:
+	var entry: Array = EMBLEM_TIERS[tier]
+	var side: int = entry[0]
+	var cell: int = entry[1]
+	var gutter := (cell - side) / 2
+	return Rect2i(int(entry[2]) + index * cell + gutter, int(entry[3]) + gutter, side, side)
+
+
+## The tier (EMBLEM_TIERS) an emblem `side` canvas units across is drawn from on a canvas scaled
+## `pixel_scale` times on the screen.
+static func emblem_tier(side: float, pixel_scale: float) -> int:
+	var small := side <= SMALL_SIZE
+	return emblem_tier_for(small, _emblem_quad(Rect2(0, 0, side, side)).size.x * pixel_scale)
+
+
+## The tier of the small or the large builds whose pictures cover `pixels` physical pixels: the smallest
+## at least that large, or the largest.
+static func emblem_tier_for(small: bool, pixels: float) -> int:
+	var best := -1
+	var largest := -1
+	for tier: int in EMBLEM_TIERS.size():
+		var entry: Array = EMBLEM_TIERS[tier]
+		if bool(entry[4]) != small:
+			continue
+		var side: int = entry[0]
+		if largest < 0 or side > int(EMBLEM_TIERS[largest][0]):
+			largest = tier
+		if side >= pixels and (best < 0 or side < int(EMBLEM_TIERS[best][0])):
+			best = tier
+	return best if best >= 0 else largest
+
+
+## Where an emblem's picture is drawn for the icon's square `box`: grown EMBLEM_GROW of its side each
+## way (EMBLEM_GROW_SMALL for a small build's), since the picture holds its sticker's edge and the room
+## for it inside its square.
+static func _emblem_quad(box: Rect2) -> Rect2:
+	return box.grow(box.size.x * (EMBLEM_GROW_SMALL if box.size.x <= SMALL_SIZE else EMBLEM_GROW))
 
 
 ## Shows another icon; it redraws only when it changed.

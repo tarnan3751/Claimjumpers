@@ -199,7 +199,7 @@ src/game/models/ parts (the model being built, shared helpers and surfaces), the
                  model builders per category: core, resources, army, defense, traps; walls, the wall's own; and
                  drone, the construction drone and its laser; and the units': infantry, vehicles,
                  aircraft; rubble, what a building leaves when it falls in battle; planets, the system
-                 screen's home planet and target planets
+                 screen's home planet and target planets; emblems, the HUD's resource and drone emblems
 test/core/       test_*.gd (one file per core area)
 test/support/    TestCase base class, fixtures and fixture JSON
 tools/           run_tests.sh, test_runner.gd, gates.sh, land_series.sh, dump_api.sh,
@@ -208,7 +208,8 @@ tools/harness/   driver.gd, scenario.gd, scenarios/, run.sh, README.md (output i
 .claude/agents/  scout, researcher, developer, reviewer
 assets/          textures/kit/ (the material kit, generated); textures/field.png and
                  terrain_rock.png (the ground's and the terrain's, generated) and space_noise.png
-                 (the system screen's sky's, generated); fonts/ (the HUD's two
+                 (the system screen's sky's, generated); textures/emblems.png (the HUD's emblems'
+                 pictures, baked by the bake_emblems scenario); fonts/ (the HUD's two
                  fonts, each with its OFL.txt); audio/sfx/ (the sound effects, generated);
                  audio/music/ (the two music tracks, with LICENSES.md); real models later
 server/          Nakama TypeScript runtime later (.gdignore keeps Godot out)

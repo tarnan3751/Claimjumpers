@@ -27,6 +27,7 @@ camera and the views' wiring are in `input-camera.md`.
 | `src/game/planet_models.gd`, `src/game/models/planets.gd` | `PlanetModels`: the system screen's planets and their builders (**Planets**) |
 | `src/game/space_backdrop.gd`, `src/game/backdrop.gdshader` | `SpaceBackdrop`: the space behind the system's planets (**Planets**) |
 | `src/game/models/figures.gd` | `Figures`: the colonist and the automaton, posed (**Figures**) |
+| `src/game/models/emblems.gd`, `assets/textures/emblems.png` | the HUD's resource and drone emblems as models, and the sheet of their pictures (**Emblems**) |
 | `src/game/unit_models.gd`, `src/game/models/infantry.gd`, `vehicles.gd`, `aircraft.gd` | `UnitModels`: the army's unit models, their dispatcher, tier palette and shared helpers, and their builders (**Units**) |
 | `assets/textures/kit/` | the twenty layers, committed PNGs |
 | `assets/textures/field.png` | the field texture, a committed PNG |
@@ -2479,6 +2480,33 @@ asset file, the meters' in full colour on paper discs. The meters' stripes drift
 crosses each fill in turn every 8 s and a change flashes it, all from `anim_time`
 (`meter.gdshader`, `hud.md`, **Top bar**). The build cards carry their category's accent from
 **Colour** as the header block their picture stands on.
+
+### Emblems
+
+The three resources and the builder drone are shown in the HUD as pictures of models, not as drawn
+icons (`hud.md`, **Icons**): the models are in `src/game/models/emblems.gd`, built like any other on
+the kit and photographed once by the `bake_emblems` scenario into `assets/textures/emblems.png`, so
+none is ever drawn in the world or costs a frame. The photograph depends on the GPU and its driver, so
+a rebake on another machine gives a slightly different sheet; the bake writes the models' fingerprint
+beside it, and the scenario fails headless when a model changed without a rebake (`hud.md`, **Icons**). Each is posed for the world's camera (IsoCamera's
+angle, the key light from main.gd's direction, no ambient, as the cards' pictures are) and has a small
+build for icons of 32 canvas units and under (the 36, 48 and 72 px tiers), its fine parts left out and
+its surfaces moved to the flat layer in lighter tones, whose cel bands alone carry it at that size. The
+ink line is heavier than the world's for the size, since they are seen small: on the large build 3.2 px
+on the 160 px picture, 2.4 at 104, 1.8 at 72 and 1.5 at 56; on the small 2.6 at 72, 1.9 at 48 and 1.6 at
+36.
+
+| Emblem | Large | Small | Triangles (large, small) |
+| --- | --- | --- | --- |
+| metal | three ingots along X, two side by side under one, each a frustum whose sides lean in, in the rules' steel blue on the chrome layer (sides `5F9EF0`, ends `3F74D2`, top `9CCCFF`), a near-white bevel (`E2F1FF`) round its top and a dark stamp pressed into it; turned -18 degrees | one chunky ingot, flat, a step lighter (sides `7DB9FF`, ends `5A93EC`, top `CFE8FF`, a white bevel), stamped | 60, 20 |
+| crystal | five shards round the tallest (the harvester's six-sided column with a pointed tip), on the crystal layer at a large scale (a vein or two a facet), `C94CFF` and the tallest `E79BFF`, glossy, on a low violet rock | the three tallest, fatter, flat, no rock | 185, 90 |
+| antimatter | an atom, the old icon's idea as a shaded object: a glossy core (the glass layer, `4A5CFF`, the rules' indigo pushed to the blue side) with a crisp white highlight, two thick hot pink rings (`FF4FC8`, lit and inked) crossed as an X, each leaning 45 degrees on screen and open 0.36 along the view so it passes in front of the core and behind it, and a yellow electron on each; the gaps between rings and core ink, not paper (the bake's `_ink_holes`) | the core larger, the rings fatter, no electrons and no highlight | 584, 464 |
+| drones | the construction drone of `drone.gd` simplified: its saucer 1.35 times as large, army-orange top and canopy, a big cyan lens (unlit) on its nose with a white glint, four rotors on struts at the diagonals in plain cream guards round pale cyan blur discs (no hazard bands, which turn to noise at meter size, no tool arm); turned 45 degrees so the lens faces the camera | fewer sides, the guards fatter, no glint | 584, 416 |
+
+The drones' emblem is built in `emblems.gd` from `drone.gd`'s constants and surfaces rather than by
+`add_drone`, for its picture's simpler read, its budget (the world's drone is 876 triangles) and its
+small build; its shape is the world's drone. Every emblem keeps under 600 triangles, large or small
+(`bake_emblems` checks it).
 
 ## Cost
 

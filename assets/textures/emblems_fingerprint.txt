@@ -1,0 +1,9 @@
+metal large 60 52eab2c5c0c29dcb19c85cdde534069f
+metal small 20 77c178015ee4bf8cc535de9dbf45d8bb
+crystal large 185 5cae09f7e190f47eaa761ce3aab609f3
+crystal small 90 62d85e4bcc4bd473a72694da279286b7
+antimatter large 584 0196b34a2a7f14cc41dc53b31f0ac5fc
+antimatter small 464 63c12d6a1bb674ae769c60254fd14fa4
+drones large 584 7ec40f4528464cd629cef13f9c8e9e73
+drones small 416 2484a90644ee716e0f33472de78bacb4
+looks 71da97cc170403de2936293def4e113b

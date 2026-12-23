@@ -790,6 +790,22 @@ the small one. Rendered, it shoots the pages (`sheet-panel`, `sheet-panel-2`, `s
 `sheet-paper` and its two) and the blocks (`block`, `block-2`), and checks that a row of every icon
 costs at most a draw call each (the draw calls with the row shown and hidden).
 
+`scenarios/bake_emblems.gd` is the emblems' generator (`docs/reference/hud.md`, **Icons**;
+`docs/reference/art-style.md`, **Emblems**), run by hand when an emblem's model or its look changes:
+`tools/harness/run.sh bake_emblems --rendered` renders each emblem model in each of the sheet's seven
+tiers (the small build in the three small ones; four times over, MSAA, shrunk, the sticker's edge added,
+sharpened, any gap the model encloses filled with ink so the paper keyline runs round the outer
+silhouette only) and writes the sheet over
+`assets/textures/emblems.png`, with a copy and a doubled view on the panel's colour
+(`emblems-on-panel-2x.png`) in its output directory, and the models' fingerprint beside the sheet,
+`assets/textures/emblems_fingerprint.txt` (per emblem and build its triangles and an MD5 of its meshes'
+arrays rounded to a ten-thousandth, then an MD5 of the poses, the tiers and the looks); commit both (the
+sheet's `.import` keeps mipmaps on). The bake depends on the GPU and its driver, so a rebake on another
+machine gives a slightly different PNG: rebake only when an emblem changes. In both modes it checks
+that each emblem's model is within 600 triangles; headless it writes nothing and checks the
+fingerprint against the committed one, so an edit to `emblems.gd`, a pose, a tier or a look without a
+rebake fails it (shown: a shard's height changed fails it until the rebake).
+
 `scenarios/figures.gd` is the humanoid design study (`docs/reference/art-style.md`, **Figures**):
 on the field, the base's own views hidden, a row of figures (`Figures`), each on a small concrete
 pad and turned 25 degrees off the camera, the striding ones in profile, walking towards the
