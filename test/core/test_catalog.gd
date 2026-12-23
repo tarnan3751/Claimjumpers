@@ -700,6 +700,8 @@ func test_expedition_rules_and_bands() -> void:
 		bands.append(str(band["id"]))
 	assert_eq(bands, PackedStringArray(["easy", "even", "hard"]))
 	assert_eq(catalog.expedition_bands()[2]["cc_offset"], 1)
+	assert_eq(catalog.expedition_bands()[0]["forward_pct"], 50)
+	assert_eq(catalog.expedition_bands()[1]["designs"], {"fort": 1, "keep": 1, "horseshoe": 1, "twin": 1})
 	assert_eq(catalog.expedition_max_fields(), 6, "the epoch's fields_max")
 	var ranged := Fixtures.expedition_catalog(func(rules: Dictionary) -> void:
 		rules["expedition"]["fields_min"] = 4
@@ -770,6 +772,24 @@ func test_validation_reports_bad_expedition_rules() -> void:
 			rules["expedition"]["bands"][2]["loot_pct"] = -5,
 		"rules.expedition band 'easy'.deposits must be whole and non-negative": func(rules: Dictionary) -> void:
 			rules["expedition"]["bands"][0]["deposits"] = -1,
+		"rules.expedition band 'even'.forward_pct must be a whole percent, 0-100": func(rules: Dictionary) -> void:
+			rules["expedition"]["bands"][1]["forward_pct"] = 101,
+		"rules.expedition band 'hard'.forward_pct must be a whole percent, 0-100": func(rules: Dictionary) -> void:
+			rules["expedition"]["bands"][2].erase("forward_pct"),
+		"rules.expedition band 'easy'.designs must weigh the designs": func(rules: Dictionary) -> void:
+			rules["expedition"]["bands"][0]["designs"] = {"fort": 0, "keep": 0},
+		"rules.expedition band 'even'.designs must weigh the designs": func(rules: Dictionary) -> void:
+			rules["expedition"]["bands"][1]["designs"] = {"fort": 1, "maze": 1},
+		"rules.expedition band 'hard'.designs must weigh the designs": func(rules: Dictionary) -> void:
+			rules["expedition"]["bands"][2]["designs"] = {"fort": -1, "keep": 2},
+		"rules.expedition band 'easy'.designs must weigh the designs fort": func(rules: Dictionary) -> void:
+			rules["expedition"]["bands"][0].erase("designs"),
+		"rules.expedition band 'even'.designs must weigh the designs fort, keep, horseshoe, twin with whole numbers to 100": func(rules: Dictionary) -> void:
+			rules["expedition"]["bands"][1]["designs"] = {"fort": 101},
+		"rules.expedition band 'hard'.wall_pct must be a whole percent, 0-100": func(rules: Dictionary) -> void:
+			rules["expedition"]["bands"][2]["wall_pct"] = 120,
+		"rules.expedition band 'easy'.wall_pct must be a whole percent, 0-100": func(rules: Dictionary) -> void:
+			rules["expedition"]["bands"][0].erase("wall_pct"),
 	}
 	for message: String in cases:
 		var catalog := Fixtures.expedition_catalog(cases[message])

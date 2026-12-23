@@ -54,6 +54,11 @@ const EFFECT_FIELDS := {
 	"emp": ["stun_ms"],
 	"strike": ["damage", "delay_ms"],
 }
+## The outpost designs a band's `designs` weighs (docs/reference/expeditions.md), in the order the
+## generator draws among them.
+const OUTPOST_DESIGNS: Array[String] = ["fort", "keep", "horseshoe", "twin"]
+## The most a design can weigh: the generator's deck holds a card per unit of weight.
+const MAX_DESIGN_WEIGHT := 100
 ## Shared, read-only defaults for lookups, so a lookup builds no new {} or [] per call
 ## (BaseState's checks run every frame while a ghost is dragged).
 const _NONE := {}
@@ -87,8 +92,9 @@ var trap_category: String = ""
 var wall_cost_units: int = 0
 var search_cells: int = 0
 ## rules.expedition (docs/reference/expeditions.md), {} when the rules have none: scan_seconds,
-## margin, jitter, spacing, wall_gap_cells, slack_pct and the bands, every number an int. The
-## cooldown between two scans, 0 without the rules.
+## margin, jitter, spacing, wall_gap_cells, slack_pct and the bands (each with its designs' weights,
+## wall_pct and forward_pct), every number an int. The cooldown between two scans, 0 without the
+## rules.
 var expedition: Dictionary = {}
 var scan_seconds: int = 0
 
@@ -601,12 +607,15 @@ func _read_expedition(data: Variant) -> PackedStringArray:
 			problems.append("rules.expedition band '%s'.cc_offset must be a whole number" % id)
 		if typeof(band.get("level_offset")) != TYPE_INT or int(band["level_offset"]) > 0:
 			problems.append("rules.expedition band '%s'.level_offset must be a whole number, 0 or less" % id)
-		for field: String in ["density_pct", "loot_pct"]:
+		for field: String in ["density_pct", "loot_pct", "wall_pct"]:
 			if not _is_whole(band.get(field)) or int(band[field]) > 100:
 				problems.append("rules.expedition band '%s'.%s must be a whole percent, 0-100" % [id, field])
 		for field: String in ["wall_gaps", "deposits", "hazards"]:
 			if not _is_whole(band.get(field)):
 				problems.append("rules.expedition band '%s'.%s must be whole and non-negative" % [id, field])
+		if not _is_whole(band.get("forward_pct")) or int(band["forward_pct"]) > 100:
+			problems.append("rules.expedition band '%s'.forward_pct must be a whole percent, 0-100" % id)
+		problems.append_array(_read_designs(id, band.get("designs")))
 	if problems.is_empty() and least > int(rules["fields_min"]):
 		problems.append("rules.expedition bands' fields_min must add up to no more than fields_min")
 	if problems.is_empty() and most < int(rules["fields_max"]):
@@ -614,6 +623,28 @@ func _read_expedition(data: Variant) -> PackedStringArray:
 	if problems.is_empty():
 		expedition = rules
 		scan_seconds = int(rules["scan_seconds"])
+	return problems
+
+
+## A band's `designs`: an object of the known designs' whole weights, 0 to MAX_DESIGN_WEIGHT, one
+## at least above 0.
+func _read_designs(id: String, designs: Variant) -> PackedStringArray:
+	var problems := PackedStringArray()
+	var message := "rules.expedition band '%s'.designs must weigh the designs %s with whole numbers to %d, one above 0" % [
+		id, ", ".join(OUTPOST_DESIGNS), MAX_DESIGN_WEIGHT]
+	if typeof(designs) != TYPE_DICTIONARY:
+		problems.append(message)
+		return problems
+	var weights: Dictionary = designs
+	var total := 0
+	for design: Variant in weights:
+		if not OUTPOST_DESIGNS.has(str(design)) or not _is_whole(weights[design]) \
+				or int(weights[design]) > MAX_DESIGN_WEIGHT:
+			problems.append(message)
+			return problems
+		total += int(weights[design])
+	if total <= 0:
+		problems.append(message)
 	return problems
 
 
