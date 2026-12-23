@@ -40,32 +40,7 @@ func _init(catalog: Catalog, grid: Vector2i) -> void:
 
 static func build(catalog: Catalog, grid: Vector2i, now: int) -> Dictionary:
 	var template := TemplateBase.new(catalog, grid)
-	var order := PackedStringArray(catalog.menu_order)
-	for type: String in catalog.types():
-		if not order.has(type):
-			order.append(type)
-	var cc_level := catalog.max_cc_level()
-	for i: int in catalog.max_count(PlacementController.PAINT_TYPE, cc_level):
-		template._walls.append(PlacementController.PAINT_TYPE)
-	var y := 0
-	var leading := PackedStringArray([Catalog.CORE_CATEGORY])
-	for category: String in catalog.categories:
-		leading.append(category)
-		var types := PackedStringArray()
-		for band_category: String in leading:
-			for type: String in order:
-				if catalog.category_of(type) == band_category and type != PlacementController.PAINT_TYPE:
-					for i: int in catalog.max_count(type, cc_level):
-						types.append(type)
-		leading.clear()
-		if types.is_empty():
-			continue
-		y = template._fence(template._band(types, y))
-	while not template._walls.is_empty():
-		y = template._fence(y)
-	if template._left_out != "":
-		push_error("The template base does not fit the field: %s and any later building that did not fit are left out"
-			% template._left_out)
+	template._lay_rows()
 
 	var amounts := {}
 	var remainders := {}
@@ -86,6 +61,36 @@ static func build(catalog: Catalog, grid: Vector2i, now: int) -> Dictionary:
 	for res: String in catalog.resources:
 		amounts[res] = laid_out.capacity(res)
 	return data
+
+
+## Lays every building out in bands by category, with walls as fences (the header's layout).
+func _lay_rows() -> void:
+	var order := PackedStringArray(_catalog.menu_order)
+	for type: String in _catalog.types():
+		if not order.has(type):
+			order.append(type)
+	var cc_level := _catalog.max_cc_level()
+	for i: int in _catalog.max_count(PlacementController.PAINT_TYPE, cc_level):
+		_walls.append(PlacementController.PAINT_TYPE)
+	var y := 0
+	var leading := PackedStringArray([Catalog.CORE_CATEGORY])
+	for category: String in _catalog.categories:
+		leading.append(category)
+		var types := PackedStringArray()
+		for band_category: String in leading:
+			for type: String in order:
+				if _catalog.category_of(type) == band_category and type != PlacementController.PAINT_TYPE:
+					for i: int in _catalog.max_count(type, cc_level):
+						types.append(type)
+		leading.clear()
+		if types.is_empty():
+			continue
+		y = _fence(_band(types, y))
+	while not _walls.is_empty():
+		y = _fence(y)
+	if _left_out != "":
+		push_error("The template base does not fit the field: %s and any later building that did not fit are left out"
+			% _left_out)
 
 
 ## Lays `types` out in rows from (0, y), a type's copies side by side; returns the row under
