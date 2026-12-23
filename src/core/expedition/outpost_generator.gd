@@ -748,38 +748,59 @@ func _rooms_hold(built: OutpostDesigns.Plan, extra: Array[Vector2i]) -> bool:
 	seen.resize(width * _grid.height)
 	for cell: Vector2i in extra:
 		seen[cell.y * width + cell.x] = 1
-	for hull: Rect2i in built.hulls:
-		var inside := hull.grow(-1)
-		for y: int in range(inside.position.y, inside.end.y):
-			for x: int in range(inside.position.x, inside.end.x):
-				var at := y * width + x
-				var id := _grid.occupant_at(Vector2i(x, y))
-				if seen[at] == 1 or (id != 0 and _is_wall[id] == 1):
+	# The regions to flood: with `extra`, only those beside its cells, the rest being as they were
+	# (an empty room elsewhere fails the plan's own check once the lines stand); else every one.
+	var starts: Array[Vector2i] = []
+	if extra.is_empty():
+		for hull: Rect2i in built.hulls:
+			var inside := hull.grow(-1)
+			for y: int in range(inside.position.y, inside.end.y):
+				for x: int in range(inside.position.x, inside.end.x):
+					starts.append(Vector2i(x, y))
+	else:
+		for cell: Vector2i in extra:
+			for step: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
+				starts.append(cell + step)
+	for start: Vector2i in starts:
+		var inside := _interior_of(built, start)
+		if not inside.has_area():
+			continue
+		var at := start.y * width + start.x
+		var id := _grid.occupant_at(start)
+		if seen[at] == 1 or (id != 0 and _is_wall[id] == 1):
+			continue
+		var holds := false
+		var court := built.court.has_point(start)
+		var queue: Array[Vector2i] = [start]
+		seen[at] = 1
+		var head := 0
+		while head < queue.size():
+			var cell := queue[head]
+			head += 1
+			var occupant := _grid.occupant_at(cell)
+			if occupant != 0 and _soft[occupant] == 0:
+				holds = true
+			for step: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
+				var next := cell + step
+				if not inside.has_point(next):
 					continue
-				var holds := false
-				var court := built.court.has_point(Vector2i(x, y))
-				var queue: Array[Vector2i] = [Vector2i(x, y)]
-				seen[at] = 1
-				var head := 0
-				while head < queue.size():
-					var cell := queue[head]
-					head += 1
-					var occupant := _grid.occupant_at(cell)
-					if occupant != 0 and _soft[occupant] == 0:
-						holds = true
-					for step: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
-						var next := cell + step
-						if not inside.has_point(next):
-							continue
-						var next_at := next.y * width + next.x
-						var next_id := _grid.occupant_at(next)
-						if seen[next_at] == 1 or (next_id != 0 and _is_wall[next_id] == 1):
-							continue
-						seen[next_at] = 1
-						queue.append(next)
-				if not holds and not court:
-					return false
+				var next_at := next.y * width + next.x
+				var next_id := _grid.occupant_at(next)
+				if seen[next_at] == 1 or (next_id != 0 and _is_wall[next_id] == 1):
+					continue
+				seen[next_at] = 1
+				queue.append(next)
+		if not holds and not court:
+			return false
 	return true
+
+
+## The inside of the first hull holding `cell` inside its walls; empty for none.
+static func _interior_of(built: OutpostDesigns.Plan, cell: Vector2i) -> Rect2i:
+	for hull: Rect2i in built.hulls:
+		if hull.grow(-1).has_point(cell):
+			return hull.grow(-1)
+	return Rect2i()
 
 
 ## A hull's walls, clockwise from a drawn cell, with `gaps` runs of _gap_cells evenly spaced,
