@@ -2518,6 +2518,79 @@ primitives (23,098 before the variety pass), the way in's slowest frame 7.6 ms (
 scenario's cap is the planets' worst case from these budgets, for the most targets an epoch can show
 (`Catalog.expedition_max_fields()`: 38,800 with the shipped seven).
 
+## Scenery
+
+What stands on a target planet's land round a battlefield, by the kind of planet it is
+(`SceneryModels`, `src/game/models/scenery.gd`; the maintainer's ask of 2026-12-23, that a raid's land
+differ from the home's in its features as well as its colours). The ten kinds are the target planets'
+bodies (`PlanetModels.body_kind(seed)`, the body's name from its plan), and each has three or four
+props in different roles, so its land has rhythm: a **landmark** the eye finds first, a **mid** prop
+repeated, a **small** one scattered, and a fourth, **low** on the ground or a second mid:
+
+| Kind | Landmark | Mid | Small | Fourth |
+| --- | --- | --- | --- | --- |
+| rock | split monolith | boulder pile | pebbles | rock slab (low) |
+| desert | sandstone arch | hoodoo | spiny plant | giant's ribs (mid) |
+| ocean | sea stack | coral | shell | reeds (small) |
+| jungle | buttressed tree | giant fern | fat flower | vine stump (mid) |
+| giant | tethered floating shard | gas vent | cloud puff | storm rods (mid) |
+| ice | serac cluster | frozen boulder | ice slab | snow drift (low) |
+| molten | basalt columns | vent cone | obsidian shards | lava ropes (low) |
+| crystal | crystal arch | crystal cluster | shard field | geode (mid) |
+| shattered | torn-up ledge | leaning fragment | debris | floating chunk (mid) |
+| fungal | cap mushroom | puffballs | spore stalks | shelf stump (mid) |
+
+A rock world keeps the home's family (chamfered boulders in the rock roles, a pale mineral seam in
+the split monolith), and only a crystal world has crystal outcrops: a giant's floating islands carry
+crags of rock and tufts of cloud, and ice is ice, not crystal. Everywhere the props say which planet
+this is, and nothing reads as a building, a defence, a trap or a wreck: no regular polygon, collar or
+orb on a post, glowing pools irregular, and the shattered world's debris sharp chips of the planet's
+own rock with a pale fresh break, never a fallen building's scorch, hull slabs and embers. `build(prop, variant,
+colours, seed, scale)` makes one: three shapes a prop (`VARIANTS`; the variant picks the build, a
+leaning monolith or three stones, an umbrella canopy or a crown of drooping leaves), the seed varies
+each part's size and turn, and `scale` scales it; the same arguments always give the same prop
+(`SeededRng` on the prop, the variant and the seed). It returns a `Prop`: the body's and the
+outline's surface arrays, its body triangles, and its measures from its vertices (its footprint's
+radius, its height, its lowest point, whether a part floats), with its role and whether it may stand
+on a slope or in shallow liquid (`INFO`, which also states each prop's largest radius and height).
+
+- **Colours** come from the landscape's palette by rule (`colours_of(seed)`, through
+  `GroundPalette.of_planet`), never hard-coded, so two jungles are two jungles: the palette's terrain,
+  rock and glow roles, and in OK HSL `life` (foliage, coral, caps: the ground's hue at saturation
+  0.82, lightness 0.7) and `life_dark` (0.7, 0.5), `accent` (flowers, spots: the rocks' hue at 0.85,
+  0.68), `pale` (bone, snow, shells, stalks: the ground's hue at 0.32, 0.9), `deep` (basalt, bark,
+  cables: the rocks' hue at 0.42, 0.34, dark but never grey), `ice` (pale blue-white whatever the
+  planet, `ICE_HUE` 0.66 at 0.45, 0.9) and `ice_shade` under it (a third of the way to the ground's
+  hue), and `hot` (lava's white-hot heart, the first glow 65% of the way to white).
+- **Layers**: rocks on the rock layer (sandstone and sea stacks striped in strata of the rock, the
+  ground's light and the lit rock), crystals on the crystal layer (outcrop glows unlit, the rest
+  glossy), ice flat and glossy (blocky seracs cut flat and capped in snow, rounded wind-cut shells, no
+  glow and no facets), obsidian on obsidian, glows (vent throats, tethers, storm-rod tips, spore
+  bulbs) unlit and pulsing on the glow layer, and everything living on the flat layer, caps, canopies,
+  clouds and puffballs smooth. Molten is the most dramatic kind: dark basalt and crust a foil for lava
+  in the planet's glow with a white-hot core (`hot`) in every crack, throat, run and pool, and lava
+  ropes split along their tops by a glowing seam. A glowing crack in
+  the ground is a zigzag strip of light, unlit and not outlined, never a cut-out.
+- **One mesh**: a prop is one body on the kit's toon material, its colours in its vertex data, and
+  its ink outline, `upright` (only ever turned about +Y and scaled evenly), so a MultiMesh of it or its
+  arrays merged draw it as built. Its origin is on the ground at its middle; its grounded parts reach
+  `SINK` (0.12) below it, and nothing lower (a tilted slab's buried corner is raised to it), so it
+  sits into uneven ground. A floating part (an island, a chunk, a chip, a cloud) bobs (`Surf.BOB`)
+  and glows pulse (`Surf.PULSE`); nothing else moves. Every prop that moves is stamped `Surf.SPREAD`
+  on every vertex, so each instance runs on a clock of its own by the cell it stands over, as a
+  building does, and a field of one prop in a MultiMesh does not bob or pulse in step. A few small
+  props are built larger than drawn so they read at the battle's zoom (`GROWN`: the spiny plant, the
+  reeds and the shell). Plants could sway by the kit's `Motion` swing (`LowPolyMesh.set_motion`), at
+  the cost of the custom vertex channels; not built.
+- **Budgets**, body triangles, strictly under: a landmark 350, a mid 150, a small 60, a low 150
+  (`BUDGETS`). Built: landmarks 75 to 306 (the three-mushroom cluster), mids 26 to 147, smalls 20
+  to 57, lows 41 to 108.
+
+The `scenery_gallery` scenario (`tools/harness/README.md`) checks every prop's budget, extent, depth,
+repeatability and clock over 300 planets a kind, and shows each kind's sheet at the battle's zoom
+beside a building and units, the rock and shattered sheets beside a fallen building's heaps.
+Placing the props is the battlefield's (`BaseView`).
+
 ## HUD
 
 The HUD follows the same comic look in 2D, in the shapes of a comic page (`hud.md`, **Theme**:

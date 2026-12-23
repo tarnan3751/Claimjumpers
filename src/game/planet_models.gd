@@ -141,6 +141,13 @@ static func ground_colours(seed: int) -> PackedColorArray:
 	return Builders.ground_colours(Builders.plan(seed))
 
 
+## The name of `seed`'s target planet's body (Builders.BODY_NAMES: "rock", "desert", ... "fungal"):
+## the kind of land a battle on it stands in (SceneryModels). Replays the seed's plan, builds
+## nothing: any thread.
+static func body_kind(seed: int) -> String:
+	return Builders.BODY_NAMES[Builders.plan(seed).body]
+
+
 ## How far from its centre anything of `seed`'s target planet at `radius` reaches over its whole
 ## motion, world units (its rings or belt, its moons' orbits, its colony): about 1.3 to 2 times the
 ## radius without moons, up to MAX_TARGET_REACH times it with them. The node's REACH_META never
