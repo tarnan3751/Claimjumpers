@@ -350,7 +350,9 @@ from the far plane's (the scenario's own bounds), one or two far features a sky,
 skies and not all, the clouds varying in count and kind, every sky with deep and middle clouds and
 some with wisps (all logged), every cloud tone out of the home planet's violet and between the ink's
 value and 0.45, every cloud's densest gas between 0.5 and 0.92 and spread at least 0.25 over the
-skies, the star tints at most 0.86; the planes' depths strictly increasing and the
+skies, the ringed world's tones out of the violet and at most 0.65, the star tints at most 0.86; over 300 skies laid out for the opening view, every comet clear
+of every far feature's disc as the camera at the opening framing projects them (measured 24 pixels at
+the nearest; 76 pixels into a galaxy before the comet's rule); the planes' depths strictly increasing and the
 shader's; at the widest zoom with the focus at each corner of the pan's bounds (at 16:9 and 20:9
 rendered, the window's shape headless), every screen corner's ray meeting the quad inside it and
 inside the camera's far plane. Rendered, measured from the frames: the clouds' share of the screen
@@ -367,7 +369,16 @@ green under the screen's middle, as dense as any cloud can be (0.9), the share o
 worked out per pixel from the frames with and without it, hides at least 0.5 at its middle (the most
 within 12 pixels of it, the gas between the krackle's dots; measured 0.90), at most 0.92 anywhere,
 on average under 85 % of its middle's in the band between 0.4 and 0.6 of its reach (measured 0.72)
-and under half in its outer fifth (measured 0.11); no gap, the clear colour made magenta, at
+and under half in its outer fifth (measured 0.11); the comet draws nothing past its own shape: on
+the first scan's sky (its clouds kept, its far features out), the comet under the screen's middle at
+four turns and where that sky first put it, no pixel in the border band of the box the shader tests
+it in (more than 0.24 of its length off its middle line, past 0.9 of its length, or before its head,
+its sparkle aside) changed by it (a derivative under that box's branch once drew a dotted line round
+it: 41 to 51 such pixels a turn); the planet's shadow lies across the ringed world's ring away from
+the light: the world 60 pixels in radius under the screen's middle at ring tilts 0.25 and 0.4, each
+ring pixel outside its disc against its mirror across the planet's middle, at least 20 darker by 0.04
+on the right and more than three times those on the left (measured 774 against 61 and 1,126 against
+97; with the shadow's sign inverted, 46 against 276); no gap, the clear colour made magenta, at
 the widest zoom in each corner of the pan's bounds at 20:9 and 16:9; another scan's sky differing
 over at least 20 % of the screen, the first scan's again the first picture to the pixel (both
 without the HUD); and no
@@ -381,7 +392,8 @@ widest zoom at 20:9 and 16:9, a pan from one bound of the pan to the other and a
 system to the closest (seven frames each: the planets slide over the wisps, the wisps over the
 middle clouds, those over the deep ones, the far stars hardly move), the palest and the darkest
 target at the closest zoom with a cloud put right behind it (their ink line against a cloud's core)
-and the most colourful one on a magenta and on a teal cloud, the gas probe,
+and the most colourful one on a magenta and on a teal cloud, the gas probe, the comet probe, the
+ringed world at each tilt,
 the closest zoom, a selection, 20:9 and a notched safe area.
 
 `scenarios/system_map.gd` drives the system map (`docs/reference/hud.md`, **System map**;

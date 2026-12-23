@@ -9,7 +9,7 @@ extends RefCounted
 ##
 ## Everything in it that differs from sky to sky comes from a seed through SeededRng: the clouds'
 ## count, planes, sizes, shapes, places, colours and densities, whether a star river crosses it and
-## where, the far features (spiral galaxies, a ringed world's silhouette), the comet, and the shift
+## where, the far features (spiral galaxies, a ringed world and its colours), the comet, and the shift
 ## of every layer's stars and noise. The same seed and opening view always give the same sky; set_seed() turns a backdrop to
 ## another seed's sky by setting its uniforms alone (the system view does at every scan).
 ##
@@ -83,14 +83,15 @@ const DEEP_FADE := 0.35
 ## How much of the sky behind it a cloud hides at its densest, the least and the most (it thins to
 ## nothing at its edge).
 const CLOUD_OPACITY := Vector2(0.55, 0.9)
-## How far past its radius (along its long axis) a cloud's ink edge reaches at most.
+## How far past its radius (along its long axis) a cloud reaches at most: where its field can last
+## reach the shader's EDGE, the gas's outer end, with the noise at its highest.
 const CLOUD_REACH := 1.06
 ## The circle round each layer's origin the clouds (middle plane) and the far features (far plane)
 ## keep out of, and how much farther out they may lie.
 const MID_CLEAR := 5.5
 const MID_SPREAD := 6.0
-const FAR_CLEAR := 16.0
-const FAR_SPREAD := 12.0
+const FAR_CLEAR := 20.0
+const FAR_SPREAD := 10.0
 ## The star river: its chance in three of crossing a sky, how far its middle line passes from the
 ## far plane's origin, and its half width.
 const RIVER_CHANCE := 2
@@ -100,9 +101,27 @@ const RIVER_WIDTH := Vector2(2.6, 4.2)
 const COMET_CHANCE := 3
 const COMET_DISTANCE := Vector2(10.0, 14.0)
 const COMET_LENGTH := Vector2(4.0, 5.5)
+## How many more turns the comet may take to keep off the far features, how far (far-plane units) it
+## keeps from their reach, and how that is tested: points along it, from COMET_HEAD_REACH (middle-plane
+## units) before its head, past its coma, to its tail's end; a galaxy's reach and the ringed world's
+## (its ring's), in their radii.
+const COMET_TRIES := 4
+const COMET_CLEAR := 2.0
+const COMET_SAMPLES := 10
+const COMET_HEAD_REACH := 0.5
+const GALAXY_REACH := 1.15
+const WORLD_REACH := 2.1
 ## The galaxies' radii and the ringed world's radius on the far plane.
-const GALAXY_RADIUS := Vector2(2.6, 4.0)
-const WORLD_RADIUS := Vector2(2.0, 2.8)
+const GALAXY_RADIUS := Vector2(4.2, 5.6)
+const WORLD_RADIUS := Vector2(1.8, 2.3)
+## The ringed world's families, its lit and its shadow side: dusty gold, rose, sea teal and ice blue,
+## muted towards the sky as a planet far off is, none in the home planet's violet.
+const WORLD_TONES: Array[Array] = [
+	[Color("7d6c58"), Color("45383f")],
+	[Color("7f5a68"), Color("472d40")],
+	[Color("4f7379"), Color("263f55")],
+	[Color("677c9b"), Color("2c3a5e")],
+]
 
 ## Mixed into a seed before its sky is drawn from it.
 const SKY_SALT := 0x5C1E5EED
@@ -341,7 +360,6 @@ static func _apply(material: ShaderMaterial, seed: int, eye: Vector3) -> void:
 	material.set_shader_parameter("river", river)
 	material.set_shader_parameter("galaxies", galaxies)
 	material.set_shader_parameter("world", world)
-	material.set_shader_parameter("comet", comet)
 	material.set_shader_parameter("cloud_count", deep + middle_count + wisps)
 	material.set_shader_parameter("wisp_first", deep + middle_count)
 	material.set_shader_parameter("offset", Vector2(_unit(rng), _unit(rng)))
@@ -351,8 +369,53 @@ static func _apply(material: ShaderMaterial, seed: int, eye: Vector3) -> void:
 	for k: int in CLOUDS:
 		opacity.append(lerpf(CLOUD_OPACITY.x, CLOUD_OPACITY.y, _unit(rng)))
 	material.set_shader_parameter("cloud_opacity", opacity)
+	var world_tones: Array = WORLD_TONES[rng.range_int(0, WORLD_TONES.size() - 1)]
+	material.set_shader_parameter("world_lit", world_tones[0])
+	material.set_shader_parameter("world_shade", world_tones[1])
+	# The comet kept off the far features as the opening view sees them: up to COMET_TRIES more turns
+	# round the middle plane's clear middle, drawn after every other draw, and no comet if it still
+	# crosses one.
+	var tries := 0
+	while comet.w > 0.0 and tries < COMET_TRIES and _comet_crosses(comet, eye, galaxies, world):
+		var comet_turn := TAU * _unit(rng)
+		comet = Vector4(comet_middle.x + cos(comet_turn) * comet_distance, comet_middle.y + sin(comet_turn) * comet_distance,
+			comet_turn + 0.5 * (_unit(rng) - 0.5), comet_length)
+		tries += 1
+	if comet.w > 0.0 and _comet_crosses(comet, eye, galaxies, world):
+		comet = Vector4.ZERO
+	material.set_shader_parameter("comet", comet)
 	var near_middle := clear_middle(eye, LAYER_DEPTHS[0])
 	material.set_shader_parameter("clear", Vector4(near_middle.x, near_middle.y, middles[1].x, middles[1].y))
+
+
+## Whether `comet` (the shader's: head, tail's angle, length, on the middle plane) comes within
+## COMET_CLEAR far units of a far feature's reach as a camera at `eye` sees them: points along it, from
+## before its head to its tail's end, carried to the far plane along the eye's rays.
+static func _comet_crosses(comet: Vector4, eye: Vector3, galaxies: PackedVector4Array, world: Vector4) -> bool:
+	var reaches: Array[Vector3] = []
+	for galaxy: Vector4 in galaxies:
+		if galaxy.z > 0.0:
+			reaches.append(Vector3(galaxy.x, galaxy.y, galaxy.z * GALAXY_REACH))
+	if world.z > 0.0:
+		reaches.append(Vector3(world.x, world.y, world.z * WORLD_REACH))
+	var along := Vector2(cos(comet.z), sin(comet.z))
+	var head := Vector2(comet.x, comet.y)
+	for k: int in COMET_SAMPLES + 1:
+		var at := _mid_to_far(eye, head + along * lerpf(-COMET_HEAD_REACH, comet.w, float(k) / COMET_SAMPLES))
+		for reach: Vector3 in reaches:
+			if at.distance_to(Vector2(reach.x, reach.y)) < reach.z + COMET_CLEAR:
+				return true
+	return false
+
+
+## A point of the middle plane (its coordinates) where the ray from `eye` through it meets the far
+## plane, in the far plane's coordinates (scaled by FAR_SCALE, as the shader's).
+static func _mid_to_far(eye: Vector3, at: Vector2) -> Vector2:
+	var mid: float = LAYER_DEPTHS[2]
+	var far: float = LAYER_DEPTHS[4]
+	var point := Vector3(at.x, -mid, at.y - mid * BACK)
+	var hit := eye + (point - eye) * ((eye.y + far) / (eye.y + mid))
+	return Vector2(hit.x, hit.z + far * BACK) * FAR_SCALE
 
 
 static func _unit(rng: SeededRng) -> float:

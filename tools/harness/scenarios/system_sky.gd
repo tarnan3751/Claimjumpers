@@ -10,7 +10,8 @@ extends HarnessScenario
 ## every far feature's at least FAR_LEAST from the far plane's, one or two far features a sky, some
 ## skies with a river and some without, every cloud tone out of the home planet's violet and no
 ## darker than the ink, under CLOUD_VALUE, every cloud's densest gas in OPACITY_RANGE and spread
-## OPACITY_SPREAD over the skies, the stars under STAR_VALUE; the planes' depths strictly
+## OPACITY_SPREAD over the skies, the ringed world's tones out of the violet and under WORLD_VALUE,
+## the stars under STAR_VALUE; the planes' depths strictly
 ## increasing and the shader's; the quad reaching past every screen corner's ray, inside the camera's
 ## far plane, at the widest zoom with the focus at each corner of the pan's bounds, at 16:9 and 20:9.
 ## Rendered, measured from the frames:
@@ -22,6 +23,9 @@ extends HarnessScenario
 ##   and the ringed world on the far plane (its ink made green) move on the screen, against the home
 ##   planet, each plane at least RATE_STEP slower than the one before it, and within RATE_FIT of
 ##   h / (h + depth), h the camera's height;
+## - the comet draws nothing past its own shape (_comet_clean), the planet's shadow lies across its
+##   ring away from the light (_ring_shadow); and, in both modes, every comet keeps off the far features
+##   at the opening framing (_comet_placement);
 ## - the clouds are gas: a probe cloud of pure green under the screen's middle, its densest
 ##   the densest any cloud can be (SpaceBackdrop.CLOUD_OPACITY's most), hides at least GAS_HIDES of
 ##   the sky behind it at its middle, at most GAS_MOST anywhere, its middle band under GAS_BAND and
@@ -41,7 +45,7 @@ extends HarnessScenario
 ## to the other) and "zoom-0" to "zoom-6" (the whole system to the closest): the planets slide over
 ## the wisps, the wisps over the middle clouds, those over the deep ones, the far stars hardly move;
 ## "pale-on-cloud" and "dark-on-cloud" (the palest and the darkest target at the closest zoom with a
-## cloud put behind it), "vivid-on-magenta" and "vivid-on-teal" (the most colourful one on those), "gas-probe", "closest", "selected", "wide" (20:9) and "notched" (a notched safe area).
+## cloud put behind it), "vivid-on-magenta" and "vivid-on-teal" (the most colourful one on those), "gas-probe", "comet-probe", "ring-0.25" and "ring-0.40", "closest", "selected", "wide" (20:9) and "notched" (a notched safe area).
 
 const SECTOR_SEED := 20261222
 const OTHER_SEED := 20261999
@@ -51,6 +55,8 @@ const SCANS := 6
 const PURPLE_HUES := Vector2(0.64, 0.80)
 const PURPLE_SATURATION := 0.15
 const CLOUD_VALUE := 0.45
+## The ringed world's tones at most this light, muted by distance under the targets' lit sides.
+const WORLD_VALUE := 0.65
 ## Every cloud's densest gas within this range (never the whole sky hidden), spread at least this
 ## much over the skies.
 const OPACITY_RANGE := Vector2(0.5, 0.92)
@@ -87,6 +93,24 @@ const SHIMMER_MOST := 0.015
 const SHIMMER_AREA := Vector2i(480, 320)
 ## A pixel counts as changed past this much in any channel (of 255).
 const CHANGED := 6
+## The comet's turns the clean-edge check draws it at, its length there, and the pixels round its head
+## left out of the band (its sparkle's arms).
+const COMET_TURNS: Array[float] = [0.4, 2.0, 3.6, 5.2]
+const COMET_PROBE_LENGTH := 5.5
+## And where the first scan's sky put its comet before it was kept off the far features (head, turn,
+## length on the middle plane), where the box's dotted edge was first seen.
+const COMET_SEEN := Vector4(8.2082, 7.081995, 0.894867, 4.286519)
+const COMET_HEAD_PX := 12.0
+## The ringed world's tilts the shadow check draws it at; the planet's radius there (60) and the
+## pixels round its middle left out (its disc and ink line); how much darker than its mirror a ring
+## pixel must be to count, and how many of them the shadow makes at least.
+const RING_TILTS: Array[float] = [0.25, 0.4]
+const RING_DISC_PX := 64.0
+const RING_DARKER := 0.04
+const RING_SHADOW_LEAST := 20
+## The comet's head's radius (the shader's COMET_HEAD), and how many skies the placement check makes.
+const COMET_HEAD := 0.26
+const PLACEMENT_SEEDS := 300
 const WIDE := Vector2i(1600, 720)
 const PAN_FRAMES := 7
 const NOTCH := Vector4(48, 44, 48, 34)
@@ -153,6 +177,9 @@ func run(main: MainScript) -> void:
 	await _off_centre(main, map)
 	await _parallax(main, map)
 	await _gas(main, map)
+	await _comet_clean(main, map)
+	await _ring_shadow(main, map)
+	await _comet_placement(map)
 	await _coverage(main, map)
 	await _moves(main, map)
 	await _shimmer(main, map)
@@ -181,7 +208,7 @@ func _scan(main: MainScript, map: SystemMap, seed: int) -> void:
 ## Every uniform that follows the seed the same from the same seed and another from another.
 func _check_seeds() -> void:
 	var names: Array[String] = ["clouds", "cloud_shapes", "cloud_outer", "cloud_mid", "cloud_core", "cloud_opacity", "river",
-		"galaxies", "world", "comet", "offset"]
+		"galaxies", "world", "world_lit", "world_shade", "comet", "offset"]
 	var a := _material(41)
 	var b := _material(41)
 	var c := SpaceBackdrop.make(42, 10.0)
@@ -250,6 +277,11 @@ func _check_skies() -> void:
 	check(long > 0 and counts.size() > 1, "the clouds vary in count and kind")
 	check(thinnest >= OPACITY_RANGE.x and densest <= OPACITY_RANGE.y and densest - thinnest >= OPACITY_SPREAD,
 		"the clouds' densest gas varies from cloud to cloud and never hides the sky whole (%.2f to %.2f)" % [thinnest, densest])
+	for tones: Array in SpaceBackdrop.WORLD_TONES:
+		for tone: Color in tones:
+			check(not (tone.s > PURPLE_SATURATION and tone.h >= PURPLE_HUES.x and tone.h <= PURPLE_HUES.y)
+				and tone.v <= WORLD_VALUE, "ringed world tone %s: out of the violet, value %.2f (under %.2f)" % [
+				tone.to_html(false), tone.v, WORLD_VALUE])
 	var ink := MaterialKit.INK
 	for tones: Array in SpaceBackdrop.CLOUD_TONES:
 		for tone: Color in tones:
@@ -678,6 +710,200 @@ func _parallax(main: MainScript, map: SystemMap) -> void:
 	main.hud.visible = true
 	camera.place(start, camera.distance)
 	await frames(2)
+
+
+## The comet draws nothing past its own shape: on the first scan's sky (its clouds kept, under which
+## the fault showed; its far features taken out), at
+## COMET_TURNS under the screen's middle and as COMET_SEEN, every pixel in the border band of the box the shader tests it in (more than 0.24 of its
+## length off its middle line, past 0.9 of its length, or before its head, its sparkle's pixels
+## aside) the same with the comet as without it. A derivative taken under that box's branch marked
+## the box's edge with a dotted line of tail tone.
+func _comet_clean(main: MainScript, map: SystemMap) -> void:
+	if harness.headless:
+		return
+	var view := map.view()
+	var camera := view.camera
+	var material := SpaceBackdrop.material_of(view.backdrop)
+	var saved := {}
+	for name: String in ["cloud_count", "wisp_first", "galaxies", "world", "comet"]:
+		saved[name] = material.get_shader_parameter(name)
+	var hidden: Array[Node3D] = [view.home]
+	hidden.append_array(view.planets)
+	for planet: Node3D in hidden:
+		planet.visible = false
+	main.hud.visible = false
+	map.show_whole()
+	await frames(3)
+	var none := Vector4.ZERO
+	material.set_shader_parameter("galaxies", PackedVector4Array([none, none]))
+	material.set_shader_parameter("world", none)
+	var middle := main.get_viewport().get_visible_rect().size * 0.5
+	var centre := _plane_point(camera, middle, MID_DEPTH)
+	var cases: Array[Vector4] = []
+	for turn: float in COMET_TURNS:
+		cases.append(Vector4(centre.x, centre.y, turn, COMET_PROBE_LENGTH))
+	cases.append(COMET_SEEN)
+	var worst := 0
+	var lines := PackedStringArray()
+	for case: Vector4 in cases:
+		var head := Vector2(case.x, case.y)
+		var turn := case.z
+		var length := case.w
+		var head_px := camera.unproject_position(Vector3(head.x, -MID_DEPTH, head.y - MID_DEPTH * BACK))
+		material.set_shader_parameter("comet", none)
+		await frames(2)
+		var without := _frame(main)
+		material.set_shader_parameter("comet", case)
+		await frames(2)
+		var with_comet := _frame(main)
+		if case == COMET_SEEN:
+			await screenshot("comet-probe")
+		var along := Vector2(cos(turn), sin(turn))
+		var across := Vector2(-along.y, along.x)
+		# The box's corners on the screen, and the pixels round them.
+		var box := Rect2(head_px, Vector2.ZERO)
+		for corner: Vector2 in [along * -COMET_HEAD * 4.0 + across * length * 0.3, along * -COMET_HEAD * 4.0 - across * length * 0.3,
+				along * length + across * length * 0.3, along * length - across * length * 0.3]:
+			var at := head + corner
+			box = box.expand(camera.unproject_position(Vector3(at.x, -MID_DEPTH, at.y - MID_DEPTH * BACK)))
+		box = box.grow(4.0).intersection(Rect2(Vector2.ZERO, with_comet.get_size()))
+		var stray := 0
+		for y: int in range(int(box.position.y), int(box.end.y)):
+			for x: int in range(int(box.position.x), int(box.end.x)):
+				if Vector2(x, y).distance_to(head_px) < COMET_HEAD_PX:
+					continue
+				var d := _plane_point(camera, Vector2(x, y) + Vector2(0.5, 0.5), MID_DEPTH) - head
+				var u := d.dot(along)
+				var v := absf(d.dot(across))
+				var band := v > length * 0.24 or u > length * 0.9 or u < -COMET_HEAD * 2.5
+				if band and _differs(with_comet.get_pixel(x, y), without.get_pixel(x, y)):
+					stray += 1
+		worst = maxi(worst, stray)
+		lines.append("%.2f: %d" % [turn, stray])
+	say("system_sky: the comet on the first sky, pixels it changes in its box's border band, by its turn: %s" % ", ".join(lines))
+	check(worst == 0, "the comet draws nothing past its own shape at any turn (at most %d stray pixels)" % worst)
+	for name: String in saved:
+		material.set_shader_parameter(name, saved[name])
+	for planet: Node3D in hidden:
+		planet.visible = true
+	main.hud.visible = true
+	await frames(2)
+
+
+## The planet's shadow lies across its ring on the side away from the light (the upper left): the
+## ringed world under the screen's middle at RING_TILTS (its ring always lies level, its near half
+## below, the light fixed at the upper left, so these are all the ways the ring can lie to the light),
+## each ring pixel outside the disc against its mirror across the planet's middle, the darker of each
+## pair counted on its side: many on the right, few on the left.
+func _ring_shadow(main: MainScript, map: SystemMap) -> void:
+	if harness.headless:
+		return
+	var view := map.view()
+	var camera := view.camera
+	var material := SpaceBackdrop.material_of(view.backdrop)
+	var saved := {}
+	for name: String in ["cloud_count", "wisp_first", "galaxies", "world", "comet"]:
+		saved[name] = material.get_shader_parameter(name)
+	var hidden: Array[Node3D] = [view.home]
+	hidden.append_array(view.planets)
+	for planet: Node3D in hidden:
+		planet.visible = false
+	main.hud.visible = false
+	map.show_whole()
+	await frames(3)
+	var none := Vector4.ZERO
+	material.set_shader_parameter("cloud_count", 0)
+	material.set_shader_parameter("wisp_first", 0)
+	material.set_shader_parameter("galaxies", PackedVector4Array([none, none]))
+	material.set_shader_parameter("comet", none)
+	var middle := main.get_viewport().get_visible_rect().size * 0.5
+	var far_depth: float = SpaceBackdrop.LAYER_DEPTHS[4]
+	var at := _plane_point(camera, middle, far_depth)
+	# A world 60 pixels in radius.
+	var radius := _plane_point(camera, middle + Vector2(60, 0), far_depth).distance_to(at)
+	for tilt: float in RING_TILTS:
+		material.set_shader_parameter("world", none)
+		await frames(2)
+		var without := _frame(main)
+		material.set_shader_parameter("world", Vector4(at.x, at.y, radius, tilt))
+		await frames(2)
+		var with_world := _frame(main)
+		await screenshot("ring-%.2f" % tilt)
+		# The ring is the same on both sides of the planet but for the planet's shadow: each ring
+		# pixel against its mirror across the planet's middle, the darker of the two counted on its side.
+		var right := 0
+		var left := 0
+		for y: int in range(int(middle.y - 150), int(middle.y + 150)):
+			for x: int in range(int(middle.x + 1), int(middle.x + 160)):
+				var mirror := int(2.0 * middle.x) - x
+				var off := Vector2(x, y) - middle
+				if off.length() <= RING_DISC_PX or not _differs(with_world.get_pixel(x, y), without.get_pixel(x, y)):
+					continue
+				var here := with_world.get_pixel(x, y).get_luminance()
+				var there := with_world.get_pixel(mirror, y).get_luminance()
+				if here < there - RING_DARKER:
+					right += 1
+				elif there < here - RING_DARKER:
+					left += 1
+		say("system_sky: the ringed world at tilt %.2f: ring pixels darker than their mirror, right of the planet (away from the light) %d, left %d" % [
+			tilt, right, left])
+		check(right >= RING_SHADOW_LEAST and right > left * 3, "tilt %.2f: the planet's shadow lies across its ring away from the light (%d darker pixels right, %d left)" % [
+			tilt, right, left])
+	for name: String in saved:
+		material.set_shader_parameter(name, saved[name])
+	for planet: Node3D in hidden:
+		planet.visible = true
+	main.hud.visible = true
+	await frames(2)
+
+
+## Over PLACEMENT_SEEDS skies laid out for the opening view, every comet's footprint (points along it
+## from its coma to its tail's end, on the screen) clear of every far feature's disc (a galaxy's
+## radius, the ringed world's ring), the planes projected through the camera at the opening framing.
+func _comet_placement(map: SystemMap) -> void:
+	var camera := map.view().camera
+	map.show_whole()
+	await frames(3)
+	var whole := map.whole_framing()
+	var eye := SpaceBackdrop.eye_of(Vector3(whole.x, 0.0, whole.z), whole.w)
+	var far_depth: float = SpaceBackdrop.LAYER_DEPTHS[4]
+	var comets := 0
+	var nearest := INF
+	for seed: int in range(1, PLACEMENT_SEEDS + 1):
+		var root := SpaceBackdrop.make(seed, 10.0)
+		SpaceBackdrop.set_seed(root, seed, eye)
+		var material := SpaceBackdrop.material_of(root)
+		var comet: Vector4 = material.get_shader_parameter("comet")
+		var galaxies: PackedVector4Array = material.get_shader_parameter("galaxies")
+		var world: Vector4 = material.get_shader_parameter("world")
+		root.free()
+		if comet.w <= 0.0:
+			continue
+		comets += 1
+		var discs: Array[Vector3] = []
+		var features: Array[Vector4] = [galaxies[0], galaxies[1], world]
+		for k: int in features.size():
+			var feature := features[k]
+			if feature.z <= 0.0:
+				continue
+			var reach := feature.z * (2.05 if k == 2 else 1.0)
+			var centre := _far_screen(camera, Vector2(feature.x, feature.y), far_depth)
+			var rim := _far_screen(camera, Vector2(feature.x + reach, feature.y), far_depth)
+			discs.append(Vector3(centre.x, centre.y, centre.distance_to(rim)))
+		var along := Vector2(cos(comet.z), sin(comet.z))
+		for k: int in 11:
+			var point := Vector2(comet.x, comet.y) + along * lerpf(-COMET_HEAD * 1.35, comet.w, k / 10.0)
+			var screen := camera.unproject_position(Vector3(point.x, -MID_DEPTH, point.y - MID_DEPTH * BACK))
+			for disc: Vector3 in discs:
+				nearest = minf(nearest, screen.distance_to(Vector2(disc.x, disc.y)) - disc.z)
+	say("system_sky: over %d skies, %d comets; the nearest a comet's footprint comes to a far feature's disc on the screen: %.0f px" % [
+		PLACEMENT_SEEDS, comets, nearest])
+	check(comets > PLACEMENT_SEEDS / 3 and nearest > 0.0, "every comet clear of the far features at the opening framing (nearest %.0f px)" % nearest)
+
+
+func _far_screen(camera: Camera3D, at: Vector2, depth: float) -> Vector2:
+	var point := at / SpaceBackdrop.FAR_SCALE
+	return camera.unproject_position(Vector3(point.x, -depth, point.y - depth * BACK))
 
 
 ## The clouds are gas: a probe cloud of pure green under the screen's middle, the frame with it against
