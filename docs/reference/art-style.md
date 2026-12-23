@@ -2473,10 +2473,9 @@ for a raid; every shape a square box with an ink border and a hard ink shadow of
 right, slanted like italics, a bright fill's lighter cel band, ink halftone dots in a panel's
 corner and on a card's header block, starbursts for counts (`InkBox`); paper or yellow text over a
 bright fill or the world outlined in ink, ink text on the bright fills and on paper. Its
-icons (the resource meters' ingot, shards and orb, seen from an angle, and the drone meter's
-construction drone, seen from the front)
-are vector shapes drawn in code, flat fills with a lighter facet and an ink outline, with no
-asset file, the meters' in full colour on paper discs. The meters' stripes drift, a soft glint
+icons are vector shapes drawn in code, flat fills with a lighter facet and an ink outline, with no
+asset file, but for the emblems of the resources and the drones (**Emblems**), which are photographs
+of models. The meters' stripes drift, a soft glint
 crosses each fill in turn every 8 s and a change flashes it, all from `anim_time`
 (`meter.gdshader`, `hud.md`, **Top bar**). The build cards carry their category's accent from
 **Colour** as the header block their picture stands on.

@@ -3,7 +3,7 @@
 `src/game/hud.gd`: the on-screen UI, a `CanvasLayer` built in code. It reads `BaseState` for
 display and reports presses as signals; it never changes game state. `main.gd` wires the
 signals to `PlacementController` (`input-camera.md`). Two controls of its own draw in code:
-`HudIcon` (`hud_icon.gd`), the vector icons, and `DroneRing`
+`HudIcon` (`hud_icon.gd`), the vector icons and the emblems' pictures, and `DroneRing`
 (`drone_ring.gd`), the drones.
 `InkBox` (`ink_box.gd`), a `StyleBox`, is the shape every button, panel, trough and chip takes
 from the theme (**Shapes**). `ModelPreview` (`model_preview.gd`), a node under it, renders the cards'
@@ -248,8 +248,9 @@ are in the stripes, so the shader's cut keeps them off the border, the shadow an
 drift's and the glint's periods both divide the clock's hour. The shader adds no draw call
 (`art-style.md`, **Cost**).
 
-**Icons.** `HudIcon` draws its icon in `_draw`, vector, from no asset file, and only when it is
-built or resized: set A, "Sticker", the maintainer's pick of 2026-12-07 from three rendered sets (the
+**Icons.** `HudIcon` draws its icon in `_draw`, and only when it is built or resized. The three
+resources and the drones are **emblems**: pictures of models, not drawings (below). Every other icon
+is vector, from no asset file: set A, "Sticker", the maintainer's pick of 2026-12-07 from three rendered sets (the
 board and the specification, `gen_icons.py`'s table and `svg/A-<name>.svg`, are kept outside git
 under `tools/harness/out/ui-icons/`). Each icon is a chunky object in full colour, laid out on a
 64-unit box (`ICON_BOX`) fitted to the rect it is painted into: each part a flat fill in one of the
@@ -278,12 +279,50 @@ icon takes the locked cards' shader (`locked.gdshader`, as its control's materia
 card's ability emblem, a spent deploy card's, the icon sheet's greyed column. Nothing in the HUD
 stands on a coin or a disc.
 
-The kinds, by the set's names where the HUD's differ: **metal** an ingot, a light top face over a
-steel-blue front with a dark slot and a dark end; **crystal** three violet shards, the middle one
-tallest, each with a light and a dark face; **antimatter** a blue orb with a dark crescent and a paper
-glint, two pink orbit rings crossed round it and two yellow motes; **drones** (the set's "drone") the
-construction drone, a cyan pod with a paper eye, its rotor arm and two paper rotor discs, two legs;
-**army** (the set's "housing") a figure in orange, a head with a cyan visor over its shoulders;
+**Emblems.** The kinds **metal**, **crystal**, **antimatter** and **drones** (`HudIcon.EMBLEMS`) are
+photographs of comic models on the material kit (`src/game/models/emblems.gd`; `art-style.md`,
+**Emblems**), so a resource has one face wherever the HUD shows it, the same world's as the buildings
+and the troops: **metal** three steel-blue ingots stacked two and one, a bright bevel round each top
+(small, one chunky ingot, its light top, bevel and stamp); **crystal** a cluster of magenta-violet
+shards on a low rock, the harvester's crystal; **antimatter** an atom, the old icon's idea built as an object: a glossy
+indigo-blue core with a white highlight in two thick hot pink rings crossed as an X, passing in front of
+it and behind, with yellow electrons (small, the core larger, no electrons), its blue core and its X
+parting it from the crystal's magenta shards and from a ringed planet; **drones** the construction drone simplified, its orange saucer and
+canopy, a big cyan lens on its nose and four rotors in plain cream guards. The pictures are baked, never
+rendered while the game runs: the `bake_emblems` scenario (`tools/harness/run.sh bake_emblems
+--rendered`) renders each model four times over its picture's side with MSAA, shrinks it, fills the
+gaps it encloses with ink (between the atom's rings and its core), edges it round its outer silhouette
+and writes them into one sheet, `assets/textures/emblems.png` (1024x384), committed with its `.import`
+(lossless, mipmaps on) and preloaded by `HudIcon` (`EMBLEM_TEXTURE`), so the meters have them on the
+first frame drawn (the `hud_emblems` scenario). The bake depends on the GPU and its driver: rebaked on
+another machine the sheet comes out a little different, so it is rebaked only when an emblem changes.
+Beside the sheet the bake writes the models' fingerprint (`emblems_fingerprint.txt`), which the
+`bake_emblems` scenario checks headless, so a model or a look changed without a rebake is caught; the
+`icon_sheet` scenario checks the texture is the layout's size (`EMBLEM_SHEET_SIZE`; the pens map
+texels by the texture's own size) and every tier's cells lie inside it.
+
+Each emblem is baked in **seven tiers** (`EMBLEM_TIERS`): its small build at 36, 48 and 72 px, its large
+build at 56, 72, 104 and 160. The **build** follows the icon's size in canvas units: at 32 and under
+(`SMALL_SIZE`) the small build (fewer parts, fatter, flat surfaces, lighter tones) under a heavier line
+with no keyline and no shadow, as the set's small drawings; above it the large build with the cards'
+sticker (a paper keyline, ink past it, the ink again as the hard shadow; at 160 px the keyline 6 px, the
+ink 4 and the shadow (5, 6), less in step below). The **resolution** follows the physical pixels the
+picture covers: its size in canvas units times the canvas's scale on the screen (the control's
+transform within its canvas times its viewport's to the screen, read when the pen draws, as the control
+is built or resized; `Pen.draw`, `emblem_tier_for`), and the picture is the smallest tier of its build
+at least that large, or the build's largest. So a picture is never enlarged while a larger one exists
+and is shrunk by at most about 1.5: on the 1280-wide screen the cost rows' 20 and 24 from 36, the loot
+chips' 28 from 36, the result's 34 from 56, the meters' 52 from 72; on a phone at 1.625 from 48, 48,
+72, 72 and 160; on a 1536-tall tablet at 2.13 from 72, 72, 72, 104 and 160. A window resized later
+keeps the pictures picked until the control redraws. Each is sharpened a little after it is shrunk. A picture is drawn over the
+icon's square grown 15 % of its side each way (`EMBLEM_GROW`; a small tier's 8 %, `EMBLEM_GROW_SMALL`,
+so a cost row's digits keep clear of it: the picture holds its edge and some room inside its square),
+sampled through its mipmaps (a `CanvasTexture` with `LINEAR_WITH_MIPMAPS`); its transparent texels
+carry the ink's colour, so neither filtering nor a mipmap fringes its edge. What it covers, for the
+layout checks, is its picture's used part (`extent_of`, read from the sheet once). An emblem takes no
+`tint`; greyed, it takes `locked.gdshader` as any icon. The flat drawings the set had for them are gone.
+
+The set's kinds, by the set's names where the HUD's differ: **army** (the set's "housing") a figure in orange, a head with a cyan visor over its shoulders;
 **clock** a paper face with a shaded half and an ink hand; **lock** a yellow padlock, a paper shackle,
 an ink keyhole; **star** a yellow five-point star, a light facet and two dark; **skull** a paper skull
 with ink eyes, nose and teeth; **gear** a paper cog round an ink hole; **cross** (the set's "close") a
@@ -311,19 +350,24 @@ On a meter the resource's icon stands alone at the meter's left, 52 px (`METER_I
 it (`METER_ICON_LEFT`), over the trough's left end, a little larger than the 48 px room it keeps clear
 (`METER_DISC`): its edge and shadow end before the amount's digits and before the drone meter's first
 slot (`hud_layout`, `drone_meter`). The resource icons are bare at 24 px in a build card's cost row,
-told apart there by shape (the ingot, the shards, the ringed orb) as much as colour. **army**, on the
+told apart there by shape (the ingot, the shards, the crossed orbits) as much as colour. **army**, on the
 training header's housing meter (**Army panel**), stands alone at 40 px (`HOUSING_ICON`) over the
 trough's end.
 
 **One draw call each.** The renderer draws every `draw_colored_polygon` and `draw_polyline` on
 its own, so an icon drawn with them would cost a draw call per part. `HudIcon.Pen` builds a whole
-icon, the drone meter's slots, a card's drawn parts or an `InkBox` as one triangle array instead
+icon, the drone meter's slots, a card's drawn parts (its cost row's emblems among them) or an `InkBox`
+as one triangle array instead
 (`RenderingServer.canvas_item_add_triangle_array`, per-vertex colours; `draw_on` for a style box's
 canvas item): fills triangulated with `Geometry2D.triangulate_polygon`, strokes as quads with mitred
 corners (capped at three times their width), and in place of the renderer's antialiasing a 1 px
 feather that fades to nothing along every stroke and shadow. Fills are left hard, since their
 outlines cover their edges; the halftone's dots are six-sided fans with no feather (`add_dot`), and
 a shade blends a colour per point across a convex polygon (`add_shade`, the strip's fade).
+An emblem is two triangles over its picture (`Pen.add_emblem`, never kept, nothing to tessellate): a
+pen holding one draws its whole array through the emblems' sheet, each emblem's points on its
+picture's texels and every other point on the sheet's white block (`EMBLEM_WHITE`), whose white leaves
+a point's colour as it is, so a card with three resources in its cost row is still one draw call.
 An icon of the set adds its parts as filled regions only (`HudIcon._fill`): every outline, stroke
 and silhouette is a polygon from Geometry2D's offsets (round joins), a region with a hole cut in two
 across it, each filled shrunk half a pixel and feathered a pixel out, so every edge is antialiased.
@@ -339,7 +383,7 @@ added before it moved over in order (`_flush`). The kept drawings are bounded by
 walk through the base's panels and the battle's tray keeps about thirty-five, 1.3 MB (every kind at four
 sides would already fill the limit, so a new size for every icon is not free). On the Mac a kept icon paints in
 about 0.003 ms at 24 px and 0.006 at 48; tessellating one, the first time, 0.2 ms at 24 px on average
-(0.44 at most) and 0.65 at 48 (2 at most, the ringed orb), its sampled curves thinned to 0.12 px for
+(0.44 at most) and 0.65 at 48 (2 at most, the set's old ringed orb), its sampled curves thinned to 0.12 px for
 its size first (`_thin`). An icon is a few hundred to a few thousand triangles. A control's icon is
 painted again only when it is built or resized, and a card's drawing when it is laid out again or its
 state changes. `Pen.triangle_count()` says how many triangles have been added, for the harness (`icon_sheet`).

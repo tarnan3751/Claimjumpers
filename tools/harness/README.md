@@ -786,9 +786,19 @@ large at 64, 48 and 36 px, small at 32, 24 and 20, then greyed by the locked car
 `tools/harness/out/ui-icons/svg/A-<name>.svg` (two shots). In both modes it paints every kind into a
 `HudIcon.Pen` of its own and checks that it adds triangles (`Pen.triangle_count()`), that no kind but
 the fallback draws the fallback's gem, and that the large drawing (its keyline and shadow) adds to
-the small one. Rendered, it shoots the pages (`sheet-panel`, `sheet-panel-2`, `sheet-panel-3`,
-`sheet-paper` and its two) and the blocks (`block`, `block-2`), and checks that a row of every icon
-costs at most a draw call each (the draw calls with the row shown and hidden).
+the small one; an emblem (metal, crystal, antimatter, drones: pictures, not drawings) paints its
+picture's two triangles at either size. Then the emblems' page: each emblem at 128 px on the panel, on a
+meter as the top bar shows it, and at 34, 28, 24 and 20 px on paper, on the trough's dark and on the
+panel; then the three resources side by side at 34, 24 and 20 px on paper and on the trough's dark.
+Rendered, it shoots the pages (`sheet-panel`, `sheet-panel-2`, `sheet-panel-3`, `sheet-paper`
+and its two), the blocks (`block`, `block-2`) and the emblems' pages (`emblems`, `resources-together`), and checks that a row
+of every icon costs at most a draw call each (the draw calls with the row shown and hidden).
+Before the pages, in both modes, it checks the emblems' sheet against HudIcon's layout: the texture is
+`EMBLEM_SHEET_SIZE`, and every tier's cells lie inside it, apart from each other and from the white
+block (shown failing with the size constant set back to round 2's 1024x296); and the tier each of 20, 24, 28, 34, 52
+and 128 canvas units picks at canvas scales 1, 1.625 (a 2532x1170 phone) and 2.133 (a 1536-tall
+tablet): its build follows the size, and its picture is at least the pixels it covers unless it is the
+build's largest, shrunk by at most 1.6.
 
 `scenarios/bake_emblems.gd` is the emblems' generator (`docs/reference/hud.md`, **Icons**;
 `docs/reference/art-style.md`, **Emblems**), run by hand when an emblem's model or its look changes:
@@ -805,6 +815,13 @@ machine gives a slightly different PNG: rebake only when an emblem changes. In b
 that each emblem's model is within 600 triangles; headless it writes nothing and checks the
 fingerprint against the committed one, so an edit to `emblems.gd`, a pose, a tier or a look without a
 rebake fails it (shown: a shard's height changed fails it until the rebake).
+
+`scenarios/hud_emblems.gd` checks the top bar's emblems from the first frame: on the first frame the
+HUD draws, every meter shown (a fresh base's metal and crystal and the drone meter) carries its emblem,
+and, rendered, the picture is on the screen in that frame (at least 60 texels of its paper keyline
+inside what the icon covers); then on the first frame after Template base, the antimatter meter too.
+With the emblem's picture left out of the pen it fails on every meter (0 keyline texels); with a
+meter's kind changed it fails on that meter.
 
 `scenarios/figures.gd` is the humanoid design study (`docs/reference/art-style.md`, **Figures**):
 on the field, the base's own views hidden, a row of figures (`Figures`), each on a small concrete

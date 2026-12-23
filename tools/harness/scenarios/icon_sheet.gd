@@ -6,10 +6,17 @@ extends HarnessScenario
 ## page, on a page per background, the panel's and the paper's (a build card's). Then a block of every
 ## kind at BLOCK_SIZE, the large drawing to set beside its tools/harness/out/ui-icons/svg/A-<name>.svg.
 ##
+## Then the emblems' page: each emblem (HudIcon.EMBLEMS, the pictures of models) at EMBLEM_SHOWCASE on the
+## panel, on a meter as the top bar shows it (Hud.meter_trough, Hud.meter_icon), and at the sizes the
+## HUD draws it at on a paper card, the trough's dark and the panel (EMBLEM_SIZES), the smallest last;
+## then the three resources side by side at TOGETHER_SIZES on paper and on the trough's dark.
+##
 ## In both modes it paints every kind into a Pen of its own and checks that it adds triangles, that
 ## no kind but the fallback draws the fallback's gem, and that the large drawing adds its keyline and
-## shadow to the small one. Rendered, it shoots the pages and the block and checks that a row of every
-## icon costs at most a draw call each (the Pen's one triangle array, **One draw call each**).
+## shadow to the small one (an emblem is a picture, two triangles at any size, from the tier its size
+## picks). Rendered, it shoots the pages, the block and the emblems' pages and checks
+## that a row of every icon costs at most a draw call each (the Pen's one triangle array, **One draw
+## call each**).
 
 ## The kinds: each with its one colour for its role (transparent: its own colours) and its name on the
 ## sheet, in the sheet's order.
@@ -37,16 +44,33 @@ const BLOCK_SIZE := 112
 const BLOCK_STEP := Vector2(156, 168)
 const BLOCK_PER_ROW := 8
 const BLOCK_ROWS := 4
+## The emblems' page: the showcase's side, and the sizes the HUD draws an emblem at (the result's loot,
+## the battle's loot chips, a card's cost row, its compact cost row).
+const EMBLEM_SHOWCASE := 128
+const EMBLEM_SIZES := [34, 28, 24, 20]
+const EMBLEM_ROW := 160
+## The canvas scales the tier check runs at (the 1280-wide screen, a 2532x1170 phone, a 1536-tall
+## tablet), the sizes it checks (the cost rows', the loot chips', the result's, the meters', a showcase's)
+## and the most a picture may be shrunk.
+const TIER_SCALES: Array[float] = [1.0, 1.625, 2.133]
+const TIER_SIDES: Array[int] = [20, 24, 28, 34, 52, 128]
+const TIER_SHRINK := 1.6
+## The sizes the resources are shown side by side at (the result's loot, a cost row's, its compact one's).
+const TOGETHER_SIZES := [34, 24, 20]
 
 
 func run(main: MainScript) -> void:
 	await frames(2)
+	_check_emblem_sheet()
 	# The fallback gem, drawn once, which no named kind should match.
 	var gem := _triangles("", "", 48)
 	for entry: Array in KINDS:
 		var kind: String = entry[0]
 		var large := _triangles(kind, entry[1], 48)
 		var small := _triangles(kind, entry[1], 24)
+		if HudIcon.EMBLEMS.has(kind):
+			check(large == 2 and small == 2, "%s paints its picture, %d triangles large, %d small" % [entry[2], large, small])
+			continue
 		check(large > 0 and large != gem and (kind == "starburst" or large > small),
 			"%s paints %d triangles large, %d small (the fallback gem %d)" % [entry[2], large, small, gem])
 
@@ -78,6 +102,17 @@ func run(main: MainScript) -> void:
 		await screenshot("block" if first == 0 else "block-2")
 		block.queue_free()
 
+	var emblems := _page(main, layer, Hud.PANEL)
+	_emblems(emblems)
+	await frames(4)
+	await screenshot("emblems")
+	emblems.queue_free()
+	var together := _page(main, layer, Hud.PANEL)
+	_resources_together(together, main.catalog.resources)
+	await frames(4)
+	await screenshot("resources-together")
+	together.queue_free()
+
 	if DisplayServer.get_name() == "headless":
 		return
 	var row := _page(main, layer, Hud.PANEL)
@@ -96,6 +131,50 @@ func run(main: MainScript) -> void:
 	check(with_icons - without <= icons.size(), "%d icons cost %d draw calls (%d with, %d without)"
 		% [icons.size(), with_icons - without, with_icons, without])
 	row.queue_free()
+
+
+## The emblems' sheet as HudIcon lays it out: the texture the size the layout was baked at, every tier's
+## cells inside it and clear of each other and of the white block; and the tier each size the HUD draws
+## an emblem at picks on a 1280-wide screen, a phone (canvas scale 1.625) and a tablet (2.13): a picture
+## at least as large as the pixels it covers unless it is its build's largest, and shrunk by at most
+## TIER_SHRINK.
+func _check_emblem_sheet() -> void:
+	var size := HudIcon.EMBLEM_TEXTURE.get_size()
+	check(Vector2i(size) == HudIcon.EMBLEM_SHEET_SIZE, "the emblems' sheet is %s, the layout's %s" % [size, HudIcon.EMBLEM_SHEET_SIZE])
+	var sheet := Rect2i(Vector2i.ZERO, HudIcon.EMBLEM_SHEET_SIZE)
+	var cells: Array[Rect2i] = [HudIcon.EMBLEM_WHITE]
+	for tier: int in HudIcon.EMBLEM_TIERS.size():
+		var entry: Array = HudIcon.EMBLEM_TIERS[tier]
+		for k: int in HudIcon.EMBLEMS.size():
+			var picture := HudIcon.emblem_rect(k, tier)
+			var gutter := (int(entry[1]) - int(entry[0])) / 2
+			cells.append(picture.grow(gutter))
+	var inside := true
+	var apart := true
+	for i: int in cells.size():
+		inside = inside and sheet.encloses(cells[i])
+		for j: int in range(i + 1, cells.size()):
+			apart = apart and not cells[i].intersects(cells[j])
+	check(inside and apart, "every tier's cells lie inside the sheet (%s) and apart (%s)" % [inside, apart])
+	for scale: float in TIER_SCALES:
+		var picked := PackedStringArray()
+		var fits := true
+		for side: int in TIER_SIDES:
+			var tier := HudIcon.emblem_tier(side, scale)
+			var entry: Array = HudIcon.EMBLEM_TIERS[tier]
+			var pixels := _quad(side) * scale
+			var picture: int = entry[0]
+			var largest := HudIcon.emblem_tier_for(bool(entry[4]), INF) == tier
+			fits = fits and bool(entry[4]) == (side <= HudIcon.SMALL_SIZE) and (picture >= pixels or largest) \
+				and picture / pixels <= TIER_SHRINK
+			picked.append("%d->%d (%.0f px)" % [side, picture, pixels])
+		check(fits, "at canvas scale %.3f each size picks its build and a picture within 1x to %.2fx: %s"
+			% [scale, TIER_SHRINK, ", ".join(picked)])
+
+
+## The side of the picture an emblem `side` canvas units across draws, in canvas units.
+func _quad(side: int) -> float:
+	return side * (1.0 + 2.0 * (HudIcon.EMBLEM_GROW_SMALL if side <= HudIcon.SMALL_SIZE else HudIcon.EMBLEM_GROW))
 
 
 ## The triangles `kind` paints at `side` px, in its own colours or all in `tint` (hex, "" for none).
@@ -141,6 +220,63 @@ func _sheet(page: Control, bright: bool, first: int, locked: ShaderMaterial) -> 
 					icon.material = locked
 				x += side + GAP
 			x += GAP * 2
+
+
+## Each emblem in a row: its name, the showcase, a meter with it, then EMBLEM_SIZES on a paper card's
+## face, on the trough's dark and on the panel.
+func _emblems(page: Control) -> void:
+	for k: int in HudIcon.EMBLEMS.size():
+		var kind := HudIcon.EMBLEMS[k]
+		var y := 12.0 + k * (EMBLEM_ROW + 14.0)
+		var label := Label.new()
+		label.theme_type_variation = &"InfoTitle"
+		label.text = kind
+		label.position = Vector2(20, y + 50)
+		page.add_child(label)
+		_icon(page, kind, "", EMBLEM_SHOWCASE).position = Vector2(170, y + 6)
+		var meter := Control.new()
+		meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		meter.position = Vector2(340, y + 50)
+		meter.size = Hud.METER_SIZE
+		page.add_child(meter)
+		Hud.meter_trough(meter)
+		Hud.meter_icon(meter, kind)
+		var x := 620.0
+		for background: Color in [Hud.PAPER, Hud.TROUGH, Hud.PANEL]:
+			var card := ColorRect.new()
+			card.color = background
+			card.position = Vector2(x, y + 40)
+			card.size = Vector2(190, 70)
+			page.add_child(card)
+			var at := x + 12.0
+			for side: int in EMBLEM_SIZES:
+				_icon(page, kind, "", side).position = Vector2(at, y + 75 - side * 0.5)
+				at += side + 12.0
+			x += 210.0
+
+
+## The resources side by side, as a cost row or a loot row shows them, at each of TOGETHER_SIZES, on
+## paper and on the trough's dark: told apart at a glance by hue and silhouette.
+func _resources_together(page: Control, resources: Array) -> void:
+	for row: int in TOGETHER_SIZES.size():
+		var side: int = TOGETHER_SIZES[row]
+		for column: int in 2:
+			var card := ColorRect.new()
+			card.color = Hud.PAPER if column == 0 else Hud.TROUGH
+			card.position = Vector2(40 + column * 620, 40 + row * 220)
+			card.size = Vector2(580, 190)
+			page.add_child(card)
+			var x := card.position.x + 30.0
+			for res: Variant in resources:
+				_icon(page, str(res), "", side).position = Vector2(x, card.position.y + 95 - side * 0.5)
+				var label := Label.new()
+				label.theme_type_variation = &"InfoDetail"
+				label.text = "%s %d" % [res, side]
+				label.position = Vector2(x, card.position.y + 140)
+				if column == 0:
+					label.add_theme_color_override("font_color", Hud.INK)
+				page.add_child(label)
+				x += 180.0
 
 
 func _icon(parent: Control, kind: String, tint: String, side: int) -> HudIcon:

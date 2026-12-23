@@ -1,16 +1,20 @@
 class_name HudIcon
 extends Control
 ## A HUD icon drawn in code, vector, from no asset file, in the set the maintainer chose, "Sticker"
-## (docs/reference/hud.md, **Icons**): chunky objects in full colour, each part a flat fill with its
-## cel shading and an ink outline with round joins, cut out like a sticker, the whole silhouette
-## under a paper keyline, an ink edge past it and the HUD's hard shadow. Each icon has its own
-## colours; a caller that prints a mark in one colour for its role (the paper cross on a red close
-## button) gives that colour (`tint`). Every icon is drawn twice over: the large drawing above
+## (docs/reference/hud.md, **Icons**), but for the emblems: the three resources and the drones are
+## pictures of models (src/game/models/emblems.gd) from the emblems' sheet (EMBLEM_SHEET, baked by the
+## bake_emblems scenario), each baked in several sizes and drawn from the one for the pixels it covers
+## (EMBLEM_TIERS), each with its sticker's edge in the picture. The set's icons are chunky objects in
+## full colour, each part a
+## flat fill with its cel shading and an ink outline with round joins, cut out like a sticker, the
+## whole silhouette under a paper keyline, an ink edge past it and the HUD's hard shadow. Each icon
+## has its own colours; a caller that prints a mark in one colour for its role (the paper cross on a
+## red close button) gives that colour (`tint`). Every icon is drawn twice over: the large drawing above
 ## SMALL_SIZE px, the small one at it and under (no keyline, no shadow, a heavier outline, the fine
 ## details dropped, the strokes widened), picked by the size it is drawn at. The shapes are laid out
 ## on a 64-unit box (ICON_BOX), scaled to the rect they are painted into; the sticker's edge reaches
 ## a little past it. A control draws only when it is built or resized, and the whole icon is one
-## triangle array, so one draw call (`Pen`).
+## triangle array, so one draw call (`Pen`), an emblem's two triangles drawn through the sheet.
 
 ## The box the Pen's own shapes are laid out in (fit(): the target sheet's minimap), its outline, the
 ## edge between two facets and the offset of a shape's shadow, in units.
@@ -54,9 +58,12 @@ const BURST_SHADOW := Vector2(3, 3)
 ## The emblems' sheet (the bake_emblems scenario writes it): each emblem's picture in seven tiers, in the
 ## order of EMBLEMS, a tier's pictures side by side in a row of cells from its corner, each centred in
 ## its cell, the rest of the cell clear so no mipmap reaches a neighbour; and a white block
-## (EMBLEM_WHITE). Imported with its mipmaps.
+## (EMBLEM_WHITE). Imported with its mipmaps, and preloaded (EMBLEM_TEXTURE), so it ships with the HUD.
+## EMBLEM_SHEET_SIZE is the layout the bake writes; the pens map texels by the texture's own size, and the
+## icon_sheet scenario checks the two agree and every tier's cells lie inside the sheet.
 const EMBLEMS: Array[String] = ["metal", "crystal", "antimatter", "drones"]
 const EMBLEM_SHEET := "res://assets/textures/emblems.png"
+const EMBLEM_TEXTURE: Texture2D = preload("res://assets/textures/emblems.png")
 const EMBLEM_SHEET_SIZE := Vector2i(1024, 384)
 ## Each tier: [its pictures' side, its cell's side, its row's corner x, y, whether it holds the small
 ## builds]. The build follows the icon's size in canvas units: at SMALL_SIZE and under the models'
@@ -72,7 +79,6 @@ const EMBLEM_WHITE := Rect2i(960, 0, 48, 48)
 ## sticker's, and a small build's, less, so a cost row's digits keep clear of it.
 const EMBLEM_GROW := 0.15
 const EMBLEM_GROW_SMALL := 0.08
-
 
 ## The resources, "metal", "crystal" and "antimatter", and "drones"; "army" (the army's housing);
 ## a unit's crew, "human", "piloted" or "autonomous"; an ability's effect, "swarm", "emp" or
@@ -92,6 +98,10 @@ static var _icons: Dictionary[String, IconDef] = {}
 ## already fills it).
 static var _drawings: Dictionary[String, Drawing] = {}
 static var _drawings_bytes: int = 0
+## The emblems' sheet as the pens draw it (emblem_sheet()), made once.
+static var _emblem_sheet: CanvasTexture
+## Each emblem picture's cover (_emblem_cover), by its index times the tiers, plus its tier.
+static var _emblem_covers: Dictionary[int, Rect2] = {}
 
 
 func _draw() -> void:
@@ -103,14 +113,20 @@ func _draw() -> void:
 ## What the icon draws covers, in its parent's coordinates: its rect, and past it, when the large
 ## drawing, the sticker's keyline, ink edge and hard shadow (extent_of).
 func drawn_rect() -> Rect2:
-	return extent_of(get_rect())
+	return extent_of(get_rect(), kind)
 
 
-## What an icon painted into `rect` covers: the box it is fitted to, grown by the sticker's keyline,
-## ink edge and antialiasing when the large drawing, its hard shadow further down and right.
-static func extent_of(rect: Rect2) -> Rect2:
+## What an icon `kind` painted into `rect` covers: an emblem's picture where it is not clear
+## (_emblem_cover); else the box it is fitted to, grown by the sticker's keyline, ink edge and
+## antialiasing when the large drawing, its hard shadow further down and right.
+static func extent_of(rect: Rect2, kind: String = "") -> Rect2:
 	var side := float(roundi(minf(rect.size.x, rect.size.y)))
 	var box := Rect2(rect.position + (rect.size - Vector2.ONE * side) * 0.5, Vector2.ONE * side)
+	var emblem := EMBLEMS.find(kind)
+	if emblem >= 0:
+		var quad := _emblem_quad(box)
+		var cover := _emblem_cover(emblem, emblem_tier(side, 1.0))
+		return Rect2(quad.position + cover.position * quad.size, cover.size * quad.size)
 	if side <= SMALL_SIZE:
 		return box.grow(SMALL_OUTLINE / 2.0 * side / ICON_BOX + Pen.FEATHER / 2.0)
 	var scale := side / ICON_BOX
@@ -158,6 +174,29 @@ static func _emblem_quad(box: Rect2) -> Rect2:
 	return box.grow(box.size.x * (EMBLEM_GROW_SMALL if box.size.x <= SMALL_SIZE else EMBLEM_GROW))
 
 
+## The share of emblem `index`'s picture in `tier` that is not clear: its sticker and shadow
+## included, the margin round them left out. Read from the sheet once, for the harness's layout checks
+## (drawn_rect).
+static func _emblem_cover(index: int, tier: int) -> Rect2:
+	var key := index * EMBLEM_TIERS.size() + tier
+	if not _emblem_covers.has(key):
+		var cell := emblem_rect(index, tier)
+		var picture := EMBLEM_TEXTURE.get_image().get_region(cell)
+		var used := Rect2(picture.get_used_rect())
+		_emblem_covers[key] = Rect2(used.position / Vector2(cell.size), used.size / Vector2(cell.size))
+	return _emblem_covers[key]
+
+
+## The emblems' sheet, sampled through its mipmaps (a picture is drawn at up to about two thirds of its
+## side).
+static func emblem_sheet() -> CanvasTexture:
+	if _emblem_sheet == null:
+		_emblem_sheet = CanvasTexture.new()
+		_emblem_sheet.diffuse_texture = EMBLEM_TEXTURE
+		_emblem_sheet.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	return _emblem_sheet
+
+
 ## Shows another icon; it redraws only when it changed.
 func show_icon(new_kind: String) -> void:
 	if new_kind == kind:
@@ -182,6 +221,11 @@ static func paint(pen: Pen, icon: String, rect: Rect2, tint: Color = Color.TRANS
 		return
 	var side := roundi(minf(rect.size.x, rect.size.y))
 	if side <= 0:
+		return
+	var emblem := EMBLEMS.find(icon)
+	if emblem >= 0:
+		var box := Rect2(rect.position + (rect.size - Vector2.ONE * side) * 0.5, Vector2.ONE * side)
+		pen.add_emblem(_emblem_quad(box), emblem, side <= SMALL_SIZE)
 		return
 	var key := "%s:%d:%s" % [icon, side, tint.to_html()]
 	var drawing: Drawing = _drawings.get(key)
@@ -528,37 +572,6 @@ class Part:
 static func _table() -> Dictionary[String, IconDef]:
 	var speaker := [6, 24, 18, 24, 32, 11, 32, 53, 18, 40, 6, 40]
 	var icons: Dictionary[String, IconDef] = {
-		"metal": IconDef.new("7FB2EE", "D6E8FF", "4470B0", [
-			_poly([52, 17, 46, 30, 51, 51, 59, 36]).dark(),
-			_poly([12, 30, 46, 30, 51, 51, 7, 51]).shaded([_rr(19, 37, 20, 7, 2).dark().large()]),
-			_poly([19, 17, 52, 17, 46, 30, 12, 30]).light(),
-		]),
-		"crystal": IconDef.new("D05CFF", "F3CBFF", "8A22C8", [
-			_poly([15, 25, 24, 34, 23, 56, 11, 56, 6, 39]).shaded([_poly([15, 25, 6, 39, 11, 56, 15, 56]).light()]),
-			_poly([49, 27, 58, 41, 53, 56, 41, 56, 40, 36]).shaded([_poly([49, 27, 58, 41, 53, 56, 49, 56]).dark()]),
-			_poly([32, 5, 43, 25, 37, 57, 27, 57, 21, 25]).shaded([_poly([32, 5, 21, 25, 27, 57, 32, 57]).light(),
-				_poly([32, 5, 43, 25, 32, 25]).dark().large()]),
-		]),
-		"antimatter": IconDef.new("6B5BFF", "FFE135", "3A2BC0", [
-			_ell(32, 32, 28, 10.5, -38).accent("FF4FC3").stroked(4.6).sil(true),
-			_ell(32, 32, 28, 10.5, 38).accent("FF4FC3").stroked(4.6).sil(true).large(),
-			_circ(32, 32, 11.5).shaded([_path("M32,20.5 A11.5,11.5 0 0 1 32,43.5 A17,17 0 0 0 32,20.5 Z").dark(),
-				_circ(28.5, 28.5, 3.6).paper().large()]),
-			_circ(53.5, 14.5, 4.6).accent("FFE135").sil(true),
-			_circ(10.5, 14.5, 4.6).accent("FFE135").sil(true).large(),
-		]),
-		"drones": IconDef.new("3EDCFF", "C6F6FF", "1593C4", [
-			_poly([23, 45, 18, 57, 24, 57, 28, 47]).dark(),
-			_poly([41, 45, 46, 57, 40, 57, 36, 47]).dark(),
-			_rr(8, 21, 6, 9, 2).dark(),
-			_rr(50, 21, 6, 9, 2).dark(),
-			_rr(6, 26, 52, 8, 4).dark(),
-			_ell(11, 17, 11, 4.2, 0).paper().sil(true),
-			_ell(53, 17, 11, 4.2, 0).paper().sil(true),
-			_rr(18, 23, 28, 25, 11).shaded([_path("M22,34 Q22,26 30,25 L40,25 Q32,28 31,36 Z").light().large()]),
-			_circ(32, 37, 7.5).paper(),
-			_circ(33, 38, 3.4).ink(),
-		]),
 		"army": IconDef.new("FF8A1F", "FFD08F", "C7500A", [
 			_path("M8,57 C8,43 19,38 32,38 C45,38 56,43 56,57 Z").shaded([
 				_path("M32,38 C45,38 56,43 56,57 L44,57 C44,48 40,43 32,42 Z").dark()]),
@@ -926,6 +939,12 @@ class Pen:
 	## everything added before them, moved here (_flush) so the order holds.
 	var _flat_points: PackedVector2Array = PackedVector2Array()
 	var _flat_colors: PackedColorArray = PackedColorArray()
+	## The emblems added (add_emblem): each one's first point among the unindexed ones, which emblem,
+	## whether its small build, and its width in canvas units; its tier is picked when it is drawn.
+	var _emblem_starts: PackedInt32Array = PackedInt32Array()
+	var _emblem_ids: PackedInt32Array = PackedInt32Array()
+	var _emblem_small: Array[bool] = []
+	var _emblem_widths: PackedFloat32Array = PackedFloat32Array()
 
 	## Maps the 40-unit box onto `rect`, centred, at the scale of its shorter side.
 	func fit(rect: Rect2) -> void:
@@ -1021,8 +1040,24 @@ class Pen:
 		_flat_points.append_array(Transform2D(0.0, offset) * points)
 		_flat_colors.append_array(colors)
 
-	## Everything added, as triangles three points at a time: a drawing to keep (HudIcon.paint).
+	## Emblem `emblem`'s picture, its small build's or its large one's, drawn over `at` (in canvas
+	## units): two triangles in white, the sheet's colours.
+	func add_emblem(at: Rect2, emblem: int, small: bool) -> void:
+		_flush()
+		_emblem_starts.append(_flat_points.size())
+		_emblem_ids.append(emblem)
+		_emblem_small.append(small)
+		_emblem_widths.append(at.size.x)
+		var corners := PackedVector2Array([at.position, Vector2(at.end.x, at.position.y), at.end,
+			Vector2(at.position.x, at.end.y)])
+		for i: int in [0, 1, 2, 0, 2, 3]:
+			_flat_points.append(corners[i])
+			_flat_colors.append(Color.WHITE)
+
+	## Everything added, as triangles three points at a time: a drawing to keep (HudIcon.paint). A
+	## drawing keeps no texture, so a pen holding an emblem is never flattened.
 	func flattened() -> HudIcon.Drawing:
+		assert(_emblem_starts.is_empty(), "a pen holding an emblem is drawn, never kept as a drawing")
 		_flush()
 		var drawing := HudIcon.Drawing.new()
 		drawing.points = _flat_points.duplicate()
@@ -1042,19 +1077,44 @@ class Pen:
 	func triangle_count() -> int:
 		return (_indices.size() + _flat_points.size()) / 3
 
-	## Submits everything added as one triangle array on `item`'s canvas item.
+	## Submits everything added as one triangle array on `item`'s canvas item, its emblems' pictures
+	## picked for the canvas's scale on the screen where `item` is now (its transform within its canvas
+	## times its viewport's to the screen): read when the item draws, as it is built or resized, never
+	## per frame.
 	func draw(item: CanvasItem) -> void:
-		draw_on(item.get_canvas_item())
+		var scale := item.get_global_transform_with_canvas().get_scale().x \
+			* item.get_viewport().get_final_transform().get_scale().x
+		draw_on(item.get_canvas_item(), absf(scale))
 
-	## The same, on the canvas item `rid` (a StyleBox draws on its control's: InkBox): indexed, or with
-	## an icon copied in, three points a triangle.
-	func draw_on(rid: RID) -> void:
+	## The same, on the canvas item `rid` (a StyleBox draws on its control's: InkBox), at `pixel_scale`
+	## physical pixels a canvas unit: indexed, or with an icon copied in, three points a triangle. With
+	## an emblem added, the whole array is drawn through the emblems' sheet, still one draw call: the
+	## emblems' points on their pictures (each from the tier for the pixels it covers), every other point
+	## on the sheet's white block, which leaves its colour as it is.
+	func draw_on(rid: RID, pixel_scale: float = 1.0) -> void:
 		if _flat_points.is_empty():
 			if not _indices.is_empty():
 				RenderingServer.canvas_item_add_triangle_array(rid, _indices, _points, _colors)
 			return
 		_flush()
-		RenderingServer.canvas_item_add_triangle_array(rid, PackedInt32Array(), _flat_points, _flat_colors)
+		if _emblem_starts.is_empty():
+			RenderingServer.canvas_item_add_triangle_array(rid, PackedInt32Array(), _flat_points, _flat_colors)
+			return
+		var sheet := Vector2(HudIcon.EMBLEM_TEXTURE.get_size())
+		var uvs := PackedVector2Array()
+		uvs.resize(_flat_points.size())
+		uvs.fill(Rect2(HudIcon.EMBLEM_WHITE).get_center() / sheet)
+		for k: int in _emblem_starts.size():
+			var tier := HudIcon.emblem_tier_for(_emblem_small[k], _emblem_widths[k] * pixel_scale)
+			var texels := Rect2(HudIcon.emblem_rect(_emblem_ids[k], tier))
+			var corners := PackedVector2Array([texels.position, Vector2(texels.end.x, texels.position.y), texels.end,
+				Vector2(texels.position.x, texels.end.y)])
+			var start := _emblem_starts[k]
+			var order: Array[int] = [0, 1, 2, 0, 2, 3]
+			for i: int in 6:
+				uvs[start + i] = corners[order[i]] / sheet
+		RenderingServer.canvas_item_add_triangle_array(rid, PackedInt32Array(), _flat_points, _flat_colors, uvs,
+			PackedInt32Array(), PackedFloat32Array(), HudIcon.emblem_sheet().get_rid())
 
 	func _quad(a: int, b: int, c: int, d: int) -> void:
 		_indices.append_array(PackedInt32Array([a, b, c, a, c, d]))
