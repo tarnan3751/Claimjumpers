@@ -91,6 +91,9 @@ the sky's galaxies have pointed arms that grow out of a glowing nucleus and the 
 faceted solids; a raid's water and a gas giant's cloud sea are redesigned, with cloud banks as
 models (the `raid_liquids` scenario); the Orbital Strike's picture loses its streaks and gains a
 flame, the EMP Burst's is a new model, and the abilities' white edge is cleaned.
+**The maintainer's fourth round of 2026-12-24 is part built** (`docs/plans/changes-2026-12-24.md`):
+the white crests are off a raid's water and the comets' tails are soft glowing volumes; the gas
+giant's cloud sea is being chosen from mock-ups and is not rebuilt yet.
 `docs/project_overview.md` holds the roadmap (§2.2), the known limitations (§2.3) and the
 decisions (§3). The numbers in `data/` are the retune's real timers and economy
 (`docs/plans/retune.md`); a debug build's dev cheats make them free and one second at most.

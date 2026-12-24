@@ -96,6 +96,7 @@ const GROUND_SEED := SEED + 19
 const LIQUID_PATH := "res://assets/textures/liquid_marks.png"
 const LIQUID_SIZE := 512
 const LIQUID_SEED := SEED + 23
+## The draws the crests took: five rows of three crests, four draws each.
 const SKIPPED_DRAWS := 60
 const CAUSTIC_CELLS := 11
 const CAUSTIC_KEPT := 60
