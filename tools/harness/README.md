@@ -579,6 +579,23 @@ screen draws it inset at the left, and the shot `planet-<n>-<what>`; for the hom
 planet, the land wide with no HUD, `land-<kind>`, and the field's ground close at its far corner,
 `field-<kind>`; last `sheet.png`, `land.png` and `field.png`, every shot at half size, four to a row. About two minutes headless, four rendered.
 
+`scenarios/raid_liquids.gd` shows a planet's liquids (`docs/reference/art-style.md`, **Liquids**): the
+water round an ocean world's island, a jungle's streams, a fungal world's spore pools, and a gas
+giant's cloud deck over its deck below, each land built as a battle on its planet builds it in the
+base's place, the HUD hidden. Headless too: a water's liquid is one surface, a cloud sea's two, the
+base's none, every one on the liquid shader with the water's marks, a cloud sea's with the cloud
+deck's too; a cloud sea stands twelve cloud banks or more on the liquid shader, no other land any.
+Rendered, at seeds 7, 8 (oceans),
+13, 30 (giants), 11 (jungle), 6 (fungal) and the most orange sea, the pinkest, the darkest and the
+palest giant over 600 seeds, the animation clock held: the land at the game's widest view, the
+camera's widest zoom (44) at the corner of its bounds away from it (`wide-<kind>-<seed>`), at that
+zoom over the field (`normal-…`), close on the nearest wet ground or the shelf's edge (`close-…`) and,
+on a giant, close on the cloud bank nearest the field (`bank-…`, as near as the camera's bounds
+allow); then, the clock running, a strip of eight frames 0.3 s apart on the first ocean's and the first
+giant's last close view (`strip-…`). In each of those views, and at the widest zoom at each corner of
+the bounds, the sky is swapped for magenta for a frame and its pixels counted: any shows the void
+through the land, and fails the run. About three minutes rendered.
+
 `scenarios/battle_view.gd` drives the battle view and its attack HUD
 (`docs/reference/battle-view.md`, `docs/reference/hud.md`, **Battle HUD**) on the debug build's
 Practice raid: the Practice raid button with the Hangars empty is refused with its toast; then the
