@@ -12,7 +12,9 @@ extends HarnessScenario
 ## sky by WORLD_INK_FADE), read back and scaled to the cell (Lanczos), then turned from the render's
 ## premultiplied alpha to straight alpha (its colour divided by its alpha), its edge colours carried
 ## BLEED texels out into its clear texels (the rest the sky's colour), so the sky's straight blend and
-## the mipmaps never darken its edge.
+## the mipmaps never darken its edge. The animation clock is held at BAKE_CLOCK while the pictures are
+## taken (fix_clock), so everything on a world that moves (its spin, its ring's drift) is photographed at
+## the same phase by every bake, wherever in the run it comes.
 ##
 ## The bake depends on the GPU and its driver: rebaked on another machine the sheet comes out a little
 ## different, so it is rebaked only when a feature changes, and the change committed with it. A rendered
@@ -27,6 +29,8 @@ const Features := preload("res://src/game/models/sky_features.gd")
 const FINGERPRINT := "res://assets/textures/sky_features_fingerprint.txt"
 ## The most triangles a feature's model may have.
 const BUDGET := 2400
+## The animation clock (seconds) the pictures are taken at.
+const BAKE_CLOCK := 0.0
 const SUPERSAMPLE := 4
 ## The ink line's width in the picture's final pixels.
 const INK_PX := 2.6
@@ -63,10 +67,12 @@ func run(main: MainScript) -> void:
 	var size := SpaceBackdrop.FEATURE_SHEET_SIZE
 	var sheet := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
 	sheet.fill(Color(SpaceBackdrop.SPACE, 0.0))
+	fix_clock(BAKE_CLOCK)
 	for picture: Array in pictures:
 		var cell := SpaceBackdrop.feature_cell(picture[0], picture[1])
 		var image := await _picture(main, picture, cell.size)
 		sheet.blit_rect(image, Rect2i(Vector2i.ZERO, image.get_size()), cell.position)
+	release_clock()
 	var path := ProjectSettings.globalize_path(SpaceBackdrop.FEATURE_SHEET)
 	check(sheet.save_png(path) == OK, "the sheet is written to %s" % path)
 	sheet.save_png(harness.out_dir.path_join("sky_features.png"))

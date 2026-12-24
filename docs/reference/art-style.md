@@ -2558,7 +2558,11 @@ ambient), orthographic, at four times its cell's size with MSAA, its ink line 2.
 picture (a far world's faded 55 % towards the sky), and scaled down; the render is premultiplied (its
 edge resolved against the clear black), so the bake divides its colour by its alpha into the straight
 alpha the sky blends with, and carries its edge colours six texels out into its clear texels (the rest
-`SPACE`), so neither the blend nor the mipmaps darken its edge. The bake depends on the GPU: it writes
+`SPACE`), so neither the blend nor the mipmaps darken its edge. The animation clock is held at
+`BAKE_CLOCK` (0 s) while the pictures are taken, so a world's spin and its ring's drift are
+photographed at the same phase by every bake (two bakes agree texel for texel); the worlds' cells in
+the committed sheet still date from the bake before that, at whatever phase each was taken, and
+change to the held phase at the next bake of the worlds. The bake depends on the GPU: it writes
 the models' fingerprint beside the sheet (`sky_features_fingerprint.txt`, the framing, the cells, the
 light and the look included), and the scenario fails headless when any of them changed without a
 rebake, or the sheet disagrees with the layout (`feature_cell`: each kind's cells sized to its
