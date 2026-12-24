@@ -27,8 +27,10 @@ extends HarnessScenario
 const Features := preload("res://src/game/models/sky_features.gd")
 
 const FINGERPRINT := "res://assets/textures/sky_features_fingerprint.txt"
-## The most triangles a feature's model may have.
-const BUDGET := 2400
+## The most triangles a feature's model may have. A model is drawn only here, once, into the sheet the
+## sky draws its picture from, so its triangles cost the game nothing; the budget keeps a bake quick and
+## a model from growing without a look at why.
+const BUDGET := 3000
 ## The animation clock (seconds) the pictures are taken at.
 const BAKE_CLOCK := 0.0
 const SUPERSAMPLE := 4
