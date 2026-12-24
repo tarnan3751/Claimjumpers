@@ -295,16 +295,15 @@ it and behind, with yellow electrons (small, the core larger, no electrons), its
 parting it from the crystal's magenta shards and from a ringed planet; **drones** the construction drone simplified, its orange saucer and
 canopy, a big cyan lens on its nose and four rotors in plain cream guards; **swarm** (the repair swarm) a
 chunky nanite-green hexagon turned three quarters to the camera with a white cross on its face, smaller
-nanites tumbling round it; **emp** (the EMP burst) the old icon's lightning bolt as a solid object, a
-chunky yellow slab turned so its thickness shows, deeper orange-yellow sides and a white highlight, over
-an electric blue starburst with a paler core and fat blue-white spark shards, the blue holding it on the
-tray's yellow block; **strike** (the orbital strike) a long cream warhead,
-its red nose down and forward, big red fins, a small flame and white speed streaks behind it, diving at
-the red-and-white strike marker lying on the ground a clear drop below. The abilities' pictures are
-edged with more care than the rest: their silhouettes are closed first, so the white edge runs round
-each picture as one smooth line over narrow gaps between parts, and their ink line is drawn round the
-silhouette in the edge pass rather than left to the models' ink shells, which a small part shows only on
-some sides. The pictures are baked, never
+nanites tumbling round it; **emp** (the EMP burst) a solid charge seen three-quarter on, an electric blue
+canister wound with copper coils under a glowing cyan cap, one big white-hot lightning bolt sheathed in
+cyan leaping up off the cap and a small one out of each side, none crossing, the whole standing on its shock wave, a blue disc ringed in yellow lying on the ground; **strike** (the
+orbital strike) a long cream warhead, its red nose down and forward, four swept red fins and a big flame
+licking back behind them in three bands, diving at the red-and-white strike marker lying on the ground a
+clear drop below. The abilities' pictures are edged with more care than the rest: their silhouettes
+are closed first, so the white edge runs round each picture as one smooth line over narrow gaps between
+parts, and their ink line is drawn round the silhouette in the edge pass rather than left to the models'
+ink shells, which a small part shows only on some sides. The pictures are baked, never
 rendered while the game runs: the `bake_emblems` scenario (`tools/harness/run.sh bake_emblems
 --rendered`) renders each model four times over its picture's side with MSAA, shrinks it, fills the
 gaps it encloses with ink (between the atom's rings and its core), edges it round its outer silhouette

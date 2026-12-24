@@ -11,8 +11,9 @@ extends RefCounted
 ## an atom, a glossy indigo core in two thick pink rings crossed as an X, with yellow electrons;
 ## drones: the construction drone (drone.gd) simplified, its big lens to the camera between four rotors;
 ## swarm (the repair swarm): a green nanite with a white cross among smaller ones; emp (the EMP burst): a
-## chunky yellow lightning bolt over an electric blue starburst with blue-white sparks; strike (the orbital
-## strike): a long red-nosed warhead diving at the strike marker on the ground.
+## blue charge wound with copper coils, thick white-hot bolts sheathed in cyan leaping off its glowing
+## cap, standing on its shock wave; strike (the orbital strike): a long red-nosed warhead diving on a big flame at the strike
+## marker on the ground.
 
 const DroneModels := preload("res://src/game/models/drone.gd")
 
@@ -62,16 +63,19 @@ static var GLINT := Surf.make(MaterialKit.Layer.FLAT, Color("ffffff"), 1.0, Surf
 static var NANITE := Surf.make(MaterialKit.Layer.PLATE, Color("4fd63a"), 1.0, Surf.GLOSSY)
 static var NANITE_FACE := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.NANITE_GREEN, 1.0, Surf.GLOSSY)
 static var CROSS := Surf.make(MaterialKit.Layer.FLAT, Color("ffffff"), 1.0, Surf.UNLIT)
-## The EMP burst: the old icon's bolt as a solid slab, bright yellow on its face, a deeper orange-yellow
-## on its sides, a white highlight, all unlit so the yellow stays bright; behind it an electric blue burst,
-## its core paler, and blue-white sparks, for contrast with the tray's yellow block.
-static var BOLT_FACE := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HAZARD, 1.0, Surf.UNLIT)
-static var BOLT_SIDE := Surf.make(MaterialKit.Layer.FLAT, Color("f29b00"), 1.0, Surf.UNLIT)
-static var BOLT_SHINE := Surf.make(MaterialKit.Layer.FLAT, Color("ffffff"), 1.0, Surf.UNLIT)
-static var BURST := Surf.make(MaterialKit.Layer.FLAT, Color("3a76ff"), 1.0, Surf.UNLIT)
-static var BURST_SIDE := Surf.make(MaterialKit.Layer.FLAT, Color("2346b8"), 1.0, Surf.UNLIT)
-static var BURST_CORE := Surf.make(MaterialKit.Layer.FLAT, Color("bfe4ff"), 1.0, Surf.UNLIT)
-static var SPARK := Surf.make(MaterialKit.Layer.FLAT, Color("9fd4ff"), 1.0, Surf.UNLIT)
+## The EMP burst: the charge's electric blue body (glossy, lit) between light blue steel caps, its copper
+## coils, its cap's unlit cyan glow and white-hot heart; the bolts white-hot on their faces and electric
+## cyan on their sides, unlit, so they stand clear of the tray's yellow; the shock disc's blue and its
+## yellow rings, unlit, lying on the ground.
+static var BOLT_FACE := Surf.make(MaterialKit.Layer.FLAT, Color("f2fdff"), 1.0, Surf.UNLIT)
+static var BOLT_SIDE := Surf.make(MaterialKit.Layer.FLAT, Color("2aa8ff"), 1.0, Surf.UNLIT)
+static var CHARGE_BODY := Surf.make(MaterialKit.Layer.FLAT, Color("2f80ff"), 1.0, Surf.GLOSSY, true)
+static var CHARGE_CAP := Surf.make(MaterialKit.Layer.FLAT, Color("a9bfe8"), 1.0, Surf.GLOSSY, true)
+static var COIL := Surf.make(MaterialKit.Layer.FLAT, Color("e2793a"), 1.0, Surf.GLOSSY, true)
+static var CHARGE_GLOW := Surf.make(MaterialKit.Layer.FLAT, Color("78e4ff"), 1.0, Surf.UNLIT, true)
+static var CHARGE_HOT := Surf.make(MaterialKit.Layer.FLAT, Color("f2feff"), 1.0, Surf.UNLIT, true)
+static var SHOCK := Surf.make(MaterialKit.Layer.FLAT, Color("3a76ff"), 1.0, Surf.UNLIT, true)
+static var PULSE_RING := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HAZARD, 1.0, Surf.UNLIT, true)
 ## The orbital strike: a cream warhead banded and nosed in the defence red, a white-hot tip, an orange and
 ## yellow flame, unlit, and the strike marker's red ring.
 static var WARHEAD := Surf.make(MaterialKit.Layer.HULL, MaterialKit.HULL_LIGHT, 1.0, Surf.GLOSSY, true)
@@ -79,9 +83,14 @@ static var WARHEAD_BAND := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.DEFENC
 static var HOT := Surf.make(MaterialKit.Layer.FLAT, Color("fff6d8"), 1.0, Surf.UNLIT, true)
 static var FLAME := Surf.make(MaterialKit.Layer.FLAT, Color("ff8a1f"), 1.0, Surf.UNLIT, true)
 static var FLAME_CORE := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HAZARD, 1.0, Surf.UNLIT, true)
+## The fins: the nose's defence red, matt so no highlight washes them pink, a darker red on their edges.
+static var FIN := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.DEFENCE, 1.0, Surf.LIT)
+static var FIN_SIDE := Surf.make(MaterialKit.Layer.FLAT, Color("a3182b"), 1.0, Surf.LIT)
 static var TARGET := Surf.make(MaterialKit.Layer.FLAT, Color("ff3b5c"), 1.0, Surf.UNLIT, true)
 static var MARK_RING := Surf.make(MaterialKit.Layer.FLAT, Color("fff4f6"), 1.0, Surf.UNLIT, true)
-static var STREAK := Surf.make(MaterialKit.Layer.FLAT, Color("ffffff"), 1.0, Surf.UNLIT)
+## The strike's exhaust in three bands, unlit: an outer red-orange flame, the orange in it and the
+## yellow-white core.
+static var FLAME_OUTER := Surf.make(MaterialKit.Layer.FLAT, Color("ff5a1a"), 1.0, Surf.UNLIT, true)
 
 
 ## A surface and its small build's, on the flat layer, in `small_tint` if given: [large, small].
@@ -315,54 +324,62 @@ static func _nanite(m: LowPolyMesh, at: Vector3, radius: float, facing: Vector3,
 
 
 ## The EMP's bolt, in its own plane (x right, y up, a unit tall about): the old icon's zigzag, its tip
-## down and left; and the burst behind it, its points, their reach and the inner corners' share.
+## down and left (_bolt).
 const BOLT := [Vector2(-0.06, 0.62), Vector2(0.3, 0.62), Vector2(0.08, 0.14), Vector2(0.28, 0.14),
 	Vector2(-0.22, -0.64), Vector2(-0.04, -0.06), Vector2(-0.26, -0.06)]
-const BURST_POINTS := 10
-const BURST_REACH := 0.62
-const BURST_INNER := 0.62
-## Each spark: [its turn round the burst in degrees, from the right, anticlockwise; its length].
-const SPARKS := [[20.0, 0.26], [100.0, 0.2], [160.0, 0.24], [250.0, 0.22], [320.0, 0.2]]
+## The bolts leaping off the EMP's cap, and the small build's. Each: [where it leaves the cap, across the screen from the cap's middle; its direction in degrees, from
+## the right, anticlockwise; its length]: one hero bolt straight up off the cap and two small ones out of
+## its sides, each with clear air round it.
+const EMP_BOLTS := [[0.0, 80.0, 0.95], [-0.24, 165.0, 0.46], [0.24, 15.0, 0.42]]
+const SMALL_EMP_BOLTS := [[0.0, 80.0, 0.95]]
 
 
-## The EMP burst: a chunky lightning bolt, an extruded slab turned so its thickness shows, bright yellow
-## with deeper sides and a white highlight, spanning most of the picture over an electric blue starburst
-## with a paler core, and fat blue-white spark shards flying off it; small, the bolt and the blue burst.
+## The EMP burst: a solid charge seen three-quarter on, standing on its shock wave. A chunky blue canister
+## between light steel caps, wound with thin copper coil bands, a big glowing cyan cap with a white-hot
+## heart, and thick white and cyan lightning bolts leaping off the cap (_bolt, EMP_BOLTS): one big one
+## upward and a small one out of each side, none crossing another; all on a blue shock disc lying on the
+## ground ringed in yellow, as the strike stands over its marker; small, one coil band, one inner ring
+## fewer and the big bolt alone.
 static func _emp(m: LowPolyMesh, small: bool) -> void:
-	var view := _view()
-	var centre := Vector3(0, 0.6, 0)
-	# The burst: a jagged star facing the camera, with depth; its paler core a smaller star in front.
-	var star := PackedVector2Array()
-	for k: int in BURST_POINTS * 2:
-		var angle := TAU * k / (BURST_POINTS * 2) + 0.2
-		star.append(Vector2(cos(angle), sin(angle)) * BURST_REACH * (1.0 if k % 2 == 0 else BURST_INNER))
-	_slab(m, star, centre - view.z * 0.2, view.x, view.y, 0.12, BURST, BURST_SIDE)
+	var foot := Vector3.ZERO
+	m.disc(0.7, 16, foot, SHOCK)
+	m.ring(0.5, 0.62, 0.02, 16, foot, PULSE_RING)
 	if not small:
-		var core := PackedVector2Array()
-		for point: Vector2 in star:
-			core.append(point.rotated(0.3) * 0.55)
-		_slab(m, core, centre - view.z * 0.1, view.x, view.y, 0.06, BURST_CORE, BURST_SIDE)
-		for spark: Array in SPARKS:
-			var turn := deg_to_rad(float(spark[0]))
-			var out := view.x * cos(turn) + view.y * sin(turn)
-			m.cone(0.07, float(spark[1]), 4, centre - view.z * 0.1 + out * (BURST_REACH + 0.06), SPARK,
-				Parts.facing(out))
-	# The bolt, turned 28 degrees off the camera about the upright so its thickness shows, in front.
-	var turn_off := deg_to_rad(28.0)
-	var right := (view.x * cos(turn_off) + view.z * sin(turn_off)).normalized()
+		m.ring(0.3, 0.36, 0.025, 10, foot, PULSE_RING)
+	foot += Vector3(0, 0.03, 0)
+	m.lathe(PackedVector2Array([Vector2(0.3, 0.0), Vector2(0.34, 0.04), Vector2(0.34, 0.11), Vector2(0.29, 0.13),
+		Vector2(0.0, 0.13)]), 10, foot, CHARGE_CAP)
+	m.lathe(PackedVector2Array([Vector2(0.28, 0.0), Vector2(0.28, 0.42), Vector2(0.0, 0.42)]), 10,
+		foot + Vector3(0, 0.13, 0), CHARGE_BODY)
+	for y: float in ([0.28] if small else [0.2, 0.36]):
+		m.ring(0.28, 0.31, 0.045, 10, foot + Vector3(0, y, 0), COIL)
+	m.lathe(PackedVector2Array([Vector2(0.31, 0.0), Vector2(0.31, 0.06), Vector2(0.24, 0.1), Vector2(0.0, 0.1)]), 10,
+		foot + Vector3(0, 0.55, 0), CHARGE_CAP)
+	var cap := foot + Vector3(0, 0.63, 0)
+	m.dome(0.28, 0.25, 10, 3, cap, CHARGE_GLOW)
+	m.orb(0.09, 6, 3, cap + Vector3(-0.07, 0.2, 0.08), CHARGE_HOT)
+	var view := _view()
+	for bolt: Array in (SMALL_EMP_BOLTS if small else EMP_BOLTS):
+		var from := cap + Vector3(0, 0.14, 0) + view.x * float(bolt[0])
+		var length: float = bolt[2]
+		_bolt(m, from, float(bolt[1]), length, 0.2 if length > 0.6 else 0.14)
+
+
+## A thick lightning bolt leaping out of `from`, `length` long, towards `degrees` on the screen (from the
+## right, anticlockwise): the old icon's zigzag (BOLT) as a slab `depth` thick, turned off the camera so
+## its thickness shows, its root at `from` and its tip outward.
+static func _bolt(m: LowPolyMesh, from: Vector3, degrees: float, length: float, depth: float) -> void:
+	var view := _view()
+	var turn := deg_to_rad(degrees)
+	var out := view.x * cos(turn) + view.y * sin(turn)
+	var across := view.x * -sin(turn) + view.y * cos(turn)
+	# The bolt's own up (its root) points back at `from`; its right across it, turned for thickness.
+	var right := (across * cos(0.7) + view.z * sin(0.7)).normalized()
+	var scale := length / 1.26
 	var outline := PackedVector2Array()
 	for point: Vector2 in BOLT:
-		outline.append(point * 1.12)
-	_slab(m, outline, centre + view.z * 0.18, right, view.y, 0.18, BOLT_FACE, BOLT_SIDE)
-	if not small:
-		var normal := right.cross(view.y).normalized()
-		var face := centre + view.z * 0.18 + normal * 0.095
-		var shine := PackedVector2Array([Vector2(0.0, 0.58), Vector2(0.12, 0.58), Vector2(-0.02, 0.24),
-			Vector2(-0.1, 0.24)])
-		var corners := PackedVector3Array()
-		for point: Vector2 in shine:
-			corners.append(face + right * point.x * 1.12 + view.y * point.y * 1.12)
-		_face(m, corners, face - normal, BOLT_SHINE)
+		outline.append(point * scale)
+	_slab(m, outline, from + out * length * 0.5, right, -out, depth, BOLT_FACE, BOLT_SIDE)
 
 
 ## A flat shape extruded `depth` thick: `outline` (any simple polygon, in `right` and `up`, round `at`),
@@ -399,8 +416,8 @@ static func _slab(m: LowPolyMesh, outline: PackedVector2Array, at: Vector3, righ
 
 ## The orbital strike: a long cream warhead, its red nose clearly down and forward, diving out of the sky
 ## at the strike marker the battle paints on the ground (a red disc ringed in white round a white
-## bull's-eye, lying flat, a clear drop under the nose); big red fins at its tail, a small flame behind
-## them and white speed streaks trailing back from its body; small, no band and no streaks.
+## bull's-eye, lying flat, a clear drop under the nose); big red fins at its tail and a big flame licking
+## back behind them (_exhaust); small, no band, the flame plainer.
 static func _strike(m: LowPolyMesh, small: bool) -> void:
 	var view := _view()
 	var dive := (-view.y * 0.72 - view.x * 0.62 + view.z * 0.1).normalized()
@@ -417,20 +434,37 @@ static func _strike(m: LowPolyMesh, small: bool) -> void:
 	if not small:
 		m.ring(r - 0.005, r + 0.02, 0.06, 10, tail + dive * length * 0.42, WARHEAD_BAND, turn)
 	m.orb(0.06, 6, 3, tip, HOT)
+	# Four swept fins, each a flat red triangle standing out of the tail, so none reads as a line.
 	for k: int in 4:
 		var side := LowPolyMesh.turn(Vector3(cos(PI * 0.5 * k + 0.4), 0, sin(PI * 0.5 * k + 0.4)), turn)
-		m.strut(tail + dive * 0.26 + side * r * 0.8, tail - dive * 0.04 + side * (r + 0.24), 0.08, WARHEAD_BAND)
-	m.lathe(PackedVector2Array([Vector2(0.0, 0.0), Vector2(r * 1.0, 0.05), Vector2(r * 0.7, 0.13),
-		Vector2(0.0, 0.2)]), 8, tail, FLAME, Parts.facing(-dive))
-	m.lathe(PackedVector2Array([Vector2(0.0, 0.0), Vector2(r * 0.6, 0.04), Vector2(0.0, 0.14)]), 8,
-		tail - dive * 0.03, FLAME_CORE, Parts.facing(-dive))
-	if not small:
-		# Speed streaks trailing back from the body's sides and past its tail, so it reads falling.
-		var aside := dive.cross(view.z).normalized()
-		for streak: Array in [[1.0, 0.35, 0.5], [-1.0, 0.45, 0.42], [1.0, -0.05, 0.3]]:
-			var from := tail + dive * length * float(streak[1]) + aside * float(streak[0]) * (r + 0.12)
-			m.strut(from, from - dive * float(streak[2]), 0.04, STREAK)
+		_slab(m, PackedVector2Array([Vector2(0.34, 0.0), Vector2(0.02, 0.0), Vector2(-0.06, 0.24)]),
+			tail + side * r * 0.9, dive, side, 0.05, FIN, FIN_SIDE)
+	_exhaust(m, tail, -dive, r, view, small)
 	var mark := Vector3(tip.x, 0.0, tip.z) + Vector3(dive.x, 0.0, dive.z) * 0.25
 	m.disc(0.4, 16, mark, TARGET)
 	m.ring(0.24, 0.31, 0.02, 16, mark, MARK_RING)
 	m.disc(0.11, 10, mark + Vector3(0, 0.025, 0), MARK_RING)
+
+
+## The strike's exhaust out of the tail at `tail`, blowing along `back`: a big flame flaring wider than
+## the body and licking back in tongues, in three bands (red-orange, orange, a yellow core with a hot
+## white heart), the inner bands standing towards the camera so each shows; small, the flame and its core
+## alone. No loose sparks: a tiny separate bit takes its own ring of the sticker's edge.
+static func _exhaust(m: LowPolyMesh, tail: Vector3, back: Vector3, r: float, view: Basis, small: bool) -> void:
+	var turn := Parts.facing(back)
+	m.lathe(PackedVector2Array([Vector2(0.0, 0.0), Vector2(r * 1.25, 0.06), Vector2(r * 1.55, 0.2),
+		Vector2(r * 1.1, 0.42), Vector2(r * 0.5, 0.58), Vector2(0.0, 0.66)]), 10, tail, FLAME_OUTER, turn)
+	# The inner bands stand a little towards the camera, so each shows inside the one round it.
+	m.lathe(PackedVector2Array([Vector2(0.0, 0.0), Vector2(r * 1.05, 0.06), Vector2(r * 1.15, 0.2),
+		Vector2(r * 0.7, 0.42), Vector2(0.0, 0.54)]), 10, tail + back * 0.02 + view.z * r * 0.55, FLAME, turn)
+	m.lathe(PackedVector2Array([Vector2(0.0, 0.0), Vector2(r * 0.7, 0.05), Vector2(r * 0.55, 0.2),
+		Vector2(0.0, 0.36)]), 8, tail + back * 0.04 + view.z * r * 1.05, FLAME_CORE, turn)
+	if small:
+		return
+	m.orb(r * 0.35, 6, 3, tail + back * 0.1 + view.z * r * 1.4, HOT)
+	# Tongues licking back off the flame's sides.
+	var aside := back.cross(view.z).normalized()
+	for tongue: Array in [[1.0, 0.18, 0.34], [-1.0, 0.24, 0.3], [0.4, 0.36, 0.26]]:
+		var from := tail + back * float(tongue[1]) + aside * float(tongue[0]) * r * 0.9
+		var to := from + (back * 0.8 + aside * float(tongue[0]) * 0.45).normalized() * float(tongue[2])
+		m.cone(r * 0.42, from.distance_to(to), 6, from, FLAME_OUTER, Parts.facing(to - from))
