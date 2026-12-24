@@ -77,6 +77,15 @@ resource and drone icons are pictures of 3D models baked into a sheet (the `bake
 rooms, and the outposts are generated as one of four designs with their defences inside the walls
 (`outpost_designs.gd`, the `outpost_gallery` scenario; tier A, the bands retuned); the system
 screen's title plate fits, its clouds are gas and its galaxy, ringed world and comet are redrawn.
+**The maintainer's second round of 2026-12-23 is built** (`docs/plans/changes-2026-12-23-2.md`):
+the system sky's ringed planet, galaxy and comet are pictures of 3D models (`sky_features.gd`, the
+`bake_sky_features` scenario), placed clear of planets and labels; a raid's land follows its
+planet's kind in landforms, ground pattern and scenery (`Biome`, `SceneryModels`, the
+`raid_terrain` and `scenery_gallery` scenarios); the outposts are generated as one of eight designs
+with four variants each (`tools/gen_outposts.gd --sweep` checks their guarantees); a Train button
+beside Build opens every training building's menu in one panel (the `train_menu` scenario); the
+abilities' pictures are photographs of models on the emblems' sheet; the target sheet says
+"Unprotected Storages".
 `docs/project_overview.md` holds the roadmap (§2.2), the known limitations (§2.3) and the
 decisions (§3). The numbers in `data/` are the retune's real timers and economy
 (`docs/plans/retune.md`); a debug build's dev cheats make them free and one second at most.
