@@ -127,6 +127,7 @@ Run `tools/dump_api.sh` once, then look up exact signatures in `.godot-api/`
 | Run the game (the maintainer only: it opens the real save) | `$GODOT --path .` (debug build: free one-second builds; `-- --no-cheats` for the real numbers) |
 | Dump engine API | `tools/dump_api.sh` |
 | Regenerate the material kit's textures (after an import) | `$GODOT --headless --path . -s res://tools/gen_textures.gd` |
+| Redraw the system sky's comets into the far features' sheet (after an import) | `$GODOT --headless --path . -s res://tools/gen_comets.gd` |
 | Regenerate the sound effects (after an import; `-- --only=<key,...>` for some) | `$GODOT --headless --path . -s res://tools/gen_sounds.gd` |
 
 **Any Godot run writes files**: the `.godot/` cache, `*.uid` files beside new scripts, and,
@@ -226,11 +227,11 @@ src/game/models/ parts (the model being built, shared helpers and surfaces), the
                  aircraft; rubble, what a building leaves when it falls in battle; planets, the system
                  screen's home planet and target planets; emblems, the HUD's resource, drone and ability emblems;
                  scenery, the props on a target planet's land by its kind; sky_features, the system
-                 screen's sky's ringed worlds, galaxies and comets
+                 screen's sky's ringed worlds and galaxies
 test/core/       test_*.gd (one file per core area)
 test/support/    TestCase base class, fixtures and fixture JSON
 tools/           run_tests.sh, test_runner.gd, gates.sh, land_series.sh, dump_api.sh,
-                 gen_textures.gd, gen_sounds.gd, gen_outposts.gd, sim_battles.gd, sim_matrix.sh
+                 gen_textures.gd, gen_comets.gd, gen_sounds.gd, gen_outposts.gd, sim_battles.gd, sim_matrix.sh
 tools/harness/   driver.gd, scenario.gd, scenarios/, run.sh, README.md (output in out/, gitignored)
 .claude/agents/  scout, researcher, developer, reviewer
 assets/          textures/kit/ (the material kit, generated); textures/field.png and
@@ -239,7 +240,8 @@ assets/          textures/kit/ (the material kit, generated); textures/field.png
                  and cloud_marks.png (a planet's water's and cloud deck's marks, generated) and space_noise.png
                  (the system screen's sky's, generated); textures/emblems.png (the HUD's emblems'
                  pictures, baked by the bake_emblems scenario) and textures/sky_features.png (the system
-                 sky's far features' pictures, baked by the bake_sky_features scenario); fonts/ (the HUD's two
+                 sky's far features' pictures, baked by the bake_sky_features scenario, its comets drawn by
+                 tools/gen_comets.gd); fonts/ (the HUD's two
                  fonts, each with its OFL.txt); audio/sfx/ (the sound effects, generated);
                  audio/music/ (the two music tracks, with LICENSES.md); real models later
 server/          Nakama TypeScript runtime later (.gdignore keeps Godot out)

@@ -68,6 +68,10 @@ uniform float features_alpha = 1.0;
 // Each picture's height against its width, and how much more than the rest it is hazed (a far world).
 uniform float feature_tall[4];
 uniform float feature_haze[4];
+// How far each far feature is spared the muting, 0 to 1: the galaxies and the world not at all, the
+// comet wholly, so its picture is drawn in its own colours; and, by the same share, drawn once more
+// over the clouds, which pass over the others.
+uniform float feature_plain[4];
 // Shifts every layer's stars and noise, from the seed.
 uniform vec2 offset = vec2(0.0);
 // The middles of the clear circles the big near stars (x, y) and the bright krackle (z, w) keep
@@ -372,8 +376,11 @@ void fragment() {
 	// upright on the screen round its middle's point on the far plane projected, at the far plane's
 	// scale there, sampled with gradients worked out (a pixel's step, no derivative under the branch),
 	// muted by distance. No star of any plane, nor the bright krackle, draws over one
-	// (behind_feature); clouds may pass over them.
+	// (behind_feature); clouds may pass over them, but for a plain one (feature_plain: the comet),
+	// which is laid over the clouds again below (plain_colour, plain_cover).
 	float behind_feature = 0.0;
+	vec3 plain_colour = vec3(0.0);
+	float plain_cover = 0.0;
 	{
 		for (int k = 0; k < 4; k++) {
 			vec4 on_screen = feature_px[k];
@@ -399,10 +406,15 @@ void fragment() {
 				// haze (a far world's) greys it further, cools it and pulls it further towards the sky.
 				float haze = feature_haze[k];
 				float light = dot(picture.rgb, vec3(0.299, 0.587, 0.114));
-				vec3 muted = mix(picture.rgb, vec3(light), FEATURE_GREY + haze);
+				float mute = 1.0 - feature_plain[k];
+				vec3 muted = mix(picture.rgb, vec3(light), (FEATURE_GREY + haze) * mute);
 				muted = mix(muted, muted * HAZE_COOL, haze * 2.0);
-				muted = mix(muted, space.rgb, (FEATURE_MUTE + haze) * (1.0 - 0.5 * smoothstep(0.6, 0.95, light)));
+				muted = mix(muted, space.rgb, (FEATURE_MUTE + haze) * mute * (1.0 - 0.5 * smoothstep(0.6, 0.95, light)));
 				colour = mix(colour, muted, picture.a * features_alpha);
+				if (feature_plain[k] > 0.0) {
+					plain_colour = muted;
+					plain_cover = picture.a * features_alpha * feature_plain[k];
+				}
 				behind_feature = max(behind_feature, picture.a * features_alpha);
 			}
 		}
@@ -469,6 +481,9 @@ void fragment() {
 		}
 		colour = cloud(k, colour, wisp_p, wisp_noise, wisp_unit, grid, scale);
 	}
+
+	// --- The comet once more, over the clouds.
+	colour = mix(colour, plain_colour, plain_cover);
 
 	// --- Near: a few big sparkles with a flat halo.
 	vec2 nc = floor(near_p / 4.5);

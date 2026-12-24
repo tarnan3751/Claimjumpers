@@ -1,6 +1,6 @@
 extends HarnessScenario
 ## The sky features' sheet generator (docs/reference/art-style.md, **The far features**): renders each
-## far feature's model (src/game/models/sky_features.gd: the ringed worlds, the galaxies, the comets) in
+## far feature's model (src/game/models/sky_features.gd: the ringed worlds, the galaxies) in
 ## its cell of the sheet (SpaceBackdrop.feature_cell) and writes the sheet the system screen's sky draws
 ## them from, `assets/textures/sky_features.png` (SpaceBackdrop.FEATURE_SHEET), with a copy in the
 ## output directory. Rendered only, and only when asked: `tools/harness/run.sh bake_sky_features
@@ -14,9 +14,9 @@ extends HarnessScenario
 ## BLEED texels out into its clear texels (the rest the sky's colour), so the sky's straight blend and
 ## the mipmaps never darken its edge. The animation clock is held at BAKE_CLOCK while the pictures are
 ## taken (fix_clock), so everything on a world that moves (its spin, its ring's drift) is photographed at
-## the same phase by every bake, wherever in the run it comes. A comet's coma and tail are its glow
-## (Features.comet_glow), drawn soft over its nucleus with Features.glow_material(); the glow counts in
-## its triangles and its fingerprint.
+## the same phase by every bake, wherever in the run it comes. The comets are not models and are not
+## baked: tools/gen_comets.gd works their pictures out and writes them into the sheet, and a bake
+## carries their cells over from the sheet as it stands.
 ##
 ## The bake depends on the GPU and its driver: rebaked on another machine the sheet comes out a little
 ## different, so it is rebaked only when a feature changes, and the change committed with it. A rendered
@@ -57,7 +57,7 @@ func run(main: MainScript) -> void:
 		var sheet_now: Texture2D = load(SpaceBackdrop.FEATURE_SHEET)
 		check(Vector2i(sheet_now.get_size()) == SpaceBackdrop.FEATURE_SHEET_SIZE,
 			"the committed sheet is the layout's %s (%s)" % [SpaceBackdrop.FEATURE_SHEET_SIZE, sheet_now.get_size()])
-		_check_layout(sheet_now.get_image(), pictures)
+		_check_layout(sheet_now.get_image(), _cells())
 	else:
 		check(DisplayServer.get_name() != "headless", "the sheet %s is committed" % SpaceBackdrop.FEATURE_SHEET)
 	if DisplayServer.get_name() == "headless":
@@ -69,15 +69,23 @@ func run(main: MainScript) -> void:
 		say("the sheet is not baked (headless: nothing is drawn)")
 		return
 	var size := SpaceBackdrop.FEATURE_SHEET_SIZE
+	var path := ProjectSettings.globalize_path(SpaceBackdrop.FEATURE_SHEET)
 	var sheet := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
 	sheet.fill(Color(SpaceBackdrop.SPACE, 0.0))
+	# The comets' cells, carried over from the sheet as it stands (tools/gen_comets.gd draws them).
+	var before := Image.load_from_file(path) if FileAccess.file_exists(path) else null
+	check(before != null and before.get_size() == size, "the sheet as it stands holds the comets' cells to carry over (else run tools/gen_comets.gd after this bake)")
+	if before != null and before.get_size() == size:
+		before.convert(Image.FORMAT_RGBA8)
+		for k: int in Features.COMET_COUNT:
+			var cell := SpaceBackdrop.feature_cell(SpaceBackdrop.FEATURE_COMET, k)
+			sheet.blit_rect(before, cell, cell.position)
 	fix_clock(BAKE_CLOCK)
 	for picture: Array in pictures:
 		var cell := SpaceBackdrop.feature_cell(picture[0], picture[1])
 		var image := await _picture(main, picture, cell.size)
 		sheet.blit_rect(image, Rect2i(Vector2i.ZERO, image.get_size()), cell.position)
 	release_clock()
-	var path := ProjectSettings.globalize_path(SpaceBackdrop.FEATURE_SHEET)
 	check(sheet.save_png(path) == OK, "the sheet is written to %s" % path)
 	sheet.save_png(harness.out_dir.path_join("sky_features.png"))
 	var file := FileAccess.open(FINGERPRINT, FileAccess.WRITE)
@@ -138,14 +146,20 @@ func _check_layout(sheet: Image, pictures: Array[Array]) -> void:
 	check(stray == 0, "nothing drawn outside the sheet's cells (%d texels)" % stray)
 
 
-## Every picture: [kind, index] (SpaceBackdrop.FEATURE_WORLD, _GALAXY, _COMET).
+## Every picture baked from a model: [kind, index] (SpaceBackdrop.FEATURE_WORLD, _GALAXY).
 func _pictures() -> Array[Array]:
 	var all: Array[Array] = []
 	for k: int in Features.WORLD_SEEDS.size():
 		all.append([SpaceBackdrop.FEATURE_WORLD, k])
 	for k: int in Features.GALAXIES.size():
 		all.append([SpaceBackdrop.FEATURE_GALAXY, k])
-	for k: int in Features.COMETS.size():
+	return all
+
+
+## Every cell of the sheet: the baked pictures', then the comets' (tools/gen_comets.gd's).
+func _cells() -> Array[Array]:
+	var all := _pictures()
+	for k: int in Features.COMET_COUNT:
 		all.append([SpaceBackdrop.FEATURE_COMET, k])
 	return all
 
@@ -154,7 +168,7 @@ func _name(picture: Array) -> String:
 	return "%s %d" % [["world", "galaxy", "comet"][picture[0]], picture[1]]
 
 
-## A picture's model's surface arrays: [opaque, holo, outline], and a comet's glow (Features.comet_glow).
+## A picture's model's surface arrays: [opaque, holo, outline].
 func _arrays(picture: Array) -> Array:
 	var kind: int = picture[0]
 	var index: int = picture[1]
@@ -162,30 +176,19 @@ func _arrays(picture: Array) -> Array:
 		var data := Features.world(index)
 		return [data.opaque, data.holo, data.outline]
 	var m := LowPolyMesh.new()
-	if kind == SpaceBackdrop.FEATURE_GALAXY:
-		Features.galaxy(m, index)
-	else:
-		Features.comet(m, index)
-		return [m.to_arrays(), m.holo_arrays(), m.to_outline_arrays(), Features.comet_glow(index)]
+	Features.galaxy(m, index)
 	return [m.to_arrays(), m.holo_arrays(), m.to_outline_arrays()]
 
 
-## A picture's triangles: its model's body's, and a comet's glow's.
+## A picture's triangles: its model's body's.
 func _triangles(picture: Array) -> int:
-	var all := _arrays(picture)
-	var count := 0
-	for k: int in [0, 3]:
-		if k >= all.size():
-			continue
-		var arrays: Array = all[k]
-		if arrays.is_empty():
-			continue
-		var indices: Variant = arrays[Mesh.ARRAY_INDEX]
-		if indices != null:
-			count += (indices as PackedInt32Array).size() / 3
-		else:
-			count += (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
-	return count
+	var arrays: Array = _arrays(picture)[0]
+	if arrays.is_empty():
+		return 0
+	var indices: Variant = arrays[Mesh.ARRAY_INDEX]
+	if indices != null:
+		return (indices as PackedInt32Array).size() / 3
+	return (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 
 
 ## The models' fingerprint: a line per picture, its triangles and the MD5 of its arrays (every number
@@ -215,8 +218,7 @@ func _fingerprint(pictures: Array[Array]) -> String:
 					TYPE_PACKED_INT32_ARRAY:
 						numbers.append_array(array as PackedInt32Array)
 		lines.append("%s %d %s" % [_name(picture), _triangles(picture), _md5(numbers.to_byte_array())])
-	lines.append("look %s" % _md5(var_to_str([Features.WORLD_FRAME, Features.GALAXY_FRAME, Features.COMET_FRAME,
-		Features.COMET_HEAD_AT, SpaceBackdrop.FEATURE_SHEET_SIZE, SpaceBackdrop.FEATURE_CELLS, SpaceBackdrop.FEATURE_GUTTER,
+	lines.append("look %s" % _md5(var_to_str([Features.WORLD_FRAME, Features.GALAXY_FRAME, SpaceBackdrop.FEATURE_SHEET_SIZE, SpaceBackdrop.FEATURE_CELLS, SpaceBackdrop.FEATURE_GUTTER,
 		SpaceBackdrop.FEATURE_ROWS, INK_PX, SUPERSAMPLE, BLEED, WORLD_INK_FADE, PlanetModels.SUN, SystemView.SUN_ENERGY,
 		MaterialKit.SUN, MaterialKit.INK, SpaceBackdrop.SPACE, SystemCamera.PITCH_DEG, SystemCamera.YAW_DEG]).to_utf8_buffer()))
 	return "\n".join(lines) + "\n"
@@ -230,8 +232,7 @@ func _md5(bytes: PackedByteArray) -> String:
 
 
 ## `picture`'s render at `size`: its model framed in the cell as SpaceBackdrop draws it (a world
-## WORLD_FRAME of its radius each way, a galaxy GALAXY_FRAME of its disc's, a comet its length
-## COMET_FRAME each way along it with its head COMET_HEAD_AT along).
+## WORLD_FRAME of its radius each way, a galaxy GALAXY_FRAME of its disc's).
 func _picture(main: MainScript, picture: Array, size: Vector2i) -> Image:
 	var kind: int = picture[0]
 	var index: int = picture[1]
@@ -262,7 +263,7 @@ func _picture(main: MainScript, picture: Array, size: Vector2i) -> Image:
 	var model: Node3D
 	var tall := float(size.y) / size.x
 	# Half the picture's width, model units: a world's WORLD_FRAME of its radius, a galaxy's
-	# GALAXY_FRAME of its disc's, a comet's COMET_FRAME of its length; its height `tall` of that.
+	# GALAXY_FRAME of its disc's; its height `tall` of that.
 	var half_width := 1.0
 	var centre := Vector3.ZERO
 	var view := camera.basis
@@ -271,25 +272,9 @@ func _picture(main: MainScript, picture: Array, size: Vector2i) -> Image:
 		half_width = Features.WORLD_FRAME
 	else:
 		var m := LowPolyMesh.new()
-		if kind == SpaceBackdrop.FEATURE_GALAXY:
-			Features.galaxy(m, index)
-			half_width = Features.GALAXY_FRAME
-		else:
-			Features.comet(m, index)
-			var length: float = Features.COMETS[index]["length"]
-			half_width = length * Features.COMET_FRAME
-			var along := length * (Features.COMET_HEAD_AT - 0.5) * Features.COMET_FRAME * 2.0
-			centre = Vector3(-along, 0, 0)
+		Features.galaxy(m, index)
+		half_width = Features.GALAXY_FRAME
 		model = PlanetModels.node(_data_of(m))
-		if kind == SpaceBackdrop.FEATURE_COMET:
-			# The comet's glow: its coma and tail, soft, drawn round its nucleus.
-			var glow := ArrayMesh.new()
-			glow.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, Features.comet_glow(index))
-			var glow_instance := MeshInstance3D.new()
-			glow_instance.mesh = glow
-			glow_instance.material_override = Features.glow_material()
-			glow_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			model.add_child(glow_instance)
 	viewport.add_child(model)
 	for child: Node in model.find_children("*", "MeshInstance3D", true, false):
 		var instance: MeshInstance3D = child

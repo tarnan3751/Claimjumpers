@@ -212,6 +212,15 @@ every hull, pod and court, the storages inside, the forward bound, every court t
 pinwheel's and the citadel's straight lanes; `expeditions.md`), printing each fault and exiting 1
 on any: run it over a wide range (1-200 takes a few minutes) after every change to the generator. The gate does not run it.
 
+## The comets' generator: `tools/gen_comets.gd`
+
+A headless `SceneTree` script that works out the system sky's six comets' pictures, pixel by
+pixel, and writes them into their cells of `assets/textures/sky_features.png`, byte-identical run
+to run: `$GODOT --headless --path . -s res://tools/gen_comets.gd`, after an import; a few seconds.
+The gate does not run it; the sheet is committed. `art-style.md`, **Planets** (the far features),
+says what a comet's picture holds. The `bake_sky_features` scenario bakes the sheet's other cells
+and carries the comets' over.
+
 ## The texture generator: `tools/gen_textures.gd`
 
 A headless `SceneTree` script that draws the material kit's twenty layers into

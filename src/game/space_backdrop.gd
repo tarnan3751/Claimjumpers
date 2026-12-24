@@ -103,7 +103,9 @@ const RIVER_WIDTH := Vector2(2.6, 4.2)
 ## The comet: its chance in five, its distance from the middle plane's origin and its length.
 const COMET_CHANCE := 3
 const COMET_DISTANCE := Vector2(10.0, 14.0)
-const COMET_LENGTH := Vector2(4.0, 5.5)
+const COMET_LENGTH := Vector2(7.0, 9.6)
+## The shares of its length a comet is tried at, in turn, where its whole length finds no room.
+const COMET_FIT_LENGTHS: Array[float] = [1.0, 0.8, 0.65, 0.5]
 ## How far from level (radians, all told) a far feature or the comet may lie round its clear middle,
 ## to its right or its left.
 const SIDE_SPREAD := 1.0
@@ -132,13 +134,14 @@ const PLANE_SQUASH := 0.866
 ## scenario): the sheet, committed with its `.import` (mipmaps on), its size, and its cells, each sized
 ## to its kind's picture (FEATURE_CELLS: worlds, galaxies, comets), FEATURE_GUTTER apart and on
 ## multiples of it, so mipmaps down to the eighth never blend one picture into the next: six worlds a
-## row in the first two rows, six galaxies a row in the next two, the three comets in the last.
+## row in the first two rows, six galaxies a row in the next two, the six comets two a row in the last
+## three.
 const FEATURE_SHEET := "res://assets/textures/sky_features.png"
-const FEATURE_SHEET_SIZE := Vector2i(1024, 688)
-const FEATURE_CELLS: Array[Vector2i] = [Vector2i(160, 128), Vector2i(160, 144), Vector2i(320, 96)]
+const FEATURE_SHEET_SIZE := Vector2i(1024, 944)
+const FEATURE_CELLS: Array[Vector2i] = [Vector2i(160, 128), Vector2i(160, 144), Vector2i(480, 112)]
 const FEATURE_GUTTER := 8
 ## How many rows of cells each kind takes.
-const FEATURE_ROWS: Array[int] = [2, 2, 1]
+const FEATURE_ROWS: Array[int] = [2, 2, 3]
 enum { FEATURE_WORLD, FEATURE_GALAXY, FEATURE_COMET }
 
 ## Mixed into a seed before its sky is drawn from it.
@@ -421,7 +424,7 @@ static func _apply(material: ShaderMaterial, seed: int, eye: Vector3,
 		rng.range_int(0, Features.GALAXIES.size() - 1)]
 	if galaxy_pictures[1] == galaxy_pictures[0]:
 		galaxy_pictures[1] = (galaxy_pictures[0] + 1) % Features.GALAXIES.size()
-	var comet_picture := rng.range_int(0, Features.COMETS.size() - 1)
+	var comet_picture := rng.range_int(0, Features.COMET_COUNT - 1)
 	# Each far feature and the comet fitted into the room the opening view leaves (Room): the world
 	# first, then the galaxies, then the comet, each kept clear of those placed before it; one that
 	# finds no clear place is left out of the sky.
@@ -456,6 +459,8 @@ static func _apply(material: ShaderMaterial, seed: int, eye: Vector3,
 		tall.append(cell.w * FEATURE_SHEET_SIZE.y / maxf(cell.z * FEATURE_SHEET_SIZE.x, 0.001))
 	material.set_shader_parameter("feature_tall", tall)
 	material.set_shader_parameter("feature_haze", PackedFloat32Array([0.0, 0.0, WORLD_HAZE, 0.0]))
+	# The comet is drawn in its picture's own colours; the galaxies and the world are muted by distance.
+	material.set_shader_parameter("feature_plain", PackedFloat32Array([0.0, 0.0, 0.0, 1.0]))
 
 
 ## A kind's picture's height against its width (FEATURE_CELLS).
@@ -604,8 +609,9 @@ class Room:
 
 	## `comet` (head, tail's angle and length on the middle plane) placed in the room: its head at the
 	## first clear place of FIT_TURNS round the middle plane's clear middle `middle` at each of
-	## FIT_REACHES of its drawn distance, its tail turned with it, away from the home planet. None where
-	## nothing is clear, or for none.
+	## FIT_REACHES of its drawn distance, its tail turned with it, away from the home planet; where its
+	## whole length finds no room, the same again at each of COMET_FIT_LENGTHS of it (a narrow screen
+	## has less room for its long picture). None where nothing is clear, or for none.
 	func place_comet(comet: Vector4, middle: Vector2) -> Vector4:
 		if comet.w <= 0.0:
 			return Vector4.ZERO
@@ -613,15 +619,16 @@ class Room:
 		var angle := (head - middle).angle()
 		var lean := comet.z - angle
 		var distance := (head - middle).length()
-		for reach: float in SpaceBackdrop.FIT_REACHES:
-			for turn: float in SpaceBackdrop.FIT_TURNS:
-				var tried := middle + Vector2(cos(angle + turn), sin(angle + turn)) * distance * reach
-				var placed := Vector4(tried.x, tried.y, angle + turn + lean, comet.w)
-				var picture := SpaceBackdrop._comet_feature(placed, eye)
-				var rect := _comet_box(picture)
-				if clear(rect):
-					taken.append(rect)
-					return placed
+		for share: float in SpaceBackdrop.COMET_FIT_LENGTHS:
+			for reach: float in SpaceBackdrop.FIT_REACHES:
+				for turn: float in SpaceBackdrop.FIT_TURNS:
+					var tried := middle + Vector2(cos(angle + turn), sin(angle + turn)) * distance * reach
+					var placed := Vector4(tried.x, tried.y, angle + turn + lean, comet.w * share)
+					var picture := SpaceBackdrop._comet_feature(placed, eye)
+					var rect := _comet_box(picture)
+					if clear(rect):
+						taken.append(rect)
+						return placed
 		return Vector4.ZERO
 
 	## The box on the screen round a comet's picture (the shader's features[3]): the picture's own box,

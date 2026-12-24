@@ -229,7 +229,7 @@ func _scan(main: MainScript, map: SystemMap, seed: int) -> void:
 ## Every uniform that follows the seed the same from the same seed and another from another.
 func _check_seeds() -> void:
 	var names: Array[String] = ["clouds", "cloud_shapes", "cloud_outer", "cloud_mid", "cloud_core", "cloud_opacity", "river",
-		"features", "feature_cells", "feature_tall", "feature_haze", "offset"]
+		"features", "feature_cells", "feature_tall", "feature_haze", "feature_plain", "offset"]
 	var a := _material(41)
 	var b := _material(41)
 	var c := SpaceBackdrop.make(42, 10.0)
@@ -671,7 +671,7 @@ func _parallax(main: MainScript, map: SystemMap) -> void:
 	var material := SpaceBackdrop.material_of(view.backdrop)
 	var saved := {}
 	for name: String in ["clouds", "cloud_shapes", "cloud_outer", "cloud_mid", "cloud_core", "cloud_count", "wisp_first",
-			"features", "feature_cells", "feature_tall", "feature_haze"]:
+			"features", "feature_cells", "feature_tall", "feature_haze", "feature_plain"]:
 		saved[name] = material.get_shader_parameter(name)
 	var hidden: Array[Node3D] = [view.home]
 	hidden.append_array(view.planets)
@@ -1066,7 +1066,7 @@ func _no_fringe(main: MainScript, map: SystemMap) -> void:
 	var camera := view.camera
 	var material := SpaceBackdrop.material_of(view.backdrop)
 	var saved := {}
-	for name: String in ["cloud_count", "wisp_first", "features", "feature_cells", "feature_tall", "feature_haze", "space"]:
+	for name: String in ["cloud_count", "wisp_first", "features", "feature_cells", "feature_tall", "feature_haze", "feature_plain", "space"]:
 		saved[name] = material.get_shader_parameter(name)
 	var hidden: Array[Node3D] = [view.home]
 	hidden.append_array(view.planets)
@@ -1083,7 +1083,7 @@ func _no_fringe(main: MainScript, map: SystemMap) -> void:
 	var at := _plane_point(camera, middle, SpaceBackdrop.LAYER_DEPTHS[4])
 	var half := _plane_point(camera, middle + Vector2(150, 0), SpaceBackdrop.LAYER_DEPTHS[4]).distance_to(at)
 	var worst := 1.0
-	for index: int in SpaceBackdrop.Features.COMETS.size():
+	for index: int in SpaceBackdrop.Features.COMET_COUNT:
 		_show_one(material, Vector4(at.x, at.y, half, 0.0), SpaceBackdrop.FEATURE_COMET, index)
 		await frames(2)
 		var with_comet := _frame(main)
@@ -1127,7 +1127,7 @@ func _no_star_over(main: MainScript, map: SystemMap) -> void:
 	var camera := view.camera
 	var material := SpaceBackdrop.material_of(view.backdrop)
 	var saved := {}
-	for name: String in ["cloud_count", "wisp_first", "features", "feature_cells", "feature_tall", "feature_haze", "offset"]:
+	for name: String in ["cloud_count", "wisp_first", "features", "feature_cells", "feature_tall", "feature_haze", "feature_plain", "offset"]:
 		saved[name] = material.get_shader_parameter(name)
 	var hidden: Array[Node3D] = [view.home]
 	hidden.append_array(view.planets)
@@ -1181,6 +1181,8 @@ func _show_one(material: ShaderMaterial, feature: Vector4, kind: int, index: int
 	material.set_shader_parameter("feature_tall", PackedFloat32Array([1.0, 1.0, float(cell.size.y) / cell.size.x, 1.0]))
 	material.set_shader_parameter("feature_haze", PackedFloat32Array([0.0, 0.0,
 		SpaceBackdrop.WORLD_HAZE if kind == SpaceBackdrop.FEATURE_WORLD else 0.0, 0.0]))
+	material.set_shader_parameter("feature_plain", PackedFloat32Array([0.0, 0.0,
+		1.0 if kind == SpaceBackdrop.FEATURE_COMET else 0.0, 0.0]))
 
 
 ## How far (far units) the comet's picture (the shader's features[3]) comes to the other far features'
@@ -1212,7 +1214,7 @@ func _cell_known(cell: Vector4, slot: int) -> bool:
 	var kind: int = [SpaceBackdrop.FEATURE_GALAXY, SpaceBackdrop.FEATURE_GALAXY, SpaceBackdrop.FEATURE_WORLD,
 		SpaceBackdrop.FEATURE_COMET][slot]
 	var count: int = [SpaceBackdrop.Features.WORLD_SEEDS.size(), SpaceBackdrop.Features.GALAXIES.size(),
-		SpaceBackdrop.Features.COMETS.size()][kind]
+		SpaceBackdrop.Features.COMET_COUNT][kind]
 	var size := Vector2(SpaceBackdrop.FEATURE_SHEET_SIZE)
 	for index: int in count:
 		var known := SpaceBackdrop.feature_cell(kind, index)

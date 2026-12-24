@@ -383,8 +383,9 @@ all of it on the screen under the header, clear of every planet's reach, every s
 other far feature's drawn box by 4 pixels (0 faults; round 1's placement had 3 on the six skies and
 31, 31 and 43 on the 30); a far world's body under 0.6 of the smallest target's on its sky (measured
 0.55; round 1's 1.10); over the 300 skies at each screen, how many show three, two, one and no far
-features (logged; at least 60 % two or more, at most 10 % none; measured 99, 147, 53, 1 at 16:9, 106,
-146, 48, 0 at 19.5:9 and 48, 136, 99, 17 at 4:3); no star drawn over a far feature: a ringed world's
+features (logged; at least 60 % two or more, at most 10 % none; measured 102, 148, 50, 0 at 16:9, 106,
+148, 46, 0 at 19.5:9 and 57, 142, 88, 13 at 4:3; a comet that finds no room at its whole length is
+tried shorter, down to half); no star drawn over a far feature: a ringed world's
 picture under the screen's middle, the clouds out, none of its body's pixels changing under two shifts
 of the stars (measured 0 of 1,371); no dark fringe: each comet level under the screen's middle on a
 light sky (`FRINGE_SKY`, where a fringe would show), crossed at three places behind its middle, the two
@@ -888,8 +889,8 @@ rebake fails it (shown: a shard's height changed fails it until the rebake).
 `scenarios/bake_sky_features.gd` is the generator of the system sky's far features' sheet
 (`docs/reference/art-style.md`, **Planets**: the far features), run by hand when a feature's model
 changes, as `bake_emblems` is: `tools/harness/run.sh bake_sky_features --rendered` renders each ringed
-world, galaxy and comet of `src/game/models/sky_features.gd` (a comet with its soft glow, the coma and
-tail, drawn with the glow shader) from the system camera's angle under the system's light into its cell (four times over, MSAA, its ink line 2.6 px, a far world's faded, shrunk,
+world and galaxy of `src/game/models/sky_features.gd` (the comets are not models: `tools/gen_comets.gd`
+works their pictures out, and a bake carries their cells over from the sheet as it stands) from the system camera's angle under the system's light into its cell (four times over, MSAA, its ink line 2.6 px, a far world's faded, shrunk,
 turned to straight alpha, its edge colours bled into its clear texels), the animation clock held at
 `BAKE_CLOCK` so the worlds' spin is photographed at the same phase every time, and writes the sheet
 over `assets/textures/sky_features.png`, with a copy and a view over the sky's colour

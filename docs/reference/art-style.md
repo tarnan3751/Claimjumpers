@@ -31,7 +31,7 @@ camera and the views' wiring are in `input-camera.md`.
 | `src/game/space_backdrop.gd`, `src/game/backdrop.gdshader` | `SpaceBackdrop`: the space behind the system's planets (**Planets**) |
 | `src/game/models/figures.gd` | `Figures`: the colonist and the automaton, posed (**Figures**) |
 | `src/game/models/emblems.gd`, `assets/textures/emblems.png` | the HUD's resource and drone emblems as models, and the sheet of their pictures (**Emblems**) |
-| `src/game/models/sky_features.gd`, `assets/textures/sky_features.png` | the system screen's sky's ringed worlds, galaxies and comets as models, and the sheet of their pictures (**Planets**: the far features) |
+| `src/game/models/sky_features.gd`, `tools/gen_comets.gd`, `assets/textures/sky_features.png` | the system screen's sky's ringed worlds and galaxies as models, its comets' pictures worked out pixel by pixel, and the sheet of them all (**Planets**: the far features) |
 | `src/game/unit_models.gd`, `src/game/models/infantry.gd`, `vehicles.gd`, `aircraft.gd` | `UnitModels`: the army's unit models, their dispatcher, tier palette and shared helpers, and their builders (**Units**) |
 | `assets/textures/kit/` | the twenty layers, committed PNGs |
 | `assets/textures/field.png` | the field texture, a committed PNG |
@@ -2547,8 +2547,8 @@ opening framing they change 10 to 24 % of the screen (their halftone edges let m
 
 **The far features** are photographs of models, as the HUD's emblems are (**Emblems**): built on the kit
 in `src/game/models/sky_features.gd`, photographed once by the `bake_sky_features` scenario into
-`assets/textures/sky_features.png` (`SpaceBackdrop.FEATURE_SHEET`, 1024×688, committed with its
-`.import`, mipmaps on: 0.4 MB on disk, about 3.8 MB of video memory as RGBA8 with its mipmaps), so
+`assets/textures/sky_features.png` (`SpaceBackdrop.FEATURE_SHEET`, 1024×944, committed with its
+`.import`, mipmaps on: 0.5 MB on disk, about 5.2 MB of video memory as RGBA8 with its mipmaps), so
 none is ever drawn in the world or costs a frame but its picture. Each is seen from the system
 camera's angle under the system's light (`PlanetModels.SUN`, `SystemView.SUN_ENERGY`, the world's
 ambient), orthographic, at four times its cell's size with MSAA, its ink line 2.6 px of the final
@@ -2564,14 +2564,14 @@ the models' fingerprint beside the sheet (`sky_features_fingerprint.txt`, the fr
 light and the look included), and the scenario fails headless when any of them changed without a
 rebake, or the sheet disagrees with the layout (`feature_cell`: each kind's cells sized to its
 pictures, `FEATURE_CELLS`, worlds 160×128 and galaxies 160×144, six a row, two rows each, comets
-320×96, three in the last row, `FEATURE_GUTTER` (8) apart on multiples of 8, so mipmaps down to the
+480×112, two a row in the last three rows, `FEATURE_GUTTER` (8) apart on multiples of 8, so mipmaps down to the
 eighth never blend one picture into the next; no picture touches its cell's border).
 
 | Feature | Pictures | What |
 | --- | --- | --- |
 | Ringed world | 8 (`WORLD_SEEDS`) | a target planet of the system's own kit (`PlanetModels.world_data`: the target's builder without its colony), each a seed whose plan has a ring and no moon, a different body each (giant, molten, ocean, ice, fungal, desert, rock, crystal), framed `WORLD_FRAME` (2.1) of its radius each way, its ink faded towards the sky |
 | Spiral galaxy | 8 (`GALAXIES`) | a disc of radius 1 leaned back from the view (8 to 42 degrees) and turned about the camera's line of sight (-30 to 34 degrees, so its long axis slopes), each family twice at other turns, tilts and arm counts: a glow of two flat lifted tones; a domed nucleus (`NUCLEUS_RADIUS` 0.2) in three unlit steps of its glow, each a dome a little taller, smaller and shifted towards the system's light (`NUCLEUS_STEPS`: the bulge, the bulge going half way to the heart, the pale heart, each in the glow's own hue and brighter than the one under it), so the heart lies where the light falls and every step's edge is a smooth curve; round it a round halo (`HALO_RADIUS` 0.27) going from the bulge towards the pale; two to four arms as raised ridges, each rooted under the nucleus, narrow, widening out of it along its curve (`ROOT_WIDTH` to its whole by `WIDE_AT`) and flared where it leaves the halo (`ROOT_FLARE`), so its edges meet the halo's rim along a curve, in the halo's colour over the halo (so no line, edge or step marks where arm and core meet), then in `BLEND_STEPS` unlit steps from the halo's colour to its own lit and shaded tones, then its own faces, which take a lit or a shaded tone by the system's light, its ink line growing in after the glow; it keeps its width over most of its length and tapers over its outer third (`TAPER`) to a sharp wedge, its ink thinning out over the last stretch (none where it would be thinner than `INK_LEAST`, as a line of no width fights its face), so the point is the arm's colour; a bright crest along each ridge's inner part and a dark dust lane beside it, each swelling and narrowing to nothing, star knots along it; cool blue-violet, warm gold-rose, teal and lilac; framed `GALAXY_FRAME` (1.06) |
-| Comet | 3 (`COMETS`) | a faceted icy nucleus (glossy, no outline) round a white core, in a soft glow (`comet_glow`, drawn by the bake with `glow_material()`, an unlit shader whose alpha is each part's strength times its facing to the camera raised to its sharpness, so a part is densest where the eye passes through its middle and nothing at its silhouette: no edge, no outline, no facet, the one soft gradient in the far features beside the sky's own gas): a coma, a glowing ball set back behind the nucleus so the nucleus stays crisp in front of it; the tail's body, a gently curving volume in the comet's light tones, narrowest at the head and fanning out to half as wide again by its end (`BODY_SPREAD`), its strength (about half the streak's) falling along its length to nothing well before its volume ends (`BODY_END`), so its far end is its faintest, widest part and dissolves with no front; a narrow bright streak down its middle, about a third of the tail's width, near white behind the head and fading into the body by two thirds of the length (`STREAK_SHARE`); the coma's and streak's strength may pass 1, so their middles stay solid with only their sides soft, and the coma's and the body's colours go part way to white (`COMA_WHITE`, `BODY_WHITE`), so at its real size the comet's head is a distinct bright glow and the tail lighter than a bright patch of sky behind it; and a fainter, thinner, straight ion tail at a small angle beside it; blue, mint and amber, each with its length, bend and thickness, and raised in its picture (`lift`) so at least 6 px of its cell stays clear of its glow on every side; in a picture its length `COMET_FRAME` (0.6) each way along it, its head `COMET_HEAD_AT` (0.86) of the way along |
+| Comet | 6 (`COMET_COUNT`; `tools/gen_comets.gd`'s `COMETS`: three colours, blue, mint and amber (`LOOKS`), by two ice caps, each with a rock of its own rolled from its seed) | not a model and not baked: `tools/gen_comets.gd` works every pixel of its picture out by the arithmetic of the mock-up the maintainer approved, and writes it into its cell of the sheet (`$GODOT --headless --path . -s res://tools/gen_comets.gd`, a few seconds, byte for byte the same every run; a bake carries the comets' cells over as they stand). In its cell (480×112, the head's middle at 422, 52, the head 17 pixels round): the outer cloud, in the comet's deeper colour, which starts `OUTER_FRONT` (1.55) head radii in front of the head with a rounded nose, `OUTER_HALF` (1.3) head radii each side at the head, widens to about 2.55 by the tail's end and fades to nothing along it; the bright cloud round the head, white-hot, reaching about 1.55 head radii ahead of the head's middle, 2.6 behind and 1.5 across; the inner cloud, white-hot at the head turning to the comet's light colour, `INNER_HALF` (0.9) of the head's radius where it leaves the head, tapering to a point over the look's `inner` share of the tail, at full strength over its first 30 %, then fading smoothly to its tip, solid through its middle 40 % and soft to its edges; the tail about 23 head radii long, bending gently; the head, a round-ish rock, the space inside `ROCK_CUTS` (46) flat cuts whose facings are spread evenly over a sphere and jittered, each at its own distance, squashed a little and turned to the camera, so its sides are uneven polygons and its outline stays round, in four flat steps of the look's three rock tones by a sun ahead and above, its back lit by the bright cloud; over it the ice, a shell `ICE_THICK` proud of the rock kept inside a ring of slanted cuts round `CAP_AXIS` (the cap) and inside smaller rings leaning out from it (its tongues), chipped into facets that take white, a pale and a mid tint by a side light: cap A with three tongues, cap B heavier with four; a thin ink line round the head and where ice meets bare rock; and the bright cloud once more over the head at `VEIL` (0.7), the maintainer's […], so the head sits inside the light. The clouds are sampled once a pixel and the head's box sixteen times, since only the head has hard edges; a clear texel takes the outer cloud's colour. The rolls come from `SeededRng`. Its head is `COMET_HEAD_AT` (0.88) of the way along its picture, which spans `COMET_FRAME` (0.6) of the comet's length each way |
 
 The sky draws up to four (`features`: the galaxies, the ringed world, the comet), each on the far
 plane, so with the far plane's parallax: its picture upright on the screen round its middle's point
@@ -2583,8 +2583,10 @@ once a vertex (flat varyings), not a pixel; each pixel inside its box samples it
 worked out (a pixel's step, no derivative under the box test). Its colours go a fifth of the way to
 their grey and 38 % of the way to `SPACE` (half that at their brightest, so a core and a head still
 glow), so it sits behind the targets; the far world takes `WORLD_HAZE` (0.18) more of both and a cool
-cast (`HAZE_COOL`). No star of any plane, nor the bright
-krackle, draws over one; clouds pass over them. Which picture each shows is drawn from the seed after
+cast (`HAZE_COOL`). The comet is spared the muting (`feature_plain`): it is drawn in its picture's own
+colours, as the maintainer approved it. No star of any plane, nor the bright
+krackle, draws over one; clouds pass over the galaxies and the world, and the comet is laid over the
+clouds once more, so nothing covers it. Which picture each shows is drawn from the seed after
 the rest of the sky (the world's in the draw that once picked its tones).
 
 A far feature is shown only where all of its picture's box is clear, on the screen as the camera then
@@ -2610,13 +2612,16 @@ at once (already fitted); after a scan with a two-finger pan ten frames in, 1.2 
 then the comet, each from where the seed put it (to the left or the right of the home planet,
 `SIDE_SPREAD`, `FEATURE_JITTER`; the comet on the middle plane, carried to the far plane along the
 opening eye's rays, its tail away from the home planet) and, where that is not clear, at each of
-`FIT_REACHES` of its distance from its plane's clear middle, turned round it by each of `FIT_TURNS`.
+`FIT_REACHES` of its distance from its plane's clear middle, turned round it by each of `FIT_TURNS`;
+a comet whose whole length (`COMET_LENGTH`, 7 to 9.6 units on the middle plane, about 175 pixels at
+1280×720) finds no room is tried again at each of `COMET_FIT_LENGTHS` of it, so a comet may be drawn
+at half to all of its full length.
 The ringed world is placed only beyond the targets' ring (their middles' farthest distance from the home
 planet on the screen, with their reaches), and its body is never more than `WORLD_SHARE` (half) the
 smallest target's on the screen, its radius cut to that where it would be, so nobody takes it for a
-target. Over 300 skies with their labels (`system_sky`), at 16:9 99 show three far features, 147 two,
-53 one and one none; at a phone's 19.5:9 106, 146, 48 and none; at 4:3, where the screen is narrowest,
-48, 136, 99 and 17.
+target. Over 300 skies with their labels (`system_sky`), at 16:9 102 show three far features, 148 two,
+50 one and none; at a phone's 19.5:9 106, 148, 46 and none; at 4:3, where the screen is narrowest,
+57, 142, 88 and 13.
 
 The shader once drew these three itself, twice judged bad by the maintainer; at the third review they
 became these photographs. The far features keep `FAR_CLEAR` (20 units) from the far plane's clear
