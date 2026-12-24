@@ -390,7 +390,10 @@ picture under the screen's middle, the clouds out, none of its body's pixels cha
 of the stars (measured 0 of 1,371); no dark fringe: each comet level under the screen's middle on a
 light sky (`FRINGE_SKY`, where a fringe would show), crossed at three places behind its middle, the two
 pixels at each end of what it draws no darker than both its darkest inside pixel and the sky by 0.02
-(measured 0.000; round 1's premultiplied sheet 0.057); the far features fade, never pop, and come in
+(measured 0.000; round 1's premultiplied sheet 0.057); a comet heading left is its picture
+mirrored, not turned over: each comet drawn heading right and heading left under the screen's
+middle, the second frame the first flipped left to right on 99 % or more of its solid pixels
+(measured all of them; `comet-heading-right` and `comet-heading-left` are its pictures); the far features fade, never pop, and come in
 however the map opens and is handled, the map not `instant`: opened the player's way on a set not
 shown before, wholly in within 3 s of the Expedition button's press and seen part-way on 3 frames at
 least (measured 1.20 s); opened the quick way back from a battle on a set not shown before (0.30 s)

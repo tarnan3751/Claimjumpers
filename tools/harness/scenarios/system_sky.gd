@@ -200,6 +200,7 @@ func run(main: MainScript) -> void:
 	await _feature_counts(main, map)
 	await _no_star_over(main, map)
 	await _no_fringe(main, map)
+	await _comet_mirrored(main, map)
 	await _fades(main, map)
 	await _coverage(main, map)
 	await _moves(main, map)
@@ -1109,6 +1110,74 @@ func _no_fringe(main: MainScript, map: SystemMap) -> void:
 				worst = minf(worst, here - floor_light)
 	say("system_sky: across each comet's tail, its edge pixels at most %.3f darker than both its middle and the sky" % -minf(worst, 0.0))
 	check(worst >= -FRINGE_SLACK, "no dark fringe round a far feature's picture (%.3f past the darker of its middle and the sky)" % worst)
+	for name: String in saved:
+		material.set_shader_parameter(name, saved[name])
+	for planet: Node3D in hidden:
+		planet.visible = true
+	main.hud.visible = true
+	await frames(2)
+
+
+## A comet heading left is its picture mirrored, not turned over: each comet under the screen's middle
+## on the sky without its clouds, drawn heading right and then heading left; where it draws solidly
+## (its frame MIRROR_SOLID lighter than the sky's without it, so the sky behind hardly shows through),
+## the second frame is the first flipped left to right, within MIRROR_SLACK, on MIRROR_SHARE of those
+## pixels or more (the sky behind its faint parts is not mirrored).
+const MIRROR_SOLID := 90.0
+const MIRROR_SLACK := 12.0
+const MIRROR_SHARE := 0.99
+func _comet_mirrored(main: MainScript, map: SystemMap) -> void:
+	if harness.headless:
+		return
+	var view := map.view()
+	var camera := view.camera
+	var material := SpaceBackdrop.material_of(view.backdrop)
+	var saved := {}
+	for name: String in ["cloud_count", "wisp_first", "features", "feature_cells", "feature_tall", "feature_haze", "feature_plain"]:
+		saved[name] = material.get_shader_parameter(name)
+	var hidden: Array[Node3D] = [view.home]
+	hidden.append_array(view.planets)
+	for planet: Node3D in hidden:
+		planet.visible = false
+	main.hud.visible = false
+	map.show_whole()
+	await frames(3)
+	material.set_shader_parameter("cloud_count", 0)
+	material.set_shader_parameter("wisp_first", 0)
+	var size := main.get_viewport().get_visible_rect().size
+	var middle := size * 0.5
+	var at := _plane_point(camera, middle, SpaceBackdrop.LAYER_DEPTHS[4])
+	var half := _plane_point(camera, middle + Vector2(150, 0), SpaceBackdrop.LAYER_DEPTHS[4]).distance_to(at)
+	var worst := 1.0
+	for index: int in SpaceBackdrop.Features.COMET_COUNT:
+		material.set_shader_parameter("features", PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]))
+		await frames(2)
+		var without := _frame(main)
+		_show_one(material, Vector4(at.x, at.y, half, 0.0), SpaceBackdrop.FEATURE_COMET, index)
+		await frames(2)
+		var right := _frame(main)
+		if index == 0:
+			await screenshot("comet-heading-right")
+		_show_one(material, Vector4(at.x, at.y, half, PI), SpaceBackdrop.FEATURE_COMET, index)
+		await frames(2)
+		var left := _frame(main)
+		if index == 0:
+			await screenshot("comet-heading-left")
+		var solid := 0
+		var same := 0
+		for y: int in range(int(middle.y - 60), int(middle.y + 60)):
+			for x: int in range(int(middle.x - 170), int(middle.x + 170)):
+				var here := right.get_pixel(x, y)
+				if absf(here.get_luminance() - without.get_pixel(x, y).get_luminance()) * 255.0 < MIRROR_SOLID:
+					continue
+				solid += 1
+				var there := left.get_pixel(int(size.x) - 1 - x, y)
+				if maxf(absf(here.r - there.r), maxf(absf(here.g - there.g), absf(here.b - there.b))) * 255.0 <= MIRROR_SLACK:
+					same += 1
+		check(solid > 300, "comet %d draws solidly under the screen's middle (%d pixels)" % [index, solid])
+		worst = minf(worst, float(same) / maxi(solid, 1))
+	say("system_sky: a comet heading left is its picture mirrored on at least %.3f of its solid pixels" % worst)
+	check(worst >= MIRROR_SHARE, "a comet heading left is mirrored, not turned over (%.3f of its solid pixels the same flipped, at least %.2f)" % [worst, MIRROR_SHARE])
 	for name: String in saved:
 		material.set_shader_parameter(name, saved[name])
 	for planet: Node3D in hidden:

@@ -70,7 +70,8 @@ uniform float feature_tall[4];
 uniform float feature_haze[4];
 // How far each far feature is spared the muting, 0 to 1: the galaxies and the world not at all, the
 // comet wholly, so its picture is drawn in its own colours; and, by the same share, drawn once more
-// over the clouds, which pass over the others.
+// over the clouds, which pass over the others. A plain feature whose picture would be turned past
+// upright (a comet heading left) is mirrored, its rows flipped, so its ice stays on top.
 uniform float feature_plain[4];
 // Shifts every layer's stars and noise, from the seed.
 uniform vec2 offset = vec2(0.0);
@@ -398,6 +399,10 @@ void fragment() {
 			// Pixels to the picture's shares (FRAGCOORD's y runs down the screen, as the picture's rows do).
 			vec2 per_px = vec2(0.5, 0.5 / tall) / on_screen.z;
 			vec2 at = (unturn * from_middle) * per_px + 0.5;
+			// A comet heading left: mirrored, not turned over.
+			if (feature_plain[k] > 0.0 && cos(on_screen.w) < 0.0) {
+				at.y = 1.0 - at.y;
+			}
 			vec2 grad_x = (unturn * vec2(1.0, 0.0)) * per_px * cell.zw;
 			vec2 grad_y = (unturn * vec2(0.0, 1.0)) * per_px * cell.zw;
 			if (at.x > 0.0 && at.x < 1.0 && at.y > 0.0 && at.y < 1.0) {

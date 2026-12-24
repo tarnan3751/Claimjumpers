@@ -2586,7 +2586,8 @@ glow), so it sits behind the targets; the far world takes `WORLD_HAZE` (0.18) mo
 cast (`HAZE_COOL`). The comet is spared the muting (`feature_plain`): it is drawn in its picture's own
 colours, as the maintainer approved it. No star of any plane, nor the bright
 krackle, draws over one; clouds pass over the galaxies and the world, and the comet is laid over the
-clouds once more, so nothing covers it. Which picture each shows is drawn from the seed after
+clouds once more, so nothing covers it. A comet heading left (its picture turned past upright) is drawn
+mirrored, its rows flipped, not turned over, so its ice cap stays on top whichever way it heads. Which picture each shows is drawn from the seed after
 the rest of the sky (the world's in the draw that once picked its tones).
 
 A far feature is shown only where all of its picture's box is clear, on the screen as the camera then
