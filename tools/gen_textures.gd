@@ -85,8 +85,8 @@ const GROUND_ATLASES := {
 }
 const GROUND_SEED := SEED + 19
 ## A planet's water's marks (liquid.gdshader), one tile repeating both ways, from its own seed: R
-## wave crests, comic scallops (two or three arcs side by side, bowing up, tapering at their ends) in
-## CREST_ROWS loose rows across the tile, CREST_ROW of them a row; G the caustic net, how far each
+## unused, 0 (it held the water's wave crests, which are gone; the SKIPPED_DRAWS draws from the seed
+## they took are still skipped, so the other channels keep their marks); G the caustic net, how far each
 ## pixel lies from the nearest edge between cells of varied size round points on a jittered
 ## CAUSTIC_CELLS square grid, some left out (0 on an edge, 1 at CAUSTIC_FALL pixels or more; the
 ## edges wander and thicken where they join: _cell_edges), so the shader draws its lines at any
@@ -96,8 +96,7 @@ const GROUND_SEED := SEED + 19
 const LIQUID_PATH := "res://assets/textures/liquid_marks.png"
 const LIQUID_SIZE := 512
 const LIQUID_SEED := SEED + 23
-const CREST_ROWS := 5
-const CREST_ROW := 3
+const SKIPPED_DRAWS := 60
 const CAUSTIC_CELLS := 11
 const CAUSTIC_KEPT := 60
 const CAUSTIC_FALL := 16.0
@@ -783,25 +782,10 @@ func _draw_field() -> void:
 ## The water's marks (LIQUID_PATH): see its constants. Every mark wraps round the tile's edges, so
 ## it repeats with no seam.
 func _draw_liquid_marks() -> void:
-	# R: wave crests in loose rows, each a scallop of two or three arcs bowing up, each arc a third of
-	# a circle, thickest in its middle.
-	_fill(_grey(0.0))
-	for row: int in CREST_ROWS:
-		for k: int in CREST_ROW:
-			var at := Vector2((k + _rng.range_int(0, 60) / 100.0) * LIQUID_SIZE / CREST_ROW,
-				(row + _rng.range_int(-15, 15) / 100.0) * LIQUID_SIZE / CREST_ROWS)
-			var radius := _rng.range_int(140, 200) / 10.0
-			var arcs := _rng.range_int(2, 3)
-			for a: int in arcs:
-				var centre := at + Vector2(a * radius * 1.7, 0.0)
-				var steps := 14
-				for i: int in steps:
-					var t0 := PI * (1.2 + 0.6 * i / steps)
-					var t1 := PI * (1.2 + 0.6 * (i + 1) / steps)
-					var width := 1.5 + 2.5 * sin(PI * (i + 0.5) / steps)
-					_line(centre + Vector2(cos(t0), sin(t0)) * radius, centre + Vector2(cos(t1), sin(t1)) * radius, width,
-						_grey(1.0))
-	var crests := _channel()
+	# R: unused (the wave crests it held are gone). The draws they took are skipped all the same, so
+	# the other channels keep their marks.
+	for k: int in SKIPPED_DRAWS:
+		_rng.next_u32()
 	# G: the caustic net, the distance to the nearest edge between cells.
 	var caustic := _cell_edges(CAUSTIC_CELLS, CAUSTIC_FALL)
 	# B: the foam's scallops, a round bump on each cell.
@@ -825,7 +809,7 @@ func _draw_liquid_marks() -> void:
 			scallops[y * LIQUID_SIZE + x] = clampf(1.0 - nearest / (step * SCALLOP_REACH), 0.0, 1.0)
 	var noise := _noise_field([64, 32], [0.65, 0.35])
 	for i: int in _rgb.size():
-		_rgb[i] = Color(crests[i], caustic[i], scallops[i], 1.0)
+		_rgb[i] = Color(0.0, caustic[i], scallops[i], 1.0)
 		_mask[i] = noise[i]
 
 

@@ -2295,7 +2295,7 @@ liquid only in hollows (lava, a jungle's streams, a fungal world's spore pools, 
 glowing pit floors) has the strip alone, on every wet cell. Lit by the toon's `light()`, its bands and
 halftone, like the ground. It draws from the water's marks, `assets/textures/liquid_marks.png` (512²,
 repeating both ways, `tools/gen_textures.gd`'s `_draw_liquid_marks`, loaded only for land with a
-liquid but lava, which draws from none): R comic wave crests (scallops of two or three arcs bowing up, in five loose rows), G the
+liquid but lava, which draws from none): R unused (empty), G the
 caustic net (each pixel's distance to the nearest edge between wandering cells of varied size, softly the least, so
 the lines thicken where they join), B the foam's scallops (a round bump a cell), A a smooth value noise;
 and on a cloud sea from the cloud deck's, `assets/textures/cloud_marks.png` (`_draw_cloud_marks`):
