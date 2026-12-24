@@ -230,8 +230,8 @@ output="$(cat "$godot_output")"
 rm -f "$godot_output"
 godot_output=""
 echo "$output"
-if grep -qE "SCRIPT ERROR|Parse Error|Failed to load script" <<<"$output"; then
-  echo "FAILED: Godot reported script errors (see above)." >&2
+if grep -qE "SCRIPT ERROR|SHADER ERROR|Parse Error|Failed to load script" <<<"$output"; then
+  echo "FAILED: Godot reported script or shader errors (see above)." >&2
   exit 1
 fi
 if [ -z "$mode" ]; then

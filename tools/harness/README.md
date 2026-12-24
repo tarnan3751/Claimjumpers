@@ -91,7 +91,8 @@ a frame's cost. A hidden run's frames are drawn by the driver inside the frame's
 never presented to the screen (no buffer swap), so the frame times `profile` and `battle_view`
 measure are best read from a `--show` run; their counts (draw calls, primitives) are the same.
 
-A run exits 0 only when every `check()` passed, Godot logged no `SCRIPT ERROR`, and no rendered
+A run exits 0 only when every `check()` passed, Godot logged no `SCRIPT ERROR` and no `SHADER
+ERROR` (a shader that does not compile, which only a rendered run compiles), and no rendered
 screenshot repeats an earlier one unless it may or is blank. The last lines of `log.txt` are `HARNESS PASS:
 <scenario>` or `HARNESS FAIL: <scenario>, N failed check(s)` followed by each failed check. A
 scenario that does not parse ends the run at once with `HARNESS FAIL: <scenario>, script failed
