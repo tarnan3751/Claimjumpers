@@ -105,16 +105,6 @@ const CAUSTIC_SOFT := 4.0
 const CAUSTIC_BEND := 14.0
 const SCALLOP_CELLS := 16
 const SCALLOP_REACH := 0.75
-## A cloud deck's marks (liquid.gdshader), one tile from its own seed: billows, round domes in
-## CLOUD_CLUSTERS clusters, the nearer to the camera (its view looks along -x and -z: the nearer, the
-## more x + y) drawn over the further, so they pile; R and G each pixel's billow's surface leaning
-## out (0.5 plus half the lean, a sphere's), B how far inside the billows the pixel lies (0.5 on
-## their outer edge, 1 at CLOUD_FALL pixels in, 0 at CLOUD_FALL out), A ink: a curl inside a big
-## billow here and there (the shader inks the rims, where a billow's lean reaches its edge).
-const CLOUD_PATH := "res://assets/textures/cloud_marks.png"
-const CLOUD_SEED := SEED + 24
-const CLOUD_CLUSTERS := 14
-const CLOUD_FALL := 24.0
 ## The rock texture: one tile of the terrain's steep faces, drawn after the field from its own
 ## seed. Its strata: how many bands a tile, the spacing of the corners along a band's jagged edge
 ## and how far they wander up or down, and how deep the lean runs below a band's top edge (its lit
@@ -198,10 +188,6 @@ func _initialize() -> void:
 	_begin(LIQUID_SIZE, LIQUID_SIZE, LIQUID_SEED)
 	_draw_liquid_marks()
 	if not _save(LIQUID_PATH):
-		return
-	_begin(LIQUID_SIZE, LIQUID_SIZE, CLOUD_SEED)
-	_draw_cloud_marks()
-	if not _save(CLOUD_PATH):
 		return
 	quit(0)
 
@@ -858,89 +844,6 @@ func _cell_edges(cells: int, fall: float) -> PackedFloat32Array:
 						sum += exp(-edge / CAUSTIC_SOFT)
 			edges[i] = clampf(-CAUSTIC_SOFT * log(maxf(sum, 0.0001)) / fall, 0.0, 1.0)
 	return edges
-
-
-## A cloud deck's marks (CLOUD_PATH): see its constants. Each billow is laid over the pixels it
-## covers where it is nearer than what is there, keeping its id; the curls are then inked on the
-## pixels their billow owns.
-func _draw_cloud_marks() -> void:
-	var count := _width * _height
-	var owner := PackedInt32Array()
-	owner.resize(count)
-	owner.fill(-1)
-	var nearness := PackedFloat32Array()
-	nearness.resize(count)
-	nearness.fill(-INF)
-	var lean := PackedVector2Array()
-	lean.resize(count)
-	var inside := PackedFloat32Array()
-	inside.resize(count)
-	inside.fill(-CLOUD_FALL)
-	var ink := PackedFloat32Array()
-	ink.resize(count)
-	ink.fill(0.0)
-	var domes: Array[Vector3] = []
-	for c: int in CLOUD_CLUSTERS:
-		var middle := Vector2(_rng.range_int(0, _width - 1), _rng.range_int(0, _height - 1))
-		var puffs := _rng.range_int(5, 8)
-		for k: int in puffs:
-			var turn := TAU * _rng.range_int(0, 359) / 360.0
-			var at := middle + Vector2(cos(turn), sin(turn)) * _rng.range_int(0, 80)
-			domes.append(Vector3(at.x, at.y, _rng.range_int(28, 64)))
-	for id: int in domes.size():
-		var dome := domes[id]
-		var radius := dome.z
-		var reach := radius + CLOUD_FALL
-		for y: int in range(floori(dome.y - reach), ceili(dome.y + reach) + 1):
-			for x: int in range(floori(dome.x - reach), ceili(dome.x + reach) + 1):
-				var offset := Vector2(x + 0.5 - dome.x, y + 0.5 - dome.y)
-				var d := offset.length()
-				var i := posmod(y, _height) * _width + posmod(x, _width)
-				inside[i] = maxf(inside[i], radius - d)
-				if d < radius:
-					# The billow's nearness at this pixel: its middle's x + y, from the pixel's place in
-					# the tile, so billows over the tile's edge compare as they lie.
-					var depth := posmod(x, _width) + posmod(y, _height) - offset.x - offset.y
-					if depth > nearness[i]:
-						nearness[i] = depth
-						owner[i] = id
-						lean[i] = offset / radius
-	# Curls: on every third billow of some size, a spiral of ink low on its near side.
-	for id: int in domes.size():
-		var dome := domes[id]
-		if dome.z < 36.0 or id % 3 != 0:
-			continue
-		var centre := Vector2(dome.x, dome.y) + Vector2(0.38, 0.22) * dome.z
-		var turns := 1.4
-		var steps := 18
-		var spin := 1.0 if id % 2 == 0 else -1.0
-		var prev := centre
-		for s: int in range(1, steps + 1):
-			var t := float(s) / steps
-			var angle := spin * t * turns * TAU + TAU * 0.3
-			var point := centre + Vector2(cos(angle), sin(angle)) * dome.z * 0.26 * t
-			_ink_segment(prev, point, 1.5 + 0.5 * t, id, owner, ink)
-			prev = point
-	for i: int in count:
-		var l := lean[i] if owner[i] >= 0 else Vector2.ZERO
-		_rgb[i] = Color(0.5 + 0.5 * l.x, 0.5 + 0.5 * l.y, clampf(0.5 + 0.5 * inside[i] / CLOUD_FALL, 0.0, 1.0), 1.0)
-		_mask[i] = ink[i]
-
-
-## An ink stroke `width` pixels wide from `from` to `to`, on the pixels billow `id` owns only.
-func _ink_segment(from: Vector2, to: Vector2, width: float, id: int, owner: PackedInt32Array,
-		ink: PackedFloat32Array) -> void:
-	var half := width * 0.5
-	var low := Vector2(minf(from.x, to.x), minf(from.y, to.y)) - Vector2(half + 1, half + 1)
-	var high := Vector2(maxf(from.x, to.x), maxf(from.y, to.y)) + Vector2(half + 1, half + 1)
-	for py: int in range(floori(low.y), ceili(high.y)):
-		for px: int in range(floori(low.x), ceili(high.x)):
-			var i := posmod(py, _height) * _width + posmod(px, _width)
-			if owner[i] != id:
-				continue
-			var p := Vector2(px + 0.5, py + 0.5)
-			var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, from, to))
-			ink[i] = maxf(ink[i], clampf(half + 0.5 - d, 0.0, 1.0))
 
 
 ## A planet's ground atlas (GROUND_ATLASES): four tiles, quadrant q at column q % 2 and row q / 2

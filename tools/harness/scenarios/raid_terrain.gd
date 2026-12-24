@@ -670,13 +670,13 @@ func _hash(view: BaseView) -> int:
 
 
 ## The landscape's triangles and surfaces: the terrain's, the rocks', the outcrops' and the
-## perimeter's, bodies and outlines, the liquid's, the props' and a cloud sea's banks'.
+## perimeter's, bodies and outlines, the liquid's and the props'.
 func _cost(view: BaseView) -> Vector2i:
 	var triangles := 0
 	var surfaces := 0
 	for instance: MeshInstance3D in [view.terrain, view.terrain_outline, view.rocks, view.rocks_outline,
 			view.outcrops, view.outcrops_outline, view.boundary, view.boundary_outline, view.liquid, view.props,
-			view.props_outline, view.cloud_banks]:
+			view.props_outline]:
 		if instance == null or instance.mesh == null:
 			continue
 		for s: int in instance.mesh.get_surface_count():

@@ -4,17 +4,14 @@ extends HarnessScenario
 ## pools, and a gas giant's cloud sea, each land built as a battle on its planet builds it
 ## (BaseView.setup with the planet's palette and biome) in the base's place, the HUD hidden.
 ##
-## Checked, headless too: a water kind's liquid is one surface, a cloud sea's two (its deck and the
-## deck below), the home's none; every liquid surface is on liquid.gdshader with the water's marks,
-## a cloud sea's with the cloud deck's too; a cloud sea stands BANKS_LEAST cloud banks or more, on
-## the liquid shader, and no other land any.
+## Checked, headless too: every liquid is one surface on liquid.gdshader with the water's marks (a
+## cloud sea's its deep), the home has none.
 ##
 ## Rendered, for SEEDS and the hardest seas and skies over SCAN seeds (the most orange sea, the
 ## pinkest, the darkest, the palest giant), the animation clock held at CLOCK: the land at the game's
 ## widest view, its camera's widest zoom (IsoCamera.MAX_ZOOM_SIZE) at the corner of its bounds away
 ## from it ("wide-<kind>-<seed>"), at that zoom over the field ("normal-…"), close on the nearest wet
-## ground or the shelf's edge ("close-…"), and close on the cloud bank nearest the field ("bank-…");
-## then, the clock running, a strip of STRIP frames STRIP_MS apart on the last close view for the
+## ground or the shelf's edge ("close-…"); then, the clock running, a strip of STRIP frames STRIP_MS apart on the last close view for the
 ## first ocean and the first giant ("strip-…"). In each of those views and at the widest zoom at
 ## each corner of the bounds, the sky is swapped for VOID for a frame and its pixels counted: at most
 ## VOID_PIXELS in all, so nothing a player can reach looks through the land into the void.
@@ -26,7 +23,6 @@ const NORMAL := 44.0
 const CLOSE := 16.0
 const STRIP := 8
 const STRIP_MS := 300
-const BANKS_LEAST := 12
 ## The void's colour while it is counted (the sky swapped for it), and how many pixels of it a
 ## land's views may show in all.
 const VOID := Color(1, 0, 1)
@@ -47,7 +43,7 @@ func run(main: MainScript) -> void:
 		var view := BaseView.new()
 		view.setup(catalog.grid_size, seed_value, GroundPalette.of_planet(seed_value), Biome.of_planet(seed_value))
 		var kind := PlanetModels.body_kind(seed_value)
-		var wanted := 2 if view.biome.liquid == Biome.Liquid.CLOUD else 1
+		var wanted := 1
 		var surfaces := 0 if view.liquid == null else view.liquid.mesh.get_surface_count()
 		var on_shader := true
 		for s: int in surfaces:
@@ -56,19 +52,6 @@ func run(main: MainScript) -> void:
 				and material.get_shader_parameter("marks") != null
 		check(surfaces == wanted and on_shader, "%s %d: its liquid has %d surfaces on the liquid shader (%d wanted)"
 			% [kind, seed_value, surfaces, wanted])
-		var cloud := view.biome.liquid == Biome.Liquid.CLOUD
-		if cloud:
-			for s: int in surfaces:
-				on_shader = on_shader and (view.liquid.mesh.surface_get_material(s) as ShaderMaterial) \
-					.get_shader_parameter("clouds") != null
-			on_shader = on_shader and view.cloud_banks != null \
-				and (view.cloud_banks.mesh.surface_get_material(0) as ShaderMaterial).shader == BaseView.LIQUID_SHADER
-		var banks := view.cloud_bank_spots.size()
-		if cloud:
-			check(banks >= BANKS_LEAST and on_shader, "%s %d: %d cloud banks (%d or more wanted), they and the deck on the liquid shader with the cloud deck's marks"
-				% [kind, seed_value, banks, BANKS_LEAST])
-		else:
-			check(banks == 0 and view.cloud_banks == null, "%s %d: no cloud banks" % [kind, seed_value])
 		if harness.headless:
 			view.free()
 			continue
@@ -96,15 +79,6 @@ func run(main: MainScript) -> void:
 		await frames(4)
 		await screenshot("close-%s-%d" % [kind, seed_value])
 		void_at["close"] = await _void_pixels(main)
-		if not view.cloud_bank_spots.is_empty():
-			var bank := view.cloud_bank_spots[0]
-			for spot: Vector3 in view.cloud_bank_spots:
-				if Vector2(spot.x, spot.y).length() < Vector2(bank.x, bank.y).length():
-					bank = spot
-			frame_world(main, CLOSE, Vector3(bank.x, view.biome.liquid_level, bank.y))
-			await frames(4)
-			await screenshot("bank-%s-%d" % [kind, seed_value])
-			void_at["bank"] = await _void_pixels(main)
 		var seen := 0
 		for where: String in void_at:
 			seen += int(void_at[where])

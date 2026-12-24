@@ -585,17 +585,15 @@ planet, the land wide with no HUD, `land-<kind>`, and the field's ground close a
 
 `scenarios/raid_liquids.gd` shows a planet's liquids (`docs/reference/art-style.md`, **Liquids**): the
 water round an ocean world's island, a jungle's streams, a fungal world's spore pools, and a gas
-giant's cloud deck over its deck below, each land built as a battle on its planet builds it in the
-base's place, the HUD hidden. Headless too: a water's liquid is one surface, a cloud sea's two, the
-base's none, every one on the liquid shader with the water's marks, a cloud sea's with the cloud
-deck's too; a cloud sea stands twelve cloud banks or more on the liquid shader, no other land any.
+giant's cloud sea, each land built as a battle on its planet builds it in the base's place, the HUD
+hidden. Headless too: every liquid is one surface on the liquid shader with the water's marks (a
+cloud sea's its deep), the base has none.
 Rendered, at seeds 7, 8 (oceans),
 13, 30 (giants), 11 (jungle), 6 (fungal) and the most orange sea, the pinkest, the darkest and the
 palest giant over 600 seeds, the animation clock held: the land at the game's widest view, the
 camera's widest zoom (44) at the corner of its bounds away from it (`wide-<kind>-<seed>`), at that
-zoom over the field (`normal-…`), close on the nearest wet ground or the shelf's edge (`close-…`) and,
-on a giant, close on the cloud bank nearest the field (`bank-…`, as near as the camera's bounds
-allow); then, the clock running, a strip of eight frames 0.3 s apart on the first ocean's and the first
+zoom over the field (`normal-…`) and close on the nearest wet ground or the shelf's edge (`close-…`);
+then, the clock running, a strip of eight frames 0.3 s apart on the first ocean's and the first
 giant's last close view (`strip-…`). In each of those views, and at the widest zoom at each corner of
 the bounds, the sky is swapped for magenta for a frame and its pixels counted: any shows the void
 through the land, and fails the run. About three minutes rendered.

@@ -239,7 +239,7 @@ tools/harness/   driver.gd, scenario.gd, scenarios/, run.sh, README.md (output i
 assets/          textures/kit/ (the material kit, generated); textures/field.png and
                  terrain_rock.png (the ground's and the terrain's, generated), ground_grit.png,
                  ground_litter.png and ground_fractures.png (a planet's ground's, generated), liquid_marks.png
-                 and cloud_marks.png (a planet's water's and cloud deck's marks, generated) and space_noise.png
+                 (a planet's water's marks, generated) and space_noise.png
                  (the system screen's sky's, generated); textures/emblems.png (the HUD's emblems'
                  pictures, baked by the bake_emblems scenario) and textures/sky_features.png (the system
                  sky's far features' pictures, baked by the bake_sky_features scenario, its comets drawn by
@@ -382,7 +382,7 @@ Constraints:
 - Exclude `test/*`, `tools/*`, `server/*` in export presets.
 - If `data/*.json` goes missing in an export, add it to the preset's include filter.
 - The material kit's PNGs under `assets/textures/kit/`, and the field and rock textures, a planet's
-  ground atlases (`ground_*.png`) and liquids' marks (`liquid_marks.png`, `cloud_marks.png`), and the sky's `space_noise.png` and `sky_features.png` beside them, are loaded by path
+  ground atlases (`ground_*.png`) and liquids' marks (`liquid_marks.png`), and the sky's `space_noise.png` and `sky_features.png` beside them, are loaded by path
   (`MaterialKit`, `BaseView` through `Biome`, `SpaceBackdrop`), so a preset that exports selected
   resources only must include them.
 - The HUD's fonts under `assets/fonts/` are imported resources (each `.ttf` with its `.import`),

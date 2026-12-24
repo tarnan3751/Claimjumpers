@@ -123,15 +123,12 @@ const BASALT_SINK := 1.7
 ## its deep ring.
 const LIQUID_SHALLOW := 1.7
 const LIQUID_LIFT := 0.01
-## How deep a liquid's vertex colour's alpha reaches at 1 (liquid.gdshader's depth_range): a water's
-## or a cloud sea's, and lava's, as it always was; the water's and the cloud deck's marks
-## (tools/gen_textures.gd), each loaded only for the liquids that draw from it. A cloud sea's deck
-## below lies at IsoCamera.SCENE_BOTTOM: the camera's far plane is fitted to keep everything from
-## there up, so the deck below is always drawn behind the deck's gaps, at any zoom and pan.
+## How deep a liquid's vertex colour's alpha reaches at 1 (liquid.gdshader's depth_range): a water's,
+## and lava's, as it always was; the water's marks (tools/gen_textures.gd), loaded for a water and a
+## cloud sea's deep.
 const LIQUID_DEPTH_RANGE := 3.0
 const LAVA_DEPTH_RANGE := 2.0
 const LIQUID_MARKS := "res://assets/textures/liquid_marks.png"
-const CLOUD_MARKS := "res://assets/textures/cloud_marks.png"
 ## A planet's veins (_pattern): a light vein's tone, the field's light this far towards white; how
 ## brightly a glowing one lights itself.
 const VEIN_LIGHT := 0.35
@@ -156,20 +153,6 @@ const PROP_TILT := 0.3
 ## How many spots a prop tries for each of its count before giving up.
 const PROP_TRIES := 60
 const NEAR_CORNER := 16.0
-## A cloud sea's banks (_build_cloud_banks): mixed with the landscape's seed for their stream; how
-## many at the shelf's foot and out on the sea; their scale's range there and there; how many spots
-## each tries; how far out they stand at most (in x or z); how far under the deck the ground lies at
-## the shelf's foot (between these two) and out on the sea (past the second); and how far apart two
-## banks stand, a share of their radii together; how far towards white their tops are over the
-## deck's billows, so they stand out of it.
-const CLOUD_BANK_SALT := 0xC10D5EA
-const CLOUD_BANKS: Array[int] = [8, 12]
-const BANK_SCALE: Array[Vector2] = [Vector2(2.2, 3.2), Vector2(2.8, 4.4)]
-const BANK_TRIES := 40
-const BANK_REACH := 66.0
-const BANK_FOOT := Vector2(0.3, 2.5)
-const BANK_GAP := 0.8
-const BANK_LIGHT := 0.4
 const SHORE_BAND := 0.5
 const LAVA_EDGE := 0.9
 ## The terrain's tint: the rock tint where its normal's y is below ROCK_SLOPE_Y (slopes over 35
@@ -266,11 +249,6 @@ var outcrops: MeshInstance3D
 var outcrops_outline: MeshInstance3D
 ## A planet's liquid round its land (_build_liquid); null on land without one.
 var liquid: MeshInstance3D
-## A cloud sea's banks (_build_cloud_banks), their body; their outline is the props'. Null but on a
-## cloud sea.
-var cloud_banks: MeshInstance3D
-## Each cloud bank's place and reach: (x, z, radius).
-var cloud_bank_spots: Array[Vector3] = []
 ## A planet's props (SceneryModels, _build_props), all of them in one mesh and its outline; null on
 ## land without them. Each prop's spot as (x, z, footprint radius, its index in the kind's props).
 var props: MeshInstance3D
@@ -992,7 +970,9 @@ func _build_terrain(rng: SeededRng) -> void:
 	body.surface_set_material(0, material)
 	terrain = _add_mesh(body, false)
 	terrain_outline = _add_mesh(hull, false)
-	if biome.liquid != Biome.Liquid.NONE:
+	if biome.liquid == Biome.Liquid.CLOUD:
+		_build_deep(half)
+	elif biome.liquid != Biome.Liquid.NONE:
 		_build_liquid(cells, ids, heights, columns, low, half)
 
 
@@ -1061,36 +1041,40 @@ func _build_liquid(cells: Array[Vector3i], ids: PackedInt32Array, heights: Packe
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	# Lava draws from no marks; a water from the water's; a cloud sea from both (its deck below's
-	# bands waver on the water's noise).
+	# Lava draws from no marks.
 	var marks := _marks(LIQUID_MARKS) if biome.liquid != Biome.Liquid.LAVA else null
-	var clouds := _marks(CLOUD_MARKS) if biome.liquid == Biome.Liquid.CLOUD else null
-	var mode: int = [0, 0, 1, 2][biome.liquid]
-	mesh.surface_set_material(0, _liquid_material(mode, marks, clouds))
-	# Under a cloud deck, the deck below: one flat square ring at the scene's bottom, its own surface,
-	# seen through the deck's gaps, under which the shelf's cliffs fall away.
-	if biome.liquid == Biome.Liquid.CLOUD:
-		var below := []
-		below.resize(Mesh.ARRAY_MAX)
-		var ring := PackedVector3Array()
-		var ring_indices := PackedInt32Array()
-		var inner := half + Vector2(TERRAIN_FLAT, TERRAIN_FLAT)
-		var corners: Array[Vector2] = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
-		for corner: Vector2 in corners:
-			ring.append(Vector3(corner.x * TERRAIN_EXTENT, IsoCamera.SCENE_BOTTOM, corner.y * TERRAIN_EXTENT))
-		for corner: Vector2 in corners:
-			ring.append(Vector3(corner.x * inner.x, IsoCamera.SCENE_BOTTOM, corner.y * inner.y))
-		for k: int in 4:
-			var j := (k + 1) % 4
-			ring_indices.append_array(PackedInt32Array([k, j, 4 + k, j, 4 + j, 4 + k]))
-		var ring_normals := PackedVector3Array()
-		ring_normals.resize(ring.size())
-		ring_normals.fill(Vector3.UP)
-		below[Mesh.ARRAY_VERTEX] = ring
-		below[Mesh.ARRAY_NORMAL] = ring_normals
-		below[Mesh.ARRAY_INDEX] = ring_indices
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, below)
-		mesh.surface_set_material(1, _liquid_material(3, marks, clouds))
+	mesh.surface_set_material(0, _liquid_material(0 if biome.liquid == Biome.Liquid.WATER else 1, marks))
+	liquid = _add_mesh(mesh, false)
+
+
+## A cloud sea's deep (liquid.gdshader's mode 2): one flat square ring from the field's flat border
+## out to TERRAIN_EXTENT at the scene's bottom (IsoCamera.SCENE_BOTTOM: the camera's far plane is
+## fitted to keep everything from there up, so it never cuts it), the giant's bands; the shelf's
+## cliffs fall away through it. Casts no shadow.
+func _build_deep(half: Vector2) -> void:
+	var y := IsoCamera.SCENE_BOTTOM
+	var ring := PackedVector3Array()
+	var indices := PackedInt32Array()
+	var inner := half + Vector2(TERRAIN_FLAT, TERRAIN_FLAT)
+	var corners: Array[Vector2] = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+	for corner: Vector2 in corners:
+		ring.append(Vector3(corner.x * TERRAIN_EXTENT, y, corner.y * TERRAIN_EXTENT))
+	for corner: Vector2 in corners:
+		ring.append(Vector3(corner.x * inner.x, y, corner.y * inner.y))
+	for k: int in 4:
+		var j := (k + 1) % 4
+		indices.append_array(PackedInt32Array([k, j, 4 + k, j, 4 + j, 4 + k]))
+	var normals := PackedVector3Array()
+	normals.resize(ring.size())
+	normals.fill(Vector3.UP)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = ring
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, _liquid_material(2, _marks(LIQUID_MARKS)))
 	liquid = _add_mesh(mesh, false)
 
 
@@ -1102,17 +1086,14 @@ static func _marks(path: String) -> ImageTexture:
 
 
 ## A liquid surface's material in `mode` (liquid.gdshader's), from the palette and the biome, on the
-## water's marks `marks` (null on lava) and the cloud deck's `clouds` (null but on a cloud sea).
-func _liquid_material(mode: int, marks: Texture2D, clouds: Texture2D) -> ShaderMaterial:
+## water's marks `marks` (null on lava).
+func _liquid_material(mode: int, marks: Texture2D) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = LIQUID_SHADER
 	material.set_shader_parameter("mode", mode)
 	material.set_shader_parameter("depth_range", LAVA_DEPTH_RANGE if mode == 1 else LIQUID_DEPTH_RANGE)
 	if marks != null:
 		material.set_shader_parameter("marks", marks)
-	if clouds != null:
-		material.set_shader_parameter("clouds", clouds)
-		material.set_shader_parameter("cloud_drop", biome.liquid_level - IsoCamera.SCENE_BOTTOM)
 	material.set_shader_parameter("shallow", palette.liquid_shallow)
 	material.set_shader_parameter("mid", palette.liquid_mid)
 	material.set_shader_parameter("deep", palette.liquid_deep)
@@ -1120,8 +1101,7 @@ func _liquid_material(mode: int, marks: Texture2D, clouds: Texture2D) -> ShaderM
 	material.set_shader_parameter("edge", palette.liquid_edge)
 	material.set_shader_parameter("ink_color", MaterialKit.INK)
 	material.set_shader_parameter("drift", biome.wind)
-	material.set_shader_parameter("sun_across", SUN_ACROSS)
-	# The eddies, two spots out on the cloud sea, from the wind (so from the seed).
+	# The eddies, two spots out on a cloud sea's deep, from the wind (so from the seed).
 	var side := Vector2(-biome.wind.y, biome.wind.x)
 	material.set_shader_parameter("eddies", Vector4(biome.wind.x * 40.0 + side.x * 25.0, biome.wind.y * 40.0 + side.y * 25.0,
 		-biome.wind.x * 35.0 + side.x * 45.0, -biome.wind.y * 35.0 + side.y * 45.0))
@@ -1979,74 +1959,11 @@ func _build_props(taken: Array[Vector3]) -> void:
 			prop_spots.append(Vector4(at.x, at.y, radius, i))
 			prop_phases.append(shift)
 			placed += 1
-	if biome.liquid == Biome.Liquid.CLOUD:
-		_build_cloud_banks(taken, outline)
 	if body.is_empty():
 		return
 	props = _add_mesh(LowPolyMesh.body_mesh(body.arrays(), []), true)
 	if not outline.is_empty():
 		props_outline = _add_mesh(LowPolyMesh.outline_mesh(outline.arrays()), false)
-
-
-## A cloud sea's banks (SceneryModels.cloud_bank), from a stream of their own (CLOUD_BANK_SALT and
-## the landscape's seed), merged into one body on liquid.gdshader (its cloud banks' mode, toned as the
-## deck's billows are; casting shadows) and into the props' `outline`: CLOUD_BANKS[0] at the shelf's
-## foot, where the ground falls through the deck (BANK_FOOT under it), rising part-way up its cliffs,
-## and CLOUD_BANKS[1] out on the sea, standing proud of the deck; each scaled (BANK_SCALE by place),
-## turned, clear of the field, of the `taken` rocks, of the props and of each other, and, like a
-## landmark, never in the field's corner nearest the camera within NEAR_CORNER of it. Each bank's
-## lobes bob on a phase shift of its own.
-func _build_cloud_banks(taken: Array[Vector3], outline: _MergedArrays) -> void:
-	var body := _MergedArrays.new()
-	var rng := SeededRng.new(Sector.mix(CLOUD_BANK_SALT, scenery_seed))
-	var level := biome.liquid_level
-	var built: Array[SceneryModels.Prop] = []
-	for variant: int in 3:
-		built.append(SceneryModels.cloud_bank(variant, palette.liquid_shallow.lerp(Color.WHITE, BANK_LIGHT), palette.liquid_mid,
-			scenery_seed))
-	var banks := cloud_bank_spots
-	for place: int in 2:
-		var placed := 0
-		for attempt: int in CLOUD_BANKS[place] * BANK_TRIES:
-			if placed == CLOUD_BANKS[place]:
-				break
-			var at := Vector2(rng.range_int(-1000, 1000), rng.range_int(-1000, 1000)) / 1000.0 * BANK_REACH
-			var variant := rng.range_int(0, 1) if place == 0 else rng.range_int(0, 2)
-			var scales: Vector2 = BANK_SCALE[place]
-			var scale := lerpf(scales.x, scales.y, rng.range_int(0, 100) / 100.0)
-			var turn := TAU * rng.range_int(0, 359) / 360.0
-			var prop := built[variant]
-			var radius := prop.radius * scale
-			var ground := terrain_height(at.x, at.y)
-			var suits := ground < level - BANK_FOOT.x and ground > level - BANK_FOOT.y if place == 0 \
-				else ground < level - BANK_FOOT.y
-			var out := _out_of_field(at.x, at.y)
-			if not suits or out < radius + TERRAIN_FLAT or maxf(absf(at.x), absf(at.y)) + radius > BANK_REACH:
-				continue
-			if at.x > 0.0 and at.y > 0.0 and out < NEAR_CORNER + radius:
-				continue
-			var fits := true
-			for spot: Vector3 in taken:
-				fits = fits and at.distance_to(Vector2(spot.x, spot.y)) > spot.z + radius
-			for spot: Vector4 in prop_spots:
-				fits = fits and at.distance_to(Vector2(spot.x, spot.y)) > spot.z + radius
-			for spot: Vector3 in banks:
-				fits = fits and at.distance_to(Vector2(spot.x, spot.y)) > (spot.z + radius) * BANK_GAP
-			if not fits:
-				continue
-			var shift := rng.range_int(0, PHASE_STEPS - 1)
-			var place_at := Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * scale), Vector3(at.x, level, at.y))
-			body.add(prop.body, place_at, shift)
-			outline.add(prop.outline, place_at, shift)
-			banks.append(Vector3(at.x, at.y, radius))
-			placed += 1
-	if body.is_empty():
-		return
-	var mesh := ArrayMesh.new()
-	var arrays := body.arrays()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, LowPolyMesh.format_of(arrays))
-	mesh.surface_set_material(0, _liquid_material(4, null, null))
-	cloud_banks = _add_mesh(mesh, true)
 
 
 ## The turn about +Y that lays `prop`'s longest reach across the ground (its vertices' principal

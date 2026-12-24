@@ -72,14 +72,14 @@ const SEA_SHALLOWS := 0.15
 const SEA_SHALLOW_CHROMA := 0.85
 const SEA_TURN := 0.12
 const SEA_TURN_TO := 3.0
-## A cloud sea's deck below: its two bands in the giant's ground colour and its second colour at
-## these lightnesses (Oklab L), their chroma at least CLOUD_BAND_CHROMA, and CLOUD_HAZE of the way
-## towards the deck's lit tone.
+## A cloud sea's deep: its two bands in the giant's ground colour and its second colour at these
+## lightnesses (Oklab L), their chroma at least CLOUD_BAND_CHROMA, and CLOUD_HAZE of the way towards
+## the clouds' lit tone.
 const CLOUD_BANDS := Vector2(0.72, 0.62)
 const CLOUD_BAND_CHROMA := 0.08
 const CLOUD_HAZE := 0.2
 ## Lava's shallows and its deep (its brightest, away from the shore): the glow at these OK-HSL
-## lightnesses. A cloud sea's lit tops and shaded sides: the field's and the terrain's light tones
+## lightnesses. A cloud sea's clouds' lit tone and body tone: the field's and the terrain's light tones
 ## this far towards white.
 const LAVA_LIGHTNESS := Vector2(0.68, 0.84)
 const CLOUD_PALE := Vector2(0.6, 0.1)
@@ -102,7 +102,7 @@ var liquid_shallow := Color.BLACK
 var liquid_mid := Color.BLACK
 var liquid_deep := Color.BLACK
 var liquid_edge := Color.WHITE
-## A cloud sea's deck below: its second band's tone (liquid_deep the first).
+## A cloud sea's deep: its second band's tone (liquid_deep the first).
 var liquid_band := Color.BLACK
 ## Whether these are the home's roles (new()), which the kit's shared terrain material draws.
 var home := true
@@ -139,9 +139,9 @@ static func of_planet(seed: int) -> GroundPalette:
 			made.liquid_shallow = Color.from_ok_hsl(lava.ok_hsl_h, lava.ok_hsl_s, LAVA_LIGHTNESS.x)
 			made.liquid_deep = Color.from_ok_hsl(lava.ok_hsl_h, lava.ok_hsl_s, LAVA_LIGHTNESS.y)
 		"giant":
-			# The deck's billows near white with the land's tint, its far layer's and its lit rims'
-			# body tone the land's light tone paled, and the deck below in the giant's own two colours,
-			# saturated, mid-light and hazy (CLOUD_BANDS).
+			# The clouds' lit tone near white with the land's tint, their body tone the land's light
+			# tone paled, and the deep in the giant's own two colours, saturated, mid-light and hazy
+			# (CLOUD_BANDS).
 			made.liquid_shallow = made.field_light.lerp(Color.WHITE, CLOUD_PALE.x)
 			made.liquid_mid = made.terrain_light.lerp(Color.WHITE, CLOUD_PALE.y)
 			for k: int in 2:

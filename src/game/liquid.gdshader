@@ -12,55 +12,38 @@ render_mode ambient_light_disabled;
 //   all the caustic net, thin pale lines joining into cells, in two layers that drift and bend
 //   against each other;
 // - 1, lava: lit from within, a dark crust line at the shore and dark crust streaks;
-// - 2, a cloud deck: billows piled on each other, nearer over further, in two layers, each toned
-//   as a dome by the light (cloud_tone: a lit top, a body, an underside away from the light; its
-//   normal from the marks), its rim and its curls inked on its side away from the light and drawn in
-//   the deck's body tone on its lit side; turning slowly round an eddy or two and drifting; through
-//   its gaps the deck below shows, and at the shelf's foot it closes up round the land;
-// - 3, the deck below a cloud deck: the giant's own colours in long soft bands streaming with the
-//   wind and wound hard round the same eddies, the deck above's shadow on it, cast away from the
-//   light;
-// - 4, a cloud sea's banks (BaseView._build_cloud_banks): their lobes toned by the light as the
-//   deck's billows are, from their tints, bobbing as a prop's parts do.
-// Modes 2 and 4 are lit by the toon as flat ground, so they take its cast shadows but not its bands.
+// - 2, a cloud sea's deep (BaseView._build_deep), under its clouds (CloudSea): the giant's own
+//   colours in long soft bands streaming with the wind and wound round two eddies; the clouds'
+//   shadows fall on it through the toon's light.
 // The water's marks (assets/textures/liquid_marks.png, tools/gen_textures.gd): R unused, G the
-// caustic net's distance to its cells' edges, B the foam's scallops, A a smooth noise. The cloud
-// deck's (cloud_marks.png): R and G a billow's lean, B how far inside the billows, A its curls.
-// Fragment cost: water 4 texture taps and no value noise; a cloud deck 2 taps; the deck below 3; a
-// bank none; lava one value noise, as before.
+// caustic net's distance to its cells' edges, B the foam's scallops, A a smooth noise. Fragment
+// cost: water 4 texture taps and no value noise; a cloud sea's deep 1 tap; lava one value noise, as
+// before.
 
 #include "res://src/game/toon_common.gdshaderinc"
 #include "res://src/game/field_marks.gdshaderinc"
 
 uniform int mode = 0;
 uniform sampler2D marks : filter_linear_mipmap, repeat_enable;
-uniform sampler2D clouds : filter_linear_mipmap, repeat_enable;
-// Water's tones: the shallows, the mid, the open sea (the deep) and the foam. A cloud deck's: its
-// billows' (shallow), its far layer's and its lit rims' (mid); the deck below's two bands (deep and
-// deep_band).
+// Water's tones: the shallows, the mid, the open sea (the deep) and the foam; a cloud sea's deep's
+// two bands (deep and deep_band).
 uniform vec4 shallow : source_color = vec4(0.3, 0.5, 0.7, 1.0);
 uniform vec4 mid : source_color = vec4(0.2, 0.4, 0.6, 1.0);
 uniform vec4 deep : source_color = vec4(0.15, 0.3, 0.5, 1.0);
 uniform vec4 deep_band : source_color = vec4(0.12, 0.25, 0.45, 1.0);
 uniform vec4 edge : source_color = vec4(0.95, 0.97, 1.0, 1.0);
 uniform vec4 ink_color : source_color = vec4(0.106, 0.102, 0.18, 1.0);
-// Along the drift, across the ground, and towards the key light across it (BaseView's SUN_ACROSS).
+// Along the drift, across the ground.
 uniform vec2 drift = vec2(0.7, 0.7);
-uniform vec2 sun_across = vec2(-0.5, 0.866);
-// The eddies the clouds turn round, (x, z) each, in world units.
+// The eddies a cloud sea's deep's bands wind round, (x, z) each, in world units.
 uniform vec4 eddies = vec4(30.0, -40.0, -50.0, 20.0);
 // The depth the vertex colour's alpha spans, in units (lava's 2, as it was; BaseView sets it).
 uniform float depth_range = 3.0;
-// How far the deck below lies under a cloud deck (BaseView: down to the scene's bottom), for the
-// deck's shadow's reach on it.
-uniform float cloud_drop = 1.2;
 
 // Lava's, as it was.
 const float SPEED = 0.35;
 const float SHALLOW = 0.7;
 const float EDGE = 0.06;
-// The key light's rise over the ground, as a slope (main.gd's sun, 55 degrees up).
-const float SUN_RISE = 1.43;
 // Water: where its bands end (depths); the foam line's depth, how far it laps out and back, its
 // speed, its scallops' tile (units) and how far they push it; the foam rings' spacing, speed in,
 // width (of a spacing) and how far out they run.
@@ -96,61 +79,22 @@ const float NET_MID = 0.8;
 const float NET_DEEP = 0.65;
 const float FAR_FADE = 0.3;
 const vec2 FAR_ZOOM = vec2(0.06, 0.12);
-// Clouds: the billows' tile, the far layer's scale, how far towards the body tone the near layer
-// and the far one are, how far inside its billows the far layer shows (its marks' B; the near
-// layer's at their edge, 0.5), so the deck has gaps, a
-// billow's roundness (its normal's rise over a sphere's), the lit side's rims' and curls' share of
-// the body tone, the depth within which the deck closes up round the shelf, the eddies' reach, turn
-// and spin, the drift's speed; the deck below's band width, waver, turn round the eddies, speed,
-// the soft edge between its bands (of a band), and the tone its shadow multiplies it by.
-const float CLOUD_TILE = 44.0;
-const float FAR_SCALE = 0.8;
-const float NEAR_SHADE = 0.1;
-const float FAR_SHADE = 0.4;
-const float FAR_COVER = 0.62;
-const float ROUND = 0.8;
-const float RIM_LIT = 0.6;
-const float RIM_INK = 0.75;
-const float RIM_WIDTH = 0.07;
-// A cloud's tones (cloud_tone): the light (NdotL) over which it is its lit top and over which its
-// body, and how far towards `mid` its body and its underside go.
-const float TOP_LIT = 0.8;
-const float BODY_LIT = 0.45;
-const float BODY = 0.35;
-const float UNDERSIDE = 0.85;
-const float SHELF_CLOSE = 0.5;
+// A cloud sea's deep: the eddies' reach and spin, the bands' width, waver, turn round the eddies,
+// speed and the soft edge between them (of a band).
 const float EDDY_REACH = 18.0;
-const float EDDY_TURN = 0.7;
 const float EDDY_SPIN = 0.05;
-const float CLOUD_SPEED = 0.12;
 const float BAND = 6.0;
 const float BAND_WAVER = 3.0;
 const float BAND_TURN = 2.6;
 const float BAND_SPEED = 0.5;
 const float BAND_SOFT = 0.12;
-const vec3 CLOUD_SHADOW = vec3(0.8, 0.82, 0.94);
 
 varying vec3 world_pos;
 varying float depth;
-varying vec3 world_normal;
 
 void vertex() {
-	if (mode == 4) {
-		// A bank's lobes bob as a prop's do, on the clock its outline runs on.
-		int flags = surf_flags(UV2);
-		VERTEX = effect_vertex(VERTEX, NORMAL, UV.y, flags, surf_phase(COLOR), MODEL_MATRIX,
-			effect_clock(flags, MODEL_MATRIX));
-		world_normal = normalize(mat3(MODEL_MATRIX) * NORMAL);
-	}
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	depth = COLOR.a * depth_range;
-}
-
-// A cloud's tone where its surface's normal is `n`: its `base` on its lit top, the body tone part
-// of the way to `mid` on its sides, `mid` on its underside away from the light.
-vec3 cloud_tone(vec3 base, vec3 n, vec2 sun) {
-	float light = dot(n, normalize(vec3(sun.x, SUN_RISE, sun.y)));
-	return light > TOP_LIT ? base : (light > BODY_LIT ? mix(base, mid.rgb, BODY) : mix(base, mid.rgb, UNDERSIDE));
 }
 
 // `p` turned round each eddy by `turn` radians at its middle, falling off over EDDY_REACH, and
@@ -167,14 +111,6 @@ vec2 swirl(vec2 p, float turn, out float angle) {
 		angle += a;
 	}
 	return p;
-}
-
-// The cloud deck's two layers' places in its marks at world `p`, and the turn there.
-void cloud_uvs(vec2 p, vec2 along, out vec2 near_uv, out vec2 far_uv, out float angle) {
-	float unused;
-	near_uv = swirl(p, EDDY_TURN, angle) / CLOUD_TILE + along * anim_time * CLOUD_SPEED / CLOUD_TILE;
-	far_uv = swirl(p, EDDY_TURN, unused) / (CLOUD_TILE * FAR_SCALE) + along * anim_time * CLOUD_SPEED * 0.7 / CLOUD_TILE
-		+ 0.37;
 }
 
 // 1 where `t` is under `width`, antialiased over a pixel.
@@ -230,60 +166,26 @@ void fragment() {
 		// water meets the land.
 		colour = mix(colour, edge.rgb, band_line(depth, foam));
 		colour = mix(colour, ink_color.rgb, 1.0 - smoothstep(0.015, 0.03, depth));
-	} else if (mode == 2) {
-		vec2 near_uv;
-		vec2 far_uv;
-		float angle;
-		cloud_uvs(p, along, near_uv, far_uv, angle);
-		vec4 near = texture(clouds, near_uv);
-		vec4 far = texture(clouds, far_uv);
-		// At the shelf's foot the deck closes up round the land.
-		bool shelf = depth < SHELF_CLOSE;
-		bool on_near = near.b > 0.5;
-		bool on_far = far.b > FAR_COVER;
-		if (!on_near && !on_far && !shelf) {
-			discard;
-		}
-		vec4 billow = on_near ? near : (on_far ? far : vec4(0.5, 0.5, 1.0, 0.0));
-		// The billow's lean, from the marks' space to the world's (the swirl turned it), as a dome's
-		// normal; its tones by the light (cloud_tone), not the toon's bands, which light the deck as
-		// flat ground, its cast shadows on it.
-		vec2 lean = billow.rg * 2.0 - 1.0;
-		float c = cos(-angle);
-		float s = sin(-angle);
-		vec2 out_world = vec2(c * lean.x - s * lean.y, s * lean.x + c * lean.y);
-		vec3 n = normalize(vec3(out_world.x, ROUND * sqrt(max(1.0 - dot(lean, lean), 0.0)), out_world.y));
-		vec3 base = mix(shallow.rgb, mid.rgb, on_near ? NEAR_SHADE : FAR_SHADE);
-		colour = cloud_tone(base, n, sun_across);
-		// Rims, where a billow's lean reaches within RIM_WIDTH of its edge (or jumps to the billow behind),
-		// and the curls: ink on the side away from the light, the body tone on the lit side.
-		float reach = length(lean);
-		float fw = min(fwidth(reach), 0.05);
-		float rim_line = smoothstep(1.0 - RIM_WIDTH - fw, 1.0 - RIM_WIDTH + fw, reach);
-		float facing = dot(n, normalize(vec3(sun_across.x, SUN_RISE, sun_across.y)));
-		vec3 rim = mix(mix(colour, ink_color.rgb, RIM_INK), mix(colour, mid.rgb, RIM_LIT), smoothstep(0.35, 0.55, facing));
-		colour = mix(colour, rim, max(rim_line, billow.a));
-	} else if (mode == 4) {
-		// A cloud bank's lobe: its tint toned by the light as the deck's billows are; lit as flat
-		// ground by the toon, so it takes cast shadows.
-		colour = cloud_tone(COLOR.rgb, normalize(world_normal), sun_across);
-		NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	} else if (mode < 0) {
+		// Never taken, and not dead code: keep it. A spatial shader that holds a discard anywhere is
+		// left out of the renderer's depth prepass, as this one always was while the cloud deck
+		// (removed) discarded its gaps. Without this line the water and the lava join the prepass,
+		// and where they meet the land their depth ties resolve the other way: measured, 200 to
+		// 2,100 pixels of a frame change along every shore and lava edge (raid_liquids' water shots
+		// and the lava lands, against the build before), so water and lava would no longer render as
+		// they did. It relies on the engine's rule that a shader holding a discard stays out of the
+		// depth prepass, not on anything here, so an engine update could change it: after one, rerun
+		// that check (raid_liquids' water shots and the lava lands, against the build before).
+		discard;
 	} else {
-		// The bands: long, along the drift, wound round the eddies harder than the deck above,
-		// wavering, the waver streaming with the wind.
+		// The bands: long, along the drift, wound round the eddies, wavering, the waver streaming
+		// with the wind.
 		float unused;
 		vec2 q = swirl(p, BAND_TURN, unused);
 		float waver = texture(marks, (q - along * anim_time * BAND_SPEED) / 80.0).a;
 		float v = fract((dot(q, across) / BAND + BAND_WAVER * waver) * 0.5);
 		float second = smoothstep(0.5 - BAND_SOFT, 0.5, v) * (1.0 - smoothstep(1.0 - BAND_SOFT, 1.0, v));
 		colour = mix(deep.rgb, deep_band.rgb, second);
-		// The deck above's shadow, cast away from the light.
-		vec2 near_uv;
-		vec2 far_uv;
-		float angle;
-		cloud_uvs(p + normalize(sun_across) * cloud_drop / SUN_RISE, along, near_uv, far_uv, angle);
-		float covered = max(step(0.5, texture(clouds, near_uv).b), step(FAR_COVER, texture(clouds, far_uv).b));
-		colour = mix(colour, colour * CLOUD_SHADOW, covered);
 	}
 	ALBEDO = colour;
 	SPECULAR = 0.0;
