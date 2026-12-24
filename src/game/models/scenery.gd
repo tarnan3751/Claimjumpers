@@ -101,6 +101,14 @@ const ICE_HUE := 0.66
 const GROWN := {"spiny_plant": 1.3, "reeds": 1.25, "shell": 1.35}
 ## Mixed with a prop's index, its variant and the caller's seed for its stream.
 const SALT := 0x5CE7E2
+## A cloud bank (cloud_bank): mixed with its variant and the caller's seed for its stream; its lobes'
+## height over their width, their sides and rings, and how far it sinks into the deck (its lobes
+## sit BANK_SINK lower than built, and are cut off there).
+const BANK_SALT := 0xC10DBA
+const BANK_SQUASH := 0.8
+const BANK_SIDES := 10
+const BANK_RINGS := 4
+const BANK_SINK := 0.15
 
 
 ## The colours a kind's props are painted in: the landscape's roles (GroundPalette: the terrain's
@@ -1144,6 +1152,86 @@ static func _cloud_puff(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> v
 		_:
 			for k: int in 2:
 				m.dome(0.4, 0.34, 7, 2, _at(0.32 * (2 * k - 1), turn, -SINK), white if k == 0 else shade)
+
+
+## A bank of cloud standing proud of a cloud sea (BaseView._build_cloud_banks), not one of a kind's
+## props: rounded lobes piled up, nearer and lower ones over further and higher ones, the lowest
+## widest and sunk into the deck: a round pile (`variant` 0), a long bank (1) or a small knot (2),
+## varied by `seed`. The lobes are tinted by their height in three steps from the deck's body tone
+## `body` at the bottom to its billows' `top`, and the toon's bands shade each from the light; each
+## bobs on a phase of its own. Its origin at the deck's surface, +Y up; it reaches BANK_SINK below,
+## where its lowest lobes are cut off, open underneath.
+## Any thread.
+static func cloud_bank(variant: int, top: Color, body: Color, seed: int) -> Prop:
+	var made := Prop.new()
+	made.name = "cloud_bank"
+	made.kind = "giant"
+	made.role = Role.LANDMARK
+	made.variant = posmod(variant, 3)
+	var rng := SeededRng.new(Sector.mix(Sector.mix(BANK_SALT, made.variant), seed))
+	# Each lobe: its middle and its radius.
+	var lobes: Array[Vector4] = []
+	match made.variant:
+		0:
+			var turn := _f(rng, 0.0, 360.0)
+			for k: int in 6:
+				lobes.append(_lobe_at(_at(_f(rng, 0.95, 1.15), turn + 60.0 * k, _f(rng, 0.0, 0.15)), _f(rng, 0.7, 0.9)))
+			for k: int in 3:
+				lobes.append(_lobe_at(_at(_f(rng, 0.4, 0.55), turn + 30.0 + 120.0 * k, _f(rng, 0.5, 0.65)), _f(rng, 0.65, 0.8)))
+			lobes.append(_lobe_at(Vector3(_f(rng, -0.15, 0.15), _f(rng, 1.0, 1.15), _f(rng, -0.15, 0.15)), _f(rng, 0.6, 0.7)))
+		1:
+			var count := 7
+			for k: int in count:
+				var t := (k - (count - 1) * 0.5) / ((count - 1) * 0.5)
+				var swell := 1.0 - t * t
+				lobes.append(_lobe_at(Vector3(t * 2.4, 0.05 + 0.35 * swell, _f(rng, -0.2, 0.2)), 0.5 + 0.4 * swell))
+			for k: int in 3:
+				var t := (k - 1) * 0.55
+				lobes.append(_lobe_at(Vector3(t * 1.6 + _f(rng, -0.2, 0.2), 0.75 + _f(rng, 0.0, 0.2), _f(rng, -0.3, 0.0)),
+					_f(rng, 0.55, 0.7)))
+		_:
+			lobes.append(_lobe_at(Vector3(0.0, 0.35, 0.0), _f(rng, 0.65, 0.75)))
+			var turn := _f(rng, 0.0, 360.0)
+			for k: int in 3:
+				lobes.append(_lobe_at(_at(_f(rng, 0.55, 0.7), turn + 120.0 * k, 0.0), _f(rng, 0.45, 0.55)))
+	var highest := 0.0
+	for lobe: Vector4 in lobes:
+		highest = maxf(highest, lobe.y + lobe.w * BANK_SQUASH)
+	var m := LowPolyMesh.new()
+	m.upright = true
+	for k: int in lobes.size():
+		var lobe := lobes[k]
+		var step := clampi(floori((lobe.y + lobe.w * BANK_SQUASH) / highest * 3.0), 0, 2)
+		var tint := body.lerp(top, step / 2.0)
+		# Cut off at BANK_SINK under the deck: nothing of it lower, so its outline never shows through.
+		var middle := lobe.y - BANK_SINK
+		var from := asin(clampf((-BANK_SINK - middle) / (lobe.w * BANK_SQUASH), -1.0, 1.0))
+		var profile := PackedVector2Array()
+		for r: int in BANK_RINGS + 1:
+			var a := lerpf(from, PI * 0.5, float(r) / BANK_RINGS)
+			profile.append(Vector2(lobe.w * cos(a), lobe.w * BANK_SQUASH * sin(a)))
+		if from <= -PI * 0.5:
+			profile[0].x = 0.0
+		profile[BANK_RINGS].x = 0.0
+		m.lathe(profile, BANK_SIDES, Vector3(lobe.x, middle, lobe.z),
+			_bob(_flat(tint, true), float(k) / lobes.size()), Vector3(0.0, _f(rng, 0.0, 360.0), 0.0))
+	made.body = m.to_arrays()
+	made.outline = m.to_outline_arrays()
+	made.triangles = m.triangle_count()
+	made.floats = true
+	for arrays: Array in [made.body, made.outline]:
+		LowPolyMesh.stamp_flags(arrays, Surf.SPREAD)
+	var vertices: PackedVector3Array = made.body[Mesh.ARRAY_VERTEX]
+	made.bottom = INF
+	for v: Vector3 in vertices:
+		made.radius = maxf(made.radius, Vector2(v.x, v.z).length())
+		made.height = maxf(made.height, v.y)
+		made.bottom = minf(made.bottom, v.y)
+	return made
+
+
+static func _lobe_at(at: Vector3, radius: float) -> Vector4:
+	return Vector4(at.x, at.y, at.z, radius)
 
 
 ## Storm rods, a storm world's lightning conductors: a thin bent spire of weathered rock banded in its

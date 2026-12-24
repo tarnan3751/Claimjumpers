@@ -2184,9 +2184,17 @@ today) keeps the reference's hue (`GREY_CHROMA`), not one of float noise. A colo
 screen's gamut loses chroma until it fits. A planet's terrain takes a copy of the
 kit's terrain material with its three colours set (the base's landscape, kept while a battle runs,
 keeps the shared one); the rest are vertex tints and the ground's uniforms. A liquid's colours: a
-sea's shallows its light tone 25 % towards white, its deep its dust's tone, its shore line the
-shallows 70 % towards white; lava the glow at OK-HSL lightness 0.68 at the shore and 0.84 out in it;
-a cloud sea the field's and the terrain's light tones 55 % and 35 % towards white. Over 3,000 seeds the ground roles run
+water's (a sea, a stream, a spore pool; `GroundPalette._water`) open sea is the colour it takes (the
+planet's sea), its Oklab lightness held within 0.6 to 0.74 and its chroma at least 0.11
+(`SEA_LIGHTNESS`, `SEA_CHROMA`), so no sea reads as earth however dark or grey the planet's; its mid
+water 0.06 lighter and its shallows 0.15 lighter, their chroma held (the shallows' 85 % of it), their
+hue turned 0.12 and 0.24 radians towards green-cyan (`SEA_TURN_TO`): depth told by a modest step in
+lightness and a small turn of hue, never by losing chroma; its foam the shallows 75 % towards white;
+lava the glow at OK-HSL lightness 0.68 at the shore and 0.84 out in it; a cloud sea's billows the
+field's light tone 60 % towards white, their body tone the terrain's light tone 10 % towards white,
+its deck below in the giant's own two colours at Oklab lightness 0.72 and 0.62, their chroma at
+least 0.08, a fifth of the way to the billows' tone (`CLOUD_BANDS`, `CLOUD_HAZE`). Over 3,000 seeds
+the ground roles run
 L 0.28 to 0.80 in OK-HSL (the hulls 0.91, the ink 0.13), and the mask keeps at least 0.47 of its
 contrast at home.
 The sky's haze beyond the ring stays the home's violet.
@@ -2280,21 +2288,63 @@ under a pixel or two.
 **Liquids** (`liquid.gdshader`, `BaseView._build_liquid`): one mesh at the liquid's level, never under
 the field: a sea (ocean, giant) has a flat square ring from the field's flat border out to
 `TERRAIN_EXTENT`, all of it deep, and over it, a hundredth higher, a strip on the terrain's own lattice
-cells wherever part of a cell is under the surface and part within 1.6 of it (`LIQUID_SHALLOW`), each
-point carrying how deep the ground lies under it in its colour's alpha, so the shallows and the shore
-line follow the land exactly; a liquid only in hollows (lava, a jungle's streams, a fungal world's
-spore pools, a crystal world's glowing pit floors) has the strip alone, on every wet cell.
-In flat bands: the shallows to 0.7 deep, the deep beyond, a shore line 0.06 deep (white foam, a dark
-crust on lava), short streaks drifting along the wind on the animation clock (pale glints on water,
-dark crust on lava, none on cloud), lava lit from within (a crystal world's pit glow the same, in the
-glow colour). A sea, a stream and a spore pool take a water's colours (`GroundPalette._water`): from
-the planet's sea (ocean), its swamps' second colour (jungle), its glow (fungal). Scenery stands only on
-ground 0.25 or more above a liquid (`_dry`).
+cells wherever part of a cell is under the surface and part within 1.7 of it (`LIQUID_SHALLOW`), each
+point carrying how deep the ground lies under it in its colour's alpha (3 units at 1, lava's 2:
+`LIQUID_DEPTH_RANGE`, `LAVA_DEPTH_RANGE`), so the depth's bands and the shore follow the land exactly; a
+liquid only in hollows (lava, a jungle's streams, a fungal world's spore pools, a crystal world's
+glowing pit floors) has the strip alone, on every wet cell. Lit by the toon's `light()`, its bands and
+halftone, like the ground. It draws from the water's marks, `assets/textures/liquid_marks.png` (512²,
+repeating both ways, `tools/gen_textures.gd`'s `_draw_liquid_marks`, loaded only for land with a
+liquid but lava, which draws from none): R comic wave crests (scallops of two or three arcs bowing up, in five loose rows), G the
+caustic net (each pixel's distance to the nearest edge between wandering cells of varied size, softly the least, so
+the lines thicken where they join), B the foam's scallops (a round bump a cell), A a smooth value noise;
+and on a cloud sea from the cloud deck's, `assets/textures/cloud_marks.png` (`_draw_cloud_marks`):
+billows, round domes in clusters, the nearer to the camera laid over the further so they pile, R and G
+a billow's lean, B how far inside the billows, A a curl of ink in a big billow here and there.
 
-**Budgets**: a planet's land stays within 20 % of the home's 102,018 triangles (118,000 at most over
-the `raid_terrain` scenario's 240 planets, its props included: the lattice is the home's, the mesas, sea
-stacks, the liquid's strip and the props vary; the rocks are fewer where props stand), up to three
-draws more (a liquid, the props' body and outline), and a battle's frame within 15 draw calls of the
+- **Water** (a sea, a stream, a spore pool): the sea's own colour, in flat bands by depth that follow
+  every shore, islet and stack as contours: a foam line about 0.1 deep, its outer edge scalloped
+  (the marks' bumps, 20 units a tile) and lapping in and out on the clock, with a thin ink edge where
+  it meets the land; pale shallows to 0.55, a lighter mid to 1.5, the open sea beyond; two or three
+  foam rings, depth contours 0.22 apart, running in towards the shore out to 0.75 deep; over it all
+  the caustic net, thin pale lines joining into cells of varied size, about 2 to 6 units across (28
+  units a tile), in two layers at different scales that drift against each other and bend on one slow
+  noise, under a pixel wide at the widest zoom; its strength varies in broad patches on that noise
+  (calm stretches where it nearly fades, lively ones), strongest over the shallows and fainter in the
+  deep, and a little fainter with the camera far out, so a wide sea is not one even web; and over the
+  open water the crests, white scallops with a faint darker lip behind, in five loose rows a tile across
+  the drift, travelling with it at 0.7 units a second (24 units a tile),
+  faded out only when they would fall under a few pixels. No glints. Six texture taps a pixel, no
+  value noise.
+- **A cloud sea** (the giant): a deck of billows, two layers of the cloud marks (44 units a tile, the
+  far one smaller) turning slowly round two eddies out on the sea and drifting along the wind, with
+  gaps (discarded, an alpha scissor) between the clusters, the far layer showing only well inside its
+  billows so the gaps are wide, closing up round the shelf's foot. Each billow is toned as a dome
+  by the light (`cloud_tone`, its normal from the marks' lean): its lit top in the billows' tone, its
+  body part of the way to the body tone, its underside away from the light near the body tone; its rim
+  and its curls inked on its side away from the light and drawn in the body tone on its lit side; the
+  far layer a shade towards the body tone. The toon lights the deck as flat ground, so it takes
+  the cast shadows of the land and the banks but not the toon's bands. Through the gaps shows the deck
+  below, a second surface of the same mesh at the scene's bottom (`IsoCamera.SCENE_BOTTOM`, -2, so the camera's far plane, fitted to keep everything from there up, never cuts it: no void shows through the gaps at any zoom or pan): the giant's own colours in long
+  soft bands, streaming with the wind and wound hard round the same eddies, the deck's shadow on it
+  cast away from the light. The shelf's land falls 6 (`shore_drop`) past its edge, under the deck
+  below. Over the deck stand the cloud banks (`BaseView._build_cloud_banks`, `SceneryModels.cloud_bank`):
+  eight at the shelf's foot, where the ground falls through the deck, rising part-way up its cliffs,
+  and twelve out on the sea (fewer where they do not fit), each a pile of rounded lobes (a round pile,
+  a long bank or a small knot), the lowest cut off just under the deck, tinted by height from the body
+  tone to the billows' tone 40 % towards white, so they stand out of the deck, toned by the light as
+  the billows are, inked with the props' outline and bobbing a phase of their own; their body is one
+  mesh on the liquid shader (its mode 4), their outline merged into the props'. Two texture taps a
+  pixel on the deck, three below, none on a bank.
+- **Lava** keeps its look: its tones, a dark crust line at the shore and dark crust streaks, lit
+  from within.
+
+Scenery stands only on ground 0.25 or more above a liquid (`_dry`).
+
+**Budgets**: a planet's land stays within 20 % of the home's 102,018 triangles (119,200 at most over
+the `raid_terrain` scenario's 240 planets, its props and a cloud sea's banks included: the lattice is the home's, the mesas, sea
+stacks, the liquid's strip and the props vary; the rocks are fewer where props stand), up to five
+draws more (a liquid, a cloud sea's deck below, the props' body and outline, a cloud sea's banks), and a battle's frame within 15 draw calls of the
 home's (339 to 345 against 341 at the scenario's framing). The atlases add 3 × 1024² RGBA8 images to
 the repository (about 0.4 MB of PNG) and, while a battle runs, one of them, about 5.6 MB with its
 mipmaps, to video memory. A planet's land builds in about the home's time (medians 150 and 151 ms

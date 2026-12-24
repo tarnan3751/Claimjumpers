@@ -52,19 +52,37 @@ const MARK_ACCENT := 0.3
 const GLOW_SATURATION := Vector2(0.55, 0.9)
 const GLOW_LIGHTNESS := Vector2(0.62, 0.8)
 const GLOW_TURN := 0.06
-## A sea's shore line: its shallows this far towards white. Lava's shallows and its deep (its
-## brightest, away from the shore): the glow at these OK-HSL lightnesses. A cloud sea's shallows and
-## deep: the field's and the terrain's light tones this far towards white.
-const LIQUID_EDGE := 0.7
+## A water's foam: its shallows this far towards white.
+const LIQUID_EDGE := 0.75
 ## An ice world's deep shade: its ground this much darker (Oklab L), at least this chroma, its hue
 ## turned ICE_DEEP_TURN of the way to ICE_BLUE's.
 const ICE_DEEP := Vector2(0.18, 0.06)
 const ICE_BLUE := Color(0.35, 0.55, 0.9)
 const ICE_DEEP_TURN := 0.5
-## A sea's shallows: its light tone this far towards white, so they read as water over sand.
-const SHALLOWS := 0.25
+## A water's open sea is the colour it takes (the planet's sea), its lightness (Oklab L) held within
+## SEA_LIGHTNESS and its chroma at least SEA_CHROMA, so no sea reads as earth, however dark or grey
+## the planet's; its mid water SEA_STEP lighter and its shallows SEA_SHALLOWS lighter, their chroma
+## held (the shallows' SEA_SHALLOW_CHROMA of it), their hue turned SEA_TURN and twice that (radians)
+## towards SEA_TURN_TO (OK hue, green-cyan): depth told by a modest step in lightness and a small
+## turn of hue, never by losing chroma.
+const SEA_LIGHTNESS := Vector2(0.6, 0.74)
+const SEA_CHROMA := 0.11
+const SEA_STEP := 0.06
+const SEA_SHALLOWS := 0.15
+const SEA_SHALLOW_CHROMA := 0.85
+const SEA_TURN := 0.12
+const SEA_TURN_TO := 3.0
+## A cloud sea's deck below: its two bands in the giant's ground colour and its second colour at
+## these lightnesses (Oklab L), their chroma at least CLOUD_BAND_CHROMA, and CLOUD_HAZE of the way
+## towards the deck's lit tone.
+const CLOUD_BANDS := Vector2(0.72, 0.62)
+const CLOUD_BAND_CHROMA := 0.08
+const CLOUD_HAZE := 0.2
+## Lava's shallows and its deep (its brightest, away from the shore): the glow at these OK-HSL
+## lightnesses. A cloud sea's lit tops and shaded sides: the field's and the terrain's light tones
+## this far towards white.
 const LAVA_LIGHTNESS := Vector2(0.68, 0.84)
-const CLOUD_PALE := Vector2(0.55, 0.35)
+const CLOUD_PALE := Vector2(0.6, 0.1)
 
 var field := MaterialKit.FIELD
 var field_light := MaterialKit.FIELD_LIGHT
@@ -81,8 +99,11 @@ var mask_boost := 1.0
 ## A liquid's colours round a planet's land (Biome.liquid; liquid.gdshader): its shallows, its
 ## deep and its shore line. The home has none.
 var liquid_shallow := Color.BLACK
+var liquid_mid := Color.BLACK
 var liquid_deep := Color.BLACK
 var liquid_edge := Color.WHITE
+## A cloud sea's deck below: its second band's tone (liquid_deep the first).
+var liquid_band := Color.BLACK
 ## Whether these are the home's roles (new()), which the kit's shared terrain material draws.
 var home := true
 
@@ -118,17 +139,30 @@ static func of_planet(seed: int) -> GroundPalette:
 			made.liquid_shallow = Color.from_ok_hsl(lava.ok_hsl_h, lava.ok_hsl_s, LAVA_LIGHTNESS.x)
 			made.liquid_deep = Color.from_ok_hsl(lava.ok_hsl_h, lava.ok_hsl_s, LAVA_LIGHTNESS.y)
 		"giant":
+			# The deck's billows near white with the land's tint, its far layer's and its lit rims'
+			# body tone the land's light tone paled, and the deck below in the giant's own two colours,
+			# saturated, mid-light and hazy (CLOUD_BANDS).
 			made.liquid_shallow = made.field_light.lerp(Color.WHITE, CLOUD_PALE.x)
-			made.liquid_deep = made.terrain_light.lerp(Color.WHITE, CLOUD_PALE.y)
+			made.liquid_mid = made.terrain_light.lerp(Color.WHITE, CLOUD_PALE.y)
+			for k: int in 2:
+				var band := _planet_lch(colours[k], MaterialKit.TERRAIN)
+				var tone := _from_lch(Vector3(CLOUD_BANDS[k], maxf(band.y, CLOUD_BAND_CHROMA), band.z))
+				tone = tone.lerp(made.liquid_shallow, CLOUD_HAZE)
+				if k == 0:
+					made.liquid_deep = tone
+				else:
+					made.liquid_band = tone
 	return made
 
 
-## A water's colours (a sea, a stream, a spore pool) from the colour `liquid` (OKLCh) it takes: its
-## shallows its light tone SHALLOWS towards white, its deep its dust's tone, its shore line the
-## shallows LIQUID_EDGE towards white.
+## A water's colours (a sea, a stream, a spore pool) from the colour `liquid` (OKLCh) it takes, by
+## the rule in SEA_LIGHTNESS's comment; its foam the shallows LIQUID_EDGE towards white.
 func _water(liquid: Vector3) -> void:
-	liquid_shallow = _moved(MaterialKit.TERRAIN_LIGHT, MaterialKit.TERRAIN, liquid).lerp(Color.WHITE, SHALLOWS)
-	liquid_deep = _moved(MaterialKit.TERRAIN, MaterialKit.TERRAIN, liquid)
+	var sea := Vector3(clampf(liquid.x, SEA_LIGHTNESS.x, SEA_LIGHTNESS.y), maxf(liquid.y, SEA_CHROMA), liquid.z)
+	var turn := signf(angle_difference(sea.z, SEA_TURN_TO)) * SEA_TURN
+	liquid_deep = _from_lch(sea)
+	liquid_mid = _from_lch(Vector3(sea.x + SEA_STEP, sea.y, sea.z + turn))
+	liquid_shallow = _from_lch(Vector3(sea.x + SEA_SHALLOWS, sea.y * SEA_SHALLOW_CHROMA, sea.z + 2.0 * turn))
 	liquid_edge = liquid_shallow.lerp(Color.WHITE, LIQUID_EDGE)
 
 
