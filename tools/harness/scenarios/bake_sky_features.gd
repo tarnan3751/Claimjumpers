@@ -14,7 +14,9 @@ extends HarnessScenario
 ## BLEED texels out into its clear texels (the rest the sky's colour), so the sky's straight blend and
 ## the mipmaps never darken its edge. The animation clock is held at BAKE_CLOCK while the pictures are
 ## taken (fix_clock), so everything on a world that moves (its spin, its ring's drift) is photographed at
-## the same phase by every bake, wherever in the run it comes.
+## the same phase by every bake, wherever in the run it comes. A comet's coma and tail are its glow
+## (Features.comet_glow), drawn soft over its nucleus with Features.glow_material(); the glow counts in
+## its triangles and its fingerprint.
 ##
 ## The bake depends on the GPU and its driver: rebaked on another machine the sheet comes out a little
 ## different, so it is rebaked only when a feature changes, and the change committed with it. A rendered
@@ -152,7 +154,7 @@ func _name(picture: Array) -> String:
 	return "%s %d" % [["world", "galaxy", "comet"][picture[0]], picture[1]]
 
 
-## A picture's model's surface arrays: [opaque, holo, outline].
+## A picture's model's surface arrays: [opaque, holo, outline], and a comet's glow (Features.comet_glow).
 func _arrays(picture: Array) -> Array:
 	var kind: int = picture[0]
 	var index: int = picture[1]
@@ -164,17 +166,26 @@ func _arrays(picture: Array) -> Array:
 		Features.galaxy(m, index)
 	else:
 		Features.comet(m, index)
+		return [m.to_arrays(), m.holo_arrays(), m.to_outline_arrays(), Features.comet_glow(index)]
 	return [m.to_arrays(), m.holo_arrays(), m.to_outline_arrays()]
 
 
+## A picture's triangles: its model's body's, and a comet's glow's.
 func _triangles(picture: Array) -> int:
-	var opaque: Array = _arrays(picture)[0]
-	if opaque.is_empty():
-		return 0
-	var indices: Variant = opaque[Mesh.ARRAY_INDEX]
-	if indices != null:
-		return (indices as PackedInt32Array).size() / 3
-	return (opaque[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	var all := _arrays(picture)
+	var count := 0
+	for k: int in [0, 3]:
+		if k >= all.size():
+			continue
+		var arrays: Array = all[k]
+		if arrays.is_empty():
+			continue
+		var indices: Variant = arrays[Mesh.ARRAY_INDEX]
+		if indices != null:
+			count += (indices as PackedInt32Array).size() / 3
+		else:
+			count += (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	return count
 
 
 ## The models' fingerprint: a line per picture, its triangles and the MD5 of its arrays (every number
@@ -270,6 +281,15 @@ func _picture(main: MainScript, picture: Array, size: Vector2i) -> Image:
 			var along := length * (Features.COMET_HEAD_AT - 0.5) * Features.COMET_FRAME * 2.0
 			centre = Vector3(-along, 0, 0)
 		model = PlanetModels.node(_data_of(m))
+		if kind == SpaceBackdrop.FEATURE_COMET:
+			# The comet's glow: its coma and tail, soft, drawn round its nucleus.
+			var glow := ArrayMesh.new()
+			glow.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, Features.comet_glow(index))
+			var glow_instance := MeshInstance3D.new()
+			glow_instance.mesh = glow
+			glow_instance.material_override = Features.glow_material()
+			glow_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			model.add_child(glow_instance)
 	viewport.add_child(model)
 	for child: Node in model.find_children("*", "MeshInstance3D", true, false):
 		var instance: MeshInstance3D = child

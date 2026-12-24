@@ -888,8 +888,8 @@ rebake fails it (shown: a shard's height changed fails it until the rebake).
 `scenarios/bake_sky_features.gd` is the generator of the system sky's far features' sheet
 (`docs/reference/art-style.md`, **Planets**: the far features), run by hand when a feature's model
 changes, as `bake_emblems` is: `tools/harness/run.sh bake_sky_features --rendered` renders each ringed
-world, galaxy and comet of `src/game/models/sky_features.gd` from the system camera's angle under the
-system's light into its cell (four times over, MSAA, its ink line 2.6 px, a far world's faded, shrunk,
+world, galaxy and comet of `src/game/models/sky_features.gd` (a comet with its soft glow, the coma and
+tail, drawn with the glow shader) from the system camera's angle under the system's light into its cell (four times over, MSAA, its ink line 2.6 px, a far world's faded, shrunk,
 turned to straight alpha, its edge colours bled into its clear texels), the animation clock held at
 `BAKE_CLOCK` so the worlds' spin is photographed at the same phase every time, and writes the sheet
 over `assets/textures/sky_features.png`, with a copy and a view over the sky's colour

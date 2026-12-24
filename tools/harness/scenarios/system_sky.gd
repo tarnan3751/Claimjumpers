@@ -114,7 +114,7 @@ const COUNT_SCREENS: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1560, 720)
 ## How many of those skies are checked as drawn (_drawn_check) at each screen, and how far apart (pixels)
 ## two far features' drawn boxes keep.
 const DRAWN_SKIES := 30
-## Where the fringe check crosses a comet's blade (shares of its half width behind its middle), and how
+## Where the fringe check crosses a comet's tail (shares of its half width behind its middle), and how
 ## much darker than the darker of its middle and the sky an edge pixel may be (light, 0 to 1).
 const FRINGE_ACROSS: Array[float] = [0.1, 0.3, 0.5]
 const FRINGE_SLACK := 0.02
@@ -1107,7 +1107,7 @@ func _no_fringe(main: MainScript, map: SystemMap) -> void:
 				var here := with_comet.get_pixel(x, y).get_luminance()
 				var floor_light := minf(inside, without.get_pixel(x, y).get_luminance())
 				worst = minf(worst, here - floor_light)
-	say("system_sky: across each comet's blade, its edge pixels at most %.3f darker than both its middle and the sky" % -minf(worst, 0.0))
+	say("system_sky: across each comet's tail, its edge pixels at most %.3f darker than both its middle and the sky" % -minf(worst, 0.0))
 	check(worst >= -FRINGE_SLACK, "no dark fringe round a far feature's picture (%.3f past the darker of its middle and the sky)" % worst)
 	for name: String in saved:
 		material.set_shader_parameter(name, saved[name])

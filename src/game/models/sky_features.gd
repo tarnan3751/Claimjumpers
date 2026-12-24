@@ -9,10 +9,10 @@ extends RefCounted
 ## of the same family as the targets in front of them. A galaxy is a disc seen at a slant, its arms
 ## raised ridges leaving a domed, glowing nucleus through a halo in its colours and tapering over
 ## their outer third to sharp points, star knots along them and a dark dust lane beside each. A comet
-## is a faceted icy head round a bright core with a tail of faceted plumes of volume behind it, each a
-## long prism whose sides take a tone apiece by the light, as the head's facets do: a large outer
-## plume bending aside, a side plume leaning the other way and a bright inner flame in front of them,
-## ending in three points. Each galaxy and comet is a variant of GALAXIES and COMETS.
+## is a faceted icy nucleus round a bright core in a soft glow (comet_glow): a coma round it and a tail
+## streaming from it, 3D volumes whose glow falls to nothing at their edges and along their length, a
+## bright streak down the tail's middle and a faint ion tail beside it. Each galaxy and comet is a
+## variant of GALAXIES and COMETS.
 
 const Builders := preload("res://src/game/models/planets.gd")
 
@@ -53,16 +53,16 @@ const GALAXIES := [
 		"18122f", "ffc7e6", "fff0fa", "f2e6ff"]},
 ]
 ## Each comet: its tail's length (the head's radius 0.16), how far its tail bends aside over that
-## length, how thick its plumes are against OUTER_RADIUS's and INNER_RADIUS's, how far the whole comet
-## is raised towards the top of its picture (towards the camera's up, so it sits clear of the cell's
-## edges), and its tones: the head, the core, the plumes' from the brightest (the brightest also the
-## coma's), the inner plume's lit one.
+## length, how thick its glow is against the glow's radii (COMA_RADIUS, BODY_RADIUS, STREAK_RADIUS,
+## ION_RADIUS), how far the whole comet is raised towards the top of its picture (towards the camera's
+## up, so it sits clear of the cell's edges), and its tones: the head, the core, the coma's and the tail
+## body's at the head, the body's further back, and the streak's at the head (also the ion tail's).
 const COMETS := [
-	{"length": 2.4, "bend": 0.16, "width": 1.05, "lift": 0.08, "tones": ["d8f2ff", "ffffff", "bfe6ff", "8fc2ea", "5f8fc8",
+	{"length": 2.4, "bend": 0.16, "width": 1.05, "lift": 0.095, "tones": ["d8f2ff", "ffffff", "bfe6ff", "8fc2ea",
 		"ffffff"]},
-	{"length": 3.0, "bend": 0.17, "width": 1.25, "lift": 0.13, "tones": ["e6fff4", "ffffff", "b8f5e0", "7fd3bc", "4f9f9a",
+	{"length": 3.0, "bend": 0.17, "width": 1.25, "lift": 0.12, "tones": ["e6fff4", "ffffff", "b8f5e0", "7fd3bc",
 		"f4fffa"]},
-	{"length": 2.0, "bend": 0.08, "width": 0.9, "lift": 0.03, "tones": ["fff0dc", "fffaf0", "ffe0b8", "f0b488", "c07a6a",
+	{"length": 2.0, "bend": 0.08, "width": 0.9, "lift": 0.03, "tones": ["fff0dc", "fffaf0", "ffe0b8", "f0b488",
 		"fffaf0"]},
 ]
 
@@ -79,9 +79,6 @@ const NUCLEUS_STEPS: Array[Vector3] = [Vector3(1.0, 0.0, 1.0), Vector3(0.8, 0.18
 const HALO_RADIUS := 0.27
 const HALO_MIX := 0.7
 const ROUND_SIDES := 48
-## A deeper tone's saturation and value against its own (_deeper).
-const DEEPER_SATURATION := 1.25
-const DEEPER_VALUE := 0.85
 ## A galaxy's arm: from ARM_ROOT out, under the nucleus, to ARM_TIP; ROOT_WIDTH of its width at its
 ## root, growing to its whole by WIDE_AT, flared by ROOT_FLARE of its width where it leaves the halo
 ## (falling off over FLARE_SPREAD either side); in the halo's colour over the halo, then in BLEND_STEPS
@@ -106,30 +103,59 @@ const INK_IN := 0.1
 const TIP_INK := 0.15
 const INK_LEAST := 0.3
 
-## A comet's head's radius; its plumes' widest radii (the outer one's, the side one's, the inner
-## one's), the side and inner plumes' lengths against the outer one's, the side one's lean away from
-## the outer one's bend (of its length), where the inner one starts (x, behind the head) and how far
-## each lies above the head's middle (below for the outer and side ones, so the head and the coma
-## stay in front of them); a plume's sides (the inner flame's), its steps along it and its twist over
-## its length (radians).
+## A comet's head's radius. Its glow (comet_glow): the coma, a soft ball COMA_RADIUS round, set
+## COMA_BEHIND back from the head along the camera's line of sight so the nucleus stays in front of it;
+## the tail's body, BODY_RADIUS round where it leaves the head, fanning out by BODY_SPREAD of that by its
+## end; the streak down its middle, STREAK_RADIUS round, STREAK_SHARE of the tail's length; the ion
+## tail, ION_RADIUS round, ION_SHARE of the length, leaning ION_LEAN of it aside from the head, straight.
+## Each part's strength at its densest (its glow's alpha where the eye looks squarely through it,
+## held at 1, so a strength over 1 keeps the middle of a part solid across a share of its width and
+## only its sides soft) and how sharply its glow falls to nothing towards its silhouette (the power of
+## the facing), and the sides and rings a part is built of.
 const HEAD_RADIUS := 0.16
-const OUTER_RADIUS := 0.29
-const SIDE_RADIUS := 0.2
-const INNER_RADIUS := 0.16
-const SIDE_SHARE := 0.8
-const INNER_SHARE := 0.6
-const SIDE_LEAN := -0.07
-const INNER_START := -0.22
-const OUTER_DROP := -0.16
-const SIDE_DROP := -0.1
-const INNER_RISE := 0.06
-const PLUME_SIDES := 8
-const FLAME_SIDES := 6
-const PLUME_STEPS := 16
-const PLUME_TWIST := 0.35
-## A strip of a plume's facets facing the camera less squarely than this counts as seen edge-on
-## (_plume).
-const PLUME_EDGE_ON := 0.25
+const COMA_RADIUS := 0.25
+const COMA_BEHIND := 0.4
+const BODY_RADIUS := 0.16
+const BODY_SPREAD := 0.5
+const STREAK_RADIUS := 0.065
+const STREAK_SHARE := 0.7
+const ION_RADIUS := 0.045
+const ION_SHARE := 0.95
+const ION_LEAN := -0.045
+const COMA_STRENGTH := 1.6
+const BODY_STRENGTH := 0.9
+const STREAK_STRENGTH := 1.5
+const ION_STRENGTH := 0.45
+const COMA_SHARP := 1.5
+const BODY_SHARP := 1.2
+const STREAK_SHARP := 1.0
+const ION_SHARP := 1.5
+const GLOW_SIDES := 16
+## How far the coma's and the body's colour (the body's at the head, less further back) go towards
+## white, so the glow reads lighter than a bright patch of sky behind it; how steeply the body's and the
+## streak's strength falls along the tail (_glow_fall's power), and how far along the body, the streak and
+## the ion tail their strength is already gone (BODY_END, STREAK_END, ION_END), so each dissolves with no
+## front before its volume ends.
+const COMA_WHITE := 0.45
+const BODY_WHITE := 0.15
+const BODY_FALL := 1.3
+const BODY_END := 0.85
+const STREAK_END := 0.9
+const ION_END := 0.85
+const STREAK_FALL := 1.0
+const GLOW_RINGS := 22
+## The glow's shader (glow_material), drawn only by the bake: unlit, each part's colour (COLOR.rgb) at
+## its strength (COLOR.a) times its facing to the camera raised to its sharpness (UV.x), so a part is
+## densest where the eye passes through its middle and nothing at its silhouette, no edge showing.
+const GLOW_SHADER := """shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_back, shadows_disabled;
+
+void fragment() {
+	float facing = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	ALBEDO = COLOR.rgb;
+	ALPHA = clamp(COLOR.a * pow(facing, UV.x), 0.0, 1.0);
+}
+"""
 
 
 ## A ringed world's surface arrays (PlanetModels.PlanetData) for WORLD_SEEDS[`index`], at radius 1.
@@ -301,118 +327,149 @@ static func galaxy(m: LowPolyMesh, index: int) -> void:
 static func comet(m: LowPolyMesh, index: int) -> void:
 	var look: Dictionary = COMETS[index]
 	var tones: Array = look["tones"]
-	var length: float = look["length"]
-	var bend: float = look["bend"]
-	var width: float = look["width"]
-	# The whole comet raised `lift` towards the top of its picture, so it sits clear of the cell's edges.
-	var shift := Basis.from_euler(Vector3(deg_to_rad(SystemCamera.PITCH_DEG), 0, 0)).y * float(look["lift"])
+	var shift := _comet_shift(index)
 	var head := Surf.make(MaterialKit.Layer.FLAT, Color(tones[0] as String), 1.0, Surf.GLOSSY, false, false)
-	var coma := Surf.make(MaterialKit.Layer.FLAT, Color(tones[2] as String), 1.0, Surf.UNLIT, false, false)
 	var core := Surf.make(MaterialKit.Layer.FLAT, Color(tones[1] as String), 1.0, Surf.UNLIT, false, false)
-	# The tail: faceted plumes of volume, built like the head, each a long prism whose sides run its
-	# length, each side one tone by the light on it. The outer plume, growing out from behind the head
-	# and the coma to their width, bending aside as it trails to a point; a side plume, shorter, leaning
-	# the other way to a point of its own; and the inner flame, bright and shorter still, riding in
-	# front of them, so the tail ends in three points of different lengths.
-	var tone := func(k: int) -> Color:
-		return Color(tones[k] as String)
-	var deep: Array[Color] = [tone.call(2), tone.call(3), tone.call(4)]
-	_plume(m, 0.0, length, bend, 0.0, OUTER_RADIUS * width, OUTER_DROP, _plume_tones(deep), PLUME_SIDES, shift)
-	_plume(m, 0.0, length * SIDE_SHARE, bend * 0.5, SIDE_LEAN, SIDE_RADIUS * width, SIDE_DROP, _plume_tones(deep), PLUME_SIDES,
-		shift)
-	_plume(m, INNER_START, length * INNER_SHARE, bend * 0.8, 0.0, INNER_RADIUS * width, INNER_RISE,
-		_plume_tones([tone.call(5), tone.call(5).lerp(tone.call(2), 0.5), tone.call(2)]), FLAME_SIDES, shift, 0.25)
-	# The head: a bright coma round a faceted icy ball, the core glowing through its front.
-	m.disc(HEAD_RADIUS * 1.7, 12, shift + Vector3(0, 0.04, 0), coma)
+	# The nucleus: a faceted icy ball, the core glowing through its front. Its coma and its tail are
+	# its glow (comet_glow), drawn soft round it.
 	m.orb(HEAD_RADIUS, 7, 5, shift + Vector3(0, 0.05, 0), head)
 	m.orb(HEAD_RADIUS * 0.62, 6, 3, shift + Vector3(HEAD_RADIUS * 0.4, 0.14, -HEAD_RADIUS * 0.12), core)
 
 
-## A comet plume's facets' surfaces from its three tones (lit, middle, shaded), unlit, so each facet
-## is one flat tone to its edge, its shaded tone made a little deeper and more saturated.
-static func _plume_tones(tones: Array[Color]) -> Array[Surf]:
-	var surfs: Array[Surf] = []
-	for k: int in 3:
-		var each := _deeper(tones[k]) if k == 2 else tones[k]
-		surfs.append(Surf.make(MaterialKit.Layer.FLAT, each, 1.0, Surf.UNLIT, false, false))
-	return surfs
-
-
-## A plume's radius `s` of the way along it, against its widest: swelling out of the head over its
-## first share, widest about a third along, then narrowing along a curve to nothing.
-static func _plume_radius(s: float, swell: float = 0.12) -> float:
-	return sqrt(minf(s / swell, 1.0)) * (0.78 + 0.22 * sin(minf(s / 0.35, 1.0) * PI * 0.5)) * (1.0 - pow(s, 2.2))
-
-
-## A comet's plume: a faceted prism of `sides` sides along a spine from `start` (x, the head's middle
-## at 0) back to `length` behind the head, `rise` above it, bending `bend` of the length aside (+Z) by
-## its end and leaning `lean` of it aside along the way, `radius` round at its widest (_plume_radius),
-## twisting PLUME_TWIST over its length, all moved by `shift`. Each side is one strip of facets from head to tip in one
-## tone: of the strips the camera sees squarely enough (PLUME_EDGE_ON), ranked by how squarely each as
-## a whole faces the light, the first third `tones[0]`, the last third `tones[2]`, the rest `tones[1]`;
-## a strip seen edge-on takes `tones[1]` too, as at the silhouette it is a sliver under a pixel wide and
-## shaded would draw a dark line round the tail.
-static func _plume(m: LowPolyMesh, start: float, length: float, bend: float, lean: float, radius: float, rise: float,
-		tones: Array[Surf], sides: int, shift: Vector3, swell: float = 0.12) -> void:
-	var to_light := -PlanetModels.SUN.normalized()
+## COMETS[`index`]'s glow, as one mesh's surface arrays (vertices, normals, colours, UVs, indices) in
+## the frame comet() builds in, drawn with glow_material(): the coma, a soft ball behind the nucleus;
+## the tail's body, a gently curving volume widening a little as it streams back, in the comet's tones,
+## its strength falling along its length to nothing at its end; the streak down its middle, narrow and
+## near white at the head, taking the comet's colour as it goes; and a fainter, thinner, straight ion
+## tail at a small angle beside it. Each part's glow falls to nothing at its silhouette (the shader), so
+## the tail has no edge, and to nothing along its length, so it has no tip.
+static func comet_glow(index: int) -> Array:
+	var look: Dictionary = COMETS[index]
+	var tones: Array = look["tones"]
+	var length: float = look["length"]
+	var bend: float = look["bend"]
+	var width: float = look["width"]
+	var shift := _comet_shift(index)
+	var tone := func(k: int) -> Color:
+		return Color(tones[k] as String)
+	var arrays := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedInt32Array()]
 	var to_view := Basis.from_euler(Vector3(deg_to_rad(SystemCamera.PITCH_DEG), deg_to_rad(SystemCamera.YAW_DEG), 0.0)).z
+	# The coma.
+	_glow_ball(arrays, shift + Vector3(0, 0.05, 0) - to_view * COMA_BEHIND, COMA_RADIUS * width,
+		Color(tone.call(2)).lerp(Color.WHITE, COMA_WHITE), COMA_STRENGTH, COMA_SHARP)
+	# The body, the ion tail, then the streak, each drawn over the one before.
+	var body := func(s: float) -> Array:
+		return [BODY_RADIUS * width * (1.0 + BODY_SPREAD * s),
+			Color(tone.call(2)).lerp(tone.call(3), minf(s * 1.4, 1.0)).lerp(Color.WHITE, BODY_WHITE * (1.0 - s)),
+			BODY_STRENGTH * _glow_fall(s, BODY_FALL, BODY_END)]
+	_glow_tube(arrays, shift + Vector3(0, -0.03, 0), length, bend, 0.0, body, BODY_SHARP)
+	var ion := func(s: float) -> Array:
+		return [ION_RADIUS * width * (1.0 + s), Color(tone.call(4)).lerp(tone.call(2), minf(s * 2.0, 1.0)),
+			ION_STRENGTH * _glow_fall(s, 0.9, ION_END)]
+	_glow_tube(arrays, shift + Vector3(0, 0.02, 0), length * ION_SHARE, 0.0, ION_LEAN, ion, ION_SHARP)
+	var streak := func(s: float) -> Array:
+		return [STREAK_RADIUS * width * (1.0 + 0.5 * s), Color(tone.call(4)).lerp(tone.call(2), smoothstep(0.33, 0.85, s)),
+			STREAK_STRENGTH * _glow_fall(s, STREAK_FALL, STREAK_END)]
+	_glow_tube(arrays, shift + Vector3(0, 0.04, 0), length * STREAK_SHARE, bend * 0.9, 0.0, streak, STREAK_SHARP)
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = arrays[0]
+	out[Mesh.ARRAY_NORMAL] = arrays[1]
+	out[Mesh.ARRAY_COLOR] = arrays[2]
+	out[Mesh.ARRAY_TEX_UV] = arrays[3]
+	out[Mesh.ARRAY_INDEX] = arrays[4]
+	return out
+
+
+## The material a comet's glow is drawn with (GLOW_SHADER).
+static func glow_material() -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = GLOW_SHADER
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	return material
+
+
+## How far COMETS[`index`] is raised towards the top of its picture (its lift, along the camera's up),
+## so it sits clear of the cell's edges.
+static func _comet_shift(index: int) -> Vector3:
+	var look: Dictionary = COMETS[index]
+	return Basis.from_euler(Vector3(deg_to_rad(SystemCamera.PITCH_DEG), 0, 0)).y * float(look["lift"])
+
+
+## A tail part's strength `s` of the way along it: rising over its first few hundredths (out of the
+## coma), then falling as (1 - s / `end`) to the `power`, to nothing at `end` of its length and after.
+static func _glow_fall(s: float, power: float, end: float) -> float:
+	return smoothstep(0.0, 0.06, s) * pow(maxf(1.0 - s / end, 0.0), power)
+
+
+## A glowing ball of `radius` at `centre`, in `colour` at `strength` and `sharp` (GLOW_SHADER), added
+## to `arrays` (vertices, normals, colours, UVs, indices).
+static func _glow_ball(arrays: Array, centre: Vector3, radius: float, colour: Color, strength: float, sharp: float) -> void:
+	var vertices: PackedVector3Array = arrays[0]
+	var normals: PackedVector3Array = arrays[1]
+	var colours: PackedColorArray = arrays[2]
+	var uvs: PackedVector2Array = arrays[3]
+	var indices: PackedInt32Array = arrays[4]
+	var first := vertices.size()
+	var rings := GLOW_RINGS / 2
+	for j: int in rings + 1:
+		var polar := PI * j / rings
+		for k: int in GLOW_SIDES + 1:
+			var around := TAU * k / GLOW_SIDES
+			var out := Vector3(sin(polar) * cos(around), cos(polar), sin(polar) * sin(around))
+			vertices.append(centre + out * radius)
+			normals.append(out)
+			colours.append(Color(colour, strength))
+			uvs.append(Vector2(sharp, 0.0))
+	_glow_grid(indices, first, rings, GLOW_SIDES)
+
+
+## A glowing tube along a spine from the head back `length`, bending `bend` of the length aside (+Z) by
+## its end and leaning `lean` of it aside along the way, starting at `start`: `part.call(s)` gives, `s`
+## of the way along, [its radius, its colour, its strength]; drawn at `sharp` (GLOW_SHADER), added to
+## `arrays`. Its normals point straight out from the spine, so its glow is densest along its middle as
+## the eye sees it.
+static func _glow_tube(arrays: Array, start: Vector3, length: float, bend: float, lean: float, part: Callable, sharp: float) -> void:
+	var vertices: PackedVector3Array = arrays[0]
+	var normals: PackedVector3Array = arrays[1]
+	var colours: PackedColorArray = arrays[2]
+	var uvs: PackedVector2Array = arrays[3]
+	var indices: PackedInt32Array = arrays[4]
+	var first := vertices.size()
 	var spine := PackedVector3Array()
-	var rings: Array[PackedVector3Array] = []
-	for i: int in PLUME_STEPS + 1:
-		var s := float(i) / PLUME_STEPS
-		spine.append(shift + Vector3(lerpf(start, -length, s), rise, bend * length * s * s + lean * length * s))
-	for i: int in PLUME_STEPS + 1:
-		var s := float(i) / PLUME_STEPS
-		var onward := (spine[mini(i + 1, PLUME_STEPS)] - spine[maxi(i - 1, 0)]).normalized()
+	for i: int in GLOW_RINGS + 1:
+		var s := float(i) / GLOW_RINGS
+		spine.append(start + Vector3(-length * s, 0.0, bend * length * s * s + lean * length * s))
+	for i: int in GLOW_RINGS + 1:
+		var s := float(i) / GLOW_RINGS
+		var onward := (spine[mini(i + 1, GLOW_RINGS)] - spine[maxi(i - 1, 0)]).normalized()
 		var u := (Vector3.UP - onward * onward.dot(Vector3.UP)).normalized()
 		var v := onward.cross(u)
-		var ring := PackedVector3Array()
+		var here: Array = part.call(s)
+		var radius: float = here[0]
+		var colour: Color = here[1]
+		var strength: float = here[2]
+		for k: int in GLOW_SIDES + 1:
+			var around := TAU * k / GLOW_SIDES
+			var out := u * cos(around) + v * sin(around)
+			vertices.append(spine[i] + out * radius)
+			normals.append(out)
+			colours.append(Color(colour, strength))
+			uvs.append(Vector2(sharp, s))
+	_glow_grid(indices, first, GLOW_RINGS, GLOW_SIDES)
+
+
+## The triangles of a grid of (`rows` + 1) rings of (`sides` + 1) vertices from `first`, each quad as two
+## triangles wound to face outwards.
+static func _glow_grid(indices: PackedInt32Array, first: int, rows: int, sides: int) -> void:
+	for i: int in rows:
 		for k: int in sides:
-			var angle := TAU * (k + 0.5) / sides + PLUME_TWIST * s
-			ring.append(spine[i] + (u * cos(angle) + v * sin(angle)) * radius * _plume_radius(s, swell))
-		rings.append(ring)
-	# Each strip's facing: its facets' normals summed, each weighted by its area.
-	var facings: Array[Vector3] = []
-	for k: int in sides:
-		var facing := Vector3.ZERO
-		for i: int in PLUME_STEPS:
-			var a := rings[i][k]
-			var b := rings[i][(k + 1) % sides]
-			var c := rings[i + 1][(k + 1) % sides]
-			var d := rings[i + 1][k]
-			var normal := (c - a).cross(d - b)
-			var out := (a + b + c + d) * 0.25 - (spine[i] + spine[i + 1]) * 0.5
-			facing += normal if normal.dot(out) >= 0.0 else -normal
-		facings.append(facing.normalized())
-	# The strips the camera sees squarely enough (PLUME_EDGE_ON), from the one facing the light most
-	# squarely: the first third lit, the last third deep, the rest, and every strip seen edge-on or
-	# not at all, the middle tone.
-	var seen: Array[int] = []
-	for k: int in sides:
-		if facings[k].dot(to_view) > PLUME_EDGE_ON:
-			seen.append(k)
-	seen.sort_custom(func(a: int, b: int) -> bool: return facings[a].dot(to_light) > facings[b].dot(to_light))
-	var share := maxi(seen.size() / 3, 1)
-	for k: int in sides:
-		var rank := seen.find(k)
-		var tone: Surf = tones[1]
-		if rank >= 0 and rank < share:
-			tone = tones[0]
-		elif rank >= seen.size() - share and seen.size() > share:
-			tone = tones[2]
-		for i: int in PLUME_STEPS:
-			var a := rings[i][k]
-			var b := rings[i][(k + 1) % sides]
-			var c := rings[i + 1][(k + 1) % sides]
-			var d := rings[i + 1][k]
-			var out := ((a + b + c + d) * 0.25 - (spine[i] + spine[i + 1]) * 0.5).normalized()
-			_level(m, PackedVector3Array([a, b, d]), out, tone)
-			_level(m, PackedVector3Array([b, c, d]), out, tone)
-
-
-## `tone` deepened and made more saturated: a shaded side's colour, never grey.
-static func _deeper(tone: Color) -> Color:
-	return Color.from_hsv(tone.h, minf(tone.s * DEEPER_SATURATION, 1.0), tone.v * DEEPER_VALUE)
+			var a := first + i * (sides + 1) + k
+			var b := a + 1
+			var c := a + sides + 1
+			var d := c + 1
+			indices.append_array(PackedInt32Array([a, c, b, b, c, d]))
 
 
 ## A level face (a convex ring of corners) facing `up`.
