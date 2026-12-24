@@ -2311,11 +2311,8 @@ a billow's lean, B how far inside the billows, A a curl of ink in a big billow h
   units a tile), in two layers at different scales that drift against each other and bend on one slow
   noise, under a pixel wide at the widest zoom; its strength varies in broad patches on that noise
   (calm stretches where it nearly fades, lively ones), strongest over the shallows and fainter in the
-  deep, and a little fainter with the camera far out, so a wide sea is not one even web; and over the
-  open water the crests, white scallops with a faint darker lip behind, in five loose rows a tile across
-  the drift, travelling with it at 0.7 units a second (24 units a tile),
-  faded out only when they would fall under a few pixels. No glints. Six texture taps a pixel, no
-  value noise.
+  deep, and a little fainter with the camera far out, so a wide sea is not one even web. No crests or
+  other marks on the open water, and no glints. Four texture taps a pixel, no value noise.
 - **A cloud sea** (the giant): a deck of billows, two layers of the cloud marks (44 units a tile, the
   far one smaller) turning slowly round two eddies out on the sea and drifting along the wind, with
   gaps (discarded, an alpha scissor) between the clusters, the far layer showing only well inside its

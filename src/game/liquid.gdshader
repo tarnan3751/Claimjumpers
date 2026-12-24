@@ -10,7 +10,7 @@ render_mode ambient_light_disabled;
 //   scalloped foam line lapping in and out with an ink edge at the shore, pale shallows, a lighter
 //   mid, the open sea); two or three foam rings running in towards every shore and stack; over it
 //   all the caustic net, thin pale lines joining into cells, in two layers that drift and bend
-//   against each other; and over the open water comic scalloped crests in loose rows, travelling;
+//   against each other;
 // - 1, lava: lit from within, a dark crust line at the shore and dark crust streaks;
 // - 2, a cloud deck: billows piled on each other, nearer over further, in two layers, each toned
 //   as a dome by the light (cloud_tone: a lit top, a body, an underside away from the light; its
@@ -23,10 +23,10 @@ render_mode ambient_light_disabled;
 // - 4, a cloud sea's banks (BaseView._build_cloud_banks): their lobes toned by the light as the
 //   deck's billows are, from their tints, bobbing as a prop's parts do.
 // Modes 2 and 4 are lit by the toon as flat ground, so they take its cast shadows but not its bands.
-// The water's marks (assets/textures/liquid_marks.png, tools/gen_textures.gd): R crests, G the
+// The water's marks (assets/textures/liquid_marks.png, tools/gen_textures.gd): R unused, G the
 // caustic net's distance to its cells' edges, B the foam's scallops, A a smooth noise. The cloud
 // deck's (cloud_marks.png): R and G a billow's lean, B how far inside the billows, A its curls.
-// Fragment cost: water 6 texture taps and no value noise; a cloud deck 2 taps; the deck below 3; a
+// Fragment cost: water 4 texture taps and no value noise; a cloud deck 2 taps; the deck below 3; a
 // bank none; lava one value noise, as before.
 
 #include "res://src/game/toon_common.gdshaderinc"
@@ -96,11 +96,6 @@ const float NET_MID = 0.8;
 const float NET_DEEP = 0.65;
 const float FAR_FADE = 0.3;
 const vec2 FAR_ZOOM = vec2(0.06, 0.12);
-// The crests: their tile (units), travel speed, the dark lip's offset behind (units) and how dark.
-const float CREST_TILE = 24.0;
-const float CREST_SPEED = 0.7;
-const float LIP = 0.35;
-const float LIP_DARK = 0.2;
 // Clouds: the billows' tile, the far layer's scale, how far towards the body tone the near layer
 // and the far one are, how far inside its billows the far layer shows (its marks' B; the near
 // layer's at their edge, 0.5), so the deck has gaps, a
@@ -224,16 +219,6 @@ void fragment() {
 		float far_out = 1.0 - FAR_FADE * smoothstep(FAR_ZOOM.x, FAR_ZOOM.y, fwidth(p.x));
 		colour = mix(colour, mix(colour, edge.rgb, CAUSTIC_SHOW),
 			net * smoothstep(0.15, 0.4, depth) * lively * by_depth * far_out);
-		// Crests in loose rows across the drift, travelling with it, over the open water: a white
-		// scallop with a darker lip just behind it.
-		vec2 crest_uv = vec2(dot(p, across), -dot(p, along)) / CREST_TILE + vec2(0.0, anim_time * CREST_SPEED / CREST_TILE);
-		float crest = texture(marks, crest_uv).r;
-		float lip = texture(marks, crest_uv - vec2(0.0, LIP / CREST_TILE)).r;
-		float crests_show = smoothstep(0.5, 0.9, depth) * (1.0 - smoothstep(3.0, 5.0, fwidth(crest_uv.x) * 512.0));
-		float crest_on = 1.0 - band_line(crest, 0.5);
-		float lip_on = 1.0 - band_line(lip, 0.5);
-		colour = mix(colour, mix(colour, ink_color.rgb, LIP_DARK), lip_on * (1.0 - crest_on) * crests_show);
-		colour = mix(colour, mix(edge.rgb, colour, 0.1), crest_on * crests_show);
 		// Two or three foam rings running in towards the shore, past the foam line.
 		float lap = 0.5 + 0.5 * sin(anim_time * LAP_SPEED + bend * 12.0);
 		float foam = FOAM + FOAM_LAP * lap + SCALLOP_PUSH * texture(marks, p / SCALLOP_TILE).b;
