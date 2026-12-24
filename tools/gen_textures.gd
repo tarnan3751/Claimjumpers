@@ -84,6 +84,37 @@ const GROUND_ATLASES := {
 	],
 }
 const GROUND_SEED := SEED + 19
+## A planet's water's marks (liquid.gdshader), one tile repeating both ways, from its own seed: R
+## wave crests, comic scallops (two or three arcs side by side, bowing up, tapering at their ends) in
+## CREST_ROWS loose rows across the tile, CREST_ROW of them a row; G the caustic net, how far each
+## pixel lies from the nearest edge between cells of varied size round points on a jittered
+## CAUSTIC_CELLS square grid, some left out (0 on an edge, 1 at CAUSTIC_FALL pixels or more; the
+## edges wander and thicken where they join: _cell_edges), so the shader draws its lines at any
+## width; B the foam's
+## scallops, round bumps on a jittered SCALLOP_CELLS square grid (1 at a bump's middle, 0 at
+## SCALLOP_REACH of a cell or more); A a smooth value noise of two octaves.
+const LIQUID_PATH := "res://assets/textures/liquid_marks.png"
+const LIQUID_SIZE := 512
+const LIQUID_SEED := SEED + 23
+const CREST_ROWS := 5
+const CREST_ROW := 3
+const CAUSTIC_CELLS := 11
+const CAUSTIC_KEPT := 60
+const CAUSTIC_FALL := 16.0
+const CAUSTIC_SOFT := 4.0
+const CAUSTIC_BEND := 14.0
+const SCALLOP_CELLS := 16
+const SCALLOP_REACH := 0.75
+## A cloud deck's marks (liquid.gdshader), one tile from its own seed: billows, round domes in
+## CLOUD_CLUSTERS clusters, the nearer to the camera (its view looks along -x and -z: the nearer, the
+## more x + y) drawn over the further, so they pile; R and G each pixel's billow's surface leaning
+## out (0.5 plus half the lean, a sphere's), B how far inside the billows the pixel lies (0.5 on
+## their outer edge, 1 at CLOUD_FALL pixels in, 0 at CLOUD_FALL out), A ink: a curl inside a big
+## billow here and there (the shader inks the rims, where a billow's lean reaches its edge).
+const CLOUD_PATH := "res://assets/textures/cloud_marks.png"
+const CLOUD_SEED := SEED + 24
+const CLOUD_CLUSTERS := 14
+const CLOUD_FALL := 24.0
 ## The rock texture: one tile of the terrain's steep faces, drawn after the field from its own
 ## seed. Its strata: how many bands a tile, the spacing of the corners along a band's jagged edge
 ## and how far they wander up or down, and how deep the lean runs below a band's top edge (its lit
@@ -164,6 +195,14 @@ func _initialize() -> void:
 		if not _save(path):
 			return
 		index += 1
+	_begin(LIQUID_SIZE, LIQUID_SIZE, LIQUID_SEED)
+	_draw_liquid_marks()
+	if not _save(LIQUID_PATH):
+		return
+	_begin(LIQUID_SIZE, LIQUID_SIZE, CLOUD_SEED)
+	_draw_cloud_marks()
+	if not _save(CLOUD_PATH):
+		return
 	quit(0)
 
 
@@ -739,6 +778,184 @@ func _draw_field() -> void:
 	for i: int in _rgb.size():
 		_rgb[i] = Color(lean[i].r, lean[i].g, ink[i], 1.0)
 		_mask[i] = tone[i]
+
+
+## The water's marks (LIQUID_PATH): see its constants. Every mark wraps round the tile's edges, so
+## it repeats with no seam.
+func _draw_liquid_marks() -> void:
+	# R: wave crests in loose rows, each a scallop of two or three arcs bowing up, each arc a third of
+	# a circle, thickest in its middle.
+	_fill(_grey(0.0))
+	for row: int in CREST_ROWS:
+		for k: int in CREST_ROW:
+			var at := Vector2((k + _rng.range_int(0, 60) / 100.0) * LIQUID_SIZE / CREST_ROW,
+				(row + _rng.range_int(-15, 15) / 100.0) * LIQUID_SIZE / CREST_ROWS)
+			var radius := _rng.range_int(140, 200) / 10.0
+			var arcs := _rng.range_int(2, 3)
+			for a: int in arcs:
+				var centre := at + Vector2(a * radius * 1.7, 0.0)
+				var steps := 14
+				for i: int in steps:
+					var t0 := PI * (1.2 + 0.6 * i / steps)
+					var t1 := PI * (1.2 + 0.6 * (i + 1) / steps)
+					var width := 1.5 + 2.5 * sin(PI * (i + 0.5) / steps)
+					_line(centre + Vector2(cos(t0), sin(t0)) * radius, centre + Vector2(cos(t1), sin(t1)) * radius, width,
+						_grey(1.0))
+	var crests := _channel()
+	# G: the caustic net, the distance to the nearest edge between cells.
+	var caustic := _cell_edges(CAUSTIC_CELLS, CAUSTIC_FALL)
+	# B: the foam's scallops, a round bump on each cell.
+	var step := float(LIQUID_SIZE) / SCALLOP_CELLS
+	var bumps := PackedVector2Array()
+	for y: int in SCALLOP_CELLS:
+		for x: int in SCALLOP_CELLS:
+			bumps.append(Vector2((x + _rng.range_int(20, 80) / 100.0) * step, (y + _rng.range_int(20, 80) / 100.0) * step))
+	var scallops := PackedFloat32Array()
+	scallops.resize(LIQUID_SIZE * LIQUID_SIZE)
+	for y: int in LIQUID_SIZE:
+		for x: int in LIQUID_SIZE:
+			var p := Vector2(x + 0.5, y + 0.5)
+			var cx := floori(p.x / step)
+			var cy := floori(p.y / step)
+			var nearest := INF
+			for oy: int in range(-1, 2):
+				for ox: int in range(-1, 2):
+					var bump := bumps[posmod(cy + oy, SCALLOP_CELLS) * SCALLOP_CELLS + posmod(cx + ox, SCALLOP_CELLS)]
+					nearest = minf(nearest, _wrapped(bump - p).length())
+			scallops[y * LIQUID_SIZE + x] = clampf(1.0 - nearest / (step * SCALLOP_REACH), 0.0, 1.0)
+	var noise := _noise_field([64, 32], [0.65, 0.35])
+	for i: int in _rgb.size():
+		_rgb[i] = Color(crests[i], caustic[i], scallops[i], 1.0)
+		_mask[i] = noise[i]
+
+
+## How far each pixel lies from the nearest edge between the cells round a `cells` x `cells` grid's
+## jittered points, each kept with a chance of CAUSTIC_KEPT in a hundred so the cells run from one
+## grid step across to two or three, over `fall` pixels (0 on an edge, 1 at `fall` or more): the
+## perpendicular distances to the bisectors with the neighbouring points, softly the least of them
+## (over CAUSTIC_SOFT pixels), so the lines thicken where they join; the pixel's place bent first by
+## two smooth noises (CAUSTIC_BEND pixels at most), so the edges wander. Wrapped, so it tiles.
+func _cell_edges(cells: int, fall: float) -> PackedFloat32Array:
+	var step := float(_width) / cells
+	var points := PackedVector2Array()
+	var kept := PackedByteArray()
+	for y: int in cells:
+		for x: int in cells:
+			points.append(Vector2((x + _rng.range_int(15, 85) / 100.0) * step, (y + _rng.range_int(15, 85) / 100.0) * step))
+			kept.append(1 if _rng.range_int(0, 99) < CAUSTIC_KEPT else 0)
+	var bend_x := _noise_field([64, 32], [0.6, 0.4])
+	var bend_y := _noise_field([64, 32], [0.6, 0.4])
+	var edges := PackedFloat32Array()
+	edges.resize(_width * _height)
+	var near := PackedVector2Array()
+	for y: int in _height:
+		for x: int in _width:
+			var i := y * _width + x
+			var p := Vector2(x + 0.5, y + 0.5) + Vector2(bend_x[i] - 0.5, bend_y[i] - 0.5) * 2.0 * CAUSTIC_BEND
+			var cx := floori(p.x / step)
+			var cy := floori(p.y / step)
+			near.clear()
+			var best := 0
+			for oy: int in range(-2, 3):
+				for ox: int in range(-2, 3):
+					var at := posmod(cy + oy, cells) * cells + posmod(cx + ox, cells)
+					if kept[at] == 0:
+						continue
+					near.append(_wrapped(points[at] - p))
+					if near[near.size() - 1].length_squared() < near[best].length_squared():
+						best = near.size() - 1
+			var sum := 0.0
+			for j: int in near.size():
+				if j != best:
+					var length := (near[j] - near[best]).length()
+					if length > 0.001:
+						var edge := (near[j].length_squared() - near[best].length_squared()) / (2.0 * length)
+						sum += exp(-edge / CAUSTIC_SOFT)
+			edges[i] = clampf(-CAUSTIC_SOFT * log(maxf(sum, 0.0001)) / fall, 0.0, 1.0)
+	return edges
+
+
+## A cloud deck's marks (CLOUD_PATH): see its constants. Each billow is laid over the pixels it
+## covers where it is nearer than what is there, keeping its id; the curls are then inked on the
+## pixels their billow owns.
+func _draw_cloud_marks() -> void:
+	var count := _width * _height
+	var owner := PackedInt32Array()
+	owner.resize(count)
+	owner.fill(-1)
+	var nearness := PackedFloat32Array()
+	nearness.resize(count)
+	nearness.fill(-INF)
+	var lean := PackedVector2Array()
+	lean.resize(count)
+	var inside := PackedFloat32Array()
+	inside.resize(count)
+	inside.fill(-CLOUD_FALL)
+	var ink := PackedFloat32Array()
+	ink.resize(count)
+	ink.fill(0.0)
+	var domes: Array[Vector3] = []
+	for c: int in CLOUD_CLUSTERS:
+		var middle := Vector2(_rng.range_int(0, _width - 1), _rng.range_int(0, _height - 1))
+		var puffs := _rng.range_int(5, 8)
+		for k: int in puffs:
+			var turn := TAU * _rng.range_int(0, 359) / 360.0
+			var at := middle + Vector2(cos(turn), sin(turn)) * _rng.range_int(0, 80)
+			domes.append(Vector3(at.x, at.y, _rng.range_int(28, 64)))
+	for id: int in domes.size():
+		var dome := domes[id]
+		var radius := dome.z
+		var reach := radius + CLOUD_FALL
+		for y: int in range(floori(dome.y - reach), ceili(dome.y + reach) + 1):
+			for x: int in range(floori(dome.x - reach), ceili(dome.x + reach) + 1):
+				var offset := Vector2(x + 0.5 - dome.x, y + 0.5 - dome.y)
+				var d := offset.length()
+				var i := posmod(y, _height) * _width + posmod(x, _width)
+				inside[i] = maxf(inside[i], radius - d)
+				if d < radius:
+					# The billow's nearness at this pixel: its middle's x + y, from the pixel's place in
+					# the tile, so billows over the tile's edge compare as they lie.
+					var depth := posmod(x, _width) + posmod(y, _height) - offset.x - offset.y
+					if depth > nearness[i]:
+						nearness[i] = depth
+						owner[i] = id
+						lean[i] = offset / radius
+	# Curls: on every third billow of some size, a spiral of ink low on its near side.
+	for id: int in domes.size():
+		var dome := domes[id]
+		if dome.z < 36.0 or id % 3 != 0:
+			continue
+		var centre := Vector2(dome.x, dome.y) + Vector2(0.38, 0.22) * dome.z
+		var turns := 1.4
+		var steps := 18
+		var spin := 1.0 if id % 2 == 0 else -1.0
+		var prev := centre
+		for s: int in range(1, steps + 1):
+			var t := float(s) / steps
+			var angle := spin * t * turns * TAU + TAU * 0.3
+			var point := centre + Vector2(cos(angle), sin(angle)) * dome.z * 0.26 * t
+			_ink_segment(prev, point, 1.5 + 0.5 * t, id, owner, ink)
+			prev = point
+	for i: int in count:
+		var l := lean[i] if owner[i] >= 0 else Vector2.ZERO
+		_rgb[i] = Color(0.5 + 0.5 * l.x, 0.5 + 0.5 * l.y, clampf(0.5 + 0.5 * inside[i] / CLOUD_FALL, 0.0, 1.0), 1.0)
+		_mask[i] = ink[i]
+
+
+## An ink stroke `width` pixels wide from `from` to `to`, on the pixels billow `id` owns only.
+func _ink_segment(from: Vector2, to: Vector2, width: float, id: int, owner: PackedInt32Array,
+		ink: PackedFloat32Array) -> void:
+	var half := width * 0.5
+	var low := Vector2(minf(from.x, to.x), minf(from.y, to.y)) - Vector2(half + 1, half + 1)
+	var high := Vector2(maxf(from.x, to.x), maxf(from.y, to.y)) + Vector2(half + 1, half + 1)
+	for py: int in range(floori(low.y), ceili(high.y)):
+		for px: int in range(floori(low.x), ceili(high.x)):
+			var i := posmod(py, _height) * _width + posmod(px, _width)
+			if owner[i] != id:
+				continue
+			var p := Vector2(px + 0.5, py + 0.5)
+			var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, from, to))
+			ink[i] = maxf(ink[i], clampf(half + 0.5 - d, 0.0, 1.0))
 
 
 ## A planet's ground atlas (GROUND_ATLASES): four tiles, quadrant q at column q % 2 and row q / 2

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://qxnp60i0n733"
+path="res://.godot/imported/liquid_marks.png-0d7af6c0b26ec8cebe9cae867cdcd1e4.image"
+
+[deps]
+
+source_file="res://assets/textures/liquid_marks.png"
+dest_files=["res://.godot/imported/liquid_marks.png-0d7af6c0b26ec8cebe9cae867cdcd1e4.image"]
+
+[params]
+
