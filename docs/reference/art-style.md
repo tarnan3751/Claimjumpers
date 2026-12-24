@@ -2776,7 +2776,10 @@ on the 160 px picture, 2.4 at 104, 1.8 at 72 and 1.5 at 56; on the small 2.6 at 
 36. The abilities' cards draw their pictures as large as a troop's, so the abilities' pictures at 104
 px and over (their own 224 px tier included) take the troop pictures' lighter edge (ModelPreview's
 keyline, ink and shadow, in step with the side); the resources' and the drone's keep the sticker's
-edge on every tier.
+edge on every tier. The abilities' edge is cleaned in the bake: their silhouettes are closed first (by
+0.9 of the edge's reach, `CLOSE_SHARE`), stray ink shells past the ink line's width are dropped, and the
+silhouette's own ink line is drawn in the edge pass at the large tiers, so the white edge is one even,
+continuous line round each picture.
 
 | Emblem | Large | Small | Triangles (large, small) |
 | --- | --- | --- | --- |

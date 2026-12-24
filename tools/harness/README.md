@@ -855,7 +855,8 @@ build's largest, shrunk by at most 1.6.
 that holds it (the small build in the three small ones; the abilities also in their own 224 px tier,
 and with the troop pictures' lighter edge from 104 px; four times over, MSAA, shrunk, the sticker's
 edge added, sharpened, any gap the model encloses filled with ink so the paper keyline runs round the
-outer silhouette only) and writes the sheet over
+outer silhouette only; for the abilities the silhouette also closed first, stray ink shells past the
+ink line's width dropped and the silhouette's ink line drawn in the edge pass) and writes the sheet over
 `assets/textures/emblems.png`, with a copy and a doubled view on the panel's colour
 (`emblems-on-panel-2x.png`) in its output directory, and the models' fingerprint beside the sheet,
 `assets/textures/emblems_fingerprint.txt` (per emblem and build its triangles and an MD5 of its meshes'

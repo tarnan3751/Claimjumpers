@@ -300,7 +300,11 @@ chunky yellow slab turned so its thickness shows, deeper orange-yellow sides and
 an electric blue starburst with a paler core and fat blue-white spark shards, the blue holding it on the
 tray's yellow block; **strike** (the orbital strike) a long cream warhead,
 its red nose down and forward, big red fins, a small flame and white speed streaks behind it, diving at
-the red-and-white strike marker lying on the ground a clear drop below. The pictures are baked, never
+the red-and-white strike marker lying on the ground a clear drop below. The abilities' pictures are
+edged with more care than the rest: their silhouettes are closed first, so the white edge runs round
+each picture as one smooth line over narrow gaps between parts, and their ink line is drawn round the
+silhouette in the edge pass rather than left to the models' ink shells, which a small part shows only on
+some sides. The pictures are baked, never
 rendered while the game runs: the `bake_emblems` scenario (`tools/harness/run.sh bake_emblems
 --rendered`) renders each model four times over its picture's side with MSAA, shrinks it, fills the
 gaps it encloses with ink (between the atom's rings and its core), edges it round its outer silhouette

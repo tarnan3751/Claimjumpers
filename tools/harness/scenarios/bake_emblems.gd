@@ -55,6 +55,10 @@ const LOOKS := [
 ## the side from which they do.
 const LIGHT_EDGE: Array[String] = ["swarm", "emp", "strike"]
 const TROOP_EDGE_FROM := 104
+## How far the abilities' silhouettes are closed before their edge is drawn (_edged's `close`), as a share
+## of the edge's reach (keyline and ink): narrow gaps between their parts are filled, so the edge runs
+## round each picture as one smooth line. The other emblems keep their edge as it was.
+const CLOSE_SHARE := 0.9
 const DISTANCE := 50.0
 
 
@@ -132,7 +136,7 @@ func _fingerprint() -> String:
 			lines.append("%s %s %d %s" % [name, "small" if small else "large", p.body.triangle_count(),
 				_md5(numbers.to_byte_array())])
 	lines.append("looks %s" % _md5(var_to_str([Emblems.POSES, HudIcon.EMBLEM_TIERS, LOOKS, LIGHT_EDGE,
-		TROOP_EDGE_FROM]).to_utf8_buffer()))
+		TROOP_EDGE_FROM, CLOSE_SHARE]).to_utf8_buffer()))
 	return "\n".join(lines) + "\n"
 
 
@@ -154,6 +158,8 @@ func _look(name: String, tier: int) -> Dictionary:
 		look["keyline"] = ModelPreview.KEYLINE * scale
 		look["ink"] = ModelPreview.EDGE_INK * scale
 		look["shadow"] = ModelPreview.EDGE_SHADOW * scale
+	if LIGHT_EDGE.has(name):
+		look["close"] = (float(look["keyline"]) + float(look["ink"])) * CLOSE_SHARE
 	return look
 
 
@@ -219,7 +225,10 @@ func _picture(main: MainScript, name: String, tier: int) -> Image:
 	image.convert(Image.FORMAT_RGBA8)
 	image.resize(side * 2, side * 2, Image.INTERPOLATE_LANCZOS)
 	_ink_holes(image)
-	var edged := _edged(image, float(look["keyline"]) * 2.0, float(look["ink"]) * 2.0, Vector2i((shadow * 2.0).round()))
+	if look.has("close"):
+		_drop_stray_ink(image, ceili(float(look["ink_line"]) * 2.0) + 2)
+	var edged := _edged(image, float(look["keyline"]) * 2.0, float(look["ink"]) * 2.0, Vector2i((shadow * 2.0).round()),
+		float(look.get("close", 0.0)) * 2.0, float(look["ink_line"]) * 2.0 if look.has("close") and float(look["keyline"]) > 0.0 else 0.0)
 	edged.resize(side, side, Image.INTERPOLATE_LANCZOS)
 	edged = _sharpened(edged, float(look["sharpen"]))
 	# Lanczos rings a little past the edge: no texel beyond the silhouette keeps a stray alpha, and
@@ -271,6 +280,31 @@ func _ink_holes(image: Image) -> void:
 				image.set_pixel(x, y, Color(Hud.INK, 1.0))
 
 
+## Clears the ink of `image` that lies more than `reach` texels from any coloured part: a model's ink
+## outline is drawn as a shell round each part, and where a shell's far rim shows past the part it reads as
+## a stray line or sliver in the sticker's edge; the outline proper, within the ink line's width of its
+## part, stays.
+func _drop_stray_ink(image: Image, reach: int) -> void:
+	var size := image.get_size()
+	var body := PackedByteArray()
+	body.resize(size.x * size.y)
+	for y: int in size.y:
+		for x: int in size.x:
+			var texel := image.get_pixel(x, y)
+			body[y * size.x + x] = 1 if texel.a > 0.5 and not _is_ink(texel) else 0
+	var away := _distance(body, size, reach)
+	for y: int in size.y:
+		for x: int in size.x:
+			var texel := image.get_pixel(x, y)
+			if texel.a > 0.0 and away[y * size.x + x] > float(reach) and _is_ink(texel):
+				image.set_pixel(x, y, Color(Hud.INK, 0.0))
+
+
+## Whether `texel` is the ink's colour (the outline's), near enough.
+func _is_ink(texel: Color) -> bool:
+	return maxf(absf(texel.r - MaterialKit.INK.r), maxf(absf(texel.g - MaterialKit.INK.g), absf(texel.b - MaterialKit.INK.b))) < 0.12
+
+
 ## `image` sharpened by `amount`: each texel pushed away from the mean of its 3x3 neighbourhood.
 func _sharpened(image: Image, amount: float) -> Image:
 	var size := image.get_size()
@@ -291,38 +325,47 @@ func _sharpened(image: Image, amount: float) -> Image:
 
 ## `model` (straight alpha) with the sticker's edge under it: paper `keyline` px past its silhouette,
 ## ink `ink` px past that, and the ink shape again offset by `shadow` px; each edge antialiased over its
-## last pixel, as picture_edge.gdshader draws them.
-func _edged(model: Image, keyline: float, ink: float, shadow: Vector2i) -> Image:
+## last pixel, as picture_edge.gdshader draws them; the silhouette first closed by `close` px, and an ink
+## line `line` px round its coloured parts under the model, when given.
+func _edged(model: Image, keyline: float, ink: float, shadow: Vector2i, close: float = 0.0,
+		line: float = 0.0) -> Image:
 	var size := model.get_size()
 	var reach := ceili(keyline + ink) + 1
 	var far := float(reach + 1)
-	# Each texel's distance along its row to the nearest covered texel (alpha over a half), at most far.
-	var across := PackedFloat32Array()
-	across.resize(size.x * size.y)
-	for y: int in size.y:
-		var last := -1000
-		for x: int in size.x:
-			if model.get_pixel(x, y).a > 0.5:
-				last = x
-			across[y * size.x + x] = minf(far, float(x - last))
-		last = 1000000
-		for x: int in range(size.x - 1, -1, -1):
-			if model.get_pixel(x, y).a > 0.5:
-				last = x
-			across[y * size.x + x] = minf(across[y * size.x + x], float(last - x))
-	# Down each column, the least of the distances across and down: the distance to the silhouette.
-	var away := PackedFloat32Array()
-	away.resize(size.x * size.y)
+	var covered := PackedByteArray()
+	covered.resize(size.x * size.y)
 	for y: int in size.y:
 		for x: int in size.x:
-			var nearest := far * far
-			for dy: int in range(-reach, reach + 1):
-				var row := y + dy
-				if row < 0 or row >= size.y:
-					continue
-				var dx := across[row * size.x + x]
-				nearest = minf(nearest, dx * dx + float(dy * dy))
-			away[y * size.x + x] = sqrt(nearest)
+			covered[y * size.x + x] = 1 if model.get_pixel(x, y).a > 0.5 else 0
+	# The silhouette's own ink line, `line` texels round the coloured parts, drawn here rather than left to
+	# the model's ink shells, which a small part shows only on some sides and with gaps.
+	var to_body := PackedFloat32Array()
+	if line > 0.0:
+		var body := PackedByteArray()
+		body.resize(size.x * size.y)
+		for y: int in size.y:
+			for x: int in size.x:
+				var texel := model.get_pixel(x, y)
+				body[y * size.x + x] = 1 if texel.a > 0.5 and not _is_ink(texel) else 0
+		to_body = _distance(body, size, ceili(line) + 1)
+		for i: int in covered.size():
+			if to_body[i] <= line:
+				covered[i] = 1
+	if close > 0.0:
+		# The silhouette closed by `close`: grown by it, then the growth taken back off, so a gap or notch
+		# narrower than twice it is filled and the edge runs round it as one smooth line, as a die-cut
+		# sticker's does, rather than dipping into it in slivers and notches.
+		var spread := ceili(close) + 1
+		var grown := _distance(covered, size, spread)
+		var outside := PackedByteArray()
+		outside.resize(covered.size())
+		for i: int in covered.size():
+			outside[i] = 1 if grown[i] > close else 0
+		var inside := _distance(outside, size, spread)
+		for i: int in covered.size():
+			if inside[i] > close:
+				covered[i] = 1
+	var away := _distance(covered, size, reach)
 	var out := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
 	for y: int in size.y:
 		for x: int in size.x:
@@ -338,7 +381,41 @@ func _edged(model: Image, keyline: float, ink: float, shadow: Vector2i) -> Image
 				cast = clampf(keyline + ink + 0.5 - cast_d, 0.0, 1.0)
 			var under := Color(Hud.INK, maxf(cast, edge))
 			under = under.lerp(Color(Hud.PAPER, 1.0), paper)
+			if line > 0.0:
+				under = under.lerp(Color(MaterialKit.INK, 1.0), clampf(line + 0.5 - to_body[y * size.x + x], 0.0, 1.0))
 			var top := model.get_pixel(x, y)
 			var rgb := Color(under.r, under.g, under.b).lerp(Color(top.r, top.g, top.b), top.a)
 			out.set_pixel(x, y, Color(rgb, top.a + under.a * (1.0 - top.a)))
 	return out
+
+
+## Each texel's distance to the nearest texel of `mask` (1), up to `reach` and a little past it: along its
+## row first, then down its column, the least of the distances across and down.
+func _distance(mask: PackedByteArray, size: Vector2i, reach: int) -> PackedFloat32Array:
+	var far := float(reach + 1)
+	var across := PackedFloat32Array()
+	across.resize(size.x * size.y)
+	for y: int in size.y:
+		var last := -1000000
+		for x: int in size.x:
+			if mask[y * size.x + x] == 1:
+				last = x
+			across[y * size.x + x] = minf(far, float(x - last))
+		last = 1000000
+		for x: int in range(size.x - 1, -1, -1):
+			if mask[y * size.x + x] == 1:
+				last = x
+			across[y * size.x + x] = minf(across[y * size.x + x], float(last - x))
+	var away := PackedFloat32Array()
+	away.resize(size.x * size.y)
+	for y: int in size.y:
+		for x: int in size.x:
+			var nearest := far * far
+			for dy: int in range(-reach, reach + 1):
+				var row := y + dy
+				if row < 0 or row >= size.y:
+					continue
+				var dx := across[row * size.x + x]
+				nearest = minf(nearest, dx * dx + float(dy * dy))
+			away[y * size.x + x] = sqrt(nearest)
+	return away
