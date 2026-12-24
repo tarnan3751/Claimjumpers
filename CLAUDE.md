@@ -86,6 +86,11 @@ with four variants each (`tools/gen_outposts.gd --sweep` checks their guarantees
 beside Build opens every training building's menu in one panel (the `train_menu` scenario); the
 abilities' pictures are photographs of models on the emblems' sheet; the target sheet says
 "Unprotected Storages".
+**The maintainer's third round of 2026-12-23 is built** (`docs/plans/changes-2026-12-23-3.md`):
+the sky's galaxies have pointed arms that grow out of a glowing nucleus and the comets' tails are
+faceted solids; a raid's water and a gas giant's cloud sea are redesigned, with cloud banks as
+models (the `raid_liquids` scenario); the Orbital Strike's picture loses its streaks and gains a
+flame, the EMP Burst's is a new model, and the abilities' white edge is cleaned.
 `docs/project_overview.md` holds the roadmap (§2.2), the known limitations (§2.3) and the
 decisions (§3). The numbers in `data/` are the retune's real timers and economy
 (`docs/plans/retune.md`); a debug build's dev cheats make them free and one second at most.
