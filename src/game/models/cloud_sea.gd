@@ -66,6 +66,8 @@ const LOW_RANGE := 16.0
 ## Each layer's shadows' picture's texels a side; the land's shadow's.
 const SHADE_SIZE := 1024
 const LAND_SIZE := 512
+## How many frames a stage's pictures are asked for again before the sea is given up.
+const TRIES := 30
 ## How far the whole sea lies under the mock-up's: its tallest top is then under the land's level.
 const SINK := 0.7
 ## The mock-up's sun by the screen, which lights the clouds (the maintainer's choice over the game's, which
@@ -78,7 +80,7 @@ const DEEP_DARK := 0.6
 const PALE_WHITE := 0.35
 const DEEP_INK := 0.5
 
-## The walk's picture.
+## The walk's picture (null once the sea is given up, _give_up).
 var picture: SubViewport
 ## The picture's size as a share of the view's, in pixels, each way. 1 everywhere: the lever if a
 ## phone's frame needs one (the clouds and their ink then show in blocks of 1 / share pixels).
@@ -96,8 +98,9 @@ var _shore_map: ImageTexture
 var _top_layout: ImageTexture
 var _low_layout: ImageTexture
 var _stage := Stage.TOP_LAYOUT
-## The stage's pictures while they are drawn.
+## The stage's pictures while they are drawn, and how many frames they have been asked for again.
 var _drawing: Array[SubViewport] = []
+var _asked_again := 0
 ## The camera's pitch, its sine and cotangent, and the way to the sun across the ground, as _process
 ## last saw them (0 until it has), for the pictures drawn from the view.
 var _rise := 0.0
@@ -124,10 +127,18 @@ func _drawn() -> void:
 		var image := port.get_texture().get_image()
 		if image == null or image.is_empty() or not _holds(image):
 			# Not drawn yet (the sea came into the scene too late in the frame, or left it): once more.
+			# A picture that never comes (a device that cannot make it) is given up, and the sea with
+			# it: the deep is then all there is.
+			_asked_again += 1
+			if _asked_again > TRIES:
+				push_warning("CloudSea: a picture was not drawn in %d frames; the cloud sea is left out" % TRIES)
+				_give_up()
+				return
 			for again: SubViewport in _drawing:
 				again.render_target_update_mode = SubViewport.UPDATE_ONCE
 			return
 		images.append(image)
+	_asked_again = 0
 	for port: SubViewport in _drawing:
 		remove_child(port)
 		port.free()
@@ -197,6 +208,18 @@ func setup(seed_value: int, palette: GroundPalette, biome: Biome, shore: Callabl
 		lay.set_shader_parameter("seed", _seed)
 		lay.set_shader_parameter("part", part)
 		_drawing.append(_asked(lay, Vector2i.ONE * int(SPAN) * (LAY_TEXELS if part == 0 else RISE_TEXELS)))
+
+
+## Frees the pictures being drawn and the walk's own, and asks for no more: the sea is never shown.
+func _give_up() -> void:
+	for port: SubViewport in _drawing:
+		remove_child(port)
+		port.free()
+	_drawing = []
+	_draw.set_shader_parameter(&"walk", null)
+	remove_child(picture)
+	picture.free()
+	picture = null
 
 
 ## The next stage: this one's pictures (`images`, as drawn, their SubViewports freed already, and
@@ -334,7 +357,7 @@ static func _rgb(colour: Color) -> Vector3:
 func _process(_delta: float) -> void:
 	var view := get_viewport()
 	var camera := view.get_camera_3d()
-	if camera == null:
+	if camera == null or picture == null:
 		return
 	var pixels := view.get_texture().get_size()
 	var wanted := Vector2i((pixels * share).round())

@@ -2384,7 +2384,8 @@ its own (below).
     sheet; the views and shadows), so no two large ones are drawn at once, and the sea is shown
     from its fourth frame. A SubViewport made while the scene's nodes are processed is not drawn
     in that frame, so the stages are run after each frame is drawn, and a picture is taken only
-    once it holds something (an undrawn one reads as clear everywhere). One thing 8 bits cost: a smooth lookup of 8-bit channels is only
+    once it holds something (an undrawn one reads as clear everywhere); one that has not come in
+    30 frames is given up, and the sea with it, the deep left showing. One thing 8 bits cost: a smooth lookup of 8-bit channels is only
     about as fine as sixteen bits however many channels a value is spread over, and the light's
     looks, which take a slope from the difference of two heights 0.28 apart, came out ragged on
     gentle slopes. So the rise across the looks is drawn as a picture of its own, and a frame
