@@ -6,17 +6,22 @@ extends HarnessScenario
 ##
 ## Checked, headless too: every liquid is one surface on liquid.gdshader with the water's marks (a
 ## cloud sea's, its deep), the home has none; a gas giant stands a cloud sea (_check_sea: the
-## catalog's sheet at its size, the sea's picture), and no other land one.
+## catalog's sheet at its size, the sea's picture), and no other land one. A headless run draws
+## nothing, so the sea itself (its pictures, its colours, its place on the screen) is checked only
+## rendered.
 ##
 ## Rendered, for SEEDS and the hardest seas and skies over SCAN seeds (the most orange sea, the
 ## pinkest, the darkest, the palest giant), the animation clock held at CLOCK, the camera's scene
 ## bottom the land's: the land at the game's widest view, its camera's widest zoom
 ## (IsoCamera.MAX_ZOOM_SIZE) at the corner of its bounds away from it ("wide-<kind>-<seed>"), at that
-## zoom over the field ("normal-…"), close on the nearest wet ground or the shelf's edge ("close-…");
-## on a giant, the sea is on the screen by then and its top clouds' layout is read back
-## (_check_layout): the cloud covers COVER of the sea, and no top stands over the land's level;
-## then, the clock running, a strip of STRIP frames STRIP_MS apart on the last close view for the
-## first ocean and the first giant ("strip-…"). In each of those views and at the widest zoom at
+## zoom over the field ("normal-…"), close on the nearest wet ground or, on a giant, on the sea
+## SEA_OUT past the shelf's edge ("close-…"; the camera's bounds are let out for it, so it is nearer
+## the clouds than a player comes, to see them and their motion); on a giant, the wide view is taken once more with the
+## sea hidden and the two compared (_check_screen: the sea changes SEA_SHARE of the screen at least,
+## and LIT_SHARE of the screen at least is the top clouds' lit tone), and its top clouds' layout is
+## read back (_check_layout): the cloud covers COVER of the sea, and no top stands over the land's
+## level; then, the clock running, a strip of STRIP frames STRIP_MS apart on the last close view for
+## the first ocean and the first giant ("strip-…"), the giant's of its clouds sliding. In each of those views and at the widest zoom at
 ## each corner of the bounds, the sky is swapped for VOID for a frame and its pixels counted: at most
 ## VOID_PIXELS in all, so nothing a player can reach looks through the land into the void. Then the
 ## budget (_budget).
@@ -29,12 +34,24 @@ const CLOSE := 16.0
 const STRIP := 8
 const STRIP_MS := 300
 ## The catalog's sheet's size, and the share of a cloud sea its top clouds cover, least and most
-## (every planet is dealt the same number of pieces; what they cover varies with their overlaps).
+## (the pieces are dealt, so planets differ little: by where the masses fall and how pieces overlap).
 const SHEET := Vector2i(4096, 3072)
 const COVER := Vector2(0.4, 0.6)
-## The budget (_budget) and its frames.
+## A giant's close view: how far past the shelf's edge it looks, and how far the camera's bounds are
+## let out for it. Its wide view (_check_screen): the
+## least share of the screen the sea changes, how far a channel must differ (of 255) to count, the
+## least share of the screen in the top clouds' lit tone, and how near a channel must be to count.
+const SEA_OUT := 10.0
+const SEA_REACH := 60.0
+const SEA_SHARE := 0.2
+const SEA_DIFFERS := 8
+const LIT_SHARE := 0.02
+const LIT_NEAR := 6
+## The budget (_budget) and its frames: a giant's draw calls over the ocean's, and the draw calls and
+## primitives its sea may add to its own frame.
 const DRAW_SLACK := 6
-const SEA_PRIMITIVES := 64
+const SEA_DRAWS := 2
+const SEA_PRIMITIVES := 8
 const FRAME_SHARE := 1.5
 const COST_SETTLE := 20
 const COST_FRAMES := 120
@@ -87,6 +104,8 @@ func run(main: MainScript) -> void:
 		await screenshot("wide-%s-%d" % [kind, seed_value])
 		var void_at := {}
 		void_at["wide"] = await _void_pixels(main)
+		if view.cloud_sea != null:
+			await _check_screen(main, view, kind, seed_value)
 		for corner: Vector2 in [bounds.position, Vector2(bounds.end.x, bounds.position.y), bounds.end,
 				Vector2(bounds.position.x, bounds.end.y)]:
 			frame_world(main, IsoCamera.MAX_ZOOM_SIZE, Vector3(corner.x, 0, corner.y))
@@ -96,7 +115,9 @@ func run(main: MainScript) -> void:
 		await frames(4)
 		await screenshot("normal-%s-%d" % [kind, seed_value])
 		void_at["normal"] = await _void_pixels(main)
-		var wet := _nearest_wet(view)
+		var wet := _nearest_wet(view) if view.cloud_sea == null else _at_sea(view)
+		if view.cloud_sea != null:
+			main.camera.bounds = bounds.grow(SEA_REACH)
 		frame_world(main, CLOSE, wet)
 		await frames(4)
 		await screenshot("close-%s-%d" % [kind, seed_value])
@@ -113,6 +134,7 @@ func run(main: MainScript) -> void:
 			stripped[kind] = true
 			await strip("strip-%s-%d" % [kind, seed_value], STRIP, STRIP_MS)
 		main.camera.scene_bottom = IsoCamera.SCENE_BOTTOM
+		main.camera.bounds = bounds
 		main.remove_child(view)
 		view.free()
 		main.add_child(main.base_view)
@@ -123,10 +145,11 @@ func run(main: MainScript) -> void:
 ## The budget, after the shots (so measuring changes none): the home, the first ocean of `seeds` and
 ## each giant at the widest view, BUDGET_ROUNDS rounds of a COST_FRAMES window each in turn (so the
 ## machine's drift falls on all alike), each one's median window taken: a giant's draw calls
-## DRAW_SLACK over the ocean's at most, its primitives SEA_PRIMITIVES over the ocean's at most (its
-## sea is flat pictures, a few triangles each), and, in a shown run only (a hidden window's frames
-## are never presented, so their times are not the game's), its frame time FRAME_SHARE of the
-## ocean's at most. Vsync is off and the frame rate uncapped while it measures.
+## DRAW_SLACK over the ocean's at most; what its sea adds to its own frame (the frame with the sea
+## shown against hidden, its pictures drawn either way) SEA_DRAWS draw calls and SEA_PRIMITIVES
+## primitives at most (the sea is one quad); and, in a shown run only (a hidden window's frames are
+## never presented, so their times are not the game's), its frame time FRAME_SHARE of the ocean's
+## at most. Vsync is off and the frame rate uncapped while it measures.
 func _budget(main: MainScript, seeds: Array[int]) -> void:
 	var names: Array[String] = ["home"]
 	var views: Array[Node3D] = [main.base_view]
@@ -143,9 +166,11 @@ func _budget(main: MainScript, seeds: Array[int]) -> void:
 	Engine.max_fps = 0
 	var bounds: Rect2 = main.camera.bounds
 	var counts: Array[Vector2i] = []
+	var bare: Array[Vector2i] = []
 	var times: Array[PackedFloat32Array] = []
 	for k: int in views.size():
 		counts.append(Vector2i.ZERO)
+		bare.append(Vector2i.ZERO)
 		times.append(PackedFloat32Array())
 	main.remove_child(main.base_view)
 	for round_no: int in BUDGET_ROUNDS:
@@ -156,8 +181,14 @@ func _budget(main: MainScript, seeds: Array[int]) -> void:
 			frame_world(main, IsoCamera.MAX_ZOOM_SIZE, Vector3(bounds.position.x, 0, bounds.position.y))
 			await frames(COST_SETTLE)
 			if round_no == 0:
-				counts[k] = Vector2i(int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
-					int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
+				counts[k] = _frame_counts()
+				var sea := (view as BaseView).cloud_sea
+				if sea != null:
+					sea.visible = false
+					await frames(3)
+					bare[k] = _frame_counts()
+					sea.visible = true
+					await frames(3)
 			var began := Time.get_ticks_usec()
 			await frames(COST_FRAMES)
 			times[k].append((Time.get_ticks_usec() - began) / 1000.0 / COST_FRAMES)
@@ -177,12 +208,19 @@ func _budget(main: MainScript, seeds: Array[int]) -> void:
 	for k: int in views.size():
 		if names[k].begins_with("giant") and ocean >= 0:
 			var timed := harness.hide_window or times[k][0] <= times[ocean][0] * FRAME_SHARE
-			check(counts[k].x <= counts[ocean].x + DRAW_SLACK and counts[k].y <= counts[ocean].y + SEA_PRIMITIVES and timed,
-				"%s: within the budget (%d draws against the ocean's %d, %d primitives against the ocean's %d, %.2f ms against the ocean's %.2f%s)"
-				% [names[k], counts[k].x, counts[ocean].x, counts[k].y, counts[ocean].y, times[k][0], times[ocean][0],
+			var adds := counts[k] - bare[k]
+			check(counts[k].x <= counts[ocean].x + DRAW_SLACK and adds.x <= SEA_DRAWS and adds.y <= SEA_PRIMITIVES and timed,
+				"%s: within the budget (%d draws against the ocean's %d, its sea adding %d draws and %d primitives to its frame, %.2f ms against the ocean's %.2f%s)"
+				% [names[k], counts[k].x, counts[ocean].x, adds.x, adds.y, times[k][0], times[ocean][0],
 				", not judged: the window is hidden" if harness.hide_window else ""])
 	for k: int in range(1, views.size()):
 		views[k].free()
+
+
+## The frame's draw calls and primitives.
+static func _frame_counts() -> Vector2i:
+	return Vector2i(int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
 
 
 ## The seeds over SCAN of the most orange sea, the pinkest, the darkest, and the palest giant.
@@ -221,6 +259,50 @@ static func _nearest_wet(view: BaseView) -> Vector3:
 	return at
 
 
+## A point out on a cloud sea, SEA_OUT past the shelf's edge at least: the nearest to the field.
+static func _at_sea(view: BaseView) -> Vector3:
+	var at := Vector3(-40, 0, -40)
+	var best := INF
+	for x: int in range(-60, 61, 2):
+		for z: int in range(-60, 61, 2):
+			if view.shore_out(x, z) >= SEA_OUT and Vector2(x, z).length() < best:
+				best = Vector2(x, z).length()
+				at = Vector3(x, 0, z)
+	return at
+
+
+## A cloud sea on the screen, at the view the camera stands at: the frame with the sea against the
+## frame with it hidden (the deep then shows where it was). The sea changes SEA_SHARE of the screen
+## at least, so its quad draws and what it draws is not the deep; and LIT_SHARE of the screen at
+## least is within LIT_NEAR of the top clouds' lit tone as CloudSea mixes it, so the walk paints the
+## palette's colours and the screen shows them as given.
+func _check_screen(main: MainScript, view: BaseView, kind: String, seed_value: int) -> void:
+	var sea := view.cloud_sea
+	check(sea.shown(), "%s %d: the cloud sea's pictures are drawn and it is on the screen" % [kind, seed_value])
+	var with_sea := main.get_viewport().get_texture().get_image()
+	with_sea.convert(Image.FORMAT_RGBA8)
+	sea.visible = false
+	await frames(2)
+	var without := main.get_viewport().get_texture().get_image()
+	without.convert(Image.FORMAT_RGBA8)
+	sea.visible = true
+	await frames(2)
+	var lit := view.palette.liquid_shallow.lerp(Color.WHITE, CloudSea.PALE_WHITE)
+	var a := with_sea.get_data()
+	var b := without.get_data()
+	var changed := 0
+	var toned := 0
+	for i: int in range(0, a.size(), 4):
+		if absi(a[i] - b[i]) > SEA_DIFFERS or absi(a[i + 1] - b[i + 1]) > SEA_DIFFERS or absi(a[i + 2] - b[i + 2]) > SEA_DIFFERS:
+			changed += 1
+		if absi(a[i] - lit.r8) <= LIT_NEAR and absi(a[i + 1] - lit.g8) <= LIT_NEAR and absi(a[i + 2] - lit.b8) <= LIT_NEAR:
+			toned += 1
+	var pixels := maxi(a.size() / 4, 1)
+	check(float(changed) / pixels >= SEA_SHARE and float(toned) / pixels >= LIT_SHARE,
+		"%s %d: the cloud sea shows at the widest view (it changes %.0f%% of the screen, %.0f%% at least; %.1f%% in its lit tone, %.0f%% at least)"
+		% [kind, seed_value, 100.0 * changed / pixels, SEA_SHARE * 100.0, 100.0 * toned / pixels, LIT_SHARE * 100.0])
+
+
 ## How many pixels of the next frame show the void, the sky behind the land: the sky swapped for
 ## VOID while it is drawn, then put back.
 func _void_pixels(main: MainScript) -> int:
@@ -255,13 +337,12 @@ func _check_sea(view: BaseView, kind: String, seed_value: int) -> void:
 		"%s %d: a cloud sea, its catalog's sheet %s (%s wanted), its picture kept finely" % [kind, seed_value, size, SHEET])
 
 
-## A cloud sea's top clouds, from their layout read back (rendered runs): the sea is on the screen,
-## the cloud covers between COVER's two shares of it, and no top stands over the land's level (the
+## A cloud sea's top clouds, from their layout read back (rendered runs): the cloud covers between
+## COVER's two shares of the sea, and no top stands over the land's level (the
 ## mock-up's heights lie CloudSea.SINK over the game's), so no cloud hides the land's edge. Every
 ## fourth texel each way is read.
 func _check_layout(view: BaseView, kind: String, seed_value: int) -> void:
 	var sea := view.cloud_sea
-	check(sea.shown(), "%s %d: the cloud sea's pictures are drawn and it is on the screen" % [kind, seed_value])
 	var picture := sea.layout_image()
 	var read := 0
 	var cloud := 0

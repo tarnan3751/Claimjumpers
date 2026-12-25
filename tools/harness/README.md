@@ -592,21 +592,26 @@ half-float); no other land has one. Rendered, at seeds 7, 8 (oceans), 13, 30 (gi
 sea, the pinkest, the darkest and the palest giant over 600 seeds, the animation clock held, the
 camera's scene bottom the land's: the land at the game's widest view, the camera's widest zoom (44)
 at the corner of its bounds away from it (`wide-<kind>-<seed>`), at that zoom over the field
-(`normal-…`) and close on the nearest wet ground or the shelf's edge (`close-…`); on a giant the sea
-is on the screen by then, and its top clouds' layout is read back: the cloud covers 40 % to 60 % of
-the sea (logged), and no top stands over the land's level; then, the clock
+(`normal-…`) and close on the nearest wet ground or, on a giant, on the sea 10 past the shelf's edge,
+the camera's bounds let out for it (`close-…`); on a giant the wide view is compared with the same
+view with the sea hidden (the sea changes at least 20 % of the screen, and at least 2 % of the screen
+is the top clouds' lit tone: so the sea draws, and in the palette's colours), and its top clouds'
+layout is read back: the cloud covers 40 % to 60 % of the sea (logged), and no top stands over the
+land's level; then, the clock
 running, a strip of eight frames 0.3 s apart on the first ocean's and the first giant's last close
-view (`strip-…`). In each of those views, and at the widest zoom at each corner of the bounds, the sky
+view (`strip-…`), the giant's of its clouds sliding. A headless run draws nothing, so it checks none
+of the sea but that it is built. In each of those views, and at the widest zoom at each corner of the bounds, the sky
 is swapped for magenta for a frame and its pixels counted: any shows the void through the land, and
 fails the run. Then the budget, after the shots: at the widest view with vsync off, the home's, the
 first ocean's and each giant's draw calls, primitives and frame time (seven rounds of a 120-frame
 window each in turn, each one's median window) logged: a giant within 6 draw calls of
-the ocean and 64 primitives of it (its sea is flat pictures), and in a shown run (`--show`; a hidden
+the ocean, its sea adding at most 2 draw calls and 8 primitives to its own frame (the frame with the
+sea shown against hidden; the sea is one quad), and in a shown run (`--show`; a hidden
 window's frames are never presented) its frame within 1.5 times the ocean's. Comparing its shots
 with another build's: `frame_world` leaves float residue that depends on where the camera stood
 before, so a shot can differ by a few hundred pixels with the run's order alone (474 and 920 on jungle
 11 with no giant in the run); compare a land alone, framed straight from the start, before chasing it.
-About four minutes rendered.
+About a minute rendered.
 
 `scenarios/battle_view.gd` drives the battle view and its attack HUD
 (`docs/reference/battle-view.md`, `docs/reference/hud.md`, **Battle HUD**) on the debug build's
