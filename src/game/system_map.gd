@@ -155,7 +155,7 @@ const MARKER_SCALE := 1.2
 const SWITCH_IN := 0.8
 const SWITCH_OUT := 0.8
 const QUICK_FADE := 0.2
-## The star map's shape over its progress p (0 the base, 1 the system), as the mock the maintainer chose
+## The star map's shape over its progress p (0 the base, 1 the system), as the reference mock-up
 ## drew it on a screen 720 px tall: the line's height, and the share of p it grows across in; when its
 ## opening starts and how long it takes; the dim's most and its share of p; the tint's fade, and the
 ## edges'.

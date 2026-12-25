@@ -29,13 +29,13 @@ stop and ask rather than guess.
 4. Work in a clone of your own, never in the main working tree: `git clone` the repository under
    your scratch directory (or reuse your lane's clone, fetched and reset to the current `main`).
    There is nothing to install; the first `tools/gates.sh` run imports the project, which
-   registers the `class_name` scripts and writes the `.godot/` cache. The main tree at
-   `<the main working tree>` is the coordinator's; you read it, you never
+   registers the `class_name` scripts and writes the `.godot/` cache. The main tree (the
+   repository your clone was made from) is the coordinator's; you read it, you never
    write to it or its index.
    Run Godot only in your clone, and only through the gate and the harness: `tools/gates.sh`,
    `tools/run_tests.sh`, `--check-only`, and `tools/harness/run.sh`. **Never run the game
    normally** (`$GODOT --path .`, with or without `--headless`, and never the editor): it opens
-   the maintainer's real save at `user://base.json` whatever tree it runs in. The `godot` MCP tools
+   the real save at `user://base.json` whatever tree it runs in. The `godot` MCP tools
    are the coordinator's instance on the main tree, not yours. `GODOT` names the engine binary
    (`export GODOT=/Applications/Godot.app/Contents/MacOS/Godot`); every tools script falls back
    to that path when neither `GODOT` nor `godot` on `PATH` is set.

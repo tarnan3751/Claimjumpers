@@ -1,5 +1,5 @@
 // The cloud sea's shared arithmetic (docs/reference/art-style.md, **Liquids**): the hashes, the
-// noise, the round lumps and the smooth joins of the mock-up the maintainer chose from, as its harness had
+// noise, the round lumps and the smooth joins of the reference mock-up, as its harness had
 // them, for every shader that works the clouds out (cloud_piece, cloud_lay, cloud_low), and how the
 // pictures keep a height in 8-bit channels (all of them).
 

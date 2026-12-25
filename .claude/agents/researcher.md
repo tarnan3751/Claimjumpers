@@ -39,7 +39,7 @@ and what decision rests on it; you return a sourced answer it can act on.
   pure-logic `src/core` that the server will later replay in headless Godot, game data in JSON
   shared with the server. Point out when an option conflicts with those.
 - **Read-only.** Never create or edit project files. **Never run Godot**: a run writes the
-  `.godot/` cache and `*.uid` files, and a normal run opens the maintainer's save. Bash is for
+  `.godot/` cache and `*.uid` files, and a normal run opens the real save. Bash is for
   read-only inspection (`grep` over `.godot-api/`, `git log`, `cat`). Never install anything.
 - **Don't pad.** If the answer is one verified fact, say it in one line and give the source.
 

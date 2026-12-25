@@ -1,7 +1,7 @@
 extends SceneTree
 ## Draws the system sky's six comets into the far features' sheet
 ## (assets/textures/sky_features.png, the cells SpaceBackdrop.feature_cell gives the comets), by
-## the same arithmetic as the mock-up the maintainer approved (docs/plans/changes-2026-12-24.md):
+## the same arithmetic as their reference mock-up (docs/plans/changes-2026-12-24.md):
 ## nothing is photographed and nothing is modelled, every pixel is worked out. Run it after an import,
 ## from the project root:
 ##

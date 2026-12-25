@@ -1,6 +1,22 @@
 # The sound pass (2026-10-29)
 
-## 1. The ask and the method
+The record of the sound pass, done after the UI pass. Its scope: specific, well-made generated sounds
+for the defences, the army, shooting, explosions and impacts; sound effects across the game for opening
+menus, starting battles and tapping buildings, and for any other moment that should sound; free music
+for combat and the base that fits the game's style and setting; and a review for gaps (missing sounds,
+stutters, hitches) before delivery. `docs/project_overview.md` §3.1 holds the
+decisions; `docs/reference/audio.md` describes the sound as it is now; this file holds the method, what
+was built, the numbers and what was left.
+
+## 1. The scope and the method
+
+The agents building the pass cannot listen, so the pass was run on objective checks, with a listening
+check left for the end. The order: an inventory of every moment that could sound, written from the code (every hook as
+`path:line`, by surface); the engine facts (an `AudioStreamWAV` written by a tool script must set its
+16-bit format, `save_to_wav` writes the file, the default WAV import is QOA so the `.import` files pin
+PCM, no runtime synthesis on phones); a sound identity written down before any recipe (`audio.md`, **The
+identity**: friendly comic synth, toy-like rather than 8-bit harsh, short); then the foundation, then
+three hook lanes on it, each reviewed.
 
 - **The generator and the node first.** `tools/gen_sounds.gd` renders every recipe of `Sounds.TABLE`
   to `assets/audio/sfx/<key>.wav` deterministically (a seed per key, byte-reproducible: a regeneration
@@ -11,6 +27,16 @@
   stealing, loops, a ring of scheduled plays, music crossfades, stings that duck the music, and the
   volumes in a `ConfigFile`. The harness records every play, so a scenario checks what sounded, when,
   and how many times (`heard_counts`, `check_heard`).
+- **Silent testing.** A rule from the first day: no test sound through the Mac's
+  speakers. `tools/harness/run.sh` runs every scenario on Godot's Dummy audio driver, on which players
+  play and finish as on a real one; `--audible` exists for a person listening and no lane uses it.
+- **The music**, chosen from 17 CC0 candidates downloaded with their licence records and compared on a
+  page of 60 s loudness-matched previews: the Gravity Turn pair (vitalezzz, calm for the base, action
+  for battle, written to crossfade). The CC0 victory sting was not used; the sting is generated. The composer's lossless loop files, kept whole (bar-exact: 96 and 176 bars at
+  130 BPM), a 10 ms tail fade, -18 and -16 LUFS, Ogg Vorbis through `oggenc`, `LICENSES.md` beside
+  them. Landing the music showed that the engine reports a playing sound as leaked at exit, so `main`
+  now owns quitting: `Audio.shut_down()` (silence, then refuse every later play) and a 0.3 s settle
+  before `quit()`, the gate's boot through `--quit-frames`.
 - **The UI, the base and the expedition**: every tap from the HUD's and the sector map's button
   helpers by the kind of button, the panels, the toasts by kind and the refusal's buzz once a frame,
   placing (the ghost ticking from cell to cell, lower over a cell it cannot take, the confirm's thunk
@@ -21,6 +47,16 @@
   and the settings gear (Music and Sound sliders, Mute, kept in the settings file beside the save). On
   the way, the construction drone's release while the base view is out of the tree (the
   `!is_inside_tree()` error every battle had logged since the model pass) was fixed.
+- **The battle**: a shot per weapon kind with overrides per type, a landing per impact kind, hits by
+  what was hit, falls and collapses, deaths by class with their fireball, traps springing and blasting,
+  shields up and down, the EMP, the gravity well, the strike's whine and landing, the swarm, deploys by
+  class, the air units' hum, the attack HUD's stars, loot, timer warning, speed and End, the stings
+  redone (a C major arpeggio into a chorused chord with a sparkle; a slow A minor fall, which did
+  not work when listened to, replaced by its mirror: a falling C minor arpeggio onto a held low chord),
+  a battle bed.
+  Every dated sound goes through `BattleEffects.sound(key, at)`, scheduled in real seconds divided by
+  the view's speed, and the ring is dropped when the battle ends, on a surrender and on Return, so
+  nothing in flight sounds over the result or the base.
 
 Each lane's review measured the files independently (ffmpeg and numpy, never ears): format, peak, DC,
 edge samples, gaps, durations against their use, loop seams against the ordinary step, the loudness
@@ -37,11 +73,11 @@ whine was waiting).
 
 | Area | Commits |
 |---|---|
-| The silent harness: `run.sh` on the Dummy audio driver, `--audible` for a person | `7670e81` |
-| The foundation: the `Audio` node (`3ba9c33`), the generator and the first 14 effects (`6c28050`), the first hooks (`b9300b0`), the `sounds` scenario and the profile's audio column (`f7bc42a`), `docs/reference/audio.md` (`1ccf991`) | `3ba9c33`..`1ccf991` |
-| The music: the Gravity Turn tracks with `LICENSES.md` (`2308d95`), `main` owning the quit (`b9c4f52`), the crossfades at boot, battle and return (`6814801`), docs (`9251507`) | `2308d95`..`9251507` |
-| The UI, base and expedition: taps from the button helpers (`81dd5ed`), placing and moving (`52f1410`), completions, toasts, a full meter and the boot (`85f46db`), the laser and the ambience (`52cb248`), the drone's out-of-tree release (`b38ba4a`), the sector map (`ec04949`), the settings gear (`35cc84d`), every scenario's sound checks (`6974adb`), the 0.3 s settle (`91b6d28`), docs (`9546e35`) | `81dd5ed`..`9546e35` |
-| The battle: weapons and impacts (`3c5568b`), hits, collapses, deaths and traps (`7533a75`), shields, EMP, gravity well and abilities (`9e57a60`), the attack HUD, the stings and the beds (`e48b088`), every hook with `drop_scheduled` (`b9cb0d1`), the `sounds_battle` scenario (`1764edf`), docs (`f17bd62`) | `3c5568b`..`f17bd62` |
+| The silent harness: `run.sh` on the Dummy audio driver, `--audible` for a person | `a9b8cde` |
+| The foundation: the `Audio` node (`1fb742f`), the generator and the first 14 effects (`1a7ef6b`), the first hooks (`ca4be68`), the `sounds` scenario and the profile's audio column (`3986ac5`), `docs/reference/audio.md` (`e97060f`) | `1fb742f`..`e97060f` |
+| The music: the Gravity Turn tracks with `LICENSES.md` (`b314b9c`), `main` owning the quit (`002a155`), the crossfades at boot, battle and return (`e583896`), docs (`ef3a67a`) | `b314b9c`..`ef3a67a` |
+| The UI, base and expedition: taps from the button helpers (`87853b8`), placing and moving (`19ac5eb`), completions, toasts, a full meter and the boot (`81225ad`), the laser and the ambience (`1634209`), the drone's out-of-tree release (`e21f6fe`), the sector map (`8a76e73`), the settings gear (`3aaa383`), every scenario's sound checks (`261e98b`), the 0.3 s settle (`4d77147`), docs (`f2e6f7e`) | `87853b8`..`f2e6f7e` |
+| The battle: weapons and impacts (`2018ccc`), hits, collapses, deaths and traps (`72817a5`), shields, EMP, gravity well and abilities (`9fda09d`), the attack HUD, the stings and the beds (`dbdd917`), every hook with `drop_scheduled` (`97eebb6`), the `sounds_battle` scenario (`b85cb54`), docs (`13880df`) | `2018ccc`..`13880df` |
 
 ## 3. Numbers
 
@@ -68,6 +104,8 @@ Recorded in `docs/project_overview.md` §3.1, in short:
   the file; the stings and the ambience generated, so every short sound is one voice in one identity.
 - **The identity** is written down and every recipe is held to it; nothing harsh for its own sake.
 - **No runtime synthesis**: WAVs rendered by a tool script, imported as PCM, loaded by path.
+- **Objective checks stand in for ears**: the generator refuses a bad file; the reviews measure; a
+  listening check comes at the end.
 - **The harness is silent**; `--audible` is for a person.
 - **`main` owns quitting**, with a 0.3 s settle after `Audio.shut_down()`.
 - **A tap and its outcome layer** (the click, then the open or the thunk); a place is the confirm's
@@ -79,6 +117,8 @@ Recorded in `docs/project_overview.md` §3.1, in short:
 
 ## 5. Levers not pulled, and what is left
 
+- **The listening check.** Every effect is on a sound board page; flagged recipes come back
+  for retuning, `-- --only=<key,...>` regenerating the few that change.
 - Android's back button quits the engine directly (`SceneTree.quit_on_go_back`), skipping `main`'s
   save and quit; handle `NOTIFICATION_WM_GO_BACK_REQUEST` when the phone build comes.
 - A battle sound scheduled in real time mistimes if the speed toggles while it waits.
@@ -94,3 +134,7 @@ Recorded in `docs/project_overview.md` §3.1, in short:
 
 ## 6. Hearing it again
 
+In the game: `tools/harness/run.sh sounds --rendered
+--audible` or `sounds_battle --rendered --audible`, for a person listening only. Regenerate after a
+recipe change with `$GODOT --headless --path . -s res://tools/gen_sounds.gd`, which prints a row per key
+(seconds, peak, loudness, `ok` or the check it failed).

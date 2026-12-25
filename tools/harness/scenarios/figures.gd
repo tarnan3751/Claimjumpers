@@ -1,6 +1,6 @@
 extends HarnessScenario
 ## The humanoid design study (docs/reference/art-style.md, **Figures**): the colonist and the
-## automaton (Figures) for the maintainer to judge from screenshots. On the field, the base's own views
+## automaton (Figures), to be judged from screenshots. On the field, the base's own views
 ## hidden, a row across the screen, each figure on a small concrete pad, turned a little off the
 ## camera so its depth shows, the striding ones in profile, walking towards the screen's left, so
 ## the stride shows: the colonist at 3, 3.5 (the primary) and 4.25 heads in the stance, the primary

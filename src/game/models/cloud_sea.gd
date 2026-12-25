@@ -1,7 +1,7 @@
 class_name CloudSea
 extends Node3D
 ## A gas giant's cloud sea (BaseView._build_cloud_sea; docs/reference/art-style.md, **Liquids**): the
-## mock-up the maintainer chose from, Cumulus Sea's top clouds over Drawn Wind's lower layer, which rises
+## reference mock-up, Cumulus Sea's top clouds over Drawn Wind's lower layer, which rises
 ## and falls. Everything of the clouds' shape and light is worked out once, when the planet is built,
 ## into pictures; a frame only looks them up.
 ##
@@ -70,7 +70,7 @@ const LAND_SIZE := 512
 const TRIES := 30
 ## How far the whole sea lies under the mock-up's: its tallest top is then under the land's level.
 const SINK := 0.7
-## The mock-up's sun by the screen, which lights the clouds (the maintainer's choice over the game's, which
+## The mock-up's sun by the screen, which lights the clouds (chosen over the game's, which
 ## stands high and in front and flattens them): its share across the screen and into the picture, and
 ## its rise.
 const SUN_BY_SCREEN := Vector3(-0.3833, 0.6633, 0.643)

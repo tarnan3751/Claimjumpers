@@ -2,7 +2,7 @@
 
 A scripted driver for behaviour checks: it boots the real game scene on an isolated save,
 runs a scenario that acts on it the way a player does, and writes a log and screenshots.
-It is how a developer or reviewer verifies a change in a clone without touching the maintainer's
+It is how a developer or reviewer verifies a change in a clone without touching the real
 save, and how the coordinator sees a change without clicking through it. It is not a test
 runner: logic has tests under `test/`; the harness checks what the tests cannot, the wiring
 between `src/core`, `src/game` and the scene.
@@ -70,7 +70,7 @@ out of the way and it gives the keyboard back:
   this run's, nor the coordinator's or another lane's. Godot holds the focus for a sample at
   most, and the person's app is frontmost at the end. `--keep-focus` lets Godot keep it, for a person who wants to use the window. Elsewhere
   the watcher does nothing.
-- At most two rendered runs happen on a machine at once (the maintainer's word, 2026-12-23;
+- At most two rendered runs happen on a machine at once (decided 2026-12-23;
   `HARNESS_RENDER_SLOTS` sets another number): `run.sh` holds one of two lock directories,
   `${TMPDIR:-/tmp}/space-game-harness-rendered.lock` and the same with `.2` (made with `mkdir`,
   which is atomic), for the run and removes it on exit, a failure or an interrupt. A rendered
@@ -108,7 +108,7 @@ Godot logs it as a `SCRIPT ERROR`, which fails the run in `run.sh`.
 - **The save.** `run.sh` passes `--save-path=<out>/base.json` after `--`; `main.gd` reads it
   from `OS.get_cmdline_user_args()` and loads and saves there instead of `user://base.json`.
   The driver refuses a save path under `user://`. This is the only way to boot the game in a
-  clone: `$GODOT --path .` without the argument opens the maintainer's real save.
+  clone: `$GODOT --path .` without the argument opens the real save.
 - **The numbers.** `run.sh` also passes `--no-cheats`. Without it, a debug build (the editor
   binary the harness runs on) applies the dev cheats (`Catalog.apply_dev_cheats`: every level
   free and built in one second at most) and the HUD shows the resources as infinite; with it,
@@ -510,7 +510,7 @@ planets always near) and rendered on 16:9 and 20:9. Rendered, with the checks of
 frame is a jump of its own), strips of a slow pan, pans carrying labels off the right and left
 edges and off the bottom and top and back (`edges-x`, `edges-y`), the near/far switch and a label
 giving way to the sheet and coming back, with the game's count and eight targets on both shapes. The checks fail on the
-labels as they were before they eased (`2190d15`). About a minute and a half headless, four rendered (inside the 300 s watchdog).
+labels as they were before they eased (`7cd9eca`). About a minute and a half headless, four rendered (inside the 300 s watchdog).
 
 `scenarios/system_labels_sweep.gd` extends `system_labels.gd` and runs its sampling and checks (no
 jump, no pop, no chatter, no lag, none drawn outside the labels' room, none hiding under 0.3 s after it

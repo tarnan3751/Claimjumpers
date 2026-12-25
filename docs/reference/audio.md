@@ -144,7 +144,7 @@ a missing file is an error, which the gate's boot catches), makes `VOICES` (24)
 bus, and section `mute`, the Master volume a mute took away; read at boot, written on every kept
 `set_volume` and every mute; never in the save. It is `user://settings.cfg`,
 except when `main.gd` runs with `--save-path`: then `settings.cfg` beside that save, so the gate and
-the harness never read or write the maintainer's settings. The HUD's settings panel (the gear at the
+the harness never read or write the real settings. The HUD's settings panel (the gear at the
 top right, `hud.md`, **Settings**) calls these setters.
 
 **Phones.** On `NOTIFICATION_APPLICATION_PAUSED` the Master bus is muted, and unmuted on
@@ -212,8 +212,8 @@ one `audio.play(&"<key>")` at the event; commit the WAV and its `.import`.
 
 ## Music
 
-Two tracks by vitalezzz, CC0 1.0 from OpenGameArt (https://opengameart.org/content/gravity-turn),
-picked by the maintainer: written as a pair, the calm version for the base and the action version for
+Two tracks by vitalezzz, CC0 1.0 from OpenGameArt (https://opengameart.org/content/gravity-turn):
+written as a pair, the calm version for the base and the action version for
 battle, "to crossfade from any point of calm version to the beginning of the action version",
 which is why a battle's music starts from its beginning. Their source, licence and processing
 are recorded in `assets/audio/music/LICENSES.md`, which ships beside them.

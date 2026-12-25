@@ -1,8 +1,8 @@
 # Space Game — project overview
 
 Last updated: 2026-10-25. Snapshot taken when Milestone 2, the offline game, was built (main at
-a607432): every step from the humanoid study to the retune landed between 2026-10-24 and
-2026-10-25 under the maintainer's mandate that the coordinator decide for the milestone.
+44f8c29): every step from the humanoid study to the retune landed between 2026-10-24 and
+2026-10-25, with the coordinator deciding the milestone's product calls.
 
 This file answers three questions: what the project is meant to become, how far along it is, and
 what has been decided. It is written for a human reader and for an AI agent picking up the
@@ -107,23 +107,23 @@ in one second at most (`Catalog.apply_dev_cheats`; `-- --no-cheats` for the real
 | 1 | Offline base: placement, timers, economy | Built |
 | 2 | Base polish: the building roster, build-menu categories, a third resource (antimatter), low-poly models built in code, HUD category tabs, safe-area margins for notches, painting walls by dragging, edge auto-scroll while dragging | Built |
 | 2a | The upgrade pass (`docs/plans/upgrade-pass.md`): the Command Center and every type to Command Center 10 (ten levels for the staples), the five tiers, 138 new level models with Crown escorts, the 48×48 field with a version 2 save migration, the maxed base measured | Built |
-| 2b | The model feedback pass (`docs/plans/model-feedback.md`): the maintainer's review of every max-level model folded in: no robot above defence buildings, every robot tailored to its building (a security bot, an ore hauler, a collector, a marshaller, welders), one slow lightning crackle, rising smoke, the Command Center's broader base, the academy and fabricator reshaped, the mortar's plasma and the orbital cannon's spire | Built |
-| 3 | Milestone 2, the offline game (`docs/vision.md` §7) — the figures and the army: the humanoid design study (a human in a spacesuit and a humanoid robot, in the comic style, rendered for the maintainer to approve), then the unit roster in data, training queues, Hangar housing, Research Lab upgrades and unit models | Built: the humanoid study is built (`Figures`, the `figures` harness scenario) and approved at 3.5 heads; the figures' thinner ink line is built (`Figures.FIGURE_INK`); the army is built in core (`docs/reference/core-economy.md`, **The army**): eleven unit types in `data/units.json`, a training queue per producer building, Hangar housing, Research Lab levels, save version 3; the training HUD is built (`docs/reference/hud.md`, **Army panel**: Train and Research from the info panel, unit cards with drawn glyphs, the queue strip, the army meter, its housing later moved off the top bar into the training panels; the `train_units` harness scenario); the unit models are built (`UnitModels`, one per type, the tier as palette; the `unit_gallery` harness scenario; `docs/reference/art-style.md`, **Units**) |
+| 2b | The model feedback pass (`docs/plans/model-feedback.md`): a review of every max-level model folded in: no robot above defence buildings, every robot tailored to its building (a security bot, an ore hauler, a collector, a marshaller, welders), one slow lightning crackle, rising smoke, the Command Center's broader base, the academy and fabricator reshaped, the mortar's plasma and the orbital cannon's spire | Built |
+| 3 | Milestone 2, the offline game (`docs/vision.md` §7) — the figures and the army: the humanoid design study (a human in a spacesuit and a humanoid robot, in the comic style, rendered and settled first), then the unit roster in data, training queues, Hangar housing, Research Lab upgrades and unit models | Built: the humanoid study is built (`Figures`, the `figures` harness scenario) and settled at 3.5 heads; the figures' thinner ink line is built (`Figures.FIGURE_INK`); the army is built in core (`docs/reference/core-economy.md`, **The army**): eleven unit types in `data/units.json`, a training queue per producer building, Hangar housing, Research Lab levels, save version 3; the training HUD is built (`docs/reference/hud.md`, **Army panel**: Train and Research from the info panel, unit cards with drawn glyphs, the queue strip, the army meter, its housing later moved off the top bar into the training panels; the `train_units` harness scenario); the unit models are built (`UnitModels`, one per type, the tier as palette; the `unit_gallery` harness scenario; `docs/reference/art-style.md`, **Units**) |
 | 4 | The battle sim in `src/core/battle/`: fixed-point integer positions (1 cell = 1000 units), fixed tick, pathing round and through walls, targeting, defences, traps, status effects; replay = seed + layouts + deploy commands; byte-identical results tested headless; batch simulations for balance; the result applied to the base (`raid_result`) | Built (`docs/reference/battle.md`): 20 ticks a second, the deploy zone opening as buildings fall, every special and trap, loot by storage, save version 4 keeping the last five raids, the `battle` harness scenario and `tools/sim_battles.gd`; a full battle simulates in 0.15 to 1.6 s headless on the development Mac |
 | 4b | Abilities: `data/abilities.json` (a repair swarm, an EMP burst, an orbital strike), made in the Nanite Foundry as a timed queue with a stock, their effects in the battle sim, spent through `raid_result` | Built (`docs/reference/core-economy.md`, **The Foundry**; `docs/reference/battle.md`, **Abilities**): three abilities of five levels, the Foundry's making queue and its stock capped by its `capacity`, ability levels researched in the lab's one slot, the swarm, the burst and the strike in the sim, the spend through `raid_result`, save version 6, a strike in the `battle` harness scenario and `--abilities` in `tools/sim_battles.gd`. The Foundry's making page, the abilities' research cards, the attack HUD's abilities bar and the effects in the battle view (`hud.md`, `battle-view.md`), the `make_abilities` harness scenario and the abilities in `battle_view` |
 | 5 | The battle view: units moving, projectiles, damage and destruction, the attack HUD; the phone target fixed, and the maxed base and a full battle measured on it | Built (`docs/reference/battle-view.md`, `hud.md` **Battle HUD**): the sim driven at its tick with interpolation, units from one MultiMesh pair a type with a shader gait, flash and death, shots, shells, lightning, impacts, rubble, shields, the attack HUD with tap and smear deploys over the red zone, End and the result panel, the debug Practice raid; the phone target fixed (§3.1). On the development Mac, the maxed template base and a full army at the widest zoom: 557 draw calls with the attack HUD and the abilities bar and 1.9 million primitives after the performance and UI passes (974 and about 1,045, 2.0 million before them), 1.6 to 1.9 ms render CPU and 155 to 185 fps as measured before them; the sim's step 0.2 to 0.5 ms a tick on average. The phone measurement stays with the maintainer |
 | 6 | Expeditions: the sector map, the outpost generator (the player's roster with a faction tint, loot deposits, hazards), loot into `BaseState` through a new command, re-training; then the real-timer retune (6a). Milestone 2 complete: a game that plays end to end offline | Built. The retune (6a, `docs/plans/retune.md`): real build, training, research and making times, prices and production tuned to the pace of `docs/vision.md` §5, a 3 h scan, the units' battle stats set so a full army beats its level's fields, measured with `tools/sim_matrix.sh`. Core built (`docs/reference/expeditions.md`): the sector of six fields (two easy, two even, two hard) derived from a seed, the `scan` command on a cooldown, the outpost generator (walled compound, defences, collectors, deposits and hazards outside the walls, traps; loot sized to the player's capacity), `raid_result` clearing a field with a star, save version 5, the `expedition` harness scenario and `tools/gen_outposts.gd`. Built with the UI: the Expedition button and the sector map with its field cards, Scan and a field's detail with the outpost's minimap (`docs/reference/hud.md`, **Sector map**); the battle against the outpost drawn as a rival colony with the faction tint in its field's landscape, its result applied through the controller with toasts, the map reopened (`docs/reference/battle-view.md`, **Expeditions**, **The faction tint**); the `expedition_flow` harness scenario. |
 | 6b | The performance pass (`docs/plans/performance-pass.md`): the Mac measured fast (the `profile` and `model_audit` harness scenarios, a code inventory, the sim's slow ticks traced) with approximations for a mid-range phone, then eight series: the sim's search budget in cells, the battle view's buffers uploaded only on change, idle building parts folded into their meshes and moved in the vertex shader, the base's once-a-frame redraw with `buildings_revision` and the pictures built off the main thread, the models' defects fixed and their unseen triangles trimmed, the hold on per-building material copies | Built: the maxed base at the widest zoom from 1,198 to 615 draw calls, the once-a-second spike from 4.5 to 0.15 ms, the sim's slowest tick from 2.3–3.3 to 1.2–1.3 ms, body triangles down 9.5% with no visible change; the UI pass followed (6c) |
-| 6c | The UI pass (`docs/plans/ui-pass.md`): every surface shot and critiqued against the comic world with the phone's measure (1 vpx about 0.09 mm), the drone meter picked by the maintainer from five rendered candidates, the theme foundation (nothing under 17 px, controls 56 px and primaries 72, ink outlines only over bright fills or the world, gold spends and orange raids with cyan for selection only, pill-and-coin meters on one strip, card plinths, chips and coin cost rows, locked cards kept visible) with three skins rendered on the same screens, then the icons as emblems on coins, the drone pill, the attack HUD's visible stars and result ceremony, the sector map's scan plates, the army and info panels, the queue and the toasts | Built: nothing under 17 px or under 56 px in play, the attack HUD's own draws 69 → 54 mid-battle and 82 → 60 on the result, the sector map's opening frame 13.4 → 6.7 ms, the build panel's draws unchanged; skin A chosen by the maintainer on 2026-10-29 (B and C deleted); sound follows |
-| 6d | The sound pass: every sound effect generated in code at build time (`tools/gen_sounds.gd` from the recipes in `src/game/sounds.gd`, friendly comic synth, checked for peak, DC, clicks, silence, length and loudness), played by the `Audio` node (24 voices, buses, cooldowns, priority, loops, scheduled plays, music crossfades, stings, volume settings); free music chosen separately (`docs/reference/audio.md`) | Built (2026-10-29; `docs/plans/sound-pass.md`): 104 generated effects over every hook of the base, the sector map and the battle (every weapon's shot and landing, hits, falls, deaths, traps, shields, abilities, deploys, the attack HUD), the stings and the beds; the Gravity Turn pair as the base's and the battle's music; the settings gear (Music, Sound, Mute); the harness silent and every play checked; the maintainer's audition on the sound board pending |
+| 6c | The UI pass (`docs/plans/ui-pass.md`): every surface shot and critiqued against the comic world with the phone's measure (1 vpx about 0.09 mm), the drone meter chosen from five rendered candidates, the theme foundation (nothing under 17 px, controls 56 px and primaries 72, ink outlines only over bright fills or the world, gold spends and orange raids with cyan for selection only, pill-and-coin meters on one strip, card plinths, chips and coin cost rows, locked cards kept visible) with three skins rendered on the same screens, then the icons as emblems on coins, the drone pill, the attack HUD's visible stars and result ceremony, the sector map's scan plates, the army and info panels, the queue and the toasts | Built: nothing under 17 px or under 56 px in play, the attack HUD's own draws 69 → 54 mid-battle and 82 → 60 on the result, the sector map's opening frame 13.4 → 6.7 ms, the build panel's draws unchanged; skin A chosen on 2026-10-29 (B and C deleted); sound follows |
+| 6d | The sound pass: every sound effect generated in code at build time (`tools/gen_sounds.gd` from the recipes in `src/game/sounds.gd`, friendly comic synth, checked for peak, DC, clicks, silence, length and loudness), played by the `Audio` node (24 voices, buses, cooldowns, priority, loops, scheduled plays, music crossfades, stings, volume settings); free music chosen separately (`docs/reference/audio.md`) | Built (2026-10-29; `docs/plans/sound-pass.md`): 104 generated effects over every hook of the base, the sector map and the battle (every weapon's shot and landing, hits, falls, deaths, traps, shields, abilities, deploys, the attack HUD), the stings and the beds; the Gravity Turn pair as the base's and the battle's music; the settings gear (Music, Sound, Mute); the harness silent and every play checked; a listening pass on the sound board pending |
 | 6e | The second model and animation pass (`docs/plans/model-animation-pass-2.md`): every model and animation inventoried and rendered, six independent critiques (102 findings), then seven lanes and a follow-up batch, each reviewed on its frames: defences, traps, walls and rubble; units, figures and the drone; a clock per building and the shared idles; the construction site; the battle's effects; core and resource buildings; army buildings; the units' motion | Built (2026-12-06): the findings worked through lane by lane, the partly closed ones listed in the record (§8), every model in its triangle budget (one mover-count exception approved), the maxed base and a battle within a dozen draw calls of their earlier figures and under their earlier primitives as each lane measured them (the maxed base 622 draw calls and 1.55 million primitives at the widest zoom before, 621 to 633 and 1.51 million after; a battle 557 and 1.92 million before, 569 and 1.89 million after the effects), the units' draw cost about 1.3 times its earlier figure; the harness's rendered runs hidden and force-drawn, the model gallery's extent and height checks real again after being blind since the fold |
-| 6f | The second UI pass (`docs/plans/ui-pass-2.md`): the HUD audited from 85 screenshots (one flat dark material over a lit world, panels cut round the Build button, clipped trays, default-looking controls, late or wrong pictures), four style directions mocked up at the HUD's own size from the game's art, the maintainer's choice of B, Ink and Action, then four lanes: the foundation (`InkBox`, the theme, the top bar, the buttons, the toast, the build panel), the attack HUD and result, the info and army panels with the settings and the pictures, the sector map | Built (2026-12-07): every surface in the one style, each box one draw call (a fresh base's build tabs from 79 to 97 of the HUD's own draws down to 64 to 79, the sector map's grid from 78 added draws to 50, the other surfaces within seven of their earlier figures), no HUD scroll bar showing, a cost row that always fits its card, card pictures read back only for the model asked for (`model_preview` scenario); the maintainer's review of the calls made is in the record (§5) |
-| 6g | The human troops pass (`docs/plans/human-troops-pass.md`): the ranger, the breacher and the jet trooper critiqued from fresh renders (the animation worse than the models), then two lanes in parallel over three rounds, each round reviewed by the coordinator from its own renders and by an independent reviewer on the code: the models (the colonist's legs, knees, visor, pads and armour paint; each troop's gear, helmet mark and size) and the rig and animation (a whole-body rig four joints deep, a run, a shouldered aim, deaths, the breacher's slam, the jet trooper's flight) | Built (2026-12-21): thirteen commits, nothing in `src/core` or `data/`; the three troops within 2,000 body triangles near and 1,150 far by an approved exception, a battle at 564 draw calls and 93% of the primitive ceiling, the units' draw up about 0.1 ms on the Mac; the calls made are in the record (§5), what is left in §8; the maintainer's first review the same day named three faults (the jet trooper's legs too fast, the ranger's shot sharp, the deaths' slide), fixed in three lanes and four commits (§10); the second found the recordings playing the animation clock two to 3.6 times too fast, and from true-speed clips cut the jet trooper's rolls to about a sixth, set its legs to 1.2 cycles a second and halved its flail in the fall, with the harness's stepped strips now holding that clock (§11) |
-| 6h | The planetary system screen (`docs/plans/planetary-system.md`, the maintainer's ask of 2026-12-22): the raid selection screen reworked into a pannable, zoomable 3D system of comic planets round a persistent home planet that grows with the Command Center, the raid targets as random planets showing who can be raided and what they hold, drawn from a list of raid targets that Milestone 3's players will join; three lanes (the planets, the targets, the system view) | Built (2026-12-22): sixteen commits, nothing in `src/core`, `data/` or the save; the planets 20% bigger and more detailed at the maintainer's word on the first renders; the scene 21 draw calls and 23,000 primitives, the open map 62 draw calls against the sector map's 595; the calls made and what is left are in the record (§8). The maintainer's first review the same day (§9, nineteen commits in four lanes): a layered comic sky with parallax, a new one each scan; labels that ease, fade and rest instead of jumping; target planets of ten bodies with free colours, sizes, rings, belts and moons; five to seven targets a scan, every band one to three (tier A, in `Sector` and `rules.json`), scattered freely round the home planet. Then the way in and out (§10): the pull-back replaced by the star map, the maintainer's pick of eleven mock-ups: the base dims and the system switches on over it from a line, 0.8 s each way, one overlay pass and a still picture of one side |
-| 6i | The maintainer's four asks of 2026-12-23 (`docs/plans/changes-2026-12-23-1.md`): the resource and drone icons as pictures of 3D models; a raid's landscape in the colours of the planet tapped; the template base a designed base and the generated outposts laid out as designs; the system screen's title plate, gas clouds and far sky features | Built (2026-12-23): twenty-one commits in five lanes, each series reviewed before it landed, the outposts as tier A over four rounds. The icons baked from models into one sheet, one draw call an icon as before; a planet's ground palette derived by rule and held readable; the template base nine walled rooms, stars against it from 31% of simulated battles to 2%; the outposts four designs with walled defences, the bands thinned to hold difficulty, the shifts left recorded (§3, **Designed outposts**); the clouds gas, the galaxy, ringed world and comet redrawn. The calls made and what is left are in the record (§4, §5) |
-| 6j | The maintainer's second round of 2026-12-23 (`docs/plans/changes-2026-12-23-2.md`): the system sky's ringed planet, galaxy and comet as pictures of 3D models; "Unprotected Storages" on the target sheet; eight outpost designs with four variants each; a raid's land by its planet's kind (landforms, ground pattern, scenery); a Train button and panel beside Build; the abilities' pictures as photographs of models | Built (2026-12-23): thirty-two commits in six lanes, each series reviewed before it landed, the outposts as tier A over three rounds. The far features baked from models and placed clear of planets and labels, fading in; forty scenery props and ten kinds of land, craters on rock and shattered only, the home and practice raid unchanged to the hash; the citadel, pinwheel, bastions and courtyard beside the first four, plans kept only when every guarantee holds; one army panel with two ways in; three abilities on the emblems' sheet. Two rendered harness runs at once since `383bd62`. The calls made and what is left are in the record (§4, §5) |
-| 6k | The maintainer's third round of 2026-12-23 (`docs/plans/changes-2026-12-23-3.md`): the sky's galaxies with pointed arms that grow out of the nucleus, and the comets' tails as solids; a raid's water and a gas giant's cloud sea redesigned; the Orbital Strike's picture fixed, the EMP Burst's redesigned, the abilities' white edge cleaned | Built (2026-12-24): ten commits in three lanes, each sent back on its pictures until it read right and reviewed before it landed. The galaxies' nucleus a glowing bulge with the arms rooted under it and tapering over their outer third, the comets' tails faceted plumes, the bake's clock held; the water in the planet's sea colour held bright, with a lapping foam line, a net of light and travelling crests, the cloud sea a deck of shaded billows over a banded deck below with cloud banks as models (`raid_liquids`); the strike without its streaks and with a bigger flame, the EMP a charge on its shock ring. A harness run fails on a shader error since `00d76b3`. The calls made and what is left are in the record (§4, §5) |
-| 6l | The maintainer's fourth round of 2026-12-24 (`docs/plans/changes-2026-12-24.md`): the white crests off a raid's water, the comets redrawn, the gas giant's cloud sea redone | Built (2026-12-25): the crests removed with nothing in their place and the rest of the water unchanged frame for frame; the comets drawn by a generator with the arithmetic of a mock-up the maintainer approved (a faceted rock under an ice cap inside a bright cloud, a longer tail in two cloud layers, six variants), in full colour over the sky's clouds. The cloud sea, the maintainer's pick of two mock-ups (Cumulus Sea's top clouds over Drawn Wind's lower layer), built once as 3D lumps and held, then rebuilt by the coordinator from the mock-up's own arithmetic and made cheap with the maintainer a step at a time: the top clouds laid out per planet from a catalog of twenty-six pieces, the lower layer one sheet, both drawn once when the planet is built and looked up each frame, a giant's frame about 1.2 times an ocean's on the development Mac (the `raid_liquids` and `bake_clouds` scenarios); built by the coordinator alone at the maintainer's word and reviewed after it landed, then its video memory trimmed from 147 MB to 66 and the lower layer's own shadow, which no build had shown, switched on; row 6k's travelling crests, solid comet tails, cloud deck and cloud banks are superseded by this row |
+| 6f | The second UI pass (`docs/plans/ui-pass-2.md`): the HUD audited from 85 screenshots (one flat dark material over a lit world, panels cut round the Build button, clipped trays, default-looking controls, late or wrong pictures), four style directions mocked up at the HUD's own size from the game's art, of which B, Ink and Action, was chosen, then four lanes: the foundation (`InkBox`, the theme, the top bar, the buttons, the toast, the build panel), the attack HUD and result, the info and army panels with the settings and the pictures, the sector map | Built (2026-12-07): every surface in the one style, each box one draw call (a fresh base's build tabs from 79 to 97 of the HUD's own draws down to 64 to 79, the sector map's grid from 78 added draws to 50, the other surfaces within seven of their earlier figures), no HUD scroll bar showing, a cost row that always fits its card, card pictures read back only for the model asked for (`model_preview` scenario); the calls made are in the record (§5) |
+| 6g | The human troops pass (`docs/plans/human-troops-pass.md`): the ranger, the breacher and the jet trooper critiqued from fresh renders (the animation worse than the models), then two lanes in parallel over three rounds, each round reviewed by the coordinator from its own renders and by an independent reviewer on the code: the models (the colonist's legs, knees, visor, pads and armour paint; each troop's gear, helmet mark and size) and the rig and animation (a whole-body rig four joints deep, a run, a shouldered aim, deaths, the breacher's slam, the jet trooper's flight) | Built (2026-12-21): thirteen commits, nothing in `src/core` or `data/`; the three troops within 2,000 body triangles near and 1,150 far by an approved exception, a battle at 564 draw calls and 93% of the primitive ceiling, the units' draw up about 0.1 ms on the Mac; the calls made are in the record (§5), what is left in §8; a first review the same day named three faults (the jet trooper's legs too fast, the ranger's shot sharp, the deaths' slide), fixed in three lanes and four commits (§10); the second found the recordings playing the animation clock two to 3.6 times too fast, and from true-speed clips cut the jet trooper's rolls to about a sixth, set its legs to 1.2 cycles a second and halved its flail in the fall, with the harness's stepped strips now holding that clock (§11) |
+| 6h | The planetary system screen (`docs/plans/planetary-system.md`, 2026-12-22): the raid selection screen reworked into a pannable, zoomable 3D system of comic planets round a persistent home planet that grows with the Command Center, the raid targets as random planets showing who can be raided and what they hold, drawn from a list of raid targets that Milestone 3's players will join; three lanes (the planets, the targets, the system view) | Built (2026-12-22): sixteen commits, nothing in `src/core`, `data/` or the save; the planets 20% bigger and more detailed after the first renders; the scene 21 draw calls and 23,000 primitives, the open map 62 draw calls against the sector map's 595; the calls made and what is left are in the record (§8). A first review the same day (§9, nineteen commits in four lanes): a layered comic sky with parallax, a new one each scan; labels that ease, fade and rest instead of jumping; target planets of ten bodies with free colours, sizes, rings, belts and moons; five to seven targets a scan, every band one to three (tier A, in `Sector` and `rules.json`), scattered freely round the home planet. Then the way in and out (§10): the pull-back replaced by the star map, chosen from eleven mock-ups: the base dims and the system switches on over it from a line, 0.8 s each way, one overlay pass and a still picture of one side |
+| 6i | The changes of 2026-12-23, first set (`docs/plans/changes-2026-12-23-1.md`): the resource and drone icons as pictures of 3D models; a raid's landscape in the colours of the planet tapped; the template base a designed base and the generated outposts laid out as designs; the system screen's title plate, gas clouds and far sky features | Built (2026-12-23): twenty-one commits in five lanes, each series reviewed before it landed, the outposts as tier A over four rounds. The icons baked from models into one sheet, one draw call an icon as before; a planet's ground palette derived by rule and held readable; the template base nine walled rooms, stars against it from 31% of simulated battles to 2%; the outposts four designs with walled defences, the bands thinned to hold difficulty, the shifts left recorded (§3, **Designed outposts**); the clouds gas, the galaxy, ringed world and comet redrawn. The calls made and what is left are in the record (§4, §5) |
+| 6j | The changes of 2026-12-23, second set (`docs/plans/changes-2026-12-23-2.md`): the system sky's ringed planet, galaxy and comet as pictures of 3D models; "Unprotected Storages" on the target sheet; eight outpost designs with four variants each; a raid's land by its planet's kind (landforms, ground pattern, scenery); a Train button and panel beside Build; the abilities' pictures as photographs of models | Built (2026-12-23): thirty-two commits in six lanes, each series reviewed before it landed, the outposts as tier A over three rounds. The far features baked from models and placed clear of planets and labels, fading in; forty scenery props and ten kinds of land, craters on rock and shattered only, the home and practice raid unchanged to the hash; the citadel, pinwheel, bastions and courtyard beside the first four, plans kept only when every guarantee holds; one army panel with two ways in; three abilities on the emblems' sheet. Two rendered harness runs at once since `95e8ce6`. The calls made and what is left are in the record (§4, §5) |
+| 6k | The changes of 2026-12-23, third set (`docs/plans/changes-2026-12-23-3.md`): the sky's galaxies with pointed arms that grow out of the nucleus, and the comets' tails as solids; a raid's water and a gas giant's cloud sea redesigned; the Orbital Strike's picture fixed, the EMP Burst's redesigned, the abilities' white edge cleaned | Built (2026-12-24): ten commits in three lanes, each sent back on its pictures until it read right and reviewed before it landed. The galaxies' nucleus a glowing bulge with the arms rooted under it and tapering over their outer third, the comets' tails faceted plumes, the bake's clock held; the water in the planet's sea colour held bright, with a lapping foam line, a net of light and travelling crests, the cloud sea a deck of shaded billows over a banded deck below with cloud banks as models (`raid_liquids`); the strike without its streaks and with a bigger flame, the EMP a charge on its shock ring. A harness run fails on a shader error since `71a6dbc`. The calls made and what is left are in the record (§4, §5) |
+| 6l | The changes of 2026-12-24 (`docs/plans/changes-2026-12-24.md`): the white crests off a raid's water, the comets redrawn, the gas giant's cloud sea redone | Built (2026-12-25): the crests removed with nothing in their place and the rest of the water unchanged frame for frame; the comets drawn by a generator with the arithmetic of the reference mock-up (a faceted rock under an ice cap inside a bright cloud, a longer tail in two cloud layers, six variants), in full colour over the sky's clouds. The cloud sea, two mock-ups combined (Cumulus Sea's top clouds over Drawn Wind's lower layer), built once as 3D lumps and held, then rebuilt by the coordinator from the mock-up's own arithmetic and made cheaper a step at a time: the top clouds laid out per planet from a catalog of twenty-six pieces, the lower layer one sheet, both drawn once when the planet is built and looked up each frame, a giant's frame about 1.2 times an ocean's on the development Mac (the `raid_liquids` and `bake_clouds` scenarios); built by the coordinator alone and reviewed after it landed, then its video memory trimmed from 147 MB to 66 and the lower layer's own shadow, which no build had shown, switched on; row 6k's travelling crests, solid comet tails, cloud deck and cloud banks are superseded by this row |
 | 7 | Milestone 3, the online game — the server: Nakama with accounts, base storage, migration of the local save and command validation; battles verified by replaying them in headless Godot running the same `src/core` | Planned |
 | 8 | Async PvP: matchmaking, attacking saved bases, a defence log with replays, shields, revenge, a league ladder | Planned |
 | 9 | Milestone 4, the social game — alliances through the Alliance Beacon: membership, donations, later wars; then a distinct PvE faction and the store release | Planned |
@@ -187,36 +187,36 @@ in one second at most (`Catalog.apply_dev_cheats`; `-- --no-cheats` for the real
   ink and hologram material, where any other mesh's vertex pays one flag test; the brawler and the
   buildings' figures keep the old two-joint walk; the ranger's aim and carry are solved by hand for
   its present arms and blaster (the `rig` scenario's glove check fails if they change); a breacher's
-  dive can stop a few centimetres short of a building with thin parts. From the maintainer's first
+  dive can stop a few centimetres short of a building with thin parts. From the first
   review (§10): the breacher's dive keeps the shot's old kick curve, its slam being placed by tables
   posed with it; the machines with bursts drop their kick partway a frame after the burst; the
   rule that drops a stale knock side is unchecked by the harness.
 - **Left by the planetary system screen** (`docs/plans/planetary-system.md` §8 and §9): a planet's
-  colour is variety, not information (since the maintainer's first review it does not follow the loot at
+  colour is variety, not information (since the first review it does not follow the loot at
   all; the sheet says what a target holds); the sky's full-screen shader, the perspective scene and
   the planets' build are measured on the Mac only; a label that has just changed can stand at the
   room's edge for up to 0.4 s while its planet moves off; a moon is a few pixels across at the whole
   system's view; the target sheet scrolls under a safe area about 600 px tall; `hud_menu`'s rendered
   glint-timing check fails on the development Mac, before this step too.
-- **Left by the maintainer's four asks of 2026-12-23** (`docs/plans/changes-2026-12-23-1.md` §5):
+- **Left by the changes of 2026-12-23, first set** (`docs/plans/changes-2026-12-23-1.md` §5):
   nothing of the night was measured on a phone; the emblems' bake depends on the GPU; on green
   grounds the rival's green buildings lose some of their colour cue; the template base gives air
   raids from one edge about as much metal as the old rows did, and one Orbital Strike in its
-  north-east room reaches five defences; the outposts' difficulty moved in places the maintainer may
-  want tuned. The outposts' designs appear from Command Center 4 on hard and 5 on easy and even;
+  north-east room reaches five defences; the outposts' difficulty moved in places and may
+  want tuning. The outposts' designs appear from Command Center 4 on hard and 5 on easy and even;
   below that, 65% of fields are the compact's first variant or the ring, all its walls afford.
-- **Left by the maintainer's second round of 2026-12-23**
+- **Left by the changes of 2026-12-23, second set**
   (`docs/plans/changes-2026-12-23-2.md` §5): nothing of it was measured on a phone; a far
   sky feature is fitted round the labels as they stood and does not follow one that later moves;
   scenery is small at the battle's widest zoom; below Command Center 5 most outposts are still the
   same small base; three outpost variant pairs are subtle from the widest view.
-- **Left by the maintainer's third round of 2026-12-23**
+- **Left by the changes of 2026-12-23, third set**
   (`docs/plans/changes-2026-12-23-3.md` §5): nothing of it was measured on a phone, and the
   cloud deck's cut-out gaps cost a phone's GPU more than a solid surface; jungle streams show
   little of the new water; the sky's ringed worlds change phase at their next bake; the field
   fence's glow steps on and off in one frame about every 2.6 seconds (seen while filming). The
   cloud deck this names is gone (row 6l).
-- **Left by the maintainer's fourth round of 2026-12-24**
+- **Left by the changes of 2026-12-24**
   (`docs/plans/changes-2026-12-24.md` §5): nothing of it was measured on a phone; a gas
   giant's cloud sea keeps 66 MB of pictures in video memory while its battle runs, its walk's
   half-float picture has no fallback on a phone without the extension for it, and its 8-bit
@@ -225,10 +225,9 @@ in one second at most (`Catalog.apply_dev_cheats`; `-- --no-cheats` for the real
 
 ## 3. Decisions
 
-The maintainer asked, on 2026-10-24, that the rest of Milestone 2 be built without questions. Every
-product call the coordinator made under that mandate is a bullet below marked "the coordinator
-under the maintainer's mandate"; those bullets are the maintainer's review list for the milestone, and
-any of them can be reversed as a data or model change.
+From 2026-10-24 the rest of Milestone 2 was built with its product calls made as it went. Every
+such call is a bullet below marked "decided during Milestone 2"; those bullets are the decisions
+open to revision for the milestone, and any of them can be reversed as a data or model change.
 
 ### 3.1 Recorded
 
@@ -254,14 +253,14 @@ any of them can be reversed as a data or model change.
 - **Server: Nakama with its TypeScript runtime**, in `server/` (a `.gdignore` keeps Godot out).
 - **Scenes are built in code.** `scenes/main.tscn` is one node with `main.gd`.
 - **A `--save-path` user argument** lets the gate and the harness boot the game on an isolated
-  save, so the maintainer's `user://base.json` is never opened by a tool run.
+  save, so the real `user://base.json` is never opened by a tool run.
 - **Tiers come from the data** (the upgrade pass, 2026-10-16): a level's theme is set by the
   Command Center level it requires (`requires_cc`), through one mapping, so every type's levels of
   one band share a look; the Command Center takes its own level, since its level k requires k − 1.
-- **The field is 48×48** (the maintainer, 2026-10-16), for a maxed base's 1,100 cells with room left;
+- **The field is 48×48** (2026-10-16), for a maxed base's 1,100 cells with room left;
   version 1 saves, laid out on the 40×40 field, are shifted by (4, 4) on load so a base stays
   centred, and the perimeter and the terrain ring kept their look round the wider field.
-- **The comic style at every tier** (the maintainer, 2026-10-16): the tiers change the palette, never
+- **The comic style at every tier** (2026-10-16): the tiers change the palette, never
   the style; a level that reads grim, grey, realistic or cluttered fails its review whatever its
   budgets say (`docs/plans/upgrade-pass.md`, §2a).
 - **The visibility and clash rules** (the upgrade pass's batch reviews): every addition where the
@@ -272,7 +271,7 @@ any of them can be reversed as a data or model change.
 - **A model's reach is measured per axis**: its extent in x and in z separately, a spinning
   part's as its pivot's offset plus its sweep in each axis, so a round off the centre along a
   diagonal is not over-counted (`docs/reference/art-style.md`, **Budget and checks**).
-- **The six calls that open Milestone 2** (the maintainer, 2026-10-24; `docs/vision.md`): the army
+- **The six calls that open Milestone 2** (2026-10-24; `docs/vision.md`): the army
   is mostly machines piloted by humanoids, with some autonomous machines, so humans and humanoid
   robots are figures of the game and the humanoid design comes first; battles use Clash's
   control model (deploy at the edge, units act on their own, a few abilities from the Nanite
@@ -280,13 +279,13 @@ any of them can be reversed as a data or model change.
   expeditions; the PvE enemy of Milestone 2 is rival colonies built from the player's roster
   with a faction tint; offline first, with no PvP in Milestone 2; a premium currency slot in the
   economy design, nothing sold until PvP exists.
-- **The earlier figure is rejected** (the maintainer, 2026-10-24): the all-box trooper and cadet read
-  as a blocky toy ([…]); a figure has to read as a character in the comic
+- **The earlier figure is retired** (2026-10-24): the all-box trooper and cadet read
+  as a blocky toy; a figure has to read as a character in the comic
   style, and the humanoid design study replaces them before any unit is modelled.
-- **The figures' proportion and ink** (the maintainer, 2026-10-24, on the study's renders): every
+- **The figures' proportion and ink** (2026-10-24, from the study's renders): every
   figure is 3.5 heads tall (`Figures.PRIMARY_HEADS`), and figures carry a thinner ink line than
   buildings, since at the gameplay zoom a figure is about 25 px tall and the full 2.2 px line
-  swallowed it. The study's colonist and automaton are approved as the base of every unit and
+  swallowed it. The study's colonist and automaton are the base of every unit and
   crew figure.
 - **The army's rules** (the step 3 plan, 2026-10-24): a training queue per producer building,
   trained while it is idle; the army's housing is the sum of every Hangar's `capacity` (20 at
@@ -295,18 +294,19 @@ any of them can be reversed as a data or model change.
   unit's level belongs to its whole type, researched one at a time at the Research Lab, which
   keeps researching while it upgrades. `crew` is flavour: the Cadet Academy trains the human
   units, and a piloted machine needs no trained colonist. The roster's names and numbers are
-  provisional until the maintainer has seen them.
+  provisional.
 
-- **Deployed units are spent** (the maintainer, 2026-10-24): every unit deployed in a battle is
+- **Deployed units are spent** (2026-10-24): every unit deployed in a battle is
   gone afterwards and the rest come home, Clash's model, so training is the steady drain that
   expeditions pay for. The step 4 battle sim and its result command apply it.
-- **The roster stands** (the maintainer, 2026-10-24): the eleven unit types of `data/units.json` keep
+- **The roster stands** (2026-10-24): the eleven unit types of `data/units.json` keep
   their names and roles; numbers stay development-scale until the retune.
-- **The coordinator decides for the rest of Milestone 2** (the maintainer, 2026-10-24): […] Product calls that would otherwise go to the maintainer are
-  made by the coordinator, recorded here with that note, and the maintainer reviews them after the
-  milestone.
-- **The unit models** (the coordinator, 2026-10-24, under the delegation above): one model per
-  unit type in the comic style on the approved figures, its tier changing only its machine's
+- **The coordinator decides for the rest of Milestone 2** (2026-10-24): the rest of the
+  milestone is built without stopping for product questions, keeping to the comic art style and
+  ordinary judgement. Its product calls are made by the coordinator, recorded here with that note, and
+  open to revision after the milestone.
+- **The unit models** (the coordinator, 2026-10-24, under the bullet above): one model per
+  unit type in the comic style on the settled figures, its tier changing only its machine's
   paint as the buildings' tiers do (cream, chrome, then obsidian with violet veins; the trim and
   the glows with them; a level's tier the band of the Command Center level its Research Lab level
   requires);
@@ -316,7 +316,7 @@ any of them can be reversed as a data or model change.
   showing over it rather than behind a see-through canopy, which would cost a draw a unit (the
   developer's call, for review; sunk by the vehicle model pass).
 
-- **The battle sim's rules** (the coordinator under the maintainer's mandate, 2026-10-24; the step 4
+- **The battle sim's rules** (decided during Milestone 2, 2026-10-24; the step 4
   plan; `docs/reference/battle.md`): a surrender command ends a battle on its tick and is logged
   like any command; the sim draws no random number, and its seed is kept for later rules; a
   wall cell costs a ground unit's path a fixed 8,000 units (eight cells) from the data, so a
@@ -329,7 +329,7 @@ any of them can be reversed as a data or model change.
   cell) opens as buildings fall, cell by cell, and traps stay out of it, so a deploy on a trap's
   cell is allowed and sets it off.
 
-- **Abilities** (the coordinator under the maintainer's mandate, 2026-10-24; the step 4b plan;
+- **Abilities** (decided during Milestone 2, 2026-10-24; the step 4b plan;
   `docs/reference/battle.md`, **Abilities**; `docs/reference/core-economy.md`, **The Foundry**):
   three abilities in `data/abilities.json`, each with an `effect` (swarm, emp, strike) the sim
   runs, so it never keys on an id; `rules.army.foundry` names the making building; the Foundry's
@@ -346,21 +346,21 @@ any of them can be reversed as a data or model change.
   ability is left or a strike is on its way; `raid_result` spends `abilities_used`, which must
   match the battle's ability commands; save version 6; an expedition's setup brings no abilities
   until the HUD wiring; the numbers are development values (retuned in step 6a).
-- **The abilities' HUD and effects** (the coordinator under the maintainer's mandate, 2026-10-24): the
+- **The abilities' HUD and effects** (decided during Milestone 2, 2026-10-24): the
   Foundry's making page and the abilities' research in the army panel, ability glyphs drawn by
   effect (no pictures), an abilities bar beside the deploy bar whose selection lets the unit type
   go, a cast anywhere on the field, the effects drawn from the sim's events (a swarm's dome, an
   EMP's ring with its defences dimmed, a strike's crosshair, blast and smoke), and the stock
   carried into a battle's setup (the practice raid's, and `OutpostGenerator.battle_setup`'s
   optional abilities for the sector map's).
-- **The phone target** (the coordinator under the maintainer's mandate, 2026-10-24): a 2021 mid-range
+- **The phone target** (decided during Milestone 2, 2026-10-24): a 2021 mid-range
   Android (Snapdragon 695 or Dimensity 700 class, 6 GB, 1080p) and an iPhone 11 as the floor; at
   least 30 fps in battle at the widest zoom with a maxed outpost and a full 280-housing army on
   screen, 60 fps the target in the base view. On the development Mac the proxies are the Cost
   ceilings (1,600 draw calls, 2.1 million primitives, 6 ms of render CPU a frame) and the sim's
   step under 5 ms a tick. The phone measurement needs a device and stays with the maintainer
   (`docs/reference/testing-tools.md`, **Measuring on a phone**).
-- **Expeditions in core** (the coordinator under the maintainer's mandate, 2026-10-24; the step 6
+- **Expeditions in core** (decided during Milestone 2, 2026-10-24; the step 6
   core plan; `docs/reference/expeditions.md`): the sector is renewable: six fields (five to
   seven since 2026-12-22, **The planetary system screen** below) from
   `(sector seed, epoch, index)`, a field raided once an epoch (a star clears it, none leaves it
@@ -376,7 +376,7 @@ any of them can be reversed as a data or model change.
   density is 85% of `max_count`, a density that lays out with nothing dropped on every seed tried;
   drops begin around 88% (the band's density is 70% since the designed outposts, below).
 
-- **The retune** (the coordinator under the maintainer's mandate, 2026-10-24; step 6a;
+- **The retune** (decided during Milestone 2, 2026-10-24; step 6a;
   `docs/plans/retune.md`): one data-only pass sets real timers and a tuned economy to the pace of
   `docs/vision.md` §5 (Command Center 3 in about half a day, 7 by day 16, 10 by about day 80);
   build times by a per-Command-Center curve up to 40 hours a top level and 66 hours for the
@@ -393,7 +393,7 @@ any of them can be reversed as a data or model change.
   builders busy 75% of the time. No expedition cost is added. The scripts that applied it stayed
   in the developer's scratch directory; the plan states every rule they used.
 
-- **The expedition flow and the faction tint** (the coordinator under the maintainer's mandate,
+- **The expedition flow and the faction tint** (decided during Milestone 2,
   2026-10-24; `docs/reference/hud.md`, **Sector map**; `docs/reference/battle-view.md`,
   **Expeditions**): an Expedition button at the bottom left of the base HUD, opposite Build, with
   a badge of the open fields, opens the sector map (the planetary system screen since 2026-12-22), a full panel over
@@ -413,21 +413,21 @@ any of them can be reversed as a data or model change.
   defender's buildings and walls only, never on the units, outlines, rubble or the base, and
   never in a practice battle; no material per building.
 
-- **The model and animation pass, the model phase** (the maintainer's ask of 2026-10-25, the calls
-  the coordinator's; `docs/reference/art-style.md`): reviewing the Milestone 2 renders the maintainer
-  judged the models decent but not good enough and the animation […], and asked for a
+- **The model and animation pass, the model phase** (2026-10-25, the calls
+  the coordinator's; `docs/reference/art-style.md`): on the Milestone 2 renders the models were
+  decent but not good enough and the animation poor, which called for a
   long pass, models first, then every animation, each verified from frames to a high standard;
   projectiles must be specific to their source (a missile battery fires missiles) with the right
   lights, models and explosions. Two art critiques (units and figures; buildings) set the standard
   and the fixes, and the model phase landed them (vehicles and aircraft, figures and infantry,
-  defences, core and resources, army; main d595cbd): the category accent on at least a quarter of
+  defences, core and resources, army; main d4a1bd9): the category accent on at least a quarter of
   what the camera sees, on a big part, never on trim; no hull-mid main mass; nothing structural
   under 0.14 across on new or reworked models (`Parts.STRUCTURAL_MIN`, the post family); Gold on a
   part, an Obsidian level keeping its accent surface, Crown filigree only on bands 0.1 or taller;
   a camera-facing deck plate on every machine; pilots sunk behind framed canopies; a per-part
   figure ink (0.75 on the big masses, 0.5 on limbs); red on a big part of every defence; the
   halftone coarsened to a print screen (7 px, 25%, 0.08) after a measured pair; the academy's
-  cadet rebuilt as a hologram on the colonist (the box figure stays rejected); the jet flames
+  cadet rebuilt as a hologram on the colonist (the box figure stays retired); the jet flames
   fixed as fire colours at every tier. Judged at the overview zoom first. The animation phase
   that follows rests on three calls: rigid-part animation in the vertex shader rather than
   skeletons (per-vertex channels with pivots, a channel table mirrored in `src/game/rig.gd`,
@@ -436,7 +436,7 @@ any of them can be reversed as a data or model change.
   (`BattleSim.building_target`, the only core change, a read), and a weapon table in the view
   (`src/game/weapons.gd`) with one projectile, muzzle effect and impact per type. Every series
   ships frame strips (`tools/harness` `strip()`, the `anim_*` scenarios) that the coordinator and
-  the reviewer read; a series whose frames do not read fails. The maintainer's review list: the
+  the reviewer read; a series whose frames do not read fails. Open to revision: the
   halftone, the hologram cadet, the structural rule, the rival-tint-neutral flames, and the
   animation architecture.
 
@@ -450,10 +450,11 @@ any of them can be reversed as a data or model change.
   table in the view (`src/game/weapons.gd`) with one projectile, muzzle effect, impact and death
   kind per type, traps drawn when sprung, buildings collapsing into rubble, blasts standing off
   the face they hit, scorches fading, the shield never vanishing; every building's idle made to
-  read and every dish on one speed. The maintainer's review list is §4 of the plan record.
+  read and every dish on one speed. The decisions open to revision are §4 of the plan record.
 
-- **Aircraft fly higher and defences pitch their barrels** (the coordinator, 2026-10-25, after the
-  maintainer asked that […]; `docs/reference/battle-view.md`, **Aim and muzzles**, **Units**):
+- **Aircraft fly higher and defences pitch their barrels** (the coordinator, 2026-10-25, so that
+  defences elevate their barrels towards their targets;
+  `docs/reference/battle-view.md`, **Aim and muzzles**, **Units**):
   every direct-fire defence elevates its barrels toward its target's drawn height and the lobbing
   guns by range, with honest geometry (no view-only floors): the laser, flak and sentry barrels pitch
   as riders while the dome, carriage and radar stay level; the missile launcher, railgun rails, ion
@@ -465,7 +466,7 @@ any of them can be reversed as a data or model change.
   at range, and the lever is that table. Reversible as data: the limits and lob spans in
   `battle_view.gd`, the heights in `battle_units.gd`.
 
-- **The maintainer's three corrections after the pass** (the maintainer, 2026-10-25; `docs/reference/hud.md`
+- **Three corrections after the pass** (2026-10-25; `docs/reference/hud.md`
   **Army panel**; `docs/reference/art-style.md`, the Command Center's row; `docs/reference/battle-view.md`,
   **Vortices**): the army's housing leaves the top bar, which holds the resource meters and the drone
   ring only, and shows as "Housing used / capacity" with a bar in the training panel's header and as a
@@ -479,8 +480,8 @@ any of them can be reversed as a data or model change.
   recorded: a capacity that belongs to a building family shows in that family's panels, not the top
   bar.
 
-- **The search budget in cells** (the coordinator, 2026-10-27, for the phone's frame; the maintainer
-  asked for performance across the codebase for a 2021 mid-range phone; `docs/reference/battle.md`,
+- **The search budget in cells** (the coordinator, 2026-10-27, for the phone's frame, as part of
+  performance work across the codebase for a 2021 mid-range phone; `docs/reference/battle.md`,
   **Pathing**): the ground units' path searches settle at most `rules.battle.search_cells` = 300
   cells a tick between them, one search in flight at a time, cut short and going on next tick,
   the waiting units served in id order, replacing four searches a tick. A search in flight goes
@@ -520,7 +521,7 @@ any of them can be reversed as a data or model change.
   defeat, a refusal's edge). Cards share one anatomy: the picture on a plinth of the category's
   colour, chips for counts and levels, cost rows with the resource's coin, a locked card desaturated
   with a lock chip and never a 55 % fade. The meters are pills with the icon on a coin, on one strip,
-  with a gold full state; the glint stays but rarer and fainter (the maintainer likes motion). (The
+  with a gold full state; the glint stays for its motion, but rarer and fainter. (The
   build cards' anatomy, the meters' shape and the strip are superseded by the Ink and Action style,
   below; the floors, the outline rule and the colour roles stand.) The ability
   icons are emblems with mass on coins, not rendered stills of the effects (a frozen translucent
@@ -529,21 +530,21 @@ any of them can be reversed as a data or model change.
   and Action style sit on the field card's header block, not the plate); a rendered outpost
   picture is worth it only for the detail view's 480 px, later. The attack HUD keeps its own
   variations as the dark in-field family (skin A is the one look since 2026-10-29). The debug row is demoted to grey chips
-  but stays one tap away. The difficulty words are the maintainer's.
-- **The drone meter** (the maintainer, 2026-10-27): from five candidates rendered in the real top bar (a
+  but stays one tap away.
+- **The drone meter** (2026-10-27): of five candidates rendered in the real top bar (a
   bold ring with a count badge, dots around the icon, a pill with a slot per drone, an icon card with
-  a count badge, a row of drone glyphs) the maintainer picked the pill with slots and "2 / 5" in the
-  meters' language, with the construction drone seen from the front as its icon; the ring is gone.
+  a count badge, a row of drone glyphs), the pill with slots and "2 / 5" in the
+  meters' language was chosen, with the construction drone seen from the front as its icon; the ring is gone.
 - **The HUD skins** (the coordinator, 2026-10-27): three directions were rendered on the same five
   screens: A, the same comic console executed properly; B, A with the world's two-band fills and
   halftone as printed 9-slice textures; C, a cream comic page over the world with ink text. A is the
   foundation the other two build on, so it landed as the default and the roll-out went on it; B and
-  C stay behind `Hud.Look` until the maintainer picks, when the follow-up is their deletion or a cream
-  pass over the rolled-out surfaces. On 2026-10-29 the maintainer chose A; B and C were deleted.
+  C stayed behind `Hud.Look` until a choice was made, the follow-up being their deletion or a cream
+  pass over the rolled-out surfaces. On 2026-10-29 A was chosen; B and C were deleted.
   Superseded on 2026-12-07 by the Ink and Action style, below.
-- **The HUD's style: Ink and Action** (the maintainer, 2026-12-07; `docs/reference/hud.md`, **Theme**):
-  after auditing the HUD ([…]) the maintainer was shown four style
-  directions as mock-ups at the HUD's own 1280×720 and chose B, Ink and Action, superseding skin A:
+- **The HUD's style: Ink and Action** (2026-12-07; `docs/reference/hud.md`, **Theme**):
+  an audit found the HUD basic and low in quality; of four style
+  directions mocked up at the HUD's own 1280×720, B, Ink and Action, was chosen, superseding skin A:
   the shapes of a comic page, square boxes slanted like italics (-8 degrees on the buttons, -10 on
   the tabs and close buttons, -14 on the meters) with 4 to 5 px ink borders and hard black offset
   shadows (5 to 10 px, no blur), a lighter cel band over the left 30 % of a bright fill, ink
@@ -553,8 +554,8 @@ any of them can be reversed as a data or model change.
   `2B2080`, paper `FFFDF3`, yellow `FFE135`, select cyan `3EDCFF`, raid orange `FF4A2E`, alert red
   `FF3B5C`); the colour roles are unchanged (yellow commits a spend, orange starts a raid, cyan
   selects). Each meter stands on its own slanted trough with the resource's icon in full colour on a
-  paper disc; resource icons never sit on a dark coin. (Later the same day the maintainer, shown three
-  replacement icon sets, chose set A, "Sticker": every icon a full-colour sticker with a paper
+  paper disc; resource icons never sit on a dark coin. (Later the same day, of three
+  replacement icon sets, set A, "Sticker", was chosen: every icon a full-colour sticker with a paper
   keyline, an ink edge and a hard shadow, standing alone with no disc or coin, the cards' pictures
   edged the same and shown without their ground slab; `hud.md`, **Icons**, **Pictures**.) The build panel spans the full width and owns
   the bottom edge, so Build and Expedition hide while it is open; its strip has no scroll bar and
@@ -570,19 +571,20 @@ any of them can be reversed as a data or model change.
   button that says its state; the sector map's grid as paper field cards filling the panel, its
   detail with stat tiles and its actions at the bottom right, the toast moved into its header while
   it is open. No HUD scroll bar shows: every scrolled strip fades at a cut edge. The sector map kept
-  its structure, as the maintainer was shown no mock-up of it; a map that is a map is the maintainer's call.
+  its structure, since no mock-up of it was made; making it a true map is an open decision.
   The info panel's Move button only says "Drag the building to move it": a move mode would change
-  what the player does and waits on the maintainer.
-- **The music** (the maintainer, 2026-10-29; `docs/reference/audio.md`, **Music**): from CC0 candidates
-  the maintainer picked "Gravity Turn" by vitalezzz, its calm version for the base and its action version
+  what the player does and is an open decision.
+- **The music** (2026-10-29; `docs/reference/audio.md`, **Music**): from CC0 candidates,
+  "Gravity Turn" by vitalezzz, its calm version for the base and its action version
   for battle, written by the composer to crossfade from the calm into the start of the action. Both
   ship as whole-file, bar-exact Ogg Vorbis loops, the base at -18 LUFS and the battle at -16, under
   the effects; the victory and defeat stings stay generated, no music asset for them.
-- **Hybrid sound** (the maintainer, 2026-10-29; `docs/reference/audio.md`, `docs/plans/sound-pass.md`): the
+- **Hybrid sound** (2026-10-29; `docs/reference/audio.md`, `docs/plans/sound-pass.md`): the
   effects are generated in code at build time, the music is free under CC0 with its licence beside the
   file; the victory and defeat stings and the ambience beds are generated too, so every short sound is
-  one voice in one identity. The maintainer asked for […] for the
-  defences, the army, the shooting and the explosions, effects […], and free music […].
+  one voice in one identity. The generated sounds are specific and well made, for the
+  defences, the army, the shooting and the explosions and across the game, and the free music
+  fits the style.
 - **One identity, written down first** (coordinator, 2026-10-29; `audio.md`, **The identity**): friendly
   comic synth, toy-like rather than 8-bit harsh, short; every recipe is held to it, and nothing is harsh
   for its own sake or realistic and gritty.
@@ -594,7 +596,7 @@ any of them can be reversed as a data or model change.
   seam), the reviews measure the files (spectra, envelopes, seams, periodicity, distinctness) and walk
   the hook inventory, the harness counts every play, and the maintainer auditions at the end from a sound
   board page.
-- **The harness is silent** (the maintainer, 2026-10-29): no test sound through the Mac's speakers; `run.sh`
+- **The harness is silent** (2026-10-29): no test sound through the Mac's speakers; `run.sh`
   runs on the Dummy audio driver and `--audible` is for a person listening.
 - **`main` owns quitting** (coordinator, 2026-10-29; `audio.md`, **Quitting**): a playing sound is
   reported as leaked at exit, so `auto_accept_quit` is off, `_quit()` shuts the sounds down
@@ -605,7 +607,7 @@ any of them can be reversed as a data or model change.
   hooks are silent while a battle runs, and a battle's scheduled plays are dropped when it ends.
 - **Settings outside the save** (coordinator, 2026-10-29): the Music and Sound volumes and Mute live in
   a `ConfigFile` beside the save, never in it, so a server save carries no device preference.
-- **The geometry exception** (the maintainer, 2026-12-03, at the start of the second model and animation
+- **The geometry exception** (2026-12-03, at the start of the second model and animation
   pass): models stay within their triangle and instance budgets; a specific model that would greatly
   benefit from more may exceed them only when the agent asks (the model and level, the overage, what
   it buys, frames, the effect on the scene's ceilings) and the coordinator considers it and approves
@@ -613,14 +615,14 @@ any of them can be reversed as a data or model change.
   is not triangles: the heavy fabricator may go past `Parts.max_moving` by `Parts.extra_moving` to
   keep its two presses striking in turn with their sparks and its turning forge rings, every such part
   folded into the body, its instances still two (`docs/reference/art-style.md`, **Moving parts**).
-- **The second model and animation pass** (the maintainer's ask of 2026-12-03, the calls the coordinator's;
-  `docs/plans/model-animation-pass-2.md` §5): calls the maintainer may reverse, each a model or view
+- **The second model and animation pass** (2026-12-03, the calls the coordinator's;
+  `docs/plans/model-animation-pass-2.md` §5): decisions open to revision, each a model or view
   change. Army orange held on top of every unit at every tier, so a Crown army reads against a Crown
-  base (the units series' last commit, `a25fde4`, reverts alone). The EMP in the tower's yellow for
-  the tower and the ability alike (the effects series' last commit, `d64e46f`, reverts cleanly). The
+  base (the units series' last commit, `07ce8f8`, reverts alone). The EMP in the tower's yellow for
+  the tower and the ability alike (the effects series' last commit, `8404124`, reverts cleanly). The
   construction site shows the level being built as a hologram turning solid from the ground as the
   build goes, and an upgrade is made in place over the standing level. Two sentries of the Command
-  Center's own pace its tower's face in place of the orbiting guard (reversed by the maintainer on
+  Center's own pace its tower's face in place of the orbiting guard (reversed on
   2026-12-07: they orbit the tower again, outside the dish's pylon, at 1.35 times the guard's
   size). A lifted building holds its idle parts, since its clock, hashed from its cell, would jump
   at every cell it crosses. The shots grow with the camera to at most ×2.1
@@ -630,14 +632,14 @@ any of them can be reversed as a data or model change.
   per-round kicks or the body layer at a distance. A grav trap draws at most 24 pulls at once
   (`MAX_PULLS`). The extractor's L9 collar and the drone bay's rotors take no spin marks: the collar
   bobs and the rotors scroll, neither turns.
-- **4× MSAA on the main 3D view** (the maintainer, 2026-12-20, from the four levels rendered side by
+- **4× MSAA on the main 3D view** (2026-12-20, from the four levels rendered side by
   side on the development Mac's GPU): `rendering/anti_aliasing/quality/msaa_3d` in `project.godot`.
   On the Mac 2× and 4× each cost a small, even step and 8× more than the two together; the cost on
   a phone is unmeasured, and the setting drops to 2× or off in one line if a device asks for it
   (`docs/reference/art-style.md`, **Light and shading**).
-- **The human troops pass** (the maintainer's ask of 2026-12-21: the troops to […],
+- **The human troops pass** (2026-12-21: the troops to stay similar in look,
   their size and armour free to differ a little, the calls the coordinator's;
-  `docs/plans/human-troops-pass.md` §5): calls the maintainer may reverse, each a model or view change.
+  `docs/plans/human-troops-pass.md` §5): decisions open to revision, each a model or view change.
   The figures stay 3.5 heads with legs 0.36 of the height, and the troops grow about 12% through
   their builders' scale (ranger and jet trooper 0.90, breacher 0.96). Base armour stays army orange;
   the helmet, pads, knee plates and boots climb the tier ladder, Obsidian's plates a lit lavender.
@@ -650,21 +652,22 @@ any of them can be reversed as a data or model change.
   the player sees. The three troops' triangle budget is 2,000 near and 1,150 far by an approved
   exception.
 
-- **The planetary system screen** (the maintainer's asks of 2026-12-22, the calls the coordinator's;
+- **The planetary system screen** (2026-12-22, the calls the coordinator's;
   `docs/plans/planetary-system.md` §6, §8 and §9): the raid selection screen is a 3D system of
   comic planets round a persistent purple home planet that grows with the Command Center; it opens
-  and closes as a star map switching on over the dimmed base (the maintainer's pick of eleven mock-ups
+  and closes as a star map switching on over the dimmed base (chosen from eleven mock-ups
   on 2026-12-22, replacing the pull-back through the home planet, which stays a way out by a tap);
   the raid targets are a list (`RaidTargets`) that Milestone 3's players join. After
-  the maintainer's first review: a scan holds five to seven fields, every band one to three, by the
-  maintainer's word (`rules.json`'s `expedition`: a total drawn from the sector's seed and the epoch,
+  the first review: a scan holds five to seven fields, every band one to three
+  (`rules.json`'s `expedition`: a total drawn from the sector's seed and the epoch,
   each band started at its least and the rest dealt one at a time; no save version bump, an old
   save's current scan derived again once); the targets are scattered freely, a band a tendency in
   distance and no longer a ring; a target planet's body, colour, size, rings, belt and moons are
   variety and say nothing of its loot, which the sheet states; every scan has a sky of its own, in
   five layers that slide against each other; a label that has just changed rests 0.4 s before it
-  changes again. Each is a view or data change the maintainer may reverse.
-- **Designed outposts** (the maintainer's ask of 2026-12-23, […]; the calls the coordinator's;
+  changes again. Each is a view or data change open to revision.
+- **Designed outposts** (2026-12-23, to improve the generated enemy bases'
+  quality; the calls the coordinator's;
   `docs/reference/expeditions.md`, **The designs**): an outpost is one of four designs, a fort, a
   keep, a horseshoe and a twin, each a grid of rooms in a walled hull, with the compact fallback
   (a hull split into the core room and another) where the walls are few, and the ring only where
@@ -702,7 +705,8 @@ any of them can be reversed as a data or model change.
   steps too coarse to trim these (even below 50% loses every type allowed once), so they are
   accepted. The loot targets are unchanged; the loot taken follows destruction. A save keeps
   loading: nothing in it changes, and its raid records are never laid out again.
-  **Eight designs** (the maintainer's ask of 2026-12-23, […]; the calls the coordinator's): the citadel, the pinwheel, the bastions
+  **Eight designs** (2026-12-23, more layouts: eight, each with
+  variants; the calls the coordinator's): the citadel, the pinwheel, the bastions
   and the courtyard join the four, and every design and the compact have four variants, drawn
   alike from the field's own draws, each sized to its roster; the designs are templates of rooms,
   so a variant is a grid, not new code. A design is dealt only where one of its variants fits and

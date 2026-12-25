@@ -1,6 +1,6 @@
 class_name HudIcon
 extends Control
-## A HUD icon drawn in code, vector, from no asset file, in the set the maintainer chose, "Sticker"
+## A HUD icon drawn in code, vector, from no asset file, in the "Sticker" set
 ## (docs/reference/hud.md, **Icons**), but for the emblems: the three resources, the drones and the
 ## abilities' effects are pictures of models (src/game/models/emblems.gd) from the emblems' sheet (EMBLEM_SHEET, baked by the
 ## bake_emblems scenario), each baked in several sizes and drawn from the one for the pixels it covers

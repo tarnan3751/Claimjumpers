@@ -1,5 +1,15 @@
 # The model and animation pass
 
+The record of the pass that raised the Milestone 2 models and animation, started on 2026-10-25
+from the Milestone 2 renders. The models were serviceable but below the bar, and the animation
+was weak: ships and robots without good animations, figures without walking or shooting,
+defences that never turned to aim, bullets and beams that looked wrong and left from the wrong
+place. Every projectile also had to be specific to its source (the missile battery fires
+missiles), and traps, defences and projectiles had to carry the right lights, models and
+explosions. Status: **built**, 2026-10-25 (`docs/project_overview.md` §3.1, **The model and
+animation pass**). Every series shipped frames, read by the coordinator and an independent
+reviewer, and a series whose frames did not read failed regardless of the gate.
+
 ## 1. Method
 
 - **Frame strips.** `tools/harness` gained `strip(name, count, step_ms, crop)`, `frame_world`
@@ -16,7 +26,7 @@
   post family); army buildings; defences, traps and walls; then the units' motion, the base
   idles, the projectiles and effects, and the defences' aim.
 
-## 2. The model phase (main d595cbd)
+## 2. The model phase (main d4a1bd9)
 
 The rules adopted (`docs/reference/art-style.md`): the category accent on at least a quarter of
 what the camera sees, on a big part, never on trim; no hull-mid main mass; nothing structural
@@ -31,7 +41,7 @@ and vault, cadet academy (its cadet a hologram on the colonist figure), fabricat
 cannon's Base head, railgun L1-3; everything else polished to the same rules. Triangle budgets
 and draw calls unchanged.
 
-## 3. The animation phase (main 98d9808)
+## 3. The animation phase (main 6da0b15)
 
 Three architecture calls, all in the game layer:
 
@@ -69,6 +79,12 @@ ceiling; the sim is untouched and its hashes unchanged.
 
 ## 4. Decisions open to revision
 
+Decisions of the pass that can be reversed, each by a data or model change: the
+halftone's numbers; the hologram cadet on the colonist (the box figure is not used); the
+jet flames in fixed fire colours at every tier; the vault door on the front face; the raised
+early walls; the structural minimum of 0.14; the rival-neutral violet holograms; the deaths'
+timings; the kick amplitudes (the `recoil` of the defences' records in `weapons.gd`); the kinds and colours in `weapons.gd`.
+
 ## 5. The follow-ups, and what is left
 
 Landed the same day: building figures march on the clock (`Surf.MARCH`: the hangar's trooper
@@ -77,6 +93,10 @@ exhaust sockets on the gunship and skimmer so crashes trail from the engines; th
 the weapon record's `recoil`; the `effects` pulse check on any pair of shots; aircraft flying
 higher in battle; and the defences' barrel pitch (§3.1 **Aircraft fly higher and defences pitch
 their barrels**).
+
+Also landed after the pass's frames were read (§3.1 **Three corrections after the
+pass**): housing out of the top bar into the training panels, the Command Center's broad L7+ tower
+with the dome inside it, and the gravity well's vortex.
 
 Left: the `battle` scenario's step budget fails under machine load (core measurement); the phone
 measurement still needs a device (`docs/reference/testing-tools.md`). The mortar's L7 loader arm,

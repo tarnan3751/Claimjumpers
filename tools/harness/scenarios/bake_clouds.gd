@@ -5,7 +5,7 @@ extends HarnessScenario
 ## the output directory. Rendered only, and only when asked: `tools/harness/run.sh bake_clouds
 ## --rendered`; the sheet is committed with its `.import`, so the game never draws one.
 ##
-## Each piece is a place in the sea of the mock-up the maintainer chose from (Cumulus Sea's top layer),
+## Each piece is a place in the sea of the reference mock-up (Cumulus Sea's top layer),
 ## cut out by a soft window (cloud_piece.gdshader, which holds the mock-up's lines): PIECES gives
 ## each its place in that sea, its window's two half lengths, the window's turn and the two phases of
 ## its edge's wander. The first fourteen are banks (the first five with a tower near the middle), the

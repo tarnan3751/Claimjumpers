@@ -1,5 +1,11 @@
 # The upgrade pass: Command Center 10
 
+The plan for the upgrade pass of 2026-10-16: the Command Center goes to level 10, every type
+gains levels, the maxed base shares a look, and upgrades at the high tiers are bigger, taller
+and flashier. Every brief of the pass points here for its decisions; the reference files are
+updated as each slice lands. Status: **built**, 2026-10-16, with the field at 48×48 (§6, §7),
+and every slice below landed. The document stays as the record of the pass.
+
 ## 1. Constraints
 
 - The Command Center and the Barrier Wall reach level 10. Every other type gains levels, but
@@ -38,6 +44,12 @@ become Base; their next levels (Command Center 6 and 7) are Chrome, so those two
 gold tier.
 
 ## 2a. The style, at every tier
+
+Every new level is drawn in the project's pulp sci-fi comic style, as the existing models are
+(`docs/reference/art-style.md`): chunky, readable masses with exaggerated proportions, a few
+big shapes before many small ones, bold saturated accents against light hulls, ink outlines,
+the three-band toon light with halftoned shadows, glows that pop. The new models must fit the vibrant, comic-like style of the whole game
+(set 2026-10-16). The tiers change the palette, never the style:
 
 - **Chrome** is bright white with a cool cyan cast and cyan light strips, never grey or dull.
 - **Obsidian** is ink-black glass that stays vibrant through saturated violet veins, bright
@@ -111,6 +123,17 @@ budgets scale by tier. The gallery and `wall_junctions` check these per level.
 - Moving parts: 3 (8 instances) through Obsidian; **4 at Crown** (10 instances), the fourth
   reserved for the escort. Draw calls, not triangles, are the phone's cost, so the fourth part
   is used only where the type's story needs it.
+- Height: Base and Gold as today (a 3×3 about 1.6–2.2 units, the Command Center 3.2). As
+  guidance, Chrome about 1.3×, Obsidian 1.6×, Crown 2× the type's Gold height; the hard caps
+  govern: **7 units for the Command Center and 5 for every other type** (the camera's scene top
+  is 13 with the construction drone hovering 3.5 above a site). The Command Center is the one
+  type given more than the guidance, since verticality is strongest there (§1): 3.90, 4.40,
+  5.20, 6.00 and 6.94 at levels 6–10. Verticality is given to: the Command Center
+  (stacked storeys and a spire from 8), the Alliance Beacon, the Research Lab, the Hangar's
+  control tower, the Antimatter Siphon's pylons, the Metal Silo, the Railgun, the Shield
+  Generator, the Orbital Cannon, the Drydock's gantry. The rest grow in mass and detail.
+- Extent (footprint + 0.15), chamfers, side counts, foundation, outlines, the animation
+  contract and "each level reads as the same building grown" stay as written.
 - The template base's framing takes the tallest model in a band instead of a fixed 4 units.
 
 ## 5. The economy to ten levels
@@ -152,6 +175,14 @@ the 40×40 field, and the template base needs about 46 rows with its fences. Opt
 
 ## 7. The decisions (2026-10-16)
 
+1. **The field grows to 48×48**, under two conditions: the perimeter (kerb, pylons and the
+   hologram fence) stays intact and continuous round the new field, and the outside
+   environment keeps the look it has now: the terrain ring as wide as today, the same
+   character of dunes, craters, mesas and the dry channel, re-checked rendered against
+   before-and-after shots. The environment's look is kept as it is, so the field slice is
+   careful: the ring's reach constants grow with the field, the scenery placement is checked to
+   still place every feature, and the ground's tile variation is re-checked across 12×12
+   tiles.
 2. The level map (§3), the tier themes (§2) and the budgets (§4) proceed as proposed.
 
 ## 8. The work, in slices

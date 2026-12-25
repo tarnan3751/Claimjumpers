@@ -2,8 +2,8 @@ shader_type canvas_item;
 render_mode blend_disabled;
 
 // The catalog of a cloud sea's top clouds, drawn once (the bake_clouds scenario; CloudSea;
-// docs/reference/art-style.md, **Liquids**): twenty-six pieces of Cumulus Sea's top layer, the mock-up
-// the maintainer chose from, each the mock-up's own sea inside a soft window. A piece is a place in that
+// docs/reference/art-style.md, **Liquids**): twenty-six pieces of Cumulus Sea's top layer, the
+// reference mock-up, each the mock-up's own sea inside a soft window. A piece is a place in that
 // sea (its masses, its big round bulges, the lumps on them, its bumps, its towers, by the mock-up's
 // lines, far from any land) with the mass let fall away round it, so it stands alone as one bank,
 // one puff or one large cloud. What is kept of a piece is its shape, seen from straight above: at

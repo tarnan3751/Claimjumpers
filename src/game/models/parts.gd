@@ -108,7 +108,7 @@ var spread := false
 ## Moving parts a builder may make over max_moving(tier), 0 for every model but one: the heavy
 ## fabricator's two presses striking in turn, each with sparks on its own strike, and its two forge
 ## rings need more, every one folded into the body (BuildingModels._folds: no instance, no draw), so
-## its instances stay within the limit. Approved by the coordinator under the maintainer's exception rule
+## its instances stay within the limit. Approved under the geometry exception rule
 ## for that one model (model pass 2, 2026-12-04); no other builder sets it.
 var extra_moving := 0
 ## The moving parts, each with its pivot and Motion, in the order moving() made them.

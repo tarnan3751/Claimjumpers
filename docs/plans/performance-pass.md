@@ -1,10 +1,21 @@
 # The performance pass (2026-10-27)
 
-## 1. The ask and the order
+The record of the performance pass done before Milestone 3: measure on the Mac, fast, approximate the
+phone, then make the game cheaper without making it worse. The UI pass and sound were explicitly not
+started. `docs/project_overview.md` §3.1 holds the decisions; this file holds the method, the numbers and
+what was left.
+
+## 1. The scope and the order
+
+Four things were planned before Milestone 3 (2026-10-27): a UI pass, a model pass on quality, animation
+and performance (bugs and errors in the models, efficiency and polygon count where the quality is not
+needed, never making the models worse), sound, and code compaction, efficiency and performance across the
+codebase. The order: measure (on this Mac only, kept short, with approximations for mobile), then the
+performance passes (models and code together), then stop before the UI and sound steps.
 
 ## 2. Method
 
-Four measurement lanes ran in parallel on main `18caa46`:
+Four measurement lanes ran in parallel on main `8f0a4a7`:
 
 - **The profile** (`tools/harness/scenarios/profile.gd`, `src/game/profile.gd`): a per-system cost table
   over base at sizes 44/24/10 (with and without the shadow), the sector map, the training panel, and the
@@ -24,7 +35,7 @@ The mobile approximation is a rule of thumb against a 2021 mid-range phone (Snap
 at a tenth of the Mac, GPU at a tenth to a twentieth, draw calls at 20–100 µs each; the shadow pass adds
 depth-only vertex work and the tile GPU's binning pass processes vertices again.
 
-## 3. What the Mac showed (main 18caa46, M5, 1600×900, vsync off)
+## 3. What the Mac showed (main 8f0a4a7, M5, 1600×900, vsync off)
 
 | sample | frame ms avg / worst | main thread | render CPU | draws (shadow) | kprims (shadow) | video MB |
 |---|---|---|---|---|---|---|
@@ -62,22 +73,22 @@ buildings for a target (about 165 µs each) and from end-of-battle ground search
 
 Eight series, each reviewed and landed on main the same day, in this order:
 
-1. **The profile tooling** (`ae587ef`): the scenario and `Profile`, the static timer every timed site
+1. **The profile tooling** (`88e9cdf`): the scenario and `Profile`, the static timer every timed site
    reads once in play.
-2. **The sim's tick budget** (`169b0f3`, tier A): air units pick targets from per-set member lists
+2. **The sim's tick budget** (`8adf19e`, tier A): air units pick targets from per-set member lists
    (165 → 25 µs); no search runs when a set has nothing standing, and a search in flight is dropped when
    its set empties; ground searches are budgeted in cells (`rules.battle.search_cells` 300) with one
    resumable search in flight, served in id order, continuing over a changed field, covered by the state
    hash. Pinned hashes changed. The `battle` scenario's slowest tick: 2.3–3.3 → 1.2–1.3 ms; the
    outposts' worst ticks 11–18 → 1–1.5 ms; `sim_battles.gd` gained `max_tick_ms`.
-3. **The model audit tooling** (`f840845`): the scenario (about 3–4 minutes headless), its marked rendered
+3. **The model audit tooling** (`d7f2bd0`): the scenario (about 3–4 minutes headless), its marked rendered
    shots, the `projection` kind for holograms and spark effects.
-4. **The battle view's per-frame work** (`fd23eab`): buffers upload only when they changed (bars,
+4. **The battle view's per-frame work** (`c10740e`): buffers upload only when they changed (bars,
    impacts, arcs, shields, scorches; unit types only while they draw), aimer records built at setup, the
    deploy mask set only when it moves; the 30 MB "growth" through a battle was the profile scenario's own
    mesh caches; six shared harness helpers replaced byte-identical copies in 16 scenarios. The battle
    view's CPU stayed at about 0.8 ms (the cost is per-entry script work, not uploads).
-5. **Idle building parts move in the vertex shader** (`2214ba6`): time-driven idles (spins about any
+5. **Idle building parts move in the vertex shader** (`c7d4457`): time-driven idles (spins about any
    axis, swings, slides) are folded into their building's body and outline meshes as per-vertex motion
    data (CUSTOM0 pivot and code, CUSTOM3 axis and period) evaluated by `effect_move` with `Motion`'s math;
    aimers, pitching riders and their riders, marching figures, rigged parts and socket carriers stay
@@ -86,14 +97,14 @@ Eight series, each reviewed and landed on main the same day, in this order:
    0.38 → 0.13 ms; video memory +21 MB (full-float channels on every vertex of a body with a fold;
    accepted, two levers recorded). Pose identity proved by `anim_identity` on a fixed clock: 294 shots,
    217 byte-identical, none at a different pose.
-6. **The base's once-a-second spike and the HUD's rebuilds** (`7a21f4f`): one redraw a frame after
+6. **The base's once-a-second spike and the HUD's rebuilds** (`d246d46`): one redraw a frame after
    changes (`_on_tick` 4.5 → 0.15 ms; a second's work 4.0 → 1.7 ms); `Hud.refresh` 1.25 → 0.006 ms on an
    unchanged tick (0.86 on a building change) through `buildings_revision` in core and one-pass
    `production_rates()`/`capacities()` (tier A, bit-identical); `BaseView.sync` 0.85 → 0.001 ms when
    nothing changed; the sector map's outposts generated on worker threads; the cards' pictures built off
    the main thread in idle frames (training panel first open 70 → 16 ms, −11.5 MB video; boot's worst
    main-thread frame 33 → 1 ms); dead HUD helpers removed.
-7. **Model defects and polygon waste** (`428f8e4`): degenerate triangles dropped at emit; faces more
+7. **Model defects and polygon waste** (`f84ac8f`): degenerate triangles dropped at emit; faces more
    than 67° below horizontal left out of upright bodies but kept in the outline (the ink is drawn by
    exactly those faces), with opt-ins for ring inner walls and parts buried in static opaque enclosers;
    round parts given the sides their size at the closest zoom warrants (floors of 10 for smooth parts,
@@ -103,9 +114,19 @@ Eight series, each reviewed and landed on main the same day, in this order:
    matter on matter 296 → 0; parts below ground 66 → 0; duplicates and degenerates to 0. Invisibility
    proven by 259 pixel-identical shots with and without the filter; the defect fixes shown in a
    before/after folder.
+8. **The hold's storage** (`d2dbe1a`): the fold's hold was first an instance uniform, and the engine
+   reserves 16 vec4s of the global shader buffer for every instance whose shader declares one, so on this
+   Mac only about 255 instances can carry it (a 16 KB phone block holds about 63) and the blocks are freed
+   only with the instance; most folded buildings silently lost their holds behind a flood of "Too many
+   instances using shader instance variables" warnings. Holds now wear per-hold material copies carrying
+   a plain uniform on twin shaders, made only while a building is busy or EMP-disabled, so no instance
+   uniform remains in the project. Verified by the reviewer's 480-instance probe (no warning) and in
+   pixels for the busy, EMP and flash-under-EMP holds; identity and the profile unchanged.
 
 ## 5. Levers not pulled, and what is left
 
+- **Far-detail building meshes** at wide zoom and **cheaper outlines** at a distance: each a visible
+  trade-off, not yet decided; the trims and the fold took the invisible savings first.
 - **The shadow pass** (a third of primitives): a per-platform shadow resolution and a coarser caster set
   are export-time settings for the phone step.
 - **Timed effects animated in the shader** and **cheaper per-unit math** in `BattleUnits.draw`: the battle

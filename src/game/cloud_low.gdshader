@@ -2,7 +2,7 @@ shader_type canvas_item;
 render_mode blend_disabled;
 
 // A gas giant's lower cloud layer, drawn once (CloudSea; docs/reference/art-style.md, **Liquids**):
-// Drawn Wind's lower layer, of the mock-up the maintainer chose from, by the mock-up's own lines: the
+// Drawn Wind's lower layer, of the reference mock-up, by the mock-up's own lines: the
 // broad patches its lumps stand in, the lumps and the small lumps on them, and the swell the whole
 // layer rises and falls by. It is one sheet with no holes, and it only slides with the wind, so its
 // shape and its shading are worked out here, when the planet is built, over a square of ground SPAN
@@ -11,7 +11,7 @@ render_mode blend_disabled;
 // in whole cells across SPAN (38 and 85 cells of lumps where the mock-up's 3.4 and 1.5 units make
 // 37.6 and 85.3; 8 cells of patches and 5 of swell where its noises make 7.7 and 4.5), they wrap at
 // its edge, they lie by the screen and not by the wind, and the planet's seed tells one planet's
-// sheet from another's. What the maintainer asked for over the mock-up's layer is told at sheet().
+// sheet from another's. What is added over the mock-up's layer is told at sheet().
 // The ground here is the camera's: x across the screen, y into the picture. Out: each point's top
 // (in red and green: split8 over KEPT from DEEPEST, so a smooth lookup of it still adds up), how
 // squarely the surface there faces the sun (blue, -1 to 1 as 0 to 1) and its crease (alpha), both
@@ -137,8 +137,8 @@ float pdomes_uneven(vec2 p, float thin, float thick, float least, int cells, int
 
 // The lower layer at g: its top and how deep it is cut there (x, y).
 // Drawn Wind's lower layer (its patches of lumps, its lumps and the small lumps on them, its swell)
-// is all here as the mock-up had it, and with it what the maintainer asked for after seeing it alone,
-// which read as popcorn, every part alike: larger forms (broad billows and middling ones the lumps
+// is all here as the mock-up had it, and with it what the layer lacked: on its own it read as
+// popcorn, every part alike. Added are larger forms (broad billows and middling ones the lumps
 // ride on, thick in some places and missing in others), an uneven hand (lumps of four sizes, each
 // thick in its own places, each lump's own size varying; they stand tall in some places and barely
 // show in others), and valleys and dips (winding troughs along a noise's middle line, and broad

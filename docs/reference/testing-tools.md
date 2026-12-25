@@ -252,7 +252,7 @@ The coordinator's landing step for a developer's `git format-patch` series (`CLA
 the branch is `main`; checks each message (no trailers, no period at the end of the subject);
 applies the patches with `git am`; checks `HEAD^{tree}` against the reported tree hash and, on
 a mismatch or a patch that does not apply, resets `main` back to the base; then runs
-`tools/gates.sh` and leaves the commits in place for the maintainer to push. `--dry-run` applies,
+`tools/gates.sh` and leaves the commits in place to be pushed. `--dry-run` applies,
 checks and resets without running the gates. A gate failure leaves the commits in place and
 prints the `git reset --hard` that undoes them.
 

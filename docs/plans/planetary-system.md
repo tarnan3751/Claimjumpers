@@ -1,10 +1,17 @@
 # The planetary system screen
 
-Started 2026-12-22, on `main` at `244d6ba`. Roadmap step 6h (`docs/project_overview.md` §2.2). This
+Started 2026-12-22, on `main` at `90f2773`. Roadmap step 6h (`docs/project_overview.md` §2.2). This
 file was the plan the lanes built to; §8 on is the record of what was built (2026-12-22, `main` at
-`7cebc3b`). Where §3 and §4 give numbers that §8 supersedes, §8 and the reference files are right.
+`0cda4c0`). Where §3 and §4 give numbers that §8 supersedes, §8 and the reference files are right.
 
-## 1. Scope
+## 1. Goals
+
+The raid selection screen becomes a planetary system screen: 3D geometric planets, stylised as
+comics, round the player's home planet (the one with the base), showing who can be raided and what
+resources they hold. The screen is the bridge to the whole of the next phase of the game
+(Milestone 3).
+
+Settled before the build (2026-12-21 and 22):
 
 - **The home planet is persistent** and updates with the base: in this first version it is the purple
   of the base's ground, and it changes visibly as the Command Center levels up (its level and tier,
@@ -106,6 +113,9 @@ vertex shader (no script per frame). Builders live in `src/game/models/planets.g
   `cleared` shows on the planet (the colony dark and smoking). `kind` is drawn for `OUTPOST` only,
   with `PLAYER` taking the same look until Milestone 3 gives it one.
 - **The backdrop**: a starfield and comic nebula plates, one or two draws.
+- **A look study first**: the `planet_gallery` scenario renders the kit, the home planet's ladder and
+  a composed system, with the ink width, facet count and halftone tried in a few variants, for the
+  coordinator to choose from; the choice stays open to revision.
 
 ### 3.3 The system view (lane C): the screen
 
@@ -170,9 +180,19 @@ reviewer; landed in the order B, A, C. Sixteen commits, nothing in `src/core`, `
 
 | Lane | Commits | What landed |
 | --- | --- | --- |
-| B, targets | `9e08053`..`19e95ea` (8) | `OutpostLayouts` (the layout pool out of the screen), `RaidTarget` and `RaidTargets.of`, `TargetSheet` (the detail as a sheet that holds a narrow column, with waiting and cleared states), the places, a colony name for every outpost, the `raid_targets` scenario |
-| A, planets | `41a2a92`, `29403d6` (2) | the ink outline holding its width under a perspective camera and off the ground (orthographic output unchanged, 294 of 294 `anim_identity` shots identical); `PlanetModels` and `models/planets.gd`: the home planet's ladder of ten, six archetypes of target, rival colonies by band, cleared colonies, the backdrop shader; the `planet_gallery` and `planet_budget` scenarios |
-| C, system view | `962f6f9`..`7cebc3b` (6) | `SystemView`, `SystemCamera`, `SystemMap` in the sector map's place (`sector_map.gd` deleted), the pull-back, the labels, the selection marker, `Hud.show_base`, `expedition_flow` rewritten, the `system_map` scenario, the docs |
+| B, targets | `15c4cdf`..`1fb1e7a` (8) | `OutpostLayouts` (the layout pool out of the screen), `RaidTarget` and `RaidTargets.of`, `TargetSheet` (the detail as a sheet that holds a narrow column, with waiting and cleared states), the places, a colony name for every outpost, the `raid_targets` scenario |
+| A, planets | `8090e0e`, `b538645` (2) | the ink outline holding its width under a perspective camera and off the ground (orthographic output unchanged, 294 of 294 `anim_identity` shots identical); `PlanetModels` and `models/planets.gd`: the home planet's ladder of ten, six archetypes of target, rival colonies by band, cleared colonies, the backdrop shader; the `planet_gallery` and `planet_budget` scenarios |
+| C, system view | `1fe3a82`..`0cda4c0` (6) | `SystemView`, `SystemCamera`, `SystemMap` in the sector map's place (`sector_map.gd` deleted), the pull-back, the labels, the selection marker, `Hud.show_base`, `expedition_flow` rewritten, the `system_map` scenario, the docs |
+
+**The numbers that changed from §3 and §4.** After the first renders the planets were made about
+a fifth larger on average and given about a fifth more detail. So: the home planet's radius 1.2 and its reach 1.92; a target's radius 0.55
+to 0.95, its reach at most 1.35 times it; targets 3.4 to 4.1 (easy), 4.4 to 5.3 (even) and 5.6 to
+6.6 (hard) from the home planet's centre, stretched 1.4 along the screen's width, reaches 0.25
+apart, the angles spread so no 120 degree wedge is empty; a target 1,800 triangles at most (swept
+maximum 1,798) and the home planet 3,000 (2,946 at level 10), asserted in the builders; the scene
+30,000 triangles (the scenario checks 25,000 while it passes). The camera is perspective, 30
+degrees, pitched 60. `PlanetModels` gained `setup(catalog)`, `warm(parent)`, `SPACE`, the reach
+constants and a thread split (`home_data`, `target_data`, `node`).
 
 **Measured on the development Mac**: the system scene 21 draw calls and 23,098 primitives; the way
 in about a second, its slowest frame 7 to 12 ms with the planets building on a background task;
@@ -192,7 +212,17 @@ too small on a phone at the plan's distances, a target's ring and a nebula plate
 planet, the home planet's early steps lost at small size, no marker on the selected planet, the
 home planet dominating a selection on a short screen.
 
+**Decisions open to revision** (with §6's): the INKED look of the three studied; the
+colony names (two made-up words from the field's seed); a planet's accent as variety, not
+information (below); the far label as the band's chip with skulls and total loot; the selected
+planet centred at 55% of the room beside the sheet with corner brackets, neighbours left where they
+fall; a return from a battle reopening the system without the pull-back; the title "SYSTEM".
+
 **Left by it.**
+- **A planet's colour does not say what it holds.** Every field of a sector has the same mix of
+  resources (a band's share of the player's own storage), so no rule on the loot can make six
+  targets differ; the accent is a seeded pick among near-equal resources. Making it information
+  needs a per-field loot bias in `src/core` (tier A): an open product decision.
 - **A phone is unmeasured**: the backdrop's fragment shader over the full screen (about 250
   operations a pixel by estimate), the perspective scene, the build of the planets' arrays (about
   70 ms on one thread, on a background task).
@@ -200,7 +230,7 @@ home planet dominating a selection on a short screen.
   rather than a plume; rival colonies are all the faction's teal.
 - On a 73 px minimap the CLEARED stamp covers most of the plan.
 - The sheet scrolls below a safe area about 600 px tall (636 for a cleared target).
-- `hud_menu`'s rendered glint-timing check fails on this Mac, as it does on `42177fe`: not this
+- `hud_menu`'s rendered glint-timing check fails on this Mac, as it does on `1f6a527`: not this
   step's, and unlooked at.
 - A Milestone 3 provider merges into `RaidTargets.of`'s list and re-runs the placement (`hud.md`,
   **A Milestone 3 provider**); `RaidTarget.PLAYER` is drawn as an outpost until it has a look.
@@ -210,17 +240,35 @@ look study), `tools/harness/run.sh system_map --rendered` (the screen at every s
 area, the way in as a strip), `tools/harness/run.sh expedition_flow --rendered` (the loop through
 it), `tools/harness/run.sh planet_budget --timeout 900` (the swept budgets).
 
-## 9. The first review (2026-12-22)
+## 9. The first round of revisions (2026-12-22)
+
+The built screen was sound but short of its aim in three places: the sky was low in quality and
+needed a significant improvement; the labels juddered and popped in and out under a zoom or a pan,
+and had to move smoothly; and the planets needed significantly more variety in their places (not
+the same spots every scan), colour, features, size (a moon at random) and number. Added while the
+lanes ran: parallax in the sky, its visuals stacked in layers; five to seven targets a scan, in place
+of the four to eight first planned; and the count of every band varying, with at least one in
+each.
 
 Four Opus developers in parallel, each in a clone of its own, each series reviewed by an independent
 reviewer and by the coordinator from its renders; nineteen commits.
 
 | Lane | Tier | Commits | What landed |
 | --- | --- | --- | --- |
-| Labels | B | `8c9cf72`..`36e5bf0` (3), `0aef971`, `3f10833`, `d24ab98`..`97cdc19` (3) | the labels laid out after the camera has moved (`process_priority`), on the planet's projection of that frame; a label keeps its side and glides round to another over 0.2 s, fades in over 0.15 s and out over 0.12 s, cross-fades its near and far looks with a hysteresis, appears only where it will stay, and rests 0.4 s after any change, held on its side inside the room meanwhile; during the camera's own eases it does not turn; the selection's brackets fade between planets; the `system_labels` and `system_labels_sweep` scenarios |
-| Planets | B | `f4bba7b`, `cd35fa9` (2) | `plan(seed)`: ten bodies (rock, desert, ocean, jungle, giant, ice, molten, crystal, shattered, fungal), five palette families free of the loot, a radius of 0.45 to 1.25, rings on a quarter, a debris belt, one moon on about 30 % and two on about 15 %, a tilt up to 25 degrees, clouds as inked streaks, polar caps; 2,200 triangles a target at most (2,198 seen), three draws |
-| Sky | B | `18735a9`..`53f672e` (4) | `SpaceBackdrop` and `backdrop.gdshader`: one quad and one pass, five depth planes below the system (far patches, a star river on about two skies in three, galaxies and a ringed silhouette; deep clouds; middle clouds, krackle, a comet, stars; wisps; near sparkle stars) that slide against each other under a pan, inked three-tone clouds with halftone, a generated tiling noise texture, a sky of its own for every scan; the `system_sky` scenario |
-| Count and places | A | `6653cdb`..`68662a6` (5) | the sector's field count from the data, five to seven a scan, every band one to three; the targets scattered freely round the home planet; the sector's seed in an outpost target's id |
+| Labels | B | `3a2dfbe`..`68c3f56` (3), `25853d4`, `7fe93b8`, `7d824b8`..`6f9000e` (3) | the labels laid out after the camera has moved (`process_priority`), on the planet's projection of that frame; a label keeps its side and glides round to another over 0.2 s, fades in over 0.15 s and out over 0.12 s, cross-fades its near and far looks with a hysteresis, appears only where it will stay, and rests 0.4 s after any change, held on its side inside the room meanwhile; during the camera's own eases it does not turn; the selection's brackets fade between planets; the `system_labels` and `system_labels_sweep` scenarios |
+| Planets | B | `83dd1df`, `6e07a47` (2) | `plan(seed)`: ten bodies (rock, desert, ocean, jungle, giant, ice, molten, crystal, shattered, fungal), five palette families free of the loot, a radius of 0.45 to 1.25, rings on a quarter, a debris belt, one moon on about 30 % and two on about 15 %, a tilt up to 25 degrees, clouds as inked streaks, polar caps; 2,200 triangles a target at most (2,198 seen), three draws |
+| Sky | B | `4363f07`..`fae15b4` (4) | `SpaceBackdrop` and `backdrop.gdshader`: one quad and one pass, five depth planes below the system (far patches, a star river on about two skies in three, galaxies and a ringed silhouette; deep clouds; middle clouds, krackle, a comet, stars; wisps; near sparkle stars) that slide against each other under a pan, inked three-tone clouds with halftone, a generated tiling noise texture, a sky of its own for every scan; the `system_sky` scenario |
+| Count and places | A | `777e32e`..`b5e3362` (5) | the sector's field count from the data, five to seven a scan, every band one to three; the targets scattered freely round the home planet; the sector's seed in an outpost target's id |
+
+**The count's rule** (`Sector`, `rules.json`'s `expedition`): a total of `fields_min` to
+`fields_max` (5 to 7) drawn from the sector's seed and the epoch; every band starts at its own `fields_min` (1)
+and the rest are dealt one at a time to a band with room under its `fields_max` (3). The first form,
+a range a band drawn independently, could not hold both the required total and a minimum for every
+band, so the total is drawn first. Measured over 210,910 scans by the reviewer's own
+reimplementation: the three totals a third each, every band 2.0 fields on average, all nineteen
+compositions seen. A field's seed and its outpost are what they were for the same index. No save
+format change and no version bump: an old save's current scan is derived again once, so its fields
+may differ in number from what the player last saw; a raid's record stays tied to its own catalog.
 
 **The places** (`RaidTargets`): the widest reach placed first, each target up to forty tries of a
 random angle and a distance from its band's range (easy 3.0 to 6.0, even 3.4 to 6.8, hard 4.2 to
@@ -247,6 +295,12 @@ own, from the renders: molten and crystal worlds too dark, moons too small to re
 world unreadable at the map's size, clouds as blobs, the sky's calm middle not following the
 opening view.
 
+**Decisions open to revision**: a planet's colour is variety and no longer follows its
+loot (the accent of §6 is gone; the sheet says what a target holds); the sky is the cosmic-clouds
+candidate of three rendered, with the far features of another and a faint star river; a new sky with
+every scan; a label that has just changed is held 0.4 s, at the room's edge if its planet has left,
+rather than flash; the brackets fade between planets; bands overlap in distance.
+
 **Left by it.**
 - A held label can stand at the room's edge, away from its planet, for up to 0.4 s; one fading out
   under a sheet that just opened can show a sliver beside it for the fade's 0.12 s.
@@ -266,7 +320,14 @@ modifiers), `tools/harness/run.sh raid_targets --rendered` (the scatter over man
 
 ## 10. The way in and out: the star map (2026-12-22)
 
-**As built** (`1679fb2`, one Opus developer, one independent review, one fold): the base stays and
+After §9 the pull in and pull out between the base and the system was redesigned. The
+coordinator read the pull-back frame by frame (a near black screen for about a
+sixth of a second as the burst closes; two pulls with a stop between; a loud spiked burst for a calm
+trip; the swap of base for planet hidden; a second each way) and drew eleven mock-ups over stills of
+the game, in four families (travel, comic page, map opens, quiet), each playable in and out. The
+star map is the one built.
+
+**As built** (`8c66f62`, one Opus developer, one independent review, one fold): the base stays and
 dims under the HUD's ink; a cyan line grows across the screen's middle and opens into the whole
 screen, the system inside it clipped, under a tint and scanlines that fade; 0.8 s in, the same
 backwards out (`SWITCH_IN`, `SWITCH_OUT`). Neither camera moves: the base's is never touched and
@@ -290,6 +351,10 @@ the map opens drawn twice, live and in the picture (the HUD now holds it hidden 
 touch that skips the way out also pressing the base's button under it (now swallowed, on the way in
 too); a resize stretching the picture (it now cuts the way short).
 
+**Decisions open to revision**: the home planet stays a way out though the screen no
+longer flies to it; the device's back during the way in turns it back where it is; the HUD's cyan
+(`Hud.ACCENT`) for the line, a little bluer than the mock's.
+
 **Left by it.**
 - The way in turned back shows the base as it was when the map opened; its idle animations jump a
   little when the live base returns.
@@ -301,7 +366,7 @@ too); a resize stretching the picture (it now cuts the way short).
 - The `system_labels` scenario's rendered jump check failed for two agents on `main` after §9's last
   label series (one label, 8 px, in a quick pinch at eight targets) and passed for two others: the
   check's measure of a label kept inside the room read a steady move as a spike when a glide ended
-  on the frame a pinch stopped, which came and went with the machine's load. `6d651fe` judges every
+  on the frame a pinch stopped, which came and went with the machine's load. `5c7bf17` judges every
   label by its offset from its planet again; no label behaviour changed.
 
 **Seeing it again**: `tools/harness/run.sh system_map --rendered` (strips of the way in, the way out

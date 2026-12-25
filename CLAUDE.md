@@ -26,8 +26,8 @@ version 2 (`docs/plans/upgrade-pass.md` is its record), and the model feedback p
 figures and the eleven unit models, the army trained and researched in the base, the
 deterministic battle sim with abilities, the battle view and attack HUD, expeditions from a
 sector map against generated rival colonies, and the retune to real timers. Everything after
-that (the server, PvP, alliances) is planned. **The model and animation pass is built** (2026-10-25,
-the maintainer's ask; `docs/plans/model-animation-pass.md`): every model reworked to the art critiques'
+that (the server, PvP, alliances) is planned. **The model and animation pass is built** (2026-10-25;
+`docs/plans/model-animation-pass.md`): every model reworked to the art critiques'
 standard, then a vertex-shader part rig with sockets (units walk, drive, fly, fire and die by
 class), defences that aim and kick, a weapon table with one projectile and impact per type, traps
 and collapses drawn, and every building idling, all verified from the harness's frame strips
@@ -38,19 +38,19 @@ the vertex shader (the maxed base from 1,198 to 615 draw calls), the base's once
 the models' defects fixed and 9.5% of their triangles trimmed unseen. **The UI pass is built**
 (2026-10-27; `docs/plans/ui-pass.md`): every surface critiqued against the comic world with the
 phone's measure, the drone meter picked from rendered candidates, a theme foundation (type and touch
-floors, colour roles, pill-and-coin meters, card plinths and chips) in one look, skin A, chosen by
-the maintainer from three rendered, emblems on coins, the attack HUD's ceremony, the sector map's scan
+floors, colour roles, pill-and-coin meters, card plinths and chips) in one look, skin A, one of
+three rendered, emblems on coins, the attack HUD's ceremony, the sector map's scan
 plates, the army and info panels. **The sound pass is built** (2026-10-29; `docs/plans/sound-pass.md`):
 104 effects generated in code to one comic synth identity and checked by measurement, played by the
 `Audio` node over every hook of the base, the sector map and the battle, CC0 music for the base and the
-battle, generated stings and beds, the settings gear, and a silent harness that counts every play; the
-maintainer's audition is pending. **The second model and animation pass is built** (2026-12-06;
+battle, generated stings and beds, the settings gear, and a silent harness that counts every play.
+**The second model and animation pass is built** (2026-12-06;
 `docs/plans/model-animation-pass-2.md`): every model and animation inventoried, rendered and critiqued
 (102 findings), then seven lanes in budget: the defences, units and buildings reworked, a clock per
 building, the construction site as a rising hologram, every battle effect redrawn, a body layer that
 kicks, flinches, dies in a pose and dives, and the harness's rendered runs hidden, with its gallery
 extent checks made real again. **The second UI pass is built** (2026-12-07; `docs/plans/ui-pass-2.md`):
-the HUD audited from its screenshots, four style directions mocked up, and the maintainer's choice, Ink
+the HUD audited from its screenshots, four style directions mocked up, and the one chosen, Ink
 and Action (slanted square boxes, ink borders, hard shadows, paper cards, halftone, starbursts; it
 supersedes skin A), built across every surface in four lanes: the theme on `InkBox`, the top bar and
 build panel, the attack HUD and result, the info and army panels, the settings, the sector map.
@@ -63,21 +63,21 @@ its wall and flies the jet trooper, seen in the `troop_gallery` and `anim_troops
 selection screen is a pannable, zoomable 3D system of comic planets round a persistent purple home
 planet that grows with the Command Center, each scan's raid targets random planets at random places,
 drawn from a list of raid targets (`RaidTargets`) that Milestone 3's players will join; the home
-planet is a way out, and the screen switches on over the dimmed base as a star map (the maintainer's pick
+planet is a way out, and the screen switches on over the dimmed base as a star map (one
 of eleven mock-ups, in place of the first pull-back; the record's §10); seen in the `planet_gallery`
-and `system_map` scenarios. The maintainer's first review of it is built too (the same day; the record's
+and `system_map` scenarios. Its first revision is built too (the same day; the record's
 §9): a layered comic sky with parallax, new each scan (`SpaceBackdrop`, the `system_sky` scenario),
 labels that ease, fade and rest (`system_labels`), target planets of ten bodies with free colours,
 sizes, rings, belts and moons, and five to seven targets a scan, every band one to three, scattered
 freely.
-**The maintainer's four asks of 2026-12-23 are built** (`docs/plans/changes-2026-12-23-1.md`): the
+**The changes of 2026-12-23 (first set) are built** (`docs/plans/changes-2026-12-23-1.md`): the
 resource and drone icons are pictures of 3D models baked into a sheet (the `bake_emblems` and
 `hud_emblems` scenarios); a raid's landscape is drawn in the colours of the planet tapped
 (`GroundPalette`, the `raid_terrain` scenario); the template base is a designed base of nine walled
 rooms, and the outposts are generated as one of four designs with their defences inside the walls
 (`outpost_designs.gd`, the `outpost_gallery` scenario; tier A, the bands retuned); the system
 screen's title plate fits, its clouds are gas and its galaxy, ringed world and comet are redrawn.
-**The maintainer's second round of 2026-12-23 is built** (`docs/plans/changes-2026-12-23-2.md`):
+**The second set of changes of 2026-12-23 is built** (`docs/plans/changes-2026-12-23-2.md`):
 the system sky's ringed planet, galaxy and comet are pictures of 3D models (`sky_features.gd`, the
 `bake_sky_features` scenario), placed clear of planets and labels; a raid's land follows its
 planet's kind in landforms, ground pattern and scenery (`Biome`, `SceneryModels`, the
@@ -86,18 +86,18 @@ with four variants each (`tools/gen_outposts.gd --sweep` checks their guarantees
 beside Build opens every training building's menu in one panel (the `train_menu` scenario); the
 abilities' pictures are photographs of models on the emblems' sheet; the target sheet says
 "Unprotected Storages".
-**The maintainer's third round of 2026-12-23 is built** (`docs/plans/changes-2026-12-23-3.md`):
+**The third set of changes of 2026-12-23 is built** (`docs/plans/changes-2026-12-23-3.md`):
 the sky's galaxies have pointed arms that grow out of a glowing nucleus and the comets' tails are
 faceted solids; a raid's water and a gas giant's cloud sea are redesigned, with cloud banks as
 models (the `raid_liquids` scenario); the Orbital Strike's picture loses its streaks and gains a
 flame, the EMP Burst's is a new model, and the abilities' white edge is cleaned.
-**The maintainer's fourth round of 2026-12-24 is built** (`docs/plans/changes-2026-12-24.md`):
+**The changes of 2026-12-24 are built** (`docs/plans/changes-2026-12-24.md`):
 the white crests are off a raid's water, and the sky's comets are drawn by `tools/gen_comets.gd` with
-the arithmetic of a mock-up the maintainer approved (six of them, in full colour over the sky's clouds);
-the gas giant's cloud sea is the maintainer's pick of two mock-ups, top clouds laid out per planet from a
+the arithmetic of their reference mock-up (six of them, in full colour over the sky's clouds);
+the gas giant's cloud sea follows two reference mock-ups, top clouds laid out per planet from a
 catalog of twenty-six pieces over one lower sheet, by the mock-up's arithmetic, drawn once when the
 planet is built and looked up each frame (`CloudSea`; the `raid_liquids` and `bake_clouds`
-scenarios; it replaces the third round's deck and cloud banks).
+scenarios; it replaces the third set's deck and cloud banks).
 `docs/project_overview.md` holds the roadmap (§2.2), the known limitations (§2.3) and the
 decisions (§3). The numbers in `data/` are the retune's real timers and economy
 (`docs/plans/retune.md`); a debug build's dev cheats make them free and one second at most.
@@ -353,7 +353,7 @@ the gate and the tests run any time); the second lane rebases its series onto `m
 docs changes stay within its area's reference file, the map only where a status line changes. A
 lane boots the game only through the gate and the harness, which pass `--save-path`; **nobody
 runs the game normally in a clone** (`$GODOT --path .`, headless or not, the editor included),
-because that opens the maintainer's save. The `godot` MCP server is the coordinator's one instance.
+because that opens the real save. The `godot` MCP server is the coordinator's one instance.
 
 **Review routing.** The reviewer's findings go back to the **same** developer (`SendMessage`),
 which folds them into the series; the coordinator reads the fold's diff; then the reviewer
@@ -381,6 +381,11 @@ Constraints:
   expectations outside tier A, old saves loading.
 - **Temporary instrumentation is tagged `[verify]`** and gone before a report:
   `grep -rn "\[verify\]" src test tools` returns nothing.
+- **Commit messages, documents and comments state the design and its reason.** What changed or
+  what the code does, and the technical or visual reason. None of them names a person, quotes or
+  retells a conversation, or says who asked for, chose, approved or was shown something: a decision
+  is written as a decision, with its reason and, where it matters, its date. Where workflow text
+  must name the human who decides product questions, it says "the maintainer".
 
 ## Export notes
 

@@ -4,7 +4,7 @@ render_mode blend_disabled;
 // A gas giant's clouds, a layer of them drawn once from the game's view (CloudSea;
 // docs/reference/art-style.md, **Liquids**): a layer's layout (the top clouds': cloud_lay.gdshader's
 // picture of every point's top and underside; the lower layer's: cloud_low.gdshader's, of its top)
-// seen from the camera's fixed angle and lit, by the lines of the mock-up the maintainer chose from: its
+// seen from the camera's fixed angle and lit, by the lines of the reference mock-up: its
 // walk down each ray, its six looks for the surface's facing, its fourteen steps towards the sun for
 // a cast shadow. The camera never turns and the sun never moves, so this is done once when the
 // planet is built, and the game then only looks the answers up.

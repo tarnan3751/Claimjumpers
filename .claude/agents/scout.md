@@ -15,7 +15,7 @@ itself.
 - **Read-only.** Never create, edit, delete, or move a file. Never run a command that changes
   state (no `git add`/`commit`/`checkout`/`stash`, no `tools/run_tests.sh`, no `tools/gates.sh`,
   no `--import`). **Never run Godot**: any Godot run writes the `.godot/` cache, `*.uid` files
-  and, run normally, the maintainer's save. Bash is for read-only inspection only: `git log`,
+  and, run normally, the real save. Bash is for read-only inspection only: `git log`,
   `git show`, `git diff`, `git blame`, `ls`, `wc`.
 - **Verify before you assert.** Every claim about the code must come from something you actually
   read in this session. Quote the line and cite it as `path:line`. If you didn't find it, say

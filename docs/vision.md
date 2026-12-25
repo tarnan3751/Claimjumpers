@@ -1,8 +1,8 @@
 # Space Game — vision
 
-Last updated: 2026-10-25. Written when the maintainer settled the six design calls that open
-Milestone 2 (main at 7be07cf); the milestone table was updated when Milestone 2 was built
-(main at a607432).
+Last updated: 2026-10-25. Written when the six design calls that open
+Milestone 2 were settled (main at c939d76); the milestone table was updated when Milestone 2 was built
+(main at 44f8c29).
 
 This file says what the game is meant to become, in enough detail to plan the steps that build
 it. `docs/project_overview.md` holds the status, the roadmap table and the list of decisions;
@@ -29,7 +29,7 @@ glows that pop, restraint in detail.
 
 The overview's design philosophy (§1.2) stands: a pure deterministic core, commands not
 mutations, data-driven balance, light on the phone, one code path for desktop and phone,
-agent-editable. The vision adds four pillars, settled by the maintainer on 2026-10-24.
+agent-editable. The vision adds four pillars, settled on 2026-10-24.
 
 - **Offline first.** The base, the army and expeditions run entirely on the local save and the
   local battle sim. Nothing in Milestone 2 needs a server. PvP is the first feature that does,
@@ -73,9 +73,9 @@ The army buildings already in the roster take these roles:
 The unit roster (eleven types in `data/units.json`: three humans on foot, six piloted machines,
 two autonomous; `docs/reference/data-format.md`), training as a timed queue per producer,
 housing as the sum of the Hangars' capacity and research in the lab are built in core
-(step 3, 2026-10-24; `docs/reference/core-economy.md`). The maintainer kept the roster's names;
+(step 3, 2026-10-24; `docs/reference/core-economy.md`). The roster keeps its names;
 its numbers were set by the retune (step 6a, `docs/plans/retune.md`). Deployed units are spent
-(the maintainer, 2026-10-24): Clash's model. Defences and traps
+(2026-10-24): Clash's model. Defences and traps
 already carry `targets` (ground, air, both), so the roster's ground/air split is fixed by the
 data that exists.
 
@@ -135,13 +135,13 @@ Membership, unit donations through the Alliance Beacon, alliance wars later.
 ## 4. The figures
 
 The humans and humanoid robots the army needs are a design of their own, and it comes first in
-Milestone 2 at the maintainer's request. The earlier figure, the troopers of the model passes,
-read as a blocky toy and was rejected; a figure has to read as a character in the comic style
+Milestone 2. The earlier figure, the troopers of the model passes,
+read as a blocky toy and was replaced; a figure has to read as a character in the comic style
 at the game camera's zoom: a strong silhouette, a few big masses, chamfered and rounded forms,
 ink outlines, a readable accent, and parts pivoted so it can walk. A spacesuit with a visor is
 the natural human of this world; a humanoid robot shares the skeleton with a sensor head and
-visible joints. The study delivers both, rendered for the maintainer to judge, before any unit model
-is built on them. It is built and approved (2026-10-24; `docs/reference/art-style.md`,
+visible joints. The study delivers both, rendered for review, before any unit model
+is built on them. It is built and settled (2026-10-24; `docs/reference/art-style.md`,
 **Figures**): the colonist at 3.5 heads and the automaton are the base of every figure, and
 figures carry a thinner ink line than buildings so they stay readable at the gameplay zoom.
 

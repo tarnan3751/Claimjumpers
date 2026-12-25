@@ -75,7 +75,7 @@ drag, `placement.is_dragging()`, nothing being placed, no battle, the system map
 **The save path.** `save_path` is `user://base.json` unless a `--save-path=<file>` user
 argument (after `--` on the command line, read from `OS.get_cmdline_user_args()`) names
 another file. The gate's headless boot and the harness pass one, so a tool run never opens
-the maintainer's save. Loading parses the JSON, calls `BaseState.from_dict`, then `advance_to(now)`
+the real save. Loading parses the JSON, calls `BaseState.from_dict`, then `advance_to(now)`
 for offline progress; an unreadable file starts a new base with a warning. `_reset_base`
 (the debug row's Reset base) creates a new base and saves at once.
 

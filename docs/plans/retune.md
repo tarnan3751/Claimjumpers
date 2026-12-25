@@ -1,5 +1,11 @@
 # The retune: real timers and a tuned economy (step 6a)
 
+The record of the first real tuning of `data/`, which replaced the development values (builds of
+seconds to an hour, training of seconds, research of minutes, a 60-second scan). Status:
+**built**, 2026-10-24 (`docs/project_overview.md` §3.1, **The retune**). It is written so a later retune can re-derive
+every table from the development values and the rules below without the scripts that applied
+them (§7).
+
 ## 1. Goals
 
 From `docs/vision.md` §5 and the brief:
@@ -19,7 +25,7 @@ From `docs/vision.md` §5 and the brief:
 
 ## 2. What changed, and the rules that produce it
 
-Everything is derived from the development values in `data/` at 300eec4. Rounding: prices to
+Everything is derived from the development values in `data/` at 161fdea. Rounding: prices to
 two significant figures, half to even (1,850 becomes 1,800 and 1,950 becomes 2,000; about fifty
 prices sit on an exact half); times below 2 minutes to 10 s, below an hour to the minute, below 10
 hours to 5 minutes, above to 15 minutes. **Unchanged**: storage, counts, unlocks
@@ -126,6 +132,15 @@ level below:
 | 9 | 123 | 29.6 | 24.9 / 13.3 | 20.8 / 13.4 | 47.9 | 9.8 | 12, 9.0 | 49 |
 | 10 | 114 | 44.2 | 33.6 / 18.2 | 31.0 / 20.6 | 83.5 | 13.0 | 14, 14.0 | 79 (maxed about 123) |
 
+"Reached on day" adds up the larger of the two days columns. So Command Center 3 comes in half a
+day, 7 on day 16, 10 on day 79. With raids, resources keep up with the builders from Command
+Center 6 on (0.7 to 0.9 of the builder days, the walls absorbing the rest); without them a
+player falls 1.4 to 1.9 times behind. A median level costs 0.5 h of production at Command Center
+3, 1.2 h at 5, 4.7 h at 7 and 12 h at 10, or one or two raids; the dearest level and the Command
+Center's own next level cost two or three raids to Command Center 5 and four to six (or a day to
+a day and a half of production) at 7 to 9, saved for across the stage while the builders work.
+Antimatter takes 2.8 days at Command Center 9 and 10 at 10.
+
 ## 4. Beatability
 
 **Measured with** `tools/sim_matrix.sh` (`testing-tools.md`): `tools/sim_battles.gd` against
@@ -172,7 +187,7 @@ which scaled the loot targets and the capacity alike, so the percentages did not
 corrected). The median battle length of a cell (one Command Center level, band and strategy,
 `edge`, `two_edges` or `waves`) runs 25 to 77 seconds on the easy fields, 90 to 172 on the even
 and 105 to 180 on the hard; a battle simulates in 250 to 400 ms headless on the development Mac.
-The sim's path-search change (482e988) changed no outcome of the matrix.
+The sim's path-search change (5de6f8b) changed no outcome of the matrix.
 
 **Before** (the development data, the same matrix): even fields gave one star or more on 10 to
 20% of seeds at Command Center 5 and two stars on at most 10%; hard fields at 5 gave none; even

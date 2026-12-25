@@ -400,7 +400,7 @@ The curve, which `test_catalog.gd` checks for affordability and for never going 
 ### The units
 
 Eleven unit types: three colonists on foot from the Cadet Academy, six machines a colonist
-pilots and two autonomous ones. The ids are provisional until the maintainer has seen the names.
+pilots and two autonomous ones. The ids are provisional.
 
 | Unit | Name | Producer, level (CC) | Class | Crew | Housing | Train (s) | Prefers | Levels | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

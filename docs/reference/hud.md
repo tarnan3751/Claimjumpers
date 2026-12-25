@@ -42,8 +42,8 @@ buttons (`STOP`) take a tap.
 
 ## Theme
 
-The look is style B, **Ink and Action**, the maintainer's pick of 2026-12-07 from four rendered
-directions: the shapes of a comic page, slanted boxes with hard black offset shadows, a two-tone cel
+The look is style B, **Ink and Action** (decided 2026-12-07, from four rendered
+directions): the shapes of a comic page, slanted boxes with hard black offset shadows, a two-tone cel
 band on the bright fills, halftone dots, starburst badges, paper-white cards on a dark indigo panel.
 One `Theme`, built in `_make_theme`, styles every part: its fonts, sizes, colours and `InkBox`es.
 Controls take their style from it by type variation (`theme_type_variation`: `BuildButton`,
@@ -237,7 +237,7 @@ animation clock, `anim_time` (`art-style.md`, **Animation**, "One clock"), so no
 per frame in GDScript. The stripes drift along the bar, one tile (18 px) every 4 s. Once every 8 s
 a glint sweeps across the filled part from left to right in 0.6 s: a hard-edged band 26 px wide,
 leaning right at the top, in the paper colour at 35 % with a 6 px core at 50 %, each
-with a 1 px soft edge (the maintainer likes the motion; it is kept at half its old strength and less
+with a 1 px soft edge (the motion is kept, at half its old strength and less
 often, for a value that changes once an hour). Each meter's glint comes a third of the period
 after the one before it (`GLINT_STAGGER`), so they never flash together. When a refresh finds a
 meter's amount dropped (a purchase), or
@@ -254,7 +254,7 @@ drift's and the glint's periods both divide the clock's hour. The shader adds no
 
 **Icons.** `HudIcon` draws its icon in `_draw`, and only when it is built or resized. The three
 resources and the drones are **emblems**: pictures of models, not drawings (below). Every other icon
-is vector, from no asset file: set A, "Sticker", the maintainer's pick of 2026-12-07 from three rendered sets (the
+is vector, from no asset file: set A, "Sticker" (decided 2026-12-07, from three rendered sets; the
 board and the specification, `gen_icons.py`'s table and `svg/A-<name>.svg`, are kept outside git
 under `tools/harness/out/ui-icons/`). Each icon is a chunky object in full colour, laid out on a
 64-unit box (`ICON_BOX`) fitted to the rect it is painted into: each part a flat fill in one of the

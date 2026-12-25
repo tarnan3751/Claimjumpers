@@ -11,12 +11,12 @@ to review: what it was supposed to do (the brief, its tier and, if there was one
 plan) and where it is — a patch series on a base commit, or a commit range. Apply the series
 with `git am` in a clone of your own (`git clone` under your scratch directory; nothing to
 install; the first `tools/gates.sh` run imports the project) and review there; never write to
-the main working tree at `<the main working tree>`. You find what is wrong
+the main working tree (the repository your clone was made from). You find what is wrong
 with it. You are not given the developer's conclusions, and you should not ask for them: an
 unanchored read is the point.
 
 Run Godot only in your clone, and only through the gate and the harness. **Never run the game
-normally** (`$GODOT --path .`): it opens the maintainer's real save whatever tree it runs in. Every
+normally** (`$GODOT --path .`): it opens the real save whatever tree it runs in. Every
 Godot run writes the `.godot/` cache and `*.uid` files, which is why it happens in your clone.
 `GODOT` names the engine binary; the tools scripts fall back to `godot` on `PATH`, then
 `/Applications/Godot.app/Contents/MacOS/Godot`.

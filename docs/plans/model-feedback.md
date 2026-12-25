@@ -1,5 +1,9 @@
 # Model feedback pass (after the upgrade pass)
 
+Status: **built, 2026-10-16** (main f2bbcab; §3 says what landed). After the upgrade pass
+(`upgrade-pass.md`) every max-level model was reviewed and the problems listed. This file sorts that list, records the
+decisions, and names the lanes that fix it. The rules of the pass:
+
 - A problem seen at the max level is checked at **every level** of that type; lower levels that
   are already fine stay untouched.
 - The purple lightning's flicker is slowed to **one speed, the same on every building**.
@@ -23,6 +27,14 @@ robots, then the reshapes, then the surface fixes.
 | A4 | The security bot (shared by the Command Center, both silos and the vault) | new `Parts.escort_guard` | A robust hover sentinel, unlike the saucer drone and the skiff: a chunky chamfered armoured body wider than tall, a wide visor strip, two shoulder pods, one thruster glow beneath; no rotors, no canopy. Same signature as the other escorts; a negative rate orbits the other way. At most 300 triangles. |
 
 ### B. Removals (each a single top-level call; every escort sits only at its type's top level)
+
+Defence, all of it: laser turret, missile battery, shield generator, flak cannon, arc tower,
+cloaked sentry, gravity well, EMP tower, railgun, ion beam, orbital cannon (the plasma mortar's
+two troopers walk its balcony as a gun crew, so they stayed; they were removed in §4).
+Resources: drone bay, antimatter siphon (no tailored replacement; its arcs and halo are its life).
+Army: fabricator, heavy fabricator (with its hauled plate), research lab, nanite foundry, alliance
+beacon. Replaced rather than removed: Command Center, metal extractor, crystal harvester, metal
+silo, crystal silo, antimatter vault, hangar, dry dock.
 
 ### C. Tailored robots
 
@@ -75,26 +87,43 @@ scenario clean, the comic style, and the visibility rule of `docs/reference/art-
 ## 3. What landed
 
 Five series, each with its own tier B review and the review's findings folded before landing:
-parts (5 commits, to 3c582d2), core (3, to 76062d5), defense (5, to d204552), army (11, to
-893923f), resources (8, to f11b8d4). Departures from §1 and §2, decided on the way:
+parts (5 commits, to 8b11766), core (3, to b0afa2d), defense (5, to 7b70ce5), army (11, to
+5cb492f), resources (8, to f2bbcab). Departures from §1 and §2, decided on the way:
 
 - The Command Center's two guards fly at scale 1.0 on r 1.39, between the tower's conduits
   (r 1.13) and the dish pylon moved to the pad's edge (r 1.66 at their heights), with 0.01 to
   spare each side; the L10 wing dish is built into the body and the L10 masts are lowered so the
   low guard clears them. The guards are about 10 px at the widest zoom and clear at close zoom.
+- The harvester's ring was laid out three times: over the carriage (beams hidden against the
+  crystal), low round the crystal (the lasers then pointed upwards), and finally at
+  1.1× the aimed shard's height, radius 0.7 / 0.8 / 1.0 by level, each beam running down into the
+  crystal at 43–53°, aimed at 0.62 of its height (0.77 at L10, over the gold collar).
+- The metal silo's guard first flew a tight round in the front gap at mid-height (no round about
+  the middle clears the twin tanks), which read as spinning in place; it now flies the
+  crystal silo's round (r 1.38, rate 0.5) at 3.95, the lowest height over the far tank's vent cap
+  (§4). The vault's flies over the pylon caps at 3.3.
 - The extractor's stacks keep 2 puffs below Chrome (the Base budget) and 4 from L6.
 - The dry dock's low welder arrives at L6 and the high one at L7, so L6 keeps a bold change.
 - The academy's L10 parade (troopers at scale 0.8) replaced the target posts for a day; it is
   gone again (§4) and L10 keeps L9's courtyard.
 - `Parts.puffs` defaults to 8×3 orbs so four puffs fit the fabricator's Base budget.
+- The plasma mortar's balcony troopers and the academy's marching cadets were kept at first,
+  then removed (§4); the siphon lost its drone with no replacement.
 
 Parked (memory, `model-feedback-leftovers`): a per-part RISE drift, the harness blind to RISE's
 climb and to black rendered frames, the HUD meter's steel blue against the models' teal metal.
 
 ## 4. The second round (2026-10-16)
 
-Five small changes after seeing the pass in the game, four lanes in parallel, each reviewed:
+Five small changes after the pass was seen in the game, four lanes in parallel, each reviewed:
 
+- **No human figures yet.** The design of the human figures was not settled, so no building
+  carries one yet. The plasma mortar's troopers are gone and its balcony is
+  an ammunition rack: an obsidian octagonal pedestal where the loader arm stands, three upright
+  plasma canisters banded gold in a gunmetal cradle beside it. The academy's marching cadets and
+  their parade ring are gone; its L10 keeps L9's courtyard (posts and plinth in place). The
+  hologram cadet on the plinth was not named and stays. `Parts.escort_troopers` stays in
+  `parts.gd` for the day the human design is settled.
 - **The metal silo's guard flies round the silo** like the crystal silo's: r 1.38, rate 0.5,
   at 3.95, the lowest height whose skirt clears the far tank's gold vent cap (3.67) at the bob's
   low point; a round at the body's mid-height would reach past the 1.65 bound.

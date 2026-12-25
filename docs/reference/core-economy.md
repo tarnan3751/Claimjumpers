@@ -321,8 +321,8 @@ checks and sums allocate nothing.
 
 A battle (`battle.md`) is applied to the attacker's base by `raid_result`. `battle` is the
 battle's setup with its accepted commands (the result's `commands`), `result` the rest of
-`BattleSim.result()`. The base trusts the result: deployed units are spent, alive or not (the
-maintainer's call), the rest stay housed; the loot is added up to `capacity(res)`, never removing
+`BattleSim.result()`. The base trusts the result: deployed units are spent, alive or not
+(Clash's model), the rest stay housed; the loot is added up to `capacity(res)`, never removing
 what is there; the abilities used are spent from the stock, the rest come home. The raid is kept, `battle` and
 `result` with the time it was applied, the oldest dropped beyond `RAID_LOG_SIZE`, so a server
 can replay the inputs later. An expedition's raid is kept without its `battle.defender`, which

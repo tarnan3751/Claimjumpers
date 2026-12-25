@@ -2,7 +2,7 @@ shader_type canvas_item;
 render_mode blend_disabled;
 
 // A gas giant's cloud sea, a pixel at a time (CloudSea; docs/reference/art-style.md, **Liquids**):
-// the mock-up the maintainer chose from, Cumulus Sea's top clouds over Drawn Wind's lower layer.
+// the reference mock-up, Cumulus Sea's top clouds over Drawn Wind's lower layer.
 // Nothing of the cloud's shape is worked out here. Each layer was drawn once when the planet was
 // built: its shape from above (the top clouds' layout of the catalog's pieces, cloud_lay.gdshader;
 // the lower layer's sheet with its shading, cloud_low.gdshader) and what each ray of this view meets

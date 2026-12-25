@@ -3,7 +3,7 @@
 # (CLAUDE.md, **Agent workflow**). A developer delivers `git format-patch` files on a base
 # commit, one commit each, and reports the tree they reproduce. This script applies them
 # with `git am`, checks the result against that tree, runs the gates, and leaves the
-# commits in place for the maintainer to push.
+# commits in place to be pushed.
 #
 #   tools/land_series.sh <patch-dir> <base-commit> <tree-hash> [--dry-run]
 #
