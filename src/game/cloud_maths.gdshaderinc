@@ -1,7 +1,10 @@
 // The cloud sea's shared arithmetic (docs/reference/art-style.md, **Liquids**): the hashes, the
 // noise, the round lumps and the smooth joins of the mock-up the maintainer chose from, as its harness had
-// them, for every shader that works the clouds out (cloud_piece, cloud_lay, cloud_walk).
+// them, for every shader that works the clouds out (cloud_piece, cloud_lay, cloud_low).
 
+// i wrapped into 0 to n - 1, for i from -1024 n up. (The remainder of a negative number is not the
+// same on every device, so it is never taken.)
+int wrapped(int i, int n) { return (i + 1024 * n) % n; }
 uint pcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
 // Hashes of the unit cell that holds p, 0..1.
 float hash21(vec2 p) { ivec2 i = ivec2(floor(p)); return float(pcg(uint(i.x) + pcg(uint(i.y)))) * (1.0 / 4294967296.0); }

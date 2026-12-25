@@ -18,9 +18,6 @@ uniform vec2 ACROSS = vec2(0.7071, 0.7071);
 uniform vec2 AWAY = vec2(-0.7071, 0.7071);
 uniform float u_sin = 0.5;
 uniform float u_cot = 1.732;
-// 1 where the renderer keeps depth from 0 to 1 over clip space's -1 to 1 (GL Compatibility, the
-// game's); 0 where clip space's own is kept.
-uniform float depth_flip = 1.0;
 // How far the whole sea lies under the mock-up's (cloud_walk.gdshader's).
 uniform float sink = 0.7;
 
@@ -76,6 +73,6 @@ void fragment() {
 	vec2 s = vec2((SCREEN_UV.x - 0.5) * u_res.x / u_res.y, 0.5 - SCREEN_UV.y);
 	vec2 p = u_focus + (s.x * ACROSS + (s.y / u_sin) * AWAY) * u_zoom - AWAY * u_cot * hit;
 	vec4 clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p.x, hit, p.y, 1.0);
-	float depth = clip.z / clip.w;
-	DEPTH = mix(depth, depth * 0.5 + 0.5, depth_flip);
+	// (GL Compatibility, the game's renderer, keeps depth from 0 to 1 over clip space's -1 to 1.)
+	DEPTH = clip.z / clip.w * 0.5 + 0.5;
 }

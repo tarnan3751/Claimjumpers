@@ -6,8 +6,8 @@ render_mode blend_disabled;
 // repeats, each at a place, a turn and a pick of its own from the planet's seed, drawn once when
 // the planet is built. Banks lie bank_layers to a cell of a grid BANK_CELL a side, puffs one to a
 // cell of half that, large clouds large_layers to a cell of twice that. Which cells hold a piece is
-// dealt (ranked), so every planet has the same amount of cloud, and follows the sea's broad masses
-// (mass), so the pieces gather. Where pieces overlap they are joined as the mock-up joined its
+// dealt (ranked) against the sea's broad masses (mass, dealt the same way), so the pieces gather and
+// every planet has about the same amount of cloud. Where pieces overlap they are joined as the mock-up joined its
 // bulges (the tops by its smooth join, the undersides by the lower); where there is none, the piece
 // nearest to having cloud is kept.
 // The ground here is the camera's: x across the screen, y into the picture. Out: each point's top
@@ -74,8 +74,9 @@ vec2 piece(int k, vec2 local, float span) {
 	if (at.x < 0.0 || at.y < 0.0 || at.x > side - 1.0 || at.y > side - 1.0) {
 		return vec2(FROM, FROM + RANGE);
 	}
-	// Smoothly between the sheet's texels: a cubic through the sixteen round the place, so the
-	// surface's slope has no breaks for the light to catch.
+	// Smoothly between the sheet's texels: a cubic B-spline over the sixteen round the place (it
+	// smooths them, it does not pass through them), so the surface's slope has no breaks for the
+	// light to catch.
 	vec2 f = fract(at);
 	ivec2 i = ivec2(origin) + ivec2(floor(at));
 	ivec2 first = ivec2(origin);
@@ -98,8 +99,9 @@ float chance(ivec2 cell, int layer, uint turn) {
 
 // A cell's rank among the `cells` by `cells` of its grid, shuffled by the planet's seed, as a share
 // 0..1: every share is dealt once, so every planet has the same spread of them, only set out
-// differently. (For what must add up the same on every planet: how many pieces there are, how much of
-// the sea is thick.)
+// differently. A roll for each cell would give one planet far more cloud than another; with the
+// ranks dealt, and the masses dealt too, what is left to differ is where the masses fall against
+// the cells and how the pieces overlap.
 float ranked(ivec2 id, int cells, int layer, uint turn) {
 	uint n = uint(cells * cells);
 	uint mask = n - 1u;
@@ -121,7 +123,7 @@ float mass(vec2 g) {
 	vec2 u = f * f * (3.0 - 2.0 * f);
 	int cells = int(SPAN / MASS_CELL);
 	ivec2 a = ivec2(i);
-	ivec2 a0 = ivec2((a.x % cells + cells) % cells, (a.y % cells + cells) % cells);
+	ivec2 a0 = ivec2(wrapped(a.x, cells), wrapped(a.y, cells));
 	ivec2 a1 = ivec2((a0.x + 1) % cells, (a0.y + 1) % cells);
 	return mix(mix(ranked(a0, cells, 9, 0u), ranked(ivec2(a1.x, a0.y), cells, 9, 0u), u.x), mix(ranked(ivec2(a0.x, a1.y), cells, 9, 0u), ranked(a1, cells, 9, 0u), u.x), u.y);
 }
@@ -135,7 +137,7 @@ void lay(vec2 g, float size, int layer, int first, int count, float fill, float 
 	for (int y = -1; y <= 1; y++) {
 		for (int x = -1; x <= 1; x++) {
 			ivec2 cell = here + ivec2(x, y);
-			ivec2 id = ivec2((cell.x % cells + cells) % cells, (cell.y % cells + cells) % cells);
+			ivec2 id = ivec2(wrapped(cell.x, cells), wrapped(cell.y, cells));
 			vec2 middle = (vec2(cell) + vec2(chance(id, layer, 1u), chance(id, layer, 2u))) * size;
 			vec2 p = g - middle;
 			if (dot(p, p) >= size * size * 0.5) { continue; }

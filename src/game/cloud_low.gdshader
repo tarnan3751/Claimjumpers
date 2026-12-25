@@ -61,8 +61,6 @@ const float DEEPEST = -26.0;
 const float LOW = -17.5;     // the lower layer's level (the mock-up's -16, lowered to make room for the larger lumps)
 const float SWELL = 3.5;     // how far the lower layer rises and falls either way
 
-int wrapped(int i, int n) { return ((i % n) + n) % n; }
-
 // hash21 of a grid's cell, wrapped at `cells` and told apart by `salt`.
 float cell_hash(ivec2 c, int cells, uint salt) {
 	return float(pcg(uint(wrapped(c.x, cells)) + pcg(uint(wrapped(c.y, cells)) + salt))) * (1.0 / 4294967296.0);

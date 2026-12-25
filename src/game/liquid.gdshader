@@ -13,8 +13,8 @@ render_mode ambient_light_disabled;
 //   against each other;
 // - 1, lava: lit from within, a dark crust line at the shore and dark crust streaks;
 // - 2, a cloud sea's deep (BaseView._build_deep), under its clouds (CloudSea): the giant's own
-//   colours in long soft bands streaming with the wind and wound round two eddies; the clouds'
-//   shadows fall on it through the toon's light.
+//   colours in long soft bands streaming with the wind and wound round two eddies. The clouds
+//   cover it but for the frames in which their pictures are made.
 // The water's marks (assets/textures/liquid_marks.png, tools/gen_textures.gd): R unused, G the
 // caustic net's distance to its cells' edges, B the foam's scallops, A a smooth noise. Fragment
 // cost: water 4 texture taps and no value noise; a cloud sea's deep 1 tap; lava one value noise, as

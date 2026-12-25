@@ -24,8 +24,8 @@ extends Node3D
 ## (BaseView._build_deep). The camera's pitch and turn are taken as fixed (IsoCamera's): the views
 ## are drawn for them once.
 ##
-## The walk is drawn into a half-float picture (`picture`, a SubViewport) `share` of the screen's
-## size each way; _process hands both shaders the camera every frame. The land the walk knows is a
+## The walk is drawn into a half-float picture (`picture`, a SubViewport) `share` of the view's size
+## in pixels each way; _process hands both shaders the camera every frame. The land the walk knows is a
 ## map of how far each point lies past the shelf's edge (SHORE_CELLS a side over SHORE_REACH each
 ## way), flat-topped at the land's level with sheer sides, as the mock-up's was.
 
@@ -69,7 +69,8 @@ const DEEP_INK := 0.5
 
 ## The walk's picture.
 var picture: SubViewport
-## The picture's size as a share of the screen's, each way.
+## The picture's size as a share of the view's, in pixels, each way. 1 everywhere: the lever if a
+## phone's frame needs one (the clouds and their ink then show in blocks of 1 / share pixels).
 var share := 1.0
 
 var _sheet: ColorRect
@@ -123,8 +124,10 @@ func setup(seed_value: int, palette: GroundPalette, biome: Biome, shore: Callabl
 		for i: int in cells:
 			var at := (Vector2(i + 0.5, j + 0.5) / cells * 2.0 - Vector2.ONE) * SHORE_REACH
 			data[j * cells + i] = shore.call(at.x, at.y)
-	var shore_map := ImageTexture.create_from_image(
-		Image.create_from_data(cells, cells, false, Image.FORMAT_RF, data.to_byte_array()))
+	# (Kept in half floats: a phone's renderer may not smooth a full float picture's texels.)
+	var shore_image := Image.create_from_data(cells, cells, false, Image.FORMAT_RF, data.to_byte_array())
+	shore_image.convert(Image.FORMAT_RH)
+	var shore_map := ImageTexture.create_from_image(shore_image)
 	# The top clouds: the layout, then the view of it and its shadows (asked for in _process, once
 	# the layout is drawn).
 	var lay := ShaderMaterial.new()
@@ -262,14 +265,16 @@ static func _rgb(colour: Color) -> Vector3:
 	return Vector3(colour.r, colour.g, colour.b)
 
 
-## The camera, to both shaders, and the picture kept `share` of the screen's size; and, once the
-## layouts are drawn, the pictures made from them asked for, from the camera's angle.
+## The camera, to both shaders, and the picture kept `share` of the view's size in pixels (the
+## pixels drawn, not the canvas's units, which the window's stretch scales); and, once the layouts
+## are drawn, the pictures made from them asked for, from the camera's angle.
 func _process(_delta: float) -> void:
-	var camera := get_viewport().get_camera_3d()
+	var view := get_viewport()
+	var camera := view.get_camera_3d()
 	if camera == null:
 		return
-	var screen := get_viewport().get_visible_rect().size
-	var wanted := Vector2i((screen * share).round())
+	var pixels := view.get_texture().get_size()
+	var wanted := Vector2i((pixels * share).round())
 	if picture.size != wanted:
 		picture.size = wanted
 		_sheet.size = Vector2(wanted)
@@ -284,14 +289,9 @@ func _process(_delta: float) -> void:
 	var middle := eye + forward * (-eye.y / forward.y)
 	var sun_across := across * SUN_BY_SCREEN.x + away * SUN_BY_SCREEN.y
 	var sun := Vector3(sun_across.x, sun_across.y, SUN_BY_SCREEN.z)
-	for material: ShaderMaterial in [_walk, _draw]:
-		material.set_shader_parameter(&"u_res", screen)
-		material.set_shader_parameter(&"u_zoom", camera.size)
-		material.set_shader_parameter(&"u_focus", Vector2(middle.x, middle.z))
-		material.set_shader_parameter(&"ACROSS", across)
-		material.set_shader_parameter(&"AWAY", away)
-		material.set_shader_parameter(&"u_sin", rise)
-		material.set_shader_parameter(&"u_cot", run / rise)
+	var focus := Vector2(middle.x, middle.z)
+	_hand_camera(_walk, pixels, camera.size, focus, across, away, rise, run / rise)
+	_hand_camera(_draw, pixels, camera.size, focus, across, away, rise, run / rise)
 	_walk.set_shader_parameter(&"SUN", sun)
 	if _stage != 1:
 		return
@@ -304,3 +304,15 @@ func _process(_delta: float) -> void:
 	_land_material.set_shader_parameter(&"sun_ground", sun_across.normalized())
 	for port: SubViewport in [_view, _cast, _low_view, _land, _shade, _low_shade]:
 		port.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## The camera to one of the two shaders that draw every frame.
+func _hand_camera(material: ShaderMaterial, pixels: Vector2, zoom: float, focus: Vector2, across: Vector2, away: Vector2,
+		rise: float, cot: float) -> void:
+	material.set_shader_parameter(&"u_res", pixels)
+	material.set_shader_parameter(&"u_zoom", zoom)
+	material.set_shader_parameter(&"u_focus", focus)
+	material.set_shader_parameter(&"ACROSS", across)
+	material.set_shader_parameter(&"AWAY", away)
+	material.set_shader_parameter(&"u_sin", rise)
+	material.set_shader_parameter(&"u_cot", cot)
