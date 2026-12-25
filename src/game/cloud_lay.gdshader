@@ -11,14 +11,20 @@ render_mode blend_disabled;
 // bulges (the tops by its smooth join, the undersides by the lower); where there is none, the piece
 // nearest to having cloud is kept.
 // The ground here is the camera's: x across the screen, y into the picture. Out: each point's top
-// and underside (no cloud where the top is under the underside), each as a coarse part (eighths) in
-// red and blue and the rest in green and alpha, so a half-float picture holds them finely and a
-// smooth lookup of it still adds up.
+// and underside (no cloud where the top is under the underside), each in two 8-bit channels (the top
+// in red and green, the underside in blue and alpha), so a smooth lookup of the picture still adds
+// up. Drawn once more with `part` 1, a picture of its own for the light: how far the top rises
+// across the mock-up's two looks either way, LOOK each side, along x (red and green) and along y
+// (blue and alpha), each split8 over SLOPE either way. The light's looks could take these from the
+// layout's heights, but a smooth lookup of 8-bit channels is only so fine, and the difference of two
+// heights near each other is then ragged on a gentle slope; the rise kept as itself is not.
 
 #include "cloud_maths.gdshaderinc"
 
 uniform sampler2D pieces : filter_nearest, repeat_disable;
 uniform int seed = 0;
+// 0: the layout; 1: the top's rise across the looks.
+uniform int part = 0;
 // For each grid: the share of its cells that hold a piece where the sea is thickest (fill), and the
 // mass under which none does (thin).
 uniform int large_layers = 2;
@@ -34,12 +40,15 @@ uniform float puff_thin = 0.15;
 const float SPAN = 128.0;
 const float BANK_CELL = 32.0;
 const float MASS_CELL = 32.0;
-// The sheet's bank cells a side of its left half, and the heights it keeps (cloud_piece.gdshader's).
+// The sheet's bank cells a side of its left half, and the heights it keeps (cloud_piece.gdshader's),
+// which the layout keeps too.
 const float SHEET = 4.0;
 const float FROM = -14.0;
 const float RANGE = 20.0;
-// The mock-up's smooth join's reach.
+// The mock-up's smooth join's reach; its looks' reach, and the most rise across them that is kept.
 const float JOIN = 0.8;
+const float LOOK = 0.14;
+const float SLOPE = 4.0;
 
 // A texel of the sheet: its top and underside.
 vec2 kept(ivec2 at) {
@@ -162,14 +171,8 @@ void lay(vec2 g, float size, int layer, int first, int count, float fill, float 
 	}
 }
 
-// A height as its coarse part (eighths) and the rest.
-vec2 split(float v) {
-	float coarse = floor(v * 8.0) / 8.0;
-	return vec2(coarse, v - coarse);
-}
-
-void fragment() {
-	vec2 g = UV * SPAN;
+// The layout at g: its top and underside.
+vec2 laid(vec2 g) {
 	float top = FROM;
 	float under = FROM + RANGE;
 	for (int layer = 0; layer < bank_layers; layer++) {
@@ -179,7 +182,17 @@ void fragment() {
 	for (int layer = 0; layer < large_layers; layer++) {
 		lay(g, BANK_CELL * 2.0, 20 + layer, 20, 6, large_fill, large_thin, top, under);
 	}
-	vec2 t = split(top);
-	vec2 u = split(under);
-	COLOR = vec4(t.x, t.y, u.x, u.y);
+	return vec2(top, under);
+}
+
+void fragment() {
+	vec2 g = UV * SPAN;
+	if (part == 0) {
+		vec2 here = laid(g);
+		COLOR = vec4(split8(here.x, FROM, RANGE), split8(here.y, FROM, RANGE));
+	} else {
+		float along = laid(g + vec2(LOOK, 0.0)).x - laid(g - vec2(LOOK, 0.0)).x;
+		float away = laid(g + vec2(0.0, LOOK)).x - laid(g - vec2(0.0, LOOK)).x;
+		COLOR = vec4(split8(along, -SLOPE, 2.0 * SLOPE), split8(away, -SLOPE, 2.0 * SLOPE));
+	}
 }

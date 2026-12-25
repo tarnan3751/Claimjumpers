@@ -2336,7 +2336,7 @@ its own (below).
     stands over 0 (the tallest at −0.12), and the whole sea lies 0.7 under the mock-up's
     (`CloudSea.SINK`): every cloud's top is under the land's level, and nothing has to be pressed
     down near the shelf as the mock-up pressed it.
-  - **A planet's layout** (`cloud_lay.gdshader`, 2048² half-float over 128 units square, repeating,
+  - **A planet's layout** (`cloud_lay.gdshader`, 2048² over 128 units square, repeating,
     lying by the screen's axes): the pieces set down from the planet's seed, each at a place in its
     cell, a turn and a pick of its own: banks up to three to a cell of 32 units, puffs one to a cell
     of 16, large clouds up to two to a cell of 64, picked from the six. Which cells hold a piece is
@@ -2345,9 +2345,11 @@ its own (below).
     every planet has about the same amount of cloud (a roll for each cell gave one planet 48 % and
     another 70 %). Overlapping pieces are joined as the mock-up
     joined its bulges. The top clouds cover about half the sea (46 % to 55 % over six planets; the
-    maintainer asked for it 15 % under the first build's, to show the lower layer). The catalog's sheet
-    is held only while the layout is drawn.
-  - **The lower layer** (`cloud_low.gdshader`, 2048² half-float over 128 units square, repeating):
+    maintainer asked for it 15 % under the first build's, to show the lower layer). With the layout a
+    second picture is drawn (1024²): how far each point's top rises across the light's two looks
+    along the ground, which a frame takes a gentle slope's facing from. The catalog's sheet is
+    held only while the two are drawn.
+  - **The lower layer** (`cloud_low.gdshader`, 2048² over 128 units square, repeating):
     one unbroken sheet, its level 17.5 under the mock-up's zero on a swell 3.5 either way, kept
     between −26 and −10.6. Drawn Wind's lumps of two sizes in patches are all there, and over them
     what the maintainer asked for when the layer alone read as popcorn: broad billows and middling
@@ -2356,20 +2358,40 @@ its own (below).
     dips in which the lumps die down, the deepest cuts painted dark. The picture keeps each point's
     top, how squarely it faces the sun and its crease, so a frame shades it with one read.
   - **The views and the shadows** (`cloud_view.gdshader`, `cloud_land.gdshader`), drawn once from
-    the two layouts in the sea's second frame: for each layer, the height every ray of the camera's
-    fixed angle meets it at (1024 × 587 half-float, 8 texels a unit, squeezed by the pitch) and its
-    own shadow on itself from above (1024²); the top clouds' shadow on the lower layer (1024²,
-    taken at 16 under the zero and slid along the sun's ray to the place); and how far towards the
-    sun the land's edge lies from every point (512² half-float), which gives the land's shadow on
-    both layers with one read. The land is the mock-up's: a flat-topped block with sheer sides,
-    from a map of how far each point lies past the shelf's edge (`BaseView.shore_out`, 192 cells a
-    side over 128 units each way).
+    the two layouts: for each layer, the height every ray of the camera's fixed angle meets it at
+    (1024 × 587, 8 texels a unit, squeezed by the pitch); the top clouds' shadow on themselves and
+    on the lower layer (one picture, 1024², the second taken at 16 under the zero and slid along
+    the sun's ray to the place); and how far towards the sun the land's edge lies from every point
+    (512²), which gives the land's shadow on both layers with one read. The lower layer takes those
+    two shadows and none of its own: the mock-up's own shadow of it was worked out by every build
+    and reached the screen in none (a lookup that read as lit everywhere), so the look the maintainer
+    approved has none, and it is left out. The land is the mock-up's: a flat-topped block with
+    sheer sides, from a map of how far each point lies past the shelf's edge
+    (`BaseView.shore_out`, 192 cells a side over 128 units each way).
+  - **How the pictures are kept** (`CloudSea._drawn`, `_advance`): 8 bits a channel, every one. A
+    height takes two channels, whole steps and what is left of a step (`split8` in
+    `cloud_maths.gdshaderinc`), so a smooth lookup still adds up; a view's heights, read a texel at
+    a time, are packed exactly (`packed16`). Each picture is drawn in a SubViewport of its own,
+    read back, and kept as a plain texture of only the channels it fills, the SubViewport freed:
+    the renderer gives every SubViewport a depth buffer, a third to a half of its memory, which a
+    picture never uses, and a phone's renderer reads a picture back in 8 bits whatever it was
+    drawn in. They are made a stage a frame (the top clouds' layout and rise; the lower layer's
+    sheet; the views and shadows), so no two large ones are drawn at once, and the sea is shown
+    from its fourth frame. A SubViewport made while the scene's nodes are processed is not drawn
+    in that frame, so the stages are run after each frame is drawn, and a picture is taken only
+    once it holds something. One thing 8 bits cost: a smooth lookup of 8-bit channels is only
+    about as fine as sixteen bits however many channels a value is spread over, and the light's
+    looks, which take a slope from the difference of two heights 0.28 apart, came out ragged on
+    gentle slopes. So the rise across the looks is drawn as a picture of its own, and a frame
+    takes it from there wherever all six looks meet the cloud's top and the picture agrees with
+    them to within 0.005; across a crease or at an edge the looks' own answer stands.
   - **A frame** (`cloud_walk.gdshader`, into a half-float picture the size of the view in pixels,
     not in the canvas's units, so a pixel of cloud is a pixel of the screen on any display): no cloud
     arithmetic. A pixel whose ray meets the land's top is the land's. Else the view's picture gives
     the heights between which its ray meets the top clouds (four reads), and the ray is walked that
     short way down the layout to the exact place, so a form's edge is the layout's own at any zoom;
-    its facing and crease are taken there by the mock-up's looks, its shadows read. A ray that
+    its facing and crease are taken there by the mock-up's looks (a gentle slope's from the rise's
+    picture, above), its shadows read. A ray that
     misses the top clouds meets the lower layer the same way, its light and crease read from its
     sheet. The colours are the mock-up's tones, flat steps with one-pixel edges. `cloud_draw.gdshader`
     then puts the picture on the screen as one quad over the whole view: the mock-up's ink, a line
@@ -2385,7 +2407,8 @@ its own (below).
   - **The deep** (`BaseView._build_deep`; liquid.gdshader's mode 2): a flat ring 29 under the
     liquid's level (`DEEP_DROP`) in the giant's two colours in long soft bands streaming with the
     wind and wound round two eddies; one texture tap. The lower layer has no holes, so it shows only
-    for the two frames in which the pictures are made. The camera keeps the sea's depth in view: a
+    for the three frames in which the pictures are made (and at the widest zoom the sky shows past
+    its far corners for those frames; a battle opens nearer). The camera keeps the sea's depth in view: a
     giant's battle sets the camera's scene bottom just under the deep (`BaseView.scene_bottom`,
     `IsoCamera.setup`), so its far plane never cuts the sea (and the shadow map is fitted to that
     deeper slice). The land's cliffs fall 46 (`shore_drop`), past the lower layer.
@@ -2394,25 +2417,31 @@ its own (below).
     block's, no ink is drawn at the meeting; at the closest zoom some of the lower layer's tone
     edges show a fine sawtooth; the views are drawn for `IsoCamera`'s pitch and turn, so a camera
     that turned would need them redrawn.
-  - **Unproven on a phone** (nothing of it is measured on one): every picture is a half-float
-    render target, which GLES 3.0 gives only with an extension (`EXT_color_buffer_half_float`;
-    common, not universal), and there is no fallback; a planet's pictures are made in two frames,
-    which a phone's GPU may take long over (the layouts could be drawn in strips over more frames);
-    the first giant of a session also compiles the sea's shaders and decodes the catalog's sheet
-    (674 ms to open against 281 for the next on the development Mac); the walk's one-pixel edges
-    take screen derivatives inside branches, which GLSL ES leaves undefined at a branch's border;
-    the walk's picture is the size of the view in pixels, so its cost grows with the display's
-    (`CloudSea.share` draws it smaller, in blocks).
+  - **Unproven on a phone** (nothing of it is measured on one): the walk's picture is a
+    half-float render target, which GLES 3.0 gives only with an extension
+    (`EXT_color_buffer_half_float`; common, not universal), and there is no fallback (the other
+    pictures are 8-bit and need none); the pictures are read back and must come back byte for byte,
+    as they do on the development Mac, a height's whole steps being a byte; how finely a phone's
+    renderer smooths 8-bit texels sets how fine the heights are; a planet's pictures are made over
+    three frames, which a phone's GPU may take long over (the layouts could be drawn in strips
+    over more); the first giant of a session also compiles the sea's shaders and decodes the
+    catalog's sheet (674 ms to open against 281 for the next on the development Mac); the walk's
+    one-pixel edges take screen derivatives inside branches, which GLSL ES leaves undefined at a
+    branch's border; the walk's picture is the size of the view in pixels, so its cost grows with
+    the display's (`CloudSea.share` draws it smaller, in blocks).
   - **Cost**: a frame adds one off-screen pass the size of the view and one quad, no triangles to
     speak of. On the development Mac at 1280 × 720, at the widest view: about 1.2 times an ocean's
-    frame (1.44 to 1.53 ms against 1.23 in a shown run of the `raid_liquids` scenario, whose budget
-    is 1.5 times; the mock-up's ray walk in the game, the first step, cost 23 to 26 ms there). Making a planet's pictures takes its first three
-    frames, 25 to 55 ms in all once the shaders are compiled. In video memory while a giant's battle
-    runs, by the engine's own count at 1280 × 720: 154 MB over the home base's 60. About 94 MB of it
-    is the pictures' colour (the two layouts 32 MB each, half-float) and the rest a depth buffer
-    the renderer gives every SubViewport, used by none of them. The catalog's sheet, 64 MB loaded,
-    is held only while the layout is drawn. Not measured on a phone, where the memory is the
-    likelier limit than the frame.
+    frame (1.24 to 1.30 ms against 1.05 in a shown run of the `raid_liquids` scenario, whose budget
+    is 1.5 times; the mock-up's ray walk in the game, the first step, cost 23 to 26 ms
+    there). Making a planet's pictures takes about 155 ms over its first three frames once the
+    shaders are compiled, most of it the lower layer's sheet. In video memory while a giant's
+    battle runs, by the engine's own count at 1280 × 720: 65 MB for the sea (it was 147 with every
+    picture a SubViewport, most of them half-float): the layout and the lower layer's sheet 21 MB
+    each, the rise 5, the rest 7 between them, and the walk's picture, the one SubViewport left, 11.
+    The engine counts a plain texture as if it had mipmaps, a third over; without that the sea is
+    about 52 MB. While the pictures are made the most the sea holds at once is about 107 MB, in its
+    first frame: the catalog's sheet, 64 MB loaded, with the layout's and the rise's SubViewports. Not measured on a phone, where the memory is the likelier limit than the
+    frame.
 - **Lava** keeps its look: its tones, a dark crust line at the shore and dark crust streaks, lit
   from within.
 

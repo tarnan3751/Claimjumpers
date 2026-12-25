@@ -350,9 +350,9 @@ func _check_layout(view: BaseView, kind: String, seed_value: int) -> void:
 	for j: int in range(0, picture.get_height(), 4):
 		for i: int in range(0, picture.get_width(), 4):
 			var texel := picture.get_pixel(i, j)
-			var top := texel.r + texel.g
+			var top := CloudSea.top_of(texel.r8, texel.g8)
 			read += 1
-			if top > texel.b + texel.a:
+			if top > CloudSea.top_of(texel.b8, texel.a8):
 				cloud += 1
 				highest = maxf(highest, top - CloudSea.SINK)
 	var cover := float(cloud) / maxi(read, 1)

@@ -1,6 +1,7 @@
 // The cloud sea's shared arithmetic (docs/reference/art-style.md, **Liquids**): the hashes, the
 // noise, the round lumps and the smooth joins of the mock-up the maintainer chose from, as its harness had
-// them, for every shader that works the clouds out (cloud_piece, cloud_lay, cloud_low).
+// them, for every shader that works the clouds out (cloud_piece, cloud_lay, cloud_low), and how the
+// pictures keep a height in 8-bit channels (all of them).
 
 // i wrapped into 0 to n - 1, for i from -1024 n up. (The remainder of a negative number is not the
 // same on every device, so it is never taken.)
@@ -54,3 +55,23 @@ float domes(vec2 p, float fill, out vec2 id) {
 }
 float smax(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (a - b) / k, 0.0, 1.0); return mix(b, a, h) + k * h * (1.0 - h); }
 float sph(vec3 q, vec3 c, float r) { return r - length(q - c); }
+// A height kept in two 8-bit channels so that a smooth lookup of the picture still adds up: the
+// first holds whole steps (255 of them over `range` from `from`), the second what is left of a
+// step. Between texels both are mixed by the same weights, so their sum is the mix of the heights.
+vec2 split8(float v, float from, float range) {
+	float s = clamp((v - from) / range * 255.0, 0.0, 255.99);
+	float whole = floor(s);
+	return vec2(whole / 255.0, s - whole);
+}
+float joined8(vec2 c, float from, float range) { return from + (c.x * 255.0 + c.y) * (range / 255.0); }
+// A height kept exactly in two 8-bit channels, sixteen bits over `range` from `from`, for a picture
+// read a texel at a time; both channels 0 says there is none (read back as -100).
+vec2 packed16(float v, float from, float range) {
+	float n = floor(clamp((v - from) / range, 0.0, 1.0) * 65534.0 + 1.5);
+	float hi = floor(n / 256.0);
+	return vec2(hi, n - hi * 256.0) / 255.0;
+}
+float unpacked16(vec2 c, float from, float range) {
+	float n = floor(c.x * 255.0 + 0.5) * 256.0 + floor(c.y * 255.0 + 0.5);
+	return n < 0.5 ? -100.0 : from + (n - 1.0) / 65534.0 * range;
+}

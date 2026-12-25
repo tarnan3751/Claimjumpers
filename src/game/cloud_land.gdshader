@@ -6,7 +6,9 @@ render_mode blend_disabled;
 // where none lies within 36, 144 steps: a shadow from further falls under every cloud), over the square `shore_reach` each way round the origin. The land is a
 // flat-topped block with sheer sides, as the mock-up's was, so a place on the cloud is in its shadow
 // when its ray to the sun is still under the land's level where it comes to the land's edge, and the
-// game finds that with one lookup of this.
+// game finds that with one lookup of this. Kept in two 8-bit channels (split8 over FAR).
+
+#include "cloud_maths.gdshaderinc"
 
 uniform sampler2D shore_map : filter_linear, repeat_disable;
 uniform float shore_reach = 128.0;
@@ -37,5 +39,5 @@ void fragment() {
 		}
 		s += STEP;
 	}
-	COLOR = vec4(found, found, found, 1.0);
+	COLOR = vec4(split8(found, 0.0, FAR), 0.0, 1.0);
 }

@@ -8,21 +8,25 @@ extends Node3D
 ## The top clouds come from a catalog of twenty-six pieces (PIECE_SHEET, drawn by the bake_clouds
 ## scenario from the mock-up's own lines: fourteen banks, six puffs and six large clouds, each kept as
 ## its shape from above). When a planet is built its pieces are laid out from its seed, each at a
-## place, a turn and a pick of its own (cloud_lay.gdshader, `_lay`), and the layout is drawn once from
-## the camera's fixed angle and lit by the mock-up's rules (cloud_view.gdshader: `_view`, what each
-## ray meets, `_shade`, the clouds' shadow on themselves, and `_cast`, their shadow on what lies
-## below). The lower layer is one sheet that only slides with the wind, so it too is drawn once: its
-## shape and shading from above by the mock-up's own lines (cloud_low.gdshader, `_low_lay`), then
-## what the view sees of it (`_low_view`) and its shadow on itself (`_low_shade`); and the land's
-## shadow once (cloud_land.gdshader, `_land`). From then on a pixel looks all of it up
+## place, a turn and a pick of its own (cloud_lay.gdshader), and the layout is drawn once from the
+## camera's fixed angle and lit by the mock-up's rules (cloud_view.gdshader: what each ray meets, the
+## clouds' shadow on themselves and their shadow on what lies below). The lower layer is one sheet
+## that only slides with the wind, so it too is drawn once: its shape and shading from above by the
+## mock-up's own lines (cloud_low.gdshader), then what the view sees of it;
+## and the land's shadow once (cloud_land.gdshader). From then on a pixel looks all of it up
 ## (cloud_walk.gdshader), and the picture is inked where one form stands before another and drawn
 ## over the view at the depth each ray met (cloud_draw.gdshader), so the game's land and everything
 ## on it stand in front. Every top is under the land's level.
 ##
-## The layouts are drawn in the sea's first frame and the pictures made from them in its second
-## (_drawn, _process), and the sea is shown from the third; until then the deep shows
-## (BaseView._build_deep). The camera's pitch and turn are taken as fixed (IsoCamera's): the views
-## are drawn for them once.
+## The pictures are made over the sea's first frames, a stage a frame (Stage, _drawn, _advance): the top
+## clouds' layout, then the lower layer's sheet, then everything made from the two; the sea is shown
+## from the fourth frame, and until then the deep shows (BaseView._build_deep). Each picture is drawn
+## in a SubViewport of its own, 8 bits a channel, then taken out of it into a plain texture and the
+## SubViewport freed: the renderer gives every SubViewport a depth buffer, which a picture has no use
+## for, and a plain texture can keep only the channels its picture fills. So the sea holds about a
+## third of the video memory the SubViewports would, and at no moment more than one large picture
+## being drawn. The camera's pitch and turn are taken as fixed (IsoCamera's): the views are drawn for
+## them once.
 ##
 ## The walk is drawn into a half-float picture (`picture`, a SubViewport) `share` of the view's size
 ## in pixels each way; _process hands both shaders the camera every frame. The land the walk knows is a
@@ -42,6 +46,7 @@ const SHORE_CELLS := 192
 ## unit, and the view's picture's texels a unit.
 const SPAN := 128.0
 const LAY_TEXELS := 16
+const RISE_TEXELS := 8
 const VIEW_TEXELS := 8
 ## The lower layer: the ground its sheet spans before it repeats (the shaders' LOW_SPAN), its
 ## picture's texels a side, its view's picture's texels a unit, the heights it lies between, and how
@@ -52,7 +57,13 @@ const LOW_VIEW_TEXELS := 8
 const LOW_HIGH := -10.5
 const LOW_FLOOR := -27.5
 const LOW_SLAB := 40.0
-## Each layer's own shadow's picture's texels a side; the land's shadow's.
+## The heights the two layouts keep, each over its range from its least (cloud_lay.gdshader's FROM
+## and RANGE; cloud_low.gdshader's DEEPEST and KEPT).
+const TOP_FROM := -14.0
+const TOP_RANGE := 20.0
+const LOW_FROM := -26.0
+const LOW_RANGE := 16.0
+## The top clouds' shadows' picture's texels a side; the land's shadow's.
 const SHADE_SIZE := 1024
 const LAND_SIZE := 512
 ## How far the whole sea lies under the mock-up's: its tallest top is then under the land's level.
@@ -73,27 +84,25 @@ var picture: SubViewport
 ## phone's frame needs one (the clouds and their ink then show in blocks of 1 / share pixels).
 var share := 1.0
 
+## The stages of making the pictures: which is being drawn.
+enum Stage { TOP_LAYOUT, LOW_LAYOUT, VIEWS, SHOWN }
+
 var _sheet: ColorRect
 var _walk: ShaderMaterial
 var _draw: ShaderMaterial
 var _screen: MeshInstance3D
-var _lay: SubViewport
-var _view: SubViewport
-var _cast: SubViewport
-var _low_lay: SubViewport
-var _low_view: SubViewport
-var _land: SubViewport
-var _view_material: ShaderMaterial
-var _cast_material: ShaderMaterial
-var _low_view_material: ShaderMaterial
-var _shade: SubViewport
-var _low_shade: SubViewport
-var _shade_materials: Array[ShaderMaterial] = []
-var _land_material: ShaderMaterial
-## How far the pictures have come: 0 the layouts asked for, 1 drawn, 2 the pictures made from them
-## asked for, 3 drawn (and the sea shown). Each waits for a frame to have been drawn with the sea
-## in the scene, so nothing is drawn from a layout that is not there yet.
-var _stage := 0
+var _seed := 0
+var _shore_map: ImageTexture
+var _top_layout: ImageTexture
+var _low_layout: ImageTexture
+var _stage := Stage.TOP_LAYOUT
+## The stage's pictures while they are drawn.
+var _drawing: Array[SubViewport] = []
+## The camera's pitch, its sine and cotangent, and the way to the sun across the ground, as _process
+## last saw them (0 until it has), for the pictures drawn from the view.
+var _rise := 0.0
+var _cot := 0.0
+var _sun_ground := Vector2.ZERO
 
 
 func _enter_tree() -> void:
@@ -104,14 +113,26 @@ func _exit_tree() -> void:
 	RenderingServer.frame_post_draw.disconnect(_drawn)
 
 
+## After every frame drawn with the sea in the scene: the next stage, if this one's pictures are
+## drawn. The work is done here and not in _process, because a SubViewport made while the scene's
+## nodes are processed is not drawn in that frame; one made here is drawn in the next.
 func _drawn() -> void:
-	if _stage == 0 and _lay != null:
-		_stage = 1
-		# The catalog's sheet has done its work.
-		((_lay.get_child(0) as ColorRect).material as ShaderMaterial).set_shader_parameter("pieces", null)
-	elif _stage == 2:
-		_stage = 3
-		_screen.visible = true
+	if _drawing.is_empty() or _rise <= 0.0:
+		return
+	var images: Array[Image] = []
+	for port: SubViewport in _drawing:
+		var image := port.get_texture().get_image()
+		if image == null or image.is_empty() or not _holds(image):
+			# Not drawn yet (the sea came into the scene too late in the frame, or left it): once more.
+			for again: SubViewport in _drawing:
+				again.render_target_update_mode = SubViewport.UPDATE_ONCE
+			return
+		images.append(image)
+	for port: SubViewport in _drawing:
+		remove_child(port)
+		port.free()
+	_drawing = []
+	_advance(images)
 
 
 ## Builds the sea for a land: its seed, palette and biome, and `shore`, how far a point (x, z) lies
@@ -127,77 +148,12 @@ func setup(seed_value: int, palette: GroundPalette, biome: Biome, shore: Callabl
 	# (Kept in half floats: a phone's renderer may not smooth a full float picture's texels.)
 	var shore_image := Image.create_from_data(cells, cells, false, Image.FORMAT_RF, data.to_byte_array())
 	shore_image.convert(Image.FORMAT_RH)
-	var shore_map := ImageTexture.create_from_image(shore_image)
-	# The top clouds: the layout, then the view of it and its shadows (asked for in _process, once
-	# the layout is drawn).
-	var lay := ShaderMaterial.new()
-	lay.shader = LAY_SHADER
-	lay.set_shader_parameter("pieces", load(PIECE_SHEET))
-	lay.set_shader_parameter("seed", seed_value)
-	_lay = _drawn_once(lay, Vector2i.ONE * int(SPAN) * LAY_TEXELS, true)
-	_lay.render_target_update_mode = SubViewport.UPDATE_ONCE
-	_view_material = ShaderMaterial.new()
-	_view_material.shader = VIEW_SHADER
-	_view_material.set_shader_parameter("layout", _lay.get_texture())
-	_view_material.set_shader_parameter("mode", 0)
-	# A view's picture is squeezed by the camera's pitch, so that it lies as the screen shows it. (Made
-	# at its size once: a picture resized after a material took it can leave the material with the
-	# old one.)
-	var rise := sin(deg_to_rad(-IsoCamera.PITCH_DEG))
-	_view = _drawn_once(_view_material, Vector2i(int(SPAN) * VIEW_TEXELS, int(round(SPAN * VIEW_TEXELS * rise))), true)
-	_cast_material = ShaderMaterial.new()
-	_cast_material.shader = VIEW_SHADER
-	_cast_material.set_shader_parameter("layout", _lay.get_texture())
-	_cast_material.set_shader_parameter("mode", 1)
-	_cast = _drawn_once(_cast_material, Vector2i.ONE * int(SPAN) * VIEW_TEXELS, false)
-	# The lower layer: its sheet (the sun is the screen's, so it can be drawn at once), then the view
-	# of it; and the land's shadow.
-	var low := ShaderMaterial.new()
-	low.shader = LOW_SHADER
-	low.set_shader_parameter("seed", seed_value)
-	low.set_shader_parameter("SUN", SUN_BY_SCREEN)
-	_low_lay = _drawn_once(low, Vector2i.ONE * LOW_SIZE, true)
-	_low_lay.render_target_update_mode = SubViewport.UPDATE_ONCE
-	_low_view_material = ShaderMaterial.new()
-	_low_view_material.shader = VIEW_SHADER
-	_low_view_material.set_shader_parameter("layout", _low_lay.get_texture())
-	_low_view_material.set_shader_parameter("mode", 0)
-	_low_view_material.set_shader_parameter("span", LOW_SPAN)
-	_low_view_material.set_shader_parameter("high", LOW_HIGH)
-	_low_view_material.set_shader_parameter("low", LOW_FLOOR)
-	_low_view_material.set_shader_parameter("slab", LOW_SLAB)
-	_low_view = _drawn_once(_low_view_material, Vector2i(int(LOW_SPAN) * LOW_VIEW_TEXELS, int(round(LOW_SPAN * LOW_VIEW_TEXELS * rise))), true)
-	# Each layer's own shadow on itself, from above.
-	for lower: bool in [false, true]:
-		var shade := ShaderMaterial.new()
-		shade.shader = VIEW_SHADER
-		shade.set_shader_parameter("layout", (_low_lay if lower else _lay).get_texture())
-		shade.set_shader_parameter("mode", 2)
-		if lower:
-			shade.set_shader_parameter("span", LOW_SPAN)
-			shade.set_shader_parameter("high", LOW_HIGH)
-			shade.set_shader_parameter("low", LOW_FLOOR)
-			shade.set_shader_parameter("slab", LOW_SLAB)
-		_shade_materials.append(shade)
-	_shade = _drawn_once(_shade_materials[0], Vector2i.ONE * SHADE_SIZE, false)
-	_low_shade = _drawn_once(_shade_materials[1], Vector2i.ONE * SHADE_SIZE, false)
-	_land_material = ShaderMaterial.new()
-	_land_material.shader = LAND_SHADER
-	_land_material.set_shader_parameter("shore_map", shore_map)
-	_land_material.set_shader_parameter("shore_reach", SHORE_REACH)
-	_land = _drawn_once(_land_material, Vector2i.ONE * LAND_SIZE, true)
+	_shore_map = ImageTexture.create_from_image(shore_image)
+	_seed = seed_value
 	_walk = ShaderMaterial.new()
 	_walk.shader = WALK_SHADER
-	_walk.set_shader_parameter("shore_map", shore_map)
+	_walk.set_shader_parameter("shore_map", _shore_map)
 	_walk.set_shader_parameter("shore_reach", SHORE_REACH)
-	_walk.set_shader_parameter("top_layout", _lay.get_texture())
-	_walk.set_shader_parameter("top_view", _view.get_texture())
-	_walk.set_shader_parameter("top_cast", _cast.get_texture())
-	_walk.set_shader_parameter("low_layout", _low_lay.get_texture())
-	_walk.set_shader_parameter("low_view", _low_view.get_texture())
-	_walk.set_shader_parameter("land_cast", _land.get_texture())
-	_walk.set_shader_parameter("top_shade", _shade.get_texture())
-	_walk.set_shader_parameter("low_shade", _low_shade.get_texture())
 	_walk.set_shader_parameter("sink", SINK)
 	# The mock-up's four colours, related to the planet's ground as its palettes' were: LO the ground's
 	# own tone, HI the lighter band (the top clouds' body), PALE the lightest, DEEP the ground's tone
@@ -230,34 +186,131 @@ func setup(seed_value: int, palette: GroundPalette, biome: Biome, shore: Callabl
 	_screen.custom_aabb = AABB(Vector3(-1000.0, -1000.0, -1000.0), Vector3(2000.0, 2000.0, 2000.0))
 	_screen.visible = false
 	add_child(_screen)
+	# The first stage: the top clouds' layout and their tops' rise across the light's looks
+	# (cloud_lay.gdshader's two parts), from the catalog's sheet, which is held only while they are
+	# drawn.
+	var sheet: Texture2D = load(PIECE_SHEET)
+	for part: int in 2:
+		var lay := ShaderMaterial.new()
+		lay.shader = LAY_SHADER
+		lay.set_shader_parameter("pieces", sheet)
+		lay.set_shader_parameter("seed", _seed)
+		lay.set_shader_parameter("part", part)
+		_drawing.append(_asked(lay, Vector2i.ONE * int(SPAN) * (LAY_TEXELS if part == 0 else RISE_TEXELS)))
 
 
-## A picture drawn by one material over all of it, when asked (half-float if `fine`).
-func _drawn_once(material: ShaderMaterial, size: Vector2i, fine: bool) -> SubViewport:
-	var made := SubViewport.new()
-	made.disable_3d = true
-	made.transparent_bg = true
-	made.use_hdr_2d = fine
-	made.size = size
-	made.render_target_update_mode = SubViewport.UPDATE_DISABLED
+## The next stage: this one's pictures (`images`, as drawn, their SubViewports freed already, and
+## with them the catalog's sheet after the first) become plain textures handed to the walk, and the
+## next stage's are asked for.
+func _advance(images: Array[Image]) -> void:
+	match _stage:
+		Stage.TOP_LAYOUT:
+			_top_layout = ImageTexture.create_from_image(images[0])
+			_walk.set_shader_parameter(&"top_layout", _top_layout)
+			_walk.set_shader_parameter(&"top_rise", ImageTexture.create_from_image(images[1]))
+			# The lower layer's sheet (its sun is the screen's, so it needs no camera).
+			var low := ShaderMaterial.new()
+			low.shader = LOW_SHADER
+			low.set_shader_parameter("seed", _seed)
+			low.set_shader_parameter("SUN", SUN_BY_SCREEN)
+			_drawing = [_asked(low, Vector2i.ONE * LOW_SIZE)]
+			_stage = Stage.LOW_LAYOUT
+		Stage.LOW_LAYOUT:
+			_low_layout = ImageTexture.create_from_image(images[0])
+			_walk.set_shader_parameter(&"low_layout", _low_layout)
+			# What the view sees of each layer (squeezed by the camera's pitch, so that it lies as the
+			# screen shows it), the top clouds' two shadows, and the land's.
+			var land := ShaderMaterial.new()
+			land.shader = LAND_SHADER
+			land.set_shader_parameter("shore_map", _shore_map)
+			land.set_shader_parameter("shore_reach", SHORE_REACH)
+			land.set_shader_parameter("sun_ground", _sun_ground)
+			_drawing = [
+				_asked(_view_material(false, 0), Vector2i(int(SPAN) * VIEW_TEXELS, int(round(SPAN * VIEW_TEXELS * _rise)))),
+				_asked(_view_material(true, 0), Vector2i(int(LOW_SPAN) * LOW_VIEW_TEXELS, int(round(LOW_SPAN * LOW_VIEW_TEXELS * _rise)))),
+				_asked(_view_material(false, 1), Vector2i.ONE * SHADE_SIZE),
+				_asked(land, Vector2i.ONE * LAND_SIZE),
+			]
+			_stage = Stage.VIEWS
+		Stage.VIEWS:
+			# Each keeps only the channels its picture fills.
+			_walk.set_shader_parameter(&"top_view", _kept(images[0], Image.FORMAT_RG8))
+			_walk.set_shader_parameter(&"low_view", _kept(images[1], Image.FORMAT_RG8))
+			_walk.set_shader_parameter(&"top_shades", _kept(images[2], Image.FORMAT_RG8))
+			_walk.set_shader_parameter(&"land_cast", _kept(images[3], Image.FORMAT_RG8))
+			_walk.set_shader_parameter(&"SUN_VIEW", SUN_BY_SCREEN)
+			_screen.visible = true
+			_stage = Stage.SHOWN
+
+
+## cloud_view.gdshader over a layer's layout (the lower layer's if `lower`), in `mode`.
+func _view_material(lower: bool, mode: int) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = VIEW_SHADER
+	material.set_shader_parameter("layout", _low_layout if lower else _top_layout)
+	material.set_shader_parameter("mode", mode)
+	material.set_shader_parameter("u_cot", _cot)
+	material.set_shader_parameter("SUN", SUN_BY_SCREEN)
+	material.set_shader_parameter("kept_from", LOW_FROM if lower else TOP_FROM)
+	material.set_shader_parameter("kept_range", LOW_RANGE if lower else TOP_RANGE)
+	if lower:
+		material.set_shader_parameter("span", LOW_SPAN)
+		material.set_shader_parameter("high", LOW_HIGH)
+		material.set_shader_parameter("low", LOW_FLOOR)
+		material.set_shader_parameter("slab", LOW_SLAB)
+	return material
+
+
+## A picture asked for: a SubViewport `size` across, 8 bits a channel, that `material` draws over
+## all of, once, in the next frame drawn (if it is made before that frame's nodes are processed).
+func _asked(material: ShaderMaterial, size: Vector2i) -> SubViewport:
+	var port := SubViewport.new()
+	port.disable_3d = true
+	port.transparent_bg = true
+	port.size = size
+	port.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var sheet := ColorRect.new()
 	sheet.size = Vector2(size)
 	sheet.material = material
-	made.add_child(sheet)
-	add_child(made)
-	return made
+	port.add_child(sheet)
+	add_child(port)
+	return port
+
+
+## Whether a picture read back from its SubViewport has been drawn: an undrawn one is clear
+## everywhere, and no drawn one is (every shader of them writes at least one channel that is never
+## nothing over a whole picture), so a few texels across it tell.
+static func _holds(image: Image) -> bool:
+	var size := image.get_size()
+	for k: int in 16:
+		var at := Vector2i((2 * k + 1) * size.x / 32, (2 * k + 1) * size.y / 32)
+		var texel := image.get_pixel(at.x, (at.y * 7) % size.y)
+		if texel.r8 + texel.g8 + texel.b8 + texel.a8 > 0:
+			return true
+	return false
+
+
+## A plain texture of a picture's first channels (`format`).
+static func _kept(image: Image, format: Image.Format) -> ImageTexture:
+	image.convert(format)
+	return ImageTexture.create_from_image(image)
 
 
 ## Whether the sea's pictures are drawn and it is on the screen.
 func shown() -> bool:
-	return _stage == 3
+	return _stage == Stage.SHOWN
 
 
-## The top clouds' layout, read back (a rendered run's checks): at each point of SPAN square, the
-## top in red and green together and the underside in blue and alpha together (cloud where the top
-## is over the underside), in the mock-up's heights, which lie SINK over the game's.
+## The top clouds' layout, read back (a rendered run's checks; null until it is drawn): at each point
+## of SPAN square, the top in red and green and the underside in blue and alpha (top_of; cloud where
+## the top is over the underside), in the mock-up's heights, which lie SINK over the game's.
 func layout_image() -> Image:
-	return _lay.get_texture().get_image()
+	return null if _top_layout == null else _top_layout.get_image()
+
+
+## A height of the top clouds' layout from its two channels' bytes (cloud_maths.gdshaderinc's split8).
+static func top_of(whole: int, part: int) -> float:
+	return TOP_FROM + (whole + part / 255.0) * TOP_RANGE / 255.0
 
 
 ## A colour's display values, as the mock-up's shader mixes them.
@@ -266,8 +319,8 @@ static func _rgb(colour: Color) -> Vector3:
 
 
 ## The camera, to both shaders, and the picture kept `share` of the view's size in pixels (the
-## pixels drawn, not the canvas's units, which the window's stretch scales); and, once the layouts
-## are drawn, the pictures made from them asked for, from the camera's angle.
+## pixels drawn, not the canvas's units, which the window's stretch scales); and the camera's pitch
+## and the sun's way kept for the pictures drawn from the view (_drawn).
 func _process(_delta: float) -> void:
 	var view := get_viewport()
 	var camera := view.get_camera_3d()
@@ -293,17 +346,9 @@ func _process(_delta: float) -> void:
 	_hand_camera(_walk, pixels, camera.size, focus, across, away, rise, run / rise)
 	_hand_camera(_draw, pixels, camera.size, focus, across, away, rise, run / rise)
 	_walk.set_shader_parameter(&"SUN", sun)
-	if _stage != 1:
-		return
-	# The layouts are drawn: now the views of them, from this camera's angle, and the land's shadow.
-	_stage = 2
-	for material: ShaderMaterial in [_view_material, _cast_material, _low_view_material, _shade_materials[0], _shade_materials[1]]:
-		material.set_shader_parameter(&"u_cot", run / rise)
-		material.set_shader_parameter(&"SUN", SUN_BY_SCREEN)
-	_walk.set_shader_parameter(&"SUN_VIEW", SUN_BY_SCREEN)
-	_land_material.set_shader_parameter(&"sun_ground", sun_across.normalized())
-	for port: SubViewport in [_view, _cast, _low_view, _land, _shade, _low_shade]:
-		port.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_rise = rise
+	_cot = run / rise
+	_sun_ground = sun_across.normalized()
 
 
 ## The camera to one of the two shaders that draw every frame.

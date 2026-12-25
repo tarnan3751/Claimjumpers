@@ -14,10 +14,14 @@ render_mode blend_disabled;
 // The land: everything of the cloud lies under the land's level, so a ray that meets the land's top
 // is the land's and nothing is worked out for it (the land a flat-topped block with sheer sides, as
 // the mock-up's was).
-// Drawn into a half-float picture the size of the screen: rgb the colour (as the mock-up mixed it,
+// The pictures looked up are all 8 bits a channel, their heights kept in two channels each
+// (cloud_maths.gdshaderinc: split8 where a lookup is smoothed, packed16 where a texel is read).
+// Drawn into a half-float picture the size of the view: rgb the colour (as the mock-up mixed it,
 // in display values), with twice a code added to red (1 the lower layer, 2 the top clouds, 3 land,
 // which the game's own land covers), and alpha the height the ray met its surface at, over BOTTOM.
 // cloud_draw.gdshader inks it and puts it on the screen.
+
+#include "cloud_maths.gdshaderinc"
 
 global uniform float anim_time;
 
@@ -47,16 +51,19 @@ uniform vec2 WIND = vec2(0.8, 0.6);
 uniform sampler2D shore_map : filter_linear, repeat_disable;
 uniform float shore_reach = 128.0;
 uniform sampler2D land_cast : filter_linear, repeat_disable;
-// The top clouds as this view sees them (cloud_view.gdshader's two pictures), and how far the whole
-// sea lies under the mock-up's, so that its tallest top is under the land's level.
+// The top clouds: their layout and their tops' rise across the looks (cloud_lay.gdshader's two
+// parts), what this view sees of the layout, and their shadows
+// from above (cloud_view.gdshader: on themselves in red, on what lies below in green); and how far
+// the whole sea lies under the mock-up's, so that its tallest top is under the land's level.
 uniform sampler2D top_layout : filter_linear, repeat_enable;
+uniform sampler2D top_rise : filter_linear, repeat_enable;
 uniform sampler2D top_view : filter_nearest, repeat_enable;
-uniform sampler2D top_cast : filter_linear, repeat_enable;
-uniform sampler2D top_shade : filter_linear, repeat_enable;
-// The lower layer: its sheet (its top, its facing the sun, its crease) and what this view sees of it.
+uniform sampler2D top_shades : filter_linear, repeat_enable;
+// The lower layer: its sheet (its top, its facing the sun, its crease; cloud_low.gdshader) and what
+// this view sees of it. (It takes the top clouds' shadow and the land's, and none of its own: its
+// forms are told by its facing and its creases.)
 uniform sampler2D low_layout : filter_linear, repeat_enable;
 uniform sampler2D low_view : filter_nearest, repeat_enable;
-uniform sampler2D low_shade : filter_linear, repeat_enable;
 uniform float sink = 0.7;
 // Towards the sun by the top clouds' pictures' axes (x across the screen, y into it, z up).
 uniform vec3 SUN_VIEW = vec3(-0.3833, 0.6633, 0.643);
@@ -74,6 +81,20 @@ const float CAST_LEVEL = -16.0;
 const float REACH = 0.35;
 // Nothing of the top clouds hangs below this.
 const float TOP_FLOOR = -16.0;
+// The heights the pictures keep, each over its range from its least: the top clouds' layout
+// (cloud_lay.gdshader's), the lower layer's sheet (cloud_low.gdshader's), a view's picture
+// (cloud_view.gdshader's); and the furthest the land's shadow is kept (cloud_land.gdshader's).
+const float TOP_FROM = -14.0;
+const float TOP_RANGE = 20.0;
+const float LOW_FROM = -26.0;
+const float LOW_RANGE = 16.0;
+const float VIEW_FROM = -32.0;
+const float VIEW_RANGE = 40.0;
+const float LAND_FAR = 64.0;
+// The most rise across the looks that the top clouds' picture of it keeps (cloud_lay.gdshader's SLOPE).
+const float RISE_MOST = 4.0;
+// How far the looks' rise may stand from that picture's and still be taken as the same slope.
+const float RISE_AGREES = 0.005;
 
 // A crisp comic step: 0 below `edge`, 1 above, one pixel of antialiasing. Use it instead of step().
 float cut(float v, float edge) { float w = clamp(fwidth(v), 1e-5, 0.2) * 0.75; return smoothstep(edge - w, edge + w, v); }
@@ -125,7 +146,12 @@ vec2 low_frame(vec2 p, float t) {
 // underside, from the planet's layout.
 float top_cloud(vec3 q) {
 	vec4 c = textureLod(top_layout, q.xy / SPAN, 0.0);
-	return min(c.r + c.g - q.z, q.z - c.b - c.a);
+	return min(joined8(c.rg, TOP_FROM, TOP_RANGE) - q.z, q.z - joined8(c.ba, TOP_FROM, TOP_RANGE));
+}
+
+// A texel of a view's picture: the height its ray met the layer at (-100 for none).
+float met_at(sampler2D view, ivec2 at) {
+	return unpacked16(texelFetch(view, at, 0).rg, VIEW_FROM, VIEW_RANGE);
 }
 
 // The top clouds on the ray that meets the ground's level (z = 0) at `from` (in their frame): the
@@ -140,8 +166,7 @@ float top_met(vec2 from) {
 	ivec2 n = ivec2(size);
 	ivec2 i = (ivec2(floor(at)) + n) % n;
 	ivec2 j = (i + 1) % n;
-	vec4 z = vec4(texelFetch(top_view, i, 0).r, texelFetch(top_view, ivec2(j.x, i.y), 0).r,
-		texelFetch(top_view, ivec2(i.x, j.y), 0).r, texelFetch(top_view, j, 0).r);
+	vec4 z = vec4(met_at(top_view, i), met_at(top_view, ivec2(j.x, i.y)), met_at(top_view, ivec2(i.x, j.y)), met_at(top_view, j));
 	float high = max(max(z.x, z.y), max(z.z, z.w));
 	if (high < -50.0) {
 		return -100.0;
@@ -186,8 +211,7 @@ float top_met(vec2 from) {
 
 // The lower layer at q (in its frame), above 0 inside.
 float low_cloud(vec3 q) {
-	vec4 c = textureLod(low_layout, q.xy / LOW_SPAN, 0.0);
-	float top = c.r + c.g;
+	float top = joined8(textureLod(low_layout, q.xy / LOW_SPAN, 0.0).rg, LOW_FROM, LOW_RANGE);
 	return min(top - q.z, q.z - top + LOW_SLAB);
 }
 
@@ -200,8 +224,7 @@ float low_met(vec2 from) {
 	ivec2 n = ivec2(size);
 	ivec2 i = (ivec2(floor(at)) + n) % n;
 	ivec2 j = (i + 1) % n;
-	vec4 z = vec4(texelFetch(low_view, i, 0).r, texelFetch(low_view, ivec2(j.x, i.y), 0).r,
-		texelFetch(low_view, ivec2(i.x, j.y), 0).r, texelFetch(low_view, j, 0).r);
+	vec4 z = vec4(met_at(low_view, i), met_at(low_view, ivec2(j.x, i.y)), met_at(low_view, ivec2(i.x, j.y)), met_at(low_view, j));
 	vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
 	float high = max(max(z.x, z.y), max(z.z, z.w));
 	float low = min(min(z.x, z.y), min(z.z, z.w));
@@ -241,7 +264,7 @@ float low_met(vec2 from) {
 // 1 where the sun reaches q clear of the land, 0 in the land's shadow: the ray to the sun is still
 // under the land's level where it comes to the land's edge.
 float land_sun(vec3 q) {
-	float to_edge = textureLod(land_cast, q.xy / (2.0 * shore_reach) + 0.5, 0.0).r;
+	float to_edge = joined8(textureLod(land_cast, q.xy / (2.0 * shore_reach) + 0.5, 0.0).rg, 0.0, LAND_FAR);
 	return cut(q.z + to_edge * SUN.z / max(length(SUN.xy), 1e-4) - sink, 0.0);
 }
 
@@ -264,17 +287,34 @@ void fragment() {
 			if (shore(q.xy) < 0.0) {
 				COLOR = vec4(6.0, 0.0, 0.0, met - BOTTOM);
 			} else {
+				// (Where all six looks meet the cloud's top, and none its underside or its edge, the rise
+				// across the two pairs along the ground is taken from its own picture: the layout's
+				// heights are too coarse to take a gentle slope from.)
 				const float LOOK = 0.14;
 				vec3 slope = vec3(0.0);
+				bool plain = true;
 				for (int i = 0; i < 6; i++) {
 					vec3 axis = i < 2 ? vec3(1.0, 0.0, 0.0) : (i < 4 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
 					float side = (i & 1) == 0 ? -1.0 : 1.0;
-					slope -= axis * side * top_cloud(qv + axis * side * LOOK);
+					vec3 at = qv + axis * side * LOOK;
+					vec4 c = textureLod(top_layout, at.xy / SPAN, 0.0);
+					float over = joined8(c.rg, TOP_FROM, TOP_RANGE) - at.z;
+					float under = at.z - joined8(c.ba, TOP_FROM, TOP_RANGE);
+					plain = plain && over <= under;
+					slope -= axis * side * min(over, under);
+				}
+				if (plain) {
+					// Only where the two agree to within what the layout's coarseness can account for:
+					// across a crease or a sharp turn the picture, at half the layout's texels, is the
+					// blunter of the two, and there the looks' own answer is kept.
+					vec4 rise = textureLod(top_rise, qv.xy / SPAN, 0.0);
+					vec2 kept = -vec2(joined8(rise.rg, -RISE_MOST, 2.0 * RISE_MOST), joined8(rise.ba, -RISE_MOST, 2.0 * RISE_MOST));
+					slope.xy = mix(kept, slope.xy, smoothstep(RISE_AGREES, 2.0 * RISE_AGREES, length(kept - slope.xy)));
 				}
 				vec3 n = normalize(slope + 1e-6);
 				Hit h;
 				h.light = dot(n, SUN_VIEW);
-				h.lit = cut(textureLod(top_shade, qv.xy / SPAN, 0.0).r, 0.5) * land_sun(q);
+				h.lit = cut(textureLod(top_shades, qv.xy / SPAN, 0.0).r, 0.5) * land_sun(q);
 				h.crease = clamp(1.0 + top_cloud(qv + n * 0.9) / 0.9, 0.0, 1.0);
 				vec3 colour = paint_top(h);
 				COLOR = vec4(colour.r + 4.0, colour.g, colour.b, met - BOTTOM);
@@ -291,10 +331,10 @@ void fragment() {
 				vec4 kept = textureLod(low_layout, at, 0.0);
 				// The top clouds' shadow, where the ray to the sun passes their level.
 				vec2 under = q.xy + SUN.xy * ((CAST_LEVEL - q.z) / SUN.z);
-				float top_shadow = cut(textureLod(top_cast, top_frame(under, t) / SPAN, 0.0).r, 0.5);
+				float top_shadow = cut(textureLod(top_shades, top_frame(under, t) / SPAN, 0.0).g, 0.5);
 				Hit h;
-				h.light = kept.b;
-				h.lit = cut(textureLod(low_shade, at, 0.0).r, 0.5) * top_shadow * land_sun(q);
+				h.light = kept.b * 2.0 - 1.0;
+				h.lit = top_shadow * land_sun(q);
 				h.crease = kept.a;
 				vec3 colour = paint_lower(h);
 				COLOR = vec4(colour.r + 2.0, colour.g, colour.b, lz - BOTTOM);

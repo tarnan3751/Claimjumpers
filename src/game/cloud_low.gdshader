@@ -13,9 +13,9 @@ render_mode blend_disabled;
 // its edge, they lie by the screen and not by the wind, and the planet's seed tells one planet's
 // sheet from another's. What the maintainer asked for over the mock-up's layer is told at sheet().
 // The ground here is the camera's: x across the screen, y into the picture. Out: each point's top
-// (a coarse part, eighths, in red and the rest in green, so a half-float picture holds it finely and
-// a smooth lookup of it still adds up), how squarely the surface there faces the sun (blue) and its
-// crease (alpha), both found as the mock-up found them: the facing from six looks round the place,
+// (in red and green: split8 over KEPT from DEEPEST, so a smooth lookup of it still adds up), how
+// squarely the surface there faces the sun (blue, -1 to 1 as 0 to 1) and its crease (alpha), both
+// found as the mock-up found them: the facing from six looks round the place,
 // the crease from a look ahead.
 
 #include "cloud_maths.gdshaderinc"
@@ -58,6 +58,7 @@ const int MIDDLE_CELLS = 21;
 // The top stays under CEILING (the top clouds hang above it) and over DEEPEST.
 const float CEILING = -10.6;
 const float DEEPEST = -26.0;
+const float KEPT = 16.0;
 const float LOW = -17.5;     // the lower layer's level (the mock-up's -16, lowered to make room for the larger lumps)
 const float SWELL = 3.5;     // how far the lower layer rises and falls either way
 
@@ -207,6 +208,5 @@ void fragment() {
 	vec3 n = normalize(slope + 1e-6);
 	// The crease, and with it the floor of a deep valley or dip, which is painted as dark.
 	float crease = max(clamp(1.0 + cloud(q + n * 0.9) / 0.9, 0.0, 1.0), smoothstep(deep_from, deep_from + 1.5, made.y));
-	float coarse = floor(top * 8.0) / 8.0;
-	COLOR = vec4(coarse, top - coarse, dot(n, SUN), crease);
+	COLOR = vec4(split8(top, DEEPEST, KEPT), dot(n, SUN) * 0.5 + 0.5, crease);
 }
