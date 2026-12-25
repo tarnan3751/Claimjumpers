@@ -38,6 +38,8 @@ const STRIP_MS := 300
 ## (the pieces are dealt, so planets differ little: by where the masses fall and how pieces overlap).
 const SHEET := Vector2i(4096, 3072)
 const COVER := Vector2(0.4, 0.6)
+## The most textures a canvas shader is handed (measured on the development Mac).
+const WALK_TEXTURES := 8
 ## A giant's close view: how far past the shelf's edge it looks, and how far the camera's bounds are
 ## let out for it. Its wide view (_check_screen): the
 ## least share of the screen the sea changes, how far a channel must differ (of 255) to count, the
@@ -54,7 +56,7 @@ const DRAW_SLACK := 6
 const SEA_DRAWS := 2
 const SEA_PRIMITIVES := 8
 ## The most video memory a cloud sea's pictures may hold once made, in megabytes by the engine's
-## count, at the harness's 1280 by 720 (65 as built; 147 when every picture was a SubViewport).
+## count, at the harness's 1280 by 720 (66 as built; 147 when every picture was a SubViewport).
 const SEA_MEMORY := 80.0
 const FRAME_SHARE := 1.5
 const COST_SETTLE := 20
@@ -343,8 +345,10 @@ func _void_pixels(main: MainScript) -> int:
 	return count
 
 
-## A cloud sea: the catalog its top clouds are laid out from at its size, and the picture its walk
-## is drawn into, kept finely (half-float).
+## A cloud sea: the catalog its top clouds are laid out from at its size, the picture its walk is
+## drawn into, kept finely (half-float), and the walk's shader within WALK_TEXTURES textures: this
+## renderer hands a canvas shader no more, and a texture past them is not bound, with no error (the
+## lower layer's own shadow went unseen that way).
 func _check_sea(view: BaseView, kind: String, seed_value: int) -> void:
 	var sea := view.cloud_sea
 	if sea == null:
@@ -354,6 +358,11 @@ func _check_sea(view: BaseView, kind: String, seed_value: int) -> void:
 	var size := Vector2i.ZERO if sheet == null else Vector2i(sheet.get_size())
 	check(size == SHEET and sea.picture != null and sea.picture.use_hdr_2d,
 		"%s %d: a cloud sea, its catalog's sheet %s (%s wanted), its picture kept finely" % [kind, seed_value, size, SHEET])
+	var textures := 0
+	for uniform: Dictionary in CloudSea.WALK_SHADER.get_shader_uniform_list():
+		textures += int(int(uniform["type"]) == TYPE_OBJECT)
+	check(textures > 0 and textures <= WALK_TEXTURES, "%s %d: the walk's shader reads %d textures (%d at most)"
+		% [kind, seed_value, textures, WALK_TEXTURES])
 
 
 ## A cloud sea's top clouds, from their layout read back (rendered runs): the cloud covers between

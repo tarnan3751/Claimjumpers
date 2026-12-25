@@ -13,12 +13,12 @@ render_mode blend_disabled;
 // repeats: across it is the ground across the screen (span units), down it the ground into the
 // picture (span units, squeezed by the camera's pitch so that it lies as the screen shows it). A
 // texel is the ray that meets the ground's level (height 0) at its point.
-// mode 1, straight down, the top clouds' two shadows. In red: for the place on their top over each
-// point of the ground, how clear of them its way to the sun is, over 0.5 in the sun and under in
-// their own shadow (by the mock-up's fourteen steps; the nearest it comes, so the shadow's edge is
-// found smoothly). In green: how clear of every cloud a ray to the sun from the height `cast_level`
-// goes, over 0.5 where it is clear and under where one is in the way: their shadow on what lies
-// below.
+// modes 1 and 2, straight down. In red: for the place on the layer's top over each point of the
+// ground, how clear of the layer its way to the sun is, over 0.5 in the sun and under in the
+// layer's own shadow (by the mock-up's fourteen steps; the nearest it comes, so the shadow's edge is
+// found smoothly). In green, mode 1 only (the top clouds'): how clear of every cloud a ray to the
+// sun from the height `cast_level` goes, over 0.5 where it is clear and under where one is in the
+// way: the top clouds' shadow on what lies below.
 
 #include "cloud_maths.gdshaderinc"
 
@@ -70,11 +70,11 @@ float sunlit(vec3 q) {
 void fragment() {
 	vec2 p0 = UV * span;
 	if (mode != 0) {
-		// The clouds' own shadow.
+		// The layer's own shadow.
 		vec4 c = textureLod(layout, UV, 0.0);
 		float top = joined8(c.rg, kept_from, kept_range);
 		float own = 0.5;
-		if (top > joined8(c.ba, kept_from, kept_range)) {
+		if (slab > 0.0 || top > joined8(c.ba, kept_from, kept_range)) {
 			vec3 q = vec3(p0, top);
 			vec3 slope = vec3(0.0);
 			for (int i = 0; i < 6; i++) {
@@ -84,13 +84,15 @@ void fragment() {
 			}
 			own = sunlit(q + normalize(slope + 1e-6) * 0.25);
 		}
-		// Their shadow on what lies below.
+		// Its shadow on what lies below.
 		float cast = 0.5;
-		vec3 r = vec3(p0, cast_level);
-		float rise = (high - cast_level) / 96.0;
-		for (int i = 0; i < 96; i++) {
-			r += SUN * (rise / SUN.z);
-			cast = min(cast, -cloud(r));
+		if (mode == 1) {
+			vec3 r = vec3(p0, cast_level);
+			float rise = (high - cast_level) / 96.0;
+			for (int i = 0; i < 96; i++) {
+				r += SUN * (rise / SUN.z);
+				cast = min(cast, -cloud(r));
+			}
 		}
 		COLOR = vec4(clamp(0.5 + own, 0.0, 1.0), clamp(0.5 + cast, 0.0, 1.0), 0.0, 1.0);
 	} else {

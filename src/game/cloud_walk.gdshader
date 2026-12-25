@@ -52,18 +52,21 @@ uniform sampler2D shore_map : filter_linear, repeat_disable;
 uniform float shore_reach = 128.0;
 uniform sampler2D land_cast : filter_linear, repeat_disable;
 // The top clouds: their layout and their tops' rise across the looks (cloud_lay.gdshader's two
-// parts), what this view sees of the layout, and their shadows
-// from above (cloud_view.gdshader: on themselves in red, on what lies below in green); and how far
-// the whole sea lies under the mock-up's, so that its tallest top is under the land's level.
+// parts), and their shadows from above (cloud_view.gdshader: on themselves in red, on what lies
+// below in green); and how far the whole sea lies under the mock-up's, so that its tallest top is
+// under the land's level.
 uniform sampler2D top_layout : filter_linear, repeat_enable;
 uniform sampler2D top_rise : filter_linear, repeat_enable;
-uniform sampler2D top_view : filter_nearest, repeat_enable;
 uniform sampler2D top_shades : filter_linear, repeat_enable;
-// The lower layer: its sheet (its top, its facing the sun, its crease; cloud_low.gdshader) and what
-// this view sees of it. (It takes the top clouds' shadow and the land's, and none of its own: its
-// forms are told by its facing and its creases.)
+// The lower layer: its sheet (its top, its facing the sun, its crease; cloud_low.gdshader) and its
+// shadow on itself (cloud_view.gdshader).
 uniform sampler2D low_layout : filter_linear, repeat_enable;
-uniform sampler2D low_view : filter_nearest, repeat_enable;
+uniform sampler2D low_shade : filter_linear, repeat_enable;
+// What this view sees of the two layers (cloud_view.gdshader), in one picture: the top clouds' in
+// its upper half, the lower layer's in its lower. (One picture and not two because the renderer,
+// on the development Mac at least, hands a canvas shader eight textures and no more: a ninth is not
+// bound, and nothing says so.)
+uniform sampler2D views : filter_nearest, repeat_disable;
 uniform float sink = 0.7;
 // Towards the sun by the top clouds' pictures' axes (x across the screen, y into it, z up).
 uniform vec3 SUN_VIEW = vec3(-0.3833, 0.6633, 0.643);
@@ -149,9 +152,10 @@ float top_cloud(vec3 q) {
 	return min(joined8(c.rg, TOP_FROM, TOP_RANGE) - q.z, q.z - joined8(c.ba, TOP_FROM, TOP_RANGE));
 }
 
-// A texel of a view's picture: the height its ray met the layer at (-100 for none).
-float met_at(sampler2D view, ivec2 at) {
-	return unpacked16(texelFetch(view, at, 0).rg, VIEW_FROM, VIEW_RANGE);
+// A texel of a layer's half of the views' picture (0 the top clouds', 1 the lower layer's; a half is
+// n across): the height its ray met the layer at (-100 for none).
+float met_at(int layer, ivec2 at, ivec2 n) {
+	return unpacked16(texelFetch(views, ivec2(at.x, at.y + layer * n.y), 0).rg, VIEW_FROM, VIEW_RANGE);
 }
 
 // The top clouds on the ray that meets the ground's level (z = 0) at `from` (in their frame): the
@@ -160,13 +164,13 @@ float met_at(sampler2D view, ivec2 at) {
 // the higher to just under the lower, by the mock-up's steps, and the surface found by halving. The
 // edge of every form is then the layout's own, however near the camera stands.
 float top_met(vec2 from) {
-	vec2 size = vec2(textureSize(top_view, 0));
+	vec2 size = vec2(textureSize(views, 0)) * vec2(1.0, 0.5);
 	vec2 at = fract(from / SPAN) * size - 0.5;
 	vec2 f = fract(at);
 	ivec2 n = ivec2(size);
 	ivec2 i = (ivec2(floor(at)) + n) % n;
 	ivec2 j = (i + 1) % n;
-	vec4 z = vec4(met_at(top_view, i), met_at(top_view, ivec2(j.x, i.y)), met_at(top_view, ivec2(i.x, j.y)), met_at(top_view, j));
+	vec4 z = vec4(met_at(0, i, n), met_at(0, ivec2(j.x, i.y), n), met_at(0, ivec2(i.x, j.y), n), met_at(0, j, n));
 	float high = max(max(z.x, z.y), max(z.z, z.w));
 	if (high < -50.0) {
 		return -100.0;
@@ -218,13 +222,13 @@ float low_cloud(vec3 q) {
 // The lower layer on the ray that meets the ground's level at `from` (in its frame): as top_met, of
 // its own pictures.
 float low_met(vec2 from) {
-	vec2 size = vec2(textureSize(low_view, 0));
+	vec2 size = vec2(textureSize(views, 0)) * vec2(1.0, 0.5);
 	vec2 at = fract(from / LOW_SPAN) * size - 0.5;
 	vec2 f = fract(at);
 	ivec2 n = ivec2(size);
 	ivec2 i = (ivec2(floor(at)) + n) % n;
 	ivec2 j = (i + 1) % n;
-	vec4 z = vec4(met_at(low_view, i), met_at(low_view, ivec2(j.x, i.y)), met_at(low_view, ivec2(i.x, j.y)), met_at(low_view, j));
+	vec4 z = vec4(met_at(1, i, n), met_at(1, ivec2(j.x, i.y), n), met_at(1, ivec2(i.x, j.y), n), met_at(1, j, n));
 	vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
 	float high = max(max(z.x, z.y), max(z.z, z.w));
 	float low = min(min(z.x, z.y), min(z.z, z.w));
@@ -334,7 +338,7 @@ void fragment() {
 				float top_shadow = cut(textureLod(top_shades, top_frame(under, t) / SPAN, 0.0).g, 0.5);
 				Hit h;
 				h.light = kept.b * 2.0 - 1.0;
-				h.lit = top_shadow * land_sun(q);
+				h.lit = cut(textureLod(low_shade, at, 0.0).r, 0.5) * top_shadow * land_sun(q);
 				h.crease = kept.a;
 				vec3 colour = paint_lower(h);
 				COLOR = vec4(colour.r + 2.0, colour.g, colour.b, lz - BOTTOM);

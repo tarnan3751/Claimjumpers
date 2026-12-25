@@ -12,7 +12,7 @@ extends Node3D
 ## camera's fixed angle and lit by the mock-up's rules (cloud_view.gdshader: what each ray meets, the
 ## clouds' shadow on themselves and their shadow on what lies below). The lower layer is one sheet
 ## that only slides with the wind, so it too is drawn once: its shape and shading from above by the
-## mock-up's own lines (cloud_low.gdshader), then what the view sees of it;
+## mock-up's own lines (cloud_low.gdshader), then what the view sees of it and its shadow on itself;
 ## and the land's shadow once (cloud_land.gdshader). From then on a pixel looks all of it up
 ## (cloud_walk.gdshader), and the picture is inked where one form stands before another and drawn
 ## over the view at the depth each ray met (cloud_draw.gdshader), so the game's land and everything
@@ -43,17 +43,17 @@ const PIECE_SHEET := "res://assets/textures/cloud_pieces.png"
 const SHORE_REACH := 128.0
 const SHORE_CELLS := 192
 ## The layout: the ground it spans before it repeats (the shaders' SPAN), its picture's texels a
-## unit, and the view's picture's texels a unit.
+## unit, its rise's picture's, and the texels a unit of what the view sees of a layer (both layers',
+## which share a picture, so the lower layer's span is the same).
 const SPAN := 128.0
 const LAY_TEXELS := 16
 const RISE_TEXELS := 8
 const VIEW_TEXELS := 8
 ## The lower layer: the ground its sheet spans before it repeats (the shaders' LOW_SPAN), its
-## picture's texels a side, its view's picture's texels a unit, the heights it lies between, and how
+## picture's texels a side, the heights it lies between, and how
 ## much of the sheet under its top is cloud (all of it: a thin shell lets a ray through a steep side).
 const LOW_SPAN := 128.0
 const LOW_SIZE := 2048
-const LOW_VIEW_TEXELS := 8
 const LOW_HIGH := -10.5
 const LOW_FLOOR := -27.5
 const LOW_SLAB := 40.0
@@ -63,7 +63,7 @@ const TOP_FROM := -14.0
 const TOP_RANGE := 20.0
 const LOW_FROM := -26.0
 const LOW_RANGE := 16.0
-## The top clouds' shadows' picture's texels a side; the land's shadow's.
+## Each layer's shadows' picture's texels a side; the land's shadow's.
 const SHADE_SIZE := 1024
 const LAND_SIZE := 512
 ## How far the whole sea lies under the mock-up's: its tallest top is then under the land's level.
@@ -219,24 +219,27 @@ func _advance(images: Array[Image]) -> void:
 			_low_layout = ImageTexture.create_from_image(images[0])
 			_walk.set_shader_parameter(&"low_layout", _low_layout)
 			# What the view sees of each layer (squeezed by the camera's pitch, so that it lies as the
-			# screen shows it), the top clouds' two shadows, and the land's.
+			# screen shows it; the two in one picture, the lower layer's under the top clouds', since
+			# the walk's shader is handed eight textures at most), the top clouds' two shadows, the
+			# lower layer's own, and the land's.
 			var land := ShaderMaterial.new()
 			land.shader = LAND_SHADER
 			land.set_shader_parameter("shore_map", _shore_map)
 			land.set_shader_parameter("shore_reach", SHORE_REACH)
 			land.set_shader_parameter("sun_ground", _sun_ground)
 			_drawing = [
-				_asked(_view_material(false, 0), Vector2i(int(SPAN) * VIEW_TEXELS, int(round(SPAN * VIEW_TEXELS * _rise)))),
-				_asked(_view_material(true, 0), Vector2i(int(LOW_SPAN) * LOW_VIEW_TEXELS, int(round(LOW_SPAN * LOW_VIEW_TEXELS * _rise)))),
+				_asked(_view_material(false, 0), Vector2i(int(SPAN) * VIEW_TEXELS, int(round(SPAN * VIEW_TEXELS * _rise))),
+					_view_material(true, 0)),
 				_asked(_view_material(false, 1), Vector2i.ONE * SHADE_SIZE),
+				_asked(_view_material(true, 2), Vector2i.ONE * SHADE_SIZE),
 				_asked(land, Vector2i.ONE * LAND_SIZE),
 			]
 			_stage = Stage.VIEWS
 		Stage.VIEWS:
 			# Each keeps only the channels its picture fills.
-			_walk.set_shader_parameter(&"top_view", _kept(images[0], Image.FORMAT_RG8))
-			_walk.set_shader_parameter(&"low_view", _kept(images[1], Image.FORMAT_RG8))
-			_walk.set_shader_parameter(&"top_shades", _kept(images[2], Image.FORMAT_RG8))
+			_walk.set_shader_parameter(&"views", _kept(images[0], Image.FORMAT_RG8))
+			_walk.set_shader_parameter(&"top_shades", _kept(images[1], Image.FORMAT_RG8))
+			_walk.set_shader_parameter(&"low_shade", _kept(images[2], Image.FORMAT_R8))
 			_walk.set_shader_parameter(&"land_cast", _kept(images[3], Image.FORMAT_RG8))
 			_walk.set_shader_parameter(&"SUN_VIEW", SUN_BY_SCREEN)
 			_screen.visible = true
@@ -263,16 +266,23 @@ func _view_material(lower: bool, mode: int) -> ShaderMaterial:
 
 ## A picture asked for: a SubViewport `size` across, 8 bits a channel, that `material` draws over
 ## all of, once, in the next frame drawn (if it is made before that frame's nodes are processed).
-func _asked(material: ShaderMaterial, size: Vector2i) -> SubViewport:
+## With `below`, the picture is twice as tall and `below` draws its lower half.
+func _asked(material: ShaderMaterial, size: Vector2i, below: ShaderMaterial = null) -> SubViewport:
 	var port := SubViewport.new()
 	port.disable_3d = true
 	port.transparent_bg = true
-	port.size = size
+	port.size = size if below == null else Vector2i(size.x, size.y * 2)
 	port.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var sheet := ColorRect.new()
 	sheet.size = Vector2(size)
 	sheet.material = material
 	port.add_child(sheet)
+	if below != null:
+		var lower := ColorRect.new()
+		lower.position = Vector2(0.0, size.y)
+		lower.size = Vector2(size)
+		lower.material = below
+		port.add_child(lower)
 	add_child(port)
 	return port
 
