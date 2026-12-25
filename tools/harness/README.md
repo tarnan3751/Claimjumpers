@@ -586,17 +586,27 @@ planet, the land wide with no HUD, `land-<kind>`, and the field's ground close a
 `scenarios/raid_liquids.gd` shows a planet's liquids (`docs/reference/art-style.md`, **Liquids**): the
 water round an ocean world's island, a jungle's streams, a fungal world's spore pools, and a gas
 giant's cloud sea, each land built as a battle on its planet builds it in the base's place, the HUD
-hidden. Headless too: every liquid is one surface on the liquid shader with the water's marks (a
-cloud sea's its deep), the base has none.
-Rendered, at seeds 7, 8 (oceans),
-13, 30 (giants), 11 (jungle), 6 (fungal) and the most orange sea, the pinkest, the darkest and the
-palest giant over 600 seeds, the animation clock held: the land at the game's widest view, the
-camera's widest zoom (44) at the corner of its bounds away from it (`wide-<kind>-<seed>`), at that
-zoom over the field (`normal-…`) and close on the nearest wet ground or the shelf's edge (`close-…`);
-then, the clock running, a strip of eight frames 0.3 s apart on the first ocean's and the first
-giant's last close view (`strip-…`). In each of those views, and at the widest zoom at each corner of
-the bounds, the sky is swapped for magenta for a frame and its pixels counted: any shows the void
-through the land, and fails the run. About three minutes rendered.
+hidden. Headless too: every liquid is one surface on the liquid shader with the water's marks, the
+base has none; a giant stands a cloud sea (the catalog's sheet at its size, the sea's picture
+half-float); no other land has one. Rendered, at seeds 7, 8 (oceans), 13, 30 (giants), 11 (jungle), 6 (fungal) and the most orange
+sea, the pinkest, the darkest and the palest giant over 600 seeds, the animation clock held, the
+camera's scene bottom the land's: the land at the game's widest view, the camera's widest zoom (44)
+at the corner of its bounds away from it (`wide-<kind>-<seed>`), at that zoom over the field
+(`normal-…`) and close on the nearest wet ground or the shelf's edge (`close-…`); on a giant the sea
+is on the screen by then, and its top clouds' layout is read back: the cloud covers 40 % to 60 % of
+the sea (logged), and no top stands over the land's level; then, the clock
+running, a strip of eight frames 0.3 s apart on the first ocean's and the first giant's last close
+view (`strip-…`). In each of those views, and at the widest zoom at each corner of the bounds, the sky
+is swapped for magenta for a frame and its pixels counted: any shows the void through the land, and
+fails the run. Then the budget, after the shots: at the widest view with vsync off, the home's, the
+first ocean's and each giant's draw calls, primitives and frame time (seven rounds of a 120-frame
+window each in turn, each one's median window) logged: a giant within 6 draw calls of
+the ocean and 64 primitives of it (its sea is flat pictures), and in a shown run (`--show`; a hidden
+window's frames are never presented) its frame within 1.5 times the ocean's. Comparing its shots
+with another build's: `frame_world` leaves float residue that depends on where the camera stood
+before, so a shot can differ by a few hundred pixels with the run's order alone (474 and 920 on jungle
+11 with no giant in the run); compare a land alone, framed straight from the start, before chasing it.
+About four minutes rendered.
 
 `scenarios/battle_view.gd` drives the battle view and its attack HUD
 (`docs/reference/battle-view.md`, `docs/reference/hud.md`, **Battle HUD**) on the debug build's
@@ -886,6 +896,17 @@ machine gives a slightly different PNG: rebake only when an emblem changes. In b
 that each emblem's model is within 600 triangles; headless it writes nothing and checks the
 fingerprint against the committed one, so an edit to `emblems.gd`, a pose, a tier or a look without a
 rebake fails it (shown: a shard's height changed fails it until the rebake).
+
+`scenarios/bake_clouds.gd` is the generator of the catalog a gas giant's top clouds are laid out
+from (`docs/reference/art-style.md`, **Liquids**), run only when the catalog changes:
+`tools/harness/run.sh bake_clouds --rendered` draws its twenty-six pieces (its `PIECES`: each one's
+place in the mock-up's sea, its window's size, turn and edge) with `cloud_piece.gdshader` and writes
+`assets/textures/cloud_pieces.png`, with a copy and a picture of the tops as light
+(`cloud_pieces-tops.png`) in the output directory; the sheet is committed with its `.import` (kept
+as it is: no mipmaps, no compression, no border fix), so the game never draws one. Checked: every
+piece holds cloud and stands clear of its cell's edge, and no top stands over 0; each piece's
+tallest top and cover are logged. Headless it only checks that the sheet is there. Import the
+project after a bake before running the game on it.
 
 `scenarios/bake_sky_features.gd` is the generator of the system sky's far features' sheet
 (`docs/reference/art-style.md`, **Planets**: the far features), run by hand when a feature's model

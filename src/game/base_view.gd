@@ -129,6 +129,9 @@ const LIQUID_LIFT := 0.01
 const LIQUID_DEPTH_RANGE := 3.0
 const LAVA_DEPTH_RANGE := 2.0
 const LIQUID_MARKS := "res://assets/textures/liquid_marks.png"
+## How far under the liquid's level a cloud sea's deep lies (_build_deep): under the lowest of its
+## clouds (CloudSea).
+const DEEP_DROP := 29.0
 ## A planet's veins (_pattern): a light vein's tone, the field's light this far towards white; how
 ## brightly a glowing one lights itself.
 const VEIN_LIGHT := 0.35
@@ -249,6 +252,8 @@ var outcrops: MeshInstance3D
 var outcrops_outline: MeshInstance3D
 ## A planet's liquid round its land (_build_liquid); null on land without one.
 var liquid: MeshInstance3D
+## A cloud sea's clouds (_build_cloud_sea); null but on a cloud sea.
+var cloud_sea: CloudSea
 ## A planet's props (SceneryModels, _build_props), all of them in one mesh and its outline; null on
 ## land without them. Each prop's spot as (x, z, footprint radius, its index in the kind's props).
 var props: MeshInstance3D
@@ -972,6 +977,7 @@ func _build_terrain(rng: SeededRng) -> void:
 	terrain_outline = _add_mesh(hull, false)
 	if biome.liquid == Biome.Liquid.CLOUD:
 		_build_deep(half)
+		_build_cloud_sea()
 	elif biome.liquid != Biome.Liquid.NONE:
 		_build_liquid(cells, ids, heights, columns, low, half)
 
@@ -1048,11 +1054,10 @@ func _build_liquid(cells: Array[Vector3i], ids: PackedInt32Array, heights: Packe
 
 
 ## A cloud sea's deep (liquid.gdshader's mode 2): one flat square ring from the field's flat border
-## out to TERRAIN_EXTENT at the scene's bottom (IsoCamera.SCENE_BOTTOM: the camera's far plane is
-## fitted to keep everything from there up, so it never cuts it), the giant's bands; the shelf's
-## cliffs fall away through it. Casts no shadow.
+## out to TERRAIN_EXTENT at DEEP_DROP under the liquid's level, the giant's bands, under the cloud
+## sea; the shelf's cliffs fall away through it. Casts no shadow.
 func _build_deep(half: Vector2) -> void:
-	var y := IsoCamera.SCENE_BOTTOM
+	var y := biome.liquid_level - DEEP_DROP
 	var ring := PackedVector3Array()
 	var indices := PackedInt32Array()
 	var inner := half + Vector2(TERRAIN_FLAT, TERRAIN_FLAT)
@@ -1074,8 +1079,36 @@ func _build_deep(half: Vector2) -> void:
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	mesh.surface_set_material(0, _liquid_material(2, _marks(LIQUID_MARKS)))
+	var material := _liquid_material(2, _marks(LIQUID_MARKS))
+	material.set_shader_parameter("deep", palette.liquid_deep.lerp(palette.terrain_dark, CloudSea.DEEP_DARK))
+	material.set_shader_parameter("deep_band", palette.liquid_band.lerp(palette.terrain_dark, CloudSea.DEEP_DARK))
+	mesh.surface_set_material(0, material)
 	liquid = _add_mesh(mesh, false)
+
+
+## A cloud sea's clouds (CloudSea: its pictures of the two layers and the tiles that draw them), for
+## this land's palette, shelf and seed.
+func _build_cloud_sea() -> void:
+	cloud_sea = CloudSea.new()
+	cloud_sea.setup(scenery_seed, palette, biome, shore_out)
+	add_child(cloud_sea)
+
+
+## How far a point lies past the shelf's edge, out from the field (negative on the shelf); on land
+## with no sea round it, how far out of the field.
+func shore_out(x: float, z: float) -> float:
+	var out := _out_of_field(x, z)
+	if biome.relief != Biome.Relief.SHORE and biome.relief != Biome.Relief.BILLOWS:
+		return out
+	return out - lerpf(biome.shore.x, biome.shore.y, _noise_at(x * 0.45 + 47.0, z * 0.45 + 19.0))
+
+
+## The lowest height the camera must keep in view (IsoCamera.setup): a cloud sea's deep, under its
+## clouds; elsewhere the scene's usual bottom.
+func scene_bottom() -> float:
+	if biome.liquid == Biome.Liquid.CLOUD:
+		return minf(biome.liquid_level - DEEP_DROP - 0.3, IsoCamera.SCENE_BOTTOM)
+	return IsoCamera.SCENE_BOTTOM
 
 
 ## A liquids' marks texture at `path`, mipmapped here: the image importer keeps the PNG as it is.

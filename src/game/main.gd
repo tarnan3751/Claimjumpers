@@ -577,7 +577,7 @@ func open_battle(setup: Dictionary, practice: bool, expedition: Dictionary = {})
 	audio.tap_buttons(battle_hud)
 	_base_focus = camera.focus
 	_base_zoom = camera.size
-	camera.setup(battle.area())
+	camera.setup(battle.area(), battle.scene_bottom())
 	battle.finished.connect(_on_battle_finished.bind(practice, expedition))
 	return ""
 

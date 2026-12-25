@@ -149,7 +149,7 @@ or `data/`.
 | Data format: `rules.json`, `buildings.json`, the fixtures, the save file | `data/`, `test/support/fixtures/` | `docs/reference/data-format.md` |
 | Input and camera: the scene, camera, gestures, placement, views | `src/game/` (all but the HUD's, the art style's, the battle view's and the profile's files) | `docs/reference/input-camera.md` |
 | Battle view: the battle scene, driving the sim, the field and its falls, the units' MultiMeshes, the weapons, shots and impacts, deploying, the practice raid | `src/game/battle_view.gd`, `battle_units.gd`, `battle_effects.gd`, `weapons.gd`, `src/game/models/rubble.gd` | `docs/reference/battle-view.md` |
-| Art style: the look, light, colours, the material kit, `LowPolyMesh`, outlines, models, unit models, planets, a raid's ground in its planet's colours and on its kind of land, a planet's scenery, the system screen's sky, animation, the construction drone, view states | `src/game/models/`, `unit_models.gd`, `planet_models.gd`, `ground_palette.gd`, `biome.gd`, `space_backdrop.gd`, `construction_drone.gd`, `src/game/*.gdshader*`, `material_kit.gd`, `surf.gd`, `motion.gd`, `rig.gd`, `low_poly_mesh.gd`, `assets/textures/kit/`, `assets/textures/*.png`, `tools/gen_textures.gd` | `docs/reference/art-style.md` |
+| Art style: the look, light, colours, the material kit, `LowPolyMesh`, outlines, models, unit models, planets, a raid's ground in its planet's colours and on its kind of land, a planet's scenery, a gas giant's cloud sea, the system screen's sky, animation, the construction drone, view states | `src/game/models/`, `unit_models.gd`, `planet_models.gd`, `ground_palette.gd`, `biome.gd`, `space_backdrop.gd`, `construction_drone.gd`, `src/game/*.gdshader*`, `material_kit.gd`, `surf.gd`, `motion.gd`, `rig.gd`, `low_poly_mesh.gd`, `assets/textures/kit/`, `assets/textures/*.png`, `tools/gen_textures.gd` | `docs/reference/art-style.md` |
 | HUD: the theme and fonts, top bar (meters, drone meter), Build button and build panel, Train button and Train panel, place bar, info panel, toasts, the cards' pictures, the attack HUD, the Expedition button and the system map (the planetary system: raid targets, the system view and its camera, the target sheet, the outposts' layouts) | `src/game/hud.gd`, `battle_hud.gd`, `hud_icon.gd`, `ink_box.gd`, `drone_ring.gd`, `model_preview.gd`, `system_map.gd`, `system_view.gd`, `system_camera.gd`, `raid_target.gd`, `raid_targets.gd`, `target_sheet.gd`, `outpost_layouts.gd`, `meter.gdshader`, `locked.gdshader`, `starmap.gdshader`, `format.gd`, `assets/fonts/`, `assets/textures/emblems.png` | `docs/reference/hud.md` |
 | Audio: the sound identity, the recipes and the generator that renders them, the `Audio` node (voices, buses, cooldowns, loops, music, stings, volume settings), the hooks | `src/game/audio.gd`, `sounds.gd`, `tools/gen_sounds.gd`, `assets/audio/` | `docs/reference/audio.md` |
 | Testing and tools: runner, fixtures, gate, harness, the profile, landing, API dump | `test/`, `tools/`, `src/game/profile.gd` | `docs/reference/testing-tools.md`, `tools/harness/README.md` |
@@ -221,15 +221,17 @@ src/game/        main, template_base, iso_camera, world_input, placement_control
                  toon_move.gdshader, toon_body.gdshaderinc, toon_common.gdshaderinc, effects.gdshaderinc, ink.gdshader,
                  ink_move.gdshader, ink_body.gdshaderinc, holo.gdshader, holo_move.gdshader, holo_body.gdshaderinc,
                  ground.gdshader, terrain.gdshader, field_marks.gdshaderinc, ground_pattern.gdshaderinc,
-                 liquid.gdshader, meter.gdshader, locked.gdshader,
+                 liquid.gdshader, cloud_piece.gdshader, cloud_lay.gdshader, cloud_low.gdshader,
+                 cloud_view.gdshader, cloud_land.gdshader, cloud_walk.gdshader, cloud_draw.gdshader,
+                 cloud_maths.gdshaderinc, meter.gdshader, locked.gdshader,
                  starmap.gdshader, backdrop.gdshader
 src/game/models/ parts (the model being built, shared helpers and surfaces), then one file of
                  model builders per category: core, resources, army, defense, traps; walls, the wall's own; and
                  drone, the construction drone and its laser; and the units': infantry, vehicles,
                  aircraft; rubble, what a building leaves when it falls in battle; planets, the system
                  screen's home planet and target planets; emblems, the HUD's resource, drone and ability emblems;
-                 scenery, the props on a target planet's land by its kind; sky_features, the system
-                 screen's sky's ringed worlds and galaxies
+                 scenery, the props on a target planet's land by its kind; cloud_sea, a gas giant's cloud
+                 sea; sky_features, the system screen's sky's ringed worlds and galaxies
 test/core/       test_*.gd (one file per core area)
 test/support/    TestCase base class, fixtures and fixture JSON
 tools/           run_tests.sh, test_runner.gd, gates.sh, land_series.sh, dump_api.sh,
@@ -239,7 +241,8 @@ tools/harness/   driver.gd, scenario.gd, scenarios/, run.sh, README.md (output i
 assets/          textures/kit/ (the material kit, generated); textures/field.png and
                  terrain_rock.png (the ground's and the terrain's, generated), ground_grit.png,
                  ground_litter.png and ground_fractures.png (a planet's ground's, generated), liquid_marks.png
-                 (a planet's water's marks, generated) and space_noise.png
+                 (a planet's water's marks, generated), cloud_pieces.png (the catalog a gas giant's top
+                 clouds are laid out from, baked by the bake_clouds scenario) and space_noise.png
                  (the system screen's sky's, generated); textures/emblems.png (the HUD's emblems'
                  pictures, baked by the bake_emblems scenario) and textures/sky_features.png (the system
                  sky's far features' pictures, baked by the bake_sky_features scenario, its comets drawn by
@@ -382,7 +385,7 @@ Constraints:
 - Exclude `test/*`, `tools/*`, `server/*` in export presets.
 - If `data/*.json` goes missing in an export, add it to the preset's include filter.
 - The material kit's PNGs under `assets/textures/kit/`, and the field and rock textures, a planet's
-  ground atlases (`ground_*.png`) and liquids' marks (`liquid_marks.png`), and the sky's `space_noise.png` and `sky_features.png` beside them, are loaded by path
+  ground atlases (`ground_*.png`), liquids' marks (`liquid_marks.png`) and a cloud sea's catalog (`cloud_pieces.png`), and the sky's `space_noise.png` and `sky_features.png` beside them, are loaded by path
   (`MaterialKit`, `BaseView` through `Biome`, `SpaceBackdrop`), so a preset that exports selected
   resources only must include them.
 - The HUD's fonts under `assets/fonts/` are imported resources (each `.ttf` with its `.import`),

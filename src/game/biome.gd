@@ -189,7 +189,7 @@ static func of_planet(seed: int) -> Biome:
 			made.liquid = Liquid.CLOUD
 			made.liquid_level = -0.8
 			made.shore = Vector2(_between(rng, 4.0, 6.0), _between(rng, 14.0, 20.0))
-			made.shore_drop = 6.0
+			made.shore_drop = 46.0
 			made.atlas = GRIT
 			made.marks = 0.35
 			made.ripples = Vector4(0.4, _between(rng, 2.6, 3.6), 0.3, 0.6)

@@ -200,7 +200,9 @@ building's silhouette is constant and the base stays readable on a phone.
 
 Its near and far planes bracket the scene and no more, at every zoom: `_apply()` sets them from
 the camera's distance, the size (the view's top and bottom edges move a point's depth by
-size / 2 × cot 35°) and the scene's height range, `SCENE_BOTTOM` (−2) to `SCENE_TOP` (13: the
+size / 2 × cot 35°) and the scene's height range, `scene_bottom` (`SCENE_BOTTOM`, −2, but on a land
+that reaches deeper: a gas giant's battle passes its cloud sea's deep, about −30.1, to `setup()`
+through `BattleView.scene_bottom()`, and its slice is that much deeper) to `SCENE_TOP` (13: the
 terrain dips to about −1 and its mesas rise to about 10.4, and no building with its arriving
 construction drone comes near), with `PLANE_MARGIN` (1) on each side: about 29 to 72 at the
 closest zoom, 19 to 82 at the start, 5 to 96 at the widest. The key light's shadow map is fitted
@@ -210,7 +212,7 @@ to the camera's slice between them, so they set the shadow's texel size (`art-st
 | Member | What |
 | --- | --- |
 | `size` | The orthographic size: 24 at start, clamped between 10 (closest) and 44. |
-| `focus` | Kept inside `bounds`, the world x/z rectangle `setup(area)` receives (`BaseView.area()`, the buildable grid). |
+| `focus` | Kept inside `bounds`, the world x/z rectangle `setup(area, bottom)` receives (`BaseView.area()`, the buildable grid), with the land's `scene_bottom` (`BaseView.scene_bottom()`, `SCENE_BOTTOM` by default). |
 | `ground_point(screen_pos) -> Variant` | Where a screen point hits the y = 0 plane, as a `Vector3`, or `null`. Callers test `typeof(p) == TYPE_VECTOR3`. |
 | `pan(screen_pos, screen_delta)` | Moves `focus` so the ground under the finger follows the finger. |
 | `nudge(world_delta)` | Adds a world offset to `focus`, clamped like every move: the edge scroll's move. |

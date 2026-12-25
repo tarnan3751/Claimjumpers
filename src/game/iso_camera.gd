@@ -23,6 +23,9 @@ const START_ZOOM_SIZE := 24.0
 var focus: Vector3 = Vector3.ZERO
 ## World x/z rectangle the focus is kept inside.
 var bounds: Rect2 = Rect2(-20, -20, 40, 40)
+## The lowest height kept between the planes: SCENE_BOTTOM but on a land that reaches deeper (a gas
+## giant's cloud sea, BaseView.scene_bottom), whose deeper slice coarsens its shadows a little.
+var scene_bottom := SCENE_BOTTOM
 
 var _ground := Plane(Vector3.UP, 0.0)
 
@@ -33,8 +36,9 @@ func _ready() -> void:
 	_apply()
 
 
-func setup(area: Rect2) -> void:
+func setup(area: Rect2, bottom: float = SCENE_BOTTOM) -> void:
 	bounds = area
+	scene_bottom = bottom
 	var centre := area.get_center()
 	focus = Vector3(centre.x, 0.0, centre.y)
 	_apply()
@@ -90,4 +94,4 @@ func _apply() -> void:
 	var pitch := deg_to_rad(-PITCH_DEG)
 	var edge := size * 0.5 * cos(pitch)
 	near = DISTANCE - (edge + SCENE_TOP) / sin(pitch) - PLANE_MARGIN
-	far = DISTANCE + (edge - SCENE_BOTTOM) / sin(pitch) + PLANE_MARGIN
+	far = DISTANCE + (edge - scene_bottom) / sin(pitch) + PLANE_MARGIN

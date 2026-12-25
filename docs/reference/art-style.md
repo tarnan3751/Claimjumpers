@@ -2190,9 +2190,14 @@ planet's sea), its Oklab lightness held within 0.6 to 0.74 and its chroma at lea
 water 0.06 lighter and its shallows 0.15 lighter, their chroma held (the shallows' 85 % of it), their
 hue turned 0.12 and 0.24 radians towards green-cyan (`SEA_TURN_TO`): depth told by a modest step in
 lightness and a small turn of hue, never by losing chroma; its foam the shallows 75 % towards white;
-lava the glow at OK-HSL lightness 0.68 at the shore and 0.84 out in it; a cloud sea's deep in the
-giant's own two colours at Oklab lightness 0.72 and 0.62, their chroma at least 0.08, a fifth of the
-way to the field's light tone 60 % towards white (`CLOUD_BANDS`, `CLOUD_HAZE`). Over 3,000 seeds
+lava the glow at OK-HSL lightness 0.68 at the shore and 0.84 out in it; a cloud sea's clouds in the mock-up's four colours, related to the
+planet's ground as its palettes' were (`CloudSea.setup`): the lightest the field's light tone 60 %
+towards white (`CLOUD_PALE`) and then 35 % more, the top clouds' body the terrain's light tone 10 %
+towards white, the lower layer's the field's own ground tone, and the darkest that tone half way to
+the ink; every tone of the two layers is mixed from those four as the mock-up mixed it
+(`cloud_walk.gdshader`'s `paint_top` and `paint_lower`); its deep in the giant's own two colours at
+Oklab lightness 0.72 and 0.62, their chroma at least 0.08, a fifth of the way to the top's tone
+(`CLOUD_BANDS`, `CLOUD_HAZE`), then 60 % towards the land's dark (`CloudSea.DEEP_DARK`). Over 3,000 seeds
 the ground roles run
 L 0.28 to 0.80 in OK-HSL (the hulls 0.91, the ink 0.13), and the mask keeps at least 0.47 of its
 contrast at home.
@@ -2218,7 +2223,7 @@ and outline as at home. What differs, by kind (`_relief`, the features, `_beyond
 | desert | dune ridges across the wind, 9 to 14 apart, 2.6 to 4.2 high, meandering, each a long windward side and a slip face over its last 30 % (`RIDGE_WINDWARD`), crests varying; two or three mesas | grit (`ground_grit.png`); wind ripples 0.9 to 1.3 apart along the wind, broken into strokes | 16 rocks |
 | ocean | the field on an island of low dunes whose shore wanders 3.5 to 18 past the field's edge; beyond it the land falls over 4 (`SHORE_SLOPE`) to a sea bed under a sea at −0.4, islets rising from it, three to five sea stacks (narrow mesas) standing in it | grit, the marks at 60 %; tide lines 1.4 to 2 apart, wavering | 10 rocks, 30 rubble, none in the sea |
 | jungle | hills 8 to 11 high cut into terraces of real steps 1.9 to 2.5 high, each riser the last 14 % of its step (`TERRACE_TREAD`), steep enough to show a face; two or three gullies 3.4 wide carved down to a stream's bed 0.6 under the water's surface at −0.6 (`CHANNEL_BED`) | litter, 4 a tile: leaves, twigs, spores; root veins in the ink | 10 rocks |
-| giant | the field on a shelf of cloud: soft billows round it (two octaves of rounded puffs), the shelf's edge wandering 4 to 20 out, then a cloud sea at −0.8 with islets of cloud | grit, the marks at 35 %; broad soft streaks 2.6 to 3.6 apart | none |
+| giant | the field on a shelf of cloud: soft billows round it (two octaves of rounded puffs), the shelf's edge wandering 4 to 20 out, its cliffs falling 46 (`shore_drop`) through a cloud sea (**Liquids**) round −0.8, with islets of cloud | grit, the marks at 35 %; broad soft streaks 2.6 to 3.6 apart | none |
 | ice | glacier plates in steps of 1 to 1.5 (the tread 85 % of a step), crevasses cut 1.8 to 2.6 deep along one noise's zero lines from 5 out, their walls in the ice's own deep shade (below), pressure ridges 1 to 1.5 high along another's; a mesa or none | fractures (`ground_fractures.png`): plates, crack stars; crack veins in the ink | 15 rocks, no crystals |
 | molten | basalt plates in steps of 0.7 to 1 sunk 1.7 (`BASALT_SINK`) where the relief is full, the lowest under a lava sea at −0.5; pools sunk under it; two or three lava channels carved to a bed under it; two or three cones with craters (`_cone_profile`) | fractures; seams glowing in the lava's colour (veins lit from within, half as strong on the field) | 30 rocks |
 | crystal | geode terraces: five real steps 1.3 to 1.6 high rising outward in rings round the field, wobbling, each riser the last 20 % of its step (`GEODE_TREAD`), steep enough to show a face, the crystal clusters on the treads (the ground rising under 0.5 under one, `OUTCROP_TREAD`); two to four faceted pits (`Biome.faceted`, `_pit_profile`): six-sided, turned by a phase of their own, walls stepping down in three ledges to a flat floor 0.3 radii deep, no rim, their walls in the crystal colour (the steep tint), a glow pooled in their floors at −1 | fractures; light facet veins | 15 rocks, 10 to 14 crystal clusters 1.4 times the home's |
@@ -2297,6 +2302,8 @@ repeating both ways, `tools/gen_textures.gd`'s `_draw_liquid_marks`, loaded only
 liquid but lava, which draws from none): R unused (empty), G the
 caustic net (each pixel's distance to the nearest edge between wandering cells of varied size, softly the least, so
 the lines thicken where they join), B the foam's scallops (a round bump a cell), A a smooth value noise.
+A gas giant's cloud sea is no sheet at the liquid's level: it is drawn over the view from pictures of
+its own (below).
 
 - **Water** (a sea, a stream, a spore pool): the sea's own colour, in flat bands by depth that follow
   every shore, islet and stack as contours: a foam line about 0.1 deep, its outer edge scalloped
@@ -2309,21 +2316,101 @@ the lines thicken where they join), B the foam's scallops (a round bump a cell),
   (calm stretches where it nearly fades, lively ones), strongest over the shallows and fainter in the
   deep, and a little fainter with the camera far out, so a wide sea is not one even web. No crests or
   other marks on the open water, and no glints. Four texture taps a pixel, no value noise.
-- **A cloud sea** (the giant): its deep alone (`BaseView._build_deep`, liquid.gdshader's mode 2), a
-  flat square ring from the field's flat border out at the scene's bottom (`IsoCamera.SCENE_BOTTOM`,
-  -2, so the camera's far plane never cuts it): the giant's own colours in long soft bands, streaming
-  with the wind and wound round two eddies, one texture tap. The shelf's land falls 6 (`shore_drop`)
-  past its edge, under it.
+- **A cloud sea** (the giant; `CloudSea`, `BaseView._build_cloud_sea`): cloud in two layers over a
+  deep, the shelf's cliffs falling through them: the maintainer's pick of two mock-ups, the top clouds
+  of Cumulus Sea over the darker lower layer of Drawn Wind, the lower layer rising and falling. The
+  maintainer's rule for it: the approved mock-up is the specification, its method included. So the
+  clouds' shapes and light are the mock-up's own arithmetic (a solid a ray is walked through, lit by
+  six looks round the place it meets, a look ahead for a crease and steps towards the sun for a
+  shadow), and what is the game's own is when it is worked out: once, when the planet is built,
+  into pictures, so that a frame only looks things up. The camera never turns and the clouds' sun
+  never moves, which is what lets a view of them be kept.
+  - **The catalog** (`assets/textures/cloud_pieces.png`, 4096 × 3072, 8.2 MB; the `bake_clouds`
+    scenario with `cloud_piece.gdshader`): twenty-six pieces of the mock-up's top layer, each a
+    place in its sea (its masses, big round bulges at two sizes, the lumps on them, its bumps, its
+    towers) with the mass let fall away round it inside a soft, wandering window, so it stands
+    alone: fourteen banks (a cell of 32 units; the first five with a tower), six puffs (16 units)
+    and six large clouds (64 units), at 16 texels a unit. A piece is kept as its shape from straight
+    above, its top's and its underside's heights, sixteen bits each between −14 and 6 (the cloud is
+    the space between the two). The towers' heads stand 5.5 under the mock-up's, so that no top
+    stands over 0 (the tallest at −0.12), and the whole sea lies 0.7 under the mock-up's
+    (`CloudSea.SINK`): every cloud's top is under the land's level, and nothing has to be pressed
+    down near the shelf as the mock-up pressed it.
+  - **A planet's layout** (`cloud_lay.gdshader`, 2048² half-float over 128 units square, repeating,
+    lying by the screen's axes): the pieces set down from the planet's seed, each at a place in its
+    cell, a turn and a pick of its own: banks up to three to a cell of 32 units, puffs one to a cell
+    of 16, large clouds up to two to a cell of 64, picked from the six. Which cells hold a piece is
+    dealt, not rolled (`ranked`: a shuffle of the cells' ranks by the seed), so every planet has the
+    same amount of cloud, and follows a broad noise dealt the same way (`mass`), so the pieces
+    gather into masses with open stretches between. Overlapping pieces are joined as the mock-up
+    joined its bulges. The top clouds cover about half the sea (46 % to 55 % over six planets; the
+    maintainer asked for it 15 % under the first build's, to show the lower layer). The catalog's sheet
+    is held only while the layout is drawn.
+  - **The lower layer** (`cloud_low.gdshader`, 2048² half-float over 128 units square, repeating):
+    one unbroken sheet, its level 17.5 under the mock-up's zero on a swell 3.5 either way, kept
+    between −26 and −10.6. Drawn Wind's lumps of two sizes in patches are all there, and over them
+    what the maintainer asked for when the layer alone read as popcorn: broad billows and middling
+    mounds the lumps ride on, lumps of four sizes (two larger ones added), each size thick in places
+    of its own and failing in others, each lump's own size varying, winding troughs and broad
+    dips in which the lumps die down, the deepest cuts painted dark. The picture keeps each point's
+    top, how squarely it faces the sun and its crease, so a frame shades it with one read.
+  - **The views and the shadows** (`cloud_view.gdshader`, `cloud_land.gdshader`), drawn once from
+    the two layouts in the sea's second frame: for each layer, the height every ray of the camera's
+    fixed angle meets it at (1024 × 587 half-float, 8 texels a unit, squeezed by the pitch) and its
+    own shadow on itself from above (1024²); the top clouds' shadow on the lower layer (1024²,
+    taken at 16 under the zero and slid along the sun's ray to the place); and how far towards the
+    sun the land's edge lies from every point (512² half-float), which gives the land's shadow on
+    both layers with one read. The land is the mock-up's: a flat-topped block with sheer sides,
+    from a map of how far each point lies past the shelf's edge (`BaseView.shore_out`, 192 cells a
+    side over 128 units each way).
+  - **A frame** (`cloud_walk.gdshader`, into a half-float picture the size of the screen): no cloud
+    arithmetic. A pixel whose ray meets the land's top is the land's. Else the view's picture gives
+    the heights between which its ray meets the top clouds (four reads), and the ray is walked that
+    short way down the layout to the exact place, so a form's edge is the layout's own at any zoom;
+    its facing and crease are taken there by the mock-up's looks, its shadows read. A ray that
+    misses the top clouds meets the lower layer the same way, its light and crease read from its
+    sheet. The colours are the mock-up's tones, flat steps with one-pixel edges. `cloud_draw.gdshader`
+    then puts the picture on the screen as one quad over the whole view: the mock-up's ink, a line
+    where the height the rays met breaks between a pixel and its neighbours (strong round the top
+    clouds, faint on the lower layer), and each pixel at the depth its ray met the cloud, so the
+    land, the buildings and the troops stand in front of it wherever they are nearer.
+  - **Light**: the clouds are lit by the mock-up's sun (`CloudSea.SUN_BY_SCREEN`, 40 degrees up,
+    to the left of the screen and on the far side of the scene), the maintainer's choice over the game's, which stands
+    high and in front and flattens them. They are unshaded by the toon: the game's cast shadows
+    (buildings, troops) do not fall on them, and they cast none.
+  - **Motion**: the top clouds slide along the wind 0.45 units a second and the lower layer 0.15.
+    Nothing changes shape: the mock-up's slow boil was given up for the cost, with the maintainer.
+  - **The deep** (`BaseView._build_deep`; liquid.gdshader's mode 2): a flat ring 29 under the
+    liquid's level (`DEEP_DROP`) in the giant's two colours in long soft bands streaming with the
+    wind and wound round two eddies; one texture tap. The lower layer has no holes, so it shows only
+    for the two frames in which the pictures are made. The camera keeps the sea's depth in view: a
+    giant's battle sets the camera's scene bottom just under the deep (`BaseView.scene_bottom`,
+    `IsoCamera.setup`), so its far plane never cuts the sea (and the shadow map is fitted to that
+    deeper slice). The land's cliffs fall 46 (`shore_drop`), past the lower layer.
+  - **Limits**: the land the clouds know is the shelf alone, so a rock standing free of it is not
+    in their map and cloud can pass through it; where a real cliff's face differs from the sheer
+    block's, no ink is drawn at the meeting; at the closest zoom some of the lower layer's tone
+    edges show a fine sawtooth; the views are drawn for `IsoCamera`'s pitch and turn, so a camera
+    that turned would need them redrawn.
+  - **Cost**: a frame adds one off-screen pass the size of the screen and one quad, no triangles to
+    speak of. On the development Mac at 1280 × 720, at the widest view: about 1.2 times an ocean's
+    frame (1.44 to 1.53 ms against 1.23 in a shown run of the `raid_liquids` scenario, whose budget
+    is 1.5 times; the mock-up's ray walk in the game, the first step, cost 23 to 26 ms there). Making a planet's pictures takes its first three
+    frames, 25 to 55 ms in all once the shaders are compiled. In video memory while a giant's battle
+    runs: about 90 MB of pictures (the two layouts 33 MB each, half-float) and the screen's picture;
+    the catalog's sheet, about 50 MB, only while the layout is drawn. Not measured on a phone, where
+    the memory is the likelier limit than the frame.
 - **Lava** keeps its look: its tones, a dark crust line at the shore and dark crust streaks, lit
   from within.
 
 Scenery stands only on ground 0.25 or more above a liquid (`_dry`).
 
 **Budgets**: a planet's land stays within 20 % of the home's 102,018 triangles (119,200 at most over
-the `raid_terrain` scenario's 240 planets, its props included: the lattice is the home's, the mesas, sea
-stacks, the liquid's strip and the props vary; the rocks are fewer where props stand), up to three
-draws more (a liquid, the props' body and outline), and a battle's frame within 15 draw calls of the
-home's (339 to 345 against 341 at the scenario's framing). The atlases add 3 × 1024² RGBA8 images to
+the `raid_terrain` scenario's 240 planets, its props included: the lattice
+is the home's, the mesas, sea stacks, the liquid's strip and the props vary; the rocks are fewer where
+props stand), up to three draws more (a liquid, the props' body and outline), and a battle's frame
+within 15 draw calls of the home's (339 to 345 against 341 at the scenario's framing) and 10 % of its
+primitives. The atlases add 3 × 1024² RGBA8 images to
 the repository (about 0.4 MB of PNG) and, while a battle runs, one of them, about 5.6 MB with its
 mipmaps, to video memory. A planet's land builds in about the home's time (medians 150 and 151 ms
 headless on the development Mac, props included), and a planet's battle opens in about a practice

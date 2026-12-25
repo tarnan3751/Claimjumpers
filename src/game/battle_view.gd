@@ -508,6 +508,11 @@ func area() -> Rect2:
 	return field.area()
 
 
+## The lowest height the camera must keep in view on this land (BaseView.scene_bottom).
+func scene_bottom() -> float:
+	return field.scene_bottom()
+
+
 ## Sends `cmd` to the sim at the current tick (BattleSim.command): "" or the refusal's code.
 func command(cmd: Dictionary) -> String:
 	var sent := cmd.duplicate()
