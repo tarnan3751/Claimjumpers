@@ -21,7 +21,8 @@ extends HarnessScenario
 ## and LIT_SHARE of the screen at least is the top clouds' lit tone), and its top clouds' layout is
 ## read back (_check_layout): the cloud covers COVER of the sea, and no top stands over the land's
 ## level; then, the clock running, a strip of STRIP frames STRIP_MS apart on the last close view for
-## the first ocean and the first giant ("strip-…"), the giant's of its clouds sliding. In each of those views and at the widest zoom at
+## the first ocean and the first giant ("strip-…"), the giant's of its clouds sliding; and a giant's
+## sea is then freed and the video memory it gives back counted: SEA_MEMORY at most (_check_memory). In each of those views and at the widest zoom at
 ## each corner of the bounds, the sky is swapped for VOID for a frame and its pixels counted: at most
 ## VOID_PIXELS in all, so nothing a player can reach looks through the land into the void. Then the
 ## budget (_budget).
@@ -52,6 +53,9 @@ const LIT_NEAR := 6
 const DRAW_SLACK := 6
 const SEA_DRAWS := 2
 const SEA_PRIMITIVES := 8
+## The most video memory a cloud sea's pictures may hold once made, in megabytes by the engine's
+## count, at the harness's 1280 by 720 (65 as built; 147 when every picture was a SubViewport).
+const SEA_MEMORY := 80.0
 const FRAME_SHARE := 1.5
 const COST_SETTLE := 20
 const COST_FRAMES := 120
@@ -133,6 +137,8 @@ func run(main: MainScript) -> void:
 		if (kind == "ocean" or kind == "giant") and not stripped.has(kind):
 			stripped[kind] = true
 			await strip("strip-%s-%d" % [kind, seed_value], STRIP, STRIP_MS)
+		if view.cloud_sea != null:
+			await _check_memory(view, kind, seed_value)
 		main.camera.scene_bottom = IsoCamera.SCENE_BOTTOM
 		main.camera.bounds = bounds
 		main.remove_child(view)
@@ -301,6 +307,19 @@ func _check_screen(main: MainScript, view: BaseView, kind: String, seed_value: i
 	check(float(changed) / pixels >= SEA_SHARE and float(toned) / pixels >= LIT_SHARE,
 		"%s %d: the cloud sea shows at the widest view (it changes %.0f%% of the screen, %.0f%% at least; %.1f%% in its lit tone, %.0f%% at least)"
 		% [kind, seed_value, 100.0 * changed / pixels, SEA_SHARE * 100.0, 100.0 * toned / pixels, LIT_SHARE * 100.0])
+
+
+## A cloud sea's video memory: what the engine's count of texture memory falls by when the sea is
+## freed (the last thing done with this land), SEA_MEMORY megabytes at most.
+func _check_memory(view: BaseView, kind: String, seed_value: int) -> void:
+	await frames(2)
+	var held := Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED)
+	view.cloud_sea.free()
+	view.cloud_sea = null
+	await frames(2)
+	var megabytes := (held - Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED)) / 1048576.0
+	check(megabytes > 1.0 and megabytes <= SEA_MEMORY, "%s %d: its cloud sea's pictures hold %.1f MB of video memory (%.0f at most)"
+		% [kind, seed_value, megabytes, SEA_MEMORY])
 
 
 ## How many pixels of the next frame show the void, the sky behind the land: the sky swapped for

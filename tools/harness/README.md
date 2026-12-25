@@ -599,7 +599,8 @@ is the top clouds' lit tone: so the sea draws, and in the palette's colours), an
 layout is read back: the cloud covers 40 % to 60 % of the sea (logged), and no top stands over the
 land's level; then, the clock
 running, a strip of eight frames 0.3 s apart on the first ocean's and the first giant's last close
-view (`strip-…`), the giant's of its clouds sliding. A headless run draws nothing, so it checks none
+view (`strip-…`), the giant's of its clouds sliding; a giant's sea is then freed and the video
+memory it gives back counted (80 MB at most by the engine's count; 65 as built). A headless run draws nothing, so it checks none
 of the sea but that it is built. In each of those views, and at the widest zoom at each corner of the bounds, the sky
 is swapped for magenta for a frame and its pixels counted: any shows the void through the land, and
 fails the run. Then the budget, after the shots: at the widest view with vsync off, the home's, the
