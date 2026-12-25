@@ -91,11 +91,13 @@ the sky's galaxies have pointed arms that grow out of a glowing nucleus and the 
 faceted solids; a raid's water and a gas giant's cloud sea are redesigned, with cloud banks as
 models (the `raid_liquids` scenario); the Orbital Strike's picture loses its streaks and gains a
 flame, the EMP Burst's is a new model, and the abilities' white edge is cleaned.
-**The maintainer's fourth round of 2026-12-24 is part built** (`docs/plans/changes-2026-12-24.md`):
+**The maintainer's fourth round of 2026-12-24 is built** (`docs/plans/changes-2026-12-24.md`):
 the white crests are off a raid's water, and the sky's comets are drawn by `tools/gen_comets.gd` with
 the arithmetic of a mock-up the maintainer approved (six of them, in full colour over the sky's clouds);
-the gas giant's cloud sea was rebuilt as 3D cloud and is held out of the game, the maintainer finding its
-shapes worse than the mock-ups'.
+the gas giant's cloud sea is the maintainer's pick of two mock-ups, top clouds laid out per planet from a
+catalog of twenty-six pieces over one lower sheet, by the mock-up's arithmetic, drawn once when the
+planet is built and looked up each frame (`CloudSea`; the `raid_liquids` and `bake_clouds`
+scenarios; it replaces the third round's deck and cloud banks).
 `docs/project_overview.md` holds the roadmap (§2.2), the known limitations (§2.3) and the
 decisions (§3). The numbers in `data/` are the retune's real timers and economy
 (`docs/plans/retune.md`); a debug build's dev cheats make them free and one second at most.
