@@ -218,9 +218,9 @@ in one second at most (`Catalog.apply_dev_cheats`; `-- --no-cheats` for the real
   cloud deck this names is gone (row 6l).
 - **Left by the maintainer's fourth round of 2026-12-24**
   (`docs/plans/changes-2026-12-24.md` §5): nothing of it was measured on a phone; a gas
-  giant's cloud sea keeps about 90 MB of pictures in video memory while its battle runs, and had no
-  independent review; cloud can pass through a rock standing free of the shelf; the comets had no
-  independent review either.
+  giant's cloud sea keeps 154 MB of pictures in video memory while its battle runs, and its
+  half-float pictures have no fallback on a phone without the extension for them; cloud can pass
+  through a rock standing free of the shelf; the comets had no independent review.
 
 ## 3. Decisions
 

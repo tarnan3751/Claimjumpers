@@ -2340,9 +2340,10 @@ its own (below).
     lying by the screen's axes): the pieces set down from the planet's seed, each at a place in its
     cell, a turn and a pick of its own: banks up to three to a cell of 32 units, puffs one to a cell
     of 16, large clouds up to two to a cell of 64, picked from the six. Which cells hold a piece is
-    dealt, not rolled (`ranked`: a shuffle of the cells' ranks by the seed), so every planet has the
-    same amount of cloud, and follows a broad noise dealt the same way (`mass`), so the pieces
-    gather into masses with open stretches between. Overlapping pieces are joined as the mock-up
+    dealt, not rolled (`ranked`: a shuffle of the cells' ranks by the seed), against a broad noise
+    dealt the same way (`mass`), so the pieces gather into masses with open stretches between and
+    every planet has about the same amount of cloud (a roll for each cell gave one planet 48 % and
+    another 70 %). Overlapping pieces are joined as the mock-up
     joined its bulges. The top clouds cover about half the sea (46 % to 55 % over six planets; the
     maintainer asked for it 15 % under the first build's, to show the lower layer). The catalog's sheet
     is held only while the layout is drawn.
@@ -2363,7 +2364,8 @@ its own (below).
     both layers with one read. The land is the mock-up's: a flat-topped block with sheer sides,
     from a map of how far each point lies past the shelf's edge (`BaseView.shore_out`, 192 cells a
     side over 128 units each way).
-  - **A frame** (`cloud_walk.gdshader`, into a half-float picture the size of the screen): no cloud
+  - **A frame** (`cloud_walk.gdshader`, into a half-float picture the size of the view in pixels,
+    not in the canvas's units, so a pixel of cloud is a pixel of the screen on any display): no cloud
     arithmetic. A pixel whose ray meets the land's top is the land's. Else the view's picture gives
     the heights between which its ray meets the top clouds (four reads), and the ray is walked that
     short way down the layout to the exact place, so a form's edge is the layout's own at any zoom;
@@ -2392,14 +2394,25 @@ its own (below).
     block's, no ink is drawn at the meeting; at the closest zoom some of the lower layer's tone
     edges show a fine sawtooth; the views are drawn for `IsoCamera`'s pitch and turn, so a camera
     that turned would need them redrawn.
-  - **Cost**: a frame adds one off-screen pass the size of the screen and one quad, no triangles to
+  - **Unproven on a phone** (nothing of it is measured on one): every picture is a half-float
+    render target, which GLES 3.0 gives only with an extension (`EXT_color_buffer_half_float`;
+    common, not universal), and there is no fallback; a planet's pictures are made in two frames,
+    which a phone's GPU may take long over (the layouts could be drawn in strips over more frames);
+    the first giant of a session also compiles the sea's shaders and decodes the catalog's sheet
+    (674 ms to open against 281 for the next on the development Mac); the walk's one-pixel edges
+    take screen derivatives inside branches, which GLSL ES leaves undefined at a branch's border;
+    the walk's picture is the size of the view in pixels, so its cost grows with the display's
+    (`CloudSea.share` draws it smaller, in blocks).
+  - **Cost**: a frame adds one off-screen pass the size of the view and one quad, no triangles to
     speak of. On the development Mac at 1280 × 720, at the widest view: about 1.2 times an ocean's
     frame (1.44 to 1.53 ms against 1.23 in a shown run of the `raid_liquids` scenario, whose budget
     is 1.5 times; the mock-up's ray walk in the game, the first step, cost 23 to 26 ms there). Making a planet's pictures takes its first three
     frames, 25 to 55 ms in all once the shaders are compiled. In video memory while a giant's battle
-    runs: about 90 MB of pictures (the two layouts 33 MB each, half-float) and the screen's picture;
-    the catalog's sheet, about 50 MB, only while the layout is drawn. Not measured on a phone, where
-    the memory is the likelier limit than the frame.
+    runs, by the engine's own count at 1280 × 720: 154 MB over the home base's 60. About 94 MB of it
+    is the pictures' colour (the two layouts 32 MB each, half-float) and the rest a depth buffer
+    the renderer gives every SubViewport, used by none of them. The catalog's sheet, 64 MB loaded,
+    is held only while the layout is drawn. Not measured on a phone, where the memory is the
+    likelier limit than the frame.
 - **Lava** keeps its look: its tones, a dark crust line at the shore and dark crust streaks, lit
   from within.
 

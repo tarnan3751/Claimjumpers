@@ -388,7 +388,7 @@ Constraints:
 - If `data/*.json` goes missing in an export, add it to the preset's include filter.
 - The material kit's PNGs under `assets/textures/kit/`, and the field and rock textures, a planet's
   ground atlases (`ground_*.png`), liquids' marks (`liquid_marks.png`) and a cloud sea's catalog (`cloud_pieces.png`), and the sky's `space_noise.png` and `sky_features.png` beside them, are loaded by path
-  (`MaterialKit`, `BaseView` through `Biome`, `SpaceBackdrop`), so a preset that exports selected
+  (`MaterialKit`, `BaseView` through `Biome`, `CloudSea`, `SpaceBackdrop`), so a preset that exports selected
   resources only must include them.
 - The HUD's fonts under `assets/fonts/` are imported resources (each `.ttf` with its `.import`),
   preloaded by `hud.gd`, so they export with it; the `OFL.txt` beside each is not a resource and
