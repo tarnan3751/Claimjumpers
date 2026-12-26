@@ -148,6 +148,7 @@ or `data/`.
 | Core and economy: catalog, base state, commands, timers, production, grid, seeded RNG | `src/core/` | `docs/reference/core-economy.md` |
 | Battle sim: the setup and replay, ticks, pathing, targeting, defences, specials, traps, loot, the result, determinism | `src/core/battle/` | `docs/reference/battle.md` |
 | Expeditions: the sector, scans, the outpost generator, loot profiles, clearing a field | `src/core/expedition/` | `docs/reference/expeditions.md` |
+| Online rules: who a player can attack, beginning and settling an attack for both sides, shields, league points, the objects a server stores | `src/core/online/`, `data/online.json` | `docs/reference/online-rules.md` |
 | Data format: `rules.json`, `buildings.json`, `online.json`, the fixtures, the save file | `data/`, `test/support/fixtures/` | `docs/reference/data-format.md` |
 | Input and camera: the scene, camera, gestures, placement, views | `src/game/` (all but the HUD's, the art style's, the battle view's and the profile's files) | `docs/reference/input-camera.md` |
 | Battle view: the battle scene, driving the sim, the field and its falls, the units' MultiMeshes, the weapons, shots and impacts, deploying, the practice raid | `src/game/battle_view.gd`, `battle_units.gd`, `battle_effects.gd`, `weapons.gd`, `src/game/models/rubble.gd` | `docs/reference/battle-view.md` |
@@ -215,7 +216,8 @@ docs/            project_overview.md (scope, status, roadmap, decisions); vision
                  roadmap builds towards); reference/ (one file per area); plans/ (one record per pass)
 scenes/          main.tscn only
 src/core/        catalog, base_state, building_state, training_queue, base_grid, seeded_rng;
-                 battle/, the battle sim; expedition/, the sector, the outpost generator and its designs
+                 battle/, the battle sim; expedition/, the sector, the outpost generator and its designs;
+                 online/, the server's rules for an attack on a player
 src/game/        main, template_base, iso_camera, world_input, placement_controller, base_view,
                  building_view, construction_drone, building_models, unit_models, wall_mesh, low_poly_mesh, surf,
                  battle_view, battle_units, battle_effects, weapons, battle_hud,

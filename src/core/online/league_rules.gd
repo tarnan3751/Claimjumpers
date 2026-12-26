@@ -1,0 +1,45 @@
+class_name LeagueRules
+extends RefCounted
+## League points, tiers and the win bonus (docs/reference/online-rules.md): integer tables and
+## formulas over online.json's `league`. Pure logic, like all of src/core. Stars outside 0 to 3 count
+## as the nearest.
+
+
+## What the attacker's points change by for an attack with `stars`; the defender's change by the
+## negative, so points only move between the two. A win (a star or more) is win_points plus the
+## shift, scaled by stars_pct; a defeat costs loss_points less the shift. The shift is one point
+## per gap_per_point the defender stands above the attacker, negative below, rounded towards 0, up
+## to max_shift either way. Neither side falls below 0, so no more moves than the loser has. Points
+## are only added and subtracted; the one product is of three small numbers from the data file.
+static func points_for(catalog: Catalog, attacker_points: int, defender_points: int, stars: int) -> int:
+	var rules: Dictionary = catalog.online["league"]
+	var most: int = rules["max_shift"]
+	var shift := clampi((defender_points - attacker_points) / int(rules["gap_per_point"]), -most, most)
+	if stars <= 0:
+		return -mini(int(rules["loss_points"]) - shift, attacker_points)
+	var win := (int(rules["win_points"]) + shift) * int(rules["stars_pct"][mini(stars, 3)]) / 100
+	return mini(win, defender_points)
+
+
+## The tier `points` are in, from 1.
+static func tier_of(catalog: Catalog, points: int) -> int:
+	var tiers: Array = catalog.online["league"]["tiers"]
+	var tier := 1
+	for i: int in tiers.size():
+		if points >= int(tiers[i]["points"]):
+			tier = i + 1
+	return tier
+
+
+## The win bonus of each resource in `capacity` ({resource: the attacker's own storage}): the
+## tier's bonus_pct of it, scaled by stars_pct, rounded down; 0 without a star. The two percents
+## multiply to at most 10,000, so the product fits 64 bits for any capacity up to 9e14; a
+## capacity is the catalog's storage added up, a few million for a maxed base, never a client's
+## number.
+static func bonus(catalog: Catalog, tier: int, stars: int, capacity: Dictionary) -> Dictionary[String, int]:
+	var rules: Dictionary = catalog.online["league"]
+	var percent := int(rules["tiers"][tier - 1]["bonus_pct"]) * int(rules["stars_pct"][clampi(stars, 0, 3)])
+	var amounts: Dictionary[String, int] = {}
+	for res: Variant in capacity:
+		amounts[str(res)] = int(capacity[res]) * percent / 10000
+	return amounts

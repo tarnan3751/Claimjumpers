@@ -1,0 +1,65 @@
+extends TestCase
+## League points, tiers and the win bonus (docs/reference/online-rules.md), on the fixture's online
+## rules: 30 a win, 20 a loss, one more or less per 10 points of gap up to 10; 40, 70, 100% by
+## stars; tier 2 from 600 points.
+
+const Fixtures := preload("res://test/support/fixtures.gd")
+
+
+func test_points_at_equal_points_scale_by_stars() -> void:
+	var catalog := Fixtures.online_catalog()
+	assert_eq(LeagueRules.points_for(catalog, 500, 500, 0), -20)
+	assert_eq(LeagueRules.points_for(catalog, 500, 500, 1), 12)
+	assert_eq(LeagueRules.points_for(catalog, 500, 500, 2), 21)
+	assert_eq(LeagueRules.points_for(catalog, 500, 500, 3), 30)
+
+
+func test_stars_out_of_range_count_as_the_nearest() -> void:
+	var catalog := Fixtures.online_catalog()
+	assert_eq(LeagueRules.points_for(catalog, 500, 500, 7), 30)
+	assert_eq(LeagueRules.points_for(catalog, 500, 500, -1), -20)
+	assert_eq(LeagueRules.bonus(catalog, 1, 7, {"metal": 1000})["metal"], 100)
+	assert_eq(LeagueRules.bonus(catalog, 1, -1, {"metal": 1000})["metal"], 0)
+
+
+func test_points_shift_with_the_gap() -> void:
+	var catalog := Fixtures.online_catalog()
+	# [defender - attacker, three stars, no star]
+	for row: Array in [[9, 30, -20], [-9, 30, -20], [10, 31, -19], [-10, 29, -21], [100, 40, -10], [-100, 20, -30],
+			[5000, 40, -10], [-5000, 20, -30]]:
+		assert_eq(LeagueRules.points_for(catalog, 6000, 6000 + int(row[0]), 3), row[1], "win at %d" % row[0])
+		assert_eq(LeagueRules.points_for(catalog, 6000, 6000 + int(row[0]), 0), row[2], "loss at %d" % row[0])
+
+
+func test_points_never_fall_below_zero_and_only_move() -> void:
+	var catalog := Fixtures.online_catalog()
+	assert_eq(LeagueRules.points_for(catalog, 0, 0, 0), 0)
+	assert_eq(LeagueRules.points_for(catalog, 0, 0, 3), 0)
+	assert_eq(LeagueRules.points_for(catalog, 5, 5, 0), -5, "no more than the loser has")
+	assert_eq(LeagueRules.points_for(catalog, 5, 5, 3), 5)
+	for attacker: int in [0, 1, 19, 20, 21, 30, 31, 500, 9999]:
+		for defender: int in [0, 1, 19, 20, 21, 30, 31, 500, 9999]:
+			for stars: int in 4:
+				var change := LeagueRules.points_for(catalog, attacker, defender, stars)
+				assert_true(attacker + change >= 0 and defender - change >= 0, "%d against %d, %d stars: %d" % [
+					attacker, defender, stars, change])
+				assert_true(change <= 0 if stars == 0 else change >= 0)
+
+
+func test_tiers() -> void:
+	var catalog := Fixtures.online_catalog()
+	assert_eq(LeagueRules.tier_of(catalog, 0), 1)
+	assert_eq(LeagueRules.tier_of(catalog, 599), 1)
+	assert_eq(LeagueRules.tier_of(catalog, 600), 2)
+	assert_eq(LeagueRules.tier_of(catalog, 100000), 2)
+
+
+func test_the_bonus_is_a_share_of_the_capacity() -> void:
+	var catalog := Fixtures.online_catalog()
+	var capacity := {"metal": 2000, "crystal": 1005, "antimatter": 0}
+	assert_eq(LeagueRules.bonus(catalog, 1, 3, capacity),
+		{"metal": 200, "crystal": 100, "antimatter": 0} as Dictionary[String, int])
+	assert_eq(LeagueRules.bonus(catalog, 2, 1, capacity),
+		{"metal": 160, "crystal": 80, "antimatter": 0} as Dictionary[String, int])
+	assert_eq(LeagueRules.bonus(catalog, 2, 0, capacity),
+		{"metal": 0, "crystal": 0, "antimatter": 0} as Dictionary[String, int])
