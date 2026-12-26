@@ -116,3 +116,28 @@ points are only added to and subtracted from.
 A host also refuses an upload whose `online.seq` is not the stored object's `seq`: that client has
 yet to apply an event, and its save would undo it. And it compares the save's `now` with its own time,
 on which `check_save` sets no upper bound: a base from the future would stand still until then.
+
+## Who can be attacked (`matchmaking.gd`)
+
+`pick(catalog, me, cards, guards, recent, seed, now)` offers up to `targets` cards, in the order
+drawn. `guards` holds the candidates' guards by user id, `recent` the ids offered or attacked
+lately; a player in `recent` or without a guard is passed over, and so is the player asking. The
+rest must pass the two tests `begin` makes too, so a target offered can be attacked until something
+changes:
+
+- `check_levels(catalog, mine, theirs)`: `needs_command_center_level` while the attacker is below
+  `min_cc`; `target_out_of_range` when the target is, or is more than `cc_window` levels away.
+- `check_guard(catalog, guard, now)`: `target_shielded`; `target_under_attack` while locked;
+  `target_online` when seen less than `seen_seconds` ago.
+
+Of those, only the ones within `points_window` of the player's points are drawn from; when that is
+fewer than `targets`, the window widens by whole `points_step`s until it holds enough, or all there
+are. `begin` does not look at points: they move between the offer and the attack.
+
+The candidates are taken once each (of two cards of one player, the first as text) and sorted by id
+before the draw, and one `SeededRng` draws without putting back,
+seeded from the host's seed through `Sector.mix`, so seeds one apart draw unrelated sets.
+
+`refresh_seconds_left(catalog, offered_at, attacked_at, now)` is the wait for a new free set:
+`refresh_seconds` after the last, none once an attack has begun since. The host keeps the set and
+the two times.
