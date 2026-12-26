@@ -7,7 +7,8 @@ extends Node
 ## It also applies the army's commands the HUD's panels ask for: train, cancel_training,
 ## research, and the Foundry's make, cancel_making and research_ability; and the expedition's: the
 ## system map's scan, and an expedition battle's raid_result. This is the only game-layer code that
-## calls BaseState.apply().
+## calls BaseState.apply(): the player's commands all go through _apply, which says each one done
+## (command_applied), and the server's through apply_online.
 ##
 ## While the ghost, a building or the wall brush is dragged with the finger near the
 ## screen's edge, the camera scrolls toward that edge and the dragged thing keeps following
@@ -18,6 +19,8 @@ signal selection_changed
 ## Placement started, ended, or the ghost moved.
 signal placing_changed
 signal command_failed(error: String)
+## A command of the player's was applied at unix time `at`: what a server hears of, now or later.
+signal command_applied(command: Dictionary, at: int)
 
 enum Drag { NONE, CAMERA, GHOST, BUILDING, PAINT }
 
@@ -136,7 +139,7 @@ func confirm_place() -> void:
 		cancel_place()
 		return
 	var command := {"op": "place", "type": placing_type, "cell": [_ghost_cell.x, _ghost_cell.y]}
-	var error := state.apply(command, clock.call())
+	var error := _apply(command)
 	if error != "":
 		command_failed.emit(error)
 		return
@@ -204,7 +207,7 @@ func _paint_to(cell: Vector2i) -> void:
 ## plays wall_paint, which its cooldown spaces into a ratchet on a fast stroke.
 func _paint(cell: Vector2i) -> void:
 	var command := {"op": "place", "type": placing_type, "cell": [cell.x, cell.y]}
-	var error := state.apply(command, clock.call())
+	var error := _apply(command)
 	if error == "":
 		sound.call(&"wall_paint", 0.08)
 	if error == "" or error == BaseState.ERR_BLOCKED or _paint_failed:
@@ -232,7 +235,7 @@ func select(id: int) -> void:
 func upgrade_selected() -> void:
 	if selected_id == 0:
 		return
-	var error := state.apply({"op": "upgrade", "id": selected_id}, clock.call())
+	var error := _apply({"op": "upgrade", "id": selected_id})
 	if error != "":
 		command_failed.emit(error)
 	else:
@@ -244,41 +247,41 @@ func upgrade_selected() -> void:
 ## Queues one `unit` at producer `id`. Returns the error code ("" on success) rather than
 ## emitting command_failed: the HUD's training panel shows it.
 func train(id: int, unit: String) -> String:
-	return state.apply({"op": "train", "id": id, "unit": unit, "count": 1}, clock.call())
+	return _apply({"op": "train", "id": id, "unit": unit, "count": 1})
 
 
 ## Cancels the newest queued `unit` at producer `id`, refunding it. Returns the error code.
 func cancel_training(id: int, unit: String) -> String:
-	return state.apply({"op": "cancel_training", "id": id, "unit": unit}, clock.call())
+	return _apply({"op": "cancel_training", "id": id, "unit": unit})
 
 
 ## Starts the research of `unit`'s next level. Returns the error code: the research panel
 ## words `busy` its own way.
 func research(unit: String) -> String:
-	return state.apply({"op": "research", "unit": unit}, clock.call())
+	return _apply({"op": "research", "unit": unit})
 
 
 ## Queues one `ability` at Foundry `id`. Returns the error code, as train() does.
 func make(id: int, ability: String) -> String:
-	return state.apply({"op": "make", "id": id, "ability": ability, "count": 1}, clock.call())
+	return _apply({"op": "make", "id": id, "ability": ability, "count": 1})
 
 
 ## Cancels the newest queued `ability` at Foundry `id`, refunding it. Returns the error code.
 func cancel_making(id: int, ability: String) -> String:
-	return state.apply({"op": "cancel_making", "id": id, "ability": ability}, clock.call())
+	return _apply({"op": "cancel_making", "id": id, "ability": ability})
 
 
 ## Starts the research of `ability`'s next level, in the research slot units share. Returns the
 ## error code.
 func research_ability(ability: String) -> String:
-	return state.apply({"op": "research", "ability": ability}, clock.call())
+	return _apply({"op": "research", "ability": ability})
 
 
 # --- Expeditions -----------------------------------------------------------------
 
 ## Starts the sector's next epoch. Returns the error code: main.gd toasts it.
 func scan() -> String:
-	return state.apply({"op": "scan"}, clock.call())
+	return _apply({"op": "scan"})
 
 
 ## Applies an expedition battle's end: `setup` the battle it was made from, `result` the sim's
@@ -290,8 +293,22 @@ func raid_result(setup: Dictionary, result: Dictionary, expedition: Dictionary) 
 	battle["commands"] = result.get("commands", [])
 	var carried := result.duplicate(true)
 	carried.erase("commands")
-	return state.apply({"op": "raid_result", "battle": battle, "result": carried, "expedition": expedition},
-		clock.call())
+	return _apply({"op": "raid_result", "battle": battle, "result": carried, "expedition": expedition})
+
+
+## Applies a command the server sent, what it did to this base while the player was elsewhere or in
+## answer to a call. It is not the player's, so command_applied stays quiet: the server knows it.
+func apply_online(command: Dictionary) -> String:
+	return state.apply(command, clock.call())
+
+
+## Every command of the player's, at the clock's time. Returns the error code.
+func _apply(command: Dictionary) -> String:
+	var at: int = clock.call()
+	var error := state.apply(command, at)
+	if error == "":
+		command_applied.emit(command, at)
+	return error
 
 
 # --- Gestures --------------------------------------------------------------------
@@ -382,7 +399,7 @@ func _on_drag_ended(_screen_pos: Vector2) -> void:
 		var error := ""
 		if building != null and building.cell != _drag_cell:
 			var command := {"op": "move", "id": _drag_id, "cell": [_drag_cell.x, _drag_cell.y]}
-			error = state.apply(command, clock.call())
+			error = _apply(command)
 			if error != "":
 				command_failed.emit(error)
 		if building != null and error == "":
