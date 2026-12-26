@@ -1,7 +1,7 @@
 class_name Catalog
 extends RefCounted
 ## Read-only game data from data/*.json: resources, build-menu categories, grid size,
-## starting base, building definitions, unit types and abilities. Pure logic (see CLAUDE.md): no Nodes, no
+## starting base, building definitions, unit types, abilities and the online rules. Pure logic (see CLAUDE.md): no Nodes, no
 ## engine state.
 ##
 ## JSON numbers parse as floats in Godot, so every whole number is converted to
@@ -15,6 +15,7 @@ const RULES_PATH := "res://data/rules.json"
 const BUILDINGS_PATH := "res://data/buildings.json"
 const UNITS_PATH := "res://data/units.json"
 const ABILITIES_PATH := "res://data/abilities.json"
+const ONLINE_PATH := "res://data/online.json"
 const HQ_TYPE := "command_center"
 ## The Command Center's category. It is never a build-menu category.
 const CORE_CATEGORY := "core"
@@ -63,6 +64,9 @@ const OUTPOST_DESIGNS: Array[String] = ["fort", "keep", "horseshoe", "twin", "ci
 const MAX_WALL_COST_UNITS := 100000
 ## The most a design can weigh: the generator's deck holds a card per unit of weight.
 const MAX_DESIGN_WEIGHT := 100
+## The largest number in online.json: over thirty years in seconds, and small enough that the online
+## rules' sums and products of a few of them stay far inside 64 bits.
+const MAX_ONLINE_NUMBER := 1000000000
 ## Shared, read-only defaults for lookups, so a lookup builds no new {} or [] per call
 ## (BaseState's checks run every frame while a ghost is dragged).
 const _NONE := {}
@@ -101,6 +105,9 @@ var search_cells: int = 0
 ## rules.
 var expedition: Dictionary = {}
 var scan_seconds: int = 0
+## online.json (docs/reference/online-rules.md), {} when there is none: the validated sections
+## matchmaking, attack, shield and league, every number an int. Shared: read it, never change it.
+var online: Dictionary = {}
 
 var _buildings: Dictionary = {}
 var _units: Dictionary = {}
@@ -117,19 +124,21 @@ static func load_default() -> Catalog:
 		FileAccess.get_file_as_string(RULES_PATH),
 		FileAccess.get_file_as_string(BUILDINGS_PATH),
 		FileAccess.get_file_as_string(UNITS_PATH),
-		FileAccess.get_file_as_string(ABILITIES_PATH)
+		FileAccess.get_file_as_string(ABILITIES_PATH),
+		FileAccess.get_file_as_string(ONLINE_PATH)
 	)
 
 
-## `units_text` and `abilities_text` default to none; an empty string (a missing file) is an
-## error.
+## `units_text`, `abilities_text` and `online_text` default to none; an empty string (a missing
+## file) is an error.
 static func from_json(rules_text: String, buildings_text: String, units_text: String = "{}",
-		abilities_text: String = "{}") -> Catalog:
+		abilities_text: String = "{}", online_text: String = "{}") -> Catalog:
 	var catalog := Catalog.new()
 	var rules: Variant = _parse(rules_text)
 	var buildings: Variant = _parse(buildings_text)
 	var units: Variant = _parse(units_text)
 	var abilities: Variant = _parse(abilities_text)
+	var online_rules: Variant = _parse(online_text)
 	if typeof(rules) != TYPE_DICTIONARY or typeof(buildings) != TYPE_DICTIONARY \
 			or typeof(units) != TYPE_DICTIONARY:
 		catalog.load_error = "rules, buildings or units JSON is missing or not an object"
@@ -137,7 +146,10 @@ static func from_json(rules_text: String, buildings_text: String, units_text: St
 	if typeof(abilities) != TYPE_DICTIONARY:
 		catalog.load_error = "abilities JSON is missing or not an object"
 		return catalog
-	catalog._read(rules, buildings, units, abilities)
+	if typeof(online_rules) != TYPE_DICTIONARY:
+		catalog.load_error = "online JSON is missing or not an object"
+		return catalog
+	catalog._read(rules, buildings, units, abilities, online_rules)
 	return catalog
 
 
@@ -452,7 +464,8 @@ func _ability(id: String) -> Dictionary:
 	return _abilities.get(id, _NONE)
 
 
-func _read(rules: Dictionary, buildings: Dictionary, units: Dictionary, abilities: Dictionary) -> void:
+func _read(rules: Dictionary, buildings: Dictionary, units: Dictionary, abilities: Dictionary,
+		online_rules: Dictionary) -> void:
 	var problems := PackedStringArray()
 
 	problems.append_array(_read_entries(rules.get("resources", []), "rules.resources", _resource_defs))
@@ -521,6 +534,7 @@ func _read(rules: Dictionary, buildings: Dictionary, units: Dictionary, abilitie
 	problems.append_array(_read_abilities(abilities))
 	problems.append_array(_read_battle(rules.get("battle", {})))
 	problems.append_array(_read_expedition(rules.get("expedition", {})))
+	problems.append_array(_read_online(online_rules))
 	load_error = "; ".join(problems)
 
 
@@ -652,6 +666,74 @@ func _read_designs(id: String, designs: Variant) -> PackedStringArray:
 	if total <= 0:
 		problems.append(message)
 	return problems
+
+
+## online.json, optional: a catalog without it has no online rules. Kept only when it validates.
+func _read_online(rules: Dictionary) -> PackedStringArray:
+	var problems := PackedStringArray()
+	if rules.is_empty():
+		return problems
+	var minimums := {
+		"matchmaking": {"min_cc": 1, "cc_window": 0, "points_window": 0, "points_step": 1, "targets": 1,
+			"refresh_seconds": 0, "seen_seconds": 0},
+		"attack": {"grace_seconds": 0},
+		"shield": {"attack_cost_seconds": 0, "new_player_seconds": 0},
+		"league": {"start_points": 0, "win_points": 0, "loss_points": 0, "gap_per_point": 1, "max_shift": 0},
+	}
+	for section: String in minimums:
+		if typeof(rules.get(section)) != TYPE_DICTIONARY:
+			problems.append("online.%s must be an object" % section)
+			continue
+		var values: Dictionary = rules[section]
+		var fields: Dictionary = minimums[section]
+		for field: String in fields:
+			if not _is_online_number(values.get(field)) or int(values[field]) < int(fields[field]):
+				problems.append("online.%s.%s must be a whole number of at least %d and at most %d" % [
+					section, field, fields[field], MAX_ONLINE_NUMBER])
+	if not problems.is_empty():
+		return problems
+	if int(rules["matchmaking"]["min_cc"]) > max_cc_level():
+		problems.append("online.matchmaking.min_cc must be 1-%d" % max_cc_level())
+	if not _is_per_star(rules["shield"].get("stars_seconds")):
+		problems.append("online.shield.stars_seconds must be four whole numbers, for 0 to 3 stars, none below the one before")
+	var league: Dictionary = rules["league"]
+	if int(league["max_shift"]) > mini(int(league["win_points"]), int(league["loss_points"])):
+		problems.append("online.league.max_shift must be at most win_points and loss_points")
+	if not _is_per_star(league.get("stars_pct")) or int(league["stars_pct"][0]) != 0 \
+			or int(league["stars_pct"][3]) > 100:
+		problems.append("online.league.stars_pct must be four whole percents, for 0 to 3 stars, from 0, none below the one before")
+	var tiers: Variant = league.get("tiers")
+	if typeof(tiers) != TYPE_ARRAY or (tiers as Array).is_empty():
+		problems.append("online.league.tiers must be a non-empty list")
+		return problems
+	var last := -1
+	for tier: Variant in tiers:
+		if typeof(tier) != TYPE_DICTIONARY or not _is_online_number(tier.get("points")) or int(tier["points"]) <= last \
+				or not _is_whole(tier.get("bonus_pct")) or int(tier["bonus_pct"]) > 100:
+			problems.append("online.league.tiers need whole rising points and a bonus_pct of 0-100")
+			return problems
+		last = int(tier["points"])
+	if int(tiers[0]["points"]) != 0:
+		problems.append("online.league.tiers must start at 0 points")
+	if problems.is_empty():
+		online = rules
+	return problems
+
+
+## Four whole numbers, one for each count of stars 0 to 3, none below the one before.
+static func _is_per_star(value: Variant) -> bool:
+	if typeof(value) != TYPE_ARRAY or (value as Array).size() != 4:
+		return false
+	var last := 0
+	for number: Variant in value:
+		if not _is_online_number(number) or int(number) < last:
+			return false
+		last = int(number)
+	return true
+
+
+static func _is_online_number(value: Variant) -> bool:
+	return _is_whole(value) and int(value) <= MAX_ONLINE_NUMBER
 
 
 func _bands() -> Array:

@@ -964,3 +964,60 @@ func _ability_error_after(change: Callable) -> String:
 	change.call(rules, abilities)
 	return Catalog.from_json(JSON.stringify(rules), FileAccess.get_file_as_string(Fixtures.BUILDINGS),
 		FileAccess.get_file_as_string(Fixtures.UNITS), JSON.stringify(abilities)).load_error
+
+
+func test_shipped_online_rules() -> void:
+	var catalog := Catalog.load_default()
+	assert_eq(catalog.load_error, "")
+	# The shape only: the numbers are there to be tuned.
+	for section: String in ["matchmaking", "attack", "shield", "league"]:
+		assert_eq(typeof(catalog.online.get(section)), TYPE_DICTIONARY, section)
+	assert_eq(typeof(catalog.online["matchmaking"]["min_cc"]), TYPE_INT, "an int, not JSON's float")
+	assert_false((catalog.online["league"]["tiers"] as Array).is_empty())
+
+
+func test_a_catalog_without_online_rules_has_none() -> void:
+	var catalog := Fixtures.battle_catalog()
+	assert_eq(catalog.load_error, "")
+	assert_true(catalog.online.is_empty())
+	assert_eq(Catalog.from_json("{}", "{}", "{}", "{}", "").load_error, "online JSON is missing or not an object")
+
+
+func test_validation_reports_bad_online_rules() -> void:
+	var cases := {
+		"online.attack must be an object": func(online: Dictionary) -> void:
+			online.erase("attack"),
+		"online.matchmaking.points_step must be": func(online: Dictionary) -> void:
+			online["matchmaking"]["points_step"] = 0,
+		"online.matchmaking.targets must be": func(online: Dictionary) -> void:
+			online["matchmaking"]["targets"] = 1.5,
+		"online.matchmaking.min_cc must be 1-2": func(online: Dictionary) -> void:
+			online["matchmaking"]["min_cc"] = 3,
+		"online.shield.new_player_seconds must be": func(online: Dictionary) -> void:
+			online["shield"]["new_player_seconds"] = -1,
+		"online.shield.stars_seconds must be": func(online: Dictionary) -> void:
+			online["shield"]["stars_seconds"] = [0, 100, 200],
+		"online.league.max_shift must be": func(online: Dictionary) -> void:
+			online["league"]["max_shift"] = 21,
+		"online.league.stars_pct must be": func(online: Dictionary) -> void:
+			online["league"]["stars_pct"] = [10, 40, 70, 100],
+		"online.league.tiers must be a non-empty list": func(online: Dictionary) -> void:
+			online["league"]["tiers"] = [],
+		"online.league.tiers need": func(online: Dictionary) -> void:
+			online["league"]["tiers"][1]["points"] = 0,
+		"online.league.tiers must start at 0 points": func(online: Dictionary) -> void:
+			online["league"]["tiers"][0]["points"] = 5,
+		"online.league.win_points must be": func(online: Dictionary) -> void:
+			online["league"]["win_points"] = 1e300,
+		"online.attack.grace_seconds must be": func(online: Dictionary) -> void:
+			online["attack"]["grace_seconds"] = 1000000001,
+		"online.shield.stars_seconds must be four whole": func(online: Dictionary) -> void:
+			online["shield"]["stars_seconds"] = [0, 100, 200, 1e18],
+		"online.league.tiers need whole rising": func(online: Dictionary) -> void:
+			online["league"]["tiers"][1]["points"] = 1e18,
+	}
+	for problem: String in cases:
+		var catalog := Fixtures.online_catalog(cases[problem])
+		assert_true(catalog.load_error.contains(problem), "'%s' in '%s'" % [problem, catalog.load_error])
+		assert_true(catalog.online.is_empty(), "not kept: %s" % problem)
+	assert_eq(Fixtures.online_catalog().load_error, "")

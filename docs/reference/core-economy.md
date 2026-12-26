@@ -9,11 +9,11 @@ Everything here `extends RefCounted`, never reads a clock, holds integers only, 
 
 ## Catalog (`catalog.gd`)
 
-Read-only game data, loaded from `data/rules.json`, `data/buildings.json`, `data/units.json` and
-`data/abilities.json` by `Catalog.load_default()`, or from JSON strings by
-`Catalog.from_json(rules, buildings, units = "{}", abilities = "{}")` (the tests' fixtures use
-this; left out, `units` is no unit types and `abilities` no abilities, and an empty string, a
-missing file, is a load error). JSON numbers that are whole are converted to `int` on load,
+Read-only game data, loaded from `data/rules.json`, `data/buildings.json`, `data/units.json`,
+`data/abilities.json` and `data/online.json` by `Catalog.load_default()`, or from JSON strings by
+`Catalog.from_json(rules, buildings, units = "{}", abilities = "{}", online = "{}")` (the tests'
+fixtures use this; left out, `units` is no unit types, `abilities` no abilities and `online` no
+online rules, and an empty string, a missing file, is a load error). JSON numbers that are whole are converted to `int` on load,
 recursively (`_ints`); everything the catalog hands out is `int`. The one exception to
 read-only is `apply_dev_cheats()`, below.
 
@@ -46,6 +46,7 @@ read-only is `apply_dev_cheats()`, below.
 | `ability_order`, `ability_types()` | The ability ids in `abilities.json` order, the making menu's order. |
 | `has_ability`, `ability_name` (the id when it has none), `ability_effect` (`EFFECT_SWARM`, `EFFECT_EMP` or `EFFECT_STRIKE`), `ability_make_seconds`, `ability_requires_foundry`, `ability_radius` | Per-ability lookups. `EFFECT_FIELDS` maps each effect to the per-level fields it needs. |
 | `ability_max_level(id)`, `ability_level_stats(id, level)` | An ability's level count, and the stats of a 1-based level, the shared read-only empty dictionary when the id or level does not exist. |
+| `online: Dictionary` | `online.json`'s validated sections (`data-format.md`), `{}` without the file; read by the online rules (`online-rules.md`). |
 | `ints(value)` | Static: a copy of a parsed JSON value with its whole numbers made ints, as the catalog loads its files; `BaseState` uses it on a loaded save's raids. |
 | `unit_max_level(type)`, `unit_level_stats(type, level)` | A unit's level count, and the stats of a 1-based level, the same shared read-only empty dictionary as `level_stats` when the type or level does not exist. |
 | `apply_dev_cheats()` | The dev cheats, which `main.gd` applies once after loading in a debug build unless `--no-cheats` is given (`input-camera.md`): rewrites every level of every type in place to `cost` `{}` and `build_seconds` `min(build_seconds, 1)`: a level that takes time takes one second, and an instant one (walls, the drone bay) stays instant, so it still needs no builder. Every unit's `train_seconds` becomes `min(train_seconds, 1)`, every level's `train_cost` and `research_cost` `{}`, and every `research_seconds` `min(research_seconds, 1)`; so with every ability's `make_seconds`,

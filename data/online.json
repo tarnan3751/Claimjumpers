@@ -1,0 +1,35 @@
+{
+  "matchmaking": {
+    "min_cc": 3,
+    "cc_window": 1,
+    "points_window": 200,
+    "points_step": 100,
+    "targets": 3,
+    "refresh_seconds": 900,
+    "seen_seconds": 120
+  },
+  "attack": {
+    "grace_seconds": 120
+  },
+  "shield": {
+    "stars_seconds": [0, 43200, 50400, 57600],
+    "attack_cost_seconds": 10800,
+    "new_player_seconds": 259200
+  },
+  "league": {
+    "start_points": 1000,
+    "win_points": 30,
+    "loss_points": 20,
+    "gap_per_point": 20,
+    "max_shift": 10,
+    "stars_pct": [0, 34, 67, 100],
+    "tiers": [
+      { "points": 0, "bonus_pct": 2 },
+      { "points": 1100, "bonus_pct": 3 },
+      { "points": 1300, "bonus_pct": 4 },
+      { "points": 1600, "bonus_pct": 5 },
+      { "points": 2000, "bonus_pct": 6 },
+      { "points": 2500, "bonus_pct": 8 }
+    ]
+  }
+}

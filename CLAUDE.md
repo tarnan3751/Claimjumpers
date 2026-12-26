@@ -148,7 +148,7 @@ or `data/`.
 | Core and economy: catalog, base state, commands, timers, production, grid, seeded RNG | `src/core/` | `docs/reference/core-economy.md` |
 | Battle sim: the setup and replay, ticks, pathing, targeting, defences, specials, traps, loot, the result, determinism | `src/core/battle/` | `docs/reference/battle.md` |
 | Expeditions: the sector, scans, the outpost generator, loot profiles, clearing a field | `src/core/expedition/` | `docs/reference/expeditions.md` |
-| Data format: `rules.json`, `buildings.json`, the fixtures, the save file | `data/`, `test/support/fixtures/` | `docs/reference/data-format.md` |
+| Data format: `rules.json`, `buildings.json`, `online.json`, the fixtures, the save file | `data/`, `test/support/fixtures/` | `docs/reference/data-format.md` |
 | Input and camera: the scene, camera, gestures, placement, views | `src/game/` (all but the HUD's, the art style's, the battle view's and the profile's files) | `docs/reference/input-camera.md` |
 | Battle view: the battle scene, driving the sim, the field and its falls, the units' MultiMeshes, the weapons, shots and impacts, deploying, the practice raid | `src/game/battle_view.gd`, `battle_units.gd`, `battle_effects.gd`, `weapons.gd`, `src/game/models/rubble.gd` | `docs/reference/battle-view.md` |
 | Art style: the look, light, colours, the material kit, `LowPolyMesh`, outlines, models, unit models, planets, a raid's ground in its planet's colours and on its kind of land, a planet's scenery, a gas giant's cloud sea, the system screen's sky, animation, the construction drone, view states | `src/game/models/`, `unit_models.gd`, `planet_models.gd`, `ground_palette.gd`, `biome.gd`, `space_backdrop.gd`, `construction_drone.gd`, `src/game/*.gdshader*`, `material_kit.gd`, `surf.gd`, `motion.gd`, `rig.gd`, `low_poly_mesh.gd`, `assets/textures/kit/`, `assets/textures/*.png`, `tools/gen_textures.gd` | `docs/reference/art-style.md` |
@@ -200,7 +200,8 @@ validation and replayable PvP possible later, so treat these as hard rules.
   train_seconds, battle fields; per level: train_cost, research_cost, research_seconds,
   requires_lab, hp, damage, fire_ms, range_units) and `abilities.json` (per ability: effect,
   make_seconds, requires_foundry, radius_units; per level: make_cost, the effect's numbers, and
-  the research fields as for units).
+  the research fields as for units) and `online.json` (the online rules' numbers: matchmaking,
+  attack, shield, league; placeholders until they are tuned).
 - The server will load the same files. Change numbers here, not in code.
 - `Catalog` converts JSON numbers to ints on load (Godot parses all JSON numbers as float).
   `test_shipped_data_is_valid` checks the real files.
@@ -208,7 +209,8 @@ validation and replayable PvP possible later, so treat these as hard rules.
 ## Folder layout
 
 ```
-data/            rules.json, buildings.json, units.json, abilities.json: game data shared with the server
+data/            rules.json, buildings.json, units.json, abilities.json, online.json: game data shared
+                 with the server
 docs/            project_overview.md (scope, status, roadmap, decisions); vision.md (the design the
                  roadmap builds towards); reference/ (one file per area); plans/ (one record per pass)
 scenes/          main.tscn only

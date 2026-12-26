@@ -69,6 +69,7 @@ const RULES := "res://test/support/fixtures/rules.json"
 const BUILDINGS := "res://test/support/fixtures/buildings.json"
 const UNITS := "res://test/support/fixtures/units.json"
 const ABILITIES := "res://test/support/fixtures/abilities.json"
+const ONLINE := "res://test/support/fixtures/online.json"
 const BATTLE_UNITS := "res://test/support/fixtures/battle_units.json"
 const EXPEDITION_RULES := "res://test/support/fixtures/expedition_rules.json"
 const EXPEDITION_BUILDINGS := "res://test/support/fixtures/expedition_buildings.json"
@@ -92,13 +93,13 @@ static func catalog_with_grid(size: Vector2i) -> Catalog:
 
 
 ## The fixture catalog with the battle units merged in, on a field of `size` (20x20 by default).
-static func battle_catalog(size: Vector2i = Vector2i(20, 20)) -> Catalog:
+static func battle_catalog(size: Vector2i = Vector2i(20, 20), online_text: String = "{}") -> Catalog:
 	var rules: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(RULES))
 	rules["grid"] = {"width": size.x, "height": size.y}
 	var units: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(UNITS))
 	units.merge(JSON.parse_string(FileAccess.get_file_as_string(BATTLE_UNITS)))
 	return Catalog.from_json(JSON.stringify(rules), FileAccess.get_file_as_string(BUILDINGS),
-		JSON.stringify(units), FileAccess.get_file_as_string(ABILITIES))
+		JSON.stringify(units), FileAccess.get_file_as_string(ABILITIES), online_text)
 
 
 ## The expedition catalog: its rules and buildings, with the battle units merged in as
@@ -113,6 +114,19 @@ static func expedition_catalog(change: Callable = Callable(), change_buildings: 
 	var units: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(UNITS))
 	units.merge(JSON.parse_string(FileAccess.get_file_as_string(BATTLE_UNITS)))
 	return Catalog.from_json(JSON.stringify(rules), JSON.stringify(buildings), JSON.stringify(units))
+
+
+## The battle catalog with the online rules of online.json. `change` may edit the parsed rules
+## first. Their numbers: Command Center 1 and up, one level either way; points within 100, by 50;
+## two targets, a new set after 100 s; a player seen under 10 s ago is safe; 10 s past the battle's
+## 60 to submit; a shield of 100, 200 and 300 s by stars, 50 s of it an attack's cost, 1000 s for a
+## new player; 500 points to start, 30 a win and 20 a loss, shifted 1 per 10 points of gap up to
+## 10; 40, 70 and 100% by stars; tier 1 from 0 points with a 10% bonus, tier 2 from 600 with 20%.
+static func online_catalog(change: Callable = Callable()) -> Catalog:
+	var online: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ONLINE))
+	if change.is_valid():
+		change.call(online)
+	return battle_catalog(Vector2i(20, 20), JSON.stringify(online))
 
 
 static func new_base(start_time: int = 0) -> BaseState:

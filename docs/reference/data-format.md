@@ -237,6 +237,49 @@ An ability's level belongs to the whole type, as a unit's does: the stock carrie
 battle uses the attacker's levels when it starts. The ms fields are floored to the battle's 50 ms
 ticks.
 
+## `data/online.json`
+
+The numbers of the online rules (`online-rules.md`), which every host of them loads: the game, a
+local server and the real one. **Every value here is an untuned placeholder**: each is a product
+decision still open, and the file exists so that settling one is a data change.
+
+```json
+{
+  "matchmaking": { "min_cc": 3, "cc_window": 1, "points_window": 200, "points_step": 100,
+                   "targets": 3, "refresh_seconds": 900, "seen_seconds": 120 },
+  "attack": { "grace_seconds": 120 },
+  "shield": { "stars_seconds": [0, 43200, 50400, 57600], "attack_cost_seconds": 10800,
+              "new_player_seconds": 259200 },
+  "league": { "start_points": 1000, "win_points": 30, "loss_points": 20, "gap_per_point": 20,
+              "max_shift": 10, "stars_pct": [0, 34, 67, 100],
+              "tiers": [ { "points": 0, "bonus_pct": 2 }, { "points": 1100, "bonus_pct": 3 }, "..." ] }
+}
+```
+
+| Field | What |
+| --- | --- |
+| `matchmaking.min_cc` | The Command Center level below which a player neither attacks nor is attacked: 1 to the Command Center's level count. |
+| `matchmaking.cc_window` | How many Command Center levels a target may be above or below the attacker. |
+| `matchmaking.points_window`, `points_step` | How many league points a target may be above or below the attacker, and by how much the window widens at a time (at least 1) when it holds fewer than `targets`. |
+| `matchmaking.targets` | The targets offered at a time, at least 1. |
+| `matchmaking.refresh_seconds` | Seconds until a new set of targets is free. |
+| `matchmaking.seen_seconds` | A player seen less than this long ago cannot be attacked. |
+| `attack.grace_seconds` | An attack expires at the battle's length (`rules.battle.seconds`) plus this after it begins. |
+| `shield.stars_seconds` | The shield a defence earns, by the attacker's stars, 0 to 3: four numbers, none below the one before. |
+| `shield.attack_cost_seconds` | What beginning an attack takes off the attacker's own shield. |
+| `shield.new_player_seconds` | A new player's shield. |
+| `league.start_points` | A new player's points. An attack only moves points between two players, so without a start above 0 there would be none to move. |
+| `league.win_points`, `loss_points` | What the attacker gains for a three-star win and loses for a defeat, between players of equal points. |
+| `league.gap_per_point`, `max_shift` | Each `gap_per_point` (at least 1) points the defender stands above the attacker adds one to a win and takes one off a loss, up to `max_shift`; below, the reverse. `max_shift` is at most `win_points` and `loss_points`. |
+| `league.stars_pct` | The percent of the win's points and of the win bonus each count of stars earns, 0 to 3: four numbers from 0, none below the one before, at most 100. |
+| `league.tiers` | The tiers, lowest first, each `{ "points", "bonus_pct" }`: the points it starts at (rising, the first 0) and the win bonus as a percent of the attacker's own storage capacity. Tiers are numbered from 1 and have no names yet. |
+
+What a raid can take from a player is the sim's own rule, `rules.battle.loot_pct`, so this file
+holds no loot share. Every number is whole and at most 1,000,000,000 (`Catalog.MAX_ONLINE_NUMBER`),
+so no sum or product of the rules comes near 64 bits. The file is optional to `Catalog.from_json` (a catalog without it has no
+online rules, `Catalog.online` empty) and required by `load_default`. A file with any error is
+reported and not kept.
+
 ### Validation
 
 `Catalog.load_error` collects every problem; the game refuses to start on any:
@@ -287,6 +330,8 @@ ticks.
   unknown resource or holding a non-whole number; one of its effect's fields missing, negative
   or not whole; level 1 carrying a research field; a later level without a `research_seconds` of
   at least 1 or with `requires_lab` outside 1 to the research building's level count.
+- `online.json` missing or not an object, or, when it is not empty, a section missing or a value
+  outside what the table above allows.
 
 `test_catalog.gd` checks that the shipped files load cleanly, that the start layout fits, that
 every level's price fits the storage a base can reach when that level unlocks, that no curve
@@ -465,7 +510,7 @@ sitting.
 
 ## The fixture catalog (`test/support/fixtures/`)
 
-The same four files in miniature for logic tests: three resources (metal, crystal, antimatter),
+The same files in miniature for logic tests: three resources (metal, crystal, antimatter),
 four categories (resources, army, traps, walls), a 10×10 grid, 500/500/0 to start, a 2×2
 Command Center at (0, 0) with two levels (storage 1000/1000 and no antimatter; level 2 costs 400
 metal and takes 100 s), a 1×1 drone bay at (3, 0) with one builder, and types chosen for round
@@ -491,7 +536,8 @@ radius 1,000, 100 damage after 500 ms; level 2 for 200 crystal in 120 s at lab 2
 does not.
 `battle_units.json` holds seven more units for the battle tests (`melee`, `gunner`, `breaker`,
 `raider`, `hunter`, `drone`, `bomber`), merged in only by `Fixtures.battle_catalog(size)` (20×20 by
-default), so the plain catalog keeps its three.
+default), so the plain catalog keeps its three. `online.json` is the online rules in small round
+numbers, loaded only by `Fixtures.online_catalog(change)`, the battle catalog with them.
 `expedition_rules.json` and `expedition_buildings.json` are a catalog of their own for the
 expedition tests (`Fixtures.expedition_catalog(change)`, with the units and battle units): a 40×40
 field, a copy of the development-era `rules.expedition` block (a 60 s scan), and seventeen types with ten Command Center levels,
