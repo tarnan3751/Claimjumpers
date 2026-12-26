@@ -263,6 +263,32 @@ the units deployed (all are spent, alive or not), `abilities_used` the abilities
 above 0; `{}` when none), `ticks` the ticks run, `hash` the final
 `state_hash()`.
 
+## The rules' stamp
+
+A replay reproduces only under the rules it was recorded with. `BattleSim.rules_stamp(catalog)`
+names them, `"<version>-<hash>"` (`1-` and sixteen hex digits), so that a stored replay can carry
+the stamp of its battle and be refused when the stamp has changed.
+
+- **The version** is `BattleSim.RULES_VERSION`, for the rules written in code. **It is bumped
+  whenever a pinned sim hash in the tests changes** (`test_the_hash_at_every_tick_is_pinned` and
+  the others that compare a hash with a number), because a stored replay then no longer reproduces.
+- **The hash** covers the data the sim reads and nothing else: the grid, `rules.battle`, the
+  resources with their loot percents, each building's class, size, targets, `hidden` and battle
+  numbers by level with its `storage` and `produces` (the loot's weights), each unit's battle
+  fields, and each ability's effect, radius and numbers. Any of these changing changes the stamp.
+  Prices, times, counts, names and unlocks are left out, so repricing keeps every replay, and a
+  catalog with the dev cheats applied has the stamp of one without. A change of a building's
+  storage or production does change it, through the loot.
+- **New content changes it too.** Every type and every level in the catalog is hashed, so adding a
+  building, a unit, an ability or a level refuses every stored replay, those that never used it
+  included: the sim reads the number of levels to clamp the attacker's, and one stamp for the whole
+  catalog is simpler to trust than one per battle.
+
+Types and units are hashed in sorted order. Resources and abilities are hashed in the catalog's
+order, because the state hash depends on it. A field the sim comes to read must join
+`rules_stamp`; `test_rules_stamp.gd` changes every number of the fixture data in turn and fails on
+one that is neither in the stamp nor on its list of numbers a battle does not read.
+
 ## Scripted attacks
 
 `ScriptedAttack.commands(catalog, setup, strategy, seed)` returns the commands that throw a
@@ -317,9 +343,8 @@ fed its commands live, or replayed from its logged commands gives the same resul
 search in flight too: whether there is one, its start, its map and the cells it has settled. The
 search budget in cells (**Pathing**, **Budget**) replaced a budget of four searches a tick on
 2026-10-27, which moved when units start walking, so a replay recorded before then does not
-reproduce either; none exists outside a base's local raid log, which is never replayed. The
-battle rules carry no version yet (`project_overview.md` §3.2). Until the reach maps were
-built at setup, a map first built in a pass where a unit had just felled a building counted every
+reproduce either; none exists outside a base's local raid log, which is never replayed. Until
+the reach maps were built at setup, a map first built in a pass where a unit had just felled a building counted every
 cell in that building's reach one low (the fall was left out, then taken off again), so a replay
 recorded before then whose first build of a map fell in that window does not reproduce; none
 exists outside a base's local raid log.

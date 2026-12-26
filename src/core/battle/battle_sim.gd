@@ -27,6 +27,9 @@ extends RefCounted
 ## the timer, 100% destruction, no unit standing and none left to deploy, no ability left and no
 ## strike on its way, or a surrender.
 
+## The version of the rules written in code. It goes up by one whenever a pinned sim hash in the
+## tests changes: a stored replay then no longer reproduces, and rules_stamp says so.
+const RULES_VERSION: int = 1
 const TICKS_PER_SECOND := 20
 const TICK_MS := 50
 ## The most units and abilities a setup may bring, far above any legal army (280 housing) or
@@ -34,6 +37,10 @@ const TICK_MS := 50
 ## battle's arrays at will.
 const MAX_UNITS := 2000
 const MAX_ABILITIES := 200
+
+## The per-level building numbers a battle reads (BattleLayout), for rules_stamp.
+const _BUILDING_FIELDS := ["hp", "damage", "range_cells", "fire_ms", "splash_units", "shell_ms",
+	"shield_hp", "shield_regen", "shield_delay_ms", "hold_ms", "stun_ms", "throw_cells"]
 
 const ERR_BAD_TICK := "bad_tick"
 const ERR_UNKNOWN_OP := "unknown_op"
@@ -91,6 +98,45 @@ static func run(battle_catalog: Catalog, setup: Dictionary) -> Dictionary:
 		return {}
 	sim.run_to_end()
 	return sim.result()
+
+
+## Which rules a battle is played by: RULES_VERSION, a dash and a hash of the data the sim reads,
+## "1-0123456789abcdef". A replay reproduces only under the stamp it was recorded with. Only what
+## the sim reads is hashed, so a change of prices, times or names (the dev cheats' included) keeps
+## the stamp; a field the sim comes to read is added here. Types and units go in sorted order;
+## resources and abilities in the catalog's, which the state hash depends on.
+static func rules_stamp(battle_catalog: Catalog) -> String:
+	var read := [battle_catalog.grid_size.x, battle_catalog.grid_size.y, battle_catalog.battle_seconds,
+		battle_catalog.wall_cost_units, battle_catalog.search_cells]
+	for res: String in battle_catalog.resources:
+		read.append_array([res, battle_catalog.loot_pct(res)])
+	var types := battle_catalog.types()
+	types.sort()
+	for type: String in types:
+		read.append_array([type, battle_catalog.battle_class(type), battle_catalog.size_of(type),
+			battle_catalog.targets_of(type), battle_catalog.is_hidden(type)])
+		for level: int in range(1, battle_catalog.max_level(type) + 1):
+			var stats := battle_catalog.level_stats(type, level)
+			read.append(_values(stats, _BUILDING_FIELDS))
+			for amounts: String in ["storage", "produces"]:
+				read.append(_values(stats.get(amounts, {}), battle_catalog.resources))
+	var units := battle_catalog.unit_types().duplicate()
+	units.sort()
+	for unit: String in units:
+		read.append_array([unit, battle_catalog.unit_class(unit), battle_catalog.unit_speed(unit),
+			battle_catalog.unit_prefers(unit), battle_catalog.unit_splash(unit),
+			battle_catalog.unit_self_destructs(unit)])
+		for building_class: String in BattleLayout.CLASS_NAMES:
+			read.append(battle_catalog.unit_damage_pct(unit, building_class))
+		for level: int in range(1, battle_catalog.unit_max_level(unit) + 1):
+			read.append(_values(battle_catalog.unit_level_stats(unit, level), Catalog.UNIT_LEVEL_WHOLE_FIELDS))
+	for ability: String in battle_catalog.ability_types():
+		var effect := battle_catalog.ability_effect(ability)
+		read.append_array([ability, effect, battle_catalog.ability_radius(ability)])
+		for level: int in range(1, battle_catalog.ability_max_level(ability) + 1):
+			read.append(_values(battle_catalog.ability_level_stats(ability, level),
+				Catalog.EFFECT_FIELDS.get(effect, [])))
+	return "%d-%s" % [RULES_VERSION, JSON.stringify(read).sha256_text().left(16)]
 
 
 func ticks_total() -> int:
@@ -395,6 +441,14 @@ func state_hash() -> int:
 
 
 # --- Internals -----------------------------------------------------------------
+
+## The whole numbers of `fields` in `stats`, 0 where it has none, as the sim reads them.
+static func _values(stats: Dictionary, fields: Array) -> Array[int]:
+	var values: Array[int] = []
+	for field: String in fields:
+		values.append(int(stats.get(field, 0)))
+	return values
+
 
 ## Clears the last tick's events before this tick adds any.
 func _fresh_events() -> void:
