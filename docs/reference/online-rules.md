@@ -57,3 +57,10 @@ with, which is why a new player has `start_points`.
 `tier_of(catalog, points)` is the tier, from 1. `bonus(catalog, tier, stars, capacity)` is the win
 bonus per resource: the tier's `bonus_pct` of the attacker's own capacity, scaled by `stars_pct`,
 rounded down.
+
+## Shields (`shield_rules.gd`)
+
+A shield is the unix time it ends. `shield_after(catalog, stars)` is the seconds a defence earns, 0
+without a star. `after_attacking(catalog, shield_until, now)` is when a shield ends once its player
+has begun an attack: `attack_cost_seconds` sooner, never before `now`. `new_player_until(catalog,
+now)` is a new player's.
