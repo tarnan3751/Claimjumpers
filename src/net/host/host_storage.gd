@@ -1,0 +1,218 @@
+class_name HostStorage
+extends RefCounted
+## The host's stored objects, by Nakama's rules (docs/reference/online.md, **Storage**): each at a
+## collection, a key and its owner, its value a JSON object, its version a hash of the value, with
+## who may read and write it. Part of OnlineHost, and like it no Node, file or clock.
+##
+## A client writes only its own objects, and only those it may; the server's side writes any
+## (put). An object's permissions do not say who made it: a client may store one with write 0 too.
+## So what the game trusts lives in the reserved collections, which only the server's side writes.
+##
+## An object's owner may be "", for one that is the server's own and no player's.
+##
+## One set of checks (_fault) stands before everything stored, whoever it came from, and before
+## everything loaded, so whatever is stored can be loaded.
+
+## Who may read an object: nobody but the server, its owner, or everyone.
+const READ_NONE := 0
+const READ_OWNER := 1
+const READ_PUBLIC := 2
+## Who may write it: nobody but the server, or its owner.
+const WRITE_NONE := 0
+const WRITE_OWNER := 1
+## A write's version that only creates.
+const CREATE_ONLY := "*"
+## The collections the online rules keep their objects in.
+const RESERVED: Array[String] = ["base", "player", "guard", "attacks", "battle_log"]
+## The longest cursor: a collection, a key and an owner, with the breaks between (_address).
+const CURSOR_MAX := 3 * Backend.TEXT_MAX + 2
+
+## The batches written so far, so the host knows when a request changed something.
+var writes: int = 0
+## The collections no client writes to.
+var reserved: Array[String] = RESERVED.duplicate()
+
+## Address (_address) -> the object, as read_objects gives it.
+var _objects: Dictionary[String, Dictionary] = {}
+
+
+## The objects of `ids` that `caller` may read; missing and unreadable ones are left out alike, so
+## neither tells the caller anything.
+func read(caller: String, ids: Variant) -> Dictionary:
+	if typeof(ids) != TYPE_ARRAY:
+		return OnlineHost.failure(BackendResult.INVALID, "ids must be a list")
+	var found := []
+	for entry: Variant in ids:
+		if typeof(entry) != TYPE_DICTIONARY or not _is_name(entry.get("collection")) \
+				or not _is_name(entry.get("key")) or not _is_owner(entry.get("user_id")):
+			return OnlineHost.failure(BackendResult.INVALID, "an id is a collection, a key and a user id or \"\"")
+		var object := find(entry["collection"], entry["key"], entry["user_id"])
+		if not object.is_empty() and _readable(object, caller):
+			found.append(object)
+	return OnlineHost.success({"objects": found})
+
+
+## A client's write: every object checked against what the ones before it leave, then all of them
+## written, or none.
+func write(caller: String, objects: Variant, at: int) -> Dictionary:
+	if typeof(objects) != TYPE_ARRAY:
+		return OnlineHost.failure(BackendResult.INVALID, "objects must be a list")
+	var staged: Dictionary[String, Dictionary] = {}
+	var written := []
+	for entry: Variant in objects:
+		if typeof(entry) != TYPE_DICTIONARY:
+			return OnlineHost.failure(BackendResult.INVALID, "an object must be an object")
+		var given: Dictionary = entry
+		var read_permission: Variant = given.get("read", READ_OWNER)
+		var write_permission: Variant = given.get("write", WRITE_OWNER)
+		var fault := _fault(given.get("collection"), given.get("key"), caller, given.get("value"), read_permission,
+			write_permission)
+		if fault != "":
+			return OnlineHost.failure(BackendResult.INVALID, fault)
+		var collection: String = given["collection"]
+		var key: String = given["key"]
+		var value: Dictionary = given["value"]
+		if not Backend.is_text(given.get("version", ""), 0):
+			return OnlineHost.failure(BackendResult.INVALID, "the version of '%s' must be a text" % key)
+		if reserved.has(collection):
+			return OnlineHost.failure(BackendResult.DENIED, "'%s' is the server's to write" % collection)
+		var address := _address(collection, key, caller)
+		var before: Dictionary = staged.get(address, _objects.get(address, {}))
+		if not before.is_empty() and before["write"] != WRITE_OWNER:
+			return OnlineHost.failure(BackendResult.DENIED, "'%s' is not the client's to write" % key)
+		if not _version_holds(before, given.get("version", "")):
+			return OnlineHost.failure(BackendResult.CONFLICT, "'%s' is at another version" % key)
+		var object := _object(before, collection, key, caller, value, read_permission, write_permission, at)
+		staged[address] = object
+		written.append({"collection": collection, "key": key, "user_id": caller, "version": object["version"]})
+	_objects.merge(staged, true)
+	writes += 1
+	return OnlineHost.success({"objects": written})
+
+
+## The server's own write, whatever the permissions there: {"version"} of what it wrote, `conflict`
+## when the object is not at `version` ("" for any, CREATE_ONLY for none), or, with an error logged,
+## `invalid` for what could not be loaded again. `user_id` "" for an object of nobody's.
+func put(collection: String, key: String, user_id: String, value: Dictionary, read_permission: int,
+		write_permission: int, version: String, at: int) -> Dictionary:
+	var fault := _fault(collection, key, user_id, value, read_permission, write_permission)
+	if fault != "":
+		push_error("The server cannot store '%s' in '%s': %s" % [key.c_escape(), collection.c_escape(), fault])
+		return OnlineHost.failure(BackendResult.INVALID, fault)
+	var address := _address(collection, key, user_id)
+	var before: Dictionary = _objects.get(address, {})
+	if not _version_holds(before, version):
+		return OnlineHost.failure(BackendResult.CONFLICT, "'%s' is at another version" % key)
+	_objects[address] = _object(before, collection, key, user_id, Catalog.ints(value), read_permission,
+		write_permission, at)
+	writes += 1
+	return OnlineHost.success({"version": _objects[address]["version"]})
+
+
+## An object whatever its permissions, for the server's side; {} for none. Read it, never change it.
+func find(collection: String, key: String, user_id: String) -> Dictionary:
+	return _objects.get(_address(collection, key, user_id), {})
+
+
+## A page (Backend.list_objects): `args` {"collection", "user_id", "limit", "cursor"}, in order of
+## key, then owner. The cursor is the last address given, as it is, so objects added or gone between
+## two pages neither repeat nor hide another, and what comes back as one is decoded by nothing.
+func list(caller: String, args: Dictionary) -> Dictionary:
+	if typeof(args.get("limit")) != TYPE_INT or args["limit"] < 1 or args["limit"] > Backend.MAX_PAGE:
+		return OnlineHost.failure(BackendResult.INVALID, "a page has 1 to %d entries" % Backend.MAX_PAGE)
+	if not _is_name(args.get("collection")) or not _is_owner(args.get("user_id", "")):
+		return OnlineHost.failure(BackendResult.INVALID, "a collection is a name, and a user id one or \"\"")
+	var limit: int = args["limit"]
+	var collection: String = args["collection"]
+	var owner: String = args.get("user_id", "")
+	if not Backend.is_text(args.get("cursor", ""), 0, CURSOR_MAX):
+		return OnlineHost.failure(BackendResult.INVALID, "the cursor must be a text")
+	var after: String = args.get("cursor", "")
+	if after != "" and (not after.begins_with(collection + "\n") or after.count("\n") != 2):
+		return OnlineHost.failure(BackendResult.INVALID, "the cursor is not this list's")
+	var addresses := PackedStringArray()
+	for address: String in _objects:
+		var object := _objects[address]
+		if object["collection"] != collection or address <= after:
+			continue
+		if owner == "" and object["read"] != READ_PUBLIC or owner != "" and object["user_id"] != owner:
+			continue
+		if _readable(object, caller):
+			addresses.append(address)
+	addresses.sort()
+	var page := []
+	for address: String in addresses.slice(0, limit):
+		page.append(_objects[address])
+	var next := addresses[limit - 1] if addresses.size() > limit else ""
+	return OnlineHost.success({"objects": page, "cursor": next})
+
+
+## Every object, for the host's file.
+func to_list() -> Array:
+	return _objects.values()
+
+
+## The storage of a list to_list() gave, read back; null when any of it is not such an object.
+static func from_list(objects: Variant) -> HostStorage:
+	if typeof(objects) != TYPE_ARRAY:
+		return null
+	var storage := HostStorage.new()
+	for entry: Variant in objects:
+		if typeof(entry) != TYPE_DICTIONARY:
+			return null
+		var object: Dictionary = entry
+		if _fault(object.get("collection"), object.get("key"), object.get("user_id"), object.get("value"),
+				object.get("read"), object.get("write")) != "" or not Backend.is_text(object.get("version")) \
+				or typeof(object.get("create_time")) != TYPE_INT or typeof(object.get("update_time")) != TYPE_INT:
+			return null
+		storage._objects[_address(object["collection"], object["key"], object["user_id"])] = object
+	return storage
+
+
+static func _object(before: Dictionary, collection: String, key: String, user_id: String, value: Dictionary,
+		read_permission: int, write_permission: int, at: int) -> Dictionary:
+	return {"collection": collection, "key": key, "user_id": user_id, "value": value,
+		"version": JSON.stringify(value).md5_text(), "read": read_permission, "write": write_permission,
+		"create_time": before.get("create_time", at), "update_time": at}
+
+
+static func _version_holds(before: Dictionary, version: String) -> bool:
+	if version == "":
+		return true
+	if version == CREATE_ONLY:
+		return before.is_empty()
+	return before.get("version", "") == version
+
+
+static func _readable(object: Dictionary, caller: String) -> bool:
+	return object["read"] == READ_PUBLIC or object["read"] == READ_OWNER and object["user_id"] == caller
+
+
+## Why an object cannot be stored, "" when it can.
+static func _fault(collection: Variant, key: Variant, user_id: Variant, value: Variant, read_permission: Variant,
+		write_permission: Variant) -> String:
+	if not _is_name(collection) or not _is_name(key) or not _is_owner(user_id):
+		return "a collection, a key and an owner are texts of 1 to %d characters on one line, the owner \"\" for nobody" \
+			% Backend.TEXT_MAX
+	if typeof(value) != TYPE_DICTIONARY or not Backend.is_plain(value):
+		return "a value is an object that JSON gives back as it was, at most %d deep" % Backend.MAX_DEPTH
+	if not _is_permission(read_permission, READ_PUBLIC) or not _is_permission(write_permission, WRITE_OWNER):
+		return "unknown permissions"
+	return ""
+
+
+## A text with no line break, so an address splits one way only.
+static func _is_name(value: Variant) -> bool:
+	return Backend.is_text(value) and not (value as String).contains("\n") and Backend.is_plain(value)
+
+
+static func _is_owner(value: Variant) -> bool:
+	return typeof(value) == TYPE_STRING and (value == "" or _is_name(value))
+
+
+static func _is_permission(value: Variant, most: int) -> bool:
+	return typeof(value) == TYPE_INT and value >= 0 and value <= most
+
+
+static func _address(collection: String, key: String, user_id: String) -> String:
+	return "%s\n%s\n%s" % [collection, key, user_id]

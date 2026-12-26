@@ -1,0 +1,355 @@
+class_name OnlineHost
+extends RefCounted
+## The server's side in GDScript (docs/reference/online.md, **The host**): accounts, sessions,
+## storage and RPCs, as Nakama has them, for the in-process fake and the loopback server alike.
+## Plain logic: no Node, no socket, no file, no clock and no randomness; the time comes in with each
+## request, and the secret its tokens are made from when it is created.
+##
+## A transport hands it a request as JSON text and gets the answer as JSON text (answer), so both
+## sides see only what a wire carries. One request runs at a time, and nothing else touches the
+## host meanwhile: that is what lets a transport run it off the main thread.
+##
+## A request is checked before it is used: every argument is of its own type and within its length,
+## or the request is `invalid`. Nothing is turned into text to pass for it.
+##
+## It holds no rules of the game. An RPC is a handler (add_rpc) that reads stored objects, asks the
+## rules in src/core/online, and writes what they give: "stored objects in, writes out", so the
+## same rules can serve the real server from a process that keeps nothing.
+
+const SAVE_VERSION := 1
+## Nakama's default lifetimes: session.token_expiry_sec and session.refresh_token_expiry_sec.
+const TOKEN_SECONDS := 60
+const REFRESH_SECONDS := 3600
+## The answers kept a user, so a call repeated with its request_id does not run twice. Far more than
+## a client has in the air at once.
+const ANSWERS_KEPT := 32
+## The calls that need no session.
+const OPEN_CALLS: Array[String] = ["authenticate", "refresh_session"]
+
+var storage: HostStorage = HostStorage.new()
+## Set by every request that changed what to_dict() holds; the transport clears it when it saves.
+var changed: bool = false
+
+## Device id -> user id, and user id -> {"username", "create_time"}.
+var _devices: Dictionary = {}
+var _users: Dictionary = {}
+## User id -> the last answers given to calls with a request_id, oldest first:
+## [[RPC id, request id, answer], ...].
+var _answers: Dictionary = {}
+## The key every token is made with (_make_token). Kept with the rest, never sent.
+var _secret: String
+## Token -> {"user_id", "expires_at"}, for each kind. Not saved: a client signs in again.
+var _tokens: Dictionary = {}
+var _refresh_tokens: Dictionary = {}
+var _tokens_made: int = 0
+var _rpcs: Dictionary[String, Callable] = {}
+var _pushes: Array[Dictionary] = []
+
+
+## `secret` is from a cryptographic source for a host anyone else can reach. Without one no token
+## could be told from a made-up one, so a host given none answers nothing.
+func _init(secret: String) -> void:
+	if secret == "":
+		push_error("A host needs a secret to make its tokens with")
+	_secret = secret
+	add_rpc("ping", _ping)
+
+
+## Answers RPC `id` with handler(user_id: String, payload: Dictionary, at: int) -> Dictionary: a
+## success() or a failure().
+func add_rpc(id: String, handler: Callable) -> void:
+	_rpcs[id] = handler
+
+
+## One request as text ({"token", "call", "args"}) to its answer as text: {"ok": true, "payload"}
+## or {"ok": false, "code", "message"}.
+func answer(text: String, at: int) -> String:
+	if _secret == "":
+		return JSON.stringify(failure(BackendResult.INTERNAL, "the host has no secret"))
+	var request := Backend.read_json(text)
+	if request.is_empty():
+		return JSON.stringify(failure(BackendResult.INVALID,
+			"the request is not a JSON object, or is too deep, or holds a number too large or a control character"))
+	if not Backend.is_text(request.get("token", ""), 0):
+		return JSON.stringify(failure(BackendResult.INVALID, "the token must be a text"))
+	var token: String = request.get("token", "")
+	return JSON.stringify(handle(user_of(token, at), request, at))
+
+
+## The user a token is for; "" for an unknown or an expired one.
+func user_of(token: String, at: int) -> String:
+	return _holder(_tokens, token, at)
+
+
+## Runs one request of `user_id` ("" for nobody signed in) at unix time `at`.
+func handle(user_id: String, request: Dictionary, at: int) -> Dictionary:
+	if _secret == "":
+		return failure(BackendResult.INTERNAL, "the host has no secret")
+	var writes := storage.writes
+	var result := _run(user_id, request, at)
+	changed = changed or storage.writes != writes
+	return result
+
+
+## Queues a notification for a user's socket.
+func push(user_id: String, notice: Dictionary) -> void:
+	_pushes.append({"user_id": user_id, "notice": notice})
+
+
+## The pushes queued since the last call, oldest first: [{"user_id", "notice"}].
+func take_pushes() -> Array[Dictionary]:
+	var taken := _pushes
+	_pushes = []
+	return taken
+
+
+static func success(body: Dictionary = {}) -> Dictionary:
+	return {"ok": true, "payload": body}
+
+
+static func failure(code: String, message: String) -> Dictionary:
+	return {"ok": false, "code": code, "message": message}
+
+
+func to_dict() -> Dictionary:
+	return {"version": SAVE_VERSION, "secret": _secret, "devices": _devices, "users": _users,
+		"answers": _answers, "objects": storage.to_list()}
+
+
+## A host from to_dict() output read back (Backend.read_json, to MAX_HOST_DEPTH); null for anything
+## else, another version included. Every part is checked before any of it is kept, so a host never
+## stands on a file it cannot run from.
+static func from_dict(data: Dictionary) -> OnlineHost:
+	if not _is_int(data.get("version")) or data["version"] != SAVE_VERSION:
+		return null
+	if not Backend.is_text(data.get("secret"), 1) or not _are_users(data.get("users")):
+		return null
+	var users: Dictionary = data["users"]
+	if not _are_devices(data.get("devices"), users) or not _are_answers(data.get("answers"), users):
+		return null
+	var kept := HostStorage.from_list(data.get("objects"))
+	if kept == null:
+		return null
+	var host := OnlineHost.new(data["secret"])
+	host._devices = data["devices"]
+	host._users = users
+	host._answers = data["answers"]
+	host.storage = kept
+	return host
+
+
+# --- Internals -----------------------------------------------------------------
+
+func _run(user_id: String, request: Dictionary, at: int) -> Dictionary:
+	var given: Variant = request.get("args")
+	if not Backend.is_text(request.get("call")) or typeof(given) != TYPE_DICTIONARY:
+		return failure(BackendResult.INVALID, "call must be a text and args an object")
+	var call_name: String = request["call"]
+	var args: Dictionary = given
+	if user_id == "" and not OPEN_CALLS.has(call_name):
+		return failure(BackendResult.UNAUTHENTICATED, "no session")
+	match call_name:
+		"authenticate":
+			return _authenticate(args, at)
+		"refresh_session":
+			return _refresh(args, at)
+		"read_objects":
+			return storage.read(user_id, args.get("ids"))
+		"write_objects":
+			return storage.write(user_id, args.get("objects"), at)
+		"list_objects":
+			return storage.list(user_id, args)
+		"rpc":
+			return _rpc(user_id, args, at)
+		"open_socket":
+			return success()
+	return failure(BackendResult.NOT_FOUND, "no call '%s'" % call_name)
+
+
+func _authenticate(args: Dictionary, at: int) -> Dictionary:
+	if not Backend.is_text(args.get("device_id"), Backend.DEVICE_ID_MIN):
+		return failure(BackendResult.INVALID, "a device id is a text of %d to %d characters" % [Backend.DEVICE_ID_MIN, Backend.TEXT_MAX])
+	if typeof(args.get("create", false)) != TYPE_BOOL or not Backend.is_text(args.get("username", ""), 0):
+		return failure(BackendResult.INVALID, "create must be a truth value and username a text")
+	var device: String = args["device_id"]
+	if not _devices.has(device):
+		if args.get("create", false) == false:
+			return failure(BackendResult.NOT_FOUND, "no account for this device")
+		var username: String = args.get("username", "")
+		if username == "":
+			username = _free_name()
+		elif _is_taken(username):
+			return failure(BackendResult.EXISTS, "the name '%s' is taken" % username)
+		var digest := ("user:%d:%s" % [_users.size(), device]).md5_text()
+		var user_id := "%s-%s-%s-%s-%s" % [digest.substr(0, 8), digest.substr(8, 4), digest.substr(12, 4),
+			digest.substr(16, 4), digest.substr(20)]
+		_devices[device] = user_id
+		_users[user_id] = {"username": username, "create_time": at}
+		changed = true
+	return _open_session(_devices[device], at)
+
+
+func _is_taken(username: String) -> bool:
+	for id: String in _users:
+		if _users[id]["username"] == username:
+			return true
+	return false
+
+
+## The first free name from the count of users on: another user may have chosen one of them.
+func _free_name() -> String:
+	var number := _users.size() + 1
+	while _is_taken("Colonist%04d" % number):
+		number += 1
+	return "Colonist%04d" % number
+
+
+## The old refresh token stays good until it expires, so a refresh whose answer was lost can be
+## asked for again.
+func _refresh(args: Dictionary, at: int) -> Dictionary:
+	if not Backend.is_text(args.get("refresh_token")):
+		return failure(BackendResult.INVALID, "the refresh token must be a text")
+	var user_id := _holder(_refresh_tokens, args["refresh_token"], at)
+	if user_id == "":
+		return failure(BackendResult.UNAUTHENTICATED, "the refresh token is unknown or expired")
+	return _open_session(user_id, at)
+
+
+func _open_session(user_id: String, at: int) -> Dictionary:
+	_drop_expired(_tokens, at)
+	_drop_expired(_refresh_tokens, at)
+	var token := _make_token(user_id, at)
+	var refresh_token := _make_token(user_id, at)
+	_tokens[token] = {"user_id": user_id, "expires_at": at + TOKEN_SECONDS}
+	_refresh_tokens[refresh_token] = {"user_id": user_id, "expires_at": at + REFRESH_SECONDS}
+	return success({"token": token, "refresh_token": refresh_token, "user_id": user_id,
+		"username": _users[user_id]["username"], "expires_at": at + TOKEN_SECONDS,
+		"refresh_expires_at": at + REFRESH_SECONDS})
+
+
+## Unique (the count), and out of anyone's reach without the secret: HMAC-SHA256 keyed by it over
+## what the token is for, all of which another user could know.
+func _make_token(user_id: String, at: int) -> String:
+	_tokens_made += 1
+	var subject := "%s:%d:%d" % [user_id, at, _tokens_made]
+	return Crypto.new().hmac_digest(HashingContext.HASH_SHA256, _secret.to_utf8_buffer(),
+		subject.to_utf8_buffer()).hex_encode()
+
+
+static func _holder(tokens: Dictionary, token: String, at: int) -> String:
+	if token == "" or not tokens.has(token) or int(tokens[token]["expires_at"]) <= at:
+		return ""
+	return tokens[token]["user_id"]
+
+
+static func _drop_expired(tokens: Dictionary, at: int) -> void:
+	for token: String in tokens.keys():
+		if int(tokens[token]["expires_at"]) <= at:
+			tokens.erase(token)
+
+
+## An RPC's answer carries the server's time in its payload, as the real server's functions will.
+## With a request_id, the answer is kept and given again to the same call of the same user, at its
+## new time.
+func _rpc(user_id: String, args: Dictionary, at: int) -> Dictionary:
+	if not Backend.is_text(args.get("id")) or typeof(args.get("payload")) != TYPE_DICTIONARY:
+		return failure(BackendResult.INVALID, "the function's id must be a text and its payload an object")
+	var id: String = args["id"]
+	var body: Dictionary = args["payload"]
+	if not _rpcs.has(id):
+		return failure(BackendResult.NOT_FOUND, "no function '%s'" % id)
+	var repeatable := body.has("request_id")
+	if repeatable and not Backend.is_text(body["request_id"]):
+		return failure(BackendResult.INVALID, "a request_id is a text of 1 to %d characters" % Backend.TEXT_MAX)
+	var result: Dictionary = {}
+	if repeatable:
+		result = _kept_answer(user_id, id, body["request_id"])
+	if result.is_empty():
+		var given: Variant = _rpcs[id].call(user_id, body, at)
+		if not _is_answer(given):
+			push_error("The function '%s' gave no answer that can be kept" % id)
+			given = failure(BackendResult.INTERNAL, "the function '%s' failed" % id)
+		result = given
+		if repeatable:
+			_keep_answer(user_id, id, body["request_id"], result)
+	if result["ok"] == true:
+		result = result.duplicate(true)
+		result["payload"]["server_time"] = at
+	return result
+
+
+func _kept_answer(user_id: String, id: String, request_id: String) -> Dictionary:
+	for entry: Array in _answers.get(user_id, []):
+		if entry[0] == id and entry[1] == request_id:
+			return entry[2]
+	return {}
+
+
+func _keep_answer(user_id: String, id: String, request_id: String, result: Dictionary) -> void:
+	if not _answers.has(user_id):
+		_answers[user_id] = []
+	var kept: Array = _answers[user_id]
+	kept.append([id, request_id, result])
+	if kept.size() > ANSWERS_KEPT:
+		kept.remove_at(0)
+	changed = true
+
+
+## The server's time and nothing else: what a client signs in with and keeps its clock by.
+func _ping(_user_id: String, _body: Dictionary, _at: int) -> Dictionary:
+	return success()
+
+
+# The shapes of a file's parts, as to_dict() writes them.
+
+static func _is_int(value: Variant) -> bool:
+	return typeof(value) == TYPE_INT
+
+
+static func _are_users(value: Variant) -> bool:
+	if typeof(value) != TYPE_DICTIONARY:
+		return false
+	var users: Dictionary = value
+	for id: Variant in users:
+		if not Backend.is_text(id) or typeof(users[id]) != TYPE_DICTIONARY:
+			return false
+		var user: Dictionary = users[id]
+		if not Backend.is_text(user.get("username")) or not _is_int(user.get("create_time")):
+			return false
+	return true
+
+
+static func _are_devices(value: Variant, users: Dictionary) -> bool:
+	if typeof(value) != TYPE_DICTIONARY:
+		return false
+	var devices: Dictionary = value
+	for device: Variant in devices:
+		if not Backend.is_text(device) or not Backend.is_text(devices[device]) or not users.has(devices[device]):
+			return false
+	return true
+
+
+static func _are_answers(value: Variant, users: Dictionary) -> bool:
+	if typeof(value) != TYPE_DICTIONARY:
+		return false
+	var answers: Dictionary = value
+	for user: Variant in answers:
+		if not users.has(user) or typeof(answers[user]) != TYPE_ARRAY:
+			return false
+		for entry: Variant in answers[user]:
+			if typeof(entry) != TYPE_ARRAY or (entry as Array).size() != 3 or not Backend.is_text(entry[0]) \
+					or not Backend.is_text(entry[1]) or not _is_answer(entry[2]):
+				return false
+	return true
+
+
+## What a handler may give and a file may hold: the same, so an answer kept can be read back.
+static func _is_answer(value: Variant) -> bool:
+	if typeof(value) != TYPE_DICTIONARY or not Backend.is_plain(value, Backend.MAX_DEPTH + 1):
+		return false
+	var result: Dictionary = value
+	if typeof(result.get("ok")) != TYPE_BOOL:
+		return false
+	if result["ok"]:
+		return typeof(result.get("payload")) == TYPE_DICTIONARY
+	return typeof(result.get("code")) == TYPE_STRING and typeof(result.get("message")) == TYPE_STRING
