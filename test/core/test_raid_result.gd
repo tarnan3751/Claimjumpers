@@ -132,6 +132,20 @@ func test_the_last_five_raids_are_kept() -> void:
 	assert_eq(state.raids[4]["at"], 36, "newest last")
 
 
+func test_the_battle_rules_stamp_is_kept_when_there() -> void:
+	var state := _base()
+	assert_eq(state.apply(_raid({}, {}), 30), "")
+	var stamped := _raid({}, {})
+	stamped["battle_rules"] = "rules-1"
+	assert_eq(state.apply(stamped, 31), "")
+	assert_false(state.raids[0].has("battle_rules"))
+	assert_eq(state.raids[1]["battle_rules"], "rules-1")
+	var json := JSON.stringify(state.to_dict())
+	assert_eq(JSON.stringify(BaseState.from_dict(state.catalog, JSON.parse_string(json)).to_dict()), json)
+	stamped["battle_rules"] = 1
+	assert_eq(state.check_raid_result(stamped), BaseState.ERR_BAD_RAID)
+
+
 func test_raids_survive_a_save_round_trip() -> void:
 	var state := _base()
 	state.apply(_raid({"melee": 1}, {"metal": 10}, [Fixtures.deploy(0, "melee", 0, 0)]), 30)
@@ -150,7 +164,7 @@ func test_a_version_3_save_loads_with_no_raids() -> void:
 	var state := BaseState.from_dict(Fixtures.battle_catalog(), data)
 	assert_eq(state.raids, [] as Array[Dictionary])
 	var saved := state.to_dict()
-	assert_eq(saved["version"], 6)
+	assert_eq(saved["version"], 7)
 	assert_eq(saved["raids"], [])
 	assert_eq((saved["sector"] as Dictionary)["seed"], Sector.seed_from_time(30))
 

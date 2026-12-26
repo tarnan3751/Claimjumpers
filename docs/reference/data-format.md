@@ -554,7 +554,7 @@ line) replaces it, which is how the gate and the harness keep off the real save.
 
 ```json
 {
-  "version": 6,
+  "version": 7,
   "grid": { "width": 48, "height": 48 },
   "now": 1760400000,
   "next_id": 4,
@@ -578,7 +578,8 @@ line) replaces it, which is how the gate and the harness keep off the real save.
               "capacity": { "metal": 30000, "crystal": 30000, "antimatter": 700 } },
   "abilities": { "stock": { "repair_swarm": 1 }, "levels": { "repair_swarm": 2 },
                  "making": [ { "building": 12, "units": ["emp_burst"], "paid_levels": [1],
-                               "done_at": 1760400090, "left": 0 } ] }
+                               "done_at": 1760400090, "left": 0 } ] },
+  "online": { "account": "", "seq": 0 }
 }
 ```
 
@@ -605,8 +606,9 @@ dropped or clamped on load (`core-economy.md`).
 `raids` (from version 4) holds the last five raids applied, newest last: when, the battle's
 setup with its accepted commands, and its result (`battle.md`, `core-economy.md`, **Raids**). An
 expedition's raid has no `battle.defender` and carries `"expedition": {"seed", "epoch", "index",
-"cc", "capacity"}`, the inputs that lay its field out again (`expeditions.md`). A version 1, 2 or
-3 save has none.
+"cc", "capacity"}`, the inputs that lay its field out again (`expeditions.md`). From version 7 an
+entry may carry `battle_rules`, the stamp of the rules that played its battle, an opaque string;
+older entries have none. A version 1, 2 or 3 save has no raids.
 
 `sector` (from version 5) is the expedition sector (`expeditions.md`): its seed, the epoch (the
 scans so far), the field indices cleared this epoch, the last scan's unix time, and the Command
@@ -618,5 +620,10 @@ snapshot taken of the loaded base.
 by ability id, each ability's level (only what differs from a new base, as for the army), and
 each Foundry's making queue in the training queue's shape, its `units` holding ability ids.
 `research` is `{"ability", "done_at"}` while an ability's level is researched. A save from before
-version 6 loads with nothing made, every ability at level 1. The next save is version 6. A change to this shape keeps old saves loading or bumps `version` with a migration
+version 6 loads with nothing made, every ability at level 1.
+
+`online` (from version 7) ties the base to an account: its id, `""` while the base is unlinked, and
+the sequence number of the last event a server did to it (`core-economy.md`, **Events from a
+server**). The shield, the league points and the alliance are the server's and never in the save. A
+save from before version 7 loads unlinked. The next save is version 7. A change to this shape keeps old saves loading or bumps `version` with a migration
 (`CLAUDE.md`, **Agent workflow**, tier A).

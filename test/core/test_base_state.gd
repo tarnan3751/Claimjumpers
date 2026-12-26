@@ -195,7 +195,7 @@ func test_save_from_before_the_third_resource_loads() -> void:
 	var saved := state.to_dict()
 	assert_eq(saved["resources"], {"metal": 400, "crystal": 300, "antimatter": 0})
 	assert_eq(saved["remainders"], {"metal": 0, "crystal": 1800, "antimatter": 0})
-	assert_eq(saved["version"], 6)
+	assert_eq(saved["version"], 7)
 
 
 func test_version_1_save_is_centred_on_a_grown_field() -> void:
@@ -212,7 +212,7 @@ func test_version_1_save_is_centred_on_a_grown_field() -> void:
 	assert_eq(state.grid.occupant_at(Vector2i(43, 40)), 4)
 	assert_eq(state.grid.occupant_at(Vector2i(39, 36)), 0, "the wall's old cell is free")
 	var saved := state.to_dict()
-	assert_eq(saved["version"], 6)
+	assert_eq(saved["version"], 7)
 	assert_eq(saved["grid"], {"width": 48, "height": 48})
 	assert_eq(saved["now"], 100)
 	assert_eq(saved["next_id"], 5)
@@ -382,7 +382,7 @@ func test_saves_before_the_army_load_with_none() -> void:
 		assert_eq(state.training.size(), 0)
 		assert_eq(state.research_unit, "")
 		var saved := state.to_dict()
-		assert_eq(saved["version"], 6)
+		assert_eq(saved["version"], 7)
 		assert_eq(saved["army"], {})
 		assert_eq(saved["unit_levels"], {})
 		assert_eq(saved["research"], {})
@@ -451,9 +451,49 @@ func test_a_version_5_save_loads_with_no_abilities() -> void:
 	assert_eq(state.research_ability, "")
 	assert_eq(state.buildings.size(), 5, "the foundry is kept")
 	var saved := state.to_dict()
-	assert_eq(saved["version"], 6)
+	assert_eq(saved["version"], 7)
 	assert_eq(saved["abilities"], {"stock": {}, "levels": {}, "making": []})
 	assert_eq(state.apply({"op": "make", "id": 5, "ability": "swarm"}, 30), "")
+
+
+func test_a_version_6_save_loads_unlinked_and_otherwise_unchanged() -> void:
+	# Written by the version 6 code: queues running and stopped, a research, a scan, a raid.
+	var text := FileAccess.get_file_as_string("res://test/support/fixtures/save_version_6.json")
+	var data: Dictionary = JSON.parse_string(text)
+	assert_eq(int(data["version"]), 6)
+	var state := BaseState.from_dict(Fixtures.battle_catalog(), data)
+	assert_eq(state.online_account, "")
+	assert_eq(state.online_seq, 0)
+	assert_eq(state.raids.size(), 1)
+	var saved := state.to_dict()
+	assert_eq(saved["version"], 7)
+	assert_eq(saved["online"], {"account": "", "seq": 0})
+	saved.erase("online")
+	saved["version"] = 6
+	assert_eq(JSON.stringify(saved), JSON.stringify(Catalog.ints(data)), "nothing else moved")
+
+
+func test_the_account_and_sequence_round_trip() -> void:
+	var state := Fixtures.new_base()
+	state.online_account = "player-1"
+	state.online_seq = 12
+	var json := JSON.stringify(state.to_dict())
+	var restored := BaseState.from_dict(Fixtures.catalog(), JSON.parse_string(json))
+	assert_eq(restored.online_account, "player-1")
+	assert_eq(restored.online_seq, 12)
+	assert_eq(JSON.stringify(restored.to_dict()), json)
+
+
+func test_a_malformed_account_loads_unlinked() -> void:
+	var good := {"account": "player-1", "seq": 12.0}
+	assert_eq(_online_loaded(good), ["player-1", 12])
+	assert_eq(_online_loaded({"account": "player-1", "seq": 9007199254740991}), ["player-1", 9007199254740991])
+	for block: Variant in [null, [], "x", 3, {}, {"account": "player-1"}, {"seq": 3}]:
+		assert_eq(_online_loaded(block), ["", 0], "%s" % [block])
+	for seq: Variant in [null, [], {}, "3", true, -1, 1.5, 9007199254740992, 1e300, INF, -INF, NAN]:
+		assert_eq(_online_loaded({"account": "player-1", "seq": seq}), ["", 0], "seq %s" % [seq])
+	for account: Variant in [null, [], {}, 3, true]:
+		assert_eq(_online_loaded({"account": account, "seq": 3}), ["", 0], "account %s" % [account])
 
 
 func test_load_drops_ability_entries_that_no_longer_fit() -> void:
@@ -533,3 +573,13 @@ func test_the_buildings_revision_counts_a_raid_result() -> void:
 		"stars": 0, "ticks": 100}
 	assert_eq(state.apply({"op": "raid_result", "battle": battle, "result": result}, 0), "")
 	assert_eq(state.buildings_revision, revision + 1)
+
+
+## The account and sequence number of the fixture base loaded with `block` as its `online`, the rest
+## of it checked to have loaded.
+func _online_loaded(block: Variant) -> Array:
+	var data := Fixtures.army_base().to_dict()
+	data["online"] = block
+	var state := BaseState.from_dict(Fixtures.catalog(), data)
+	assert_eq(state.buildings.size(), 4, "the base loads with online %s" % [block])
+	return [state.online_account, state.online_seq]

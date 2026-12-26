@@ -74,8 +74,9 @@ The authoritative model of one player's base. One per player; `main.gd` holds on
 | `ability_stock: Dictionary[String, int]` | Abilities made and ready, per ability id; every catalog ability has an entry, 0 by default (**The Foundry**). |
 | `ability_levels: Dictionary[String, int]` | Each ability's level, for the whole type; every catalog ability has an entry, 1 by default. |
 | `making: Dictionary[int, TrainingQueue]` | Making queues by Foundry building id; a queue's `units` hold ability ids. A queue stays when it empties. |
-| `raids: Array[Dictionary]` | The last `RAID_LOG_SIZE` (5) raids applied, newest last: `{"at": unix seconds, "battle", "result"}` as `raid_result` carried them (**Raids**). |
+| `raids: Array[Dictionary]` | The last `RAID_LOG_SIZE` (5) raids applied, newest last: `{"at": unix seconds, "battle", "result"}` as `raid_result` carried them, with `"battle_rules"` when it carried one (**Raids**). |
 | `sector: Sector` | The expedition sector: its seed, epoch, cleared fields, last scan and the snapshot its fields are laid out against (**Expeditions**; `expeditions.md`). |
+| `online_account: String`, `online_seq: int` | The account the base is tied to (`""` while unlinked) and the sequence number of the last event a server did to it. |
 | `buildings_revision: int` | Counts the changes that can move what the buildings add up to (capacities, production rates, the builders, housing, the stock): one at the end of every `apply` that succeeds, whatever its op, and one for every completion `advance_to` processes (a building, a research, a unit trained, an ability made). Production paying out alone never moves it. Not saved: a new or loaded base starts at 0, so a reader caching on it (the HUD's counts, `BaseView.sync`) keys on the `BaseState` too. |
 | `signal changed` | Emitted after anything visible changed: by `apply` on success, by `advance_to` when a timer completed or a resource amount changed. |
 
@@ -102,7 +103,7 @@ emits `changed`. A failed command changes nothing and charges nothing. The ops, 
 | `{"op": "research", "ability": String}` | `check_research_ability(ability)` | The same for an ability's next level, in the same research slot. A command with an `ability` key is this form. |
 | `{"op": "make", "id": int, "ability": String, "count": int}` | `check_make(id, ability, count)` | Pays `count` times the ability's `make_cost` at its current level and queues `count` of it at Foundry `id`. `count` is optional (1); all or nothing. |
 | `{"op": "cancel_making", "id": int, "ability": String}` | `check_cancel_making(id, ability)` | Removes the newest queued `ability` from Foundry `id`'s queue and refunds its `make_cost` at the level it was paid for, up to storage. |
-| `{"op": "raid_result", "battle": {...}, "result": {...}, "expedition": {"epoch", "index"}}` | `check_raid_result(command)` | Spends the units deployed and the abilities used, adds the loot up to storage and keeps the raid (**Raids**). `expedition` is optional: with it, a raid with a star clears that field of the sector (**Expeditions**). |
+| `{"op": "raid_result", "battle": {...}, "result": {...}, "expedition": {"epoch", "index"}}` | `check_raid_result(command)` | Spends the units deployed and the abilities used, adds the loot up to storage and keeps the raid (**Raids**). `expedition` is optional: with it, a raid with a star clears that field of the sector (**Expeditions**). So is `battle_rules` (**Raids**). |
 | `{"op": "scan"}` | `check_scan()` | Starts the sector's next epoch: new fields, none cleared, the snapshot retaken (**Expeditions**). |
 
 `"cell"` may also be a `Vector2i`; anything else becomes `(-1, -1)` and fails as `blocked`.
@@ -329,7 +330,9 @@ what is there; the abilities used are spent from the stock, the rest come home. 
 can replay the inputs later. An expedition's raid is kept without its `battle.defender`, which
 the field's inputs lay out again, and with `"expedition": {"seed", "epoch", "index", "cc",
 "capacity"}`, the sector's seed, epoch and snapshot and the field's index (a Command Center 10
-outpost is about 18 KB of compact JSON, 38 KB as the save prints it; its inputs about 150 bytes). `apply` runs `_resume_training()` after it, as after every
+outpost is about 18 KB of compact JSON, 38 KB as the save prints it; its inputs about 150 bytes).
+A command may carry `battle_rules`, a stamp naming the rules that played the battle; the base keeps
+it on the raid as it came and reads nothing from it (`bad_raid` unless it is a string). `apply` runs `_resume_training()` after it, as after every
 command, so a trained unit waiting for room is housed in the room the raid freed, and a made
 ability waiting for room in the stock is stocked.
 
@@ -392,20 +395,21 @@ floored at 0.
 
 ### Save and load
 
-`to_dict()` returns the save, version 6 (`SAVE_VERSION`), with the field it was laid out on, the
-army, the raids, the sector and the abilities:
+`to_dict()` returns the save, version 7 (`SAVE_VERSION`), with the field it was laid out on, the
+army, the raids, the sector, the abilities and the account:
 
 ```
-{"version": 6, "grid": {"width": int, "height": int}, "now": int, "next_id": int,
+{"version": 7, "grid": {"width": int, "height": int}, "now": int, "next_id": int,
  "resources": {res: int}, "remainders": {res: int},
  "buildings": [{"id", "type", "cell": [x, y], "level", "target_level", "finish_at"}, ...],
  "army": {unit: int}, "unit_levels": {unit: int},
  "research": {"unit", "done_at"} or {"ability", "done_at"} or {},
  "training": [{"building", "units": [unit, ...], "paid_levels": [int, ...], "done_at", "left"}, ...],
- "raids": [{"at", "battle", "result"}, ...],
+ "raids": [{"at", "battle", "result", "battle_rules" (optional)}, ...],
  "sector": {"seed", "epoch", "cleared": [int, ...], "last_scan", "cc", "capacity": {res: int}},
  "abilities": {"stock": {ability: int}, "levels": {ability: int},
-               "making": [{"building", "units": [ability, ...], "paid_levels", "done_at", "left"}, ...]}}
+               "making": [{"building", "units": [ability, ...], "paid_levels", "done_at", "left"}, ...]},
+ "online": {"account": String, "seq": int}}
 ```
 
 Buildings, training queues and making queues are listed in id order, and `army`, `unit_levels`
@@ -430,8 +434,11 @@ cleared, its snapshot taken of the loaded base (after the buildings, before any 
 sector is cleaned on load (`Sector.from_dict`: the level clamped, cleared entries kept only when
 they are whole field indices, and `last_scan` brought back to the saved `now` when it is later,
 so a clock set back costs at most one cooldown). A save from before version 6 has no abilities:
-it loads with nothing made, every ability at level 1, no making queue and no ability research.
-The next save is version 6.
+it loads with nothing made, every ability at level 1, no making queue and no ability research. A
+save from before version 7 loads unlinked, with no account and sequence number 0, and so does one
+whose `account` is not a string or whose `seq` is not a whole number from 0 to 2^53 − 1
+(`MAX_WHOLE`, the largest JSON's floats count to): the base itself always loads.
+The next save is version 7.
 Saved raids are loaded as they were, their whole numbers made ints again (`Catalog.ints`) so
 the save stays canonical, the newest `RAID_LOG_SIZE` kept; nothing checks them, since nothing
 in the base reads them.

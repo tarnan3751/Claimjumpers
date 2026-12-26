@@ -139,7 +139,10 @@ func test_a_save_from_before_the_designs_still_loads_and_plays() -> void:
 	assert_eq(JSON.stringify(state.raids[0]), JSON.stringify(Catalog.ints(data["raids"][0])), "the record as it was")
 	assert_true(state.sector.is_cleared(0))
 	assert_true(state.sector_fields()[0]["cleared"])
-	assert_eq(JSON.stringify(state.to_dict()), JSON.stringify(Catalog.ints(data)), "it saves as it loaded")
+	var expected: Dictionary = Catalog.ints(data)
+	expected["version"] = 7
+	expected["online"] = {"account": "", "seq": 0}
+	assert_eq(JSON.stringify(state.to_dict()), JSON.stringify(expected), "it saves as it loaded, in today's version")
 	state.army["melee"] = 40
 	var command := _fight(state, 1, [{"op": "surrender", "tick": 0}])
 	assert_eq(state.apply(command, 2000), "", "another field of the old scan is fought")

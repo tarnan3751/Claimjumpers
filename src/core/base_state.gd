@@ -22,7 +22,8 @@ extends RefCounted
 ## and the abilities used are spent and the loot comes home, up to storage. The base trusts the
 ## result and keeps the battle's inputs with it in `raids`, the last RAID_LOG_SIZE of them, so a
 ## server can replay them later. An expedition's raid names its field (`expedition`): the battle must be that
-## field's, a star clears it, and the log keeps the field's inputs instead of its layout.
+## field's, a star clears it, and the log keeps the field's inputs instead of its layout. A command
+## may carry the stamp of the rules that played the battle (`battle_rules`), kept with the raid.
 ##
 ## Expeditions (src/core/expedition): the base keeps a sector of fields (Sector), laid out by
 ## OutpostGenerator against the snapshot of the base taken at the epoch's scan; `scan` starts the
@@ -37,11 +38,15 @@ const SECONDS_PER_HOUR := 3600
 ## Version 3 adds the army; an older save loads with none. Version 4 adds the raids; an older
 ## save loads with none. Version 5 adds the sector; an older save loads with one seeded from its
 ## `now`, at epoch 0, nothing cleared, its snapshot the loaded base. Version 6 adds the abilities;
-## an older save loads with nothing made and every ability at level 1.
-const SAVE_VERSION := 6
+## an older save loads with nothing made and every ability at level 1. Version 7 adds the account
+## and the sequence number of the online game; an older save loads unlinked.
+const SAVE_VERSION := 7
 ## The raids kept, newest last.
 const RAID_LOG_SIZE := 5
 const V1_FIELD := Vector2i(40, 40)
+## The largest whole number taken from a server or an upload: the largest JSON's floats count to
+## without a gap, and far enough below 64 bits that adding two never overflows.
+const MAX_WHOLE := (1 << 53) - 1
 
 const ERR_UNKNOWN_OP := "unknown_op"
 const ERR_UNKNOWN_TYPE := "unknown_type"
@@ -108,10 +113,15 @@ var ability_levels: Dictionary[String, int] = {}
 ## empties.
 var making: Dictionary[int, TrainingQueue] = {}
 ## The last raids applied, newest last: {"at": unix seconds, "battle": the battle's setup,
-## "result": its result}, as raid_result carried them.
+## "result": its result}, as raid_result carried them, with "battle_rules" when it carried one.
 var raids: Array[Dictionary] = []
 ## The expedition sector: its seed, epoch, cleared fields, last scan and snapshot.
 var sector: Sector = Sector.new()
+## The account the base is tied to, "" while it is unlinked, and the sequence number of the last
+## thing a server did to it. What else the server decides (the shield, the league points) is the
+## server's alone and never here.
+var online_account: String = ""
+var online_seq: int = 0
 ## Counts the changes that can move what the buildings add up to (capacities, production_rates,
 ## the builders, housing, the stock): one at the end of every apply() that succeeds, whatever its
 ## op, and one for every completion advance_to processes (a building finishing, a research, a
@@ -173,7 +183,7 @@ static func create_new(base_catalog: Catalog, start_time: int) -> BaseState:
 ##   {"op": "make",    "id": int,      "ability": String, "count": int}   (count optional, 1)
 ##   {"op": "cancel_making", "id": int, "ability": String}
 ##   {"op": "raid_result", "battle": {seed, attacker, defender, commands}, "result": {...},
-##    "expedition": {"epoch": int, "index": int}}   (expedition optional)
+##    "expedition": {"epoch": int, "index": int}, "battle_rules": String}   (the last two optional)
 ##   {"op": "scan"}
 func apply(command: Dictionary, at_time: int) -> String:
 	advance_to(at_time)
@@ -361,11 +371,14 @@ func check_research_ability(ability: String) -> String:
 ## has, every ability used known and its count no more than the stock holds. `deployed` must
 ## count the battle's deploy commands exactly, and `abilities_used` its ability commands. With
 ## `expedition`, the field must be one of this epoch's, not cleared, and the battle's seed and
-## defender must be what the field lays out (checked by laying it out).
+## defender must be what the field lays out (checked by laying it out). `battle_rules`, when there,
+## is a String, whatever it says.
 func check_raid_result(command: Dictionary) -> String:
 	var battle: Variant = command.get("battle")
 	var result: Variant = command.get("result")
 	if typeof(battle) != TYPE_DICTIONARY or typeof(result) != TYPE_DICTIONARY:
+		return ERR_BAD_RAID
+	if typeof(command.get("battle_rules", "")) != TYPE_STRING:
 		return ERR_BAD_RAID
 	var result_dict: Dictionary = result
 	var battle_dict: Dictionary = battle
@@ -864,6 +877,7 @@ func to_dict() -> Dictionary:
 		"raids": raid_list,
 		"sector": sector.to_dict(),
 		"abilities": {"stock": stock_data, "levels": ability_level_data, "making": making_list},
+		"online": {"account": online_account, "seq": online_seq},
 	}
 
 
@@ -873,7 +887,9 @@ func to_dict() -> Dictionary:
 ## save from before version 3 has no army, so it loads with none, every unit at level 1; one
 ## from before version 4 has no raids, and one from before version 5 no sector: it is seeded from
 ## the saved `now` (0 when absent), at epoch 0, with the loaded base as its snapshot. One from
-## before version 6 has no abilities: nothing made, every ability at level 1.
+## before version 6 has no abilities: nothing made, every ability at level 1. One from before
+## version 7 is unlinked, and so is one whose `online` is not an account's name and a whole number: a
+## base always loads.
 static func from_dict(base_catalog: Catalog, data: Dictionary) -> BaseState:
 	var state := BaseState.new(base_catalog)
 	var shift := Vector2i.ZERO
@@ -915,7 +931,22 @@ static func from_dict(base_catalog: Catalog, data: Dictionary) -> BaseState:
 				state.raids.append(Catalog.ints(raid))
 		while state.raids.size() > RAID_LOG_SIZE:
 			state.raids.remove_at(0)
+	var online_data: Variant = data.get("online")
+	if typeof(online_data) == TYPE_DICTIONARY:
+		var account: Variant = online_data.get("account")
+		var seq := bounded_whole(online_data.get("seq"))
+		if typeof(account) == TYPE_STRING and seq >= 0:
+			state.online_account = account
+			state.online_seq = seq
 	return state
+
+
+## BattleMath.whole, with -1 for a number above MAX_WHOLE too (an infinity included), tested before
+## it is made an int.
+static func bounded_whole(value: Variant) -> int:
+	if typeof(value) in [TYPE_INT, TYPE_FLOAT] and value > MAX_WHOLE:
+		return -1
+	return BattleMath.whole(value)
 
 
 # --- Internals -----------------------------------------------------------------
@@ -1159,6 +1190,8 @@ func _raid_result(command: Dictionary) -> String:
 	_refund(amounts)
 	var logged: Dictionary = Catalog.ints(battle)
 	var raid := {"at": now, "battle": logged, "result": Catalog.ints(result)}
+	if command.has("battle_rules"):
+		raid["battle_rules"] = command["battle_rules"]
 	if command.has("expedition"):
 		# The field is laid out again from these, so its layout is not kept.
 		var index := BattleMath.whole((command["expedition"] as Dictionary)["index"])
