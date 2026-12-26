@@ -20,10 +20,9 @@ extends SceneTree
 ## that never comes, fails with exit code 1 instead of leaving Godot running.
 ##
 ## Time: the harness clock starts CLOCK_LEAD seconds ahead of the device clock and moves
-## only when a scenario calls advance(). PlacementController's clock is replaced with it,
-## and the game's own one-second tick, which advances to device time, is ignored by
-## BaseState because that time is in the past. Runs are therefore repeatable to the
-## second whatever the machine's speed.
+## only when a scenario calls advance(). It overrides the game's TimeSource before main enters the
+## tree, so the base is made at it, and every command and the game's one-second tick run on it.
+## Runs are therefore repeatable to the second whatever the machine's speed.
 
 const SCENARIO_DIR := "res://tools/harness/scenarios"
 const MAIN_SCENE := "res://scenes/main.tscn"
@@ -106,6 +105,7 @@ func _initialize() -> void:
 
 	var scene: PackedScene = load(MAIN_SCENE)
 	_main = scene.instantiate()
+	_main.time_source.override = now
 	root.add_child(_main)
 	_run(scenario_path)
 
@@ -117,8 +117,6 @@ func _run(scenario_path: String) -> void:
 		check(false, "main.tscn did not create a BaseState (bad game data?)")
 		_finish()
 		return
-	_main.placement.clock = now
-	_main.state.advance_to(_clock)
 	# A scenario that does not parse loads as null or cannot be instantiated; stop rather than
 	# wait for a run that never starts.
 	var script := load(scenario_path) as GDScript

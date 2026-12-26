@@ -5,6 +5,8 @@ extends Node3D
 ## Saving is local for now (user://base.json). When the server exists, the base comes
 ## from the server instead and commands are sent there; nothing below main.gd changes.
 ##
+## The time comes from one TimeSource, which a server will set.
+##
 ## A `--save-path=<file>` user argument (after `--` on the command line) replaces the
 ## save file, so the harness and the gates never touch the real one.
 ##
@@ -62,6 +64,9 @@ enum Bed { OFF, DUCKED, FULL }
 var save_path: String = DEFAULT_SAVE_PATH
 ## Whether this run's catalog has the dev cheats applied.
 var cheats: bool = false
+
+## The game's clock. The harness sets its override before main enters the tree.
+var time_source: TimeSource = TimeSource.new()
 
 var catalog: Catalog
 var state: BaseState
@@ -155,7 +160,7 @@ func _ready() -> void:
 	placement = PlacementController.new()
 	placement.base_view = base_view
 	placement.camera = camera
-	placement.clock = _now
+	placement.clock = time_source.now
 	add_child(placement)
 	placement.connect_input(world_input)
 
@@ -276,6 +281,10 @@ func _process(delta: float) -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		time_source.paused()
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		time_source.resumed()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		_save()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
@@ -294,13 +303,8 @@ func _quit() -> void:
 	get_tree().quit()
 
 
-## The local clock. Easy to cheat by changing the device time; the server will own time.
-func _now() -> int:
-	return int(Time.get_unix_time_from_system())
-
-
 func _on_tick() -> void:
-	state.advance_to(_now())
+	state.advance_to(time_source.now())
 	# Timer labels change every second even when nothing else did.
 	_dirty = true
 	hud.fit_safe_area()
@@ -426,7 +430,7 @@ func _set_state(new_state: BaseState) -> void:
 
 
 func _reset_base() -> void:
-	_set_state(BaseState.create_new(catalog, _now()))
+	_set_state(BaseState.create_new(catalog, time_source.now()))
 	_save()
 	hud.show_message("Base reset")
 
@@ -434,7 +438,7 @@ func _reset_base() -> void:
 ## Debug builds only, like the reset: the base becomes the template, every type at its top
 ## level grouped by category (TemplateBase), and is saved at once.
 func _template_base() -> void:
-	_set_state(BaseState.from_dict(catalog, TemplateBase.build(catalog, catalog.grid_size, _now())))
+	_set_state(BaseState.from_dict(catalog, TemplateBase.build(catalog, catalog.grid_size, time_source.now())))
 	_save()
 	hud.show_message("Template base")
 
@@ -455,7 +459,7 @@ func _practice_raid() -> void:
 ## resources defending, the base's army at its levels attacking with the Foundry's stock at its
 ## levels, a seed from the clock (so each practice stands in a landscape of its own), no commands.
 func practice_setup() -> Dictionary:
-	var template := TemplateBase.build(catalog, catalog.grid_size, _now())
+	var template := TemplateBase.build(catalog, catalog.grid_size, time_source.now())
 	var army := {}
 	var levels := {}
 	for unit: String in catalog.unit_types():
@@ -469,7 +473,7 @@ func practice_setup() -> Dictionary:
 			abilities[ability] = state.stock(ability)
 			ability_levels[ability] = state.ability_level(ability)
 	return {
-		"seed": _now() & SeededRng.MASK_32,
+		"seed": time_source.now() & SeededRng.MASK_32,
 		"attacker": {"army": army, "unit_levels": levels, "abilities": abilities,
 			"ability_levels": ability_levels},
 		"defender": {"buildings": template["buildings"], "resources": template["resources"]},
@@ -636,11 +640,11 @@ func _load_or_create() -> BaseState:
 			# Offline progress: finish timers and pay out production since the last save. Each
 			# completion moves the revision, so the boot knows whether any came.
 			var revision := loaded.buildings_revision
-			loaded.advance_to(_now())
+			loaded.advance_to(time_source.now())
 			_caught_up = loaded.buildings_revision != revision
 			return loaded
 		push_warning("Save file unreadable, starting a new base")
-	return BaseState.create_new(catalog, _now())
+	return BaseState.create_new(catalog, time_source.now())
 
 
 func _save() -> void:
