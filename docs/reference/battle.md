@@ -40,6 +40,7 @@ broken by id.
 | `battle_abilities.gd` | `BattleAbilities` | The abilities brought, left and used, the swarms at work and the strikes on their way; the ability phase (**Abilities**). |
 | `battle_events.gd` | `BattleEvents` | The last tick's events, for the view (**What the view reads**). |
 | `battle_math.gd` | `BattleMath` | Cell centres, `isqrt`, the squared distance to a rectangle, whole-number and cell parsing. |
+| `battle_verify.gd` | `BattleVerify` | A battle run again to check a claimed result (**Verifying a battle**). |
 | `scripted_attack.gd` | `ScriptedAttack` | The commands of an attack played by a script (**Scripted attacks**). It runs no battle. |
 
 State lives in packed arrays of the class that writes them, never written from another object:
@@ -262,6 +263,51 @@ Every key and sub-key is in sorted order, so equal battles give equal text. `dep
 the units deployed (all are spent, alive or not), `abilities_used` the abilities used (only those
 above 0; `{}` when none), `ticks` the ticks run, `hash` the final
 `state_hash()`.
+
+## Verifying a battle
+
+`BattleVerify.run(catalog, setup, claimed)` runs a battle again from its setup, the commands
+included, as a server does with an attack a player sends:
+
+```
+{"result": Dictionary, "matches": bool, "refused": String}
+```
+
+- `result` is the run's own (**The result**). It is what is applied, whatever was claimed.
+- `matches` is whether `claimed` agrees with it on `hash`, `loot`, `stars`, `destruction`,
+  `ticks` and `deployed`. A claim that differs is reported here, not refused.
+- `refused` is `""`, or a code when the setup cannot be honoured; then `result` is `{}` and
+  `matches` false:
+
+| Code | When |
+| --- | --- |
+| `bad_commands` | The commands are missing or not a list of objects with whole ticks in order. |
+| `bad_setup` | The setup nests deeper than `MAX_DEPTH` (8; a setup needs 5) or holds a number that is not finite or is past 2^53 − 1, anywhere in it; the defender stores more than `MAX_STORED` (10^9) of a resource, or has a building whose id is past 32 bits or whose cell is not in the grid; or the sim refuses the attacker, the defender or the seed (`setup_error`), its limits on units and abilities included. |
+| `too_many_commands` | More commands than the units and abilities brought and one surrender; found before a tick is run, and a list longer than the sim's limits allow any battle (2,201) before it is even read. |
+| `command_rejected` | The accepted commands are not the list sent: one was refused, came after the end, or was not taken as it was written. |
+
+**Numbers.** The setup and the claim may come straight from JSON, whose numbers all parse as
+floats: the function makes the whole ones ints (`Catalog.ints`) in copies of its own, so a setup
+of ints and the same setup after a JSON round trip give the same answer. Cells are `[x, y]` lists,
+the portable form, not `Vector2i`.
+
+**Input from elsewhere.** A few hundred nested lists would overflow a worker thread's stack in a
+recursive conversion and end the process, so both the setup and the claim are first walked with an
+explicit stack. 2^53 − 1 is the largest whole number a JSON float holds that no other
+whole number shares (2^53 + 1 rounds to 2^53), so up to it both forms of a setup agree, and past 64 bits a
+conversion may differ between processors. The bound on the stored amounts keeps the loot's products
+inside 64 bits, and those on ids and cells keep a number from wrapping round into a legal one in 32
+bits; `BattleSim` alone does not check these, its other callers building their own setups. Of a
+claim only the six parts compared are read; one that is nested too deep or holds such a number is a
+mismatch, not a refusal, because the claim never decides the result.
+
+**A list cut short** (the game closed in mid-battle) is a valid battle: it runs on with what was
+deployed, to the timer while units or abilities are left. **A list too long** is not: a client
+sends the commands of its battle's result, the accepted ones, never what it meant to do.
+
+It does not check that the attacker owned the army or that the defender is the base attacked;
+that is the caller's. It holds no state and only reads the catalog, so it may run on a worker
+thread beside another battle.
 
 ## The rules' stamp
 
