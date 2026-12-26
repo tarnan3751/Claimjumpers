@@ -1,0 +1,335 @@
+class_name AttackRules
+extends RefCounted
+## An attack on another player's base, from both sides (docs/reference/online-rules.md): beginning
+## it, settling it with the battle the server verified, and closing one that was never fought. Pure
+## logic, like all of src/core: the stored objects come in with `now`, and what comes out is
+##   {"error": "" or a code,
+##    "writes": [{"collection", "key", "user_id", "value"}, ...], which the host stores in one batch,
+##    "events": [{"user_id", "event": a BaseState command with its `seq`}, ...]}
+## with more keys per rule, always all of them. A host keeps nothing else, and an error comes with
+## nothing to store.
+##
+## Objects may come as parsed JSON, floats included; none is changed. They are the host's own: a save a
+## client uploads goes through BaseSnapshot.check_save and stored before it is one of them. A host
+## links a base (BaseState's `link`) with the user id as its account, and a rule given a base checks
+## it: an unlinked one can receive no event, so it takes no part in an attack.
+
+const BASE := "base"
+const PLAYER := "player"
+const GUARD := "guard"
+const ATTACKS := "attacks"
+const BATTLE_LOG := "battle_log"
+
+## An attack's state.
+const OPEN := "open"
+const SETTLED := "settled"
+const EXPIRED := "expired"
+
+const ERR_NO_RULES := "no_online_rules"
+const ERR_SELF := "own_base"
+const ERR_ATTACKING := "attack_open"
+const ERR_NO_ARMY := "no_army"
+const ERR_NOT_EXPIRED := "not_expired"
+const ERR_BAD_ID := "bad_attack_id"
+const ERR_WRONG_PLAYER := "wrong_player"
+const ERR_BAD_BATTLE := "bad_battle"
+
+
+## A new player's `guard`: shielded, nobody attacking, seen now on `device`.
+##   {"user_id", "shield_until", "last_seen", "device",
+##    "lock": {} or {"attacker", "attack_id", "until"}: the attack open on this player,
+##    "attacking": {} or {"attack_id", "until"}: the attack this player has open}
+## A lock and an open attack end at `until` whether or not anything released them.
+static func new_guard(catalog: Catalog, user_id: String, device: String, now: int) -> Dictionary:
+	return {"user_id": user_id, "shield_until": ShieldRules.new_player_until(catalog, now), "last_seen": now,
+		"device": device, "lock": {}, "attacking": {}}
+
+
+## Whether the attack can begin at `now`; "" or a code.
+static func check_begin(catalog: Catalog, attacker_base: Dictionary, attacker_guard: Dictionary,
+		defender_base: Dictionary, defender_guard: Dictionary, now: int) -> String:
+	if catalog.online.is_empty():
+		return ERR_NO_RULES
+	return _check_begin(catalog, _advanced(catalog, attacker_base, now), attacker_guard,
+		_advanced(catalog, defender_base, now), defender_guard, now)
+
+
+## Begins an attack: freezes the battle's setup (the attacker's army, abilities and levels, the
+## defender's buildings and stores, both advanced to `now`, and the seed), locks the defender until
+## the attack expires and takes the attack's cost off the attacker's shield. Nothing is spent yet.
+## `battle_rules` is the stamp of the rules that will play it (BattleSim.rules_stamp), kept as it
+## comes. The answer adds "attack", the object written, {} with an error.
+static func begin(catalog: Catalog, attacker_base: Dictionary, attacker_guard: Dictionary,
+		defender_base: Dictionary, defender_guard: Dictionary, attack_id: String, seed_value: int, now: int,
+		battle_rules: String = "") -> Dictionary:
+	if catalog.online.is_empty():
+		return _not_begun(ERR_NO_RULES)
+	if attack_id.is_empty():
+		return _not_begun(ERR_BAD_ID)
+	var attacker := _advanced(catalog, attacker_base, now)
+	var defender := _advanced(catalog, defender_base, now)
+	var error := _check_begin(catalog, attacker, attacker_guard, defender, defender_guard, now)
+	if error != "":
+		return _not_begun(error)
+	var mine: Dictionary = Catalog.ints(attacker_guard)
+	var theirs: Dictionary = Catalog.ints(defender_guard)
+	var expires_at := now + catalog.battle_seconds + int(catalog.online["attack"]["grace_seconds"])
+	var save := attacker.to_dict()
+	var attack := {
+		"attack_id": attack_id,
+		"attacker": mine["user_id"],
+		"defender": theirs["user_id"],
+		"setup": {
+			# A number JSON's floats hold exactly, and all SeededRng reads of a seed.
+			"seed": seed_value & SeededRng.MASK_32,
+			"attacker": {"army": save["army"], "unit_levels": save["unit_levels"],
+				"abilities": save["abilities"]["stock"], "ability_levels": save["abilities"]["levels"]},
+			"defender": BaseSnapshot.defender_of(defender),
+			"commands": [],
+		},
+		"commands": [],
+		"result": {},
+		"battle_rules": battle_rules,
+		"begun_at": now,
+		"expires_at": expires_at,
+		"state": OPEN,
+		"answer": {},
+	}
+	mine["shield_until"] = ShieldRules.after_attacking(catalog, int(mine["shield_until"]), now)
+	mine["attacking"] = {"attack_id": attack_id, "until": expires_at}
+	theirs["lock"] = {"attacker": mine["user_id"], "attack_id": attack_id, "until": expires_at}
+	return {"error": "", "writes": [_write(ATTACKS, attack_id, "", attack), _own(GUARD, mine), _own(GUARD, theirs)],
+		"events": [], "attack": attack.duplicate(true)}
+
+
+## Settles an attack with `verified`, what the server's own run of the battle gave (BattleVerify.run):
+## {"result": BattleSim's result, "matches": whether the attacker's claim agreed, "refused": why the
+## battle could not be run, or ""}. The attacker's base gets `attack_settled` (the units and abilities spent, the
+## loot and the win bonus banked), the defender's `defence_loss`; the points move, the defender
+## earns a shield, the lock is released and each side gets a row in its log. A refused battle,
+## or one that comes at or after the attack's expiry, closes as `expire` does.
+##
+## The answer adds "corrected" (the attacker's claim does not stand) and "outcome" ({"attack_id",
+## "state", "refused", "stars", "destruction", "loot", "bonus", "points": the attacker's change}).
+## It is kept with the attack: settling or expiring one that is closed gives the first answer
+## again, with nothing to write. An error comes with "corrected" false and "outcome" {}:
+## `wrong_player` when a card, a guard or a base is not the attack's player's, `bad_battle` when `verified` is
+## not what BattleVerify gives; the attack stays open.
+static func settle(catalog: Catalog, attack: Dictionary, verified: Dictionary, attacker_player: Dictionary,
+		defender_player: Dictionary, attacker_base: Dictionary, defender_base: Dictionary,
+		attacker_guard: Dictionary, defender_guard: Dictionary, now: int) -> Dictionary:
+	if attack["state"] != OPEN:
+		return _first_answer(attack)
+	if not _are_theirs(attack, attacker_player, defender_player, attacker_guard, defender_guard) \
+			or not _is_linked(attacker_base, attack["attacker"]) or not _is_linked(defender_base, attack["defender"]):
+		return _not_closed(ERR_WRONG_PLAYER)
+	if not _is_verified(verified):
+		return _not_closed(ERR_BAD_BATTLE)
+	var refused: String = verified["refused"]
+	if refused != "" or now >= int(attack["expires_at"]):
+		return _close_unfought(catalog, attack, refused, true, attacker_player, defender_player, attacker_guard,
+			defender_guard, now)
+	var id := str(attack["attack_id"])
+	var result: Dictionary = Catalog.ints(verified["result"])
+	var stars: int = result["stars"]
+	var loot: Dictionary = result["loot"]
+	var attacker := _advanced(catalog, attacker_base, now)
+	var defender := _advanced(catalog, defender_base, now)
+	var tier := LeagueRules.tier_of(catalog, int(attacker_player["points"]))
+	var bonus := LeagueRules.bonus(catalog, tier, stars, attacker.capacities())
+	var banked := {}
+	var taken := {}
+	for res: String in catalog.resources:
+		banked[res] = int(loot.get(res, 0)) + bonus[res]
+		taken[res] = mini(int(loot.get(res, 0)), defender.resources[res])
+	var settled := {"op": "attack_settled", "seq": attacker.online_seq + 1, "attack_id": id,
+		"deployed": result["deployed"], "abilities_used": result["abilities_used"], "loot": banked}
+	var loss := {"op": "defence_loss", "seq": defender.online_seq + 1, "attack_id": id, "loot": loot}
+	for error: String in [attacker.apply(settled, now), defender.apply(loss, now)]:
+		if error != "":
+			return _not_closed(error)
+	var closed: Dictionary = Catalog.ints(attack)
+	closed["commands"] = result["commands"]
+	result.erase("commands")
+	closed["result"] = result
+	closed["state"] = SETTLED
+	var outcome := {"attack_id": id, "state": SETTLED, "refused": "", "stars": stars,
+		"destruction": result["destruction"], "loot": loot, "bonus": bonus}
+	var events := [{"user_id": closed["attacker"], "event": settled}, {"user_id": closed["defender"], "event": loss}]
+	var answer := _close(catalog, closed, outcome, taken, events, not verified["matches"], attacker_player,
+		defender_player, attacker_guard, defender_guard, now)
+	answer["writes"].append(_next_base(closed["attacker"], attacker, attacker_base))
+	answer["writes"].append(_next_base(closed["defender"], defender, defender_base))
+	return answer
+
+
+## Closes an attack that expired unsubmitted: a defeat with no commands, so the points of one are
+## lost and nothing else changes hands. No base changes and there is no event. It answers as `settle`
+## does; its errors are `wrong_player`, and `not_expired` before the attack's `expires_at`.
+static func expire(catalog: Catalog, attack: Dictionary, attacker_player: Dictionary, defender_player: Dictionary,
+		attacker_guard: Dictionary, defender_guard: Dictionary, now: int) -> Dictionary:
+	if attack["state"] != OPEN:
+		return _first_answer(attack)
+	if not _are_theirs(attack, attacker_player, defender_player, attacker_guard, defender_guard):
+		return _not_closed(ERR_WRONG_PLAYER)
+	if now < int(attack["expires_at"]):
+		return _not_closed(ERR_NOT_EXPIRED)
+	return _close_unfought(catalog, attack, "", false, attacker_player, defender_player, attacker_guard, defender_guard, now)
+
+
+# --- Internals -----------------------------------------------------------------
+
+static func _check_begin(catalog: Catalog, attacker: BaseState, attacker_guard: Dictionary, defender: BaseState,
+		defender_guard: Dictionary, now: int) -> String:
+	if not _is_same(attacker.online_account, attacker_guard.get("user_id")) \
+			or not _is_same(defender.online_account, defender_guard.get("user_id")):
+		return ERR_WRONG_PLAYER
+	if attacker_guard["user_id"] == defender_guard["user_id"]:
+		return ERR_SELF
+	var attacking: Dictionary = attacker_guard["attacking"]
+	if not attacking.is_empty() and int(attacking["until"]) > now:
+		return ERR_ATTACKING
+	var error := Matchmaking.check_levels(catalog, attacker.cc_level(), defender.cc_level())
+	if error == "":
+		error = Matchmaking.check_guard(catalog, defender_guard, now)
+	if error == "" and attacker.housing_used() == 0:
+		error = ERR_NO_ARMY
+	return error
+
+
+static func _are_theirs(attack: Dictionary, attacker_player: Dictionary, defender_player: Dictionary,
+		attacker_guard: Dictionary, defender_guard: Dictionary) -> bool:
+	return _is_same(attacker_player.get("user_id"), attack["attacker"]) \
+		and _is_same(attacker_guard.get("user_id"), attack["attacker"]) \
+		and _is_same(defender_player.get("user_id"), attack["defender"]) \
+		and _is_same(defender_guard.get("user_id"), attack["defender"])
+
+
+## Whether a stored base is linked to the account `user_id`.
+static func _is_linked(base: Dictionary, user_id: Variant) -> bool:
+	var online: Variant = base.get("online")
+	return typeof(online) == TYPE_DICTIONARY and _is_same((online as Dictionary).get("account"), user_id)
+
+
+## Whether two values are one user's id: the types first, since comparing a String with a number is
+## an error.
+static func _is_same(a: Variant, b: Variant) -> bool:
+	return typeof(a) == TYPE_STRING and typeof(b) == TYPE_STRING and a != "" and a == b
+
+
+## Whether `verified` has the shape of BattleVerify's answer, every part of the result that settling
+## reads or keeps included; a refused battle has no result to look at.
+static func _is_verified(verified: Dictionary) -> bool:
+	if typeof(verified.get("refused")) != TYPE_STRING or typeof(verified.get("matches")) != TYPE_BOOL \
+			or typeof(verified.get("result")) != TYPE_DICTIONARY:
+		return false
+	if verified["refused"] != "":
+		return true
+	var result: Dictionary = verified["result"]
+	for field: String in ["stars", "destruction", "ticks", "hash"]:
+		if BaseState.bounded_whole(result.get(field)) < 0:
+			return false
+	if int(result["stars"]) > 3 or int(result["destruction"]) > 100 or typeof(result.get("commands")) != TYPE_ARRAY:
+		return false
+	for command: Variant in result["commands"]:
+		if typeof(command) != TYPE_DICTIONARY:
+			return false
+	for field: String in ["deployed", "abilities_used", "loot"]:
+		if typeof(result.get(field)) != TYPE_DICTIONARY:
+			return false
+		for key: Variant in result[field]:
+			if BaseState.bounded_whole(result[field][key]) < 0:
+				return false
+	return true
+
+
+static func _close_unfought(catalog: Catalog, attack: Dictionary, refused: String, corrected: bool,
+		attacker_player: Dictionary, defender_player: Dictionary, attacker_guard: Dictionary,
+		defender_guard: Dictionary, now: int) -> Dictionary:
+	var closed: Dictionary = Catalog.ints(attack)
+	closed["state"] = EXPIRED
+	var outcome := {"attack_id": closed["attack_id"], "state": EXPIRED, "refused": refused, "stars": 0,
+		"destruction": 0, "loot": {}, "bonus": {}}
+	return _close(catalog, closed, outcome, {}, [], corrected, attacker_player, defender_player, attacker_guard,
+		defender_guard, now)
+
+
+## What every closed attack shares: the points, the shield, the lock and the open attack released (each
+## only if it is still this attack's), the logs, and the answer kept in `attack`, which is
+## the caller's own copy. `taken` is what the defender really lost.
+static func _close(catalog: Catalog, attack: Dictionary, outcome: Dictionary, taken: Dictionary, events: Array,
+		corrected: bool, attacker_player: Dictionary, defender_player: Dictionary, attacker_guard: Dictionary,
+		defender_guard: Dictionary, now: int) -> Dictionary:
+	var id: String = attack["attack_id"]
+	var stars: int = outcome["stars"]
+	var attacker: Dictionary = Catalog.ints(attacker_player)
+	var defender: Dictionary = Catalog.ints(defender_player)
+	var points := LeagueRules.points_for(catalog, attacker["points"], defender["points"], stars)
+	outcome["points"] = points
+	attacker["points"] += points
+	defender["points"] -= points
+	for player: Dictionary in [attacker, defender]:
+		player["tier"] = LeagueRules.tier_of(catalog, player["points"])
+	var mine: Dictionary = Catalog.ints(attacker_guard)
+	var theirs: Dictionary = Catalog.ints(defender_guard)
+	if mine["attacking"].get("attack_id", "") == id:
+		mine["attacking"] = {}
+	if theirs["lock"].get("attack_id", "") == id:
+		theirs["lock"] = {}
+	if stars > 0:
+		theirs["shield_until"] = maxi(theirs["shield_until"], now + ShieldRules.shield_after(catalog, stars))
+	attack["answer"] = {"events": events, "corrected": corrected, "outcome": outcome}
+	var answer := _first_answer(attack)
+	answer["writes"] = [
+		_write(ATTACKS, id, "", attack),
+		_own(PLAYER, attacker), _own(PLAYER, defender),
+		_own(GUARD, mine), _own(GUARD, theirs),
+		_row("attack", attacker, defender, outcome, outcome["loot"], outcome["bonus"], points, now),
+		_row("defence", defender, attacker, outcome, taken, {}, -points, now),
+	]
+	return answer
+
+
+## The answer kept with a closed attack, with nothing to write.
+static func _first_answer(attack: Dictionary) -> Dictionary:
+	var answer: Dictionary = Catalog.ints(attack["answer"])
+	answer["error"] = ""
+	answer["writes"] = []
+	return answer
+
+
+## One side's row of the battle log. `loot` is what the attacker took or the defender lost.
+static func _row(side: String, player: Dictionary, opponent: Dictionary, outcome: Dictionary, loot: Dictionary,
+		bonus: Dictionary, points: int, now: int) -> Dictionary:
+	return _write(BATTLE_LOG, outcome["attack_id"], player["user_id"], {
+		"attack_id": outcome["attack_id"], "side": side, "opponent": opponent["user_id"],
+		"opponent_name": opponent["name"], "stars": outcome["stars"], "destruction": outcome["destruction"],
+		"loot": loot, "bonus": bonus, "points": points, "at": now})
+
+
+static func _advanced(catalog: Catalog, base: Dictionary, now: int) -> BaseState:
+	var state := BaseState.from_dict(catalog, base)
+	state.advance_to(now)
+	return state
+
+
+## The write of a base an event was applied to: the next revision, by the device that wrote it last.
+static func _next_base(user_id: String, state: BaseState, before: Dictionary) -> Dictionary:
+	return _write(BASE, user_id, user_id, BaseSnapshot.stored_state(state, int(before["rev"]) + 1, str(before["device"])))
+
+
+## The write of an object a player has one of, keyed by the player.
+static func _own(collection: String, value: Dictionary) -> Dictionary:
+	return _write(collection, value["user_id"], value["user_id"], value)
+
+
+static func _write(collection: String, key: String, user_id: String, value: Dictionary) -> Dictionary:
+	return {"collection": collection, "key": key, "user_id": user_id, "value": value}
+
+
+static func _not_begun(error: String) -> Dictionary:
+	return {"error": error, "writes": [], "events": [], "attack": {}}
+
+
+static func _not_closed(error: String) -> Dictionary:
+	return {"error": error, "writes": [], "events": [], "corrected": false, "outcome": {}}

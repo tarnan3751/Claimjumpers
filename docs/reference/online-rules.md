@@ -21,7 +21,7 @@ dictionaries, `now` as unix seconds and a seed where it draws. One that changes 
  "events": [{"user_id", "event": a BaseState command with its "seq"}, ...]}
 ```
 
-with more keys of its own. The host stores `writes` in one batch, all or none, and hands each event
+with more keys of its own, always all of them, an error or not. The host stores `writes` in one batch, all or none, and hands each event
 to its player; an error comes with neither. The inputs are never changed. They may be fresh from
 JSON, every number a float; what comes out holds ints.
 
@@ -141,3 +141,79 @@ seeded from the host's seed through `Sector.mix`, so seeds one apart draw unrela
 `refresh_seconds_left(catalog, offered_at, attacked_at, now)` is the wait for a new free set:
 `refresh_seconds` after the last, none once an attack has begun since. The host keeps the set and
 the two times.
+
+## An attack (`attack_rules.gd`)
+
+**`begin(catalog, attacker_base, attacker_guard, defender_base, defender_guard, attack_id, seed, now,
+battle_rules = "")`** advances both stored bases to `now` and freezes the battle: the attacker's
+army, abilities and their levels, the defender's buildings and stores, and the seed (its low 32 bits,
+all `SeededRng` reads and exact in JSON). It writes the `attacks` object, open until the battle's
+length plus `grace_seconds` from `now`, locks the defender and marks the attacker as attacking until
+then, and takes the attack's cost off the attacker's shield. Nothing is spent. `battle_rules` is the
+stamp of the rules the host verifies with (`BattleSim.rules_stamp`, `battle.md`), kept so that a replay
+knows them. The answer adds `attack`, the object. An empty `attack_id` is refused as `bad_attack_id`.
+
+`check_begin`, with the same arguments less the id, the seed and the stamp, gives the code alone.
+In order:
+
+| Code | When |
+| --- | --- |
+| `no_online_rules` | The catalog has no `online.json`. |
+| `wrong_player` | A base is not linked to the account its guard names, or not linked at all. |
+| `own_base` | Both guards are one player's. |
+| `attack_open` | The attacker has an attack open. |
+| `needs_command_center_level`, `target_out_of_range` | `check_levels`. |
+| `target_shielded`, `target_under_attack`, `target_online` | `check_guard`. |
+| `no_army` | The attacker has no unit housed. |
+
+**`settle(catalog, attack, verified, attacker_player, defender_player, attacker_base, defender_base,
+attacker_guard, defender_guard, now)`** closes the attack with the server's own run of the battle:
+`verified` is `{"result", "matches", "refused"}`, the sim's result of the frozen setup with the
+attacker's commands, whether the attacker's claim agreed with it, and why it could not be run, or
+`""`: what `BattleVerify.run` answers. The verified result alone counts, whatever was claimed.
+
+It refuses, writing nothing and leaving the attack open, with `wrong_player` when a card, a guard or a
+base is not that of the attack's attacker or defender, and with `bad_battle` when `verified` is not of that
+shape. A base says whose it is by its `online.account`: a host links a base with the user id as its
+account (`core-economy.md`, the `link` op), and an unlinked one takes no part in an attack, since it
+can receive no event.
+
+- The attacker's event is `attack_settled`: the units deployed and the abilities used, and the loot
+  with the win bonus of the tier they attacked from. The defender's is `defence_loss`, the loot
+  (`core-economy.md`, **Events from a server**).
+- Each event is applied to the stored base there and then, by the op the client will apply, so the
+  next raider meets the reduced stores. The numbers are the stored bases' next.
+- The loot is the frozen battle's. The defender loses no more than is left to lose; the attacker
+  still receives what the battle gave.
+- The points move, by the points both have now. A defence with a star against it earns its shield,
+  which never shortens one already there. The lock and the open attack are released, if they are
+  still this attack's.
+- The writes are the attack, both cards, both guards, a `battle_log` row a side and both bases.
+
+The answer adds `corrected`, true when the attacker's claim does not stand, and `outcome`:
+`{"attack_id", "state", "refused", "stars", "destruction", "loot", "bonus", "points"}`, the points
+the attacker's.
+
+**`expire(catalog, attack, attacker_player, defender_player, attacker_guard, defender_guard, now)`**
+closes an attack nobody submitted, from `expires_at` on (`not_expired` before, `wrong_player` as
+`settle`): a defeat with no
+commands. The points of a defeat move; no unit is spent, nothing is looted, no base changes and no
+event is sent. `settle` closes an attack the same way when the battle was refused, or when it comes
+at `expires_at` or later: the lock is over by then, and another raider may be inside.
+
+**A closed attack stays closed.** `settle` and `expire` keep their answer in the attack, and called
+again they return it with nothing to write, whatever they are given, so a client that lost the
+answer asks again safely.
+
+## Determinism
+
+The same inputs give the same answer on every host. The rules read no clock and draw only through
+`SeededRng`; amounts are integers and division rounds towards 0; candidates are sorted by id before a
+draw and buildings listed by id; the resources go in the catalog's order. JSON changes nothing:
+ids, seeds, times and amounts all fit a float exactly, and every number is made an int on the way
+in. A battle is settled from its frozen setup and its commands, both kept in the `attacks` object
+with the stamp of the rules that played it, so it can be run again.
+
+On the development Mac, loading a stored maxed base (363 buildings, 33 KB of JSON), advancing it an
+hour and saving it takes 2.2 ms; `check_save` takes 6 ms on it, `begin` 4.5 ms and `settle` 7 ms, the
+battle's own run not counted.
