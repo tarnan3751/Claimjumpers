@@ -68,6 +68,11 @@ func run(main: MainScript) -> void:
 	var real := MainScript.DEFAULT_SAVE_PATH
 	var real_saved := func() -> int: return FileAccess.get_modified_time(real) if FileAccess.file_exists(real) else 0
 	var real_saved_before: int = real_saved.call()
+	# What a write of the save killed in the middle leaves beside it.
+	var cut := main.save_path + AtomicFile.TEMPORARY
+	var leftover := FileAccess.open(cut, FileAccess.WRITE)
+	leftover.store_string('{"version": 6, "buildings": [')
+	leftover.close()
 	main.hud.template_button().pressed.emit()
 	var toast := main.get_tree().create_timer(TOAST_SECONDS)
 	var state: BaseState = main.state
@@ -108,6 +113,7 @@ func run(main: MainScript) -> void:
 	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(main.save_path))
 	check(main.save_path == harness.save_path and (saved["buildings"] as Array).size() == state.buildings.size()
 		and real_saved.call() == real_saved_before, "saved to %s, %s untouched" % [main.save_path, real])
+	check(not FileAccess.file_exists(cut), "the save took the place of what a killed write had left")
 
 	# Every footprint with its model's height, and every turning part with its pose.
 	var feet: Array[Rect2i] = []

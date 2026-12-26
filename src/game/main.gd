@@ -650,11 +650,9 @@ func _load_or_create() -> BaseState:
 func _save() -> void:
 	if state == null:
 		return
-	var file := FileAccess.open(save_path, FileAccess.WRITE)
-	if file == null:
-		push_warning("Could not save the base: %s" % error_string(FileAccess.get_open_error()))
-		return
-	file.store_string(JSON.stringify(state.to_dict(), "\t"))
+	var error := AtomicFile.write(save_path, JSON.stringify(state.to_dict(), "\t"))
+	if error != OK:
+		push_warning("Could not save the base: %s" % error_string(error))
 
 
 static func _quit_frames_from_args() -> int:

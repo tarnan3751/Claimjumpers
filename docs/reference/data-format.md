@@ -555,7 +555,8 @@ Rebalancing `data/` never touches it.
 
 `user://base.json` by default; a `--save-path=<file>` user argument (after `--` on the command
 line) replaces it, which is how the gate and the harness keep off the real save. Written by
-`main.gd` as the pretty-printed `BaseState.to_dict()`:
+`main.gd` as the pretty-printed `BaseState.to_dict()`, through a temporary file beside it that then
+takes its name (`AtomicFile`), so a write cut short leaves the last save whole:
 
 ```json
 {
