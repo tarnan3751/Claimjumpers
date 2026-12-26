@@ -28,6 +28,12 @@ extends RefCounted
 ## Expeditions (src/core/expedition): the base keeps a sector of fields (Sector), laid out by
 ## OutpostGenerator against the snapshot of the base taken at the epoch's scan; `scan` starts the
 ## next epoch, at most once every rules.expedition.scan_seconds after the first.
+##
+## Events from a server (docs/reference/online-rules.md): `attack_settled` and `defence_loss` are what
+## an attack does to the attacker's and to the defender's base. Each carries the account's next
+## sequence number (`online_seq` + 1), so every copy of the base applies it once and in order. An
+## event clamps to what the base has and is never refused for a shortage or for an id the catalog
+## does not know: one that could not be applied would block every event after it.
 
 ## Emitted after anything visible changes: resources, buildings, levels, timers, the army.
 signal changed
@@ -74,6 +80,10 @@ const ERR_NOT_FOUNDRY := "not_a_foundry"
 const ERR_FOUNDRY_LEVEL := "needs_foundry_level"
 const ERR_STOCK_ROOM := "not_enough_stock_room"
 const ERR_NOT_ENOUGH_ABILITIES := "not_enough_abilities"
+const ERR_BAD_ACCOUNT := "bad_account"
+const ERR_BAD_CLOCK := "bad_clock"
+const ERR_BAD_EVENT := "bad_event"
+const ERR_BAD_SEQ := "bad_seq"
 
 ## training_status(): nothing queued; the head training; the head stopped with time left while
 ## the producer is busy (constructing or upgrading); the head finished and waiting for room in
@@ -185,6 +195,11 @@ static func create_new(base_catalog: Catalog, start_time: int) -> BaseState:
 ##   {"op": "raid_result", "battle": {seed, attacker, defender, commands}, "result": {...},
 ##    "expedition": {"epoch": int, "index": int}, "battle_rules": String}   (the last two optional)
 ##   {"op": "scan"}
+##   {"op": "link", "account": String, "seq": int}
+##   {"op": "rebase_clock", "to": int}
+##   {"op": "attack_settled", "seq": int, "attack_id": String, "deployed": {unit: int},
+##    "abilities_used": {ability: int}, "loot": {resource: int}}
+##   {"op": "defence_loss", "seq": int, "attack_id": String, "loot": {resource: int}}
 func apply(command: Dictionary, at_time: int) -> String:
 	advance_to(at_time)
 	var result := ""
@@ -214,6 +229,14 @@ func apply(command: Dictionary, at_time: int) -> String:
 			result = _raid_result(command)
 		"scan":
 			result = _scan()
+		"link":
+			result = _link(command)
+		"rebase_clock":
+			result = _rebase_clock(bounded_whole(command.get("to")))
+		"attack_settled":
+			result = _attack_settled(command)
+		"defence_loss":
+			result = _defence_loss(command)
 		_:
 			result = ERR_UNKNOWN_OP
 	if result == "":
@@ -451,6 +474,30 @@ func check_scan() -> String:
 	if scan_seconds_left() > 0:
 		return ERR_SCAN_COOLDOWN
 	return ""
+
+
+## Whether the base can be tied to `command`'s account at its sequence number.
+func check_link(command: Dictionary) -> String:
+	if typeof(command.get("account")) != TYPE_STRING or str(command["account"]).is_empty():
+		return ERR_BAD_ACCOUNT
+	if bounded_whole(command.get("seq")) < 0:
+		return ERR_BAD_SEQ
+	return ""
+
+
+## Whether the base's clock can be set back to `to`: a time after 0 and before `now`.
+func check_rebase_clock(to: int) -> String:
+	if to <= 0 or to >= now:
+		return ERR_BAD_CLOCK
+	return ""
+
+
+func check_attack_settled(command: Dictionary) -> String:
+	return _check_event(command, ["deployed", "abilities_used", "loot"])
+
+
+func check_defence_loss(command: Dictionary) -> String:
+	return _check_event(command, ["loot"])
 
 
 # --- Time ----------------------------------------------------------------------
@@ -1218,6 +1265,104 @@ func _scan() -> String:
 	return ""
 
 
+func _link(command: Dictionary) -> String:
+	var error := check_link(command)
+	if error != "":
+		return error
+	online_account = str(command["account"])
+	online_seq = bounded_whole(command["seq"])
+	return ""
+
+
+## Sets the clock back to `to` and every stored time back by as much, so what is left on each timer,
+## and how long ago each raid was, stays the same: for a base that ran on a clock ahead of the
+## server's, which would otherwise stand still until the server's caught up. A time of 0 is a
+## timer that is not set and stays 0; a set one is after `now` here (advance_to has finished the
+## rest), so it stays above 0.
+func _rebase_clock(to: int) -> String:
+	var error := check_rebase_clock(to)
+	if error != "":
+		return error
+	var back := now - to
+	for id: int in buildings:
+		if buildings[id].is_busy():
+			buildings[id].finish_at -= back
+	for id: int in training:
+		if training[id].is_running():
+			training[id].done_at -= back
+	for id: int in making:
+		if making[id].is_running():
+			making[id].done_at -= back
+	if is_researching():
+		research_done_at -= back
+	if sector.epoch > 0:
+		sector.last_scan -= back
+	for raid: Dictionary in raids:
+		# Raids load unchecked (from_dict), so one with no time in it is left as it is.
+		var at: Variant = raid.get("at")
+		if typeof(at) in [TYPE_INT, TYPE_FLOAT] and bounded_whole(absf(at)) >= 0:
+			raid["at"] = int(at) - back
+	now = to
+	return ""
+
+
+## The attacker's side of an attack: the units deployed and the abilities used are spent, as many as
+## there are, and the loot comes home up to storage.
+func _attack_settled(command: Dictionary) -> String:
+	var error := check_attack_settled(command)
+	if error != "":
+		return error
+	var deployed: Dictionary = command["deployed"]
+	for unit: Variant in deployed:
+		if catalog.has_unit(str(unit)):
+			army[str(unit)] = maxi(0, army[str(unit)] - BattleMath.whole(deployed[unit]))
+	var used: Dictionary = command["abilities_used"]
+	for ability: Variant in used:
+		if catalog.has_ability(str(ability)):
+			ability_stock[str(ability)] = maxi(0, ability_stock[str(ability)] - BattleMath.whole(used[ability]))
+	_refund(_known_amounts(command["loot"]))
+	online_seq += 1
+	return ""
+
+
+## The defender's side: the loot goes, no more of a resource than is stored.
+func _defence_loss(command: Dictionary) -> String:
+	var error := check_defence_loss(command)
+	if error != "":
+		return error
+	var loot := _known_amounts(command["loot"])
+	for res: String in loot:
+		resources[res] -= mini(loot[res], resources[res])
+	online_seq += 1
+	return ""
+
+
+## An event is an attack's (`attack_id`, not empty), each of its `fields` an object of whole amounts
+## up to MAX_WHOLE, and the next in the account's sequence.
+func _check_event(command: Dictionary, fields: Array[String]) -> String:
+	if typeof(command.get("attack_id")) != TYPE_STRING or str(command["attack_id"]).is_empty():
+		return ERR_BAD_EVENT
+	for field: String in fields:
+		if typeof(command.get(field)) != TYPE_DICTIONARY:
+			return ERR_BAD_EVENT
+		var amounts: Dictionary = command[field]
+		for key: Variant in amounts:
+			if bounded_whole(amounts[key]) < 0:
+				return ERR_BAD_EVENT
+	if bounded_whole(command.get("seq")) != online_seq + 1:
+		return ERR_BAD_SEQ
+	return ""
+
+
+## An event's amounts of the resources the catalog has, as ints.
+func _known_amounts(amounts: Dictionary) -> Dictionary[String, int]:
+	var known: Dictionary[String, int] = {}
+	for res: Variant in amounts:
+		if catalog.resources.has(str(res)):
+			known[str(res)] = BattleMath.whole(amounts[res])
+	return known
+
+
 ## Records the Command Center level and the capacity the sector's fields are laid out against.
 func _snapshot_sector() -> void:
 	sector.snapshot(cc_level(), capacities())
@@ -1479,12 +1624,13 @@ func _pay(cost: Dictionary, times: int = 1) -> void:
 		resources[key] = resources.get(key, 0) - int(cost[res]) * times
 
 
-## Gives `amount` back, up to storage; like production, it never removes what is there.
+## Gives `amount` back, up to storage; like production, it never removes what is there. Clamped to the
+## room before it is added, so no amount overflows.
 func _refund(amount: Dictionary) -> void:
 	for res: Variant in amount:
 		var key := str(res)
 		var before: int = resources.get(key, 0)
-		resources[key] = maxi(before, mini(capacity(key), before + int(amount[res])))
+		resources[key] = before + maxi(0, mini(int(amount[res]), capacity(key) - before))
 
 
 func _stats(building: BuildingState) -> Dictionary:

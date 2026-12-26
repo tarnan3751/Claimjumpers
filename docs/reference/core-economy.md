@@ -105,6 +105,10 @@ emits `changed`. A failed command changes nothing and charges nothing. The ops, 
 | `{"op": "cancel_making", "id": int, "ability": String}` | `check_cancel_making(id, ability)` | Removes the newest queued `ability` from Foundry `id`'s queue and refunds its `make_cost` at the level it was paid for, up to storage. |
 | `{"op": "raid_result", "battle": {...}, "result": {...}, "expedition": {"epoch", "index"}}` | `check_raid_result(command)` | Spends the units deployed and the abilities used, adds the loot up to storage and keeps the raid (**Raids**). `expedition` is optional: with it, a raid with a star clears that field of the sector (**Expeditions**). So is `battle_rules` (**Raids**). |
 | `{"op": "scan"}` | `check_scan()` | Starts the sector's next epoch: new fields, none cleared, the snapshot retaken (**Expeditions**). |
+| `{"op": "link", "account": String, "seq": int}` | `check_link(command)` | Ties the base to an account and sets its sequence number (**Events from a server**). |
+| `{"op": "rebase_clock", "to": int}` | `check_rebase_clock(to)` | Sets `now` back to `to` and every stored time back by as much, so the time left on every timer is unchanged. |
+| `{"op": "attack_settled", "seq": int, "attack_id": String, "deployed": {unit: int}, "abilities_used": {ability: int}, "loot": {res: int}}` | `check_attack_settled(command)` | Event: spends the units and the abilities, as many as there are, and banks the loot up to storage. |
+| `{"op": "defence_loss", "seq": int, "attack_id": String, "loot": {res: int}}` | `check_defence_loss(command)` | Event: takes the loot, no more of a resource than is stored. |
 
 `"cell"` may also be a `Vector2i`; anything else becomes `(-1, -1)` and fails as `blocked`.
 
@@ -160,6 +164,12 @@ Checks, in the order they are made:
   out (the defender compared as JSON with sorted keys after `Catalog.ints`, so a command parsed
   from JSON matches).
 - `check_scan()`: `scan_cooldown` while `scan_seconds_left()` is above 0.
+- `check_link(command)`: `bad_account` unless `account` is a string that is not empty; `bad_seq`
+  unless `seq` is whole, from 0 to `MAX_WHOLE` (2^53 − 1).
+- `check_rebase_clock(to)`: `bad_clock` unless `to` is after 0 and before `now`.
+- `check_attack_settled(command)`, `check_defence_loss(command)`: `bad_event` unless `attack_id` is a
+  string that is not empty and each amount object is there with whole amounts from 0 to `MAX_WHOLE`;
+  `bad_seq` unless `seq` is `online_seq + 1`. Nothing else refuses an event.
 - Level requirements (`_check_level_requirements(stats)`): `needs_command_center_level` when
   `requires_cc` (default 1) exceeds `cc_level()`; `no_free_builder` when `build_seconds > 0`
   and `builders_free() <= 0`; `insufficient_resources` unless `can_afford(cost)`.
@@ -192,6 +202,10 @@ Checks, in the order they are made:
 | `ERR_FOUNDRY_LEVEL` | `needs_foundry_level` |
 | `ERR_STOCK_ROOM` | `not_enough_stock_room` |
 | `ERR_NOT_ENOUGH_ABILITIES` | `not_enough_abilities` |
+| `ERR_BAD_ACCOUNT` | `bad_account` |
+| `ERR_BAD_CLOCK` | `bad_clock` |
+| `ERR_BAD_EVENT` | `bad_event` |
+| `ERR_BAD_SEQ` | `bad_seq` |
 
 `Hud.ERROR_TEXT` maps these to player-facing text (`hud.md`, **Messages**); a code it does not
 know shows as the raw code.
@@ -335,6 +349,29 @@ A command may carry `battle_rules`, a stamp naming the rules that played the bat
 it on the raid as it came and reads nothing from it (`bad_raid` unless it is a string). `apply` runs `_resume_training()` after it, as after every
 command, so a trained unit waiting for room is housed in the room the raid freed, and a made
 ability waiting for room in the stock is stocked.
+
+### Events from a server
+
+Everything a server does to a base is an event: a command carrying `seq`, the account's next number.
+The server applies it to its stored copy (`online-rules.md`) and the client to its own with the
+same op, so both take the same step. The number is what makes that safe to repeat: an event that
+arrives twice, or before the one it follows, is refused with `bad_seq` and changes nothing, and a
+client that sees a number at or below its `online_seq` can drop the event.
+
+An event is settled by the time it arrives, so it is never refused for what the base lacks. The two
+copies can differ (the base trained, spent or collected since), so an event takes what there is:
+units and abilities down to 0, loot out down to 0, loot in up to storage. A unit, an ability or a
+resource the catalog does not have is passed over. A refusal there would block every later event
+for good.
+
+`rebase_clock` is for a base that ran on a clock ahead of the server's: its `now` is in the server's
+future, so `advance_to` would ignore the time until the server's clock caught up. It moves
+`now` and, by the same amount, each running timer (a busy building's `finish_at`, a running
+training or making head's `done_at`, a research's `research_done_at`), the sector's `last_scan` once
+there has been a scan, and each kept raid's `at`. A timer that is not set stays 0, and a stopped
+head's `left` is a length of time, not a time. `last_scan` and `at` can fall below 0 when `to` is
+small, which reads as long ago. A kept raid is loaded unchecked, so one whose `at` is not a time keeps
+it; everything else moves all the same.
 
 ### Expeditions
 
