@@ -36,6 +36,13 @@ func test_shipped_costs_fit_reachable_storage() -> void:
 					type, level, int(cost[res]), res, cc, reachable])
 
 
+func test_shipped_storage_stays_within_what_a_battle_can_loot() -> void:
+	# A base is bounded by its capacity, a defender by BattleVerify.MAX_STORED.
+	var catalog := Catalog.load_default()
+	for res: String in catalog.resources:
+		assert_true(_reachable_storage(catalog, res, catalog.max_cc_level()) <= BattleVerify.MAX_STORED, res)
+
+
 func test_shipped_curves_never_go_down() -> void:
 	var catalog := Catalog.load_default()
 	assert_eq(catalog.load_error, "")

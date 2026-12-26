@@ -127,6 +127,11 @@ Per level:
 `builders`, `capacity`, `hp`, `damage`, `range_cells`, `fire_ms` and the battle fields above are
 whole and non-negative when present.
 
+**Lowering a cap** (`storage`, the `capacity` of the housing or the Foundry, `max_count`) leaves what
+is over it in a base's save, which still loads and plays, but an online server refuses such a base's
+upload (`BaseSnapshot.check_save`, `online-rules.md`). So it needs a migration of the stored bases or
+a grace rule there.
+
 **Battle classes** (`Catalog.battle_class`), what a unit's `prefers` picks among, decided in this
 order: `hq` the Command Center; `wall` the type `rules.battle.wall` names; `trap` a type in
 `rules.battle.trap_category`; `defense` a type with `targets`, or whose level 1 has
