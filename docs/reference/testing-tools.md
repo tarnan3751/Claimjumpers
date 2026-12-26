@@ -58,6 +58,7 @@ when that level unlocks, and no curve (cost, `build_seconds`, `hp`, `produces`, 
 | `test/core/test_production.gd` | Production starting at completion, carried remainders, tick-size independence, storage caps, caps rising when a silo finishes, busy buildings not producing, a third resource. |
 | `test/core/test_research.gd` | Research: no lab, pay and level up (training at the new price), max level, lab level gating (an upgrade under way not counting), research going on while the lab upgrades, one at a time, the unit unlocked first, funds, the dev cheats; an ability's level (made at the new price, a queued one refunding its paid level), its refusals, the Foundry needed, one slot shared by units and abilities, its dev cheats; and one-second ticks equal to one big tick with a building, the research and a unit finishing in one second. |
 | `test/core/test_sector.gd` | The sector: its seed from the creation time, a seed per field and epoch, cleared fields sorted and unique, its save shape and cleaning on load; in the base, a new base's sector, the free first scan and the cooldown (refusals through `check_scan` and `apply` changing nothing), a scan's new fields against the base as it is (the snapshot held until then), `sector_fields`, `generate` reading the sector, the save round trip, a version 4 save migrating from its `now`, and a catalog without expeditions. |
+| `test/core/test_scripted_attack.gd` | The scripted attacks: every strategy using the whole army and every ability with no command refused, the same seed giving the same commands and another seed others, abilities leaving the deploys as they were, the tanks in the first wave, a level that is not a number taken as 1, no commands for an unknown strategy, a refused setup or a covered field. |
 | `test/core/test_seeded_rng.gd` | The frozen sequences for seeds 1 and 12345, range bounds, the zero seed. **These expected values never change.** |
 | `test/core/test_training.gd` | Training: queue and pay, units finishing in order, all-or-nothing counts, every refusal through its check and `apply`, a huge count refused before it is multiplied, `queue_of` handing out a copy, no Hangar, a producer under construction, the queue limit, two producers side by side, a busy producer pausing and resuming, an army above the housing waiting for a Hangar (and a Hangar being upgraded keeping its housing), a finished unit housed while its producer upgrades, the lowest id that fits housed first, a unit and a Hangar finishing in the same second, cancel and its refund, refusals, production untouched, the same commands giving the same state, and one-second ticks equal to one big tick. |
 
@@ -155,21 +156,10 @@ allowed level, as `gen_outposts.gd` does. An epoch's field count and the band of
 with the seed (`expeditions.md`), so a seed whose epoch 0 has no such field is skipped and the
 summary line says how many were. `--cc` also sets every unit's and ability's level to the
 highest a base of that level can have researched (its best Research Lab's) unless `--level` gives
-one level for all (3 by default; clamped to each). `--strategy` picks the attack, every draw from
-the tool's own `SeededRng`:
-
-- `random` (the default, the tool's original draw): one to four deploy points among the deploy
-  cells;
-- `edge`: three points on one drawn side of the field;
-- `two_edges`: two points on each of two drawn sides, the army alternating between them;
-- `waves`: three points on one drawn side, the tanks (a unit whose hull at its level is 150 or
-  more) first, the rest five seconds later.
-
-A point on a side is the deploy cell nearest the base on a line in from the field's edge. Each
-unit deploys at a tick in the first three seconds of its wave; then, for each ability
-`--abilities` names (none by default), a tick from 3 to 8 seconds and a cell: a swarm on one of the
-deploy points, a burst or a strike on a defence's cell. The abilities are drawn after the
-deploys, so an attack without them is the same as before. It writes one CSV row a seed (seed,
+one level for all (3 by default; clamped to each). `--strategy` picks the attack among
+`ScriptedAttack`'s (`battle.md`, **Scripted attacks**), drawn from the seed: `random` (the
+default), `edge`, `two_edges` or `waves`; `--abilities` names the abilities brought (none by
+default). It writes one CSV row a seed (seed,
 ticks, destruction, stars, loot per resource, units deployed, abilities used, the wall time in ms
 of the first run, stepped tick by tick with each step timed,
 the slowest tick's step in ms as `max_tick_ms`, each tick the faster of two runs, and the

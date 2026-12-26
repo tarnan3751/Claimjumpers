@@ -40,6 +40,7 @@ broken by id.
 | `battle_abilities.gd` | `BattleAbilities` | The abilities brought, left and used, the swarms at work and the strikes on their way; the ability phase (**Abilities**). |
 | `battle_events.gd` | `BattleEvents` | The last tick's events, for the view (**What the view reads**). |
 | `battle_math.gd` | `BattleMath` | Cell centres, `isqrt`, the squared distance to a rectangle, whole-number and cell parsing. |
+| `scripted_attack.gd` | `ScriptedAttack` | The commands of an attack played by a script (**Scripted attacks**). It runs no battle. |
 
 State lives in packed arrays of the class that writes them, never written from another object:
 an array written through a chain (`layout.hp[i] = v`) is copied first. Each array is sized at
@@ -262,6 +263,33 @@ the units deployed (all are spent, alive or not), `abilities_used` the abilities
 above 0; `{}` when none), `ticks` the ticks run, `hash` the final
 `state_hash()`.
 
+## Scripted attacks
+
+`ScriptedAttack.commands(catalog, setup, strategy, seed)` returns the commands that throw a
+setup's whole army and its abilities at its defender, for a simulated attacker and for the batch
+battles of `tools/sim_battles.gd`. It is a pure function: it reads the setup's attacker and the
+deploy zone and defences of its layout (any commands in the setup are ignored) and draws from a
+`SeededRng` of its own, seeded by the argument. `[]` when the strategy is unknown, the sim refuses
+the setup, or no cell is open to a deploy.
+
+| Strategy | Deploy points |
+| --- | --- |
+| `random` | One to four among the deploy cells. |
+| `edge` | Three on one drawn side of the field. |
+| `two_edges` | Two on each of two drawn sides, the army alternating between them. |
+| `waves` | Three on one drawn side, the tanks (a unit whose hull at its level is 150 or more) first, the rest five seconds later. |
+
+A point on a side is the deploy cell nearest the base on a line in from the field's edge. Each
+unit deploys at a tick in the first three seconds of its wave, the units in the army's key order;
+then, for each ability brought, a tick from 3 to 8 seconds and a cell: a swarm on one of the deploy
+points, a burst or a strike on a defence's cell. The abilities are drawn after the deploys, so
+bringing some does not change the deploys.
+
+The key order matters to the draw, so the same army with its keys in another order (a JSON round
+trip sorts them) is attacked with differently: what is kept of an attack is its commands, not its
+seed. And a battle can end before the last command drawn, which the sim then never takes, so the
+commands to keep are the result's `commands`, the accepted ones.
+
 ## What the view reads
 
 | Member | What |
@@ -353,5 +381,5 @@ does not recompute its segment every tick.
   template base, logged (duration, destruction, stars, loot, wall time), run twice to check it
   repeats, and its result applied to a copy of the game's base, the units and the strike spent.
 - `tools/sim_battles.gd`: N seeds of a scripted attack against the template base, a save file or
-  an expedition field, by one of four deploy strategies, with abilities when `--abilities` names
+  an expedition field, by one of `ScriptedAttack`'s strategies, with abilities when `--abilities` names
   them, one CSV row each (`testing-tools.md`).
