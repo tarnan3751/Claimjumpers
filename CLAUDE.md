@@ -150,6 +150,7 @@ or `data/`.
 | Expeditions: the sector, scans, the outpost generator, loot profiles, clearing a field | `src/core/expedition/` | `docs/reference/expeditions.md` |
 | Online rules: who a player can attack, beginning and settling an attack for both sides, shields, league points, the objects a server stores | `src/core/online/`, `data/online.json` | `docs/reference/online-rules.md` |
 | Data format: `rules.json`, `buildings.json`, `online.json`, the fixtures, the save file | `data/`, `test/support/fixtures/` | `docs/reference/data-format.md` |
+| Online: the backend interface and its Nakama mapping, the client and its session, the time source, the server's host, the in-process fake and its faults | `src/net/` | `docs/reference/online.md` |
 | Input and camera: the scene, camera, gestures, placement, views | `src/game/` (all but the HUD's, the art style's, the battle view's and the profile's files) | `docs/reference/input-camera.md` |
 | Battle view: the battle scene, driving the sim, the field and its falls, the units' MultiMeshes, the weapons, shots and impacts, deploying, the practice raid | `src/game/battle_view.gd`, `battle_units.gd`, `battle_effects.gd`, `weapons.gd`, `src/game/models/rubble.gd` | `docs/reference/battle-view.md` |
 | Art style: the look, light, colours, the material kit, `LowPolyMesh`, outlines, models, unit models, planets, a raid's ground in its planet's colours and on its kind of land, a planet's scenery, a gas giant's cloud sea, the system screen's sky, animation, the construction drone, view states | `src/game/models/`, `unit_models.gd`, `planet_models.gd`, `ground_palette.gd`, `biome.gd`, `space_backdrop.gd`, `construction_drone.gd`, `src/game/*.gdshader*`, `material_kit.gd`, `surf.gd`, `motion.gd`, `rig.gd`, `low_poly_mesh.gd`, `assets/textures/kit/`, `assets/textures/*.png`, `tools/gen_textures.gd` | `docs/reference/art-style.md` |
@@ -159,8 +160,8 @@ or `data/`.
 
 ## Architecture rules
 
-The game is split into two layers. Keeping them apart is what makes server-side
-validation and replayable PvP possible later, so treat these as hard rules.
+The game is split into layers: `src/core/`, `src/net/` and `src/game/`. Keeping them apart is what
+makes server-side validation and replayable PvP possible later, so treat these as hard rules.
 
 ### `src/core/` is pure logic
 
@@ -178,6 +179,15 @@ validation and replayable PvP possible later, so treat these as hard rules.
 - `SeededRng` sequences and an existing test's expected values change only under a tier A
   brief that says so. A save format change (`to_dict`/`from_dict`) keeps old saves loading or
   bumps `"version"` with a migration.
+
+### `src/net/` is the way to a server
+
+- It reads `src/core/`, never `src/game/`; core reads neither.
+- The game layer talks to `OnlineClient` only, never to a `Backend`, and no screen awaits a call:
+  the client awaits and emits signals. Every call can fail, and after a `timeout` may have worked.
+- `src/net/host/`, the server's side, is pure like core (no Node, socket, file or clock) and holds
+  no rules of the game: those are core code, "stored objects in, writes out".
+- Unix time comes from `TimeSource` (`main.time_source`) alone.
 
 ### `src/game/` is presentation
 
@@ -218,6 +228,9 @@ scenes/          main.tscn only
 src/core/        catalog, base_state, building_state, training_queue, base_grid, seeded_rng;
                  battle/, the battle sim; expedition/, the sector, the outpost generator and its designs;
                  online/, the server's rules for an attack on a player
+src/             atomic_file: a file written whole or not at all, for the save and src/net's files
+src/net/         backend, backend_result, online_session, online_client, time_source; host/, the server's
+                 side (online_host, host_storage); local/, the in-process fake (local_backend, fault_plan)
 src/game/        main, template_base, iso_camera, world_input, placement_controller, base_view,
                  building_view, construction_drone, building_models, unit_models, wall_mesh, low_poly_mesh, surf,
                  battle_view, battle_units, battle_effects, weapons, battle_hud,
@@ -239,7 +252,8 @@ src/game/models/ parts (the model being built, shared helpers and surfaces), the
                  scenery, the props on a target planet's land by its kind; cloud_sea, a gas giant's cloud
                  sea; sky_features, the system screen's sky's ringed worlds and galaxies
 test/core/       test_*.gd (one file per core area)
-test/support/    TestCase base class, fixtures and fixture JSON
+test/net/        test_*.gd for src/net; test/test_atomic_file.gd beside it
+test/support/    TestCase base class, fixtures and fixture JSON, net.gd (drives a backend from a test)
 tools/           run_tests.sh, test_runner.gd, gates.sh, land_series.sh, dump_api.sh,
                  gen_textures.gd, gen_comets.gd, gen_sounds.gd, gen_outposts.gd, sim_battles.gd, sim_matrix.sh
 tools/harness/   driver.gd, scenario.gd, scenarios/, run.sh, README.md (output in out/, gitignored)

@@ -21,7 +21,8 @@ material kit, `LowPolyMesh`, the shaders, the outlines, the view states, the wal
 3. `BaseView` (ground, scenery, building views), `IsoCamera` (made current), `WorldInput`,
    `Hud`, the `SystemMap` (`system_map`, hosted by the HUD through `hud.add_screen`, `hud.md`,
    **System map**, and given the base's camera, `base_camera`), then `PlacementController`, which is given the view, the camera and the clock
-   (`placement.clock = _now`) and connected to the input signals.
+   (`placement.clock = time_source.now`) and connected to the input signals. Then the `OnlineClient`
+   (`online`, `online.md`), on the backend this run uses.
 4. The HUD's signals are wired to the controller (`build_pressed` → `begin_place`,
    `confirm_pressed` → `confirm_place`, `cancel_pressed` → `cancel_place`, `upgrade_pressed` →
    `upgrade_selected`, `close_pressed` → `select(0)`, `reset_pressed` → `_reset_base`,
@@ -48,13 +49,13 @@ material kit, `LowPolyMesh`, the shaders, the outlines, the view states, the wal
 5. The state is loaded or created (`_load_or_create`) and installed (`_set_state`: disconnects
    the old state's `changed`, connects the new one, hands it to the controller, cancels any
    placement and selection, clears and syncs the view).
-6. A 1 s `Timer` ticks: `state.advance_to(_now())`, marks the view and the HUD for redrawing
+6. A 1 s `Timer` ticks: `state.advance_to(time_source.now())`, marks the view and the HUD for redrawing
    (timer labels change every second), refits the HUD to the safe area (`hud.fit_safe_area()`,
    `hud.md`, **Safe area**), `system_map.tick(state)` while the map is open (Scan's countdown),
    and a save every `SAVE_EVERY_TICKS` (10) ticks.
 
-`_now()` is the device clock (`Time.get_unix_time_from_system()`); the server will own time
-later. `state.changed` → `_on_state_changed`, which only marks the redraw too, the system map's
+`time_source` (`TimeSource`, `online.md`, **Time**) is the only clock: the device's, or the server's
+in a session, never running backwards. `state.changed` → `_on_state_changed`, which only marks the redraw too, the system map's
 with it. The save is written on `NOTIFICATION_WM_CLOSE_REQUEST` and
 `NOTIFICATION_APPLICATION_PAUSED` too; on the close request `main` then quits itself, quietly
 (`main._quit`, `audio.md` **Quitting**).
@@ -328,13 +329,15 @@ while a drag nears the screen's edge.
 | Member | What |
 | --- | --- |
 | `state`, `base_view`, `camera`, `sound` | Set by `main.gd`; `sound` plays a base sound by key (`main._base_sound`, quiet while a battle runs). A tap that selects a building not already selected plays its category's voice (`Sounds.select_key`); the ghost, or a dragged building, ticks on every move to another cell (`ghost_tick`, `ghost_tick_low` over a spot it cannot take; the wall brush's moves are quiet), starting quiet on its first cell; a place applied plays `place_ok` and, 0.2 s later (`PLACE_TO_BUILD`), `build_start`, every wall placed `wall_paint` (its cooldown spacing a fast stroke into a ratchet), a building lifted `drag_pickup` and set down `drag_drop` (not a refused move, whose toast buzzes), and an upgrade applied `build_start` (`audio.md`). |
-| `clock: Callable` | Returns the unix time in seconds for every command it applies; `main._now` in the game, the harness's clock under the harness. |
+| `clock: Callable` | Returns the unix time in seconds for every command it applies; `main.time_source.now`, which the harness's clock overrides under the harness. |
 | `selected_id` | The selected building, `0` for none. `select(id)` updates the view's selection tile and emits `selection_changed`; a change of selection ends a building drag in progress with no move (a second finger can press Close or Reset base). |
 | `placing_type` | The type being placed, `""` when not. `is_placing()`, `ghost_is_valid()`, `ghost_cell()` (the ghost's top-left cell, the brush's while painting). |
 | `is_painting()` | Placing the type `PAINT_TYPE` (`"barrier_wall"`): the ghost is a brush (**Painting walls**). |
 | `is_dragging()` | A finger is dragging: the camera, the ghost, a building or the wall brush. |
 | `signal selection_changed`, `signal placing_changed` | Selection changed; placement began, ended or the ghost moved. `main.gd` refreshes the HUD on the first and calls `hud.refresh_placing` on the second (`hud.md`, **Refresh**). |
 | `signal command_failed(error)` | A command returned an error code; the HUD shows it as a toast. |
+| `signal command_applied(command, at)` | A command of the player's was applied: every one goes through the private `_apply`, which emits it. For a server to hear of (`online.md`). |
+| `apply_online(command)` | Applies a command the server sent, with no `command_applied`; returns the error code. |
 
 **Placing** (`begin_place(type)`): any placement is cancelled and the selection cleared; a
 `BuildingView` with id 0 is created as the ghost (level 1's model), lifted, and the ground's

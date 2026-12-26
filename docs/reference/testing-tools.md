@@ -104,7 +104,9 @@ same, and on macOS the keyboard handed back to the app the person was using (`--
 window open and on top, `--keep-focus` lets Godot keep the keyboard; `tools/harness/README.md`). `run.sh` passes `--no-cheats` beside
 `--save-path`, so a debug build's dev cheats (`core-economy.md`, `apply_dev_cheats`) stay off
 and every scenario runs on the real numbers; `scenarios/dev_cheats.gd` applies them itself and
-checks them. `tools/harness/README.md` documents the driver, the clock, the isolation and how to
+checks them. The harness's clock overrides the game's `TimeSource` (`online.md`, **Time**) before
+`main` enters the tree, so everything in a run, the fake backend's server included, is on harness
+time, which moves only when a scenario says. `tools/harness/README.md` documents the driver, the clock, the isolation and how to
 write a scenario; `scenarios/place_and_build.gd` is the example.
 
 A scenario can shoot motion as a frame strip (`strip(name, count, step_ms)`: consecutive frames
@@ -125,6 +127,9 @@ the training panel and a full practice raid at two ticks, each sampled for its f
 render monitors and the CPU time a frame of each system `Profile` (`src/game/profile.gd`, a static
 flag only that scenario sets) times, with the triangles and draws by source and the battle's
 alpha-blended fill; a table at the end of its log (`tools/harness/README.md`).
+`scenarios/online_session.gd` checks the session on the fake backend through an outage and back, and
+that no clock runs backwards (`online.md`); the tests of `test/net/` pump the backend themselves
+(`test/support/net.gd`), since the runner has no frames.
 `scenarios/sounds.gd` checks the sounds (`audio.md`): every key's file, the buses, the cooldown,
 the voice cap, a loop, scheduled plays, the settings file, and the hooks (the boot's sting and the
 ambience, the HUD's taps and panels, the toasts and the refusal's buzz, the settings panel, a

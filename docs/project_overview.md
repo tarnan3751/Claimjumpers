@@ -124,14 +124,15 @@ in one second at most (`Catalog.apply_dev_cheats`; `-- --no-cheats` for the real
 | 6j | The changes of 2026-12-23, second set (`docs/plans/changes-2026-12-23-2.md`): the system sky's ringed planet, galaxy and comet as pictures of 3D models; "Unprotected Storages" on the target sheet; eight outpost designs with four variants each; a raid's land by its planet's kind (landforms, ground pattern, scenery); a Train button and panel beside Build; the abilities' pictures as photographs of models | Built (2026-12-23): thirty-two commits in six lanes, each series reviewed before it landed, the outposts as tier A over three rounds. The far features baked from models and placed clear of planets and labels, fading in; forty scenery props and ten kinds of land, craters on rock and shattered only, the home and practice raid unchanged to the hash; the citadel, pinwheel, bastions and courtyard beside the first four, plans kept only when every guarantee holds; one army panel with two ways in; three abilities on the emblems' sheet. Two rendered harness runs at once since `95e8ce6`. The calls made and what is left are in the record (§4, §5) |
 | 6k | The changes of 2026-12-23, third set (`docs/plans/changes-2026-12-23-3.md`): the sky's galaxies with pointed arms that grow out of the nucleus, and the comets' tails as solids; a raid's water and a gas giant's cloud sea redesigned; the Orbital Strike's picture fixed, the EMP Burst's redesigned, the abilities' white edge cleaned | Built (2026-12-24): ten commits in three lanes, each sent back on its pictures until it read right and reviewed before it landed. The galaxies' nucleus a glowing bulge with the arms rooted under it and tapering over their outer third, the comets' tails faceted plumes, the bake's clock held; the water in the planet's sea colour held bright, with a lapping foam line, a net of light and travelling crests, the cloud sea a deck of shaded billows over a banded deck below with cloud banks as models (`raid_liquids`); the strike without its streaks and with a bigger flame, the EMP a charge on its shock ring. A harness run fails on a shader error since `71a6dbc`. The calls made and what is left are in the record (§4, §5) |
 | 6l | The changes of 2026-12-24 (`docs/plans/changes-2026-12-24.md`): the white crests off a raid's water, the comets redrawn, the gas giant's cloud sea redone | Built (2026-12-25): the crests removed with nothing in their place and the rest of the water unchanged frame for frame; the comets drawn by a generator with the arithmetic of the reference mock-up (a faceted rock under an ice cap inside a bright cloud, a longer tail in two cloud layers, six variants), in full colour over the sky's clouds. The cloud sea, two mock-ups combined (Cumulus Sea's top clouds over Drawn Wind's lower layer), built once as 3D lumps and held, then rebuilt by the coordinator from the mock-up's own arithmetic and made cheaper a step at a time: the top clouds laid out per planet from a catalog of twenty-six pieces, the lower layer one sheet, both drawn once when the planet is built and looked up each frame, a giant's frame about 1.2 times an ocean's on the development Mac (the `raid_liquids` and `bake_clouds` scenarios); built by the coordinator alone and reviewed after it landed, then its video memory trimmed from 147 MB to 66 and the lower layer's own shadow, which no build had shown, switched on; row 6k's travelling crests, solid comet tails, cloud deck and cloud banks are superseded by this row |
-| 7 | Milestone 3, the online game — the server: Nakama with accounts, base storage, migration of the local save and command validation; battles verified by replaying them in headless Godot running the same `src/core` | Planned |
+| 7 | Milestone 3, the online game — the server: Nakama with accounts, base storage, migration of the local save and command validation; battles verified by replaying them in headless Godot running the same `src/core` | In progress: the client's side is begun (`docs/plans/online-seam.md`), its backend interface, session, time source and in-process fake built; the server itself is not started |
 | 8 | Async PvP: matchmaking, attacking saved bases, a defence log with replays, shields, revenge, a league ladder | Planned |
 | 9 | Milestone 4, the social game — alliances through the Alliance Beacon: membership, donations, later wars; then a distinct PvE faction and the store release | Planned |
 
 ### 2.3 Known limitations
 
 - **The local clock is trusted.** Time comes from the device; changing the device time can cheat
-  today. The server will own time (step 5).
+  today. The time source follows a server's clock in a session (`docs/reference/online.md`), and
+  until there is a server the only one is the fake, which runs on the device's clock too.
 - **Models are built in code** (`BuildingModels`, from `LowPolyMesh` parts painted from the
   generated material kit); imported models in `assets/` may replace them later, keeping the
   model contract in `docs/reference/art-style.md`.
@@ -151,6 +152,11 @@ in one second at most (`Catalog.apply_dev_cheats`; `-- --no-cheats` for the real
   deploys still costs about 8 µs a unit, 1.5 to 2 ms for a wave of 260 in one tick; the view sends
   deploys live, outside the step, so only a setup's commands pay it (`docs/reference/battle.md`,
   **Determinism and performance**).
+- **Replacing the save is tried on macOS only.** The save is written to a temporary file that then
+  takes its name (`AtomicFile`), and `DirAccess.rename_absolute` over an existing file is verified on
+  macOS alone. By the 4.7.2 source it goes through Java's `File.renameTo` on Android and POSIX
+  `rename` on iOS; a refusal there would stop every save, so it is to be tried on a device before a
+  phone build.
 - **The balance is modelled, not played**: the retune (`docs/plans/retune.md`) sets the pace
   from a model of maxing each Command Center level (four raids a day, builders busy 75% of the
   time) and the beatability of the expedition fields from scripted attacks without abilities;
@@ -250,7 +256,13 @@ open to revision for the milestone, and any of them can be reversed as a data or
 - **Tests use fixtures, never `data/`**, so rebalancing never breaks them.
 - **One battle sim, not two.** The sim is never ported to TypeScript; the server runs headless
   Godot for replays.
-- **Server: Nakama with its TypeScript runtime**, in `server/` (a `.gdignore` keeps Godot out).
+- **Server: Nakama with its TypeScript runtime**, in `server/` (a `.gdignore` keeps Godot out). It is
+  the one exception to "no addons, no npm": its TypeScript needs npm to build, inside `server/`
+  only; nothing under it reaches the game's project, whose own client code is GDScript.
+- **The client's side before the server** (2026-12-26, `docs/plans/online-seam.md`): one backend
+  interface shaped as Nakama's concepts, an in-process fake behind it in debug builds, and the
+  server's rules as core code, so PvP, alliances and chat are built before the server is, and the
+  server becomes an adapter and a headless Godot service that runs those rules.
 - **Scenes are built in code.** `scenes/main.tscn` is one node with `main.gd`.
 - **A `--save-path` user argument** lets the gate and the harness boot the game on an isolated
   save, so the real `user://base.json` is never opened by a tool run.

@@ -114,12 +114,15 @@ Godot logs it as a `SCRIPT ERROR`, which fails the run in `run.sh`.
   free and built in one second at most) and the HUD shows the resources as infinite; with it,
   `main.cheats` is false and every scenario runs on the real costs and times.
 - **The clock.** The driver's clock starts 1,000,000 s ahead of the device clock and moves
-  only when a scenario calls `advance()`. It replaces `PlacementController.clock`, so every
-  command a scenario applies carries harness time, and the game's own one-second tick, which
-  advances the state to device time, is ignored by `BaseState.advance_to` because that time
-  is in the past. A run is therefore repeatable to the second whatever the machine's speed.
-  The fresh base is advanced to the harness clock once at boot; a new base has no producing
-  building, so nothing is paid out by that jump.
+  only when a scenario calls `advance()`. It overrides the game's `TimeSource`
+  (`docs/reference/online.md`, **Time**) before `main` enters the tree, so the base is made at
+  harness time, and every command, the game's own one-second tick, the debug buttons' new bases and
+  the fake backend's server run on it. A run is therefore repeatable to the second whatever the
+  machine's speed.
+- **The backend.** A run plays on the in-process fake (`docs/reference/online.md`), its files
+  `<out>/backend.json` and `<out>/device.json` beside the save. The driver gives it no latency and no
+  faults (`main.faults`); a scenario asks for them. Requests are answered some frames later, so a
+  scenario waits for the client's signals or status, never for a number of frames.
 - **The settings and the sounds.** `main.gd` keeps the volumes (`Audio.settings_path`) beside a
   `--save-path` save, `<out>/settings.cfg`, never in `user://settings.cfg`. Sounds play in every
   run, on the Dummy audio driver too, so the plays are recorded and checked the same either way;
@@ -290,6 +293,12 @@ Research Lab's research page with the abilities after the units, the Repair Swar
 researched from its card, paid for and on the progress line, a unit's research refused while it
 runs, every ability's research card's cost row inside its border, and the level reached. Screenshots: the info panel, the making page, the stock, the research
 page scrolled to the abilities.
+
+`scenarios/online_session.gd` (headless) checks the online session on the fake backend
+(`docs/reference/online.md`): the client signs in at boot, an outage ends the session at once while
+the base plays on, the server coming back finds the same account, a beat with no answer is survived
+the same way, no clock runs backwards at any frame whichever way a server's time jumps, and which
+backend each build and `--backend` choice gets.
 
 `scenarios/expedition_flow.gd` drives the expedition flow in the game (`docs/reference/hud.md`,
 **System map**; `docs/reference/battle-view.md`, **Expeditions**) on the debug build's Template
@@ -1392,7 +1401,8 @@ Mortars, the Orbital Cannon, the Railguns, the Ion Beams, the EMP Towers, the Gr
 Shield Generators; a strike by footprint within its radius, a burst by centre, as the sim counts
 them), and every edge of the field has open ground for deploys (`BattleSim.is_deploy_cell` on a probe of the layout); that every resource is at its cap; that every drone is free, on
 the drone meter too; that the base was saved to the run's own file while `user://base.json`'s
-modification time stayed the same; that every moving part of every model that is a node (carrying
+modification time stayed the same, and took the place of what a killed write had left beside it
+(`AtomicFile`); that every moving part of every model that is a node (carrying
 `BuildingModels.MOVE_META`) moves: sampled every four frames for 1.5 seconds, a part
 passes once any sample differs from its first pose, so a hammer's hold or a period that divides
 the gap cannot hide it, but for the aiming parts that are still at idle by design (an idle Motion
