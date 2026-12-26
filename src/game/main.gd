@@ -5,7 +5,12 @@ extends Node3D
 ## Saving is local for now (user://base.json). When the server exists, the base comes
 ## from the server instead and commands are sent there; nothing below main.gd changes.
 ##
-## The time comes from one TimeSource, which a server will set.
+## The time comes from one TimeSource, and everything online goes through one OnlineClient
+## (docs/reference/online.md). A debug build runs its client on the in-process fake (LocalBackend);
+## a release build has no backend until there is a server. A `--backend=local` or `--backend=off`
+## user argument says otherwise, and `--backend-faults=<plan>` (FaultPlan.parse) sets what goes
+## wrong on the fake. The fake's file (backend.json) and the device's (device.json) lie beside the
+## save.
 ##
 ## A `--save-path=<file>` user argument (after `--` on the command line) replaces the
 ## save file, so the harness and the gates never touch the real one.
@@ -42,6 +47,10 @@ const DEFAULT_SAVE_PATH := "user://base.json"
 const SAVE_PATH_ARG := "--save-path="
 const NO_CHEATS_ARG := "--no-cheats"
 const QUIT_FRAMES_ARG := "--quit-frames="
+const BACKEND_ARG := "--backend="
+const FAULTS_ARG := "--backend-faults="
+const BACKEND_LOCAL := "local"
+const BACKEND_OFF := "off"
 ## How long a quit waits after silencing the sounds, frames running: the mixer, on its own thread,
 ## lets go of a stopped sound after its next mix, and a frame after that frees it, so a count of
 ## frames is not enough (they can all pass inside one mix headless). 0.3 s, not 0.1: the Dummy
@@ -67,6 +76,11 @@ var cheats: bool = false
 
 ## The game's clock. The harness sets its override before main enters the tree.
 var time_source: TimeSource = TimeSource.new()
+## What goes wrong on the fake backend; the harness sets it before main enters the tree. Null takes
+## --backend-faults, or a phone's connection without it.
+var faults: FaultPlan
+## Everything online; OFF without a backend.
+var online: OnlineClient
 
 var catalog: Catalog
 var state: BaseState
@@ -133,7 +147,7 @@ func _ready() -> void:
 	audio = Audio.new()
 	# A run with its own save keeps its own settings beside it.
 	if save_path != DEFAULT_SAVE_PATH:
-		audio.settings_path = save_path.get_base_dir().path_join("settings.cfg")
+		audio.settings_path = _beside_save("settings.cfg")
 	add_child(audio)
 
 	base_view = BaseView.new()
@@ -188,6 +202,10 @@ func _ready() -> void:
 	placement.placing_changed.connect(_on_placing_changed)
 	placement.command_failed.connect(hud.show_error)
 	_wire_audio()
+
+	online = OnlineClient.new()
+	online.setup(_make_backend(), time_source, _beside_save("device.json"))
+	add_child(online)
 
 	_set_state(_load_or_create())
 	audio.sting(&"offline_boot" if _caught_up else &"boot_sting")
@@ -653,6 +671,38 @@ func _save() -> void:
 	var error := AtomicFile.write(save_path, JSON.stringify(state.to_dict(), "\t"))
 	if error != OK:
 		push_warning("Could not save the base: %s" % error_string(error))
+
+
+## The backend this run is to use, null for none.
+func _make_backend() -> Backend:
+	var choice := backend_choice(OS.get_cmdline_user_args(), OS.is_debug_build())
+	if choice == BACKEND_OFF:
+		return null
+	if choice != BACKEND_LOCAL:
+		push_warning("No backend for '%s'; playing without one" % choice)
+		return null
+	if faults == null:
+		faults = FaultPlan.played()
+		for arg: String in OS.get_cmdline_user_args():
+			if arg.begins_with(FAULTS_ARG):
+				faults = FaultPlan.parse(arg.trim_prefix(FAULTS_ARG))
+	var backend := LocalBackend.new()
+	backend.setup(_beside_save("backend.json"), time_source.device_now, faults)
+	return backend
+
+
+## What --backend names, or the build's own: the fake for a debug build, none for a release one, so
+## no player ever meets it as a server.
+static func backend_choice(args: PackedStringArray, debug: bool) -> String:
+	for arg: String in args:
+		if arg.begins_with(BACKEND_ARG):
+			return arg.trim_prefix(BACKEND_ARG)
+	return BACKEND_LOCAL if debug else BACKEND_OFF
+
+
+## A file of this run's own in the save's directory, so a run with its own save shares none.
+func _beside_save(file_name: String) -> String:
+	return save_path.get_base_dir().path_join(file_name)
 
 
 static func _quit_frames_from_args() -> int:

@@ -21,8 +21,12 @@ extends SceneTree
 ##
 ## Time: the harness clock starts CLOCK_LEAD seconds ahead of the device clock and moves
 ## only when a scenario calls advance(). It overrides the game's TimeSource before main enters the
-## tree, so the base is made at it, and every command and the game's one-second tick run on it.
-## Runs are therefore repeatable to the second whatever the machine's speed.
+## tree, so the base is made at it, and every command, the game's one-second tick and the fake
+## backend's server run on it. Runs are therefore repeatable to the second whatever the machine's
+## speed.
+##
+## The fake backend runs with no latency and no faults; a scenario asks for them through
+## main.faults.
 
 const SCENARIO_DIR := "res://tools/harness/scenarios"
 const MAIN_SCENE := "res://scenes/main.tscn"
@@ -106,6 +110,7 @@ func _initialize() -> void:
 	var scene: PackedScene = load(MAIN_SCENE)
 	_main = scene.instantiate()
 	_main.time_source.override = now
+	_main.faults = FaultPlan.new()
 	root.add_child(_main)
 	_run(scenario_path)
 
