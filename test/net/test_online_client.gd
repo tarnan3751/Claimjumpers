@@ -67,7 +67,8 @@ func test_a_device_file_no_server_would_take_is_replaced() -> void:
 		client.setup(backend, time, device_path)
 		_beat()
 		assert_true(client.is_online(), "signs in after %s" % text.left(30))
-		assert_eq(OnlineClient._load_device_id(device_path), client._device_id, "and keeps the new id")
+		var kept := Backend.read_json(FileAccess.get_file_as_string(device_path))
+		assert_eq(kept["device_id"], client._device_id, "and keeps the new id")
 	_done()
 
 
@@ -151,3 +152,615 @@ func test_without_a_backend_it_is_off() -> void:
 	assert_eq(client.status, OnlineClient.Status.OFF)
 	assert_false(FileAccess.file_exists(device_path), "and makes no file")
 	client.free()
+
+
+# --- The base and an attack, on the fake with its players ---------------------------
+
+const World := preload("res://test/support/online_world.gd")
+
+var catalog: Catalog
+var state: BaseState
+var heard: Array[String]
+var ticket: Dictionary
+var outcome: Dictionary
+var replay: Dictionary
+
+
+## A client on a fake that serves the online game, with a base to keep in step.
+func _play() -> void:
+	client.free()
+	catalog = World.online_catalog()
+	backend = LocalBackend.new()
+	backend.setup("", net.clock, FaultPlan.new(), catalog)
+	state = World.base(catalog, net.at - 100_000)
+	_client()
+
+
+## A client of this device's on the backend there is, as a run of the game makes one.
+func _client() -> void:
+	client = OnlineClient.new()
+	client.setup(backend, time, device_path)
+	client.keep_base(func() -> BaseState: return state, BattleSim.rules_stamp(catalog))
+	heard = []
+	client.base_events.connect(func(events: Array) -> void:
+		for event: Dictionary in events:
+			heard.append(event["op"])
+			assert_eq(state.apply(event, net.at), "", event["op"]))
+	client.sync_stopped.connect(func(reason: String) -> void: heard.append("stopped " + reason))
+	client.targets_changed.connect(func() -> void: heard.append("targets"))
+	client.scouted.connect(func(_user: String) -> void: heard.append("scouted"))
+	client.attack_ready.connect(func(given: Dictionary) -> void:
+		ticket = given
+		heard.append("ready"))
+	client.attack_failed.connect(func(reason: String) -> void: heard.append("failed " + reason))
+	client.scout_failed.connect(func(_user: String, reason: String) -> void: heard.append("failed " + reason))
+	client.attack_settled.connect(func(given: Dictionary) -> void:
+		outcome = given
+		heard.append("settled"))
+	client.log_changed.connect(func() -> void: heard.append("log"))
+	client.replay_ready.connect(func(given: Dictionary) -> void: replay = given)
+
+
+func _idle() -> void:
+	Net.settle(backend, func() -> bool: return not client._busy)
+
+
+## Drops the client as a killed game does, the server and the device's file staying.
+func _kill() -> void:
+	client.remove_child(backend)
+	client.free()
+	backend.token = ""
+	_client_on_kept_backend()
+
+
+## The backend closes as it leaves a tree or goes; out of one it only changes parents.
+func _client_on_kept_backend() -> void:
+	for signal_name: String in ["socket_closed", "notification_received"]:
+		for connection: Dictionary in backend.get_signal_connection_list(signal_name):
+			backend.disconnect(signal_name, connection["callable"])
+	_client()
+
+
+## The army thrown at a ticket's setup by a script, each command noted as the battle takes it.
+func _fight(given: Dictionary, most: int = 1 << 30) -> Dictionary:
+	var setup: Dictionary = given["setup"].duplicate(true)
+	setup["commands"] = ScriptedAttack.commands(catalog, setup, "edge", 5)
+	var result := BattleSim.run(catalog, setup)
+	for command: Dictionary in (result["commands"] as Array).slice(0, most):
+		client.note_attack_command(command)
+	return result
+
+
+func _raid() -> void:
+	client.begin_attack(client.targets[0]["user_id"])
+	_idle()
+
+
+func test_a_session_brings_the_base_in_step_and_players_to_attack() -> void:
+	_play()
+	_beat()
+	assert_eq(heard, ["link", "targets"] as Array[String])
+	assert_eq(state.online_account, client.session.user_id)
+	assert_eq(client.stopped, "")
+	assert_eq(client.player["points"], 500)
+	assert_eq(client.shield_until, net.at + 1000)
+	assert_eq(client.targets.size(), 2)
+	assert_eq(backend._host.storage.find("base", state.online_account, state.online_account)["value"]["rev"], 2)
+	client.scout(client.targets[0]["user_id"])
+	_idle()
+	assert_true(client.scouted_base(client.targets[0]["user_id"]).has("defender"))
+	assert_eq(client.scouted_base("nobody"), {})
+	_done()
+
+
+func test_a_command_sends_the_base_soon_and_a_beat_does_not() -> void:
+	_play()
+	_beat()
+	var rev := client._rev
+	_beat()
+	assert_eq(client._rev, rev, "nothing changed, nothing sent")
+	assert_eq(state.apply({"op": "place", "type": "extractor", "cell": [30, 30]}, net.at), "")
+	client.note_command({}, net.at)
+	assert_true(client._next_at - Time.get_ticks_msec() <= OnlineClient.DIRTY_SECONDS * 1000)
+	_beat()
+	assert_eq(client._rev, rev + 1)
+	_done()
+
+
+func test_an_attack_from_the_client() -> void:
+	_play()
+	_beat()
+	heard.clear()
+	var before := state.resources.duplicate()
+	_raid()
+	assert_eq(heard, ["ready"] as Array[String])
+	assert_true(client.is_attacking())
+	client.begin_attack(client.targets[1]["user_id"])
+	_idle()
+	assert_eq(heard[-1], "failed " + AttackRules.ERR_ATTACKING)
+	var result := _fight(ticket)
+	net.at += 40
+	heard.clear()
+	client.submit_attack(result)
+	_idle()
+	assert_eq(heard.slice(0, 2), ["attack_settled", "settled"] as Array[String], "the base has the spoils before it is told")
+	assert_true(heard.has("log") and heard.has("targets"))
+	assert_eq([outcome["corrected"], outcome["cut_short"], outcome["stars"]], [false, false, result["stars"]])
+	assert_false(client.is_attacking())
+	assert_eq(state.online_seq, 1)
+	assert_eq(state.army["melee"], 10 - int(result["deployed"]["melee"]))
+	assert_eq(state.resources["metal"], mini(state.capacity("metal"), before["metal"] + result["loot"]["metal"] + outcome["bonus"]["metal"]))
+	assert_eq(client.battle_log.size(), 1)
+	assert_eq(client.battle_log[0]["attack_id"], ticket["attack_id"])
+	client.fetch_replay(ticket["attack_id"])
+	_idle()
+	assert_eq(BattleVerify.run(catalog, replay["setup"], replay["result"])["matches"], true)
+	assert_eq(replay["result"]["hash"], result["hash"])
+	_done()
+
+
+func test_answers_lost_on_the_way_settle_once() -> void:
+	_play()
+	_beat()
+	backend.faults.next = [FaultPlan.Outcome.NONE, FaultPlan.Outcome.LOSE, FaultPlan.Outcome.LOSE]
+	_raid()
+	assert_eq(heard[-1], "ready", "the sync, then the begin lost twice and asked again")
+	backend.faults.next = [FaultPlan.Outcome.LOSE]
+	client.submit_attack(_fight(ticket))
+	_idle()
+	assert_eq(heard.count("settled"), 1)
+	assert_eq(state.online_seq, 1)
+	assert_eq(backend._host.storage.all("attacks").size(), 1)
+	_done()
+
+
+func test_a_server_gone_in_battle_hears_of_it_when_it_is_back() -> void:
+	_play()
+	_beat()
+	_raid()
+	var result := _fight(ticket)
+	backend.set_down(true)
+	client.submit_attack(result)
+	_beat()
+	assert_true(client.is_attacking(), "waiting")
+	backend.set_down(false)
+	_beat()
+	assert_eq(heard.count("settled"), 1)
+	assert_eq([outcome["corrected"], outcome["cut_short"]], [false, false])
+	_done()
+
+
+func test_a_game_killed_in_battle_submits_what_it_had() -> void:
+	_play()
+	_beat()
+	_raid()
+	_fight(ticket, 4)
+	client.tick(client._write_at)
+	var id: String = ticket["attack_id"]
+	_kill()
+	assert_true(client.is_attacking(), "the device's file remembers")
+	_beat()
+	assert_eq(heard.count("settled"), 1)
+	assert_eq(outcome["attack_id"], id)
+	assert_eq([outcome["corrected"], outcome["cut_short"], outcome["state"]], [false, true, AttackRules.SETTLED])
+	assert_eq(state.army["melee"], 6, "the four it had deployed")
+	assert_false(client.is_attacking())
+	assert_false(Backend.read_json(FileAccess.get_file_as_string(device_path)).has("attack"))
+	# And one found long after its time.
+	backend._host.storage.put("guard", client.targets[0]["user_id"], client.targets[0]["user_id"],
+		AttackRules.new_guard(catalog, client.targets[0]["user_id"], "none", 0).merged({"shield_until": 0}, true), 0, 0, "", 1)
+	heard.clear()
+	_raid()
+	assert_eq(heard[-1], "ready")
+	_fight(ticket, 2)
+	client.tick(client._write_at)
+	_kill()
+	net.at += 5000
+	_beat()
+	assert_eq(outcome["state"], AttackRules.EXPIRED)
+	assert_true(outcome["points"] < 0)
+	assert_eq(state.army["melee"], 6, "nothing spent")
+	_done()
+
+
+func test_the_commands_are_written_at_most_once_a_second_and_on_a_pause() -> void:
+	_play()
+	_beat()
+	_raid()
+	var written := func() -> int:
+		return Backend.read_json(FileAccess.get_file_as_string(device_path))["attack"]["commands"].size()
+	client._write_at = 1 << 50
+	_fight(ticket, 3)
+	client.tick(Time.get_ticks_msec())
+	assert_eq(written.call(), 0, "not yet")
+	client.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	assert_eq(written.call(), 3)
+	_idle()
+	_done()
+
+
+func test_another_devices_session_stops_this_one() -> void:
+	_play()
+	_beat()
+	var user := client.session.user_id
+	var guard: Dictionary = backend._host.storage.find("guard", user, user)["value"].merged({"device": "another"}, true)
+	backend._host.storage.put("guard", user, user, guard, 0, 0, "", net.at)
+	_beat()
+	assert_eq(heard[-1], "stopped " + OnlineApi.SUPERSEDED)
+	assert_true(client.is_online(), "the session goes on, for the time")
+	client.begin_attack("somebody")
+	client.scout("somebody")
+	_idle()
+	assert_eq(heard[-1], "failed " + OnlineApi.SUPERSEDED)
+	var beats := heard.size()
+	_beat()
+	assert_eq(heard.size(), beats, "said once")
+	_done()
+
+
+## Whatever ends the sync ends an attack that is open, and says so: no screen waits for ever.
+func test_a_sync_that_stops_ends_the_attack() -> void:
+	for reason: String in [OnlineApi.SUPERSEDED, OnlineApi.CONFLICT, OnlineApi.ERR_BAD_BASE]:
+		for fought: bool in [false, true]:
+			_play()
+			_beat()
+			_raid()
+			var result := _fight(ticket)
+			var user := client.session.user_id
+			match reason:
+				OnlineApi.SUPERSEDED:
+					var guard: Dictionary = backend._host.storage.find("guard", user, user)["value"].merged({"device": "another"}, true)
+					backend._host.storage.put("guard", user, user, guard, 0, 0, "", net.at)
+				OnlineApi.CONFLICT:
+					state = World.base(catalog, net.at - 100_000 + 9)
+				_:
+					state.resources["metal"] = 10_000_000
+			client.mark_changed()
+			_beat()
+			var what := "%s, the battle over: %s" % [reason, fought]
+			assert_true(heard.has("failed " + reason) and heard.has("stopped " + reason), "%s: %s" % [what, heard])
+			assert_false(client.is_attacking(), what)
+			assert_false(Backend.read_json(FileAccess.get_file_as_string(device_path)).has("attack"), what)
+			if fought:
+				client.submit_attack(result)
+				client.note_attack_command({})
+				_idle()
+				assert_eq(heard.count("failed " + reason), 1, "said once")
+				assert_false(heard.has("settled"))
+
+
+func test_taking_over_is_the_way_out() -> void:
+	for reason: String in [OnlineApi.SUPERSEDED, OnlineApi.CONFLICT]:
+		_play()
+		_beat()
+		_raid()
+		client.submit_attack(_fight(ticket))
+		_idle()
+		var user := client.session.user_id
+		if reason == OnlineApi.CONFLICT:
+			state = World.base(catalog, net.at - 100_000 + 9)
+		else:
+			var guard: Dictionary = backend._host.storage.find("guard", user, user)["value"].merged({"device": "another"}, true)
+			backend._host.storage.put("guard", user, user, guard, 0, 0, "", net.at)
+		client.mark_changed()
+		_beat()
+		assert_eq(client.stopped, reason)
+		client.take_over()
+		_beat()
+		assert_eq([client.stopped, state.online_account, state.online_seq], ["", user, 1], reason)
+		assert_eq(backend._host.storage.find("base", user, user)["value"]["sector"]["seed"], state.sector.sector_seed)
+		_beat()
+		assert_eq(client.stopped, "", "and it stays so")
+	# A base ahead of the server, as when the server's file is an old one put back.
+	state.apply({"op": "link", "account": client.session.user_id, "seq": 9}, net.at)
+	client.mark_changed()
+	_beat()
+	assert_eq(client.stopped, OnlineApi.CONFLICT)
+	client.take_over()
+	_beat()
+	assert_eq([client.stopped, state.online_seq], ["", 1])
+	# Asked for offline, it is done as the session comes.
+	backend.set_down(true)
+	state = World.base(catalog, net.at - 100_000 + 10)
+	client.take_over()
+	_beat()
+	assert_eq(state.online_account, "")
+	backend.set_down(false)
+	_beat()
+	assert_eq([client.stopped, state.online_account], ["", client.session.user_id])
+	_done()
+
+
+## A take-over asked for while an earlier sync is on its way: that one's answer, whatever it says, does not
+## stop it.
+func test_a_take_over_is_not_lost_to_an_earlier_answer() -> void:
+	for earlier: String in [OnlineApi.CONFLICT, OnlineApi.SUPERSEDED, OnlineApi.ERR_BAD_BASE, OnlineApi.OK]:
+		for pumps: int in [0, 1]:
+			_play()
+			_beat()
+			var user := client.session.user_id
+			match earlier:
+				OnlineApi.CONFLICT:
+					state = World.base(catalog, net.at - 100_000 + 9)
+				OnlineApi.SUPERSEDED:
+					var guard: Dictionary = backend._host.storage.find("guard", user, user)["value"].merged({"device": "another"}, true)
+					backend._host.storage.put("guard", user, user, guard, 0, 0, "", net.at)
+				OnlineApi.ERR_BAD_BASE:
+					state.resources["metal"] = 10_000_000
+			client.mark_changed()
+			client.wake()
+			client.tick(Time.get_ticks_msec())
+			for i: int in pumps:
+				backend.pump(Time.get_ticks_msec() + Net.LATER, 0)
+			assert_true(client._busy, "the earlier one is on its way")
+			state = World.base(catalog, net.at - 100_000 + 10)
+			client.take_over()
+			_idle()
+			_beat()
+			assert_eq([client.stopped, client._taking_over, state.online_account], ["", false, user], "%s after %d pumps" % [earlier, pumps])
+			assert_false(heard.any(func(what: String) -> bool: return what.begins_with("stopped")), "and nothing said to have stopped")
+			assert_eq(backend._host.storage.find("base", user, user)["value"]["sector"]["seed"], state.sector.sector_seed)
+	# One that is itself refused does stop.
+	_play()
+	_beat()
+	state.resources["metal"] = 10_000_000
+	client.take_over()
+	_beat()
+	assert_eq([client.stopped, client._taking_over], [OnlineApi.ERR_BAD_BASE, false])
+	_done()
+
+
+## Another base takes over in the middle of an attack, at whatever point of it: it is over on both sides,
+## and nothing of it comes to the new base.
+func test_a_take_over_ends_an_attack() -> void:
+	for when: String in ["beginning", "in battle", "submitted"]:
+		_play()
+		_beat()
+		var user := client.session.user_id
+		client.begin_attack(client.targets[0]["user_id"])
+		if when == "beginning":
+			# The sync before it answered, and the beginning itself at the server.
+			Net.settle(backend, func() -> bool: return backend._running != null and backend._running.text.contains("attack_begin"))
+			assert_true(client._busy and not heard.has("ready"))
+		else:
+			_idle()
+			var result := _fight(ticket)
+			if when == "submitted":
+				client.submit_attack(result)
+		state = World.base(catalog, net.at - 100_000 + 11)
+		state.army["melee"] = 3
+		var metal := state.resources["metal"]
+		client.take_over()
+		_idle()
+		_beat()
+		assert_eq(heard.count("failed " + OnlineApi.TAKEN_OVER), 1, "%s: %s" % [when, heard])
+		assert_eq(heard.has("ready"), when != "beginning")
+		assert_eq([client.is_attacking(), client.stopped, heard.has("settled")], [false, "", false], when)
+		client.submit_attack({"commands": []})
+		_idle()
+		assert_eq([state.army["melee"], state.resources["metal"]], [3, metal], "%s: the new base is as it was" % when)
+		var guard: Dictionary = backend._host.storage.find("guard", user, user)["value"]
+		assert_eq(guard["attacking"], {}, when)
+		for object: Dictionary in backend._host.storage.all("guard"):
+			assert_eq(object["value"]["lock"], {}, when)
+		var stored := BaseState.from_dict(catalog, backend._host.storage.find("base", user, user)["value"])
+		assert_eq(stored.army["melee"], 3)
+	_done()
+
+
+## A set shown here that no longer stands: the refusal is told, and the set that does is asked for.
+func test_a_lapsed_offer_brings_a_new_one() -> void:
+	_play()
+	_beat()
+	for how: String in ["scout", "attack"]:
+		var target: String = client.targets[0]["user_id"]
+		net.at += 500
+		heard.clear()
+		if how == "scout":
+			client.scout(target)
+		else:
+			client.begin_attack(target)
+		_idle()
+		assert_eq(heard, ["failed " + Matchmaking.ERR_NOT_OFFERED, "targets"] as Array[String], how)
+		client.scout(client.targets[0]["user_id"])
+		_idle()
+		assert_eq(heard[-1], "scouted", "from the new set")
+	_done()
+
+
+const KILL := "space-game-test-kill-%d.json"
+
+var _path: String
+var _saved: Dictionary
+var _moments: Array[Dictionary]
+
+
+## A game whose three files a kill can be read from: the fake's, the device's, and the base as main saves
+## it, whenever events are applied.
+func _play_on_files() -> void:
+	_path = OS.get_cache_dir().path_join(KILL % OS.get_process_id())
+	_moments = []
+	client.free()
+	DirAccess.remove_absolute(_path)
+	catalog = World.online_catalog()
+	backend = LocalBackend.new()
+	backend.setup(_path, net.clock, FaultPlan.new(), catalog)
+	state = World.base(catalog, net.at - 100_000)
+	_client()
+	_saved = state.to_dict()
+	client.base_events.connect(func(_events: Array) -> void: _saved = state.to_dict())
+	_beat()
+
+
+func _snap(moment: String) -> void:
+	_moments.append({"moment": moment, "base": JSON.stringify(_saved), "server": FileAccess.get_file_as_string(_path),
+		"device": FileAccess.get_file_as_string(device_path)})
+
+
+## Pumps the client's requests to their end, keeping the files as they lie after every pump, a frame's
+## answers told apart from the work behind them.
+func _snap_to_the_end() -> void:
+	for i: int in 3000:
+		if not client._busy:
+			break
+		backend.pump(Time.get_ticks_msec() + Net.LATER, Net.NEXT_FRAME if i % 2 == 0 else 0)
+		_snap("pump %d" % i)
+		OS.delay_msec(1)
+	assert_false(client._busy, "to the end")
+
+
+## A fresh server and a fresh client on the files of each moment: the two bases come out one. Gives how
+## many different moments there were; `check` is asked of each. `from` is the revision a base in conflict
+## was stored at before it took over, when there was one.
+func _restart_at_every_moment(check: Callable, from: int = -1) -> int:
+	client.free()
+	var seen := {}
+	for moment: Dictionary in _moments:
+		var files: String = moment["base"] + moment["server"] + moment["device"]
+		if seen.has(files):
+			continue
+		seen[files] = true
+		for file: Array in [[_path, moment["server"]], [device_path, moment["device"]]]:
+			var out := FileAccess.open(file[0], FileAccess.WRITE)
+			out.store_string(file[1])
+			out.close()
+		state = BaseState.from_dict(catalog, JSON.parse_string(moment["base"]))
+		backend = LocalBackend.new()
+		backend.setup(_path, net.clock, FaultPlan.new(), catalog)
+		_client()
+		_beat()
+		_beat()
+		if client.stopped == OnlineApi.CONFLICT and backend._host.storage.find("base", state.online_account, state.online_account)["value"]["rev"] == from:
+			# The server had not stored the take-over yet, and it was a conflict that was taken over from.
+			client.take_over()
+			_beat()
+		assert_eq([client.stopped, client.is_attacking()], ["", false], moment["moment"])
+		var stored := BaseState.from_dict(catalog, backend._host.storage.find("base", state.online_account, state.online_account)["value"])
+		stored.advance_to(net.at)
+		state.advance_to(net.at)
+		assert_eq(JSON.stringify(stored.to_dict()), JSON.stringify(state.to_dict()), moment["moment"])
+		check.call(moment["moment"])
+		client.free()
+	client = OnlineClient.new()
+	DirAccess.remove_absolute(_path)
+	return seen.size()
+
+
+## The game killed at any moment round a settlement.
+func test_a_kill_at_any_moment_ends_in_step() -> void:
+	_play_on_files()
+	client.attack_settled.connect(func(_outcome: Dictionary) -> void: _snap("as it settles"))
+	client.log_changed.connect(func() -> void: _snap("as the log comes"))
+	_snap("in step")
+	_raid()
+	var result := _fight(ticket)
+	client._write_device()
+	_snap("in battle")
+	client.submit_attack(result)
+	_snap_to_the_end()
+	assert_true(_moments.any(func(moment: Dictionary) -> bool: return moment["moment"] == "as it settles"))
+	var moments := _restart_at_every_moment(func(moment: String) -> void:
+		assert_eq(state.online_seq, 0 if moment == "in step" else 1, moment))
+	assert_true(moments >= 4, "%d different moments" % moments)
+	_done()
+
+
+## The same round a take-over: with two events of the server's not heard yet, and from a base ahead of the
+## server's.
+func test_a_kill_during_a_take_over_ends_in_step() -> void:
+	for how: String in ["two events pending", "the server behind"]:
+		_play_on_files()
+		var user := client.session.user_id
+		if how == "two events pending":
+			var base: Dictionary = backend._host.storage.find("base", user, user)["value"].duplicate(true)
+			var copy := BaseState.from_dict(catalog, base)
+			var events := []
+			for n: int in [1, 2]:
+				events.append({"op": "defence_loss", "seq": n, "attack_id": "a%d" % n, "loot": {"metal": 10}})
+				copy.apply(events[-1], net.at)
+			var stored := BaseSnapshot.stored_state(copy, int(base["rev"]) + 1, base["device"])
+			backend._host.storage.put("base", user, user, stored, 1, 0, "", net.at)
+			backend._host.storage.put("inbox", user, user, {"user_id": user, "events": events}, 0, 0, "", net.at)
+			backend._host.changed = true
+			LocalBackend.write_file(_path, backend._host)
+		else:
+			state.apply({"op": "link", "account": user, "seq": 6}, net.at)
+			_saved = state.to_dict()
+		var rev: int = backend._host.storage.find("base", user, user)["value"]["rev"] if how == "the server behind" else -1
+		_snap("before")
+		client.take_over()
+		client.tick(Time.get_ticks_msec())
+		_snap_to_the_end()
+		assert_eq(client.stopped, "", how)
+		var moments := _restart_at_every_moment(func(moment: String) -> void:
+			assert_eq(state.online_seq, 2 if how == "two events pending" else 0, "%s, %s" % [how, moment]), rev)
+		assert_true(moments >= 3, "%s: %d different moments" % [how, moments])
+	_done()
+
+
+func test_another_base_in_its_place() -> void:
+	_play()
+	_beat()
+	var account := state.online_account
+	# A new base tied to the account where the last left off, as main ties one.
+	state = World.base(catalog, net.at - 100_000 + 7)
+	state.apply({"op": "link", "account": account, "seq": 0}, net.at)
+	client.mark_changed()
+	_beat()
+	assert_eq(client.stopped, "")
+	assert_eq(backend._host.storage.find("base", account, account)["value"]["sector"]["seed"], state.sector.sector_seed)
+	# One that is not is a conflict.
+	state = World.base(catalog, net.at - 100_000 + 8)
+	client.mark_changed()
+	_beat()
+	assert_eq(client.stopped, OnlineApi.CONFLICT)
+	_done()
+
+
+func test_a_base_the_server_will_not_take_stops_the_sync() -> void:
+	_play()
+	_beat()
+	state.resources["metal"] = 10_000_000
+	client.mark_changed()
+	_beat()
+	assert_eq(client.stopped, OnlineApi.ERR_BAD_BASE)
+	_done()
+
+
+## Every request under heavy faults, a raid at a time: whatever is lost on the way, the base ends equal
+## to the server's copy and no raid is settled twice.
+func test_raids_under_heavy_faults() -> void:
+	_play()
+	_beat()
+	backend.faults.fail_per_mille = 200
+	backend.faults.lose_per_mille = 200
+	var settled := 0
+	for i: int in 20:
+		net.at += 200
+		for target: Dictionary in client.targets:
+			var id: String = target["user_id"]
+			backend._host.storage.put("guard", id, id, AttackRules.new_guard(catalog, id, "none", 0).merged({"shield_until": 0}, true), 0, 0, "", 1)
+		state.army["melee"] = 10
+		client.mark_changed()
+		heard.clear()
+		if not client.is_attacking() and client.is_online() and not client.targets.is_empty():
+			_raid()
+			if heard.has("ready"):
+				client.submit_attack(_fight(ticket))
+		for beat: int in 3:
+			_beat()
+		assert_true(heard.count("settled") <= 1)
+		settled += heard.count("settled")
+	backend.faults.fail_per_mille = 0
+	backend.faults.lose_per_mille = 0
+	_beat()
+	_beat()
+	assert_eq(client.stopped, "")
+	assert_true(settled >= 5, "%d of twenty settled" % settled)
+	var stored := BaseState.from_dict(catalog, backend._host.storage.find("base", state.online_account, state.online_account)["value"])
+	stored.advance_to(net.at)
+	state.advance_to(net.at)
+	assert_eq(JSON.stringify(stored.to_dict()), JSON.stringify(state.to_dict()))
+	assert_eq(state.online_seq, backend._host.storage.all("attacks").filter(func(object: Dictionary) -> bool:
+		return object["value"]["state"] == AttackRules.SETTLED).size())
+	_done()

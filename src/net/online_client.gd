@@ -15,8 +15,42 @@ extends Node
 ## good and does nothing.
 ##
 ## A frame costs it one reading of the engine's counter and a few comparisons, online or not.
+##
+## **The base.** The server keeps a copy of the player's base (base_sync). The client sends the base as
+## the session starts, DIRTY_SECONDS after a command, before an attack and when the app is paused, and
+## every beat says how far it has got. What the server did to its copy meanwhile comes back as events,
+## which go out through base_events to be applied, in order and once each, and the base is sent again
+## with them in it. When the server will not go on from this base, or another device has taken over
+## (sync_stopped, `stopped`), nothing more is sent and the base plays on alone, until take_over() makes
+## this base the account's.
+##
+## **An attack.** begin_attack sends the base and asks for the battle's setup (attack_ready); every
+## command the battle accepts is noted (note_attack_command) in the device's file; submit_attack
+## sends them, and attack_settled brings what the server made of it, the spoils coming as events. An
+## attack this device began and never submitted, the game having been killed or the server gone, is
+## submitted with the commands noted as soon as there is a session.
+##
+## Requests run one at a time, in the order asked for. Everything learned is kept here to be read at
+## any time (targets, scouted, battle_log), and the signals say when it changed.
 
 signal status_changed(status: Status)
+## Commands from the server for the base, each to be applied in this order before the signal returns.
+signal base_events(events: Array)
+## The base is no longer kept in step: OnlineApi.CONFLICT, SUPERSEDED, or a refusal's code.
+signal sync_stopped(reason: String)
+signal targets_changed
+signal scouted(user_id: String)
+signal scout_failed(user_id: String, reason: String)
+## The battle may begin: {"attack_id", "user_id", "setup" (BattleSim's), "expires_at", "battle_rules"}.
+signal attack_ready(ticket: Dictionary)
+signal attack_failed(reason: String)
+## An attack is over for the server: AttackRules' outcome with "corrected" (the result shown was not the
+## server's) and "cut_short" (the game was gone before the battle was over, and showed none).
+signal attack_settled(outcome: Dictionary)
+signal log_changed
+## The server's replay: {"attack_id", "attacker", "defender", "setup", "result", "battle_rules"}.
+signal replay_ready(replay: Dictionary)
+signal replay_failed(attack_id: String, reason: String)
 
 ## No backend; signing in; in a session; out of one, trying again later.
 enum Status { OFF, CONNECTING, ONLINE, OFFLINE }
@@ -28,10 +62,29 @@ const RETRY_MAX_SECONDS := 60
 const RENEW_SECONDS := 10
 ## _next_at while an attempt or a beat is under way.
 const UNSET := -1
+## How long a command waits for others before the base is sent.
+const DIRTY_SECONDS := 10
+## How often a call is made before its answers are given up on; one that changes something always with
+## the one request_id.
+const TRIES := 3
+## A sync that has not ended after so many exchanges is left for the next beat.
+const ROUNDS := 5
+## The least time between two writes of a battle's commands to the device's file.
+const JOURNAL_MSEC := 1000
 
 var status: Status = Status.OFF
 ## Who is signed in; kept while offline, null before the first sign-in.
 var session: OnlineSession
+## Why the base is no longer kept in step; "" while it is.
+var stopped: String = ""
+## The player's own card and the unix time their shield ends, as last heard; {} and 0 before.
+var player: Dictionary = {}
+var shield_until: int = 0
+## The players offered (cards with their planets' seeds), and when a new set may be asked for.
+var targets: Array = []
+var targets_refresh_at: int = 0
+## The rows of the player's battles, newest first.
+var battle_log: Array = []
 
 var _backend: Backend
 var _time: TimeSource
@@ -39,8 +92,32 @@ var _device_id: String = ""
 ## When the next beat or attempt is due (the engine's counter, ms).
 var _next_at: int = 0
 var _retry_seconds: int = RETRY_MIN_SECONDS
-## An attempt or a beat is under way.
+## A request, an attempt or a beat is under way.
 var _busy: bool = false
+## Requests waiting for the one under way, oldest first; each a coroutine.
+var _waiting: Array[Callable] = []
+var _device_path: String = ""
+## Gives the BaseState as it is now; invalid when there is no base to keep in step.
+var _base: Callable
+var _stamp: String = ""
+## The base has changed since it was last sent; the revision the server gave it; whether this is the
+## first sync of this run, which makes this device the active one; whether this base is to be the
+## account's whatever the server holds (take_over).
+var _dirty: bool = true
+var _rev: int = -1
+var _first_sync: bool = true
+var _taking_over: bool = false
+var _scouted: Dictionary[String, Dictionary] = {}
+var _requests: int = 0
+## Unique to this run, so no request_id of an earlier one is met again.
+var _run_id: String = Crypto.new().generate_random_bytes(8).hex_encode()
+## The attack open: {} or {"attack_id", "commands", "claimed"}, as the device's file has it once
+## written, `claimed` empty until the battle is over; whether its battle is still being fought here; whether the file is behind it, and
+## when it may next be written (ms).
+var _attack: Dictionary = {}
+var _fighting: bool = false
+var _unwritten: bool = false
+var _write_at: int = 0
 
 
 func _ready() -> void:
@@ -54,9 +131,18 @@ func setup(backend: Backend, time: TimeSource, device_path: String) -> void:
 	_time = time
 	if backend == null:
 		return
-	_device_id = _load_device_id(device_path)
+	_device_path = device_path
+	_load_device()
 	add_child(backend)
 	backend.socket_closed.connect(_on_socket_closed)
+	backend.notification_received.connect(_on_notice)
+
+
+## The base to keep in step, before adding to the tree: `base` gives the BaseState as it is now.
+## `battle_rules` is the stamp of the rules its battles are played by (BattleSim.rules_stamp).
+func keep_base(base: Callable, battle_rules: String) -> void:
+	_base = base
+	_stamp = battle_rules
 
 
 func backend() -> Backend:
@@ -78,35 +164,68 @@ func _process(_delta: float) -> void:
 
 ## What is due at `msec` (the engine's counter) begins.
 func tick(msec: int) -> void:
+	if _unwritten and msec >= _write_at:
+		_write_device()
 	if _busy or msec < _next_at or _backend == null:
 		return
-	_busy = true
 	_next_at = UNSET
-	if status == Status.ONLINE:
-		await _call_rpc("ping")
-	else:
-		await _connect_session()
+	_run(_beat)
+
+
+## Runs `request` once those before it are done, and then what waits. The one place anything of the
+## client's is awaited.
+func _run(request: Callable) -> void:
+	if _busy:
+		_waiting.append(request)
+		return
+	_busy = true
+	await request.call()
+	while not _waiting.is_empty():
+		var next: Callable = _waiting.pop_front()
+		await next.call()
 	_busy = false
-	var wait := BEAT_SECONDS
-	if status != Status.ONLINE:
-		wait = _retry_seconds
-		_retry_seconds = mini(_retry_seconds * 2, RETRY_MAX_SECONDS)
-	# Woken meanwhile, the next is due at once.
+	# Set meanwhile by wake() or by a command, that stands.
 	if _next_at == UNSET:
-		_next_at = Time.get_ticks_msec() + wait * 1000
+		_next_at = Time.get_ticks_msec() + _wait() * 1000
+
+
+## Seconds until the next beat or attempt.
+func _wait() -> int:
+	if status == Status.ONLINE:
+		return DIRTY_SECONDS if _dirty and stopped == "" and _base.is_valid() else BEAT_SECONDS
+	var wait := _retry_seconds
+	_retry_seconds = mini(_retry_seconds * 2, RETRY_MAX_SECONDS)
+	return wait
+
+
+func _beat() -> void:
+	if status != Status.ONLINE:
+		await _connect_session()
+	elif stopped == "" and _base.is_valid():
+		if await _sync() == "" and _is_left_over():
+			await _submit()
+	else:
+		await _call_rpc("ping")
 
 
 func _notification(what: int) -> void:
-	# A phone may have slept for hours, its counter standing still: the time is asked for at once.
-	if what == NOTIFICATION_APPLICATION_RESUMED:
-		wake()
+	match what:
+		NOTIFICATION_APPLICATION_PAUSED:
+			if _unwritten:
+				_write_device()
+			if _dirty and status == Status.ONLINE:
+				wake()
+				tick(Time.get_ticks_msec())
+		NOTIFICATION_APPLICATION_RESUMED:
+			# A phone may have slept for hours, its counter standing still: the time is asked for at once.
+			wake()
 
 
 func _connect_session() -> void:
 	_set_status(Status.CONNECTING)
 	var result := await _sign_in()
 	if result.ok:
-		result = await _call_rpc("ping")
+		result = await _call_rpc("ping", {}, TRIES)
 	if result.ok:
 		result = await _backend.open_socket()
 	if not result.ok:
@@ -114,6 +233,12 @@ func _connect_session() -> void:
 		return
 	_retry_seconds = RETRY_MIN_SECONDS
 	_set_status(Status.ONLINE)
+	if not _base.is_valid() or stopped != "" or await _sync() != "":
+		return
+	if _is_left_over():
+		await _submit()
+	await _find_targets(false)
+	await _read_log()
 
 
 func _sign_in() -> BackendResult:
@@ -125,8 +250,9 @@ func _sign_in() -> BackendResult:
 ## Every RPC goes through here: the token renewed first when it is about to expire, a call the
 ## server does not know the token of made once more after signing in again, the server's time taken
 ## from the answer, and the session given up when the server was not reached, did not answer or
-## would not sign this device in again.
-func _call_rpc(id: String, body: Dictionary = {}) -> BackendResult:
+## would not sign this device in again. It is made `tries` times at most while no answer comes, for a call
+## that may safely be repeated: one request lost on a phone's network is not a server gone.
+func _call_rpc(id: String, body: Dictionary = {}, tries: int = 1) -> BackendResult:
 	if session.expires_at - _time.now() <= RENEW_SECONDS:
 		var renewed := await _backend.refresh_session(session.refresh_token)
 		_take_session(renewed)
@@ -137,10 +263,22 @@ func _call_rpc(id: String, body: Dictionary = {}) -> BackendResult:
 			_lose_session()
 			return result
 		result = await _backend.call_rpc(id, body)
+	while tries > 1 and [BackendResult.OFFLINE, BackendResult.TIMEOUT].has(result.code):
+		tries -= 1
+		result = await _backend.call_rpc(id, body)
 	if result.ok:
 		_time.heard(result.server_time)
 	elif [BackendResult.OFFLINE, BackendResult.TIMEOUT, BackendResult.UNAUTHENTICATED].has(result.code):
 		_lose_session()
+	return result
+
+
+## A call that changes something: made again, with the one request_id, while no answer comes, since the
+## one that never came may have been to a call that took effect.
+func _change(id: String, body: Dictionary) -> BackendResult:
+	_requests += 1
+	body["request_id"] = "%s-%d" % [_run_id, _requests]
+	var result := await _call_rpc(id, body, TRIES)
 	return result
 
 
@@ -169,17 +307,333 @@ func _set_status(new_status: Status) -> void:
 		status_changed.emit(status)
 
 
-## This device's id, random and kept: the operating system's own is missing or shared on some
-## devices. A file that cannot be read, or holds an id no server would take, gets a new one, which is
-## a new account.
-static func _load_device_id(path: String) -> String:
-	if FileAccess.file_exists(path):
-		var known: Variant = Backend.read_json(FileAccess.get_file_as_string(path)).get("device_id")
-		if Backend.is_text(known, Backend.DEVICE_ID_MIN):
-			return known
-		push_warning("The device's file is unreadable, starting a new one")
-	var id := Crypto.new().generate_random_bytes(16).hex_encode()
-	var error := AtomicFile.write(path, JSON.stringify({"device_id": id}))
+func _on_notice(notice: Dictionary) -> void:
+	if notice.get("code") == OnlineApi.NOTICE_ATTACKED:
+		_dirty = true
+		wake()
+
+
+# --- The base --------------------------------------------------------------------
+
+## A command of the player's was applied (PlacementController.command_applied).
+func note_command(_command: Dictionary, _at: int) -> void:
+	mark_changed()
+
+
+## The base changed in some other way: another took its place, its clock was set back.
+func mark_changed() -> void:
+	_dirty = true
+	if not _busy and status == Status.ONLINE:
+		_next_at = mini(_next_at, Time.get_ticks_msec() + DIRTY_SECONDS * 1000)
+
+
+## Makes the base there is the account's, in the place of whatever the server holds, and this device the
+## active one: the way out of a sync that has stopped, and how a new base replaces the last. What the
+## server did to the other base stays with it, and so does an attack it had open: that is over here
+## (attack_failed), and the server closes it as one never fought.
+func take_over() -> void:
+	_end_attack(OnlineApi.TAKEN_OVER)
+	stopped = ""
+	_taking_over = true
+	_dirty = true
+	if status == Status.ONLINE:
+		wake()
+
+
+## Brings the server's copy in step with the base; "" once it is, else why not.
+func _sync() -> String:
+	for i: int in ROUNDS:
+		var state: BaseState = _base.call()
+		var claiming := _taking_over
+		var body := {"battle_rules": _stamp, "device": _device_id.sha256_text().left(16), "account": state.online_account,
+			"seq": state.online_seq, "rev": _rev, "starting": _first_sync, "take_over": claiming}
+		if _dirty:
+			var save := state.to_dict()
+			save.erase("raids")
+			body["base"] = save
+			_dirty = false
+		var result := await _change("base_sync", body)
+		var answered := result.ok or result.code == BackendResult.REJECTED
+		if answered and _taking_over and not claiming:
+			# Asked for while this was on its way: whatever this says is of the base before.
+			_dirty = true
+			continue
+		if not result.ok:
+			_dirty = true
+			if result.code == BackendResult.REJECTED and result.message != BaseState.ERR_BAD_CLOCK:
+				_stop(result.message)
+			return result.message if result.code == BackendResult.REJECTED else result.code
+		_first_sync = false
+		match str(result.payload["status"]):
+			OnlineApi.OK:
+				_rev = result.payload["rev"]
+				player = result.payload["player"]
+				shield_until = result.payload["shield_until"]
+				return ""
+			OnlineApi.EVENTS:
+				if claiming:
+					_taking_over = false
+				if not _apply(result.payload["events"]):
+					return "events_not_applied"
+			var status_name:
+				_stop(status_name)
+				return status_name
+	return "not_in_step"
+
+
+## Hands the base the events it has not had, and says whether it took them all.
+func _apply(events: Array) -> bool:
+	var state: BaseState = _base.call()
+	# A `link` ties the base anew, at a number of its own, and what follows it goes on from there.
+	var fresh := events
+	if events.is_empty() or events[0]["op"] != "link":
+		fresh = events.filter(func(event: Dictionary) -> bool: return event["seq"] > state.online_seq)
+	if fresh.is_empty():
+		return true
+	_dirty = true
+	base_events.emit(fresh)
+	# Another base may have taken its place in between.
+	state = _base.call()
+	return state.online_seq >= fresh[-1]["seq"] and state.online_account != ""
+
+
+func _stop(reason: String) -> void:
+	stopped = reason
+	_taking_over = false
+	push_warning("The base is no longer kept in step with the server: " + reason)
+	# Nothing more can be sent of an attack that is open.
+	_end_attack(reason)
+	sync_stopped.emit(reason)
+
+
+## Ends the attack that is open, if one is, for this device.
+func _end_attack(reason: String) -> void:
+	if not is_attacking():
+		return
+	_attack = {}
+	_fighting = false
+	_write_device()
+	attack_failed.emit(reason)
+
+
+# --- Players to attack --------------------------------------------------------------
+
+## Asks for the players offered, or, `refresh`, for new ones if a new set is due (targets_changed).
+func find_targets(refresh: bool = false) -> void:
+	_run(_find_targets.bind(refresh))
+
+
+func _find_targets(refresh: bool) -> void:
+	if _unready() != "":
+		return
+	var result := await _change("targets_find", {"refresh": refresh})
+	if result.ok:
+		targets = result.payload["targets"]
+		targets_refresh_at = result.payload["refresh_at"]
+		targets_changed.emit()
+
+
+## Asks what can be seen of a player's base (scouted, scout_failed).
+func scout(user_id: String) -> void:
+	_run(_scout.bind(user_id))
+
+
+func _scout(user_id: String) -> void:
+	var reason := _unready()
+	if reason == "":
+		var result := await _call_rpc("target_scout", {"user_id": user_id}, TRIES)
+		if result.ok:
+			_scouted[user_id] = result.payload
+			scouted.emit(user_id)
+			return
+		reason = _reason(result)
+	scout_failed.emit(user_id, reason)
+	await _renew_offer(reason)
+
+
+## A target refused as not offered means the set shown here is not the one that stands: the one that does
+## is asked for, and told (targets_changed).
+func _renew_offer(reason: String) -> void:
+	if reason == Matchmaking.ERR_NOT_OFFERED:
+		await _find_targets(false)
+
+
+## What was last seen of a player's base: {"card", "defender"}, {} before it was scouted.
+func scouted_base(user_id: String) -> Dictionary:
+	return _scouted.get(user_id, {})
+
+
+## Why nothing can be asked of the server now; "" when it can.
+func _unready() -> String:
+	if status != Status.ONLINE:
+		return BackendResult.OFFLINE
+	return stopped
+
+
+static func _reason(result: BackendResult) -> String:
+	return result.message if result.code == BackendResult.REJECTED else result.code
+
+
+# --- An attack -------------------------------------------------------------------
+
+## Whether an attack of this device's is open: from attack_ready until attack_settled, or attack_failed
+## when the sync stops in the middle of one. The army is in it, so no other battle should take it
+## meanwhile.
+func is_attacking() -> bool:
+	return not _attack.is_empty()
+
+
+## Begins an attack on a player (attack_ready, attack_failed), the base sent first so the server knows
+## the army.
+func begin_attack(user_id: String) -> void:
+	_run(_begin.bind(user_id))
+
+
+func _begin(user_id: String) -> void:
+	var reason := _unready()
+	if reason == "" and is_attacking():
+		reason = AttackRules.ERR_ATTACKING
+	if reason == "":
+		_dirty = true
+		reason = await _sync()
+	if reason == "":
+		var result := await _change("attack_begin", {"battle_rules": _stamp, "user_id": user_id})
+		if result.ok and _taking_over:
+			# Asked for meanwhile: the attack is the last base's, and closes with it.
+			attack_failed.emit(OnlineApi.TAKEN_OVER)
+			return
+		if result.ok:
+			var ticket := result.payload
+			_attack = {"attack_id": ticket["attack_id"], "commands": [], "claimed": {}}
+			_fighting = true
+			_write_device()
+			attack_ready.emit(ticket)
+			return
+		reason = _reason(result)
+	attack_failed.emit(reason)
+	await _renew_offer(reason)
+
+
+## A command the battle has accepted, with the tick it was given at, as BattleSim logs it.
+func note_attack_command(command: Dictionary) -> void:
+	if _fighting:
+		_attack["commands"].append(command.duplicate(true))
+		_unwritten = true
+
+
+## The battle is over with `result` (BattleSim.result()): sent now, or once there is a session again.
+func submit_attack(result: Dictionary) -> void:
+	if not _fighting:
+		return
+	_fighting = false
+	_attack["commands"] = result["commands"]
+	_attack["claimed"] = {}
+	for part: String in BattleVerify.CLAIMED:
+		_attack["claimed"][part] = result[part]
+	_write_device()
+	_run(_submit)
+
+
+## Whether an attack waits to be submitted that is not being fought here.
+func _is_left_over() -> bool:
+	return not _attack.is_empty() and not _fighting
+
+
+## Sends the attack noted. One cut short, the game killed in mid-battle, is sent as far as it got, and
+## the server fights it on to its end with what was deployed.
+func _submit() -> void:
+	if _unready() != "" or _attack.is_empty():
+		return
+	var sent := _attack
+	var result := await _change("attack_submit", {"attack_id": sent["attack_id"], "commands": sent["commands"],
+		"claimed": sent["claimed"]})
+	if not is_same(_attack, sent):
+		# Another base took over meanwhile, and what this says is of the last one.
+		return
+	if [BackendResult.OFFLINE, BackendResult.TIMEOUT, BackendResult.UNAUTHENTICATED].has(result.code):
+		return
+	var cut_short: bool = sent["claimed"].is_empty()
+	_attack = {}
+	_write_device()
+	if not result.ok:
+		attack_failed.emit(_reason(result))
+		return
+	_apply(result.payload["events"])
+	var outcome: Dictionary = result.payload["outcome"]
+	outcome["corrected"] = result.payload["corrected"] and not cut_short
+	outcome["cut_short"] = cut_short
+	attack_settled.emit(outcome)
+	await _sync()
+	await _find_targets(false)
+	await _read_log()
+
+
+# --- Battles past ------------------------------------------------------------------
+
+## Asks for the log again (log_changed).
+func refresh_log() -> void:
+	_run(_read_log)
+
+
+func _read_log() -> void:
+	if _unready() != "":
+		return
+	var result := await _backend.list_objects(AttackRules.BATTLE_LOG, session.user_id, OnlineApi.LOG_KEPT)
+	if not result.ok:
+		return
+	var rows: Array = result.payload["objects"].map(func(object: Dictionary) -> Dictionary: return object["value"])
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a["at"] > b["at"] or a["at"] == b["at"] and a["attack_id"] < b["attack_id"])
+	if rows != battle_log:
+		battle_log = rows
+		log_changed.emit()
+
+
+## Asks for a battle to be shown again (replay_ready, replay_failed).
+func fetch_replay(attack_id: String) -> void:
+	_run(_fetch_replay.bind(attack_id))
+
+
+func _fetch_replay(attack_id: String) -> void:
+	var reason := _unready()
+	if reason == "":
+		var result := await _call_rpc("replay_get", {"attack_id": attack_id}, TRIES)
+		if result.ok:
+			replay_ready.emit(result.payload)
+			return
+		reason = _reason(result)
+	replay_failed.emit(attack_id, reason)
+
+
+# --- The device's file ---------------------------------------------------------------
+
+## This device's id, random and kept, since the operating system's own is missing or shared on some
+## devices, and the attack it has open. A file that cannot be read, or holds an id no server would
+## take, gets a new one, which is a new account; an attack that is not one is dropped.
+func _load_device() -> void:
+	var data := {}
+	if FileAccess.file_exists(_device_path):
+		data = Backend.read_json(FileAccess.get_file_as_string(_device_path))
+		if not Backend.is_text(data.get("device_id"), Backend.DEVICE_ID_MIN):
+			push_warning("The device's file is unreadable, starting a new one")
+			data = {}
+	if data.is_empty():
+		_device_id = Crypto.new().generate_random_bytes(16).hex_encode()
+		_write_device()
+		return
+	_device_id = data["device_id"]
+	var attack: Variant = data.get("attack")
+	if typeof(attack) == TYPE_DICTIONARY and Backend.is_text(attack.get("attack_id")) \
+			and typeof(attack.get("commands")) == TYPE_ARRAY and typeof(attack.get("claimed")) == TYPE_DICTIONARY:
+		_attack = attack
+
+
+func _write_device() -> void:
+	var data := {"device_id": _device_id}
+	if not _attack.is_empty():
+		data["attack"] = _attack
+	var error := AtomicFile.write(_device_path, JSON.stringify(data))
 	if error != OK:
 		push_warning("Could not save the device's file: %s" % error_string(error))
-	return id
+	_unwritten = error != OK
+	_write_at = Time.get_ticks_msec() + JOURNAL_MSEC

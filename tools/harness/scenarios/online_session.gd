@@ -2,7 +2,8 @@ extends HarnessScenario
 ## The online session on the in-process fake (docs/reference/online.md), headless: the client signs
 ## in at boot with a device id kept beside the save, an outage ends the session at once while the
 ## base plays on (an extractor placed and paid for offline), the server coming
-## back finds the same account, and a beat without an answer is survived the same way. A pause of the app
+## back finds the same account, and a beat without an answer, however often it is made again, is
+## survived the same way. A pause of the app
 ## writes both files and reaches the clock. The files lie
 ## in the run's own directory. Throughout, sampled every frame, neither the game's clock nor one
 ## that follows a server without the harness's override ever runs backwards, whichever way the
@@ -26,6 +27,7 @@ func run(main: MainScript) -> void:
 	var online := main.online
 	var fake := online.backend() as LocalBackend
 	check(fake != null, "a debug build plays on the fake")
+	check(FileAccess.file_exists(main.save_path) and main.state.online_account == "", "the new base is saved before the server hears of it")
 	main.get_tree().process_frame.connect(_sample.bind(main))
 	var statuses: Array[OnlineClient.Status] = []
 	online.status_changed.connect(func(status: OnlineClient.Status) -> void: statuses.append(status))
@@ -33,6 +35,12 @@ func run(main: MainScript) -> void:
 	await _until(online, OnlineClient.Status.ONLINE, "it signs in")
 	var user := online.session.user_id
 	check(user != "" and online.session.username != "", "as %s" % online.session.username)
+	for i: int in FRAMES:
+		if main.state.online_account != "":
+			break
+		await frames(1)
+	var saved := BaseState.from_dict(main.catalog, JSON.parse_string(FileAccess.get_file_as_string(main.save_path)))
+	check(saved.online_account == user, "the base is tied to the account, and saved so at once")
 	var directory := main.save_path.get_base_dir()
 	check(FileAccess.file_exists(directory.path_join("device.json")), "the device's file lies beside the save")
 
@@ -51,6 +59,11 @@ func run(main: MainScript) -> void:
 	check(commands.size() == 1 and commands[0]["op"] == "place", "and says what was done to it")
 	check(main.placement.apply_online({"op": "no_such_op"}) == BaseState.ERR_UNKNOWN_OP and commands.size() == 1,
 		"a server's command goes to the base and is not the player's")
+	var id := main.state.last_added_id
+	var left := main.state.seconds_left(id)
+	main._on_rebase_needed(now() - 50)
+	check(main.state.now == now() - 50 and left > 0 and main.state.seconds_left(id) == left,
+		"a server's clock far behind takes the base's back with it, %d s left on the build as before" % left)
 	advance(120)
 	fake.set_down(false)
 	online.wake()
@@ -67,7 +80,8 @@ func run(main: MainScript) -> void:
 	check(not main.time_source._paused and online._next_at == 0, "and that it is over, and the server is asked at once")
 
 	say("-- a beat with no answer")
-	fake.faults.next = [FaultPlan.Outcome.LOSE]
+	for i: int in OnlineClient.TRIES:
+		fake.faults.next.append(FaultPlan.Outcome.LOSE)
 	online.wake()
 	await _until(online, OnlineClient.Status.OFFLINE, "the session is given up")
 	online.wake()

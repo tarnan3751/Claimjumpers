@@ -219,11 +219,14 @@ func _ready() -> void:
 	placement.command_failed.connect(hud.show_error)
 	_wire_audio()
 
-	online = OnlineClient.new()
-	online.setup(_make_backend(), time_source, _beside_save("device.json"))
-	add_child(online)
-
 	_set_state(_load_or_create())
+	# A new base is on disk before a server hears of it: one made anew at the next start, the game killed
+	# in between, would be another base to it.
+	if not FileAccess.file_exists(save_path):
+		_save()
+	time_source.start_from(state.now)
+	time_source.rebase_needed.connect(_on_rebase_needed)
+	_start_online()
 	audio.sting(&"offline_boot" if _caught_up else &"boot_sting")
 
 	var tick := Timer.new()
@@ -335,6 +338,29 @@ func _quit() -> void:
 		audio.shut_down()
 	await get_tree().create_timer(QUIT_SETTLE_SECONDS).timeout
 	get_tree().quit()
+
+
+## What the server did to the base, applied in its order and saved at once: the server lets go of an event
+## the base has shown, and a new base that lost its tie to the account would be another one to it.
+func _on_base_events(events: Array) -> void:
+	for event: Dictionary in events:
+		var error := placement.apply_online(event)
+		if error != "":
+			push_warning("The base did not take the server's %s: %s" % [event["op"], error])
+			break
+	_save()
+
+
+## The server's clock is far behind: the base's times go back by the difference, so that it does not
+## stand still until the server catches up. A base not ahead of the server has none to move.
+func _on_rebase_needed(server_time: int) -> void:
+	if state.now > server_time:
+		var error := placement.apply_online({"op": "rebase_clock", "to": server_time})
+		if error != "":
+			push_warning("The base's clock could not be set back: " + error)
+			return
+		online.mark_changed()
+	time_source.rebased(server_time)
 
 
 func _on_tick() -> void:
@@ -464,15 +490,26 @@ func _set_state(new_state: BaseState) -> void:
 
 
 func _reset_base() -> void:
-	_set_state(BaseState.create_new(catalog, time_source.now()))
+	_replace_base(BaseState.create_new(catalog, time_source.now()))
 	_save()
 	hud.show_message("Base reset")
+
+
+## Another base in the place of this one, tied to the same account where its events left off, and made
+## the account's at the server too, whatever stood between the two.
+func _replace_base(new_state: BaseState) -> void:
+	var account := state.online_account
+	var seq := state.online_seq
+	_set_state(new_state)
+	if account != "":
+		placement.apply_online({"op": "link", "account": account, "seq": seq})
+	online.take_over()
 
 
 ## Debug builds only, like the reset: the base becomes the template, every type at its top
 ## level grouped by category (TemplateBase), and is saved at once.
 func _template_base() -> void:
-	_set_state(BaseState.from_dict(catalog, TemplateBase.build(catalog, catalog.grid_size, time_source.now())))
+	_replace_base(BaseState.from_dict(catalog, TemplateBase.build(catalog, catalog.grid_size, time_source.now())))
 	_save()
 	hud.show_message("Template base")
 
@@ -716,6 +753,16 @@ func _save() -> void:
 		push_warning("Could not save the base: %s" % error_string(error))
 
 
+## The online client, on the base there is.
+func _start_online() -> void:
+	online = OnlineClient.new()
+	online.setup(_make_backend(), time_source, _beside_save("device.json"))
+	online.keep_base(func() -> BaseState: return state, battle_rules)
+	online.base_events.connect(_on_base_events)
+	placement.command_applied.connect(online.note_command)
+	add_child(online)
+
+
 ## The backend this run is to use, null for none.
 func _make_backend() -> Backend:
 	var choice := backend_choice(OS.get_cmdline_user_args(), OS.is_debug_build())
@@ -730,7 +777,7 @@ func _make_backend() -> Backend:
 			if arg.begins_with(FAULTS_ARG):
 				faults = FaultPlan.parse(arg.trim_prefix(FAULTS_ARG))
 	var backend := LocalBackend.new()
-	backend.setup(_beside_save("backend.json"), time_source.device_now, faults)
+	backend.setup(_beside_save("backend.json"), time_source.device_now, faults, catalog)
 	return backend
 
 

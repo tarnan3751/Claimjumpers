@@ -628,11 +628,12 @@ func _screen(main: MainScript, view: BattleView, cell: Vector2i) -> Vector2:
 
 ## What a battle could have changed in the base: its save without the clock and the production
 ## carried, which the game's own tick moves on as real time passes (the template base is on the
-## device's clock).
+## device's clock), and without its account, which the server may give it while the battle runs.
 func _kept(state: BaseState) -> String:
 	var data := state.to_dict()
 	data.erase("now")
 	data.erase("remainders")
+	data.erase("online")
 	return JSON.stringify(data)
 
 
