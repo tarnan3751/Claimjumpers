@@ -152,7 +152,8 @@ however the run ends: `pvp_core --bots` and `pvp_attack --bots`, the same raids 
 `pair_attack_a pair_attack_b`, one game raiding the other; `revenge --bots` and `pair_revenge_a pair_revenge_b`, revenge
 on simulated players and between two games; `alliances --bots` and `pair_alliance_a
 pair_alliance_b`, alliances among simulated players and between two games; `chat --bots` and `pair_chat_a pair_chat_b`,
-an alliance's chat the same two ways, and `alliance_chat_screen --bots` and `pair_chat_screen_a pair_chat_screen_b` on the screen; `pair_outage_a pair_outage_b`,
+an alliance's chat the same two ways, and `alliance_chat_screen --bots` and `pair_chat_screen_a pair_chat_screen_b` on the screen;
+`donations --bots` and `pair_donations_a pair_donations_b`, units given, the same; `pair_outage_a pair_outage_b`,
 the same with the server killed at work on a request. It fails when a game does or the server logs an error.
 `test/net/test_loopback.gd` tests the server and its client in one process, on a port the system finds free,
 so the gate depends on no port in particular.

@@ -1099,15 +1099,16 @@ of `test/support/online_world.gd`), `test_raids.gd` (raids while away, at the sa
 between any two steps), `test_alliance_nudge.gd` (what a game shows of an alliance following what others do),
 `test_simulated_world.gd` and `test_alliances.gd` (alliances through the door, among
 simulated players and in the client), `test_channels.gd` (the channels with nothing in front of them), `test_chat.gd`
-(their guards, each one taken away as well) and `test_online_chat.gd` (the client's chat, two games on real
-sockets). The runner has no frames, so `test/support/net.gd` pumps a backend's
+(their guards, each one taken away as well), `test_online_chat.gd` (the client's chat, two games on real
+sockets), `test_donations.gd` (units given, through the door and a socket, and played at random) and
+`test_online_donations.gd` (in the client, two games on real sockets). The runner has no frames, so `test/support/net.gd` pumps a backend's
 queue to an answer. `test_loopback.gd` runs a `LoopbackServer` and its clients behind a real socket in the
 test's own process (`test/support/loopback.gd`), on a port the system finds free. The `online_session`
 harness scenario runs the session in the game, through an outage and back, `pvp_core` an attack with no
 screen, under faults and through a killed client, `pvp_attack` one in the game, by taps, and `defences` a
-base raided while its player is away, and `chat` an alliance's chat, under faults too. On the loopback server
-(`run_pair.sh`), `pvp_core`, `pvp_attack` and `chat`
+base raided while its player is away, and `chat` an alliance's chat and `donations` units asked for, given and fought with, under faults too. On the loopback server
+(`run_pair.sh`), `pvp_core`, `pvp_attack`, `chat` and `donations`
 run as they are, `defences` its parts that need no more than the client, `pair_attack_a` and `_b` are two
 games of which one raids the other, and `pair_alliance_a` and `_b` one alliance, `pair_chat_a` and `_b` its chat,
-through a killed server, a lost connection and one put out, and `pair_outage_a` and `_b` a raid with the
+through a killed server, a lost connection and one put out, `pair_donations_a` and `_b` units given, and `pair_outage_a` and `_b` a raid with the
 server killed at work and a game killed in mid-battle.

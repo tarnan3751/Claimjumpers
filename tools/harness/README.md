@@ -184,6 +184,10 @@ have the alliance's panel open all along, and it follows every step.
 they are silent it is avenged, and the revenge cannot be. After each attack both read the league's board, the two of
 them alone on it with the server's points.
 
+`pair_donations_a` and `pair_donations_b`: one asks its alliance for units, the other sees it in the room and gives, and the
+first has them at once; then each game in turn is closed while the other asks or gives, and finds what happened as it starts
+again. The first attacks the other with what it was lent, and the server fights the same battle.
+
 `pair_chat_a` and `pair_chat_b`: two in one alliance talk, each hearing the other as it is said; the server is killed and
 started again, and what the first one back says is there for the second; then the second's connection alone is gone
 while the first says forty lines and one more as the second has joined and not got the lines yet; after each both hold
@@ -485,6 +489,15 @@ on the chat, and out of the alliance while typing; then a dozen lines with an ei
 (`--backend-faults` sets another share), each said once. Then every state on a panel of its own, wide and at 1280×720, with a full
 room of the longest lines, whose build time, nodes and draw calls go to the log, and a finger's swipes through the list as lines come, before
 its rows are all built and as the oldest goes, each followed frame by frame, and what asks for the foot in the middle of a throw. Some twenty-five screenshots.
+
+`scenarios/donations.gd` (`run_pair.sh donations --bots` on the loopback server) joins an open simulated alliance on the
+template base and asks for units, which simulated members give over the next 40 minutes; opens the chat, which passes over the lines of units; raids an
+outpost with none of them in the battle, and can give nothing of the army that is; attacks a player with them
+beside its army, those lent spent first, the server's run and the replay agreeing; and gives for a simulated member's
+request. Then all of it under heavy faults (`--backend-faults` sets others), done once each. Then another base takes this one's place with no server and the game is closed before there is one, which
+the next start makes good. The log has what a month
+away adds to the server's file. Last a battle with some of its units lent: the deploy cards' chips count them down, and it is left.
+Rendered, the room, and that tray at 1560×720 and 1280×720, before and after.
 
 `scenarios/expedition_flow.gd` drives the expedition flow in the game (`docs/reference/hud.md`,
 **System map**; `docs/reference/battle-view.md`, **Expeditions**) on the debug build's Template
