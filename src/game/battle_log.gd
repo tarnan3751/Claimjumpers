@@ -13,6 +13,8 @@ extends PanelContainer
 ##   An attack on another player has its header in the players' green, as their planets' labels are, and
 ##   its Replay reads LOADING while the battle is fetched (set_fetching). A defence against another player's
 ##   attack has its header in the shield's blue, their name on the strip, the stars they won and what was lost.
+##   While it can be avenged, Revenge stands beside Replay, in the raids' orange; it reads LOADING while its raider is
+##   looked at (set_looking), and once it has been taken a strip says so.
 ## - With no battle, a line that says so.
 ##
 ## The cards are built when the rows change (show_rows), never per frame; tick() only moves the "ago"
@@ -23,6 +25,8 @@ extends PanelContainer
 
 ## Replay pressed on the card of `row`.
 signal replay_pressed(row: BattleLogRow)
+## Revenge pressed on the card of `row`, a defence that can be avenged.
+signal revenge_pressed(row: BattleLogRow)
 signal closed
 
 const CARD_SIZE := Vector2(288, 224)
@@ -47,8 +51,12 @@ const LOOT_ICON := Vector2(24, 24)
 const REPLAY_HEIGHT := 56.0
 const REPLAY := "Replay"
 const LOADING := "Loading"
-## A refused Replay: its width beside its reason.
+const REVENGE := "Revenge"
+const REVENGED := "Revenged"
+## Replay's width beside something else, why it is refused, Revenge or that it has been taken; and between it and
+## Revenge.
 const REFUSED_WIDTH := 124.0
+const BUTTON_GAP := 9.0
 const EMPTY_TITLE := "No battles yet"
 const EMPTY_TEXT := "Raid a colony from Expedition and the battle is kept here."
 
@@ -67,9 +75,12 @@ var _empty: Control
 var _rows: Array[BattleLogRow] = []
 ## The attack whose battle is being fetched (BattleLogRow.attack_id), "" for none.
 var _fetching: String = ""
-## Per row: its card, its Replay and its "ago" words.
+## The defence whose raider is being looked at, "" for none.
+var _looking: String = ""
+## Per row: its card, its Replay, its Revenge (null for none) and its "ago" words.
 var _card_list: Array[Control] = []
 var _replays: Array[Button] = []
+var _revenges: Array[Button] = []
 var _agos: Array[Label] = []
 
 
@@ -135,6 +146,7 @@ func show_rows(rows: Array[BattleLogRow], now: int) -> void:
 		card.queue_free()
 	_card_list.clear()
 	_replays.clear()
+	_revenges.clear()
 	_agos.clear()
 	for i: int in rows.size():
 		_add_card(rows[i], i % 2)
@@ -156,6 +168,22 @@ func _show_replay(i: int) -> void:
 	var fetching := _fetching != "" and _rows[i].attack_id == _fetching
 	_replays[i].text = LOADING if fetching else REPLAY
 	_replays[i].disabled = fetching or not _rows[i].replayable
+
+
+## The raider of the defence `attack_id` is being looked at, "" for none: its card's Revenge says so and cannot be
+## pressed.
+func set_looking(attack_id: String) -> void:
+	_looking = attack_id
+	for i: int in _rows.size():
+		_show_revenge(i)
+
+
+func _show_revenge(i: int) -> void:
+	if _revenges[i] == null:
+		return
+	var looking := _looking != "" and _rows[i].attack_id == _looking
+	_revenges[i].text = LOADING if looking else REVENGE
+	_revenges[i].disabled = looking
 
 
 ## The time moved to `now`: each card's "ago" words, set when they read differently.
@@ -184,6 +212,11 @@ func card(index: int) -> Control:
 
 func replay_button(index: int) -> Button:
 	return _replays[index]
+
+
+## Its Revenge, null when there is none to press.
+func revenge_button(index: int) -> Button:
+	return _revenges[index]
 
 
 func card_lines(index: int) -> PackedStringArray:
@@ -268,24 +301,44 @@ func _add_card(row: BattleLogRow, alternate: int) -> void:
 		_label(loot, "Nothing lost" if row.kind == BattleLogRow.Kind.DEFENCE else "No loot", &"InkCardTime")
 
 	var width := CARD_SIZE.x - 2.0 * SIDE - Hud.SHADOW_SMALL.x
-	var replay := Button.new()
-	replay.theme_type_variation = &"ReplayButton"
-	replay.focus_mode = Control.FOCUS_NONE
-	replay.mouse_filter = Control.MOUSE_FILTER_PASS
+	var avenged := row.revenge == BattleLogRow.Revenge.TAKEN
+	var alone := row.replayable and row.revenge == BattleLogRow.Revenge.NONE
+	var replay := _card_button(face, REPLAY, &"ReplayButton", Rect2(SIDE, BUTTON_TOP, width if alone else REFUSED_WIDTH, REPLAY_HEIGHT))
 	replay.pressed.connect(func() -> void: replay_pressed.emit(row))
-	replay.gui_input.connect(heard.bind(replay))
-	face.add_child(replay)
-	replay.position = Vector2(SIDE, BUTTON_TOP)
-	replay.size = Vector2(width if row.replayable else REFUSED_WIDTH, REPLAY_HEIGHT)
 	_replays.append(replay)
 	_show_replay(_replays.size() - 1)
-	if not row.replayable:
-		var why := _label(face, row.reason, &"LogReason")
+	var revenge: Button = null
+	if row.revenge == BattleLogRow.Revenge.OPEN:
+		var from := REFUSED_WIDTH + BUTTON_GAP
+		revenge = _card_button(face, REVENGE, &"RevengeButton", Rect2(SIDE + from, BUTTON_TOP, width - from, REPLAY_HEIGHT))
+		revenge.pressed.connect(func() -> void: revenge_pressed.emit(row))
+	_revenges.append(revenge)
+	_show_revenge(_revenges.size() - 1)
+	if revenge == null and not alone:
+		# A battle too old to replay says so first: the button beside it is refused for it.
+		var why := _label(face, row.reason if not row.replayable else REVENGED, &"LogReason" if not row.replayable else &"InkLockText")
 		why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		why.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		why.position = Vector2(SIDE + REFUSED_WIDTH + 22.0, BUTTON_TOP + 4.0)
 		why.size = Vector2(width - REFUSED_WIDTH - 32.0, REPLAY_HEIGHT - 8.0)
-		art.add_slab(why, Hud.ALERT, Hud.STRIP_BORDER, Vector2.ZERO, Vector2(8, 2))
+		if avenged and row.replayable:
+			why.position.y += 6.0
+			why.size.y -= 12.0
+		art.add_slab(why, Hud.GOLD if avenged and row.replayable else Hud.ALERT, Hud.STRIP_BORDER, Vector2.ZERO, Vector2(8, 2))
+
+
+## A button on a card, `rect` of its face: PASSes a drag to the strip, its touches heard (`heard`).
+func _card_button(face: Control, text: String, variation: StringName, rect: Rect2) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.theme_type_variation = variation
+	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_filter = Control.MOUSE_FILTER_PASS
+	button.gui_input.connect(heard.bind(button))
+	face.add_child(button)
+	button.position = rect.position
+	button.size = rect.size
+	return button
 
 
 ## What was attacked, or who attacked, on its ink strip across the header block's foot, turned as a build card's name

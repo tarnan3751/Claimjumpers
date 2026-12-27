@@ -226,7 +226,7 @@ func _bad_defenders(good: Dictionary) -> Array:
 func _check_codes() -> void:
 	var without := PackedStringArray()
 	var codes := 1
-	for rules: GDScript in [AttackRules, Matchmaking, OnlineApi]:
+	for rules: GDScript in [AttackRules, Matchmaking, RevengeRules, OnlineApi]:
 		var constants := rules.get_script_constant_map()
 		for name: String in constants:
 			if name.begins_with("ERR_"):

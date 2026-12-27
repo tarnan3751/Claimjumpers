@@ -384,7 +384,11 @@ heavy faults; the client killed in mid-battle and made anew on the same files; a
 server's calls on two maxed bases cost, in the log. Its raids begin at a fixed time, so but for the
 costs two runs are the same.
 
-`scenarios/revenge.gd` (headless) avenges the raids of a day away with no screen (`docs/reference/online.md`, **Revenge, as
+`scenarios/revenge.gd` avenges the raids of a day away, first by taps on a phone's screen with a notch
+(`docs/reference/hud.md`, **Battle log**): from the report to the log, whose cards have Revenge beside Replay; refused with
+the server gone and by a raider's shield, the card as it was; then "LOADING", the raider's planet and sheet, Attack, the battle
+and its result, and the card "REVENGED"; a card of every kind side by side; and the time running out with the log
+open. Screenshots of each. Then with no screen (`docs/reference/online.md`, **Revenge, as
 the client carries it**, **The league, as the client carries it**): the league's board, asked for as the first thing
 on the return, comes by itself once the raids are fought; each raider is scouted, attacked and settled, the log saying at once
 that the defence is used up, a second try refused, and the player's row on the board the server's after each; hours

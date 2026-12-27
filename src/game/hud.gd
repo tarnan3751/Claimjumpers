@@ -48,6 +48,8 @@ signal expedition_pressed
 signal select_pressed(id: int)
 ## The Battle log's Replay on the card of `row`.
 signal replay_pressed(row: BattleLogRow)
+## The Battle log's Revenge on the defence `row`.
+signal revenge_pressed(row: BattleLogRow)
 ## These of the defences given to set_defences are on the screen (DefenceReport), so the player has been told of
 ## them.
 signal defences_shown(rows: Array)
@@ -724,6 +726,8 @@ var _log_online: Array = []
 var _log_count: int = -1
 var _log_newest: Dictionary = {}
 var _log_at: Variant = null
+## When a revenge on one of its cards is over, so the cards are built again.
+var _log_until: int = 0
 var _gear_button: Button
 var _settings: PanelContainer
 var _settings_close: Button
@@ -4060,6 +4064,9 @@ func _build_battle_log() -> void:
 	_log.replay_pressed.connect(func(row: BattleLogRow) -> void:
 		_tap(&"ui_tap")
 		replay_pressed.emit(row))
+	_log.revenge_pressed.connect(func(row: BattleLogRow) -> void:
+		_tap(&"ui_tap")
+		revenge_pressed.emit(row))
 
 
 ## Slides the Battle log up or down as _slide_menu does the build panel, a selected building let go
@@ -4089,12 +4096,12 @@ func set_online_battles(battles: Array) -> void:
 
 ## The log's rows from the base's raids (BattleLogRow.of_raids) and the battles with players (of_battles),
 ## built again only when either changed: another list from the server, another base, another raid kept, or
-## the newest's time moved (a clock set back moves them all); else its words for how long ago.
+## the newest's time moved (a clock set back moves them all), or a revenge's time is up; else its words for how long ago.
 func _refresh_log(state: BaseState) -> void:
 	var count := state.raids.size()
 	var newest: Dictionary = state.raids[count - 1] if count > 0 else _NO_COST
 	if state == _log_state and is_same(_online_battles, _log_online) and count == _log_count \
-			and is_same(newest, _log_newest) and newest.get("at") == _log_at:
+			and is_same(newest, _log_newest) and newest.get("at") == _log_at and state.now < _log_until:
 		_log.tick(state.now)
 		return
 	_log_state = state
@@ -4102,8 +4109,13 @@ func _refresh_log(state: BaseState) -> void:
 	_log_count = count
 	_log_newest = newest
 	_log_at = newest.get("at")
-	_log.show_rows(BattleLogRow.merged(BattleLogRow.of_raids(_catalog, state.raids, battle_rules, expedition_rules),
-		BattleLogRow.of_battles(_catalog, _online_battles, battle_rules)), state.now)
+	var battles := BattleLogRow.of_battles(_catalog, _online_battles, battle_rules, state.now)
+	_log_until = 1 << 62
+	for row: BattleLogRow in battles:
+		if row.revenge == BattleLogRow.Revenge.OPEN:
+			_log_until = mini(_log_until, row.revenge_until)
+	_log.show_rows(BattleLogRow.merged(BattleLogRow.of_raids(_catalog, state.raids, battle_rules, expedition_rules), battles),
+		state.now)
 
 
 ## The army panel (docs/reference/hud.md, **Army panel**): docked as the build panel is, the screen's
@@ -5190,6 +5202,10 @@ func _make_theme() -> Theme:
 	ui.set_constant("line_spacing", &"LogReason", -1)
 	_ink_button(ui, &"ReplayButton", _ink(ACCENT, ACCENT_BAND, SLANT, BORDER, SHADOW_SMALL,
 		Vector2.ONE * BUTTON_MARGIN), spaced, TAB_TEXT, 0, INK)
+
+	# Revenge beside it, in the raids' orange, its word as Expedition's.
+	_ink_button(ui, &"RevengeButton", _ink(RAID, RAID_BAND, SLANT, BORDER, SHADOW_SMALL, Vector2.ONE * BUTTON_MARGIN), spaced,
+		TAB_TEXT, 4, TEXT)
 
 	# The player's shield: its chip under the Log button, and its strip on the report (DefenceReport).
 	for look: Array in [[&"ShieldChip", Vector2(8, 3)], [&"ShieldNote", Vector2(14, 3)]]:

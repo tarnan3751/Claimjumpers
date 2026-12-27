@@ -129,6 +129,9 @@ var _setting_off: String = ""
 var _gained: Dictionary = {}
 ## The attack whose battle is being fetched to be shown again, its id, "" for none.
 var _fetching: String = ""
+## The defence being avenged (docs/reference/online.md, **In the game**): {} for none, or {"attack_id", "user_id", "card":
+## the raider's once looked at, {} until then}. It is on until the map it opens closes.
+var _revenge: Dictionary = {}
 ## The attacks settled with nobody looking at the result, oldest first, until the log names whom each was on
 ## (_tell_outcome): {"outcome", "gained"} each.
 var _untold: Array[Dictionary] = []
@@ -230,6 +233,7 @@ func _ready() -> void:
 	hud.expedition_pressed.connect(open_system_map)
 	hud.select_pressed.connect(placement.select)
 	hud.replay_pressed.connect(_on_replay_pressed)
+	hud.revenge_pressed.connect(_on_revenge_pressed)
 	system_map.closed.connect(_on_system_map_closed)
 	system_map.world_swapped.connect(_show_system)
 	system_map.scan_pressed.connect(_on_scan_pressed)
@@ -625,7 +629,7 @@ func _open_replay(index: int) -> bool:
 ## Opens the system map: the world's input out of the tree and the HUD's base parts hidden while it
 ## is open; nothing while a battle runs or a map is open. `quick` (back from a battle) goes straight
 ## into the system, without the star map switching on.
-func open_system_map(quick: bool = false) -> void:
+func open_system_map(quick: bool = false, wanted: String = "") -> void:
 	if battle != null or system_map.is_open():
 		return
 	placement.cancel_place()
@@ -633,7 +637,7 @@ func open_system_map(quick: bool = false) -> void:
 	remove_child(world_input)
 	hud.show_base(false)
 	online.find_targets()
-	system_map.open(state, quick)
+	system_map.open(state, quick, wanted)
 
 
 ## The system map's scene in the base's place, with its own light, or the base back with the HUD's
@@ -651,6 +655,9 @@ func _show_system(shown: bool) -> void:
 
 
 func _on_system_map_closed() -> void:
+	if _revenge.get("card", {}) != {}:
+		_revenge = {}
+		_show_players()
 	hud.show_base(true)
 	if not world_input.is_inside_tree():
 		add_child(world_input)
@@ -821,7 +828,8 @@ func _on_player_attack_pressed(target_id: String) -> void:
 		hud.show_message("Train some units first", Hud.ToastKind.REFUSAL)
 		return
 	_set_setting_off(target_id)
-	online.begin_attack(RaidTargets.user_of(target_id))
+	var user_id := RaidTargets.user_of(target_id)
+	online.begin_attack(user_id, _defence_of(user_id))
 
 
 func _set_setting_off(target_id: String) -> void:
@@ -852,6 +860,8 @@ func _on_attack_failed(reason: String) -> void:
 	if _setting_off != "":
 		system_map.close_sheet_of(_setting_off)
 		_set_setting_off("")
+		_revenge = {}
+		_show_players()
 		hud.show_message(OnlineText.reason(reason, "The attack could not begin"), Hud.ToastKind.REFUSAL)
 		if reason != Matchmaking.ERR_NOT_OFFERED:
 			# After that one the client asks by itself.
@@ -964,8 +974,7 @@ func start_online(backend: Backend) -> void:
 		_show_players()
 		_tell_defences())
 	online.targets_changed.connect(_show_players)
-	online.scouted.connect(func(user_id: String) -> void:
-		system_map.set_scouted(RaidTargets.player_id(user_id), online.scouted_base(user_id).get("defender")))
+	online.scouted.connect(_on_scouted)
 	online.attack_ready.connect(_on_attack_ready)
 	online.attack_failed.connect(_on_attack_failed)
 	online.attack_settled.connect(_on_attack_settled)
@@ -981,21 +990,76 @@ func start_online(backend: Backend) -> void:
 		hud.raid_button().visible = backend is LocalBackend
 	online.replay_ready.connect(_on_replay_ready)
 	online.replay_failed.connect(_on_replay_failed)
-	online.scout_failed.connect(func(user_id: String, reason: String) -> void:
-		system_map.set_scout_failed(RaidTargets.player_id(user_id), reason))
+	online.scout_failed.connect(_on_scout_failed)
 	add_child(online)
 	_show_players()
 
 
 ## A player selected on the system map: the client's answer is the sheet's (scouted, scout_failed).
 func _on_scout_requested(target_id: String) -> void:
-	online.scout(RaidTargets.user_of(target_id))
+	var user_id := RaidTargets.user_of(target_id)
+	online.scout(user_id, _defence_of(user_id))
+
+
+## A player's base has been looked at: the raider's to be avenged on opens the map on their planet, whose sheet then
+## asks for them anew as for anybody, since what a base holds changes; anybody else's is the sheet's.
+func _on_scouted(user_id: String) -> void:
+	if not _is_looking_at(user_id):
+		system_map.set_scouted(RaidTargets.player_id(user_id), online.scouted_base(user_id).get("defender"))
+		return
+	hud.battle_log().set_looking("")
+	if battle != null or system_map.is_open() or not hud.is_log_open():
+		# The player has gone elsewhere since.
+		_revenge = {}
+		return
+	_revenge["card"] = online.scouted_base(user_id)["card"]
+	_show_players()
+	open_system_map(false, RaidTargets.player_id(user_id))
+
+
+func _on_scout_failed(user_id: String, reason: String) -> void:
+	if not _is_looking_at(user_id):
+		system_map.set_scout_failed(RaidTargets.player_id(user_id), reason)
+		return
+	hud.battle_log().set_looking("")
+	_revenge = {}
+	hud.show_message(OnlineText.reason(reason, "Revenge is not possible now"), Hud.ToastKind.REFUSAL)
+
+
+## The Battle log's Revenge: whoever made that attack is looked at first, and the map opens on them once the server
+## says that they can be attacked (_on_scouted); else a toast says why not, and the revenge is left.
+func _on_revenge_pressed(row: BattleLogRow) -> void:
+	if _is_setting_off() or not _revenge.is_empty():
+		return
+	if online.is_attacking():
+		hud.show_message(OnlineText.reason(AttackRules.ERR_ATTACKING, ""), Hud.ToastKind.REFUSAL)
+		return
+	_revenge = {"attack_id": row.attack_id, "user_id": row.opponent, "card": {}}
+	hud.battle_log().set_looking(row.attack_id)
+	online.scout(row.opponent, row.attack_id)
+
+
+## Whether the look at `user_id` is the one Revenge asked for, before there is a map.
+func _is_looking_at(user_id: String) -> bool:
+	return _revenge.get("user_id") == user_id and (_revenge["card"] as Dictionary).is_empty()
+
+
+## The defence that an attack on `user_id` would avenge, "" for none.
+func _defence_of(user_id: String) -> String:
+	return _revenge["attack_id"] if _revenge.get("user_id") == user_id else ""
 
 
 ## The players the client was offered, on the system map while the base is in step with a server; none
-## out of a session or once the sync has stopped, when none could be scouted or attacked.
+## out of a session or once the sync has stopped, when none could be scouted or attacked. A raider to be avenged on
+## stands among them, in the place of one of them where the map would have one too many.
 func _show_players() -> void:
-	system_map.set_player_cards(online.targets if online.is_online() and online.stopped == "" else [])
+	var can_attack := online.is_online() and online.stopped == ""
+	var cards: Array = online.targets if can_attack else []
+	var raider: Dictionary = _revenge.get("card", {})
+	if can_attack and not raider.is_empty():
+		cards = [raider] + cards.filter(func(card: Dictionary) -> bool:
+			return card["user_id"] != raider["user_id"]).slice(0, RaidTargets.MAX_PLAYERS - 1)
+	system_map.set_player_cards(cards)
 	_show_status()
 	_wait_for_players()
 

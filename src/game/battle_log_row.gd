@@ -12,11 +12,19 @@ const OLDER_RULES := "Fought under\nolder rules"
 ## A raid of the base's own, an attack on another player, or a defence against one's.
 enum Kind { RAID, ATTACK, DEFENCE }
 
+## What there is to say of a defence's revenge (RevengeRules): nothing, once it can no longer be taken or for an
+## attack that was one; that it can be taken, until `revenge_until`; that it has been.
+enum Revenge { NONE, OPEN, TAKEN }
+
 var kind: Kind = Kind.RAID
+var revenge: Revenge = Revenge.NONE
+var revenge_until: int = 0
 ## The battle's place in BaseState.raids, which its replay is opened by (BaseState.raid_setup), -1 for one
 ## with another player; and that one's id, which the server gives its replay for, "" for a raid of the base's.
 var index: int = -1
 var attack_id: String = ""
+## The other player's user id, "" for a raid of the base's.
+var opponent: String = ""
 ## What was attacked, or who attacked, and who or what it is.
 var title: String
 var subtitle: String
@@ -43,15 +51,24 @@ static func is_current(raid: Dictionary, battle_rules: String, expedition_rules:
 ## A row per battle in `battles` (OnlineClient.battle_log, the server's rows of this player's attacks and
 ## defences, newest first), in its order: whom it was with, the league points it moved for this player, the
 ## attacker's stars, and what came home, the league's bonus in it, or what a defence lost; replayable when it
-## was fought by today's `battle_rules`, which a row kept before the server stamped them does not say.
-static func of_battles(catalog: Catalog, battles: Array, battle_rules: String) -> Array[BattleLogRow]:
+## was fought by today's `battle_rules`, which a row kept before the server stamped them does not say; and what
+## there is of a revenge at `now`.
+static func of_battles(catalog: Catalog, battles: Array, battle_rules: String, now: int) -> Array[BattleLogRow]:
 	var rows: Array[BattleLogRow] = []
 	for battle: Dictionary in battles:
 		var row := BattleLogRow.new()
 		row.kind = Kind.DEFENCE if battle["side"] == "defence" else Kind.ATTACK
 		row.attack_id = battle["attack_id"]
+		row.opponent = battle["opponent"]
 		row.title = RaidTargets.one_line(battle["opponent_name"])
-		row.subtitle = "%s · %+d points" % ["Defence" if row.kind == Kind.DEFENCE else "Player", int(battle["points"])]
+		var what := "Revenge" if battle.has("revenge") else "Defence" if row.kind == Kind.DEFENCE else "Player"
+		row.subtitle = "%s · %+d points" % [what, int(battle["points"])]
+		match RevengeRules.check(catalog, battle, row.opponent, now) if row.kind == Kind.DEFENCE else RevengeRules.ERR_OVER:
+			"":
+				row.revenge = Revenge.OPEN
+				row.revenge_until = int(battle["at"]) + int(catalog.online["revenge"]["open_seconds"])
+			RevengeRules.ERR_TAKEN:
+				row.revenge = Revenge.TAKEN
 		row.stars = battle["stars"]
 		row.destruction = battle["destruction"]
 		row.loot = OnlineText.banked(catalog, battle)

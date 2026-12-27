@@ -267,6 +267,8 @@ var _field: Dictionary = {}
 var _cards: Array[Dictionary] = []
 ## The last players given, which wait here on the way in or out (set_player_cards).
 var _offered: Array[Dictionary] = []
+## The target to select once the map is open (open), "" for none.
+var _wanted: String = ""
 var _scout_failed: bool = false
 var _scout_reason: String = ""
 ## What the targets were made from (the sector's seed, epoch, Command Center, capacity and cleared
@@ -538,10 +540,11 @@ func setup(catalog: Catalog) -> void:
 
 ## Opens the map: the star map switching on over the base, then the system (at once when `instant`);
 ## `quick` (the return from a battle) goes straight into the system under a short fade from ink.
-## Nothing while it is open or on its way in or out.
-func open(state: BaseState, quick: bool = false) -> void:
+## Nothing while it is open or on its way in or out. `wanted`: a target's id to select once it is open, "" for none.
+func open(state: BaseState, quick: bool = false, wanted: String = "") -> void:
 	if _phase != Phase.CLOSED:
 		return
+	_wanted = wanted
 	audio.play(&"map_open")
 	_quit_on_back = get_tree().quit_on_go_back
 	get_tree().quit_on_go_back = false
@@ -676,6 +679,7 @@ func _set_phase(phase: Phase) -> void:
 			_overlay.visible = false
 			_unfreeze()
 			_take_offered()
+			_select_wanted()
 		Phase.CLOSED:
 			_switch = 0.0
 			_leave_waiting = false
@@ -897,6 +901,14 @@ func set_player_cards(cards: Variant) -> void:
 	_offered = RaidTargets.whole_cards(_catalog, cards)
 	if _phase == Phase.OPEN:
 		_take_offered()
+
+
+## Selects the target the map was opened for, once it is open; nothing when that is no longer there.
+func _select_wanted() -> void:
+	for i: int in _view.targets.size():
+		if _wanted != "" and _view.targets[i].id == _wanted:
+			select(i)
+	_wanted = ""
 
 
 func _take_offered() -> void:

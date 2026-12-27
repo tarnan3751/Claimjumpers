@@ -41,7 +41,7 @@ the cards' row (`StripFade`). The army
 panel's cards are the same build cards, on a `STOP` panel. Its queue column's entries are paper
 cards that take no touch, so a drag on one reaches the column's `ScrollContainer`; only their cancel
 buttons (`STOP`) take a tap. The Battle log is a `STOP` panel too: its cards take no touch, so a drag
-scrolls their strip, and its Replay buttons are `PASS`, as the build cards are.
+scrolls their strip, and its Replay and Revenge buttons are `PASS`, as the build cards are.
 
 ## Theme
 
@@ -952,6 +952,12 @@ border and a 7 px shadow, turned one way or the other with its content as the bu
 - **Replay**, cyan, 56 tall and the card's width. A battle that cannot be replayed keeps the button,
   disabled and 124 wide, with the reason beside it in two lines on an alert red strip; a tap on it
   buzzes, as on a refused build card.
+- **Revenge**, on a defence that can be avenged (`RevengeRules.check`): beside Replay, which is 124 wide then, 9 px apart
+  and as tall, in the raid orange with Expedition's outlined word (`RevengeButton`). While its raider is looked at it reads
+  "LOADING", disabled (`set_looking(attack_id)`). Avenged, the card has "REVENGED" in ink on a yellow strip in its place; once
+  its time is up, or on a defence against a revenge, Replay has the width again. Where the battle is too old to replay
+  as well, Revenge stands beside the greyed Replay; once there is no Revenge, avenged or not, the reason stands there and
+  never "REVENGED", since the greyed button is what needs explaining.
 
 The marks and strips of a card are one triangle array (`TargetSheet.Art`). With no battle the strip
 gives way to "NO BATTLES YET" and a line that says where they come from.
@@ -959,14 +965,15 @@ gives way to "NO BATTLES YET" and a line that says where they come from.
 **Rows.** The panel shows `BattleLogRow`s (`battle_log_row.gd`) and does not know what made them:
 plain values, `title`, `subtitle`, `stars`, `destruction`, `loot` by resource, `at` (unix seconds),
 `replayable` and the `reason` when it is not, `kind` (`RAID`, `ATTACK` or `DEFENCE`), and `index`, the raid's place in `BaseState.raids`, or
-`attack_id`, a battle's with another player.
+`attack_id`, a battle's with another player, with `opponent`, their user id; and `revenge` (`NONE`, `OPEN` or `TAKEN`) with
+`revenge_until`, when an open one is over.
 `show_rows(rows, now)` builds the cards and `tick(now)` moves the "ago" words; a Replay emits
-`replay_pressed(row)` with the row it was given. Two providers make rows, and `BattleLogRow.merged` puts
+`replay_pressed(row)` with the row it was given, a Revenge `revenge_pressed(row)`. Two providers make rows, and `BattleLogRow.merged` puts
 them in one list, newest first.
 
-`BattleLogRow.of_battles(catalog, battles, battle_rules)` gives this player's battles with others, from the server's log
+`BattleLogRow.of_battles(catalog, battles, battle_rules, now)` gives this player's battles with others, from the server's log
 (`OnlineClient.battle_log`, handed over by `Hud.set_online_battles` when `log_changed`): the opponent's
-name, "Player · +30 points" for an attack or "Defence · -20 points", and what came home, the league's bonus in the loot,
+name, "Player · +30 points" for an attack, "Defence · -20 points" or "Revenge · +30 points" for either side of one, and what came home, the league's bonus in the loot,
 or what a defence lost. Its Replay asks the server for the battle and reads "LOADING",
 disabled, until it comes (`set_fetching(attack_id)`); then the replay opens on the player's planet, if
 the log is still open and no battle is on, and a failure is toasted. A row carries the stamp of the rules
@@ -983,12 +990,19 @@ is the one today's rules give for a raid of its kind (`Hud.battle_rules` and `ex
 rules", a raid with no stamp included.
 
 The rows are built when the log opens and again only when the raids changed (`_refresh_log`: another
-base, another count, another newest raid or time, another list from the server), never per frame; the second's tick only sets an
+base, another count, another newest raid or time, another list from the server) or a revenge's time is up, never per frame; the second's tick only sets an
 "ago" that reads differently. `main.gd` connects `Hud.replay_pressed` to `_on_replay_pressed`, which
 decides again from the kept raid itself, not from its card: it must be current, its setup one the sim
 takes (`BaseState.raid_setup`) and its record whole, as raids load unchecked. It opens in the battle
 view's replay mode (`battle-view.md`, **Replays**); one that cannot is toasted, "That battle can't be
 replayed".
+
+**Revenge pressed** (`main._on_revenge_pressed`): the raider is scouted for it first. Refused, a toast says why ("This
+player is shielded", **Online words**) and the revenge is left. Else the system map opens on their planet, which stands among
+the players offered, in the place of one of them where the map would have more than three
+(`main._show_players`), and selects it (`open(state, quick, wanted)`); the sheet, its scout and Attack go on as for any
+player, the attack beginning as the revenge. Leaving the map comes back to the log, and ends it. An answer that comes
+once the player has closed the log or gone elsewhere opens nothing.
 
 ## Defence report
 
@@ -1709,6 +1723,7 @@ shows at that edge), `toast_text()`.
 | `expedition_pressed` | the Expedition button | `main.open_system_map` (**System map**) |
 | `select_pressed(id)` | the Train panel: opening, a tab, a chip (0 on a locked tab) | `placement.select` |
 | `replay_pressed(row)` | a Battle log card's Replay | `main._on_replay_pressed` (**Battle log**) |
+| `revenge_pressed(row)` | a Battle log card's Revenge | `main._on_revenge_pressed` (**Battle log**) |
 | `defences_shown(rows)` | the defence report, as it shows | `online.told_defences` (**Defence report**) |
 | `raid_pressed` | Raid me | `online.raid_me` (`online.md`, **Raids while a player is away**) |
 
@@ -1767,7 +1782,7 @@ its words, "Lv 10, 2 queued". The system map's own queries are under **System ma
 `shield_chip()` and `shield_text()` the shield's chip and its words; `raid_button()` the debug row's Raid me.
 `is_panel_open()` whether the build, army or settings panel, the Battle log or the defence report is open or opening. The
 Battle log: `log_button()`, `is_log_open()` (open or opening) and `battle_log()`, the panel, whose own are
-`rows()`, `card(index)`, `replay_button(index)`, `card_lines(index)` (every text on a card, in order),
+`rows()`, `card(index)`, `replay_button(index)`, `revenge_button(index)` (null for none), `card_lines(index)` (every text on a card, in order),
 `close_button()`, `is_empty()` and `strip()`. The settings:
 `gear_button()`, `settings_open()`, `settings_values()` (`{"music", "sound"}`, 0 to 100, and
 `"mute"`, as its controls show them), `music_slider()`, `sound_slider()`, `mute_button()` and

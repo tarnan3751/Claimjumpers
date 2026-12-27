@@ -1,7 +1,8 @@
 extends OnlineScenario
-## Revenge and the league's board with no screen (docs/reference/online.md, **Revenge, as the client carries it**,
-## **The league, as the client carries it**), headless, on the fake among its simulated players, or on the loopback
-## server with the same (run_pair.sh revenge --bots). The template base is away for a day and raided. The board, asked
+## Revenge and the league's board, on the fake among its simulated players, or on the loopback server with the same
+## (run_pair.sh revenge --bots). First in the game by taps (docs/reference/hud.md, **Battle log**; _by_taps), left out
+## with --backend-faults. Then with no screen (docs/reference/online.md, **Revenge, as the client carries it**,
+## **The league, as the client carries it**): the template base is away for a day and raided. The board, asked
 ## for as the first thing on the return, comes by itself once the raids are fought. Each raider is scouted and attacked
 ## for it, once: the log says so, another try is refused, the league points move and the player's row on the board is the
 ## server's at once. The hours move the simulated players on the board.
@@ -13,19 +14,24 @@ const HEAVY := "seed=3,latency=0-30,fail=150,lose=150"
 const FROM := 2_000_000_000
 const DAY := 86_400
 const DAYS_UNDER_FAULTS := 4
+const WIDE := Vector2i(1560, 720)
+const NOTCH := Vector4i(48, 0, 48, 34)
 
 var _main: MainScript
 var _boards: int = 0
+var _log: BattleLog
 var _no_board: Array[String] = []
 
 
 func run(main: MainScript) -> void:
 	_main = main
-	_hear()
 	await _until(main, func() -> bool: return main.online.is_online() and main.state.online_account != "", "signed in and linked")
 	advance(FROM - now())
 	main.hud.template_button().pressed.emit()
 	await _in_step(main, "on the template base")
+	if not harness.faults_given:
+		await _by_taps()
+	_hear()
 	var faults: FaultPlan = main.faults if harness.faults_given else FaultPlan.parse(HEAVY)
 	set_faults(main, FaultPlan.new())
 	await _day()
@@ -49,6 +55,173 @@ func run(main: MainScript) -> void:
 	check(main.online.stopped == "", "the sync never stopped")
 	_costs()
 
+
+# --- In the game, by taps ------------------------------------------------------------
+
+## A revenge as a player takes it, on a phone's screen with a notch: from the report to the log, Revenge on a card, the
+## raider's planet and sheet, the attack and its result, and the card that says it is taken; what refuses one; and
+## one whose time runs out as the log is open.
+func _by_taps() -> void:
+	say("-- by taps")
+	var hud: Hud = _main.hud
+	_log = hud.battle_log()
+	_main.system_map.instant = true
+	var area := await _to_phone()
+	advance(DAY)
+	_main.online.wake()
+	await _until(_main, func() -> bool: return hud.report().visible, "the report of a day away")
+	await _quiet()
+	_arm()
+	await _tap(hud.report().log_button())
+	await wait_seconds(_main, Hud.MENU_OPEN_SECONDS)
+	var rows := _log.rows()
+	check(rows.size() >= 2 and rows.all(func(row: BattleLogRow) -> bool: return row.revenge == BattleLogRow.Revenge.OPEN),
+		"%d defences, each with Revenge beside Replay" % rows.size())
+	for i: int in rows.size():
+		check(_log.card(i).get_global_rect().grow(8.0).encloses(_log.revenge_button(i).get_global_rect()) \
+			and not _log.revenge_button(i).get_global_rect().intersects(_log.replay_button(i).get_global_rect()) \
+			and _log.revenge_button(i).size.y >= 56.0, "card %d has room for both" % i)
+	await screenshot("log-open")
+
+	say("-- what refuses one")
+	set_server_down(_main, true)
+	await _tap(_log.revenge_button(0))
+	await _until(_main, func() -> bool: return hud.toast_text() == OnlineText.reason(BackendResult.OFFLINE, ""), "with the server gone: %s" % hud.toast_text())
+	check(_log.revenge_button(0).text == BattleLog.REVENGE and not _main.system_map.is_open(), "and the log is as it was")
+	await screenshot("log-refused")
+	set_server_down(_main, false)
+	_main.online.wake()
+	await _until(_main, func() -> bool: return _main.online.is_online() and not _main.online._busy, "the server is back")
+	if harness.server == null:
+		await _shielded(rows[0])
+
+	await _stopped_on_the_map(rows[0])
+
+	say("-- Revenge")
+	var row: BattleLogRow = rows[0]
+	set_faults(_main, FaultPlan.parse("latency=900"))
+	await _tap(_log.revenge_button(0))
+	await frames(2)
+	check(_log.revenge_button(0).text == BattleLog.LOADING and _log.revenge_button(0).disabled, "the raider is being looked at")
+	await screenshot("log-looking")
+	var map: SystemMap = _main.system_map
+	await _until(_main, func() -> bool: return map.is_open(), "the map opens")
+	set_faults(_main, FaultPlan.new())
+	await _until(_main, func() -> bool: return map.is_sheet_open() and not map.sheet().is_waiting() and not map.view().is_changing(), "on the raider's sheet")
+	check(map.sheet().target().id == RaidTargets.player_id(row.opponent), "the raider's: %s" % map.sheet().target().name)
+	check(area.encloses(map.sheet().attack_button().get_global_rect()), "its Attack inside the safe area")
+	await wait_seconds(_main, 1.0)
+	await screenshot("map-raider")
+	await _tap(map.sheet().attack_button())
+	await _until(_main, func() -> bool: return _main.battle != null, "the battle opens")
+	if _main.battle == null:
+		return
+	var view: BattleView = _main.battle
+	view.script_commands(Array(ScriptedAttack.commands(_main.catalog, view.battle_setup, "waves", 3), TYPE_DICTIONARY, &"", null))
+	view.speed = 2
+	view.frame_step = 0.1
+	while not _main.battle_hud.is_result_open():
+		await frames(1)
+	await _until(_main, func() -> bool: return not _main.online.is_attacking(), "and is settled")
+	await _tap(_main.battle_hud.return_button())
+	await frames(3)
+	map.close()
+	await _quiet()
+	await frames(3)
+	check(hud.is_log_open(), "back on the log")
+	rows = _log.rows()
+	check(rows[0].kind == BattleLogRow.Kind.ATTACK and rows[0].subtitle.begins_with("Revenge"), "the newest is the revenge: %s" % rows[0].subtitle)
+	var avenged := rows.find_custom(func(each: BattleLogRow) -> bool: return each.attack_id == row.attack_id)
+	check(rows[avenged].revenge == BattleLogRow.Revenge.TAKEN and _log.revenge_button(avenged) == null
+		and _log.card_lines(avenged).has(BattleLog.REVENGED), "the defence says that it is avenged")
+	await wait_seconds(_main, 0.3)
+	await screenshot("log-taken")
+
+	await _every_card()
+	say("-- the time runs out with the log open")
+	set_server_down(_main, true)
+	advance(int(_main.catalog.online["revenge"]["open_seconds"]))
+	_main._refresh_hud()
+	check(range(_log.rows().size()).all(func(i: int) -> bool: return _log.revenge_button(i) == null), "no card has Revenge any more")
+	await _tap(_log.close_button())
+	await wait_seconds(_main, Hud.MENU_CLOSE_SECONDS)
+	set_server_down(_main, false)
+	_main.online.wake()
+	await _until(_main, func() -> bool: return _main.online.is_online() and hud.report().visible, "the days away are told of")
+	await _quiet()
+	await _tap(hud.report().close_button())
+
+
+## A raider with a shield: a toast, and the revenge is left. On the fake, whose store the scenario can reach.
+func _shielded(row: BattleLogRow) -> void:
+	var storage := (_main.online.backend() as LocalBackend)._host.storage
+	var guard := stored(_main, "guard", row.opponent, row.opponent)
+	storage.put("guard", row.opponent, row.opponent, guard.merged({"shield_until": now() + 5000}, true), 0, 0, "", now())
+	await _tap(_log.revenge_button(0))
+	await _until(_main, func() -> bool: return _main.hud.toast_text() == OnlineText.reason(Matchmaking.ERR_SHIELDED, ""), "with a shield: %s" % _main.hud.toast_text())
+	await _quiet()
+	check(_log.revenge_button(0) != null and not _log.revenge_button(0).disabled, "which leaves it")
+	storage.put("guard", row.opponent, row.opponent, guard, 0, 0, "", now())
+
+
+## The sync stopped with the raider's sheet open: they go as the players offered do, and the chip says why.
+func _stopped_on_the_map(row: BattleLogRow) -> void:
+	say("-- the sync stopped on the raider's sheet")
+	var map: SystemMap = _main.system_map
+	await _tap(_log.revenge_button(0))
+	await _until(_main, func() -> bool: return map.is_open() and map.is_sheet_open() and not map.sheet().is_waiting(), "the raider's sheet")
+	await _quiet()
+	_main.online._stop(OnlineApi.SUPERSEDED)
+	await frames(3)
+	check(not map.is_sheet_open() and not map.view().targets.any(func(target: RaidTarget) -> bool: return target.kind == RaidTarget.PLAYER),
+		"no player is left on the map, %s neither" % row.title)
+	check(map.status_chip().visible and map.status_text() != "", "and the chip says why: %s" % map.status_text())
+	map.close()
+	_main.online.take_over()
+	await _quiet()
+	await _until(_main, func() -> bool: return _main.online.is_online() and _main.online.stopped == "" and not _main.online._taking_over, "in step again")
+	_arm()
+	await _quiet()
+	check(_log.revenge_button(0) != null, "with the revenge left")
+
+
+## A card of each kind side by side, made of a defence there is: open, open with a battle too old to replay, avenged,
+## too late, too old and too late, and a defence against a revenge.
+func _every_card() -> void:
+	var real: Array = _main.online.battle_log
+	var base: Dictionary = real.filter(func(row: Dictionary) -> bool: return row["side"] == "defence")[0].duplicate(true)
+	base.erase("revenged")
+	var past := {"at": now() - 300_000}
+	var made := []
+	for change: Dictionary in [{}, {"battle_rules": "old"}, {"revenged": "x"}, {"revenge": true}, past, past.merged({"battle_rules": "old"})]:
+		made.append(base.merged(change, true).merged({"attack_id": "made-%d" % made.size()}, true))
+	_main.hud.set_online_battles(made)
+	await frames(3)
+	var has := range(made.size()).map(func(i: int) -> bool: return _log.revenge_button(i) != null)
+	check(has == [true, true, false, false, false, false], "Revenge on the first two alone")
+	await screenshot("log-cards")
+	_log.strip().scroll_horizontal = 10_000
+	await frames(3)
+	await screenshot("log-cards-end")
+	_main.hud.set_online_battles(real)
+	await frames(2)
+
+
+func _tap(button: Button) -> void:
+	await tap_screen(_main, button.get_global_rect().get_center())
+
+
+## A phone's screen with a notch: its safe area.
+func _to_phone() -> Rect2:
+	_main.get_window().size = WIDE
+	await frames(4)
+	var area := _main.get_viewport().get_visible_rect().grow_individual(-NOTCH.x, -NOTCH.y, -NOTCH.z, -NOTCH.w)
+	_main.hud.apply_safe_area(area)
+	await frames(2)
+	return area
+
+
+# --- With no screen --------------------------------------------------------------------
 
 func _hear() -> void:
 	_listen(_main)

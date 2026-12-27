@@ -646,6 +646,10 @@ the points alone. The battle is not opened again.
 A row says by its `battle_rules` whether the battle can still be replayed. A replay is fetched as it is
 asked for, and its own stamp decides.
 
+**Revenge** (`main._revenge`; `hud.md`, **Battle log**). Revenge on a defence's card scouts its raider for it; once that
+is answered the system map opens on them, and every scout of them there and the attack carry the defence's id
+(`main._defence_of`), until the map closes or the attack has begun or failed.
+
 **Defences** (`main._tell_defences`): once the server has no more raids to tell of, those untold go to the HUD,
 which shows its report when the base is in view with nothing over it (`hud.md`, **Defence report**);
 as it shows, they are told. **The shield** (`main._shield`) is the client's `shield_until`, on the HUD's chip, and
