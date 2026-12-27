@@ -32,5 +32,8 @@ const ALLIANCE_NOTICES := {"accepted": 10, "declined": 11, "kicked": 12, "promot
 	"dissolved": 16, "asked": 17}
 ## The most alliances a page of a search holds.
 const ALLIANCES_SENT := 20
+## The most players a league's board shows from the top, and before and after the player who asks.
+const BOARD_TOP := 50
+const BOARD_AROUND := 10
 ## The battles kept a player, newest first.
 const LOG_KEPT := 20

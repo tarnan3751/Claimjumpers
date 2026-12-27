@@ -279,7 +279,7 @@ the file is, and becomes `internal` when it is not.
 `OnlineRpcs` adds the online game to a host. Each function reads stored objects, asks a rule in
 `src/core/online/`, and stores what it gives in one batch; it decides nothing a rule decides. A rule's
 refusal is `rejected` with the rule's code (`online-rules.md`), an argument of the wrong type
-`invalid`, and one a call does not take is not read. All but `target_scout`, `replay_get`,
+`invalid`, and one a call does not take is not read. All but `target_scout`, `replay_get`, `league_board`,
 `alliance_search` and `alliance_get` take a `request_id`.
 
 | RPC | Takes | Gives |
@@ -290,6 +290,7 @@ refusal is `rejected` with the rule's code (`online-rules.md`), an argument of t
 | `attack_begin` | `battle_rules`, `user_id`; `revenge`, the same | `attack_id`, `user_id`, `setup`, `expires_at`, `battle_rules` |
 | `attack_submit` | `attack_id`, `commands`, `claimed` | `outcome`, `corrected`, `events` |
 | `replay_get` | `attack_id` | `attack_id`, `attacker`, `defender`, `setup` with its commands, `result`, `battle_rules` |
+| `league_board` | | `top`, `around`, `me` (**The league's board**) |
 | `alliance_search` | `name` (a part of it, `""` for all), `cursor` | `alliances`, 20 summaries at most in the order of their names; `cursor`, `""` on the last page |
 | `alliance_get` | `alliance_id` | `view`: the summary, `roster` (each member with their card's name, Command Center, points and tier) and `asking` |
 | `alliance_found` | `name`, `description`, `open`, `emblem`, `seq`, the number of the base's last event | a standing, and `events`, the charge among them |
@@ -341,6 +342,31 @@ refusal is `rejected` with the rule's code (`online-rules.md`), an argument of t
   count down with time, so the log's first page is the newest.
 - **Its own refusals**: `update_required`, `bad_base`, `bad_clock`, `no_base` (nothing synced yet),
   `no_battle` (a replay of an attack never fought).
+
+### The league's board
+
+`league_board` (`LeagueRpcs`) gives `LeagueRules.board` (`online-rules.md`, **League points**): `top`, the first 50
+(`OnlineApi.BOARD_TOP`); `around`, up to 10 before the player and 10 after (`BOARD_AROUND`); `me`, their own row, `{}` below the
+Command Center players meet from. A row is a public card with its `rank`. It takes no argument, no page and no cursor,
+so an answer has 71 rows and its own at most: 6 KB, and up to 18 KB with every one of them in an alliance.
+
+- **The player's own row is right** the moment an attack is settled, since the cards are the board and a settlement
+  writes both cards in its batch. The attacks of theirs past their time are closed first.
+- **Raids that are due come first**, as for whatever else reads what they would change: the call is refused as
+  `base_under_attack`. They are not fought inside it: one takes up to half a second, which every other player would
+  wait for, and the host already fights them between requests. The client does the waiting (**The league, as the client
+  carries it**).
+- **Going through every card is the fake's way.** The work goes with the players on the server.
+
+**On Nakama** the function reads an authoritative leaderboard, descending, its operator `set` and its ranks on
+(`leaderboardCreate`), with `leaderboardRecordsList` for the top and `leaderboardRecordsHaystack` for the player's part,
+and joins the cards (`storageRead`). Read on 2026-12-27 in the server's source at v3.43.1 and the runtime's types: records of one score
+and subscore are ordered by owner id, descending in a descending board (`server/core_leaderboard.go:153`, and the ranks
+alike, `server/leaderboard_rank_cache.go:82`), which is the order kept here; the haystack fills up with records of one side
+where the other runs out (`server/core_leaderboard.go:726`). `multiUpdate` writes accounts, storage and wallets
+(`index.d.ts` of `nakama-common`) and **no leaderboard record, so a record is written after the batch of a settlement and can
+be lost** when the server stops in between. The card is the truth: `base_sync` writes the player's record again from it
+at every sync, and players below the least Command Center have none.
 
 ### Alliances
 

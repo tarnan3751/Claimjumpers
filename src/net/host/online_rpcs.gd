@@ -36,6 +36,8 @@ var missing_base: Callable
 var is_raider: Callable
 ## The functions for alliances, on the same objects.
 var alliances: AllianceRpcs
+## The league's board, on the same objects.
+var league: LeagueRpcs
 
 var _host: OnlineHost
 var _catalog: Catalog
@@ -54,6 +56,9 @@ func _init(host: OnlineHost, catalog: Catalog) -> void:
 	_objects = OnlineObjects.new(host.storage)
 	alliances = AllianceRpcs.new(host, catalog, _objects)
 	alliances.is_raided = _has_raids_due
+	league = LeagueRpcs.new(host, catalog, _objects)
+	league.is_raided = _has_raids_due
+	league.close_late = _close_late
 	for id: String in ["base_sync", "targets_find", "target_scout", "attack_begin", "attack_submit", "replay_get"]:
 		host.add_rpc(id, _call.bind(id))
 
