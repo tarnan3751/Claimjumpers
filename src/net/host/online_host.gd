@@ -23,6 +23,9 @@ const REFRESH_SECONDS := 3600
 ## The answers kept a user, so a call repeated with its request_id does not run twice. Far more than
 ## a client has in the air at once.
 const ANSWERS_KEPT := 32
+## The notices kept a user, and the collection they are kept in.
+const NOTICES_KEPT := 100
+const NOTICES := "notices"
 ## The calls that need no session, and those that travel on the socket, whose messages are shorter.
 const OPEN_CALLS: Array[String] = ["authenticate", "refresh_session"]
 const SOCKET_CALLS: Array[String] = ["open_socket"]
@@ -139,6 +142,42 @@ func username_of(user_id: String) -> String:
 	return _users[user_id]["username"] if _users.has(user_id) else ""
 
 
+## Keeps a notification for a user until they delete it (list_notifications), the newest NOTICES_KEPT of them,
+## and queues it for their socket. `notice` is {"subject", "code", "content", "sender_id"}; its id is given
+## here, each after the one before as texts go. One that says the same as one that waits takes its place, so that
+## nobody pushes other news out by doing one thing over and over.
+func notify(user_id: String, notice: Dictionary, at: int) -> void:
+	var kept := _notices_of(user_id)
+	_drop_notice(kept, notice["subject"], notice["content"])
+	kept["last"] += 1
+	var whole := notice.merged({"id": "%012d" % kept["last"], "create_time": at}, true)
+	kept["notices"].append(whole)
+	if (kept["notices"] as Array).size() > NOTICES_KEPT:
+		kept["notices"].remove_at(0)
+	storage.put(NOTICES, user_id, user_id, kept, HostStorage.READ_NONE, HostStorage.WRITE_NONE, "", at)
+	push(user_id, whole)
+
+
+## Takes back a notice that says this, if it waits for a user still.
+func withdraw(user_id: String, subject: String, content: Dictionary, at: int) -> void:
+	var kept := _notices_of(user_id)
+	if _drop_notice(kept, subject, content):
+		storage.put(NOTICES, user_id, user_id, kept, HostStorage.READ_NONE, HostStorage.WRITE_NONE, "", at)
+
+
+static func _drop_notice(kept: Dictionary, subject: String, content: Dictionary) -> bool:
+	var index: int = kept["notices"].find_custom(func(notice: Dictionary) -> bool:
+		return notice["subject"] == subject and notice["content"] == content)
+	if index >= 0:
+		kept["notices"].remove_at(index)
+	return index >= 0
+
+
+## Whether notices wait for a user.
+func has_notices(user_id: String) -> bool:
+	return not (storage.find(NOTICES, user_id, user_id).get("value", {}).get("notices", []) as Array).is_empty()
+
+
 ## Queues a notification for a user's socket.
 func push(user_id: String, notice: Dictionary) -> void:
 	_pushes.append({"user_id": user_id, "notice": notice})
@@ -242,6 +281,10 @@ func _run(user_id: String, request: Dictionary, at: int) -> Dictionary:
 			return storage.list(user_id, args)
 		"rpc":
 			return _rpc(user_id, args, at)
+		"list_notifications":
+			return _list_notices(user_id, args)
+		"delete_notifications":
+			return _delete_notices(user_id, args.get("ids"), at)
 		"open_socket":
 			return success()
 	return failure(BackendResult.NOT_FOUND, "no call '%s'" % call_name)
@@ -268,6 +311,33 @@ func _authenticate(args: Dictionary, at: int) -> Dictionary:
 		_users[user_id] = {"username": username, "create_time": at}
 		changed = true
 	return _open_session(_devices[device], at)
+
+
+func _notices_of(user_id: String) -> Dictionary:
+	var kept: Dictionary = storage.find(NOTICES, user_id, user_id).get("value", {})
+	return kept.duplicate(true) if not kept.is_empty() else {"last": 0, "notices": []}
+
+
+func _list_notices(user_id: String, args: Dictionary) -> Dictionary:
+	if typeof(args.get("limit")) != TYPE_INT or args["limit"] < 1 or args["limit"] > Backend.MAX_PAGE \
+			or not Backend.is_text(args.get("cursor", ""), 0):
+		return failure(BackendResult.INVALID, "a page has 1 to %d entries, and its cursor is a text" % Backend.MAX_PAGE)
+	var after: String = args.get("cursor", "")
+	var page := (_notices_of(user_id)["notices"] as Array).filter(func(notice: Dictionary) -> bool:
+		return notice["id"] > after).slice(0, args["limit"])
+	return success({"notifications": page, "cursor": page[-1]["id"] if not page.is_empty() else after})
+
+
+func _delete_notices(user_id: String, ids: Variant, at: int) -> Dictionary:
+	if typeof(ids) != TYPE_ARRAY or (ids as Array).size() > Backend.MAX_PAGE \
+			or not (ids as Array).all(func(id: Variant) -> bool: return Backend.is_text(id)):
+		return failure(BackendResult.INVALID, "ids must be a list of at most %d texts" % Backend.MAX_PAGE)
+	var kept := _notices_of(user_id)
+	var left := (kept["notices"] as Array).filter(func(notice: Dictionary) -> bool: return not ids.has(notice["id"]))
+	if left.size() < (kept["notices"] as Array).size():
+		kept["notices"] = left
+		storage.put(NOTICES, user_id, user_id, kept, HostStorage.READ_NONE, HostStorage.WRITE_NONE, "", at)
+	return success()
 
 
 func _is_taken(username: String) -> bool:

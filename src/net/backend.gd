@@ -112,6 +112,18 @@ func call_rpc(id: String, body: Dictionary = {}) -> BackendResult:
 	return result
 
 
+## A page of the caller's notices that have been kept for them, the oldest first, from after `cursor`:
+## {"notifications": [as notification_received gives one], "cursor": the last one's}. They stay until they are
+## deleted.
+func list_notifications(limit: int = MAX_PAGE, cursor: String = "") -> BackendResult:
+	return await _send(Kind.HTTP, "list_notifications", {"limit": limit, "cursor": cursor})
+
+
+## Lets go of the notices with these ids; one that is gone already is no error.
+func delete_notifications(ids: Array) -> BackendResult:
+	return await _send(Kind.HTTP, "delete_notifications", {"ids": ids})
+
+
 ## Opens the socket pushes come on (socket_opened).
 func open_socket() -> BackendResult:
 	return await _send(Kind.SOCKET, "open_socket", {})

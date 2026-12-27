@@ -99,6 +99,11 @@ func test_every_call_crosses() -> void:
 	assert_eq(read.payload["objects"][0]["value"], {"n": 4294967295, "é": [1, null]})
 	assert_eq(net.run(backend.list_objects.bind("c", user)).payload["objects"].size(), 1)
 	assert_eq(net.run(backend.list_objects.bind("c", user, 101)).code, BackendResult.INVALID)
+	net.server._host.notify(user, {"subject": "s", "code": 1, "content": {}, "sender_id": ""}, net.at)
+	var notices: Array = net.run(backend.list_notifications).payload["notifications"]
+	assert_eq([notices.size(), Backend.is_notice(notices[0])], [1, true])
+	assert_true(net.run(backend.delete_notifications.bind([notices[0]["id"]])).ok)
+	assert_eq(net.run(backend.list_notifications.bind(5)).payload, {"notifications": [], "cursor": ""})
 	var ping := net.run(backend.call_rpc.bind("ping"))
 	assert_eq([ping.ok, ping.server_time], [true, net.at])
 	assert_eq(net.run(backend.call_rpc.bind("no such")).code, BackendResult.NOT_FOUND)
@@ -168,6 +173,24 @@ func test_pushes_reach_their_user_after_the_answer() -> void:
 	Loopback.begin(backend.call_rpc.bind("notify", {"subject": "its own"}), box)
 	assert_true(net.settle(func() -> bool: return heard.size() == 2))
 	assert_eq(heard, ["one from the other", "one its own"] as Array[String])
+	_close()
+
+
+## What the host keeps for a player it also pushes: the live half of a notice, through the socket.
+func test_a_notice_is_pushed_as_it_is_kept() -> void:
+	_open()
+	var other := net.client()
+	var user := net.sign_in(backend)
+	net.sign_in(other, "device-number-two")
+	net.server.add_rpc("tell", func(_caller: String, _body: Dictionary, at: int) -> Dictionary:
+		net.server._host.notify(user, {"subject": "kicked", "code": 12, "content": {"alliance_id": "a", "name": "b"}, "sender_id": ""}, at)
+		return OnlineHost.success())
+	net.run(backend.open_socket)
+	var heard: Array[Dictionary] = []
+	backend.notification_received.connect(func(notice: Dictionary) -> void: heard.append(notice))
+	net.run(other.call_rpc.bind("tell"))
+	assert_true(net.settle(func() -> bool: return not heard.is_empty()), "nobody asked for it")
+	assert_eq(heard, net.run(backend.list_notifications).payload["notifications"], "and it is the one that is kept")
 	_close()
 
 

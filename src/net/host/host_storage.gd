@@ -24,7 +24,8 @@ const WRITE_OWNER := 1
 const CREATE_ONLY := "*"
 ## The collections the server's side keeps its objects in: the online rules' (online-rules.md), and
 ## what each player has been offered to attack (OnlineRpcs).
-const RESERVED: Array[String] = ["base", "player", "guard", "attacks", "battle_log", "inbox", "offers", "away"]
+const RESERVED: Array[String] = ["base", "player", "guard", "attacks", "battle_log", "inbox", "offers", "away",
+	"notices"]
 ## The longest cursor: a collection, a key and an owner, with the breaks between (_address).
 const CURSOR_MAX := 3 * Backend.TEXT_MAX + 2
 
