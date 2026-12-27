@@ -56,6 +56,20 @@ signal log_changed
 ## The server's replay: {"attack_id", "attacker", "defender", "setup", "result", "battle_rules"}.
 signal replay_ready(replay: Dictionary)
 signal replay_failed(attack_id: String, reason: String)
+## The player's own alliance, their role in it or what they have asked to join is not what it was, whoever
+## changed it (`alliance`, `alliance_requests`).
+signal alliance_changed
+## A search has more to show (alliances_found), or an alliance asked for has come (alliance_seen).
+signal alliances_searched
+signal alliance_shown(alliance_id: String)
+## What the player asked of an alliance is done, or was refused for `reason`: `action` is the call's name
+## without its "alliance_" ("found", "join", ...).
+signal alliance_done(action: String)
+signal alliance_failed(action: String, reason: String)
+## What others have done to the player's alliance or to them in it, each told once and in order, after
+## `alliance` says how it stands: [{"id", "subject" (AllianceRules.TOLD_*), "code", "content",
+## "create_time"}, ...].
+signal noticed(notices: Array)
 ## The raid asked for with raid_me is over and in the base, or was refused for `reason`.
 signal raided(reason: String)
 
@@ -104,6 +118,21 @@ var battle_log: Array = []
 ## what the base lost to each they have not (note_losses), by attack id, oldest first. In the device's file.
 var _told: Array = []
 var _losses: Dictionary = {}
+
+## The player's alliance as its member sees it (AllianceRules.standing), {} for none, and the ids of those
+## they have asked to join.
+var alliance: Dictionary = {}
+var alliance_requests: Array = []
+## The last search: the alliances so far, by name, and whether there are more (search_more).
+var alliances_found: Array = []
+var _search: String = ""
+var _search_cursor: String = ""
+## The alliances looked at, by id, as they were then.
+var _alliances: Dictionary[String, Dictionary] = {}
+## The notices told of that the server may still have, by id, in the device's file.
+var _noticed: Array = []
+## Notices listed and not told yet: how the player stands has to be heard again first.
+var _news: Array = []
 
 var _backend: Backend
 var _time: TimeSource
@@ -394,6 +423,9 @@ func _set_status(new_status: Status) -> void:
 
 
 func _on_notice(notice: Dictionary) -> void:
+	if typeof(notice.get("code")) == TYPE_INT and OnlineApi.ALLIANCE_NOTICES.values().has(notice["code"]):
+		# What it says is read with the rest that is kept, once the alliance stands as it says.
+		wake()
 	if typeof(notice.get("code")) == TYPE_INT and notice["code"] == OnlineApi.NOTICE_ATTACKED:
 		_dirty = true
 		wake()
@@ -430,6 +462,7 @@ func take_over() -> void:
 func _sync() -> String:
 	var left := ROUNDS
 	var pages := 0
+	var has_listed := false
 	while left > 0:
 		left -= 1
 		var state: BaseState = _base.call()
@@ -462,6 +495,15 @@ func _sync() -> String:
 				_set_raided(false)
 				if _log_behind:
 					await _read_log()
+				_take_standing(result.payload)
+				await _tell_news()
+				if result.payload["notices"] and not has_listed:
+					has_listed = true
+					await _list_news()
+					if not _news.is_empty():
+						# What they tell of may have happened since this answer. The next one shows it.
+						left = maxi(left, 1)
+						continue
 				return ""
 			OnlineApi.EVENTS:
 				_set_raided(result.payload["more"])
@@ -819,6 +861,195 @@ func _raid_me() -> void:
 	raided.emit(reason)
 
 
+# --- Alliances --------------------------------------------------------------------
+
+## Looks for alliances with `name` in theirs, "" for all of them (alliances_searched).
+func search_alliances(name: String) -> void:
+	_run(_search_alliances.bind(name, false))
+
+
+## The next page of the last search.
+func search_more() -> void:
+	if has_more_alliances():
+		_run(_search_alliances.bind(_search, true))
+
+
+func has_more_alliances() -> bool:
+	return _search_cursor != ""
+
+
+func _search_alliances(name: String, more: bool) -> void:
+	var reason := _unready()
+	# Another search may have been made since this page was asked for.
+	if more and (name != _search or _search_cursor == ""):
+		return
+	if reason == "":
+		var result := await _call_rpc("alliance_search", {"name": name, "cursor": _search_cursor if more else ""}, TRIES)
+		if result.ok:
+			alliances_found = (alliances_found if more else []) + result.payload["alliances"]
+			_search = name
+			_search_cursor = result.payload["cursor"]
+			alliances_searched.emit()
+			return
+		reason = _reason(result)
+	alliance_failed.emit("search", reason)
+
+
+## Asks for an alliance with its members and, for its officers and leader, those who have asked to join
+## (alliance_shown).
+func show_alliance(alliance_id: String) -> void:
+	_run(_show_alliance.bind(alliance_id))
+
+
+func _show_alliance(alliance_id: String) -> void:
+	var reason := _unready()
+	if reason == "":
+		var result := await _call_rpc("alliance_get", {"alliance_id": alliance_id}, TRIES)
+		if result.ok:
+			_see(result.payload["view"])
+			return
+		reason = _reason(result)
+	alliance_failed.emit("get", reason)
+
+
+## An alliance as it was last looked at, with "roster" and "asking"; {} before it was.
+func alliance_seen(alliance_id: String) -> Dictionary:
+	return _alliances.get(alliance_id, {})
+
+
+## Founds an alliance (alliance_done, alliance_failed), the base sent first so the server knows the Beacon and
+## the stores; what it costs comes as an event. `emblem` is {"shape", "colour"}.
+func found_alliance(name: String, description: String, open: bool, emblem: Dictionary) -> void:
+	_run(_act.bind("found", {"name": name, "description": description, "open": open, "emblem": emblem}, true))
+
+
+## Joins an open alliance, or asks to join one that is not; the base is sent first.
+func join_alliance(alliance_id: String) -> void:
+	_run(_act.bind("join", {"alliance_id": alliance_id}, true))
+
+
+## Takes a request to join back.
+func cancel_request(alliance_id: String) -> void:
+	_run(_act.bind("cancel", {"alliance_id": alliance_id}))
+
+
+func leave_alliance() -> void:
+	_run(_act.bind("leave", {}))
+
+
+## What an officer or the leader does with one who has asked, and with a member. `role` is
+## AllianceRules.LEADER, OFFICER or PLAIN.
+func accept_member(user_id: String) -> void:
+	_run(_act.bind("accept", {"user_id": user_id}))
+
+
+func decline_member(user_id: String) -> void:
+	_run(_act.bind("decline", {"user_id": user_id}))
+
+
+func kick_member(user_id: String) -> void:
+	_run(_act.bind("kick", {"user_id": user_id}))
+
+
+func set_member_role(user_id: String, role: int) -> void:
+	_run(_act.bind("set_role", {"user_id": user_id, "role": role}))
+
+
+func change_alliance(description: String, open: bool) -> void:
+	_run(_act.bind("settings", {"description": description, "open": open}))
+
+
+func _act(action: String, body: Dictionary, needs_base: bool = false) -> void:
+	var reason := _unready()
+	if reason == "" and needs_base:
+		_dirty = true
+		reason = await _sync()
+	if reason == "":
+		var result: BackendResult
+		if action == "found":
+			result = await _found(body)
+		else:
+			result = await _change("alliance_" + action, body)
+		if result.ok:
+			# Another base has taken the place of the one it was asked for meanwhile: what the server did to that
+			# one stays with it. The alliance is the account's, whatever its base.
+			if not _taking_over:
+				_apply(result.payload.get("events", []))
+			_take_standing(result.payload)
+			if not (result.payload["view"] as Dictionary).is_empty():
+				_see(result.payload["view"])
+			alliance_done.emit(action)
+			if _dirty:
+				await _sync()
+			return
+		reason = _reason(result)
+		if result.code == BackendResult.REJECTED:
+			# What is shown here may be why, or an earlier try took effect with its answers lost: the next beat
+			# brings how the player stands, and their alliance is looked at again.
+			wake()
+			alliance_failed.emit(action, reason)
+			if not alliance.is_empty():
+				await _show_alliance(alliance["alliance_id"])
+			return
+	alliance_failed.emit(action, reason)
+
+
+## Founds an alliance for the base there is. When an event has reached the base since the sync, it is brought in
+## step and the founding asked for once more: a request of its own, since a refusal is the answer that nothing was
+## done, and kept as such. Not for a base that has taken the place of the one it was asked for.
+func _found(body: Dictionary) -> BackendResult:
+	var base: BaseState = _base.call()
+	body["seq"] = base.online_seq
+	var result := await _change("alliance_found", body)
+	if result.code == BackendResult.REJECTED and result.message == AllianceRules.ERR_MOVED_ON:
+		_dirty = true
+		if await _sync() == "" and _base.call() == base:
+			body["seq"] = base.online_seq
+			result = await _change("alliance_found", body)
+	return result
+
+
+func _take_standing(payload: Dictionary) -> void:
+	if payload["alliance"] == alliance and payload["alliance_requests"] == alliance_requests:
+		return
+	alliance = payload["alliance"]
+	alliance_requests = payload["alliance_requests"]
+	alliance_changed.emit()
+
+
+func _see(view: Dictionary) -> void:
+	_alliances[view["alliance_id"]] = view
+	alliance_shown.emit(view["alliance_id"])
+
+
+## Lists the notices the server has kept, to be told once a sync later than the list says how the player
+## stands: so whatever they tell of, `alliance` shows it by then.
+func _list_news() -> void:
+	var result := await _tried(_backend.list_notifications, TRIES)
+	if result.ok and OnlineShapes.fits(result.payload, OnlineShapes.NOTICES):
+		_news = result.payload["notifications"]
+
+
+## Tells of the notices listed, and has the server let go of them. Those told of are noted until it has, so
+## that one whose deletion was lost is not told again.
+func _tell_news() -> void:
+	if _news.is_empty():
+		return
+	var ids := _news.map(func(notice: Dictionary) -> String: return notice["id"])
+	var fresh := _news.filter(func(notice: Dictionary) -> bool:
+		return not _noticed.has(notice["id"]) and OnlineShapes.fits(notice["content"], OnlineShapes.ALLIANCE_NEWS))
+	_news = []
+	if not fresh.is_empty():
+		_noticed = ids
+		_write_device()
+		noticed.emit(fresh)
+	if (await _tried(_backend.delete_notifications.bind(ids), TRIES)).ok:
+		_noticed = []
+		_write_device()
+
+
+# --- Battles again ---------------------------------------------------------------------
+
 ## Asks for a battle to be shown again (replay_ready, replay_failed).
 func fetch_replay(attack_id: String) -> void:
 	_run(_fetch_replay.bind(attack_id))
@@ -856,6 +1087,8 @@ func _load_device() -> void:
 	if typeof(attack) == TYPE_DICTIONARY and Backend.is_text(attack.get("attack_id")) \
 			and typeof(attack.get("commands")) == TYPE_ARRAY and typeof(attack.get("claimed")) == TYPE_DICTIONARY:
 		_attack = attack
+	if typeof(data.get("noticed")) == TYPE_ARRAY:
+		_noticed = data["noticed"]
 	if typeof(data.get("told")) == TYPE_ARRAY:
 		_told = data["told"]
 	if typeof(data.get("losses")) == TYPE_DICTIONARY \
@@ -867,6 +1100,8 @@ func _write_device() -> void:
 	var data := {"device_id": _device_id}
 	if not _attack.is_empty():
 		data["attack"] = _attack
+	if not _noticed.is_empty():
+		data["noticed"] = _noticed
 	if not _told.is_empty():
 		data["told"] = _told
 	if not _losses.is_empty():

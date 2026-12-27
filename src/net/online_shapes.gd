@@ -7,23 +7,47 @@ extends RefCounted
 ##
 ## A shape is a type (TYPE_*); an object of shapes, whose parts must all be there, but for one whose name
 ## ends in "?", and beside which others may stand; a list of one shape, for a list of any length of it; or
-## one of the two below.
+## one of the texts below.
 
 ## An object of whole numbers from 0 up, whatever its keys: resources, units, levels.
 const AMOUNTS := "amounts"
 ## A cell, [x, y].
 const CELL := "cell"
+## An object of the shape that follows it, or an empty one: [OR_NONE, shape].
+const OR_NONE := "or none"
 
 const SESSION := {"token": TYPE_STRING, "refresh_token": TYPE_STRING, "user_id": TYPE_STRING, "username": TYPE_STRING,
 	"expires_at": TYPE_INT, "refresh_expires_at": TYPE_INT}
+const EMBLEM := {"shape": TYPE_INT, "colour": TYPE_INT}
 const CARD := {"user_id": TYPE_STRING, "name": TYPE_STRING, "cc": TYPE_INT, "points": TYPE_INT, "tier": TYPE_INT,
-	"seed": TYPE_INT}
+	"seed": TYPE_INT,
+	# Only while the player is in one.
+	"alliance?": {"id": TYPE_STRING, "name": TYPE_STRING, "emblem": EMBLEM}}
+## An alliance as anybody sees it (AllianceRules.summary), as its member does, and with its people.
+const ALLIANCE := {"alliance_id": TYPE_STRING, "name": TYPE_STRING, "description": TYPE_STRING, "open": TYPE_BOOL,
+	"emblem": EMBLEM, "points": TYPE_INT, "members": TYPE_INT, "max_members": TYPE_INT}
+const OWN_ALLIANCE := {"alliance_id": TYPE_STRING, "name": TYPE_STRING, "description": TYPE_STRING, "open": TYPE_BOOL,
+	"emblem": EMBLEM, "points": TYPE_INT, "members": TYPE_INT, "max_members": TYPE_INT, "role": TYPE_INT}
+const ASKER := {"user_id": TYPE_STRING, "name": TYPE_STRING, "cc": TYPE_INT, "points": TYPE_INT, "tier": TYPE_INT, "at": TYPE_INT}
+const MATE := {"user_id": TYPE_STRING, "name": TYPE_STRING, "cc": TYPE_INT, "points": TYPE_INT, "tier": TYPE_INT,
+	"role": TYPE_INT, "joined_at": TYPE_INT}
+const ALLIANCE_VIEW := {"alliance_id": TYPE_STRING, "name": TYPE_STRING, "description": TYPE_STRING, "open": TYPE_BOOL,
+	"emblem": EMBLEM, "points": TYPE_INT, "members": TYPE_INT, "max_members": TYPE_INT, "roster": [MATE], "asking": [ASKER]}
+## What every call that changes something of a player's alliance gives.
+const STANDING := {"alliance": [OR_NONE, OWN_ALLIANCE], "alliance_requests": [TYPE_STRING], "view": [OR_NONE, ALLIANCE_VIEW]}
+## A page of the notices kept, from list_notifications.
+const NOTICES := {"notifications": [{"id": TYPE_STRING, "subject": TYPE_STRING, "code": TYPE_INT, "content": TYPE_DICTIONARY,
+	"sender_id": TYPE_STRING, "create_time": TYPE_INT}], "cursor": TYPE_STRING}
+## What is in a notice about an alliance.
+const ALLIANCE_NEWS := {"alliance_id": TYPE_STRING, "name": TYPE_STRING,
+	"player?": {"user_id": TYPE_STRING, "name": TYPE_STRING}}
 const EVENT := {"op": TYPE_STRING, "seq": TYPE_INT}
 ## What an event has beside these, by its op.
 const EVENTS := {
 	"link": {"account": TYPE_STRING},
 	"attack_settled": {"attack_id": TYPE_STRING, "deployed": AMOUNTS, "abilities_used": AMOUNTS, "loot": AMOUNTS},
 	"defence_loss": {"attack_id": TYPE_STRING, "loot": AMOUNTS},
+	"alliance_founded": {"alliance_id": TYPE_STRING, "cost": AMOUNTS},
 }
 const DEFENDER := {"buildings": [{"id": TYPE_INT, "type": TYPE_STRING, "level": TYPE_INT, "cell": CELL}],
 	"resources": AMOUNTS}
@@ -40,7 +64,8 @@ const ROW := {"attack_id": TYPE_STRING, "side": TYPE_STRING, "opponent": TYPE_ST
 const LOG := {"objects": [{"value": ROW}]}
 ## What base_sync adds to its status, by status.
 const SYNCS := {
-	OnlineApi.OK: {"rev": TYPE_INT, "player": CARD, "shield_until": TYPE_INT},
+	OnlineApi.OK: {"rev": TYPE_INT, "player": CARD, "shield_until": TYPE_INT, "alliance": [OR_NONE, OWN_ALLIANCE],
+		"alliance_requests": [TYPE_STRING], "notices": TYPE_BOOL},
 	OnlineApi.EVENTS: {"events": [EVENT], "more": TYPE_BOOL},
 	OnlineApi.CONFLICT: {},
 	OnlineApi.SUPERSEDED: {},
@@ -56,6 +81,12 @@ const RPCS := {
 		"stars": TYPE_INT, "destruction": TYPE_INT, "points": TYPE_INT, "loot": AMOUNTS, "bonus": AMOUNTS}},
 	"replay_get": {"attack_id": TYPE_STRING, "attacker": TYPE_STRING, "defender": TYPE_STRING, "setup": SETUP,
 		"result": RESULT, "battle_rules": TYPE_STRING},
+	"alliance_found": {"alliance": [OR_NONE, OWN_ALLIANCE], "alliance_requests": [TYPE_STRING], "view": [OR_NONE, ALLIANCE_VIEW],
+		"events": [EVENT]},
+	"alliance_search": {"alliances": [ALLIANCE], "cursor": TYPE_STRING},
+	"alliance_get": {"view": ALLIANCE_VIEW},
+	"alliance_join": STANDING, "alliance_cancel": STANDING, "alliance_leave": STANDING, "alliance_accept": STANDING,
+	"alliance_decline": STANDING, "alliance_kick": STANDING, "alliance_set_role": STANDING, "alliance_settings": STANDING,
 }
 
 
@@ -65,7 +96,7 @@ static func is_answer(id: String, payload: Dictionary) -> bool:
 		return false
 	if id == "base_sync" and not (SYNCS.has(payload["status"]) and fits(payload, SYNCS[payload["status"]])):
 		return false
-	var has_events: bool = id == "attack_submit" or id == "base_sync" and payload["status"] == OnlineApi.EVENTS
+	var has_events: bool = id == "attack_submit" or id == "alliance_found" or id == "base_sync" and payload["status"] == OnlineApi.EVENTS
 	return not has_events or (payload["events"] as Array).all(func(event: Dictionary) -> bool:
 		return fits(event, EVENTS.get(event["op"], {})))
 
@@ -76,6 +107,8 @@ static func fits(value: Variant, shape: Variant) -> bool:
 		TYPE_INT:
 			return typeof(value) == shape
 		TYPE_ARRAY:
+			if typeof(shape[0]) == TYPE_STRING and shape[0] == OR_NONE:
+				return typeof(value) == TYPE_DICTIONARY and ((value as Dictionary).is_empty() or fits(value, shape[1]))
 			return typeof(value) == TYPE_ARRAY \
 				and (value as Array).all(func(entry: Variant) -> bool: return fits(entry, shape[0]))
 		TYPE_DICTIONARY:

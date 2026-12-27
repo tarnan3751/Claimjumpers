@@ -1,9 +1,10 @@
 extends TestCase
 ## The alliances' functions through the host's door (docs/reference/online.md, **The RPCs**), by the players of
-## OnlineWorld and, where it says so, among simulated ones. The rules themselves are
-## test_alliance_rules.gd's.
+## OnlineWorld and, where it says so, among simulated ones; and the client that follows them. The rules
+## themselves are test_alliance_rules.gd's.
 
 const World := preload("res://test/support/online_world.gd")
+const Net := preload("res://test/support/net.gd")
 const EMBLEM := {"shape": 1, "colour": 2}
 
 var world: World
@@ -452,6 +453,7 @@ func test_a_base_with_raids_due_founds_and_joins_nothing() -> void:
 ## Held here, since what it gives the functions to call keeps nothing.
 var _crowd: SimulatedWorld
 
+
 func _among_simulated(name: String = "ann") -> String:
 	_crowd = SimulatedWorld.new(world.catalog)
 	_crowd.fill(world.rpcs)
@@ -473,6 +475,7 @@ func test_simulated_alliances_are_there_to_be_found() -> void:
 			assert_eq(AllianceRules.check_name(world.catalog, alliance["name"]), "")
 			var view := _view(ann, alliance["alliance_id"])
 			assert_eq(view["roster"].filter(func(entry: Dictionary) -> bool: return entry["role"] == 0).size(), 1)
+			assert_true(OnlineShapes.fits(view, OnlineShapes.ALLIANCE_VIEW))
 			for entry: Dictionary in view["roster"]:
 				assert_eq(world.stored("player", entry["user_id"], entry["user_id"])["alliance"]["id"], alliance["alliance_id"])
 		texts.append(JSON.stringify(found))
@@ -570,3 +573,441 @@ func test_simulated_players_ask_to_join_the_players_alliance() -> void:
 	world.at += 100_000_000
 	world.sync(ann)
 	assert_true(_view(ann, other)["asking"].size() <= int(world.catalog.online["alliance"]["requests_alliance"]))
+
+
+# --- The client ----------------------------------------------------------------------------
+
+## A client on a shared host, as a game has one.
+class Player:
+	var client: OnlineClient
+	var backend: Bent
+	var state: BaseState
+	var heard: Array[String] = []
+	var path: String
+
+
+	func _init(catalog: Catalog, net: Net, host: OnlineHost, rpcs: OnlineRpcs, name: String) -> void:
+		path = OS.get_cache_dir().path_join("space-game-test-ally-%s-%d.json" % [name, OS.get_process_id()])
+		DirAccess.remove_absolute(path)
+		state = World.base(catalog, net.at - 100_000)
+		start(catalog, net, host, rpcs)
+
+
+	func start(catalog: Catalog, net: Net, host: OnlineHost, rpcs: OnlineRpcs) -> void:
+		backend = Bent.new()
+		backend.setup("", net.clock, FaultPlan.new(), catalog)
+		backend._host = host
+		backend._rpcs = rpcs
+		var time := TimeSource.new()
+		time.override = net.clock
+		client = OnlineClient.new()
+		client.setup(backend, time, path)
+		client.keep_base(func() -> BaseState: return state, BattleSim.rules_stamp(catalog))
+		client.base_events.connect(func(events: Array) -> void:
+			for event: Dictionary in events:
+				state.apply(event, net.at))
+		client.noticed.connect(func(notices: Array) -> void:
+			for notice: Dictionary in notices:
+				heard.append(notice["subject"]))
+		client.alliance_failed.connect(func(action: String, reason: String) -> void: heard.append("%s: %s" % [action, reason]))
+
+
+	func beat() -> void:
+		client.wake()
+		client.tick(Time.get_ticks_msec())
+		idle()
+
+
+	func idle() -> void:
+		Net.settle(backend, func() -> bool: return not client._busy)
+
+
+	func role() -> int:
+		return client.alliance.get("role", -1)
+
+
+	func end() -> void:
+		client.free()
+		DirAccess.remove_absolute(path)
+
+
+func _players(names: Array) -> Array[Player]:
+	var net := Net.new()
+	var players: Array[Player] = []
+	for name: String in names:
+		players.append(Player.new(world.catalog, net, world.host, world.rpcs, name))
+		players[-1].beat()
+		assert_true(players[-1].client.is_online())
+	return players
+
+
+func test_the_client_follows_what_others_do() -> void:
+	var players := _players(["one", "two"])
+	var ann := players[0]
+	var bob := players[1]
+	var metal := ann.state.resources["metal"]
+	ann.client.found_alliance("The Foxes", "", false, EMBLEM)
+	ann.idle()
+	assert_eq([ann.client.alliance.get("name"), ann.role(), ann.state.resources["metal"]], ["The Foxes", 0, metal - 100])
+	var id: String = ann.client.alliance["alliance_id"]
+	bob.client.search_alliances("fox")
+	bob.idle()
+	assert_eq([bob.client.alliances_found.size(), bob.client.alliances_found[0]["alliance_id"]], [1, id])
+	bob.client.show_alliance(id)
+	bob.idle()
+	assert_eq(bob.client.alliance_seen(id)["roster"].size(), 1)
+	bob.client.join_alliance(id)
+	bob.idle()
+	assert_eq([bob.client.alliance, bob.client.alliance_requests], [{}, [id]])
+	var user := bob.client.session.user_id
+	ann.beat()
+	assert_eq(ann.heard, ["asked"] as Array[String])
+	var steps := [[ann.client.accept_member.bind(user), "accepted", 2], [ann.client.set_member_role.bind(user, 1), "promoted", 1],
+		[ann.client.set_member_role.bind(user, 2), "demoted", 2], [ann.client.kick_member.bind(user), "kicked", -1]]
+	for step: Array in steps:
+		bob.heard.clear()
+		(step[0] as Callable).call()
+		ann.idle()
+		assert_eq(ann.client.alliance_seen(id)["roster"].size(), 1 if step[1] == "kicked" else 2)
+		bob.beat()
+		assert_eq([bob.heard, bob.role()], [[step[1]] as Array[String], step[2]])
+		bob.beat()
+		assert_eq(bob.heard.size(), 1, "told once")
+	bob.client.leave_alliance()
+	bob.idle()
+	assert_eq(bob.heard[-1], "leave: not_in_alliance")
+	for player: Player in players:
+		player.end()
+
+
+## What is lost on the way does nothing twice, and a notice whose deletion is lost is not told again, nor by the
+## next run of the game.
+func test_the_client_under_lost_answers() -> void:
+	var players := _players(["one", "two"])
+	var ann := players[0]
+	var bob := players[1]
+	var metal := ann.state.resources["metal"]
+	ann.backend.faults.next = [FaultPlan.Outcome.NONE, FaultPlan.Outcome.LOSE, FaultPlan.Outcome.LOSE]
+	ann.client.found_alliance("The Foxes", "", true, EMBLEM)
+	ann.idle()
+	assert_eq([ann.role(), ann.state.resources["metal"], ann.heard], [0, metal - 100, [] as Array[String]], "founded and charged once")
+	var id: String = ann.client.alliance["alliance_id"]
+	bob.client.join_alliance(id)
+	bob.idle()
+	var user := bob.client.session.user_id
+	ann.backend.faults.next = [FaultPlan.Outcome.LOSE, FaultPlan.Outcome.LOSE]
+	ann.client.set_member_role(user, 1)
+	ann.idle()
+	assert_eq(_roles(id)[user], 1, "an officer, and not the leader")
+	# The sync, the list and the sync after it, and every try to delete lost.
+	bob.backend.faults.next = [FaultPlan.Outcome.NONE, FaultPlan.Outcome.NONE, FaultPlan.Outcome.NONE, FaultPlan.Outcome.FAIL, FaultPlan.Outcome.FAIL, FaultPlan.Outcome.FAIL]
+	bob.beat()
+	assert_eq(bob.heard, ["promoted"] as Array[String])
+	bob.client.free()
+	bob.start(world.catalog, Net.new(), world.host, world.rpcs)
+	bob.beat()
+	assert_eq(bob.heard, ["promoted"] as Array[String], "not again")
+	assert_eq([bob.role(), world.stored("notices", user, user)["notices"]], [1, []], "and gone")
+	for player: Player in players:
+		player.end()
+
+
+## A base that takes another's place while a founding is on its way does not pay for it: the alliance is the
+## account's, and what it cost stays with the base it was asked for.
+func test_a_base_that_replaces_another_during_a_founding_pays_nothing() -> void:
+	var players := _players(["one"])
+	var ann := players[0]
+	var old := ann.state
+	var fresh := World.base(world.catalog, 1_000_000 - 100_000)
+	var metal: int = fresh.resources["metal"]
+	ann.client.found_alliance("The Foxes", "", true, EMBLEM)
+	# As the answer comes in.
+	ann.backend.target = "alliance_found"
+	ann.backend.bend = func(payload: Dictionary) -> Dictionary:
+		assert_eq(payload["events"].size(), 1)
+		ann.state = fresh
+		ann.client.take_over()
+		return payload
+	ann.idle()
+	assert_eq(ann.backend.bent, 1)
+	assert_eq([ann.client.alliance.get("name"), ann.state], ["The Foxes", fresh])
+	assert_eq(fresh.resources["metal"], metal, "nothing of the other base's comes to it")
+	assert_eq(old.online_seq, 0)
+	var user := ann.client.session.user_id
+	ann.beat()
+	assert_eq([fresh.resources["metal"], fresh.online_account, ann.client.stopped, ann.role()], [metal, user, "", 0])
+	assert_eq(world.stored("base", user, user)["resources"]["metal"], metal, "and the server says the same")
+	assert_eq(world.stored("inbox", user, user)["events"], [])
+	ann.end()
+
+
+## An event that reaches the base between the sync and the founding: the client brings the base in step and asks
+## once more, with one charge. Another right behind it is told as it is, and a base that takes the place of the
+## first meanwhile is not founded for.
+func test_a_founding_is_asked_again_once() -> void:
+	for how: String in ["once", "lost", "twice", "taken over", "taken over late"]:
+		world = World.new()
+		var ann := _players(["one"])[0]
+		var user := ann.client.session.user_id
+		var foe := world.player("foe")
+		var old := ann.state
+		var metal: int = old.resources["metal"]
+		var fresh := World.base(world.catalog, 1_000_000 - 100_000)
+		var lost := [0, 0]
+		ann.client.base_events.connect(func(events: Array) -> void:
+			for event: Dictionary in events:
+				lost[0] += int(event.get("cost", {}).get("metal", 0))
+				lost[1] += int(event["op"] == "alliance_founded"))
+		# As the sync's answer comes in, `ok` for a base the server is about to move on.
+		ann.backend.target = "base_sync"
+		ann.backend.bend = func(payload: Dictionary) -> Dictionary:
+			if payload["status"] == OnlineApi.OK and lost[1] == 0 and (ann.backend.bent == 1 or how == "twice"):
+				_raid(foe, user)
+				if how == "lost":
+					# The founding refused, and every answer to the one after it but the last.
+					ann.backend.faults.next = [FaultPlan.Outcome.NONE, FaultPlan.Outcome.NONE, FaultPlan.Outcome.NONE,
+						FaultPlan.Outcome.LOSE, FaultPlan.Outcome.LOSE]
+			elif how == "taken over late" and ann.state == old and old.online_seq == 1:
+				# The two bases at the same number, so nothing else would tell them apart.
+				ann.state = fresh
+				ann.client.take_over()
+			return payload
+		ann.backend.refused = func(message: String) -> void:
+			assert_eq(message, AllianceRules.ERR_MOVED_ON)
+			if how == "taken over":
+				ann.state = fresh
+				ann.client.take_over()
+		ann.client.found_alliance("The Foxes", "", true, EMBLEM)
+		ann.idle()
+		assert_eq(ann.backend.faults.next, [] as Array[FaultPlan.Outcome], "each fell where it was meant to")
+		var failed := ["found: " + AllianceRules.ERR_MOVED_ON] as Array[String]
+		if how in ["once", "lost"]:
+			assert_eq([ann.role(), ann.heard, lost], [0, [] as Array[String], [100, 1]], how)
+		else:
+			assert_eq([ann.role(), ann.heard, lost], [-1, failed, [0, 0]], how)
+			assert_eq(world.host.storage.all("alliance"), [], how)
+		ann.backend.bend = func(payload: Dictionary) -> Dictionary: return payload
+		for i: int in 2:
+			ann.beat()
+		assert_eq([ann.client.stopped, ann.role()], ["", 0 if how in ["once", "lost"] else -1], how)
+		if ann.state == fresh:
+			assert_eq(fresh.resources["metal"], metal, "it pays for nothing of the other's")
+		var copy := BaseState.from_dict(world.catalog, world.stored("base", user, user))
+		assert_eq([copy.resources, copy.online_seq], [ann.state.resources, ann.state.online_seq], how)
+		ann.end()
+
+
+## A raid on a player, settled.
+func _raid(by: String, on: String) -> void:
+	world.set_guard(on, {"shield_until": 0, "last_seen": 0})
+	world.sync(by)
+	world.bases[by].army["melee"] = 10
+	world.sync(by)
+	var ticket := world.begin(by, on)
+	assert_true(ticket.ok, ticket.message)
+	assert_true(world.submit(by, ticket.payload, world.fight(ticket.payload)).ok)
+
+
+## News is told once the client shows what it tells of, whatever happens between its requests.
+func test_news_comes_after_the_standing_it_tells_of() -> void:
+	var players := _players(["one", "two"])
+	var ann := players[0]
+	var bob := players[1]
+	ann.client.found_alliance("The Foxes", "", true, EMBLEM)
+	ann.idle()
+	var id: String = ann.client.alliance["alliance_id"]
+	bob.client.join_alliance(id)
+	bob.idle()
+	var user := bob.client.session.user_id
+	ann.client.set_member_role(user, 1)
+	ann.idle()
+	var seen := []
+	bob.client.noticed.connect(func(notices: Array) -> void:
+		for notice: Dictionary in notices:
+			seen.append([notice["subject"], bob.role()]))
+	# Put out once the sync has its answer and before the list is asked for.
+	bob.backend.target = "base_sync"
+	bob.backend.bend = func(payload: Dictionary) -> Dictionary:
+		if bob.backend.bent == 1:
+			ann.client.kick_member(user)
+			ann.idle()
+		return payload
+	bob.beat()
+	assert_eq(bob.backend.bent, 2, "one sync more, and no more than one")
+	assert_eq(seen, [["promoted", -1], ["kicked", -1]], "told together, and out by then")
+	bob.beat()
+	assert_eq(seen.size(), 2, "once")
+	# And whatever is told on, it is so.
+	bob.client.join_alliance(id)
+	bob.idle()
+	for i: int in 3:
+		ann.client.set_member_role(user, 1 if i % 2 == 0 else 2)
+		ann.idle()
+		seen.clear()
+		bob.beat()
+		assert_eq(seen, [["promoted", 1] if i % 2 == 0 else ["demoted", 2]])
+	for player: Player in players:
+		player.end()
+
+
+## A deed done with every answer to it lost: asked for again it is refused, and what is shown is put right.
+func test_a_deed_whose_answers_were_all_lost_is_seen() -> void:
+	var players := _players(["one", "two"])
+	var ann := players[0]
+	ann.client.found_alliance("The Foxes", "", true, EMBLEM)
+	ann.idle()
+	var id: String = ann.client.alliance["alliance_id"]
+	players[1].client.join_alliance(id)
+	players[1].idle()
+	ann.client.show_alliance(id)
+	ann.idle()
+	var user := players[1].client.session.user_id
+	ann.backend.faults.next = [FaultPlan.Outcome.LOSE, FaultPlan.Outcome.LOSE, FaultPlan.Outcome.LOSE]
+	ann.client.kick_member(user)
+	ann.idle()
+	assert_eq([ann.heard[-1], ann.client.alliance_seen(id)["roster"].size()], ["kick: timeout", 2])
+	ann.beat()
+	ann.client.kick_member(user)
+	ann.idle()
+	assert_eq([ann.heard[-1], ann.client.alliance_seen(id)["roster"].size()], ["kick: no_such_member", 1])
+	for player: Player in players:
+		player.end()
+
+
+## A rule's refusal brings the next beat at once; a server that is gone is left to the back-off.
+func test_only_a_refusal_hurries_the_next_beat() -> void:
+	var players := _players(["one"])
+	var ann := players[0]
+	ann.client.leave_alliance()
+	ann.idle()
+	assert_eq([ann.heard[-1], ann.client._next_at], ["leave: not_in_alliance", 0])
+	ann.beat()
+	ann.backend.faults.down = true
+	ann.client.leave_alliance()
+	ann.idle()
+	assert_eq(ann.heard[-1], "leave: offline")
+	assert_true(ann.client._next_at > Time.get_ticks_msec() + 1000, "in two seconds")
+	ann.end()
+
+
+func test_a_push_brings_the_news_at_once() -> void:
+	var players := _players(["one", "two"])
+	var ann := players[0]
+	var bob := players[1]
+	ann.client.found_alliance("The Foxes", "", true, EMBLEM)
+	ann.idle()
+	bob.client._next_at = 1 << 50
+	bob.client._on_notice({"id": "x", "code": OnlineApi.ALLIANCE_NOTICES["kicked"]})
+	assert_eq(bob.client._next_at, 0)
+	for player: Player in players:
+		player.end()
+
+
+## A server whose answer to one call is bent on its way.
+class Bent extends LocalBackend:
+	var target: String = ""
+	var bend: Callable
+	var bent: int = 0
+	## Told of a rule's refusal as its answer comes in: refused(message: String).
+	var refused: Callable
+
+	func _send(kind: Kind, call_name: String, args: Dictionary) -> BackendResult:
+		var result := await super(kind, call_name, args)
+		if result.ok and (args["id"] if call_name == "rpc" else call_name) == target:
+			bent += 1
+			result.payload = bend.call(result.payload.duplicate(true))
+		elif result.code == BackendResult.REJECTED and refused.is_valid():
+			refused.call(result.message)
+		return result
+
+
+## Every place in a payload, a list's first entry standing for all of it.
+static func _places(value: Variant, path: Array = []) -> Array:
+	var found := []
+	if typeof(value) == TYPE_DICTIONARY:
+		for key: String in value:
+			found.append(path + [key])
+			found.append_array(_places(value[key], path + [key]))
+	elif typeof(value) == TYPE_ARRAY and not (value as Array).is_empty():
+		found.append(path + [0])
+		found.append_array(_places(value[0], path + [0]))
+	return found
+
+
+## Every part of every answer about alliances of every wrong type: the call fails, nothing of it is taken, and the
+## next good one is.
+func test_no_bent_answer_about_alliances_is_taken() -> void:
+	const WRONG := [null, true, -7, 1.5, "a text", [1], [[]], {"a": "b"}]
+	var players := _players(["one", "two"])
+	var ann := players[0]
+	var bob := players[1]
+	ann.client.found_alliance("The Foxes", "", false, EMBLEM)
+	ann.idle()
+	var id: String = ann.client.alliance["alliance_id"]
+	bob.client.join_alliance(id)
+	bob.idle()
+	var server := Bent.new()
+	server.setup("", func() -> int: return 1_000_000, FaultPlan.new(), world.catalog)
+	server._host = world.host
+	server._rpcs = world.rpcs
+	ann.client.free()
+	ann.backend = server
+	var time := TimeSource.new()
+	time.override = func() -> int: return 1_000_000
+	ann.client = OnlineClient.new()
+	ann.client.setup(server, time, ann.path)
+	ann.client.keep_base(func() -> BaseState: return ann.state, BattleSim.rules_stamp(world.catalog))
+	ann.client.alliance_failed.connect(func(_action: String, reason: String) -> void: ann.heard.append(reason))
+	ann.client.noticed.connect(func(_notices: Array) -> void: ann.heard.append("noticed"))
+	ann.beat()
+	assert_eq(ann.role(), 0)
+	var user := ann.client.session.user_id
+	var steps := {
+		"alliance_search": func() -> void: ann.client.search_alliances(""),
+		"alliance_get": func() -> void: ann.client.show_alliance(id),
+		"alliance_settings": func() -> void: ann.client.change_alliance("", false),
+		"list_notifications": func() -> void: ann.client.wake(),
+	}
+	var tried := 0
+	for call_name: String in steps:
+		var good := [{}]
+		server.target = call_name
+		server.bend = func(payload: Dictionary) -> Dictionary:
+			good[0] = payload
+			return payload
+		world.host.notify(user, {"subject": "asked", "code": 17, "content": {"alliance_id": id, "name": "x", "player": {"user_id": "u", "name": "n"}},
+			"sender_id": ""}, 1_000_000)
+		steps[call_name].call()
+		ann.client.tick(Time.get_ticks_msec())
+		ann.idle()
+		assert_false(good[0].is_empty(), call_name)
+		for path: Array in _places(good[0]):
+			for wrong: Variant in WRONG:
+				var bent: Dictionary = good[0].duplicate(true)
+				var inside: Variant = bent
+				for key: Variant in path.slice(0, -1):
+					inside = inside[key]
+				if typeof(inside[path[-1]]) == typeof(wrong) or typeof(wrong) == TYPE_DICTIONARY and path == ["view"]:
+					continue
+				inside[path[-1]] = wrong
+				var kept := JSON.stringify([ann.client.alliance, ann.client.alliances_found, ann.client.alliance_seen(id)])
+				server.bend = func(_payload: Dictionary) -> Dictionary: return bent
+				server.bent = 0
+				ann.heard.clear()
+				if call_name == "list_notifications":
+					world.host.notify(user, {"subject": "asked", "code": 17, "content": {}, "sender_id": ""}, 1_000_000)
+				steps[call_name].call()
+				ann.client.tick(Time.get_ticks_msec())
+				ann.idle()
+				tried += 1
+				assert_true(server.bent > 0, call_name)
+				assert_eq(JSON.stringify([ann.client.alliance, ann.client.alliances_found, ann.client.alliance_seen(id)]), kept,
+					"%s: %s as %s" % [call_name, path, str(wrong)])
+				if call_name != "list_notifications" and path != ["server_time"]:
+					assert_eq(ann.heard, [BackendResult.INTERNAL] as Array[String], "%s: %s as %s" % [call_name, path, str(wrong)])
+	assert_true(tried > 300, "%d tried" % tried)
+	server.target = ""
+	ann.beat()
+	assert_true(ann.client.is_online() and ann.role() == 0)
+	for player: Player in players:
+		player.end()
