@@ -39,6 +39,11 @@ extends Control
 ##     (642 px tall) open or cleared; only under SHEET_FLOOR (about 600 px of safe area, 636 for a
 ##     cleared target) does it scroll in its panel, shown at its bottom so Back and Attack show.
 ##
+## The players on offer (set_player_cards) are planets, labels and sheets among the outposts': a label
+## in TargetSheet.PLAYER_COLOR with their name and league points for the skulls and the loot, and a
+## sheet that asks the outside for the base (scout_requested) and waits for its answer (set_scouted,
+## set_scout_failed). The map knows nothing of where they come from.
+##
 ## Gestures come through the view's own WorldInput (one code path for desktop and phone): a drag
 ## pans (SystemCamera.pan, gliding on briefly when let go), a pinch or the wheel zooms about its
 ## point, a tap picks the planet whose screen disc, grown to TAP_MIN across, lies nearest the tap
@@ -70,6 +75,11 @@ signal closed
 signal scan_pressed
 ## Attack on the selected target: its field index and its layout (OutpostGenerator.generate).
 signal attack_pressed(index: int, field: Dictionary)
+## Attack on the player selected ("p:<user id>"), their base scouted and shown.
+signal player_attack_pressed(target_id: String)
+## A player has been selected and their sheet waits for their base: answered, now or later, by
+## set_scouted or set_scout_failed.
+signal scout_requested(target_id: String)
 ## Where the HUD's toast shows while the map is open: the header's room between the title and Scan,
 ## in the HUD's coordinates; a rect with no area once the map has closed.
 signal toast_zone_changed(zone: Rect2)
@@ -130,6 +140,9 @@ const COIN_SMALL := 22.0
 const SKULL := 20.0
 const LABEL_BORDER := 3.0
 const LABEL_SHADOW := Vector2(3, 3)
+## The most a player's name takes on their far and near labels, pixels; past it an ellipsis.
+const FAR_NAME := 120.0
+const NEAR_NAME := 220.0
 const TAP_MIN := 72.0
 ## The selection marker's room outside the planet's reach, pixels.
 const MARKER_GAP := 10.0
@@ -149,6 +162,8 @@ const NEAR_BACK := 0.88
 const ROOM_MARGIN := 6.0
 const EDGE_ROOM := 24.0
 const APPEAR_SCALE := 0.85
+## The speed, pixels a second, under which a planet counts as still.
+const STILL := 1.0
 const MARKER_SCALE := 1.2
 ## The star map's switching on and off, and the fade from ink of a quick opening (the return from a
 ## battle), in seconds.
@@ -227,12 +242,15 @@ var _still: SubViewport
 var _labels_holder: Control
 ## The planets' labels: the home planet's first, then a target's each, in the view's order.
 var _labels: Array[PlanetLabel] = []
+## The planets in the order their labels find room (_fill_labels), and each planet's place in it.
+var _order: PackedInt32Array = PackedInt32Array()
+var _ranks: PackedInt32Array = PackedInt32Array()
 ## The selected planet's marker, laid out with the labels.
 var _marker: SelectionMarker
 ## Each band's skulls: its place in the catalog's order of bands, from 1.
 var _band_skulls: Dictionary[String, int] = {}
-## The boxes the labels are drawn in: the near labels' ink box (by band, its border the band's
-## colour), the far chips (by band), the stamp, the home label's.
+## The boxes the labels are drawn in: the near labels' ink box (by band, or RaidTarget.PLAYER, its
+## border that colour), the far chips (likewise), the stamp, the home label's.
 var _near_boxes: Dictionary[String, InkBox] = {}
 var _far_boxes: Dictionary[String, InkBox] = {}
 var _stamp_box: InkBox
@@ -240,8 +258,13 @@ var _home_box: InkBox
 ## The selected target's position in the view's targets, -1 for none, and its field laid out.
 var _selected: int = -1
 var _field: Dictionary = {}
+## The players on offer (RaidTargets.whole_cards), and whether the selected one could not be scouted
+## and why (any code, or none).
+var _cards: Array[Dictionary] = []
+var _scout_failed: bool = false
+var _scout_reason: String = ""
 ## What the targets were made from (the sector's seed, epoch, Command Center, capacity and cleared
-## fields) and the base's Command Center level, so a refresh makes the targets and the planets again
+## fields), the players' cards and the base's Command Center level, so a refresh makes the targets and the planets again
 ## only when it changed.
 var _targets_key: Array = []
 ## The whole system's framing (focus x, z and distance as x, z and w), and the view's revision and
@@ -344,13 +367,18 @@ class SelectionMarker:
 
 ## A planet's label: its root (placed and sized by the layout loop, its alpha and scale its fade) and
 ## its two looks, each a column of its box over its own CLEARED stamp, cross-faded by the loop (the
-## home planet's one look its near column, far_column null).
+## home planet's one look its near column, far_column null). The far name and the ranks (the chevron
+## by a player's league points) show for a player only.
 class PlanetLabel:
 	var root: Control
 	var far_column: VBoxContainer
 	var near_column: VBoxContainer
 	var far: PanelContainer
+	var far_name: Label
+	var far_rank: Control
 	var far_total: Label
+	var rank: Control
+	var points: Label
 	var far_skulls: Array[Control] = []
 	var near: PanelContainer
 	var name: Label
@@ -475,7 +503,11 @@ func setup(catalog: Catalog) -> void:
 	_sheet.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_sheet_scroll.add_child(_sheet)
 	_sheet.back_pressed.connect(deselect)
-	_sheet.attack_pressed.connect(func(index: int, field: Dictionary) -> void: attack_pressed.emit(index, field))
+	_sheet.attack_pressed.connect(func(index: int, field: Dictionary) -> void:
+		if _sheet.target().kind == RaidTarget.PLAYER:
+			player_attack_pressed.emit(_sheet.target().id)
+		else:
+			attack_pressed.emit(index, field))
 
 	_overlay_material = ShaderMaterial.new()
 	_overlay_material.shader = preload("res://src/game/starmap.gdshader")
@@ -798,7 +830,8 @@ func _notification(what: int) -> void:
 
 ## Fills the header, the hint and the planets from the state (a scan, a field cleared, the Command
 ## Center grown). The targets are made again only when what they come from changed; a new set (a
-## scan) changes over, deselects and shows the whole system again.
+## scan) changes over, deselects and shows the whole system again. Other players among the same
+## outposts change over alone (_change_players).
 func refresh(state: BaseState) -> void:
 	_state = state
 	var home := "Command Center %d" % state.cc_level()
@@ -809,31 +842,149 @@ func refresh(state: BaseState) -> void:
 	_show_hint()
 	var sector := state.sector
 	var key := [sector.sector_seed, sector.epoch, sector.cc, sector.capacity.duplicate(), sector.cleared.duplicate(),
-		state.cc_level()]
+		state.cc_level(), _cards]
 	if hint != _hint.visible and key == _targets_key:
 		_frame_system()
 	if key != _targets_key:
 		_targets_key = key
-		var targets := RaidTargets.of(_catalog, state)
-		var old_ids := PackedStringArray()
-		for target: RaidTarget in _view.targets:
-			old_ids.append(target.id)
+		var targets := RaidTargets.merge(_catalog, RaidTargets.of(_catalog, state), _cards)
+		var old := _view.targets
+		var players := _players_key(old) != _players_key(targets)
 		var animate := _swapped and _phase == Phase.OPEN
 		_view.show_planets(state.cc_level(), targets, animate)
 		_fill_labels()
-		var new_set := old_ids.size() != targets.size() or (not targets.is_empty() and not old_ids.has(targets[0].id))
+		var new_set := SystemView.outpost_ids(old) != SystemView.outpost_ids(targets)
 		if new_set:
 			# A new set's labels fade in at their own planets, none carried over from the old.
 			_reset_labels(1)
 		if _selected >= 0 and new_set:
 			deselect()
-		elif _selected >= 0 and _view.targets[_selected].cleared:
-			_sheet.show_target(_view.targets[_selected], _field)
-			_fit_sheet()
-		_frame_system()
+		if players and not new_set:
+			_change_players(old)
+		else:
+			if _selected >= 0 and _view.targets[_selected].cleared:
+				_sheet.show_target(_view.targets[_selected], _field)
+				_fit_sheet()
+			_frame_system()
 		if new_set and _phase == Phase.OPEN:
 			_show_whole(true, SystemView.CHANGE_OUT + SystemView.CHANGE_IN)
 	tick(state)
+
+
+## The players on offer, a list of up to RaidTargets.MAX_PLAYERS cards (BaseSnapshot.card_of's shape),
+## in place of any there were, at any time; what is not a whole card is skipped
+## (RaidTargets.whole_cards), whatever a network sent. Open, they change over among the outposts,
+## which stay as they are, and a selected player who is no longer there closes their sheet; closed,
+## they show from the next opening.
+func set_player_cards(cards: Variant) -> void:
+	_cards = RaidTargets.whole_cards(_catalog, cards)
+	if is_open():
+		refresh(_state)
+
+
+## Player `target_id`'s base as scouted, the sim's defender with its hidden types left out
+## (BaseSnapshot.scouted): the sheet shows it, its loot and Attack. One that is not whole
+## (RaidTargets.whole_defender) is a failed scout. Nothing unless that player is selected and their
+## base not in yet; one that comes after a failure is taken.
+func set_scouted(target_id: Variant, defender: Variant) -> void:
+	if not _is_unscouted(target_id):
+		return
+	var base := RaidTargets.whole_defender(_catalog, defender)
+	if base.is_empty():
+		set_scout_failed(target_id, "")
+		return
+	_scout_failed = false
+	_field = {"defender": base}
+	var target := _view.targets[_selected]
+	target.loot = RaidTargets.loot_of(_catalog, base)
+	_sheet.show_target(target, _field)
+	_fit_sheet()
+
+
+## Player `target_id` cannot be scouted, `reason` its code (TargetSheet.SCOUT_REASONS; "", or
+## anything but a string, for none known): the sheet says why, with no Attack. Nothing unless that player is selected and their base
+## not in.
+func set_scout_failed(target_id: Variant, reason: Variant) -> void:
+	if not _is_unscouted(target_id):
+		return
+	_scout_failed = true
+	_scout_reason = reason if typeof(reason) == TYPE_STRING else ""
+	_sheet.show_failed(_scout_reason)
+	_fit_sheet()
+
+
+## Whether `target_id`, which may be anything, is the player selected, their base not in.
+func _is_unscouted(target_id: Variant) -> bool:
+	return typeof(target_id) == TYPE_STRING and _selected >= 0 and _view.targets[_selected].id == target_id \
+		and _view.targets[_selected].kind == RaidTarget.PLAYER and _field.is_empty()
+
+
+## What the map shows of the players of `targets`: another list of these is another set of players.
+static func _players_key(targets: Array[RaidTarget]) -> Array:
+	var key := []
+	for target: RaidTarget in targets:
+		if target.kind == RaidTarget.PLAYER:
+			key.append([target.id, target.name, target.cc, target.points, target.tier])
+	return key
+
+
+## The players changed among the same outposts, from the targets `old`: a new player's label starts
+## hidden, every other label going on as it was; the selection and the marker follow their target,
+## or end with it; and the framing takes the new planets in without a jump: a view on the whole system
+## eases to the new whole one, any other stays where it is, but for easing back inside its new limits.
+## The sky's far features keep the places the scan's first fit gave them.
+func _change_players(old: Array[RaidTarget]) -> void:
+	var targets := _view.targets
+	var now: Dictionary[String, int] = {}
+	for i: int in targets.size():
+		now[targets[i].id] = i
+		if i >= old.size() or old[i].id != targets[i].id:
+			_hide_label(i + 1)
+			_since[i + 1] = REST
+	_marker_k = now.get(old[_marker_k - 1].id, -1) + 1 if _marker_k > 0 else -1
+	if _marker_k <= 0:
+		_marker_k = -1
+		_marker_alpha = 0.0
+	# The planets' places on screen at the last layout, so that the next is no cut.
+	if not _centres.is_empty():
+		_centres.resize(targets.size() + 1)
+		_radii.resize(targets.size() + 1)
+		_reaches.resize(targets.size() + 1)
+		_speeds.resize(targets.size() + 1)
+	var was := old[_selected] if _selected >= 0 else null
+	_selected = now.get(was.id, -1) if was != null else -1
+	if not _swapped:
+		_frame_system()
+		return
+	var camera := _view.camera
+	var on_whole := _is_whole(camera.heading())
+	var easing := camera.is_easing()
+	var focus := camera.focus
+	var distance := camera.distance
+	_frame_system()
+	camera.allow(Vector2(focus.x, focus.z), distance, distance)
+	camera.place(focus, distance)
+	if _selected >= 0:
+		var target := targets[_selected]
+		if target.kind == RaidTarget.PLAYER and not _field.is_empty():
+			target.loot = RaidTargets.loot_of(_catalog, _field["defender"])
+		_sheet.show_target(target, _field)
+		if _scout_failed:
+			_sheet.show_failed(_scout_reason)
+		_fit_sheet()
+		if easing or target.place != was.place or target.radius != was.radius:
+			_ease_to_selected()
+	elif was != null:
+		deselect()
+	elif on_whole:
+		camera.settle(Vector3(_whole.x, 0.0, _whole.z), _whole.w, SystemView.CHANGE_OUT + SystemView.CHANGE_IN)
+	else:
+		camera.relax(SELECT_SECONDS)
+
+
+## Whether `framing` (focus x, z and distance as x, z and w) is the whole system's.
+func _is_whole(framing: Vector4) -> bool:
+	return Vector2(framing.x - _whole.x, framing.z - _whole.z).length() < 0.01 and absf(framing.w - _whole.w) < 0.01
 
 
 ## The 1 s tick: Scan's countdown, its mark dimmed with its text while it cannot be pressed.
@@ -893,28 +1044,45 @@ func _room(with_sheet: bool) -> Rect2:
 
 ## Selects target `i` (its position in the view's targets): the sheet shows it at once, waiting
 ## for its field until OutpostLayouts says it is laid out (_on_field_ready), a cleared target in its
-## cleared state; and the camera eases to frame it in the room the sheet leaves (_select_framing).
+## cleared state, a player until their scout, asked for here (scout_requested), is answered; and the
+## camera eases to frame it in the room the sheet leaves (_select_framing).
 ## False, and nothing changes, for an index that is not a target.
 func select(i: int) -> bool:
 	if _state == null or i < 0 or i >= _view.targets.size():
 		return false
 	var target := _view.targets[i]
+	var player := target.kind == RaidTarget.PLAYER
+	if player and i == _selected and not _scout_failed:
+		# Tapped again while scouted or being scouted: the scout asked for stands.
+		_ease_to_selected()
+		return true
 	_selected = i
-	_field = _layouts.field(target.index)
-	if _field.is_empty():
+	_scout_failed = false
+	_field = {} if player else _layouts.field(target.index)
+	if player:
+		target.loot = {}
+	elif _field.is_empty():
 		_layouts.request(_state, target.index)
 		_field = _layouts.field(target.index)
 	_sheet.show_target(target, _field)
 	_show_sheet(true)
-	_marker.color = BAND_COLORS.get(target.band, Hud.ACCENT)
+	_marker.color = TargetSheet.color_of(target)
 	audio.play(&"field_open")
-	var framing := _select_framing(i + 1)
+	_ease_to_selected()
+	# Last, as it may be answered at once.
+	if player:
+		scout_requested.emit(target.id)
+	return true
+
+
+## The camera eased to the selected planet's framing.
+func _ease_to_selected() -> void:
+	var framing := _select_framing(_selected + 1)
 	# A planet at the system's edge is framed left of the sheet, past the planets' own bounds, and a
 	# small one nearer than the closest zoom: the camera allows the framing until the deselection
 	# relaxes it back inside its own limits.
 	_view.camera.allow(Vector2(framing.x, framing.z), framing.w)
 	_view.camera.ease_to(Vector3(framing.x, 0.0, framing.z), framing.w, SELECT_SECONDS)
-	return true
 
 
 ## The framing (focus x, z and distance as x, z and w) of planet `k` selected: SELECT_SHARE of the
@@ -945,6 +1113,7 @@ func _on_field_ready(index: int) -> void:
 func deselect() -> void:
 	_selected = -1
 	_field = {}
+	_scout_failed = false
 	_show_sheet(false)
 	_view.camera.relax(SELECT_SECONDS)
 
@@ -964,8 +1133,8 @@ func _show_sheet(on: bool) -> void:
 ## The sheet's panel in the screen panel's look, SHEET_EDGE from the safe area's top and bottom with
 ## the room SHEET_PAD inside it, or on a safe area under SHEET_TALL the short ones (both boxes made at
 ## the first showing, when the theme is there); the sheet at least SHEET_FLOOR tall, a cleared
-## target's line more, so where the safe area is shorter still it scrolls, shown at its bottom, Back
-## and Attack.
+## target's line (or a failed scout's) more, so where the safe area is shorter still it scrolls,
+## shown at its bottom, Back and Attack.
 func _fit_sheet() -> void:
 	if _sheet_boxes.is_empty():
 		for pad: Vector4 in [SHEET_PAD, SHEET_PAD_SHORT]:
@@ -980,7 +1149,7 @@ func _fit_sheet() -> void:
 	var edge := SHEET_EDGE_SHORT if short else SHEET_EDGE
 	_sheet_panel.offset_top = edge
 	_sheet_panel.offset_bottom = -edge
-	var cleared := _selected >= 0 and _view.targets[_selected].cleared
+	var cleared := _selected >= 0 and (_view.targets[_selected].cleared or _scout_failed)
 	_sheet.custom_minimum_size.y = SHEET_FLOOR + (SHEET_CLEARED if cleared else 0.0)
 	_sheet_scroll.set_deferred(&"scroll_vertical", 1 << 20)
 
@@ -1063,11 +1232,10 @@ func _lay_out_labels(delta: float = 0.0) -> void:
 	screen = screen.intersection(Rect2(0.0, top,
 		_sheet_panel.get_global_rect().position.x if _sheet_panel.visible else view.x, view.y - top))
 	_room_rect = screen
-	for k: int in _labels.size():
+	for k: int in range(count, _labels.size()):
+		_hide_label(k)
+	for k: int in _order:
 		var label := _labels[k]
-		if k >= count:
-			_hide_label(k)
-			continue
 		if k > 0:
 			var across := _radii[k] * 2.0
 			var near := across >= NEAR_PX \
@@ -1099,7 +1267,7 @@ func _fit_sky(delta: float) -> void:
 		_sky_fit_waited += delta if _sky_fit else 0.0
 		return
 	var camera := _view.camera
-	var whole := camera.focus.distance_to(Vector3(_whole.x, 0.0, _whole.z)) < 0.01 and absf(camera.distance - _whole.w) < 0.01
+	var whole := _is_whole(camera.heading())
 	# Fitted off the whole framing, they are fitted again for it when the camera comes back to rest on it.
 	if not _sky_fit and not _fitted_whole and whole:
 		_sky_fit = true
@@ -1135,7 +1303,8 @@ func _fit_sky(delta: float) -> void:
 ## if its planet has gone past it; one that hid stays hidden. A hidden label appears only on a side
 ## clear of the hard limits (the planets as well) by EDGE_ROOM and by how far its planet moves in REST
 ## at its speed now, its planet's centre as far inside `view`, and not while the camera eases, so one
-## drifting off does not fade in only to fade out. A `fresh` layout (a cut) places it as a hidden
+## drifting off does not fade in only to fade out; a player's, on a view that is still, needs no more
+## than the hard limits. A `fresh` layout (a cut) places it as a hidden
 ## one, with no margins, and starts no rest.
 func _place_label(k: int, box: Vector2, screen: Rect2, view: Rect2, fresh: bool) -> void:
 	var showing := _shown[k] == 1 and _sides[k] >= 0 and not fresh
@@ -1153,14 +1322,26 @@ func _place_label(k: int, box: Vector2, screen: Rect2, view: Rect2, fresh: bool)
 			# Another side where one fits (past a hard limit or with a label in its way); during the
 			# camera's ease (a selection's framing, a relax) none: it fades out once instead.
 			side = _first_fit(k, box, screen, ROOM_MARGIN)
+		if side < 0 and _is_player(k) and _covers(k, box, _sides[k], screen) < INF:
+			side = _sides[k]
 	elif fresh:
 		side = _first_fit(k, box, screen, 0.0, 0.0)
+		if side < 0 and _is_player(k):
+			side = _least_cover(k, box, screen)
 	elif _since[k] >= REST and not _view.camera.is_easing():
 		var edge := EDGE_ROOM + _speeds[k] * REST
 		# At a speed that leaves no room inside that margin, it does not appear (and the rects are
 		# never grown inside out).
 		if 2.0 * edge < minf(screen.size.x, screen.size.y) and view.grow(-edge).has_point(_centres[k]):
 			side = _first_fit(k, box, screen.grow(-edge), ROOM_MARGIN, ROOM_MARGIN, edge)
+		if side < 0 and _is_player(k):
+			# A player's needs none of that margin once the view is still, when nothing can carry it off.
+			if _speeds[k] < STILL:
+				side = _first_fit(k, box, screen, 0.0)
+				if side < 0:
+					side = _least_cover(k, box, screen)
+			else:
+				_moving = true
 	if side < 0 and showing and _since[k] < REST:
 		# Changed a moment ago (appeared, turned or changed look): held on its side until it has
 		# rested REST, whatever is in its way (the selection's giving way included), drawn inside
@@ -1190,18 +1371,46 @@ func _place_label(k: int, box: Vector2, screen: Rect2, view: Rect2, fresh: bool)
 
 
 ## The first side for label `k`'s `box` that fits `screen` with `margin` to spare from planets
-## (`planets` when given) and labels placed before it, or failing that with `least`, or -1.
+## (`planets` when given) and labels placed before it, or failing that with `least`, or -1; a player's
+## tries the corners between the sides too.
 func _first_fit(k: int, box: Vector2, screen: Rect2, margin: float, least: float = 0.0,
 		planets: float = -1.0) -> int:
-	for side: int in 4:
+	var sides := 8 if _is_player(k) else 4
+	for side: int in sides:
 		if _fits(_label_rect(k, box, side), screen, k, margin if planets < 0.0 else planets, margin):
 			return side
 	if margin == least:
 		return -1
-	for side: int in 4:
+	for side: int in sides:
 		if _fits(_label_rect(k, box, side), screen, k, least, least):
 			return side
 	return -1
+
+
+## A player's label where every side covers a planet: the side in `screen` clear of the labels placed
+## before it that covers one least, so a player is not left without a name; -1 for none. Only on the
+## whole system: nearer, a chip on another's planet would name it, and a pan makes room.
+func _least_cover(k: int, box: Vector2, screen: Rect2) -> int:
+	var best := -1
+	var least := INF
+	for side: int in 8:
+		var cover := _covers(k, box, side, screen)
+		if cover < least:
+			least = cover
+			best = side
+	return best
+
+
+## How far into a planet label `k`'s `box` on `side` reaches, pixels, at most over the planets (0 or less
+## for none); INF off the whole system's framing, outside `screen` or over a label placed before it.
+func _covers(k: int, box: Vector2, side: int, screen: Rect2) -> float:
+	var rect := _label_rect(k, box, side)
+	if not _is_whole(_view.camera.heading()) or not screen.encloses(rect) or not _clear(rect, k, true):
+		return INF
+	var most := 0.0
+	for j: int in _centres.size():
+		most = maxf(most, _room_of(j, k) - _centres[j].distance_to(_centres[j].clamp(rect.position, rect.end)))
+	return most
 
 
 ## Whether `rect` lies in `screen` and, grown by `margin`, covers no planet and, grown by
@@ -1336,7 +1545,13 @@ func _lay_out_marker(count: int, delta: float, to_local: Transform2D) -> void:
 	_marker.scale = Vector2.ONE * lerpf(MARKER_SCALE, 1.0, grown)
 
 
-## Label `k`'s rect of `box` on `side` of its planet: 0 below, 1 right, 2 left, 3 above.
+## Whether planet `k` is a player's.
+func _is_player(k: int) -> bool:
+	return k > 0 and _view.targets[k - 1].kind == RaidTarget.PLAYER
+
+
+## Label `k`'s rect of `box` on `side` of its planet: 0 below, 1 right, 2 left, 3 above, and for a
+## player's also the corners, 4 below right, 5 below left, 6 above right, 7 above left.
 func _label_rect(k: int, box: Vector2, side: int) -> Rect2:
 	return Rect2(_centres[k] + _centre_offset(k, box, side) - box * 0.5, box)
 
@@ -1352,7 +1567,10 @@ func _centre_offset(k: int, box: Vector2, side: int) -> Vector2:
 			return Vector2(reach + box.x * 0.5, 0.0)
 		2:
 			return Vector2(-reach - box.x * 0.5, 0.0)
-	return Vector2(0.0, -reach - box.y * 0.5)
+		3:
+			return Vector2(0.0, -reach - box.y * 0.5)
+	# A corner: the box's own corner on the circle, half way between two sides.
+	return (box * 0.5 + Vector2.ONE * reach * sqrt(0.5)) * Vector2(1.0 if side % 2 == 0 else -1.0, 1.0 if side < 6 else -1.0)
 
 
 ## Part `t` of the way round the planet from offset `from` to offset `to`: the angle the shorter way
@@ -1381,23 +1599,29 @@ static func _look_size(label: PlanetLabel, share: float) -> Vector2:
 	return label.far_column.get_combined_minimum_size().lerp(near, share)
 
 
-## Whether `rect` covers no planet (`labels` false) or no label placed before label `k` (true).
+## How far out planet `j` keeps label `k` off it, pixels: its body, or a player's planet as far as its
+## orbit for another planet's label, which lying across it would seem to name it.
+func _room_of(j: int, k: int) -> float:
+	return _radii[j] * PlanetModels.PLAYER_ORBIT if j != k and _is_player(j) else _radii[j]
+
+
+## Whether `rect` covers no planet (_room_of; `labels` false) or no label placed before label `k` (true).
 func _clear(rect: Rect2, k: int, labels: bool) -> bool:
 	for j: int in _centres.size():
 		if labels:
-			if j < k and _shown[j] == 1 and _rects[j].intersects(rect):
+			if _ranks[j] < _ranks[k] and _shown[j] == 1 and _rects[j].intersects(rect):
 				return false
 			continue
 		var nearest := Vector2(clampf(_centres[j].x, rect.position.x, rect.end.x),
 			clampf(_centres[j].y, rect.position.y, rect.end.y))
-		if nearest.distance_to(_centres[j]) < _radii[j]:
+		if nearest.distance_to(_centres[j]) < _room_of(j, k):
 			return false
 	return true
 
 
 ## The labels from `from` on hidden at once with nothing in motion (and, from the targets' first, the
-## marker, which frames a target), and the next layout a cut.
-func _reset_labels(from: int) -> void:
+## marker, which frames a target), and, with `cut`, the next layout a cut.
+func _reset_labels(from: int, cut: bool = true) -> void:
 	for k: int in range(from, _labels.size()):
 		_hide_label(k)
 		_glides[k] = 1.0
@@ -1406,7 +1630,7 @@ func _reset_labels(from: int) -> void:
 		_marker_k = -1
 		_marker_alpha = 0.0
 		_marker.visible = false
-	_fresh = true
+	_fresh = _fresh or cut
 
 
 ## The labels' moves sized for the labels there are, the new ones hidden.
@@ -1425,11 +1649,12 @@ func _size_label_moves() -> void:
 	_since.resize(count)
 	_clamped.resize(count)
 	_holding.resize(count)
-	_reset_labels(before)
+	_reset_labels(before, before == 0)
 
 
 ## Every target's label filled from its target: the name, the owner and Command Center, the loot,
-## the skulls, the far chip's band and coin, the stamps; a label made for a target the pool has none
+## the skulls, the far chip's band and coin, the stamps; a player's with their name, bounded, their
+## Command Center and tier, and their league points, no loot (only a scout tells it); a label made for a target the pool has none
 ## for (the pool is made for the catalog's fields).
 func _fill_labels() -> void:
 	if _labels.size() < _view.targets.size() + 1:
@@ -1442,23 +1667,50 @@ func _fill_labels() -> void:
 			continue
 		var target := _view.targets[k - 1]
 		label.name.text = target.name.to_upper()
-		label.owner.text = "%s · CC %d" % [target.owner, target.cc]
+		var player := target.kind == RaidTarget.PLAYER
+		label.owner.text = "CC %d · Tier %d" % [target.cc, target.tier] if player else "%s · CC %d" % [target.owner, target.cc]
+		label.far_name.visible = player
+		label.far_rank.visible = player
+		label.rank.visible = player
+		_bound(label.name, NEAR_NAME if player else 0.0)
+		if player:
+			label.far_name.text = target.name.to_upper()
+			_bound(label.far_name, FAR_NAME)
+			label.points.text = "%s points" % Format.amount(target.points)
 		var total := 0
 		for res: String in _catalog.resources:
 			var amount: int = target.loot.get(res, 0)
 			label.loot_rows[res].visible = amount > 0
 			label.loot[res].text = Format.compact(amount)
 			total += amount
-		label.far_total.text = Format.compact(total)
+		label.far_total.text = Format.amount(target.points) if player else Format.compact(total)
 		var skulls: int = _band_skulls.get(target.band, 0)
 		for s: int in label.skulls.size():
 			label.skulls[s].visible = s < skulls
 			label.far_skulls[s].visible = s < skulls
-		label.far.add_theme_stylebox_override("panel", _far_box(target.band))
-		label.near.add_theme_stylebox_override("panel", _near_box(target.band))
+		label.far.add_theme_stylebox_override("panel", _far_box(target.kind if player else target.band))
+		label.near.add_theme_stylebox_override("panel", _near_box(target.kind if player else target.band))
 		label.stamp.visible = target.cleared
 		label.far_stamp.visible = target.cleared
+	# The home planet's label first, then the players', so one of them is never left out for an
+	# outpost's, then the outposts'.
+	_order = PackedInt32Array([0])
+	for player: bool in [true, false]:
+		for i: int in _view.targets.size():
+			if (_view.targets[i].kind == RaidTarget.PLAYER) == player:
+				_order.append(i + 1)
+	_ranks.resize(_order.size())
+	for n: int in _order.size():
+		_ranks[_order[n]] = n
 	_laid_revision = -1
+
+
+## `label` as wide as its words, or `most` pixels with an ellipsis where they are wider (0: no bound).
+static func _bound(label: Label, most: float) -> void:
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if most > 0.0 else TextServer.OVERRUN_NO_TRIMMING
+	var width := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+		label.get_theme_font_size("font_size")).x
+	label.custom_minimum_size.x = minf(ceilf(width), most)
 
 
 # --- Queries for the harness -----------------------------------------------------
@@ -1626,8 +1878,8 @@ func room(with_sheet: bool) -> Rect2:
 # --- Construction ----------------------------------------------------------------
 
 func _make_boxes() -> void:
-	for band: String in BAND_COLORS.keys() + [""]:
-		var color: Color = BAND_COLORS.get(band, Hud.ACCENT)
+	for band: String in BAND_COLORS.keys() + [RaidTarget.PLAYER, ""]:
+		var color: Color = TargetSheet.PLAYER_COLOR if band == RaidTarget.PLAYER else BAND_COLORS.get(band, Hud.ACCENT)
 		_far_boxes[band] = _box(color, LABEL_BORDER, Hud.INK, LABEL_SHADOW, Vector2(10, 4))
 		_near_boxes[band] = _box(Hud.INK, LABEL_BORDER, color, LABEL_SHADOW, Vector2(14, 6))
 	_stamp_box = _box(Hud.GOLD, LABEL_BORDER, Hud.INK, LABEL_SHADOW, Vector2(10, 2))
@@ -1659,7 +1911,7 @@ static func _box(fill: Color, border: float, line: Color, shadow: Vector2, pad: 
 
 
 ## A target's label, hidden until laid out: its far look (the chip, the band's skulls and the total
-## loot on the band's colour) and its near (the name, the owner and Command Center with the skulls,
+## loot on the band's colour; a player's name and league points) and its near (the name, the owner and Command Center with the skulls,
 ## the loot's rows), each a column over its own stamp.
 func _build_label() -> PlanetLabel:
 	var label := PlanetLabel.new()
@@ -1670,6 +1922,8 @@ func _build_label() -> PlanetLabel:
 	var far_row := _row(label.far, 2)
 	for s: int in _band_skulls.size():
 		label.far_skulls.append(_icon(far_row, "skull", SKULL))
+	label.far_name = _label(far_row, "", &"SectorChip")
+	label.far_rank = _rank_mark(far_row, SKULL)
 	label.far_total = _label(far_row, "", &"BadgeText")
 	label.far_stamp = _stamp(label.far_column)
 	label.near_column = _look_column(label.root)
@@ -1691,6 +1945,9 @@ func _build_label() -> PlanetLabel:
 		_icon(item, res, COIN_SMALL)
 		label.loot_rows[res] = item
 		label.loot[res] = _label(item, "", &"InfoDetail")
+	label.rank = _row(row, 2)
+	_rank_mark(label.rank, COIN_SMALL)
+	label.points = _label(label.rank, "", &"InfoDetail")
 	label.stamp = _stamp(label.near_column)
 	return label
 
@@ -1762,6 +2019,21 @@ func _icon(parent: Control, kind: String, side: float) -> HudIcon:
 	icon.kind = kind
 	parent.add_child(icon)
 	return icon
+
+
+## The league's mark, the gold chevron turned to point up as a rank's does, in a room of its own in
+## `parent`, whose container would undo the turn.
+func _rank_mark(parent: Control, side: float) -> Control:
+	var room := Control.new()
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	room.custom_minimum_size = Vector2.ONE * side
+	room.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	parent.add_child(room)
+	var icon := _icon(room, "chevron", side)
+	icon.size = Vector2.ONE * side
+	icon.pivot_offset = icon.size * 0.5
+	icon.rotation = -PI * 0.5
+	return room
 
 
 func _label(parent: Control, text: String, variation: StringName) -> Label:

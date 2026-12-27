@@ -6,7 +6,7 @@ extends Node3D
 ## its calm round the home planet and its reach set by the system's framing: frame_sky),
 ## one sun light along
 ## PlanetModels.SUN, the home planet (PlanetModels.home_data at the base's Command Center level) at
-## the origin, a planet a raid target (PlanetModels.target_data) at its place on the system's plane
+## the origin, a planet a raid target (PlanetModels.target_data, a player's player_data) at its place on the system's plane
 ## (y = 0; a target's place.x on world x, place.y on world z), its camera (SystemCamera, with an
 ## environment of its own: the base's, clearing to SpaceBackdrop.SPACE) and its own WorldInput, the
 ## gestures the screen (SystemMap) turns into pans, zooms and taps.
@@ -15,8 +15,8 @@ extends Node3D
 ## target_data, about 70 ms for seven) to one WorkerThreadPool task (BuildJob), and collect(), which
 ## the screen calls every frame it is open, makes their nodes on the main thread once the task has
 ## finished (PlanetModels.node, a fraction of a millisecond each). A planet is built once: the home
-## planet again only when the Command Center's level changes, a target's only when its id or its
-## cleared flag does. Opening, the task has the star map's line, about a quarter second before it
+## planet again only when the Command Center's level changes, a target's only when what it is drawn
+## from does (_same_planet). The players may change while the outposts stand: only theirs change over. Opening, the task has the star map's line, about a quarter second before it
 ## opens (SystemMap.OPENS_AT); a planet not in by then pops in as it arrives. A scan's new set changes over: the old planets
 ## shrink out (CHANGE_OUT seconds) while the new set builds, and pop in as they arrive (CHANGE_IN,
 ## overshooting a little), each one tween, no script per planet per frame. A show_planets() while a task runs
@@ -54,9 +54,8 @@ var _sky_framed: bool = false
 ## What frame_sky() did to the sky: nothing, laid a new one out, or hid its far features for a new
 ## screen size.
 enum { SKY_KEPT, SKY_NEW, SKY_RESIZED }
-## The sky's opening eye, its planets (x, z, reach) and the screen it was framed on, for fit_sky().
+## The sky's opening eye and the screen it was framed on, for fit_sky().
 var _sky_eye := SpaceBackdrop.OPENING_EYE
-var _sky_planets := PackedVector3Array()
 var _sky_view := Vector2.ZERO
 ## Whether the far features fade at once (the map's `instant`, a harness hook), and their fade.
 var fade_at_once: bool = false
@@ -65,8 +64,9 @@ var _home_level: int = -1
 var _sun: DirectionalLight3D
 ## The planets shrinking out, freed when their tween ends.
 var _leaving: Array[Node3D] = []
-## The change-over's tweens, killed when it is finished at once.
-var _tweens: Array[Tween] = []
+## The change-over's tweens running, one a planet popping in or shrinking out, killed when it is
+## finished at once or the planet is sent off.
+var _tweens: Dictionary[Node3D, Tween] = {}
 ## The build task running (null for none), and the count of show_planets() calls, which a task's result
 ## must match to be used.
 var _job: BuildJob
@@ -88,6 +88,8 @@ class BuildJob:
 	var bands: PackedStringArray = PackedStringArray()
 	var kinds: PackedStringArray = PackedStringArray()
 	var cleared: PackedByteArray = PackedByteArray()
+	var ccs: PackedInt32Array = PackedInt32Array()
+	var hues: PackedFloat32Array = PackedFloat32Array()
 	var task: int = -1
 	var home: PlanetModels.PlanetData
 	var results: Array[PlanetModels.PlanetData] = []
@@ -96,7 +98,10 @@ class BuildJob:
 		if cc > 0:
 			home = PlanetModels.home_data(cc)
 		for i: int in slots.size():
-			results.append(PlanetModels.target_data(seeds[i], radii[i], bands[i], kinds[i], cleared[i] == 1))
+			if kinds[i] == RaidTarget.PLAYER:
+				results.append(PlanetModels.player_data(seeds[i], radii[i], ccs[i], hues[i]))
+			else:
+				results.append(PlanetModels.target_data(seeds[i], radii[i], bands[i], kinds[i], cleared[i] == 1))
 
 
 func setup() -> void:
@@ -140,38 +145,39 @@ func _notification(what: int) -> void:
 
 
 ## Shows the home planet at Command Center `cc_level` and `new_targets`: a planet a target, the ones
-## whose id and cleared flag stand kept, the rest built off the main thread (collect). A set of other
-## ids (a scan, another base) changes over when `animate`: the old planets shrink out and the new
-## pop in; otherwise the old go at once. A set of other ids brings its own sky (sky_seed), at once.
+## drawn as they were (_same_planet) kept, the rest built off the main thread (collect). A set of
+## other outposts (a scan, another base) changes over when `animate`: the old planets shrink out and
+## the new pop in; otherwise the old go at once. It brings its own sky (sky_seed), at once. With the
+## same outposts, only the players who left, came or changed change over so.
 ## True when the planets changed.
 func show_planets(cc_level: int, new_targets: Array[RaidTarget], animate: bool) -> bool:
-	var same_set := new_targets.size() == targets.size()
-	for i: int in mini(new_targets.size(), targets.size()):
-		same_set = same_set and new_targets[i].id == targets[i].id
-	var changed := cc_level != _home_level
-	if same_set:
-		for i: int in new_targets.size():
-			if new_targets[i].cleared != targets[i].cleared:
-				if planets[i] != null:
-					planets[i].queue_free()
+	var changed := cc_level != _home_level or new_targets.size() != targets.size()
+	if outpost_ids(new_targets) == outpost_ids(targets):
+		var was: Dictionary[String, int] = {}
+		for i: int in targets.size():
+			was[targets[i].id] = i
+		var kept: Array[Node3D] = []
+		for target: RaidTarget in new_targets:
+			var i: int = was.get(target.id, -1)
+			if i >= 0 and _same_planet(targets[i], target):
+				kept.append(planets[i])
 				planets[i] = null
-				changed = true
+				continue
+			kept.append(null)
+			changed = true
+			if target.kind == RaidTarget.PLAYER:
+				_pop = animate
+		for i: int in planets.size():
+			if planets[i] != null:
+				_send_off(planets[i], animate and targets[i].kind == RaidTarget.PLAYER)
+		planets = kept
 		targets = new_targets
 	else:
 		changed = true
-		_kill_tweens()
+		_drop_leaving()
 		for planet: Node3D in planets:
-			if planet == null:
-				continue
-			if animate:
-				_leaving.append(planet)
-				var out := planet.create_tween()
-				out.tween_property(planet, "scale", Vector3.ONE * 0.01, CHANGE_OUT).set_trans(Tween.TRANS_BACK) \
-					.set_ease(Tween.EASE_IN)
-				out.tween_callback(_left.bind(planet))
-				_tweens.append(out)
-			else:
-				planet.queue_free()
+			if planet != null:
+				_send_off(planet, animate)
 		targets = new_targets
 		if not targets.is_empty():
 			_sky_seed = sky_seed(targets)
@@ -188,6 +194,40 @@ func show_planets(cc_level: int, new_targets: Array[RaidTarget], animate: bool) 
 		_generation += 1
 		_build()
 	return changed
+
+
+## A planet going: shrinking out when `animate`, else at once; one still popping in stops there, as its
+## tween would die with it unfinished.
+func _send_off(planet: Node3D, animate: bool) -> void:
+	if _tweens.has(planet):
+		_tweens[planet].kill()
+		_tweens.erase(planet)
+	if not animate:
+		planet.queue_free()
+		return
+	_leaving.append(planet)
+	var out := planet.create_tween()
+	out.tween_property(planet, "scale", Vector3.ONE * 0.01, CHANGE_OUT).set_trans(Tween.TRANS_BACK) \
+		.set_ease(Tween.EASE_IN)
+	out.tween_callback(_left.bind(planet))
+	_track(planet, out)
+
+
+## Whether target `b`'s planet is target `a`'s, of the same id: what it is drawn from, and where it
+## stands (an outpost's follows from its id).
+static func _same_planet(a: RaidTarget, b: RaidTarget) -> bool:
+	return a.cleared == b.cleared and (a.kind != RaidTarget.PLAYER
+		or (a.cc == b.cc and a.place == b.place and a.radius == b.radius and a.hue == b.hue))
+
+
+## The ids of the outposts of `set_of`, in order: what makes one set of targets another (a scan,
+## another base), whoever the players are.
+static func outpost_ids(set_of: Array[RaidTarget]) -> PackedStringArray:
+	var ids := PackedStringArray()
+	for target: RaidTarget in set_of:
+		if target.kind == RaidTarget.OUTPOST:
+			ids.append(target.id)
+	return ids
 
 
 ## Starts the build of what is missing (the home planet at its level, the targets with no planet),
@@ -209,6 +249,8 @@ func _build() -> void:
 		job.bands.append(target.band)
 		job.kinds.append(target.kind)
 		job.cleared.append(1 if target.cleared else 0)
+		job.ccs.append(target.cc)
+		job.hues.append(target.hue)
 	if job.cc == 0 and job.slots.is_empty():
 		return
 	job.task = WorkerThreadPool.add_task(job.run, false, "Build the system's planets")
@@ -266,7 +308,7 @@ func _add(planet: Node3D, pop: bool) -> void:
 		var tween := planet.create_tween()
 		tween.tween_interval(CHANGE_OUT)
 		tween.tween_property(planet, "scale", Vector3.ONE, CHANGE_IN).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		_tweens.append(tween)
+		_track(planet, tween)
 
 
 ## Whether a scan's change-over, or a build, is under way.
@@ -282,10 +324,7 @@ func is_changing() -> bool:
 ## Ends a change-over at once: the build waited for, the old planets gone, the new at their size.
 func finish_change() -> void:
 	finish_build()
-	_kill_tweens()
-	for planet: Node3D in _leaving:
-		planet.queue_free()
-	_leaving.clear()
+	_drop_leaving()
 	for planet: Node3D in planets:
 		if planet != null:
 			planet.scale = Vector3.ONE
@@ -308,13 +347,9 @@ func frame_sky(focus: Vector3, distance: float, view: Vector2) -> int:
 		_fade_features(0.0)
 		fresh = SKY_RESIZED
 	elif not _sky_framed and not targets.is_empty():
-		# The planets the far features keep clear of: the home planet and every target.
-		_sky_planets = PackedVector3Array([Vector3(0.0, 0.0, PlanetModels.HOME_REACH)])
-		for target: RaidTarget in targets:
-			_sky_planets.append(Vector3(target.place.x, target.place.y, reach_of(target)))
 		_sky_eye = SpaceBackdrop.eye_of(focus, distance)
 		_sky_view = view
-		SpaceBackdrop.set_seed(backdrop, _sky_seed, _sky_eye, _sky_planets, [], view, false)
+		SpaceBackdrop.set_seed(backdrop, _sky_seed, _sky_eye, PackedVector3Array(), [], view, false)
 		_fade_features(0.0)
 		_sky_framed = true
 		fresh = SKY_NEW
@@ -328,10 +363,12 @@ func frame_sky(focus: Vector3, distance: float, view: Vector2) -> int:
 ## them in (SpaceBackdrop.set_seed, _fade_features). The map calls it once its labels have settled.
 func fit_sky(blocked: Array[Rect2], eye: Vector3) -> void:
 	var smallest := INF
+	var clear_of := PackedVector3Array([Vector3(0.0, 0.0, PlanetModels.HOME_REACH)])
 	for target: RaidTarget in targets:
 		smallest = minf(smallest, target.radius)
+		clear_of.append(Vector3(target.place.x, target.place.y, target.reach()))
 	var place := func() -> void:
-		SpaceBackdrop.set_seed(backdrop, _sky_seed, _sky_eye, _sky_planets, blocked, _sky_view, true,
+		SpaceBackdrop.set_seed(backdrop, _sky_seed, _sky_eye, clear_of, blocked, _sky_view, true,
 			smallest if smallest < INF else 0.0, eye)
 		_fade_features(1.0)
 	# Placed out of sight, then faded in: any shown now faded out first.
@@ -361,12 +398,14 @@ func _fade_features(to: float, now: bool = false) -> void:
 		FEATURES_IN if to > from else FEATURES_OUT).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
-## The sky of a set of targets: their seeds (which the sector's seed and epoch made) folded in
-## order, so a scan's set always takes the same seed and another scan's another (laid out for its
-## first framing: frame_sky).
+## The sky of a set of targets: its outposts' seeds (which the sector's seed and epoch made) folded
+## in order, so a scan's set always takes the same seed, whoever the players are, and another scan's
+## another (laid out for its first framing: frame_sky).
 static func sky_seed(set_of: Array[RaidTarget]) -> int:
 	var seed := 0
 	for target: RaidTarget in set_of:
+		if target.kind == RaidTarget.PLAYER:
+			continue
 		seed = (seed * 31 + target.seed) & 0x7FFFFFFF
 	return seed
 
@@ -377,15 +416,26 @@ static func place_of(target: RaidTarget) -> Vector3:
 
 
 ## How far anything of target `target`'s planet reaches from its centre, world units
-## (PlanetModels.target_reach).
+## (RaidTarget.reach).
 static func reach_of(target: RaidTarget) -> float:
-	return PlanetModels.target_reach(target.seed, target.radius)
+	return target.reach()
 
 
-func _kill_tweens() -> void:
-	for tween: Tween in _tweens:
+## Keeps `tween`, `planet`'s in the change-over, until it finishes.
+func _track(planet: Node3D, tween: Tween) -> void:
+	_tweens[planet] = tween
+	tween.finished.connect(func() -> void: _tweens.erase(planet))
+
+
+## The change-over's tweens killed, and the planets still shrinking out, whose tweens would have freed
+## them, freed now.
+func _drop_leaving() -> void:
+	for tween: Tween in _tweens.values():
 		tween.kill()
 	_tweens.clear()
+	for planet: Node3D in _leaving:
+		planet.queue_free()
+	_leaving.clear()
 
 
 func _left(planet: Node3D) -> void:

@@ -232,8 +232,11 @@ fall; a return from a battle reopening the system without the pull-back; the tit
 - The sheet scrolls below a safe area about 600 px tall (636 for a cleared target).
 - `hud_menu`'s rendered glint-timing check fails on this Mac, as it does on `1f6a527`: not this
   step's, and unlooked at.
-- A Milestone 3 provider merges into `RaidTargets.of`'s list and re-runs the placement (`hud.md`,
-  **A Milestone 3 provider**); `RaidTarget.PLAYER` is drawn as an outpost until it has a look.
+- A Milestone 3 provider merges into `RaidTargets.of`'s list. Built on 2026-12-26 (`hud.md`,
+  **Players**; `art-style.md`, **Another player's planet**): `RaidTargets.merge` places the players in
+  the room the outposts leave instead of placing the whole list again, so no outpost moves when they
+  come or go, and a player's planet is the home planet's model in a hue of its own. The map takes the
+  cards and the scouted bases from outside; connecting them to the online game is still to do.
 
 **Seeing it again**: `tools/harness/run.sh planet_gallery --rendered` (the kit, the ladder, the
 look study), `tools/harness/run.sh system_map --rendered` (the screen at every state and safe

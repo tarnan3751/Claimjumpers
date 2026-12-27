@@ -263,28 +263,30 @@ a battle's view is. It holds:
   shadow as the base's has (a light with none cost another 85 ms compile), though nothing casts one:
   every planet's body has its casting turned off as it comes;
 - the backdrop (`backdrop`, `SpaceBackdrop.make(7, 45)`); a new set of targets (a scan) turns it to
-  that set's own sky (`sky_seed(targets)`, the targets' seeds folded in order, which the sector's
+  that set's own sky (`sky_seed(targets)`, the outposts' seeds folded in order, which the sector's
   seed and epoch made; `SpaceBackdrop.set_seed`, its uniforms alone), at once as the change-over
   starts, so a scan always takes the same seed and another scan another, laid out for its first
   framing (below); `frame_sky(focus, distance,
   view)`, which the map calls whenever it frames the whole system, lays the set's sky out round the
   home planet as that first opening view sees it (later framings leave it be) and sizes the quad to
   what the camera can see at its widest zoom anywhere in the pan's bounds (`SpaceBackdrop.reach_for`);
-- the home planet at the origin and a planet a raid target at its place (`place.x` on world x,
-  `place.y` on world z, `place_of`; `reach_of` is a target's reach, `PlanetModels.target_reach`);
+- the home planet at the origin and a planet a raid target, outpost or player, at its place (`place.x` on world x,
+  `place.y` on world z, `place_of`; `reach_of` is a target's reach, `RaidTarget.reach`);
 - its own `WorldInput`, `input`, whose gestures the map turns into pans, zooms and taps, so the
   base's input never sees the system's touches.
 
-**Building the planets.** `show_planets(cc_level, targets, animate)` keeps the planets whose target's
-id and cleared flag stand and the home planet while the level does; what is missing is built off the
+**Building the planets.** `show_planets(cc_level, targets, animate)` keeps the planets of the targets
+that stand (the same id and cleared flag, and for a player the same Command Center, place, size and
+hue) and the home planet while the level does; what is missing is built off the
 main thread: one `WorkerThreadPool` task (`BuildJob`) runs `PlanetModels.home_data` and
-`target_data` for it (about 70 ms for all seven, which a pool spreading them would not shorten), and
+`target_data` (a player's `player_data`) for it (about 70 ms for all seven, which a pool spreading them would not shorten), and
 `collect()`, which the map calls every frame it is open, makes their nodes on the main thread once
 the task has finished (`PlanetModels.node`, a fraction of a millisecond each). Opening, the task
 runs while the star map's line grows, about a quarter second before it opens (`SystemMap.OPENS_AT`);
-a planet not in by then pops in as it arrives. A set of other ids (a scan) changes over when `animate`: the old planets shrink out
+a planet not in by then pops in as it arrives. A set of other outposts (a scan) changes over when `animate`: the old planets shrink out
 (`CHANGE_OUT`, 0.22 s, one tween each) and the new pop in (after `CHANGE_OUT`, over `CHANGE_IN`, 0.3
-s, overshooting). A call while a task runs waits for it, then builds what is still missing; a
+s, overshooting). With the same outposts, only the players who left, came or changed change over so,
+and the sky and the outposts' planets stay. A call while a task runs waits for it, then builds what is still missing; a
 task's result for an older call is dropped. `is_changing()` says whether a build or a change-over
 is under way, and `finish_change()` (and `finish_build()`) ends it at once, waiting for the task,
 for the harness. Freed, the view waits for a task running. `targets`, `planets` (null until built)
@@ -305,12 +307,13 @@ orthographic of the same framing at the focus. Every framing is worked out by ha
 | `focus`, `distance` | Kept inside `bounds` (world x/z) and between `min_distance` and `max_distance` by every move, or inside what `allow` lets it reach. |
 | `setup(bounds, closest, widest)` | The pan's bounds and the zoom's range. |
 | `place(focus, distance)` | Puts the view there at once, ending any ease or glide. |
-| `allow(point, nearest)`, `relax(seconds)`, `is_widened()` | A framing past the limits set up (a selection's: a planet at the edge framed beside the sheet, a small one nearer than the closest zoom) allowed, kept apart from the limits; `relax` eases the view back inside them and then drops it (a finger taking the view meanwhile leaves the relax owed, run when it lets go); `setup` drops it too. |
+| `allow(point, nearest, farthest = 0)`, `relax(seconds)`, `settle(focus, distance, seconds)`, `is_widened()` | A framing past the limits set up (a selection's: a planet at the edge framed beside the sheet, a small one nearer than the closest zoom; the view as it stood when the players changed and the limits drew in) allowed, kept apart from the limits; `settle` eases to a framing inside them and drops it as `relax` does; `relax` eases the view back inside them and then drops it (a finger taking the view meanwhile leaves the relax owed, run when it lets go); `setup` drops it too. |
 | `ground_point(screen_pos) -> Variant` | Where the screen point's ray meets the plane, a `Vector3`, or `null`. |
 | `pan(screen_pos, screen_delta)` | The plane under the finger follows the finger; outside a held drag (two fingers, a trackpad) it ends an ease or a glide. |
 | `zoom_at(factor, screen_pos)` | `factor > 1` zooms in; the plane's point under `screen_pos` stays put; it ends an ease or a glide (a drag that a second finger turned into a pinch let go into one). |
 | `hold()`, `release()` | A drag started and ended: while held the pan's speed is tracked from the drag's own pans only (a pinch's pans never count); let go, the view glides on at that speed, dying exponentially (`GLIDE_DECAY` 7 a second, at most `GLIDE_MAX` 30 units a second, stopping at a bound along its axis). |
 | `ease_to(focus, distance, seconds)`, `is_easing()`, `finish_ease()`, `stop()` | A smoothstep ease to a framing; a pan or a pinch ends it. |
+| `heading() -> Vector4` | The view it eases to, or is at (focus x, z and distance as x, z and w). |
 | `is_resting()` | No ease under way, no finger holding the camera and no glide after a drag: what the system map waits for before it fits the sky's far features. |
 | `project(point, focus, distance, view)`, `screen_radius(...)` | A point's screen position and a sphere's screen radius were the view there. |
 | `fit(centres, radii, room, view, below = 0, nearest = -1)` | The view (focus x, z and distance as a `Vector4`) that frames those spheres as large as they fit inside `room`, centred, each with `below` pixels kept under it, no nearer than `min_distance` (or `nearest` when given). |

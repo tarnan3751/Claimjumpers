@@ -1039,6 +1039,7 @@ viewport in the base's place while the map is open (`input-camera.md`, **The sys
 button opens it. It reads `BaseState` and the raid targets and changes nothing: Scan, Attack and its
 close are signals that `main.gd` applies through `PlacementController` (`battle-view.md`,
 **Expeditions**). Its signals: `closed`, `scan_pressed`, `attack_pressed(index, field)`,
+`player_attack_pressed(target_id)` and `scout_requested(target_id)` (**Players**, below),
 `toast_zone_changed(zone)` and `world_swapped(system_shown)`, the scene's turn to take the base's
 place or give it back.
 
@@ -1108,7 +1109,12 @@ target's label has the CLEARED stamp under it (the star and "CLEARED" in ink on 
 home planet's is "HOME" over "Command Center 10" in an ink box with a violet border. Each label goes
 below its planet, clear of its reach, or to its right, its left or above it, the first of those that
 lies on screen under the header and the hint and left of the sheet and covers no planet and no label
-placed before it (the home planet's first, then the targets'); where none does it is left out. The
+placed before it (the home planet's first, then the players', then the outposts', so an
+outpost's gives way to a player's); where none does it is left out. A player's label also tries the
+four corners between the sides. Another planet's label keeps clear of a player's planet out to its lime
+orbit (`PlanetModels.PLAYER_ORBIT`), as lying across it would seem to name it. And where all eight places cover a planet and the view is on the whole
+system, takes the one that covers one least, so a player is not left without a name there; nearer in it
+is left out like any other, as it would seem to name the planet it covers. The
 selected planet's label hides while the sheet shows the same. Nothing on a label is under 17 px.
 
 **Labels in motion.** A label is drawn at its planet's centre as projected that frame plus an offset,
@@ -1134,7 +1140,8 @@ appears only
 where it will stay a while: its place 6 px clear of other labels (`ROOM_MARGIN`, more than the none a
 showing label needs) and clear of the room's edges and of the planets by 24 px (`EDGE_ROOM`) and by how
 far its planet moves in 0.4 s at the speed its centre and reach move on screen now, its planet's centre
-as far inside the screen, and not while the camera eases (a selection's framing, a relax); so a label
+as far inside the screen, and not while the camera eases (a selection's framing, a relax; a player's
+needs only the hard limits once the view is still); so a label
 drifting off an edge does not fade in only to fade out. At a speed whose margin leaves no room in the
 screen, no label appears. A target's label turns near at
 `NEAR_PX` and far again only under 88 % of it (`NEAR_BACK`), cross-fading its two looks over 0.18 s
@@ -1147,7 +1154,7 @@ plain floats per label in arrays sized with the label pool, which grows when a l
 targets than the catalog's fields (`_fill_labels`); the loop runs no more once every label and the
 marker have stopped and the camera is still. Queries: `label_shown(k)` (true while it shows or fades
 in), `label_rect(k)` (the rect it heads for), `label_drawn_rect(k)` (as drawn, scaled), `label_near(k)` (the look it
-heads for), `label_side(k)` (0 below, 1 right, 2 left, 3 above, -1 none), `label_alpha(k)`,
+heads for), `label_side(k)` (0 below, 1 right, 2 left, 3 above, a player's also 4 to 7 the corners, -1 none), `label_alpha(k)`,
 `label_room()`, `marker_shown()`. The `system_labels` scenario checks it frame by frame (`tools/harness/README.md`).
 
 **Picking.** A tap (the scene's `WorldInput`, so a drag never picks) picks the planet whose screen
@@ -1265,6 +1272,30 @@ alone, drawn from the arc of the wheel that leaves out the home planet's violet 
 to 0.55), so a player has the same colour in every scan and beside anyone. It may be near an outpost's or
 another player's: the built ring, the colony and the label tell them apart.
 
+The map takes the players from outside and knows nothing of where they come from:
+
+| Member | What |
+| --- | --- |
+| `set_player_cards(cards)` | The players on offer, in place of any before, at any time: open, the outposts and their planets stay as they are and the players' planets that came, left or changed (a level, a place) change over; closed, they show from the next opening |
+| `scout_requested(target_id)` (signal) | A player was selected and their sheet waits |
+| `set_scouted(target_id, defender)` | The answer, now or later: the sim's defender without its hidden types (`BaseSnapshot.scouted`). One that is not whole (`RaidTargets.whole_defender`: a building the catalog lacks, a level or a cell out of range, a store that is not a whole number, a key missing, nothing standing to fight but walls and traps) is a failed scout |
+| `set_scout_failed(target_id, reason)` | Or why not, a code; `""`, or anything but a string, for none known |
+| `player_attack_pressed(target_id)` (signal) | Attack on them; `attack_pressed(index, field)` stays the outposts' alone |
+
+An answer for a player who is not selected, or whose base is in, or for anything that is no player's id,
+does nothing; a base that comes after
+a failure is taken. Tapping the selected
+player again asks nothing new unless the scout failed; selecting them after another target asks
+again, as a base changes. When the players change while the map is open, a view on the whole system
+eases to the new whole one, any other stays where it is; a selected player who is still there keeps
+their sheet, filled from the new card (the camera follows should their planet have had to move), and
+one who is gone closes it. The sky's far features keep the places the scan's first fit gave them.
+
+A player's label is lime (`TargetSheet.PLAYER_COLOR`, `NANITE_GREEN`, which no band wears), as are
+their marker and the slim orbit round their planet. Far, the chip holds the name, cut with an ellipsis past 120 px (`FAR_NAME`), the
+league's mark (the gold chevron turned up) and the points; near, the name (220 px at most,
+`NEAR_NAME`), "CC 7 · Tier 3" and "1,385 points".
+
 **Target sheet.** `TargetSheet` (`target_sheet.gd`, a `Control`) is the detail's content and
 behaviour on its own, for any screen to show: `setup(catalog)`, then `show_target(target, field = {})`
 fills it from a `RaidTarget` (the band's strip, the name, the Command Center, the loot) and its laid-out
@@ -1375,10 +1406,16 @@ emitting nothing.
 **Known cost.** The planets are built once an epoch, off the main thread (`SystemView`), and the
 labels laid out only when the view moved; nothing per planet runs per frame. The raid targets are
 kept for the snapshot they come from (the sector's seed, epoch, Command Center and capacity), its
-cleared fields and the base's Command Center level, so they are made again by a scan, another base,
+cleared fields, the players' cards and the base's Command Center level, so they are made again by a scan, another base,
 a raid or a new level, not by an open or a refresh. The sheet's drawings are kept (**Drawn parts**). On the
 development Mac, rendered, the system's scene draws 21 draw calls and about 23,100 primitives with
-the template base's real planets (the budget: 40 and 30,000 beyond the HUD's own), and no frame of
+the template base's real planets. The scene's budget, beyond the HUD's own, is 40 draw calls, and 30,000
+primitives without players or 36,000 with up to three. The players' room is more, not taken out of the
+outposts', because they are three more worlds drawn and the outposts of a heavy scan alone reach about
+29,000, while the draw calls, the costlier measure on a phone, stay well inside their limit; a phone is
+unmeasured, as everywhere (`docs/project_overview.md` §2.3). Over 1,500 scans at Command Center 10 the
+heaviest draws 29,072 primitives without players and 35,588 with three at Command Center 10 (medians
+22,336 and 28,852), in at most 30 draw calls (the `player_targets` scenario, which checks all three). No frame of
 the way in passes about 12 ms while the planets build in the background (`system_map` scenario).
 
 `open(state, quick = false)` shows it (**The way in and out**); `refresh(state)` fills the header,

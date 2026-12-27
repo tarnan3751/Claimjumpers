@@ -53,10 +53,11 @@ var revision: int = 0
 ## A framing past the limits the view was set up with (a selection's: a planet at the system's
 ## edge framed beside the sheet, a small one nearer than the closest zoom), allowed until relax()
 ## brings the view back inside them: the bounds that also take it in (no area while none is
-## allowed) and the nearest distance; and whether a relax is under way or still owed (a finger took
+## allowed) and the nearest and farthest distances; and whether a relax is under way or still owed (a finger took
 ## the view before it ended).
 var _allowed_bounds: Rect2 = Rect2()
 var _allowed_near: float = INF
+var _allowed_far: float = 0.0
 var _relaxing: bool = false
 var _relax_owed: bool = false
 
@@ -93,11 +94,12 @@ func setup(focus_bounds: Rect2, closest: float, widest: float) -> void:
 	_apply()
 
 
-## Lets the view reach focus `point` (world x, z) and come as near as `nearest`, past the limits set
-## up, until relax().
-func allow(point: Vector2, nearest: float) -> void:
+## Lets the view reach focus `point` (world x, z), come as near as `nearest` and stand as far as
+## `farthest`, past the limits set up, until relax().
+func allow(point: Vector2, nearest: float, farthest: float = 0.0) -> void:
 	_allowed_bounds = (bounds if not _allowed_bounds.has_area() else _allowed_bounds).expand(point)
 	_allowed_near = minf(_allowed_near, nearest)
+	_allowed_far = maxf(_allowed_far, farthest)
 	_relaxing = false
 	_relax_owed = false
 
@@ -109,14 +111,27 @@ func relax(seconds: float) -> void:
 		return
 	var to_focus := Vector3(clampf(focus.x, bounds.position.x, bounds.end.x), 0.0,
 		clampf(focus.z, bounds.position.y, bounds.end.y))
-	ease_to(to_focus, clampf(distance, min_distance, max_distance), seconds)
+	settle(to_focus, clampf(distance, min_distance, max_distance), seconds)
+
+
+## Eases the view to a framing inside the limits set up over `seconds`, then drops what allow() let it
+## reach, as relax() does.
+func settle(new_focus: Vector3, new_distance: float, seconds: float) -> void:
+	ease_to(new_focus, new_distance, seconds)
 	_relaxing = true
 	_relax_owed = true
 
 
+## The view (focus x, z and distance as x, z and w) it is at, or eases to.
+func heading() -> Vector4:
+	if _ease_at >= 0.0:
+		return Vector4(_to_focus.x, 0.0, _to_focus.z, _to_distance)
+	return Vector4(focus.x, 0.0, focus.z, distance)
+
+
 ## Whether a framing past the limits set up is allowed now (allow, until relaxed).
 func is_widened() -> bool:
-	return _allowed_bounds.has_area() or _allowed_near < min_distance
+	return _allowed_bounds.has_area() or _allowed_near < min_distance or _allowed_far > max_distance
 
 
 ## Drops what allow() let the view reach, at once (the screen leaving or opening), the view kept
@@ -129,6 +144,7 @@ func drop_allowance() -> void:
 func _drop_allowance() -> void:
 	_allowed_bounds = Rect2()
 	_allowed_near = INF
+	_allowed_far = 0.0
 	_relaxing = false
 	_relax_owed = false
 
@@ -392,7 +408,7 @@ func _apply() -> void:
 	focus.x = clampf(focus.x, reach.position.x, reach.end.x)
 	focus.z = clampf(focus.z, reach.position.y, reach.end.y)
 	focus.y = 0.0
-	distance = clampf(distance, minf(min_distance, _allowed_near), max_distance)
+	distance = clampf(distance, minf(min_distance, _allowed_near), maxf(max_distance, _allowed_far))
 	# The view's parent stands at the origin, unturned.
 	transform = Transform3D(_basis, focus + _basis.z * distance)
 	near = maxf(NEAR, distance - FAR_PAST) if not PERSPECTIVE else NEAR

@@ -149,7 +149,7 @@ through the game layer as the player would, and read the state through `BaseStat
 | `main.hud` queries | `build_button()`, `is_menu_open()`, `build_panel()`, `close_button()`, `tab_button(category)`, `entry_button(type)`, `entry_status(type)`, `entry_preview(type)`, `previews_done()`, `entry_strip()`, `resource_panel(res)`, `resource_fill(res)`, `place_button()`, `drones_panel()` (the `DroneRing`: `free_count()`, `total_count()`, `count_rect()`, `slot_rects()`, `trough_rect()`), `reset_button()`, `template_button()`, `practice_button()`, `action_button()`, `army_panel()`, `is_training_open()`, `is_research_open()`, `army_close_button()`, `army_title()`, `housing_text()`, `housing_bar()`, `housing_fill()`, `train_card(unit)`, `train_card_info(unit)`, `train_card_chip(unit)`, `queue_shown()`, `queue_entry(index)`, `queue_head_status()`, `research_card(unit)`, `research_card_lines(unit)`, `research_line()`, `research_fill()`, `is_making_open()`, `make_card(ability)`, `make_card_info(ability)`, `research_ability_card(ability)`, `research_ability_card_lines(ability)`, `army_card_cost_row(card)`, `queue_card(index)`, `queue_scroll()`, `info_detail()`, `info_panel()`, `info_picture_key()`, `info_picture()`, `move_button()`, `upgrade_content()`, `upgrade_button()`, `upgrade_progress()`, `upgrade_fill()`, `info_maxed()`, `gear_button()`, `settings_open()`, `settings_values()`, `music_slider()`, `sound_slider()`, `mute_button()`, `settings_close_button()`, `is_panel_open()`, `toast_text()`, `toast_rect()`, `toast_kind()`, `expedition_button()`, `expedition_badge()`, `log_button()`, `is_log_open()`, `battle_log()` (the `BattleLog`: `rows()`, `card(index)`, `replay_button(index)`, `card_lines(index)`, `close_button()`, `is_empty()`, `strip()`) (`docs/reference/hud.md`); `apply_safe_area(inset)` to try a notch-like inset, `place_toast(zone)` to give the toast a place (the system map does) |
 | `main.state` | the `BaseState`: `buildings`, `resources`, `capacity()`, `builders_free()`, `seconds_left(id)`, `check_*` |
 | `main.camera`, `main.base_view` | `IsoCamera` and `BaseView`, for cell and screen mapping |
-| `main.system_map` | the `SystemMap`: `open(state, quick = false)`, `close()`, `leave()`, `instant` (set it so the way in and out complete at once), `finish_transition()`, `is_open()`, `is_moving()`, `phase()`, `show_whole()`, `select(i)`, `deselect()`, `selected()`, `selected_field()`, `pick(point)`, `is_sheet_open()`, `sheet()` (the `TargetSheet`: `attack_button()`, `back_button()`, `is_waiting()`, `minimap()`, `cleared_line()`, `target()`), `sheet_panel()`, `view()` (the `SystemView`: `camera`, `input`, `targets`, `planets`, `home`, `backdrop`, `is_changing()`, `finish_change()`), `planet_count()`, `planet_centre(k)`, `planet_radius(k)`, `planet_reach(k)`, `marker()`, `marker_shown()`, `label(k)`, `label_shown(k)` (true while it shows or fades in), `label_rect(k)` (where it heads), `label_drawn_rect(k)`, `label_near(k)`, `label_side(k)`, `label_alpha(k)`, `label_held(k)`, `label_room()`, `label_cleared(k)`, `label_lines(k)`, `whole_framing()`, `room(with_sheet)`, `scan_button()`, `close_button()`, `header_controls()`, `hint_shown()`, `hint_strip()`, its signals `scan_pressed`, `attack_pressed`, `closed`; `main.open_system_map(quick = false)` (`docs/reference/hud.md`, **System map**) |
+| `main.system_map` | the `SystemMap`: `open(state, quick = false)`, `close()`, `leave()`, `instant` (set it so the way in and out complete at once), `finish_transition()`, `is_open()`, `is_moving()`, `phase()`, `show_whole()`, `select(i)`, `deselect()`, `selected()`, `selected_field()`, `pick(point)`, `is_sheet_open()`, `sheet()` (the `TargetSheet`: `attack_button()`, `back_button()`, `is_waiting()`, `minimap()`, `cleared_line()`, `target()`, `has_failed()`, `name_label()`, `loot_line()`, `tile_texts()`), `set_player_cards(cards)`, `set_scouted(id, defender)`, `set_scout_failed(id, reason)`, `sheet_panel()`, `view()` (the `SystemView`: `camera`, `input`, `targets`, `planets`, `home`, `backdrop`, `is_changing()`, `finish_change()`), `planet_count()`, `planet_centre(k)`, `planet_radius(k)`, `planet_reach(k)`, `marker()`, `marker_shown()`, `label(k)`, `label_shown(k)` (true while it shows or fades in), `label_rect(k)` (where it heads), `label_drawn_rect(k)`, `label_near(k)`, `label_side(k)`, `label_alpha(k)`, `label_held(k)`, `label_room()`, `label_cleared(k)`, `label_lines(k)`, `whole_framing()`, `room(with_sheet)`, `scan_button()`, `close_button()`, `header_controls()`, `hint_shown()`, `hint_strip()`, its signals `scan_pressed`, `attack_pressed`, `player_attack_pressed`, `scout_requested`, `closed`; `main.open_system_map(quick = false)` (`docs/reference/hud.md`, **System map**) |
 | `main.audio` | the `Audio` node: `play(key)`, `schedule(key, delay)`, `loop(key)`, `stop(id)`, `music(key)`, `sting(key)`, `set_volume(bus, linear, keep)`, `volume(bus)`, `set_muted(on)`, `is_muted()`, `set_loop_volume(id, db)`, `silence()`, `shut_down()`; its queries `recent_plays()`, `recent_times()`, `play_count(key)`, `playing_count()`, `scheduled_count()`, `keys()`, `stream(key)`, `loop_level(id)`, `current_music()`, `music_playing()`; `main.ambience()`, the base's ambience's loop id (0 off) (`docs/reference/audio.md`) |
 | `main.open_battle(setup, mode, expedition = {}, fought_hash = -1)` (`mode` a `BattleView.Mode`), `main.practice_setup()`, `main.battle`, `main.battle_hud` | a battle in the base's place and its `BattleView` while it runs: `sim` (read only), `script_commands(list)`, `deploy(unit, cell)`, `select_unit(unit)`, `surrender()`, `leave()`, `mode`, `speed`, `deploy_unit`, `is_masked(cell)`, `input` (its own `WorldInput`), `field` (its `BaseView`, `deploy_strength()`), `units`, `step_ms()`, `slowest_tick()`, `clock()`, `finished` (`docs/reference/battle-view.md`); and its `BattleHud`'s queries (`docs/reference/hud.md`, **Battle HUD**) |
 
@@ -581,6 +581,39 @@ rendered, shoots each (`scan-<n>-<count>`) and runs the pass again on a 20:9 win
 (`wide-scan-<n>-<count>`; 1280x720 and 1600x720 frame the same, the system bound by the room's
 height: bodies 46 to 139 px across, 81 on average, the smallest selected 274 to 330). The sector
 is put back after. About a minute headless.
+
+`scenarios/player_targets.gd` checks the players on the system map (`docs/reference/hud.md`,
+**Players**) on the Template base, from cards made in the scenario and generated outposts' layouts,
+their hidden types left out, for bases. The merge, over 200 sector seeds at five epochs with none,
+one and three players: every outpost's id, place, radius and seed what it is without them, every
+reach `RaidTargets.GAP` apart and inside the bound, the same cards in another order the same
+system, no hue in the home planet's violet and each the player's own whatever the scan and whoever
+else is there, every player placed. Cards and bases as a network may send them (keys missing, values
+of every wrong type, not a list at all): none raises, a bad card is skipped with the rest shown, a bad
+base refused with no loot, a level the catalog lacks or a tier or points past their bounds among them;
+nine cards show the same three in either order, two of one player show one, a
+name is one line. Every code of the online rules has its line on the sheet. A player's planet at every
+level, 40 seeds each, within 1,400 triangles, two draws and its reach. On the open map: three players
+arrive, among them one with a long name, and every outpost keeps its planet's node and place and the sky
+its far features; every player has a label and none lies over another; a player selected asks for one
+scout and waits, an answer for another changes nothing, and answered the sheet shows the loot the sim
+itself counts, the tiles, the tier and the points, and Attack emits the player's id alone; buildings
+under their first construction are neither counted nor drawn, as the battle lays none out; a scout that
+fails, with a code, none or something that is no string, says so with no Attack, still does after the cards change, and is asked
+again on the next selection; every bad base fails the scout and a good one after it shows; an outpost's
+sheet and Attack are as they were; the cards replaced under a selected player keep the sheet, and
+without them close it; six cards show three players, and then none, the view staying on the whole system; cards set
+while the map is closed; an answer inside the request; a scan, and one that comes as players leave;
+twenty changes of the cards, each while the planets before still pop in, after which the view keeps no
+tween; twelve scans with three
+players, none without a label and no outpost's across a player's orbit; rendered, eight nearer views of
+two players near each other, no label across another's orbit; and the sheet whole on the notched safe area, ready, with the largest
+figures a card may say, and failed. The scene's budget on the heaviest of 1,500 scans at Command Center
+10, their planets' triangles counted: within 30,000 primitives without players and 36,000 with three at
+Command Center 10; rendered, the three heaviest are drawn, each what was counted, within 40 draw calls.
+Rendered it shoots the whole system (none, three, three at levels 1, 2 and 3, three at level 10 on the
+heaviest scan), a player's planet at levels 1, 2, 3, 4, 7 and 10 beside the nearest outpost and alone, two
+players near each other, three players arriving and leaving (strips), and every state of the sheet. About two and a half minutes.
 
 `scenarios/raid_terrain.gd` checks a raid's landscape on its target planet (`docs/reference/art-style.md`,
 **A planet's ground** and **A planet's land**) on the Template base, the sector seed 20261024 scanned
