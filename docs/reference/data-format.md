@@ -257,6 +257,10 @@ decision still open, and the file exists so that settling one is a data change.
               "new_player_seconds": 259200 },
   "raids": { "per_absence": 3, "wait_seconds": 1800, "spread_seconds": 3600, "housing_pct": [60, 100],
              "kinds": 3 },
+  "alliance": { "building": "alliance_beacon", "building_level": 1, "cost": { "metal": 4000, "crystal": 2000 },
+                "members": 30, "name_min": 3, "name_max": 20, "name_symbols": "-'.!&", "description_max": 200,
+                "refused_words": [], "emblem_shapes": 12, "emblem_colours": 8,
+                "requests_player": 5, "requests_alliance": 50 },
   "league": { "start_points": 1000, "win_points": 30, "loss_points": 20, "gap_per_point": 20,
               "max_shift": 10, "stars_pct": [0, 34, 67, 100],
               "tiers": [ { "points": 0, "bonus_pct": 2 }, { "points": 1100, "bonus_pct": 3 }, "..." ] }
@@ -281,6 +285,14 @@ decision still open, and the file exists so that settling one is a data change.
 | `raids.spread_seconds` | How much later than that it may fall, drawn. |
 | `raids.housing_pct` | The least and the most a raider's army fills of the housing a base of its level has: two whole percents, up to 100. |
 | `raids.kinds` | How many types of unit such an army has at most, at least 1. |
+| `alliance.building`, `building_level` | What a base needs to found an alliance or join one: a building type and the level it must have reached. |
+| `alliance.cost` | What founding takes, by resource; no more than a Command Center of the level that building asks for stores, so whoever has it can hold the cost. |
+| `alliance.members` | The most members, the leader included. |
+| `alliance.name_min`, `name_max`, `name_symbols` | A name's length in characters (`name_max` at most 100), and what it may hold beside ASCII letters, digits and spaces. |
+| `alliance.description_max` | A description's length in characters. |
+| `alliance.refused_words` | Words neither may hold, in lower case. Empty: which ones is open. |
+| `alliance.emblem_shapes`, `emblem_colours` | How many shapes and colours an emblem is chosen from; it is kept as two indices from 0. |
+| `alliance.requests_player`, `requests_alliance` | The most requests to join a player may have open, and an alliance. |
 | `league.start_points` | A new player's points. An attack only moves points between two players, so without a start above 0 there would be none to move. |
 | `league.win_points`, `loss_points` | What the attacker gains for a three-star win and loses for a defeat, between players of equal points. |
 | `league.gap_per_point`, `max_shift` | Each `gap_per_point` (at least 1) points the defender stands above the attacker adds one to a win and takes one off a loss, up to `max_shift`; below, the reverse. `max_shift` is at most `win_points` and `loss_points`. |

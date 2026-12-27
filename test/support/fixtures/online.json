@@ -24,6 +24,21 @@
     "housing_pct": [50, 100],
     "kinds": 2
   },
+  "alliance": {
+    "building": "hangar",
+    "building_level": 1,
+    "cost": { "metal": 100, "crystal": 50 },
+    "members": 5,
+    "name_min": 3,
+    "name_max": 12,
+    "name_symbols": "-'",
+    "description_max": 40,
+    "refused_words": ["grobnitz"],
+    "emblem_shapes": 4,
+    "emblem_colours": 3,
+    "requests_player": 2,
+    "requests_alliance": 3
+  },
   "league": {
     "start_points": 500,
     "win_points": 30,

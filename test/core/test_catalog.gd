@@ -977,10 +977,16 @@ func test_shipped_online_rules() -> void:
 	var catalog := Catalog.load_default()
 	assert_eq(catalog.load_error, "")
 	# The shape only: the numbers are there to be tuned.
-	for section: String in ["matchmaking", "attack", "shield", "raids", "league"]:
+	for section: String in ["matchmaking", "attack", "shield", "raids", "alliance", "league"]:
 		assert_eq(typeof(catalog.online.get(section)), TYPE_DICTIONARY, section)
 	assert_eq(typeof(catalog.online["matchmaking"]["min_cc"]), TYPE_INT, "an int, not JSON's float")
 	assert_false((catalog.online["league"]["tiers"] as Array).is_empty())
+	# A base that can have the Beacon can hold what founding costs.
+	var rules: Dictionary = catalog.online["alliance"]
+	var cc := int(catalog.level_stats(rules["building"], rules["building_level"]).get("requires_cc", 1))
+	for res: String in rules["cost"]:
+		var room := int((catalog.level_stats(Catalog.HQ_TYPE, cc)["storage"] as Dictionary).get(res, 0))
+		assert_true(int(rules["cost"][res]) <= room, "%d %s in %d" % [rules["cost"][res], res, room])
 
 
 func test_a_catalog_without_online_rules_has_none() -> void:
@@ -1016,6 +1022,20 @@ func test_validation_reports_bad_online_rules() -> void:
 			online["raids"]["housing_pct"] = [60, 50],
 		"online.raids must be an object": func(online: Dictionary) -> void:
 			online.erase("raids"),
+		"online.alliance must be an object": func(online: Dictionary) -> void:
+			online.erase("alliance"),
+		"online.alliance.members must be": func(online: Dictionary) -> void:
+			online["alliance"]["members"] = 0,
+		"online.alliance.building must be": func(online: Dictionary) -> void:
+			online["alliance"]["building"] = "beacon of nowhere",
+		"online.alliance.name_max must be from": func(online: Dictionary) -> void:
+			online["alliance"]["name_max"] = 2,
+		"online.alliance.name_symbols must be": func(online: Dictionary) -> void:
+			online["alliance"].erase("name_symbols"),
+		"online.alliance.cost must be": func(online: Dictionary) -> void:
+			online["alliance"]["cost"] = {"gold": 5},
+		"online.alliance.refused_words must be": func(online: Dictionary) -> void:
+			online["alliance"]["refused_words"] = ["Loud"],
 		"online.league.max_shift must be": func(online: Dictionary) -> void:
 			online["league"]["max_shift"] = 21,
 		"online.league.stars_pct must be": func(online: Dictionary) -> void:

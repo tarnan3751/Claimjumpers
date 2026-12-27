@@ -24,6 +24,21 @@
     "housing_pct": [60, 100],
     "kinds": 3
   },
+  "alliance": {
+    "building": "alliance_beacon",
+    "building_level": 1,
+    "cost": { "metal": 4000, "crystal": 2000 },
+    "members": 30,
+    "name_min": 3,
+    "name_max": 20,
+    "name_symbols": "-'.!&",
+    "description_max": 200,
+    "refused_words": [],
+    "emblem_shapes": 12,
+    "emblem_colours": 8,
+    "requests_player": 5,
+    "requests_alliance": 50
+  },
   "league": {
     "start_points": 1000,
     "win_points": 30,

@@ -32,10 +32,15 @@ static func scouted(catalog: Catalog, defender: Dictionary) -> Dictionary:
 	return {"buildings": shown, "resources": (defender["resources"] as Dictionary).duplicate()}
 
 
-## A player's public card, the `player` object.
-static func card_of(state: BaseState, user_id: String, player_name: String, points: int) -> Dictionary:
-	return {"user_id": user_id, "name": player_name, "cc": state.cc_level(), "points": points,
+## A player's public card, the `player` object; `alliance` is what it shows of theirs (AllianceRules), {} for
+## none, when it has no such key.
+static func card_of(state: BaseState, user_id: String, player_name: String, points: int,
+		alliance: Dictionary = {}) -> Dictionary:
+	var card := {"user_id": user_id, "name": player_name, "cc": state.cc_level(), "points": points,
 		"tier": LeagueRules.tier_of(state.catalog, points)}
+	if not alliance.is_empty():
+		card["alliance"] = alliance
+	return card
 
 
 ## The `base` object of an uploaded save that check_save passed, written out anew by BaseState, so a

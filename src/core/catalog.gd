@@ -679,6 +679,8 @@ func _read_online(rules: Dictionary) -> PackedStringArray:
 		"attack": {"grace_seconds": 1},
 		"shield": {"attack_cost_seconds": 0, "new_player_seconds": 0},
 		"raids": {"per_absence": 0, "wait_seconds": 0, "spread_seconds": 0, "kinds": 1},
+		"alliance": {"building_level": 1, "members": 1, "name_min": 1, "name_max": 1, "description_max": 0,
+			"emblem_shapes": 1, "emblem_colours": 1, "requests_player": 1, "requests_alliance": 1},
 		"league": {"start_points": 0, "win_points": 0, "loss_points": 0, "gap_per_point": 1, "max_shift": 0},
 	}
 	for section: String in minimums:
@@ -705,6 +707,7 @@ func _read_online(rules: Dictionary) -> PackedStringArray:
 	if typeof(housing) != TYPE_ARRAY or (housing as Array).size() != 2 or not _is_whole(housing[0]) \
 			or not _is_whole(housing[1]) or int(housing[0]) > int(housing[1]) or int(housing[1]) > 100:
 		problems.append("online.raids.housing_pct must be two whole percents, the least and the most, up to 100")
+	problems.append_array(_check_alliance(rules["alliance"]))
 	var league: Dictionary = rules["league"]
 	if int(league["max_shift"]) > mini(int(league["win_points"]), int(league["loss_points"])):
 		problems.append("online.league.max_shift must be at most win_points and loss_points")
@@ -726,6 +729,28 @@ func _read_online(rules: Dictionary) -> PackedStringArray:
 		problems.append("online.league.tiers must start at 0 points")
 	if problems.is_empty():
 		online = rules
+	return problems
+
+
+## online.json's `alliance` past its whole numbers.
+func _check_alliance(rules: Dictionary) -> PackedStringArray:
+	var problems := PackedStringArray()
+	var building: Variant = rules.get("building")
+	if typeof(building) != TYPE_STRING or not has_type(building) or int(rules["building_level"]) > max_level(building):
+		problems.append("online.alliance.building must be a building type with that building_level")
+	if int(rules["name_max"]) < int(rules["name_min"]) or int(rules["name_max"]) > 100:
+		problems.append("online.alliance.name_max must be from name_min to 100")
+	if typeof(rules.get("name_symbols")) != TYPE_STRING:
+		problems.append("online.alliance.name_symbols must be a text")
+	var cost: Variant = rules.get("cost")
+	if typeof(cost) != TYPE_DICTIONARY \
+			or not (cost as Dictionary).keys().all(func(res: Variant) -> bool: return resources.has(str(res))) \
+			or not (cost as Dictionary).values().all(_is_online_number):
+		problems.append("online.alliance.cost must be whole amounts of known resources")
+	var words: Variant = rules.get("refused_words")
+	if typeof(words) != TYPE_ARRAY or not (words as Array).all(func(word: Variant) -> bool:
+			return typeof(word) == TYPE_STRING and word != "" and word == (word as String).to_lower()):
+		problems.append("online.alliance.refused_words must be a list of words in lower case")
 	return problems
 
 

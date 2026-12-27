@@ -1,13 +1,13 @@
 # Online rules
 
 The server's rules for an attack on another player's base: who can be met, beginning an attack,
-settling it for both sides, shields and league points, and the raids of simulated players on one who is
-away. They are core code (`src/core/online/`), so
+settling it for both sides, shields and league points, the raids of simulated players on one who is
+away, and alliances. They are core code (`src/core/online/`), so
 every host runs the same ones: the in-process stand-in for a server, a local server, the real one.
 A host stores objects, tells the time, draws the seeds and moves messages; it decides nothing.
 Every number is in `data/online.json` (`data-format.md`), untuned.
 
-Not here: revenge, alliances, donations and chat. The economy of an uploaded base is trusted;
+Not here: revenge, donations and chat. The economy of an uploaded base is trusted;
 whether a server checks it command by command is open (`docs/project_overview.md` §3.2), and
 `BaseSnapshot.check_save` below catches impossible bases only.
 
@@ -38,6 +38,12 @@ JSON, every number a float; what comes out holds ints.
 | `inbox` | the user, the user | The host's own, no rule reads it: `user_id` and `events`, the events above that the player's client has not shown to have applied, oldest first; and `tied`, `{"at", "account", "seq"}`, while a `link` made by the host has not been shown either: its number, and what the base said of itself before it (`online.md`, **The base in step**). |
 | `away` | the user, the user | The time a player was away, while raids of it are still to be fought: `user_id`; `from`, when they were last seen; `to`, when they were seen again; `fought`, the raids fought so far; `ended_at`, when the last of them ended, 0 for none. `RaidRules.absence` makes it; it goes once the last raid is fought. |
 | `battle_log` | the attack id, the user | One row a side: `attack_id`, `side` (`attack` or `defence`), `opponent`, `opponent_name`, `stars`, `destruction`, `loot` (what the attacker took; what the defender lost), `bonus` (the attacker's), `points` (this side's change), `battle_rules` (the attack's stamp, so a player sees which battles today's rules can still replay), `at`. |
+
+| `alliance` | the alliance's id, no user | `alliance_id`, `name`, `description`, `open`, `emblem` (`shape`, `colour`), `creator_id`, `created_at`; `points`, the members' added up; `members`, in the order they came, each `user_id`, `role`, `joined_at`, `points`; `requests`, oldest first, each `user_id`, `at`. |
+| `alliance_name` | the name in lower case, no user | `alliance_id`. There is one for a name, which is what makes the name one alliance's. |
+| `member` | the user, the user | `user_id`; `alliance_id`, `""` for none; `requests`, the ids of the alliances they have asked to join. |
+
+A card has `alliance` (`id`, `name`, `emblem`) while the player is in one, and no such key else.
 
 A guard says who it belongs to, so a rule given two of them knows both players. A `lock` and an
 `attacking` end at `until` whether or not anything has released them, so a host that is late to
@@ -282,6 +288,63 @@ Over a hundred seeds each on the shipped data, armies one Command Center level e
 the stars 0/1/2/3 are 25/16/22/37 on the simulated bases of Command Center 3, 60/16/17/7 at 5,
 49/21/14/16 at 7 and 61/24/10/5 at 10. The template base, everything at its top level, lost no star
 to any of them, nor more than three in a hundred to a full housing.
+
+## Alliances (`alliance_rules.gd`)
+
+An alliance has a leader, always one, officers and plain members (roles 0, 1 and 2). A changing rule's answer
+has two keys more: `notices`, `[{"user_id", "kind", "content"}]`, what others are to be told, or with `"withdrawn": true`
+what they need not be told any more, and `alliance`, the alliance as it is afterwards. A write may say `"delete": true`.
+
+| Rule | Who, and what |
+| --- | --- |
+| `found` | A player in no alliance whose stored base has the Beacon (`building`, built, at `building_level`) and the `cost`, which `alliance_founded` takes (`core-economy.md`). `seq` is the base's number as it was asked, and nothing is at the id: so the same request again, however late, founds nothing. Their requests elsewhere end. |
+| `join` | The same but for the cost. An open alliance admits at once; a closed one keeps the request and tells its officers and leader (`asked`). `enter` is `join` without the Beacon, for simulated players. |
+| `cancel` | Whoever has asked. Like every way a request ends, it withdraws the `asked` of it from all the members. |
+| `accept`, `decline` | An officer or the leader, of a player who has asked (`accepted`, `declined`). Every other request of a player let in ends. |
+| `kick` | The leader anybody, an officer a plain member (`kicked`). They may ask again. |
+| `set_role` | By the role's name, so asked twice it is done once. An officer or the leader makes a plain member an officer (`promoted`); the leader alone makes an officer a plain member (`demoted`) or the leader (`leader`), and is an officer from then on. |
+| `change` | The leader: the description, and whether it is open. The name and the emblem are fixed. |
+| `leave` | Anybody but a leader who is not alone (`last_leader`), who passes the lead on first. A leader alone dissolves it: the alliance and its name are gone, and whoever had asked is told (`dissolved`). |
+
+Nobody does any of it to themselves (`not_yourself`). A Beacon lost later ends no membership.
+
+**Names.** `check_name`: `name_min` to `name_max` characters once spaces at the ends and doubled ones are gone, each an
+ASCII letter or digit, a space or one of `name_symbols`, one letter or digit at least; compared whatever the
+case. `check_description`: at most `description_max` characters on one line, any script, no control character
+and none that breaks the line or turns the direction of the text (`TURNING`: marks, embeddings, overrides and isolates), and
+unless it is empty one that can be seen (`UNSEEN` cannot). Both end in `check_words`, the word filter: `refused_words`
+when a whole word of the text is in the list, which is empty for now.
+
+**Limits**: `members`; `requests_player` open requests a player, `requests_alliance` an alliance.
+
+| Code | When |
+| --- | --- |
+| `needs_beacon`, `cannot_afford` | The stored base has no such building, or too little. |
+| `base_moved_on`, `alliance_exists` | A founding asked of an earlier base, or at an id that is taken. |
+| `in_alliance`, `not_in_alliance`, `no_such_alliance` | As they read. |
+| `bad_name`, `name_taken`, `bad_description`, `refused_words`, `bad_emblem` | The words and the emblem. |
+| `alliance_full`, `too_many_requests`, `alliance_has_too_many_requests`, `already_asked` | The limits, and a second request. |
+| `no_such_request`, `no_such_member`, `not_allowed`, `not_yourself`, `not_an_officer`, `bad_role`, `last_leader` | Managing. |
+
+**Points.** `with_points(alliance, user_id, points)` is the write for a member whose points have moved. The total is
+the members' own added up, at most thirty, each time the alliance is written.
+
+**Why not Nakama's groups.** Their calls were read in the source of Nakama 3.43.1 and cannot keep these rules:
+
+| What the rules need | What a group call does |
+| --- | --- |
+| Done once, however often asked | No call has a `request_id`, and `promote` goes one step up each time (`server/core_group.go:1179`): repeated after a lost answer it makes an officer the leader. |
+| Founding charged once | `multiUpdate` writes accounts, storage and wallets together, and no group (`server/runtime_javascript_nakama.go:5619`). |
+| The emblem and the limit set by the server | A client's create has no metadata, and has its own `max_count` (`CreateGroupRequest` in `api.proto`; `server/api_group.go:69`). |
+| One alliance a player | A before-hook runs before the join and outside its transaction (`server/api_group.go:228`), so two joins at once both pass it. |
+| Requests seen by officers alone | `ListGroupUsers` gives anybody every state, requests included (`server/core_group.go:1387`). |
+| The lead passed on | Nobody can demote themselves (`server/core_group.go:1299`). |
+| A name whatever its case | The constraint `groups_name_key` compares it (the first schema migration, line 182). |
+
+As stored objects they take one batch with the base, the cards and the names, all or none. The roles' numbers are
+Nakama's states, so moving onto its groups later would change nothing on the game's side. **The cost**: the
+real server's groups go unused, and an alliance's chat will be a room channel guarded by a check of
+membership, not a group's own channel. That such a guard can be had is to be verified before the chat is built.
 
 ## Determinism
 
