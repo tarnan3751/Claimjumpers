@@ -148,6 +148,7 @@ tools/harness/run_pair.sh pvp_core --bots                     # one game on a se
 tools/harness/run_pair.sh pvp_attack --bots                   # the attack in the game, by taps
 tools/harness/run_pair.sh defences --bots                     # raided while away
 tools/harness/run_pair.sh revenge --bots                      # raids avenged, and the league's board
+tools/harness/run_pair.sh league --bots                       # the league's screen, by taps
 tools/harness/run_pair.sh pair_attack_a pair_attack_b         # two games, which meet there
 tools/harness/run_pair.sh pair_revenge_a pair_revenge_b       # one attacks, the other avenges it
 tools/harness/run_pair.sh pvp_core --bots --backend-faults seed=7,latency=5-40,fail=20,lose=10
@@ -383,6 +384,14 @@ through the sim and submitted, both bases, the log and the replay checked; three
 heavy faults; the client killed in mid-battle and made anew on the same files; and what a pause and the
 server's calls on two maxed bases cost, in the log. Its raids begin at a fixed time, so but for the
 costs two runs are the same.
+
+`scenarios/league.gd` opens the league by taps on a phone's screen with a notch (`docs/reference/hud.md`, **League**), on the
+fake or, with `run_pair.sh league --bots`, over a socket: the top right corner with LOG, the league's button and the shield's
+chip, nothing over anything else; the panel waiting, its top, a drag, and the players around with the player's own row in
+view, chosen before the first board has come too; a newer board leaving a scrolled list where it is; the server gone, Retry, and the board coming by itself with the server; opened as the first thing after a day
+away, with no failure on the way and the report waiting behind it; the ends of what it can show, on boards of the
+scenario's own; the same at 1280×720 with the notch, and the system map's status chip beside its header; and a new base, too
+low for a place. Screenshots of each.
 
 `scenarios/revenge.gd` avenges the raids of a day away, first by taps on a phone's screen with a notch
 (`docs/reference/hud.md`, **Battle log**): from the report to the log, whose cards have Revenge beside Replay; refused with

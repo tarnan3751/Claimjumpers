@@ -69,6 +69,8 @@ const SAVE_EVERY_TICKS := 10
 ## Seconds until players are asked for again, the system map open, when an answer brought none and named no
 ## time (_wait_for_players).
 const PLAYERS_RETRY := 30
+## No card of the player's, the same one each time (Hud.set_league).
+const NO_PLAYER := {}
 ## The base's ambience (base_bed): how far a panel or the system map ducks it (dB), and how long its
 ## fades take (seconds).
 const BED_DUCK_DB := -8.0
@@ -234,6 +236,7 @@ func _ready() -> void:
 	hud.select_pressed.connect(placement.select)
 	hud.replay_pressed.connect(_on_replay_pressed)
 	hud.revenge_pressed.connect(_on_revenge_pressed)
+	hud.league_asked.connect(func() -> void: online.refresh_board())
 	system_map.closed.connect(_on_system_map_closed)
 	system_map.world_swapped.connect(_show_system)
 	system_map.scan_pressed.connect(_on_scan_pressed)
@@ -463,6 +466,7 @@ func _refresh_hud() -> void:
 	if state == null:
 		return
 	hud.set_shield(_shield())
+	hud.set_league(online.player if online != null and online.stopped == "" else NO_PLAYER)
 	hud.refresh(state, placement.selected_id, placement.is_placing(), placement.ghost_is_valid(),
 		placement.is_painting())
 
@@ -969,7 +973,11 @@ func start_online(backend: Backend) -> void:
 	online.keep_base(func() -> BaseState: return state, battle_rules)
 	online.base_events.connect(_on_base_events)
 	placement.command_applied.connect(online.note_command)
-	online.status_changed.connect(func(_status: OnlineClient.Status) -> void: _show_players())
+	online.status_changed.connect(func(_status: OnlineClient.Status) -> void:
+		_show_players()
+		if online.is_online() and hud.league().is_failed():
+			# It could not be had, and there is a server again.
+			_ask_for_board())
 	online.sync_stopped.connect(func(_reason: String) -> void:
 		_show_players()
 		_tell_defences())
@@ -988,6 +996,8 @@ func start_online(backend: Backend) -> void:
 			hud.show_message(OnlineText.reason(reason, "No raid came"), Hud.ToastKind.REFUSAL))
 	if hud.raid_button() != null:
 		hud.raid_button().visible = backend is LocalBackend
+	online.board_changed.connect(func() -> void: hud.league().show_board(online.board))
+	online.board_failed.connect(func(reason: String) -> void: hud.league().show_failed(OnlineText.reason(reason, "")))
 	online.replay_ready.connect(_on_replay_ready)
 	online.replay_failed.connect(_on_replay_failed)
 	online.scout_failed.connect(_on_scout_failed)
@@ -1015,6 +1025,12 @@ func _on_scouted(user_id: String) -> void:
 	_revenge["card"] = online.scouted_base(user_id)["card"]
 	_show_players()
 	open_system_map(false, RaidTargets.player_id(user_id))
+
+
+## The league's panel waits for a board again.
+func _ask_for_board() -> void:
+	hud.league().show_loading()
+	online.refresh_board()
 
 
 func _on_scout_failed(user_id: String, reason: String) -> void:

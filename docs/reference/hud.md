@@ -195,7 +195,9 @@ area**), every other part. The root comes after the panel, so its parts draw ove
 | Place bar | bottom centre | The floating panel holding `Cancel` (paper) and `Place` (170×72); `Place`, yellow, is disabled unless the ghost is valid. While walls are painted it reads `Done`, cyan, and is always enabled: there is nothing to confirm. |
 | Info panel | bottom, 716 wide, between Expedition and Build | The building's picture on its tile, its name, its level's chip and the close button; a row per stat with its mark and bar; Upgrade (or its progress while busy, or "MAX LEVEL"), Train, Make or Research, and Move (**Info panel**). |
 | Battle log button | top right, under the gear, 16 px below it (`LOG_GAP`), 124×56 (`LOG_SIZE`) | "LOG" in Bangers 27 in ink on paper (`LogButton`, slanted, a 5 px shadow), a secondary button, after the `damage` mark, a blast, 34 across, sinking with it. Opens the Battle log (**Battle log**). It stands there because the bottom corners are full at a phone's measure (on a 16:9 screen Build and Train are already compact beside the info panel) and the top left is the meters' and the debug row's, while the column under the gear is empty, inside the thumb's reach and clear of every panel but the settings, which open over it. Hidden while Expedition is. |
-| Shield chip | top right, under the Log button, 14 px below it (`SHIELD_GAP`) | While the player's shield stands: the `shield` mark at 30 px and its time left (`Format.duration`) in Bangers 24 in ink on a paper chip (`ShieldChip`, slanted, a 5 px shadow), set by `set_shield(until)` and counted down by the refresh the second's tick makes, never per frame; it goes as the shield ends. It stands there because the top row has no room for it on a phone (the meters and the drones reach nearly to the gear) and the bottom corners are full, while under the Log button the screen's edge is free above every bottom panel. It stops a touch on it, as the meters do. |
+| League button | top right, under the Log button, 14 px below it (`LEAGUE_GAP`), the same size and look | The league's mark (the gold chevron turned up, 28 across) and the player's points in Bangers 27, "1,000", compact from 100,000 on ("101K"). Opens the league (**League**). Hidden with Log, and while there is no card of the player's from a server: with no backend, before the first sync, and once the sync has stopped. |
+| Shield chip | top right, under the League button, or the Log button while there is none, 14 px below it (`SHIELD_GAP`) | While the player's shield stands: the `shield` mark at 30 px and its time left (`Format.duration`) in Bangers 24 in ink on a paper chip (`ShieldChip`, slanted, a 5 px shadow), set by `set_shield(until)` and counted down by the refresh the second's tick makes, never per frame; it goes as the shield ends. It stands there because the top row has no room for it on a phone (the meters and the drones reach nearly to the gear) and the bottom corners are full, while under the Log button the screen's edge is free above every bottom panel. It stops a touch on it, as the meters do. |
+| League | the middle of the screen, over the dimmed base | The player's league and the board (**League**). |
 | Defence report | the middle of the screen, over the dimmed base | What happened while the player was away (**Defence report**). |
 | Battle log | bottom, the screen's full width | Slides up in the build panel's place: the battles kept, a card each, with Replay (**Battle log**). |
 | Army panel | bottom, the screen's full width | Slides up in the build panel's place: a producer's training, the Foundry's making or the lab's research, its cards beside a queue column (**Army panel**); opened by Train, the Train panel, a tab per training building type (**Train panel**). |
@@ -1020,7 +1022,37 @@ its mark on a paper strip (`ShieldNote`), counted down each second; then Close (
 at the first refresh with the base in view, no panel, placing or selected building, and no battle or map
 (`_show_report`), so it covers nothing; it is one of the base's own parts, so a map that comes back after a battle hides it and
 it is there again when the map closes; `defences_shown(rows)` then says which the player
-has been told of. A row with a part it cannot read (`DefenceReport.readable`) is neither shown nor told. Queries: `Hud.report()`, whose own are `card()`, `lines()`, `log_button()` and `close_button()`.
+has been told of. It waits behind the league too. A row with a part it cannot read (`DefenceReport.readable`) is neither shown nor told. Queries: `Hud.report()`, whose own are `card()`, `lines()`, `log_button()` and `close_button()`.
+
+## League
+
+`LeaguePanel` (`league_panel.gd`): a floating panel, 1080×620 (`SIZE`), in the middle of the safe area over the dimmed screen,
+which stops every touch, as the defence report does. The League button opens it, the cross closes it.
+
+**The player's standing**, at the left, 300 wide, from their card (`Hud.set_league`, `OnlineClient.player`): "LEAGUE"; the
+league's mark and its name in yellow (`InfoName`); their points (`BattleFigure`); a slanted meter filled in yellow
+(`LeagueFill`) from where this league starts to where the next one does, and "100 points to Prospector" under it, or
+"The highest league" and no meter; "WIN BONUS", what a won attack already pays in this one, "2% of your storage for three
+stars", and what the next one would, "Next league, Prospector: 3%",
+nothing in the highest; and their place, "PLACE 30".
+
+**The board**, at the right (`LeagueRules.board`, `online.md`, **The league's board**): the tabs **Top** and **Around me**, and
+a row a player in a list that scrolls by a drag, 46 tall: their place, name (cut with an ellipsis), Command Center, league
+and points, in the body face on the trough's fill (`LeagueRow`), the player's own in ink on yellow (`LeagueOwnRow`). Top
+opens at its first row, Around me with the player's in the middle; a newer board leaves the list where the player has
+scrolled it. In the rows' place (`Shown`):
+
+| State | What |
+| --- | --- |
+| `LOADING` | "READING THE LEAGUE", when there is no board yet; an earlier one shows until the new one comes |
+| `FAILED` | "THE LEAGUE COULD NOT BE READ", why (**Online words**), and Retry (cyan, 72 tall). With no session that is at once. It asks again by itself when there is one (`main._ask_for_board`). |
+| `UNRANKED` | "REACH COMMAND CENTER 3 TO STAND IN THE LEAGUE", on Around me for a player below `matchmaking.min_cc`; on Top the standing says it in the place's line, so it is there once |
+
+Opening it and Retry emit `league_asked`, which asks for a board; `show_board(board)` and `show_failed(why)` answer. After a time
+away it waits for the raids that are due and says nothing of them. It is one of the base's own parts, so a map or a
+battle that opens hides it. The rows are built when a board comes or a tab is chosen, never per frame. Queries:
+`Hud.league_button()` and `Hud.league()`, whose own are `card()`, `shown()`, `standing()`, `next_bonus()`, `place_line()`, `message()`, `row_texts()`, `own_row()`,
+`list()`, `tab_button(tab)`, `retry_button()` and `close_button()`.
 
 ## Train panel
 
@@ -1724,6 +1756,7 @@ shows at that edge), `toast_text()`.
 | `select_pressed(id)` | the Train panel: opening, a tab, a chip (0 on a locked tab) | `placement.select` |
 | `replay_pressed(row)` | a Battle log card's Replay | `main._on_replay_pressed` (**Battle log**) |
 | `revenge_pressed(row)` | a Battle log card's Revenge | `main._on_revenge_pressed` (**Battle log**) |
+| `league_asked` | the league as it opens, and its Retry | `online.refresh_board` (**League**) |
 | `defences_shown(rows)` | the defence report, as it shows | `online.told_defences` (**Defence report**) |
 | `raid_pressed` | Raid me | `online.raid_me` (`online.md`, **Raids while a player is away**) |
 
@@ -1780,7 +1813,7 @@ chooser's buildings in its order, `train_choice(index)` a chip's button and `tra
 its words, "Lv 10, 2 queued". The system map's own queries are under **System map**.
 `MENU_OPEN_SECONDS` and `MENU_CLOSE_SECONDS` say how long to wait for a slide.
 `shield_chip()` and `shield_text()` the shield's chip and its words; `raid_button()` the debug row's Raid me.
-`is_panel_open()` whether the build, army or settings panel, the Battle log or the defence report is open or opening. The
+`is_panel_open()` whether the build, army or settings panel, the Battle log, the defence report or the league is open or opening. The
 Battle log: `log_button()`, `is_log_open()` (open or opening) and `battle_log()`, the panel, whose own are
 `rows()`, `card(index)`, `replay_button(index)`, `revenge_button(index)` (null for none), `card_lines(index)` (every text on a card, in order),
 `close_button()`, `is_empty()` and `strip()`. The settings:

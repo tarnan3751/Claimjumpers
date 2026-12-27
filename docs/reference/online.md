@@ -10,8 +10,8 @@ server until there is one. The design and the slices still to come are in
 with its latency, faults, limits and file; the client's session and status; the time source; an attack on
 another player's base in the host and the client, among the fake's simulated players; the loopback server,
 the same host in a process of its own, on which two games meet; that attack in the game (**In the game**);
-the simulated players' raids on a player who is away; and alliances, revenge and the league's board in the host and the
-client, with no screen yet. Chat joins the interface and the host with the feature that uses it.
+the simulated players' raids on a player who is away; and alliances, revenge and the league's board in the host, the client
+and the game, but for the alliances' screens. Chat joins the interface and the host with the feature that uses it.
 
 ## The layers
 
@@ -649,6 +649,9 @@ asked for, and its own stamp decides.
 **Revenge** (`main._revenge`; `hud.md`, **Battle log**). Revenge on a defence's card scouts its raider for it; once that
 is answered the system map opens on them, and every scout of them there and the attack carry the defence's id
 (`main._defence_of`), until the map closes or the attack has begun or failed.
+
+**The league** (`hud.md`, **League**): the button and the standing show the client's `player`, the board `board`, asked for
+as the panel opens and on Retry, and again by itself when a session begins with the panel open on a failure.
 
 **Defences** (`main._tell_defences`): once the server has no more raids to tell of, those untold go to the HUD,
 which shows its report when the base is in view with nothing over it (`hud.md`, **Defence report**);

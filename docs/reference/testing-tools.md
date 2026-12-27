@@ -137,7 +137,8 @@ players through the client, under faults and through a killed client, and logs t
 `scenarios/pvp_attack.gd` plays such an attack in the game by taps, with all that can go wrong with it.
 `scenarios/defences.gd` has the base raided while its player is away: the raids, the report, the log, the
 shield, the game killed while they are fought, and what they cost. `scenarios/revenge.gd` avenges such raids and
-reads the league's board, with no screen, under faults too.
+reads the league's board, by taps and with no screen, under faults too; `scenarios/league.gd` opens the league's screen in each
+of its states.
 
 `test/net/test_revenge.gd` avenges attacks at the host's door: the right to it, what uses it up and what does not, two at
 once, late attacks and raids first, simulated raiders; `test/net/test_league.gd` asks for the league's board and has

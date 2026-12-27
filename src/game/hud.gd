@@ -53,6 +53,8 @@ signal revenge_pressed(row: BattleLogRow)
 ## These of the defences given to set_defences are on the screen (DefenceReport), so the player has been told of
 ## them.
 signal defences_shown(rows: Array)
+## The league opened, or Retry pressed on it: a board is wanted (league().show_board or show_failed).
+signal league_asked
 
 ## What the army panel shows: nothing (closed or closing), a producer's training, the lab's
 ## research, or the Foundry's making.
@@ -277,7 +279,11 @@ const LOG_GAP := 16.0
 const LOG_MARK := 34.0
 const LOG_MARK_LEFT := 14.0
 const LOG_MARK_GAP := 6.0
-## The shield's chip, under the Log button, SHIELD_GAP below it: its mark SHIELD_MARK across.
+## The league's button, under the Log button and like it, LEAGUE_GAP below it, the league's mark LEAGUE_MARK across.
+const LEAGUE_GAP := 14.0
+const LEAGUE_MARK := 28.0
+## The shield's chip, under the league's button, or the Log button without one, SHIELD_GAP below it: its mark SHIELD_MARK
+## across.
 const SHIELD_GAP := 14.0
 const SHIELD_MARK := Vector2(30, 30)
 ## The close buttons' cross, in paper.
@@ -620,6 +626,10 @@ var _shield_chip: Control
 var _shield_text: Label
 ## What happened while the player was away: the report, and the defences it is still to show, none for [].
 var _report: DefenceReport
+## The league's button and panel; the player's card as they show it, {} for none, and no button.
+var _league_button: Button
+var _league: LeaguePanel
+var _league_player: Dictionary = {}
 var _defences: Array = []
 ## The building selected at the last refresh, 0 for none.
 var _selected_id: int = 0
@@ -1134,11 +1144,13 @@ func setup(catalog: Catalog) -> void:
 	_build_train_button()
 	_build_expedition_button()
 	_build_log_button()
+	_build_league_button()
 	_build_shield_chip()
 	_build_settings()
 	_build_place_bar()
 	_build_info_panel()
 	_build_report()
+	_build_league()
 	_build_toast()
 	if OS.is_debug_build():
 		_build_debug_buttons()
@@ -1410,7 +1422,7 @@ func _show_report(now: int) -> void:
 	if _report.visible:
 		_report.tick(_shield_until, now)
 	elif not _defences.is_empty() and visible and _base.visible and _bottom_free() and not _info_panel.visible \
-			and not _settings.visible:
+			and not _settings.visible and not _league.visible:
 		# One that cannot be read is not shown, and so not told.
 		var rows := DefenceReport.readable(_defences)
 		_defences = []
@@ -1572,9 +1584,10 @@ func is_menu_open() -> bool:
 
 
 ## Whether a panel is open or sliding open: the build panel, the army panel, the Battle log, the
-## settings panel or the report of what happened meanwhile (main.gd ducks the base's ambience under it).
+## settings panel, the report of what happened meanwhile or the league (main.gd ducks the base's ambience under it).
 func is_panel_open() -> bool:
-	return _menu_open or _army_page != ArmyPage.NONE or _log_open or _settings.visible or _report.visible
+	return _menu_open or _army_page != ArmyPage.NONE or _log_open or _settings.visible or _report.visible \
+		or _league.visible
 
 
 ## The Battle log's button, its panel, and whether it is open or opening.
@@ -1708,6 +1721,14 @@ func shield_text() -> String:
 
 func report() -> DefenceReport:
 	return _report
+
+
+func league_button() -> Button:
+	return _league_button
+
+
+func league() -> LeaguePanel:
+	return _league
 
 
 ## The debug Template base button; null in a release build.
@@ -3968,6 +3989,7 @@ func _add_badge(button: Button, at: Vector2) -> Label:
 func _show_expedition() -> void:
 	_expedition_button.visible = _bottom_free()
 	_log_button.visible = _expedition_button.visible
+	_league_button.visible = _log_button.visible and not _league_player.is_empty()
 
 
 ## Top right, under the gear, away from the bottom corners' buttons: opens the Battle log. Paper, a
@@ -3990,7 +4012,62 @@ func _build_log_button() -> void:
 	_card_body(_log_button).add_child(mark)
 
 
-## Top right, under the Log button: the player's shield and its time left, a paper chip that shows while one
+## Top right, under the Log button: the player's league points after the league's mark, on a paper button that opens the
+## league. Hidden with Log, and while there is no server to have a league on.
+func _build_league_button() -> void:
+	_league_button = _button("", LOG_SIZE, &"LogButton")
+	_league_button.visible = false
+	_league_button.pressed.connect(_open_league)
+	_base.add_child(_league_button)
+	_league_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_league_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_league_button.offset_left = -MARGIN - LOG_SIZE.x
+	_league_button.offset_right = -MARGIN
+	_league_button.offset_top = _log_button.offset_bottom + LEAGUE_GAP
+	_league_button.offset_bottom = _league_button.offset_top + LOG_SIZE.y
+	var room := Control.new()
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card_body(_league_button).add_child(room)
+	room.position = Vector2(LOG_MARK_LEFT, (LOG_SIZE.y - LEAGUE_MARK) / 2.0)
+	LeaguePanel.add_mark(room, LEAGUE_MARK)
+
+
+## The player's card on their server (OnlineClient.player), {} for none: its points on the league's button, and the
+## league's panel's standing.
+func set_league(player: Dictionary) -> void:
+	if is_same(player, _league_player):
+		return
+	_league_player = player
+	_league_button.visible = _log_button.visible and not player.is_empty()
+	_shield_chip.offset_top = (_log_button if player.is_empty() else _league_button).offset_bottom + SHIELD_GAP
+	_shield_chip.offset_bottom = _shield_chip.offset_top
+	if player.is_empty():
+		_league.visible = false
+		return
+	_league_button.text = Format.compact(int(player["points"])) if int(player["points"]) >= 100_000 else Format.amount(player["points"])
+	if _league.visible:
+		_league.show_standing(player)
+
+
+func _open_league() -> void:
+	_league.open(_league_player)
+	league_asked.emit()
+
+
+## The league over the dimmed base, hidden until its button is pressed; one of the base's parts, as the report is.
+func _build_league() -> void:
+	_league = LeaguePanel.new()
+	_base.add_child(_league)
+	if not _catalog.online.is_empty():
+		_league.setup(_catalog)
+	_league.visible = false
+	_league.retry_pressed.connect(func() -> void: league_asked.emit())
+	_league.closed.connect(func() -> void: _league.visible = false)
+	for button: Node in _league.find_children("*", "BaseButton", true, false):
+		(button as BaseButton).pressed.connect(_tap.bind(&"ui_tab" if (button as BaseButton).get_parent() is HBoxContainer else &"ui_tap"))
+
+
+## Top right, under the league's button: the player's shield and its time left, a paper chip that shows while one
 ## stands. The top row has no room for it on a phone (the meters reach nearly to the gear) and the bottom
 ## corners are full, while under the Log button the screen's edge is free above every bottom panel. It
 ## stops a touch on it, as the meters do.
@@ -5206,6 +5283,13 @@ func _make_theme() -> Theme:
 	# Revenge beside it, in the raids' orange, its word as Expedition's.
 	_ink_button(ui, &"RevengeButton", _ink(RAID, RAID_BAND, SLANT, BORDER, SHADOW_SMALL, Vector2.ONE * BUTTON_MARGIN), spaced,
 		TAB_TEXT, 4, TEXT)
+
+	# The league (LeaguePanel): a row on the trough's fill, the player's own on yellow; the way to the next league.
+	for look: Array in [[&"LeagueRow", TROUGH, 0.0], [&"LeagueOwnRow", GOLD, STRIP_BORDER]]:
+		ui.set_type_variation(look[0], &"PanelContainer")
+		ui.set_stylebox("panel", look[0], _ink(look[1], Color.TRANSPARENT, 0.0, look[2], Vector2.ZERO, Vector2(12, 2)))
+	ui.set_type_variation(&"LeagueFill", &"Panel")
+	ui.set_stylebox("panel", &"LeagueFill", _ink(GOLD, GOLD_BAND, SLANT_METER, BORDER, Vector2.ZERO, Vector2.ZERO))
 
 	# The player's shield: its chip under the Log button, and its strip on the report (DefenceReport).
 	for look: Array in [[&"ShieldChip", Vector2(8, 3)], [&"ShieldNote", Vector2(14, 3)]]:
