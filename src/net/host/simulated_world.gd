@@ -43,6 +43,7 @@ func fill(rpcs: OnlineRpcs) -> void:
 	rpcs.alliances.bots = SimulatedAlliances.new(_catalog)
 	rpcs.league.bots = SimulatedLeague.new(_catalog)
 	rpcs.chat.fill()
+	rpcs.donations.bots = SimulatedDonations.new(_catalog)
 
 
 ## The id of an account's simulated player `index`, from 0.
@@ -124,6 +125,8 @@ func tidy(storage: HostStorage, rpcs: OnlineRpcs) -> void:
 		if kept[user] > LOG_KEPT or storage.find(AttackRules.BATTLE_LOG, row["key"], row["value"]["opponent"]).is_empty():
 			rpcs.forget(row)
 	rpcs.chat.tidy()
+	if rpcs.donations.bots != null:
+		rpcs.donations.bots.tidy(storage, rpcs.alliances)
 	for inbox: Dictionary in storage.all(OnlineRpcs.INBOX):
 		if (inbox["user_id"] as String).begins_with(PREFIX):
 			storage.remove(OnlineRpcs.INBOX, inbox["key"], inbox["user_id"])

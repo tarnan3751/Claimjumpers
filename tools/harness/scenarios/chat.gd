@@ -106,9 +106,12 @@ func _talks() -> void:
 	advance(LATER)
 	await _until(_main, func() -> bool:
 		_main.online.wake()
-		return _held().size() > held, "simulated members say something by and by")
+		return _chat().lines().slice(held).any(func(line: Dictionary) -> bool: return line["kind"] == ChatRules.SAY),
+		"simulated members say something by and by")
 	await _quiet()
-	check(_chat().unread() == _held().size() - held, "%d unread" % _chat().unread())
+	# What they ask for and give is told by the server, and is nobody's word.
+	check(_chat().unread() == _chat().lines().slice(held).filter(func(line: Dictionary) -> bool: return line["kind"] == ChatRules.SAY).size(),
+		"%d unread" % _chat().unread())
 	for line: String in _held().slice(held):
 		say(line)
 	_chat().mark_read()

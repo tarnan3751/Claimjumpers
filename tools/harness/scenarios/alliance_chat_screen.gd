@@ -140,14 +140,19 @@ func _talks() -> void:
 
 func _hears() -> void:
 	say("-- hearing")
-	var held := _main.online.chat.lines().size()
+	var held := _said().size()
 	advance(LATER)
-	await _until(_main, func() -> bool: return _woken(func() -> bool: return _main.online.chat.lines().size() > held), "simulated members say something")
+	await _until(_main, func() -> bool: return _woken(func() -> bool: return _said().size() > held), "simulated members say something")
 	await _until(_main, func() -> bool: return not _main.online._busy, "all of it")
 	await frames(6)
-	check(_said_text(_chat().rows()[-1]) == str(_main.online.chat.lines()[-1].get("text")), "their lines come by themselves: %s" % str(_chat().row_texts()[-1]))
+	check(_said_text(_chat().rows()[-1]) == str(_said()[-1]["text"]), "their lines come by themselves: %s" % str(_chat().row_texts()[-1]))
 	check(_main.online.chat.unread() == 0 and _is_at_end(), "and are read, the list at its foot")
 	await screenshot("heard")
+
+
+## What members have said, without what the server tells of.
+func _said() -> Array:
+	return _main.online.chat.lines().filter(func(line: Dictionary) -> bool: return line["kind"] == ChatRules.SAY)
 
 
 func _badge() -> void:

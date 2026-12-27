@@ -423,6 +423,7 @@ func test_a_gift_and_what_else_writes_a_base_on_two_servers() -> void:
 func test_a_gift_and_a_raid_on_two_servers() -> void:
 	world = World.new()
 	world.fill()
+	world.rpcs.donations.bots = null
 	ann = world.player("ann")
 	bob = world.player("bob")
 	for user: String in [ann, bob]:
@@ -442,6 +443,7 @@ func test_a_gift_and_a_raid_on_two_servers() -> void:
 		world.host = OnlineHost.from_dict(Backend.read_json(file, Backend.MAX_HOST_DEPTH))
 		world.rpcs = OnlineRpcs.new(world.host, world.catalog)
 		world.fill()
+		world.rpcs.donations.bots = null
 		var second := OnlineHost.new("another server")
 		second.storage = world.host.storage
 		var others := OnlineRpcs.new(second, world.catalog)
@@ -539,6 +541,7 @@ func test_raids_due() -> void:
 	for gives: bool in [false, true]:
 		world = World.new()
 		world.fill()
+		world.rpcs.donations.bots = null
 		ann = world.player("ann")
 		bob = world.player("bob")
 		for user: String in [ann, bob]:
@@ -744,13 +747,48 @@ func test_the_largest_answer() -> void:
 ## refused, and no unit is made or lost: what the givers gave is what the receivers got, and what those hold and
 ## have spent.
 func test_random_play_keeps_every_unit_and_refuses_nobody() -> void:
+	_play_at_random(41, 700)
+
+
+## The same among simulated players, who raid, join, ask and give: what they give and what they are given is counted
+## as it comes and goes.
+func test_random_play_among_simulated_players() -> void:
+	world = World.new()
+	world.fill()
+	ann = world.player("ann")
+	bob = world.player("bob")
+	for user: String in [ann, bob]:
+		world.set_guard(user, {"shield_until": 0})
+	var sums := _play_at_random(17, 1000)
+	assert_true(sums.get("to simulated", 0) > 0 and sums.get("from simulated", 0) > 0, "%s" % sums)
+
+
+## Syncs a player until they are in step, whatever raids are fought meanwhile, `after` called behind each request,
+## before what it brought is shown to have been heard: the last status.
+func _come_back(user: String, after: Callable) -> String:
+	var status := ""
+	for i: int in 30:
+		var result := world.ask(user, "base_sync", world.sync_body(user))
+		after.call()
+		status = result.payload["status"] if result.ok else result.message
+		if status != "events":
+			return status
+		for event: Dictionary in result.payload["events"]:
+			if event["op"] == "link" or event["seq"] > world.bases[user].online_seq:
+				assert_eq(world.bases[user].apply(event, world.at), "")
+		world.work()
+		after.call()
+	return status
+
+
+func _play_at_random(seed_value: int, steps: int) -> Dictionary:
 	var others := _together(["cid", "dan"])
 	var users: Array[String] = [ann, bob, others[0], others[1]]
 	var id: String = world.stored("member", ann, ann)["alliance_id"]
-	var rng := SeededRng.new(41)
+	var rng := SeededRng.new(seed_value)
 	var done := {}
 	# Counted from the events the server made, each player's own.
-	var sums := {"units_given": 0, "reinforced": 0, "attack_settled": 0}
+	var sums := {"units_given": 0, "reinforced": 0, "attack_settled": 0, "to simulated": 0, "from simulated": 0}
 	var seen_seq := {}
 	for user: String in users:
 		seen_seq[user] = int(world.stored("base", user, user)["seq"])
@@ -763,16 +801,22 @@ func test_random_play_keeps_every_unit_and_refuses_nobody() -> void:
 					if sums.has(event["op"]):
 						var units: Dictionary = event["units"] if event.has("units") else event.get("reinforcements", {})
 						sums[event["op"]] += DonationRules.housing_of(world.catalog, units)
-	for step: int in 700:
+						for end: String in ["to", "from"]:
+							if event.has(end) and SimulatedWorld.is_simulated({"user_id": event[end]}):
+								sums[end + " simulated"] += DonationRules.housing_of(world.catalog, units)
+	for step: int in steps:
 		world.at += rng.range_int(0, 30)
 		var who := users[rng.range_int(0, 3)]
 		var other := users[rng.range_int(0, 3)]
-		var kept := world.bases[who].to_dict()
 		match rng.range_int(0, 9):
 			0, 1:
 				if _do(who, "units_ask").ok:
 					done["ask"] = done.get("ask", 0) + 1
 			2, 3, 4:
+				if rng.chance(1, 3):
+					var asking := world.host.storage.all("unit_request").filter(func(object: Dictionary) -> bool:
+						return SimulatedWorld.is_simulated(object["value"]) and int(object["value"]["asked_at"]) > world.at - 500)
+					other = asking[rng.range_int(0, asking.size() - 1)]["user_id"] if not asking.is_empty() else other
 				var request := world.stored("unit_request", other, other)
 				var units := {"melee": rng.range_int(1, 6)} if rng.chance(3, 4) else {"gunner": rng.range_int(1, 3)}
 				var body := {"user_id": other, "asked_at": request.get("asked_at", 0), "units": units}
@@ -786,7 +830,7 @@ func test_random_play_keeps_every_unit_and_refuses_nobody() -> void:
 			5:
 				tally.call()
 				world.set_guard(other, {"shield_until": 0, "last_seen": 0})
-				if world.sync(who)["status"] == "ok":
+				if _come_back(who, tally) == "ok":
 					var ticket := world.begin(who, other)
 					if ticket.ok:
 						done["attack"] = done.get("attack", 0) + 1
@@ -811,22 +855,143 @@ func test_random_play_keeps_every_unit_and_refuses_nobody() -> void:
 					done["restart"] = done.get("restart", 0) + 1
 		tally.call()
 		if rng.chance(1, 5):
-			# The game was killed before it saved what it had just heard: its last save has the same events or fewer.
+			# The game was killed before it saved what it had just heard. What it had shown to have heard it had saved.
+			var kept := world.bases[who].to_dict()
 			world.ask(who, "base_sync", world.sync_body(who))
+			tally.call()
 			world.bases[who] = BaseState.from_dict(world.catalog, kept)
 			done["killed"] = done.get("killed", 0) + 1
 		# A sync of whoever it is, whatever they have missed, is never refused.
-		var status: String = world.sync(who)["status"]
+		tally.call()
+		var status := _come_back(who, tally)
 		assert_eq(status, "ok", "step %d" % step)
 		if status != "ok":
-			return
+			return sums
 		var held := 0
 		for user: String in users:
 			held += DonationRules.housing_of(world.catalog, _held(user))
 			assert_eq(int(world.stored("base", user, user)["seq"]), seen_seq[user], "every event is counted")
-		if sums["units_given"] != sums["reinforced"] or sums["reinforced"] != held + sums["attack_settled"]:
+		if sums["units_given"] - sums["to simulated"] != sums["reinforced"] - sums["from simulated"] or sums["reinforced"] != held + sums["attack_settled"]:
 			assert_true(false, "step %d: %s, %d held" % [step, sums, held])
-			return
+			return sums
 	for what: String in ["ask", "give", "attack", "train", "leave", "restart", "killed"]:
 		assert_true(int(done.get(what, 0)) > 3, "%s: %s" % [what, done])
 	assert_true(sums["attack_settled"] > 5, "%s" % sums)
+	return sums
+
+
+# --- Simulated members -------------------------------------------------------------------------------------
+
+## Ann in the first of her simulated alliances that is open and has room; its id.
+func _among_simulated(at: int = 1_200_000) -> String:
+	world = World.new()
+	world.at = at
+	world.fill()
+	ann = world.player("ann")
+	assert_eq(world.sync(ann)["status"], "ok")
+	var found: Array = world.ask(ann, "alliance_search", {"name": "", "cursor": ""}).payload["alliances"].filter(
+		func(alliance: Dictionary) -> bool: return alliance["open"] and int(alliance["members"]) < int(alliance["max_members"]))
+	var id: String = found[0]["alliance_id"]
+	assert_true(_do(ann, "alliance_join", {"alliance_id": id}).ok)
+	return id
+
+
+## A world made again from its file, ann's device as it was too.
+func _again(file: String, save: Dictionary, at: int) -> void:
+	world.host = OnlineHost.from_dict(Backend.read_json(file, Backend.MAX_HOST_DEPTH))
+	world.rpcs = OnlineRpcs.new(world.host, world.catalog)
+	world.fill()
+	world.sign_in("the-device-of-ann")
+	world.bases[ann] = BaseState.from_dict(world.catalog, save)
+	world.at = at
+
+
+func _units_state() -> String:
+	return JSON.stringify([world.host.storage.all("unit_request").map(func(object: Dictionary) -> Dictionary: return object["value"]), _held(ann), _lines()])
+
+
+func test_simulated_members_give_the_same_however_often_asked() -> void:
+	var got := 0
+	for at: int in [1_200_000, 1_300_000, 1_400_000]:
+		_among_simulated(at)
+		var asked_at := _ask(ann)
+		var file := world.host.to_text()
+		var save := world.bases[ann].to_dict()
+		world.at += 480
+		_in_step(ann)
+		var once := _units_state()
+		got += DonationRules.housing_of(world.catalog, _held(ann))
+		_again(file, save, asked_at)
+		for i: int in 16:
+			world.at += 30
+			_in_step(ann)
+		assert_eq(_units_state(), once, "asked sixteen times as when asked once")
+	assert_true(got > 0, "and something was given")
+
+
+func test_a_player_comes_back_to_what_was_given() -> void:
+	# The fixture's request is open 500 s, and simulated members give up to 2,400 s later: some of it.
+	var given := 0
+	for i: int in 6:
+		_among_simulated(1_200_000 + i * 50_000)
+		_ask(ann)
+		world.at += 100_000
+		for k: int in 12:
+			if _status(ann) == "ok":
+				break
+			world.work(1)
+			world.sync(ann)
+		_in_step(ann)
+		given += DonationRules.housing_of(world.catalog, _held(ann))
+		var request := world.stored("unit_request", ann, ann)
+		for gift: Dictionary in request["gifts"]:
+			assert_true(int(gift["at"]) < int(request["asked_at"]) + 500, "while it was open")
+			assert_true(SimulatedWorld.is_simulated(gift))
+			assert_true(DonationRules.housing_of(world.catalog, gift["units"]) <= 6)
+	assert_true(given > 0)
+
+
+func test_simulated_members_ask_and_are_given_to() -> void:
+	_among_simulated()
+	var asked := 0
+	for i: int in 40:
+		world.at += 300
+		_in_step(ann)
+		for request: Dictionary in world.ask(ann, "units_requests", {}).payload["requests"]:
+			if request["user_id"] == ann or not (request["mine"] as Dictionary).is_empty():
+				continue
+			asked += 1
+			var before := _army(ann)
+			if before > 0 and _give(ann, request["user_id"], request["asked_at"], {"melee": 1}) == "":
+				_in_step(ann)
+				assert_eq(_army(ann), before - 1)
+				assert_eq(world.stored("base", request["user_id"], request["user_id"]).get("reinforcements", {}), {}, "a source and a sink, no base")
+	assert_true(asked > 2, "%d requests" % asked)
+	assert_true(_army(ann) < 10)
+
+
+## A long absence brings the few requests of its last two hours, and the room's order rises whatever came when.
+func test_a_long_absence_is_bounded() -> void:
+	_among_simulated()
+	world.at += 30 * 86400
+	var before := world.host.to_text().length()
+	world.sync(ann)
+	var id: String = world.stored("member", ann, ann)["alliance_id"]
+	var lines := world.host.channels.newest(HostChannels.id_of(ChatRules.room_of(id)), 100)
+	for i: int in range(1, lines.size()):
+		assert_true(int(lines[i - 1]["create_usec"]) > int(lines[i]["create_usec"]))
+	assert_true(_lines().size() <= 16, "%d lines of units" % _lines().size())
+	assert_true(world.host.to_text().length() - before < 40_000)
+
+
+## What only simulated members asked for goes with the last player who left.
+func test_an_alliance_that_was_left_keeps_no_requests() -> void:
+	_among_simulated()
+	for i: int in 20:
+		world.at += 300
+		_in_step(ann)
+	world._simulated.tidy(world.host.storage, world.rpcs)
+	assert_true(not world.host.storage.all("unit_request").is_empty() and world.host.storage.all("unit_bots").size() == 1)
+	assert_true(_do(ann, "alliance_leave").ok)
+	world._simulated.tidy(world.host.storage, world.rpcs)
+	assert_eq([world.host.storage.all("unit_request"), world.host.storage.all("unit_bots")], [[], []])

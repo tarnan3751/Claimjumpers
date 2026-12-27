@@ -337,7 +337,7 @@ refusal is `rejected` with the rule's code (`online-rules.md`), an argument of t
 - **The rules' stamp.** `battle_rules` (`main.battle_rules`, `BattleSim.rules_stamp`) other than the host's is
   `update_required`: the two would fight different battles.
 - **What is stored** is readable by: `base` and `battle_log` their owner, `player` everyone, `guard`,
-  `attacks`, `inbox`, `offers`, `away`, `alliance`, `alliance_name`, `member`, `unit_request`, `notices`, `alliance_bots`
+  `attacks`, `inbox`, `offers`, `away`, `alliance`, `alliance_name`, `member`, `unit_request`, `unit_bots`, `notices`, `alliance_bots`
   and `league_bots` nobody. No client writes any of them.
 - **One request's objects** (`OnlineObjects`): each is read with its version, and what a rule gives goes in one
   batch, every write against the version the request read **first**, however often it read the object since, so of two requests that read the same object only one is stored
@@ -499,7 +499,8 @@ alliance's room told of it (`asks`, `gave`).
   room brings forward.
 
 An answer with 30 open requests is 8 KB with names as players have them, 22 KB with the longest there can be; a stored request
-with 29 gifts 2.7 KB.
+with 29 gifts 2.7 KB. On the development Mac a gift out of a maxed base takes the host 19 to 23 ms, reading the requests 0.9 ms, and
+the simulated members 0.04 ms at a sync when nothing of theirs is due, 36 ms for two hours of it at once.
 
 **On Nakama** each is a function that reads with `storageRead` and writes both bases, both inboxes, the request and **the giver's guard** in
 one `storageWrite`, every object with the version it was read at, and begins again when that is refused. The guard has to be
@@ -915,6 +916,16 @@ times in four, no when there is no room by then; and every 2 to 15 minutes one o
 comes to the one the account leads, or asks to when it is closed. Both are drawn from a seed with their time
 and done when the player's next sync or alliance call finds that time past, as if done then. They change
 nobody's role and put nobody out.
+
+**What they ask for and give** (`SimulatedDonations`). In each 40 minutes one of an alliance's simulated members asks for units
+six times in ten, as much as the best Beacon of their level holds; and one to four of them would give for any request,
+the player's too, a minute to 40 minutes after it was made. Who, when and what follow from the alliance, the slot and the request,
+and go by the rules a player's do. It is done when a player of that alliance next asks for anything, each at the time it falls at and
+told in the room there, with the talk brought up to it first, so the room's order rises. How far an alliance has been brought is kept
+(`unit_bots`), so the same comes of it asked often or once. Requests of an absence go back two hours, as the talk does; gifts for the player's
+own request as far as it was open. **Their units are nobody's**: of the kinds and number a raider of their level brings
+(`RaidRules.army_of`), made up as they are given, and those a player gives them are gone. Their bases are not touched, nor made for it, which
+would add 8 to 24 KB each to the file. What they asked for goes with the last player to leave the alliance.
 
 **Their league** (`SimulatedLeague`). Two battles an hour among an account's own simulated players move the board while the
 player is away from it: no battle is run, but who meets whom and the stars are drawn, and the points move by

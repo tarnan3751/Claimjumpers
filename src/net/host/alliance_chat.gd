@@ -14,6 +14,9 @@ extends RefCounted
 
 ## The simulated members' talk, null where there are none (fill).
 var simulated: SimulatedChat
+## Has the simulated members ask for units and give some, which the room is told of: units(alliance: Dictionary,
+## at: int) (DonationRpcs.catch_up). Before the talk, which only goes on from a room's last line.
+var units: Callable
 
 var _host: OnlineHost
 var _catalog: Catalog
@@ -41,7 +44,13 @@ func catch_up(user_id: String, at: int) -> void:
 	if simulated != null:
 		var alliance := _alliances.alliance_of(_alliances.member_of(user_id)["alliance_id"])
 		if not alliance.is_empty():
-			simulated.catch_up(alliance, at)
+			_catch_up(alliance, at)
+
+
+func _catch_up(alliance: Dictionary, at: int) -> void:
+	if simulated != null:
+		units.call(alliance, at)
+		simulated.catch_up(alliance, at)
 
 
 ## The simulated world's upkeep of the rooms (SimulatedChat.tidy).
@@ -124,14 +133,18 @@ func changed(before: Dictionary, after: Dictionary, by: String, at: int) -> void
 			_host.channels.leave(session, channel_id)
 	if after.is_empty():
 		_host.channels.forget(channel_id)
-	for line: Dictionary in ChatRules.told(before, after, by):
+	var lines := ChatRules.told(before, after, by)
+	if not lines.is_empty():
+		# What was said and done before this comes before it, by those who were there.
+		_catch_up(before, at)
+	for line: Dictionary in lines:
 		tell(before, line, at)
 
 
 ## The server's `line` (ChatRules.told, units_line) in the room of `alliance`, after what its simulated members have
-## said by then.
-func tell(alliance: Dictionary, line: Dictionary, at: int) -> void:
-	if simulated != null:
+## said by then, but for `talk` false.
+func tell(alliance: Dictionary, line: Dictionary, at: int, talk: bool = true) -> void:
+	if simulated != null and talk:
 		simulated.catch_up(alliance, at)
 	_host.channels.write(HostChannels.id_of(ChatRules.room_of(alliance["alliance_id"])), "", "",
 		ChatRules.server_line(line, _name_of(line["user_id"]), _name_of(line["by"])), at)

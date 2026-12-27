@@ -8,6 +8,8 @@ extends RefCounted
 
 const IDS := ["units_ask", "units_give", "units_requests"]
 
+## The simulated members who ask and give, null where there are none.
+var bots: SimulatedDonations
 ## Whether raids of a player's time away are still to be fought: is_raided(user_id: String, at: int) -> bool.
 var is_raided: Callable
 ## Closes the attacks past their time that any of some players has a part in: close_late(players: Array, at: int).
@@ -102,7 +104,17 @@ func _requests(user_id: String, alliance: Dictionary, at: int) -> Dictionary:
 	return OnlineHost.success({"requests": open.map(_shown.bind(user_id)), "ask_at": DonationRules.ask_at(_catalog, request_of(user_id))})
 
 
+## Has the simulated members of an alliance ask and give what they would have by `at`.
+func catch_up(alliance: Dictionary, at: int) -> void:
+	if bots != null:
+		bots.catch_up(self, alliance, at)
+
+
 # --- Stored objects ------------------------------------------------------------------
+
+func objects() -> OnlineObjects:
+	return _objects
+
 
 ## A player's last request, {} for none.
 func request_of(user_id: String) -> Dictionary:
@@ -118,13 +130,13 @@ func side(user_id: String) -> Dictionary:
 
 
 ## Stores a rule's answer, a request made or, `by` a member, a gift for it, and has the alliance's room told of it; ""
-## or why it was not stored.
-func store(answer: Dictionary, alliance: Dictionary, at: int, by: String = "") -> String:
+## or why it was not stored. `talk`: whether the room's simulated talk is brought up to it first.
+func store(answer: Dictionary, alliance: Dictionary, at: int, by: String = "", talk: bool = true) -> String:
 	if answer["error"] != "":
 		return answer["error"]
 	var refused := _objects.commit(answer["writes"], answer["events"], at)
 	if refused == "":
-		_chat.tell(alliance, ChatRules.units_line(answer["request"], by), at)
+		_chat.tell(alliance, ChatRules.units_line(answer["request"], by), at, talk)
 	return refused
 
 

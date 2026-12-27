@@ -67,6 +67,7 @@ func _init(host: OnlineHost, catalog: Catalog) -> void:
 	donations = DonationRpcs.new(host, catalog, _objects, alliances, chat)
 	donations.is_raided = _has_raids_due
 	donations.close_late = _close_late
+	chat.units = donations.catch_up
 	for id: String in ["base_sync", "targets_find", "target_scout", "attack_begin", "attack_submit", "replay_get"]:
 		host.add_rpc(id, _call.bind(id))
 
