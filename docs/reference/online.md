@@ -488,4 +488,5 @@ a write leaves the file as it was. It is no guard against the power failing.
 `test_online_client.gd`, with `test_online_rpcs.gd` (every function through the host's door, by the
 players of `test/support/online_world.gd`) and `test_simulated_world.gd`. The runner has no frames, so `test/support/net.gd` pumps a backend's queue
 to an answer. The `online_session` harness scenario runs the session in the game, through an outage
-and back, and `pvp_core` an attack with no screen, under faults and through a killed client.
+and back, `pvp_core` an attack with no screen, under faults and through a killed client, and
+`pvp_attack` one in the game, by taps.

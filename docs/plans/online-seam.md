@@ -50,7 +50,7 @@ notifications.
 | --- | --- | --- |
 | 1 | The foundation: the interface, the client's session, the time source, the host with accounts, storage and RPCs, the fake with its faults, limits and file. Beside it, in core: the battle check and the rules' version, and the rules and numbers of matchmaking, attacks, shields and the league | Built 2026-12-26 |
 | 2 | PvP underneath: the base's snapshot and its sync, attacks begun, submitted and settled, the simulated players | Built 2026-12-26 |
-| 3 | PvP in the game: players' planets in the system, scouting, the attack and its result | Planned |
+| 3 | PvP in the game: players' planets in the system, scouting, the attack and its result, its row in the Battle log and its replay | Built 2026-12-26 |
 | 4 | The loopback server, and two games run against it | Planned |
 | 5 | Attacked while away: simulated raids, shields, the defence log, the replay viewer | Planned |
 | 6 | Revenge and the league | Planned |
@@ -133,7 +133,30 @@ For the loopback server (slice 4): the host's door works on text, and a socket b
 logs a line for each byte that is not UTF-8 as it decodes them (a thousand bytes of `0xFF`, about a
 thousand lines), so the transport needs a check of its own before decoding.
 
-## 6. To check before the adapter
+## 6. Decisions of slice 3
+
+- **`main` is the one place the client meets the screens.** It hears the client's signals and hands on
+  what the client keeps; the map, the battle and the log know nothing of a server, as before.
+- **No players, and why.** A map without them looks the same whatever the cause, so a chip says it. It
+  stands in the header, since anything in the planets' room would change their framing.
+- **Beginning an attack blocks other battles, not the screen.** The answer may take seconds on a bad
+  network. The player may look elsewhere meanwhile; the battle opens wherever they are, because by then
+  the server has begun it.
+- **The result shows at once and is set right in place.** Waiting for the server would put a pause after
+  every battle for an answer that nearly always agrees.
+- **Units out on an unsettled attack are left out of an expedition.** Expeditions work with no server, and
+  the base shows those units until the server has settled; without this they would fight twice.
+- **A player's battlefield is one of three dry kinds of land in their planet's hue.** Their planet is the
+  home planet's design, so a sea or a cloud under the battle would be another planet's.
+- **What came of an attack nobody saw settled is told once the log names the player**, one path for a
+  result left early and for a game closed in mid-battle.
+- **Units out on an attack stay out until the server answers**, with no time limit: a submission whose
+  answer was lost may have been settled. The price is that a player who sent in every unit and lost the
+  server cannot raid until it is back.
+- **The log's rows carry the rules' stamp**, so a card says that its battle is too old to replay before
+  anybody asks for it. A row stored before has none and counts as old.
+
+## 7. To check before the adapter
 
 The entries marked † in `docs/reference/online.md`: the endpoints' names, that a storage batch is
 written whole or not at all, how a lost version is told from a refused permission, the lengths

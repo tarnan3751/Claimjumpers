@@ -334,6 +334,31 @@ heavy faults; the client killed in mid-battle and made anew on the same files; a
 server's calls on two maxed bases cost, in the log. Its raids begin at a fixed time, so but for the
 costs two runs are the same.
 
+`scenarios/pvp_attack.gd` plays an attack on another player as a player does (`docs/reference/online.md`,
+**In the game**; `docs/reference/battle-view.md`, **Attacks on players**), by real taps on the Template
+base with an army. With the server gone the system map shows the outposts alone under "Offline" and one
+is raided; the server back, three players join and the chip goes. One is tapped, scouted and attacked:
+"SETTING OFF", no second press and no other battle meanwhile; the battle on the frozen setup, in their
+planet's colours; six units and an ability put down by taps, the rest by `ScriptedAttack`, every command
+noted by the client; the result waiting and then settled with no part of the card moved; and the base,
+spent and paid once to the last number, the server's copy, with no raid of its own applied. The log's
+newest card is that battle, beside the outpost's, and its replay is fetched and ends on its hash; old
+battles, by another stamp or none, have their Replay greyed, and one fetched under another stamp, or with the
+server gone, is refused. Then an offer that ran out, at Attack and at
+a scout; a battle ended by a take-over, after which the map counts down to the next players and brings
+them; a result the server corrects, most of the commands kept from it, the card then showing the army the base was
+charged for; the server gone as a battle ends, an expedition then going without the units out on it, the
+attack settled during it and told after the expedition's own toast; the sync stopped in mid-battle by
+another device, with an expedition's toast under the chip that says so, and by a base of another version
+than the server's, the card and the chip read at three screens; the outcome's toast cut short by another and
+by a battle and shown again, and two outcomes told in order; the client made anew in mid-battle,
+which submits what was fought and tells what nearly full stores gained; the whole army out, which an
+expedition waits for; and a battle that cannot be opened, given up. Last a 1560x720 screen with a notch. Its battles stand still until the scenario runs
+them and it begins at a fixed time, so two headless runs make the same checks. Each step is a screenshot.
+It logs the main thread's time to open the map with and without players. About two minutes. With `--backend-faults
+seed=11,latency=0-30,fail=150,lose=150` it tries six raids under those faults instead, each settling once
+at most, and the base ends as the server's copy.
+
 `scenarios/expedition_flow.gd` drives the expedition flow in the game (`docs/reference/hud.md`,
 **System map**; `docs/reference/battle-view.md`, **Expeditions**) on the debug build's Template
 base, pressed through its button, its sector seed set to 20261024 so the run repeats, the system
