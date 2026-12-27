@@ -47,7 +47,15 @@ const LINE_TOP := 101.0
 const LOOT_TOP := 125.0
 const LOOT_HEIGHT := 26.0
 const BUTTON_TOP := 156.0
-const LOOT_ICON := Vector2(24, 24)
+## The loot's row, the first of these that keeps inside the card's sides, else the last: each its figures' variation, its
+## emblems' side, the gap between the row's parts and the room more between two resources. The third holds three hundreds of
+## thousands; the last three of the widest figures there are, hundreds of millions.
+const LOOT_FITS: Array[Array] = [
+	[&"InkCardCostSmall", 24.0, 4, 2.0],
+	[&"InkCardCostSmall", 20.0, 2, 2.0],
+	[&"LogLootSmall", 20.0, 1, 2.0],
+	[&"LogLootSmall", 16.0, 0, 3.0],
+]
 const REPLAY_HEIGHT := 56.0
 const REPLAY := "Replay"
 const LOADING := "Loading"
@@ -82,6 +90,7 @@ var _card_list: Array[Control] = []
 var _replays: Array[Button] = []
 var _revenges: Array[Button] = []
 var _agos: Array[Label] = []
+var _loots: Array[HBoxContainer] = []
 
 
 ## Call once, before the first rows: the log of `catalog`'s battles in the HUD's `ui`.
@@ -147,6 +156,7 @@ func show_rows(rows: Array[BattleLogRow], now: int) -> void:
 	_card_list.clear()
 	_replays.clear()
 	_revenges.clear()
+	_loots.clear()
 	_agos.clear()
 	for i: int in rows.size():
 		_add_card(rows[i], i % 2)
@@ -212,6 +222,15 @@ func card(index: int) -> Control:
 
 func replay_button(index: int) -> Button:
 	return _replays[index]
+
+
+## Its loot's row, and whether that keeps inside the card's sides.
+func loot_row(index: int) -> Control:
+	return _loots[index]
+
+
+func loot_fits(index: int) -> bool:
+	return _loots[index].get_combined_minimum_size().x <= CARD_SIZE.x - 2.0 * SIDE
 
 
 ## Its Revenge, null when there is none to press.
@@ -287,17 +306,19 @@ func _add_card(row: BattleLogRow, alternate: int) -> void:
 	who.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_agos.append(_label(line, "", &"InkCardTime"))
 
-	var loot := _row(face, Rect2(SIDE, LOOT_TOP, CARD_SIZE.x - 2.0 * SIDE, LOOT_HEIGHT), 4)
-	var total := 0
+	var figures: Dictionary[String, String] = {}
 	for res: String in row.loot:
-		if row.loot[res] == 0:
-			continue
-		if total > 0:
-			Hud.spacer(loot, Vector2(2, 0))
-		total += row.loot[res]
-		art.add_icon(Hud.spacer(loot, LOOT_ICON), res)
-		_label(loot, Format.compact(-row.loot[res] if row.kind == BattleLogRow.Kind.DEFENCE else row.loot[res]), &"InkCardCostSmall")
-	if total == 0:
+		if row.loot[res] != 0:
+			figures[res] = Format.compact(-row.loot[res] if row.kind == BattleLogRow.Kind.DEFENCE else row.loot[res])
+	var fit := _loot_fit(figures)
+	var loot := _row(face, Rect2(SIDE, LOOT_TOP, CARD_SIZE.x - 2.0 * SIDE, LOOT_HEIGHT), fit[2])
+	_loots.append(loot)
+	for res: String in figures:
+		if loot.get_child_count() > 0:
+			Hud.spacer(loot, Vector2(fit[3], 0))
+		art.add_icon(Hud.spacer(loot, Vector2.ONE * float(fit[1])), res)
+		_label(loot, figures[res], fit[0])
+	if figures.is_empty():
 		_label(loot, "Nothing lost" if row.kind == BattleLogRow.Kind.DEFENCE else "No loot", &"InkCardTime")
 
 	var width := CARD_SIZE.x - 2.0 * SIDE - Hud.SHADOW_SMALL.x
@@ -325,6 +346,19 @@ func _add_card(row: BattleLogRow, alternate: int) -> void:
 			why.position.y += 6.0
 			why.size.y -= 12.0
 		art.add_slab(why, Hud.GOLD if avenged and row.replayable else Hud.ALERT, Hud.STRIP_BORDER, Vector2.ZERO, Vector2(8, 2))
+
+
+## The first of LOOT_FITS that `figures` fit the card with, by resource; the last when none does.
+func _loot_fit(figures: Dictionary[String, String]) -> Array:
+	for fit: Array in LOOT_FITS:
+		var parts := maxi(0, figures.size() * 3 - 1)
+		var width := float(fit[2]) * maxi(0, parts - 1) + float(fit[3]) * maxi(0, figures.size() - 1) + float(fit[1]) * figures.size()
+		for res: String in figures:
+			width += ceilf(theme.get_font("font", fit[0]).get_string_size(figures[res], HORIZONTAL_ALIGNMENT_LEFT, -1,
+				theme.get_font_size("font_size", fit[0])).x)
+		if width <= CARD_SIZE.x - 2.0 * SIDE:
+			return fit
+	return LOOT_FITS[-1]
 
 
 ## A button on a card, `rect` of its face: PASSes a drag to the strip, its touches heard (`heard`).

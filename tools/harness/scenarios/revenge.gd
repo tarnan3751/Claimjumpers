@@ -193,16 +193,28 @@ func _every_card() -> void:
 	base.erase("revenged")
 	var past := {"at": now() - 300_000}
 	var made := []
-	for change: Dictionary in [{}, {"battle_rules": "old"}, {"revenged": "x"}, {"revenge": true}, past, past.merged({"battle_rules": "old"})]:
+	# The widest three figures a card can have, at each size of the unit.
+	var most: Array[Dictionary] = []
+	for figure: int in [888_800, 888_800_000, 666_600_000, 999_900_000_000]:
+		var lost := {}
+		for res: String in _main.catalog.resources:
+			lost[res] = figure
+		most.append({"loot": lost})
+	for change: Dictionary in [{}, {"battle_rules": "old"}, {"revenged": "x"}, {"revenge": true}, past, past.merged({"battle_rules": "old"})] + most:
 		made.append(base.merged(change, true).merged({"attack_id": "made-%d" % made.size()}, true))
 	_main.hud.set_online_battles(made)
 	await frames(3)
 	var has := range(made.size()).map(func(i: int) -> bool: return _log.revenge_button(i) != null)
-	check(has == [true, true, false, false, false, false], "Revenge on the first two alone")
+	check(has == [true, true, false, false, false, false, true, true, true, true], "Revenge on those that can be avenged alone")
+	check(range(made.size()).all(func(i: int) -> bool: return _log.loot_fits(i)), "every loot row keeps inside its card's %.0f px: %s" % [
+		BattleLog.CARD_SIZE.x - 2.0 * BattleLog.SIDE, range(made.size()).map(func(i: int) -> int: return ceili(_log.loot_row(i).get_combined_minimum_size().x))])
 	await screenshot("log-cards")
+	_log.strip().scroll_horizontal = 612
+	await frames(3)
+	await screenshot("log-cards-more")
 	_log.strip().scroll_horizontal = 10_000
 	await frames(3)
-	await screenshot("log-cards-end")
+	await screenshot("log-loot")
 	_main.hud.set_online_battles(real)
 	await frames(2)
 

@@ -950,7 +950,9 @@ border and a 7 px shadow, turned one way or the other with its content as the bu
 - who that is, "Rival colony · CC 9", at the left and how long ago at the right (`InkCardTime`):
   `Format.ago`, "Just now", "5m ago", "3h ago", "2d ago";
 - the loot, each resource taken after its emblem at 24 px, compact (`Format.compact`,
-  `InkCardCostSmall`), or "No loot"; a defence's as what was lost, "-28K", or "Nothing lost";
+  `InkCardCostSmall`), or "No loot"; a defence's as what was lost, "-28K", or "Nothing lost". Where the row would pass
+  the card's sides the emblems go to 20 px, then the figures to 17 (`LOOT_FITS`, `LogLootSmall`), which holds three of
+  "-999.9K", and last the emblems to 16, for three of the widest there are, "-999.9M";
 - **Replay**, cyan, 56 tall and the card's width. A battle that cannot be replayed keeps the button,
   disabled and 124 wide, with the reason beside it in two lines on an alert red strip; a tap on it
   buzzes, as on a refused build card.
@@ -1815,7 +1817,7 @@ its words, "Lv 10, 2 queued". The system map's own queries are under **System ma
 `shield_chip()` and `shield_text()` the shield's chip and its words; `raid_button()` the debug row's Raid me.
 `is_panel_open()` whether the build, army or settings panel, the Battle log, the defence report or the league is open or opening. The
 Battle log: `log_button()`, `is_log_open()` (open or opening) and `battle_log()`, the panel, whose own are
-`rows()`, `card(index)`, `replay_button(index)`, `revenge_button(index)` (null for none), `card_lines(index)` (every text on a card, in order),
+`rows()`, `card(index)`, `replay_button(index)`, `revenge_button(index)` (null for none), `loot_row(index)`, `loot_fits(index)` (inside the card's sides), `card_lines(index)` (every text on a card, in order),
 `close_button()`, `is_empty()` and `strip()`. The settings:
 `gear_button()`, `settings_open()`, `settings_values()` (`{"music", "sound"}`, 0 to 100, and
 `"mute"`, as its controls show them), `music_slider()`, `sound_slider()`, `mute_button()` and

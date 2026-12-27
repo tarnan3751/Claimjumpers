@@ -5276,6 +5276,8 @@ func _make_theme() -> Theme:
 	_label_variation(ui, &"LogFigure", 34, TEXT, 5, spaced)
 	_label_variation(ui, &"LogFigureWord", 17, TEXT, 2.5)
 	_label_variation(ui, &"LogReason", 17, TEXT, 0)
+	# A card's loot where three large figures leave no room for the build cards' (BattleLog.LOOT_FITS).
+	_label_variation(ui, &"LogLootSmall", 17, INK, 0)
 	ui.set_constant("line_spacing", &"LogReason", -1)
 	_ink_button(ui, &"ReplayButton", _ink(ACCENT, ACCENT_BAND, SLANT, BORDER, SHADOW_SMALL,
 		Vector2.ONE * BUTTON_MARGIN), spaced, TAB_TEXT, 0, INK)
