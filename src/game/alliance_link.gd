@@ -1,0 +1,176 @@
+class_name AllianceLink
+extends Node
+## Between the online client and the alliance's part of the HUD (docs/reference/hud.md, **Alliance**): the button, the panel
+## (AlliancePanel) and the news. It hands the panel what the client has as the client's signals say so, asks the client
+## for what the panel wants, and words every notice and refusal. A child of its client, so it ends with it.
+
+var _client: OnlineClient
+var _hud: Hud
+var _catalog: Catalog
+var _panel: AlliancePanel
+## Whether what was asked for is on its way.
+var _is_acting: bool = false
+## The searches asked for and not answered. The client answers each once and in order, so only the answer that leaves none is
+## the last one's; those before it are of a search the player has left. Further pages are not counted: the client may
+## let go of one without a word. The panel opening counts anew, so nothing ever lost is waited for longer than that.
+var _searches: int = 0
+## The first alliance of the last answer: a further page's begins with the very same, and a new search's never does.
+var _first: Variant = null
+var _state: BaseState
+
+
+## Call once, `client` set up.
+func setup(client: OnlineClient, hud: Hud, catalog: Catalog) -> void:
+	_client = client
+	_hud = hud
+	_catalog = catalog
+	_panel = hud.alliance()
+	client.alliance_changed.connect(_on_changed)
+	client.alliances_searched.connect(_on_searched)
+	client.alliance_shown.connect(func(id: String) -> void:
+		_panel.show_view(_client.alliance_seen(id))
+		_count())
+	client.alliance_done.connect(_on_done)
+	client.alliance_failed.connect(_on_failed)
+	client.noticed.connect(_on_noticed)
+	_panel.asked.connect(_on_asked)
+	_panel.wanted_view.connect(client.show_alliance)
+	_panel.wanted_search.connect(func(name: String) -> void:
+		_searches += 1
+		_client.search_alliances(name))
+	_panel.wanted_more.connect(func() -> void:
+		if _client.has_more_alliances():
+			_client.search_more()
+		else:
+			_panel.show_found(_client.alliances_found, false))
+	_panel.wanted_session.connect(client.wake)
+	_panel.visibility_changed.connect(func() -> void:
+		_searches = 0
+		_refresh_open())
+	client.status_changed.connect(func(_status: OnlineClient.Status) -> void: _refresh_open())
+	client.sync_stopped.connect(func(_reason: String) -> void: _refresh_open())
+	_panel.finish()
+	_on_changed()
+
+
+## With each second and each change of `state`: whether there is a session, and what the base has to found one with.
+func refresh(state: BaseState) -> void:
+	_state = state
+	_count()
+	_refresh_open()
+
+
+func _refresh_open() -> void:
+	if not _panel.visible or _state == null:
+		return
+	_panel.set_session(OnlineText.no_session(_client), _client.stopped != "")
+	var rules: Dictionary = _catalog.online["alliance"]
+	var least: int = rules["building_level"]
+	var no_beacon := OnlineText.alliance_reason(AllianceRules.ERR_BEACON)
+	for id: int in _state.buildings:
+		var building: BuildingState = _state.buildings[id]
+		if building.type == rules["building"] and building.level >= least:
+			no_beacon = ""
+			break
+	var short := []
+	for res: String in rules["cost"]:
+		if _state.resources[res] < int(rules["cost"][res]):
+			short.append(res)
+	_panel.set_means(no_beacon, no_beacon if no_beacon != "" else OnlineText.alliance_reason(AllianceRules.ERR_COST) if not short.is_empty() else "",
+		short)
+
+
+func _on_changed() -> void:
+	_panel.set_standing(_client.session.user_id if _client.session != null else "", _client.alliance, _client.alliance_requests)
+	# What an action of the player's own changed comes with its answer.
+	if not _is_acting and not _client.alliance.is_empty() and (_panel.visible or int(_client.alliance["role"]) <= AllianceRules.OFFICER):
+		_client.show_alliance(_client.alliance["alliance_id"])
+	_count()
+
+
+func _count() -> void:
+	_hud.set_alliance(_client.status != OnlineClient.Status.OFF, _panel.waiting())
+
+
+func _on_asked(action: String, arguments: Array) -> void:
+	_is_acting = true
+	match action:
+		"found":
+			_client.found_alliance(arguments[0], arguments[1], arguments[2], arguments[3])
+		"join":
+			_client.join_alliance(arguments[0])
+		"cancel":
+			_client.cancel_request(arguments[0])
+		"leave":
+			_client.leave_alliance()
+		"accept":
+			_client.accept_member(arguments[0])
+		"decline":
+			_client.decline_member(arguments[0])
+		"kick":
+			_client.kick_member(arguments[0])
+		"set_role":
+			_client.set_member_role(arguments[0], arguments[1])
+		"settings":
+			_client.change_alliance(arguments[0], arguments[1])
+
+
+func _on_done(action: String) -> void:
+	_end()
+	if action == "settings":
+		_hud.show_message("Saved")
+
+
+## Anything the player asked for that is not done; nothing heard may mean that it was, so the next beat, which says how
+## they stand, comes at once.
+func _on_failed(action: String, reason: String) -> void:
+	if action == "search" and not _is_last_search():
+		return
+	if action == "search" or action == "get":
+		_panel.show_failed(action, OnlineText.alliance_reason(reason))
+		return
+	_hud.show_message(OnlineText.alliance_reason(reason), Hud.ToastKind.REFUSAL)
+	_client.wake()
+	_end()
+	if not _client.alliance.is_empty():
+		_client.show_alliance(_client.alliance["alliance_id"])
+
+
+## A search has its alliances, or a further page has come to them.
+func _on_searched() -> void:
+	var found := _client.alliances_found
+	var is_page := not found.is_empty() and is_same(found[0], _first)
+	_first = found[0] if not found.is_empty() else null
+	# A page that comes with a search under way is of the one before it.
+	if _searches == 0 if is_page else _is_last_search():
+		_panel.show_found(found, _client.has_more_alliances())
+
+
+## A search is over: whether no later one is awaited. A page's failure cannot be told from a search's; taken for one, it shows
+## until the search's own answer does.
+func _is_last_search() -> bool:
+	_searches = maxi(0, _searches - 1)
+	return _searches == 0
+
+
+func _end() -> void:
+	_is_acting = false
+	_panel.finish()
+	_count()
+
+
+## Tells of what others did, a toast each, but one for all who ask to join. The client's state shows it by now.
+func _on_noticed(notices: Array) -> void:
+	var asking := PackedStringArray()
+	for notice: Dictionary in notices:
+		if notice["subject"] == AllianceRules.TOLD_ASKED:
+			asking.append(notice["content"]["player"]["name"])
+			continue
+		var words := OnlineText.news(notice["subject"], notice["content"]["name"])
+		if words != "":
+			_hud.queue_message(words, Hud.ToastKind.REWARD if notice["subject"] == AllianceRules.TOLD_ACCEPTED else Hud.ToastKind.INFO)
+	if not asking.is_empty():
+		_hud.queue_message(OnlineText.asking(asking))
+	# Who asks, and a member's role, are in no standing of the player's own.
+	if not _client.alliance.is_empty():
+		_client.show_alliance(_client.alliance["alliance_id"])

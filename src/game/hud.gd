@@ -119,6 +119,8 @@ const ALERT := Color("ff3b5c")
 ## The player's shield, and a defence in the Battle log: its card's header block.
 const SHIELD := Color("3e8bff")
 const SHORT := Color("e3183d")
+## Why something typed will not do, on the dark panel: alert red, lighter to read there.
+const FORM_ERROR := Color("ff9fae")
 const TROUGH := Color("1a124f")
 ## A button that cannot be pressed now: its fill, without its band.
 const DISABLED_FILL := Color("8b86a0")
@@ -282,6 +284,10 @@ const LOG_MARK_GAP := 6.0
 ## The league's button, under the Log button and like it, LEAGUE_GAP below it, the league's mark LEAGUE_MARK across.
 const LEAGUE_GAP := 14.0
 const LEAGUE_MARK := 28.0
+## The alliance's button, above Expedition, ALLIANCE_GAP over it, its mark ALLIANCE_MARK across.
+const ALLIANCE_SIZE := Vector2(190, 56)
+const ALLIANCE_GAP := 20.0
+const ALLIANCE_MARK := 36.0
 ## The shield's chip, under the league's button, or the Log button without one, SHIELD_GAP below it: its mark SHIELD_MARK
 ## across.
 const SHIELD_GAP := 14.0
@@ -630,6 +636,12 @@ var _report: DefenceReport
 var _league_button: Button
 var _league: LeaguePanel
 var _league_player: Dictionary = {}
+## The alliance's button, whether there is anything online for it, its burst of what waits there, and its panel.
+var _alliance_button: Button
+var _has_alliances: bool = false
+var _alliance_badge: Control
+var _alliance_count: Label
+var _alliance: AlliancePanel
 var _defences: Array = []
 ## The building selected at the last refresh, 0 for none.
 var _selected_id: int = 0
@@ -1145,12 +1157,14 @@ func setup(catalog: Catalog) -> void:
 	_build_expedition_button()
 	_build_log_button()
 	_build_league_button()
+	_build_alliance_button()
 	_build_shield_chip()
 	_build_settings()
 	_build_place_bar()
 	_build_info_panel()
 	_build_report()
 	_build_league()
+	_build_alliance()
 	_build_toast()
 	if OS.is_debug_build():
 		_build_debug_buttons()
@@ -1422,7 +1436,7 @@ func _show_report(now: int) -> void:
 	if _report.visible:
 		_report.tick(_shield_until, now)
 	elif not _defences.is_empty() and visible and _base.visible and _bottom_free() and not _info_panel.visible \
-			and not _settings.visible and not _league.visible:
+			and not _settings.visible and not _league.visible and not _alliance.visible:
 		# One that cannot be read is not shown, and so not told.
 		var rows := DefenceReport.readable(_defences)
 		_defences = []
@@ -1584,10 +1598,10 @@ func is_menu_open() -> bool:
 
 
 ## Whether a panel is open or sliding open: the build panel, the army panel, the Battle log, the
-## settings panel, the report of what happened meanwhile or the league (main.gd ducks the base's ambience under it).
+## settings panel, the report of what happened meanwhile, the league or the alliance (main.gd ducks the base's ambience under it).
 func is_panel_open() -> bool:
 	return _menu_open or _army_page != ArmyPage.NONE or _log_open or _settings.visible or _report.visible \
-		or _league.visible
+		or _league.visible or _alliance.visible
 
 
 ## The Battle log's button, its panel, and whether it is open or opening.
@@ -1729,6 +1743,19 @@ func league_button() -> Button:
 
 func league() -> LeaguePanel:
 	return _league
+
+
+## The alliance's button, its badge's count of what waits ("" while it is hidden), and its panel.
+func alliance_button() -> Button:
+	return _alliance_button
+
+
+func alliance_badge() -> String:
+	return _alliance_count.text if _alliance_badge.visible else ""
+
+
+func alliance() -> AlliancePanel:
+	return _alliance
 
 
 ## The debug Template base button; null in a release build.
@@ -3990,6 +4017,7 @@ func _show_expedition() -> void:
 	_expedition_button.visible = _bottom_free()
 	_log_button.visible = _expedition_button.visible
 	_league_button.visible = _log_button.visible and not _league_player.is_empty()
+	_alliance_button.visible = _expedition_button.visible and _has_alliances
 
 
 ## Top right, under the gear, away from the bottom corners' buttons: opens the Battle log. Paper, a
@@ -4065,6 +4093,56 @@ func _build_league() -> void:
 	_league.closed.connect(func() -> void: _league.visible = false)
 	for button: Node in _league.find_children("*", "BaseButton", true, false):
 		(button as BaseButton).pressed.connect(_tap.bind(&"ui_tab" if (button as BaseButton).get_parent() is HBoxContainer else &"ui_tap"))
+
+
+## Bottom left, above Expedition: opens the alliance (AlliancePanel), on paper as the other secondary buttons, with a
+## plate as an emblem is at its left and a starburst of what waits there for the player.
+func _build_alliance_button() -> void:
+	_alliance_button = _button("ALLIANCE", ALLIANCE_SIZE, &"LogButton")
+	_alliance_button.visible = false
+	_alliance_button.pressed.connect(func() -> void:
+		audio.play(&"ui_open")
+		_alliance.open())
+	_base.add_child(_alliance_button)
+	_alliance_button.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_alliance_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_alliance_button.offset_left = MARGIN
+	_alliance_button.offset_right = MARGIN + ALLIANCE_SIZE.x
+	_alliance_button.offset_bottom = _expedition_button.offset_top - ALLIANCE_GAP
+	_alliance_button.offset_top = _alliance_button.offset_bottom - ALLIANCE_SIZE.y
+	var mark := AllianceEmblem.new(ALLIANCE_MARK)
+	mark.emblem = {"shape": 0, "colour": 4}
+	_card_body(_alliance_button).add_child(mark)
+	mark.position = Vector2(LOG_MARK_LEFT, (ALLIANCE_SIZE.y - ALLIANCE_MARK) / 2.0)
+	mark.size = Vector2.ONE * ALLIANCE_MARK
+	_alliance_count = _add_badge(_alliance_button, BADGE_AT)
+	_alliance_badge = _alliance_count.get_parent() as Control
+	_alliance_badge.visible = false
+
+
+## Whether there is anything online for an alliance to be on, and how much `waits` there for the player.
+func set_alliance(is_there: bool, waits: int) -> void:
+	_has_alliances = is_there
+	_alliance_button.visible = _expedition_button.visible and is_there
+	if not is_there and _alliance.visible:
+		_alliance.close()
+	_alliance_badge.visible = waits > 0
+	var text := str(waits)
+	if _alliance_count.text != text:
+		_alliance_count.text = text
+
+
+## The alliance over the dimmed base, as the league is.
+func _build_alliance() -> void:
+	_alliance = AlliancePanel.new()
+	_base.add_child(_alliance)
+	if not _catalog.online.is_empty():
+		_alliance.setup(_catalog)
+	_alliance.visible = false
+	_alliance.closed.connect(func() -> void:
+		_alliance.close()
+		audio.play(&"ui_close"))
+	_alliance.pressed.connect(func(is_tab: bool) -> void: _tap(&"ui_tab" if is_tab else &"ui_tap"))
 
 
 ## Top right, under the league's button: the player's shield and its time left, a paper chip that shows while one
@@ -5292,6 +5370,24 @@ func _make_theme() -> Theme:
 		ui.set_stylebox("panel", look[0], _ink(look[1], Color.TRANSPARENT, 0.0, look[2], Vector2.ZERO, Vector2(12, 2)))
 	ui.set_type_variation(&"LeagueFill", &"Panel")
 	ui.set_stylebox("panel", &"LeagueFill", _ink(GOLD, GOLD_BAND, SLANT_METER, BORDER, Vector2.ZERO, Vector2.ZERO))
+
+	# The alliance (AlliancePanel): a row that takes a tap, the league's rows' fill; its name; what is typed, in ink on
+	# paper in an ink border that turns cyan while it is typed in; and why something typed will not do.
+	_ink_button(ui, &"AllianceRow", _ink(TROUGH, Color.TRANSPARENT, 0.0, 0.0, Vector2.ZERO, Vector2.ZERO), BODY_FONT, 20, 0, TEXT)
+	_label_variation(ui, &"AllianceName", 30, GOLD, 0, spaced)
+	_label_variation(ui, &"FormError", 19, FORM_ERROR, 0)
+	var field := _ink(PAPER, Color.TRANSPARENT, 0.0, BORDER, Vector2.ZERO, Vector2(14, 8))
+	var typed := field.copy()
+	typed.border_color = ACCENT
+	for kind: String in ["LineEdit", "TextEdit"]:
+		ui.set_stylebox("normal", kind, field)
+		ui.set_stylebox("focus", kind, typed)
+		ui.set_font_size("font_size", kind, 22)
+		ui.set_color("font_color", kind, INK)
+		ui.set_color("caret_color", kind, INK)
+		ui.set_color("selection_color", kind, ACCENT)
+		ui.set_color("font_selected_color", kind, INK)
+		ui.set_color("font_placeholder_color", kind, INK_DIM)
 
 	# The player's shield: its chip under the Log button, and its strip on the report (DefenceReport).
 	for look: Array in [[&"ShieldChip", Vector2(8, 3)], [&"ShieldNote", Vector2(14, 3)]]:

@@ -94,6 +94,8 @@ var time_source: TimeSource = TimeSource.new()
 var faults: FaultPlan
 ## Everything online; OFF without a backend.
 var online: OnlineClient
+## The alliance's part of the HUD, on that client.
+var alliances: AllianceLink
 
 var catalog: Catalog
 ## The stamp of the rules this run's battles are played by (BattleSim.rules_stamp), worked out once,
@@ -467,6 +469,8 @@ func _refresh_hud() -> void:
 		return
 	hud.set_shield(_shield())
 	hud.set_league(online.player if online != null and online.stopped == "" else NO_PLAYER)
+	if alliances != null:
+		alliances.refresh(state)
 	hud.refresh(state, placement.selected_id, placement.is_placing(), placement.ghost_is_valid(),
 		placement.is_painting())
 
@@ -1002,6 +1006,10 @@ func start_online(backend: Backend) -> void:
 	online.replay_failed.connect(_on_replay_failed)
 	online.scout_failed.connect(_on_scout_failed)
 	add_child(online)
+	if not catalog.online.is_empty():
+		alliances = AllianceLink.new()
+		online.add_child(alliances)
+		alliances.setup(online, hud, catalog)
 	_show_players()
 
 

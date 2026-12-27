@@ -41,7 +41,8 @@ the cards' row (`StripFade`). The army
 panel's cards are the same build cards, on a `STOP` panel. Its queue column's entries are paper
 cards that take no touch, so a drag on one reaches the column's `ScrollContainer`; only their cancel
 buttons (`STOP`) take a tap. The Battle log is a `STOP` panel too: its cards take no touch, so a drag
-scrolls their strip, and its Replay and Revenge buttons are `PASS`, as the build cards are.
+scrolls their strip, and its Replay and Revenge buttons are `PASS`, as the build cards are; so are the rows of the
+alliance's lists that open something.
 
 ## Theme
 
@@ -198,6 +199,8 @@ area**), every other part. The root comes after the panel, so its parts draw ove
 | League button | top right, under the Log button, 14 px below it (`LEAGUE_GAP`), the same size and look | The league's mark (the gold chevron turned up, 28 across) and the player's points in Bangers 27, "1,000", compact from 100,000 on ("101K"). Opens the league (**League**). Hidden with Log, and while there is no card of the player's from a server: with no backend, before the first sync, and once the sync has stopped. |
 | Shield chip | top right, under the League button, or the Log button while there is none, 14 px below it (`SHIELD_GAP`) | While the player's shield stands: the `shield` mark at 30 px and its time left (`Format.duration`) in Bangers 24 in ink on a paper chip (`ShieldChip`, slanted, a 5 px shadow), set by `set_shield(until)` and counted down by the refresh the second's tick makes, never per frame; it goes as the shield ends. It stands there because the top row has no room for it on a phone (the meters and the drones reach nearly to the gear) and the bottom corners are full, while under the Log button the screen's edge is free above every bottom panel. It stops a touch on it, as the meters do. |
 | League | the middle of the screen, over the dimmed base | The player's league and the board (**League**). |
+| Alliance button | bottom left, above Expedition, 20 px over it (`ALLIANCE_GAP`), 190×56 | "ALLIANCE" on paper as Log is, an emblem's plate at its left, and a starburst counting those who ask to join for a leader or officer to answer. Opens the alliance (**Alliance**). There with Expedition, but hidden while online play is off; with no session it opens all the same, and the panel says why. It stands here because the top right column, with the league and the shield, would have had it wider than all the rest and its burst on the league's points. |
+| Alliance | the middle of the screen, over the dimmed base | The player's alliance, or how to come into one (**Alliance**). |
 | Defence report | the middle of the screen, over the dimmed base | What happened while the player was away (**Defence report**). |
 | Battle log | bottom, the screen's full width | Slides up in the build panel's place: the battles kept, a card each, with Replay (**Battle log**). |
 | Army panel | bottom, the screen's full width | Slides up in the build panel's place: a producer's training, the Foundry's making or the lab's research, its cards beside a queue column (**Army panel**); opened by Train, the Train panel, a tab per training building type (**Train panel**). |
@@ -1024,7 +1027,7 @@ its mark on a paper strip (`ShieldNote`), counted down each second; then Close (
 at the first refresh with the base in view, no panel, placing or selected building, and no battle or map
 (`_show_report`), so it covers nothing; it is one of the base's own parts, so a map that comes back after a battle hides it and
 it is there again when the map closes; `defences_shown(rows)` then says which the player
-has been told of. It waits behind the league too. A row with a part it cannot read (`DefenceReport.readable`) is neither shown nor told. Queries: `Hud.report()`, whose own are `card()`, `lines()`, `log_button()` and `close_button()`.
+has been told of. It waits behind the league and the alliance too. A row with a part it cannot read (`DefenceReport.readable`) is neither shown nor told. Queries: `Hud.report()`, whose own are `card()`, `lines()`, `log_button()` and `close_button()`.
 
 ## League
 
@@ -1055,6 +1058,61 @@ away it waits for the raids that are due and says nothing of them. It is one of 
 battle that opens hides it. The rows are built when a board comes or a tab is chosen, never per frame. Queries:
 `Hud.league_button()` and `Hud.league()`, whose own are `card()`, `shown()`, `standing()`, `next_bonus()`, `place_line()`, `message()`, `row_texts()`, `own_row()`,
 `list()`, `tab_button(tab)`, `retry_button()` and `close_button()`.
+
+## Alliance
+
+`AlliancePanel` (`alliance_panel.gd`): a floating panel of the league's size and place over the dimmed screen, which stops
+every touch. At its left, 300 wide, the alliance it is about: its emblem, name, points, members of how many, who may join
+and description (which scrolls when it is long), with what the player can do about it at the foot; for a player in none,
+two lines that say so, and that a Beacon is needed while there is none. At its right the tabs and one page (`Page`):
+
+| Page | For | What |
+| --- | --- | --- |
+| Find | in none | A field and Search; the alliances of that name, or all, a row each: emblem, name, members, "Anyone", "By asking", "Full" or "Asked", and points. The next page is asked for as the list nears its end. |
+| Asked | in none | Those the player has asked to join, their number on the tab. |
+| Create | in none | The form: name, description, emblem (a button each for its mark and its colour), who may join, the cost, and Create. |
+| Members | a member | The roster: role, name, Command Center, points; the player's own row in yellow. A row with something to be done to it has a chevron and opens it under itself: Promote, Demote, Pass the lead, Put out. |
+| Requests | an officer, the leader | Those who ask, their number on the tab, each with Refuse and Accept. |
+| Settings | the leader | The description and who may join, and Save. |
+| (a row's alliance) | in none | Its members, with Back in the tabs' place; at the left Join, Ask to join, or Take it back, or why it cannot be. |
+
+The chat will be a tab after Members; there is none until it is built.
+
+- **What may be done to whom** is asked of the rules themselves on the alliance as shown (`AllianceRules.set_role`, `kick`:
+  `_may`), so the panel has no rule of its own. Pass the lead, Put out and Leave ask first; Leave says when it ends the
+  alliance, and to a leader who is not alone that the lead has to be passed on, with nothing to confirm. A question goes away by itself when what it is
+  about can no more be done, or the role or company it was asked in is another.
+- **One thing at a time.** The button pressed reads "JOINING", "ACCEPTING" and so on and it and every other that does
+  something are disabled until the client says that it is done or not; then the panel is what the client's state says,
+  whatever the answer was. A refusal, or no answer, is a toast in words.
+- **It follows by itself.** `set_standing` turns it to the player's alliance when they are taken in and back to Find
+  when they are out, and takes away the tabs a lost role had. Lists are built only when what they show has changed
+  (`AllianceList.show_items`), and one that only grew keeps its rows. The points and the number of members are the roster's
+  beside them, which is newer than the standing.
+- **A list** that has nothing to show says why in its place (`AllianceList.Shown`): being read, empty, or failed with the
+  reason and Retry, no session among the reasons; it goes on by itself when there is one again. What is known already shows
+  while it is asked for again, an empty list too, and a failure stays until something is asked for anew. Of two searches only the
+  last one's answer is shown, and no further page of the first (`AllianceLink._on_searched`); a page the client has no more of is told
+  to the panel as such, and holds nothing up. While the sync has stopped the
+  whole panel is that one line, as nothing known is this base's.
+
+**Typing** (`AllianceForm`; the search field). `LineEdit` and `TextEdit` on paper in an ink border, cyan while typed in, 22 px. The
+name is checked as it is typed by `AllianceRules.check_name` and the description by `check_description`, each with its
+length of the most; a line break becomes a space. Create and Save are disabled with the reason beside them, and while something is being done. The fields are in the panel's upper half, and
+while one is typed in on a device with a virtual keyboard the panel reads its height each frame and moves up as far as the field needs (`lift`); a touch beside the fields ends the typing.
+
+**The emblem** (`AllianceEmblem`): a plate in one of eight colours with one of twelve marks in paper, drawn by the icons' `Pen`
+in one draw call.
+
+**The link** (`AllianceLink`, a child of the client): hands the panel `alliance`, `alliance_requests`, the views and the search as the client's
+signals come, calls the client for what the panel asks, sets the badge, and words the news (**Online words**): a toast for each notice
+(`Hud.queue_message`), one for all who ask to join at once. The player's alliance is looked at again at each notice and, for an officer, the leader or an
+open panel, at each change of how they stand, which is how the badge knows who asks; one who takes a request back tells nobody, so the count can be behind until the next look.
+
+Fifty members with the longest names add about 500 nodes and 73 draw calls, built in 17 to 34 ms on the development Mac; shown the same again, 0.1 ms.
+Queries: `Hud.alliance_button()`, `alliance_badge()` and `alliance()`, whose own are `card()`, `page()`, `tab_button(page)`, `list(page)`, `form(page)`,
+`search_field()`, `search_button()`, `back_button()`, `close_button()`, `join_button()`, `leave_button()`, `note()`,
+`confirm_words()`, `confirm_button()`, `decline_button()`, `waiting()` and `is_working()`.
 
 ## Train panel
 
@@ -1385,7 +1443,9 @@ league's mark (the gold chevron turned up) and the points; near, the name (220 p
 **Online words.** `OnlineText.REASONS` (`online_text.gd`) is one line in plain words for every code the
 online game can give, a rule's, the server's or a call's; `reason(code, otherwise)` reads it. The sheet,
 the toasts and whatever else says why take their words from there, so one code reads the same everywhere
-(`player_targets` checks that each code of the rules has its line).
+(`player_targets` checks that each code of the rules has its line, `alliance_screen` those of the alliances). `alliance_reason(code)` is the same for an
+alliance, which is what `not_found` means there; `news(kind, name)` words a notice (`NEWS`: "You are an officer of The Quiet Foxes now"),
+`asking(names)` those who ask to join, and `no_session(client)` why nothing can be asked now.
 
 **Target sheet.** `TargetSheet` (`target_sheet.gd`, a `Control`) is the detail's content and
 behaviour on its own, for any screen to show: `setup(catalog)`, then `show_target(target, field = {})`
@@ -1759,6 +1819,7 @@ shows at that edge), `toast_text()`.
 | `replay_pressed(row)` | a Battle log card's Replay | `main._on_replay_pressed` (**Battle log**) |
 | `revenge_pressed(row)` | a Battle log card's Revenge | `main._on_revenge_pressed` (**Battle log**) |
 | `league_asked` | the league as it opens, and its Retry | `online.refresh_board` (**League**) |
+| `alliance().asked`, `wanted_view`, `wanted_search`, `wanted_more`, `wanted_session` | the alliance's panel | `AllianceLink`, which asks the client (**Alliance**) |
 | `defences_shown(rows)` | the defence report, as it shows | `online.told_defences` (**Defence report**) |
 | `raid_pressed` | Raid me | `online.raid_me` (`online.md`, **Raids while a player is away**) |
 
@@ -1815,7 +1876,7 @@ chooser's buildings in its order, `train_choice(index)` a chip's button and `tra
 its words, "Lv 10, 2 queued". The system map's own queries are under **System map**.
 `MENU_OPEN_SECONDS` and `MENU_CLOSE_SECONDS` say how long to wait for a slide.
 `shield_chip()` and `shield_text()` the shield's chip and its words; `raid_button()` the debug row's Raid me.
-`is_panel_open()` whether the build, army or settings panel, the Battle log, the defence report or the league is open or opening. The
+`is_panel_open()` whether the build, army or settings panel, the Battle log, the defence report, the league or the alliance is open or opening. The
 Battle log: `log_button()`, `is_log_open()` (open or opening) and `battle_log()`, the panel, whose own are
 `rows()`, `card(index)`, `replay_button(index)`, `revenge_button(index)` (null for none), `loot_row(index)`, `loot_fits(index)` (inside the card's sides), `card_lines(index)` (every text on a card, in order),
 `close_button()`, `is_empty()` and `strip()`. The settings:

@@ -11,7 +11,7 @@ with its latency, faults, limits and file; the client's session and status; the 
 another player's base in the host and the client, among the fake's simulated players; the loopback server,
 the same host in a process of its own, on which two games meet; that attack in the game (**In the game**);
 the simulated players' raids on a player who is away; and alliances and their chat, revenge and the league's board in the
-host, the client and the game, but for the screens of alliances and of the chat.
+host, the client and the game, but for the screen of the chat.
 
 ## The layers
 
@@ -686,7 +686,7 @@ anything shows it.
 
 ### In the game
 
-`main.gd` is the one place the client meets the screens. It calls the client and hands what it keeps to
+`main.gd`, with `AllianceLink` for the alliances, is the one place the client meets the screens. It calls the client and hands what it keeps to
 them when a signal says so; no screen knows the client, and nothing waits.
 
 **The players on the system map** (`main._show_players`): the client's `targets`, while there is a
@@ -747,6 +747,10 @@ is answered the system map opens on them, and every scout of them there and the 
 
 **The league** (`hud.md`, **League**): the button and the standing show the client's `player`, the board `board`, asked for
 as the panel opens and on Retry, and again by itself when a session begins with the panel open on a failure.
+
+**Alliances** (`AllianceLink`; `hud.md`, **Alliance**): the one part of the game beside `main` that knows the client, made with it and
+freed with it. It turns the client's signals into what the alliance's panel shows and the panel's wants into calls. After anything
+that came to nothing it wakes the client, since an answer that was lost may have been to something done.
 
 **Defences** (`main._tell_defences`): once the server has no more raids to tell of, those untold go to the HUD,
 which shows its report when the base is in view with nothing over it (`hud.md`, **Defence report**);
