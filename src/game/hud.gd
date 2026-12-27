@@ -5036,6 +5036,10 @@ func _make_theme() -> Theme:
 	hint.turn = SystemMap.HINT_TURN
 	ui.set_stylebox("panel", &"SectorHint", hint)
 	_label_variation(ui, &"SectorHintText", 22, INK, 0, spaced)
+	# Why there are no players: a paper chip after the title, its words smaller than the title's.
+	ui.set_type_variation(&"SectorStatus", &"PanelContainer")
+	ui.set_stylebox("panel", &"SectorStatus", _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL, Vector2(14, 5)))
+	_label_variation(ui, &"SectorStatusText", 22, INK, 0, spaced)
 	# The target sheet (TargetSheet): the Command Center's words in ink on its paper chip, the
 	# stamp's in ink on yellow.
 	_label_variation(ui, &"SectorChip", 22, INK, 0, DISPLAY_FONT)

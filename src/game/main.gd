@@ -64,6 +64,9 @@ const BACKEND_OFF := "off"
 ## playback on a later frame, so 0.1 s leaked in rendered runs. As the harness driver waits.
 const QUIT_SETTLE_SECONDS := 0.3
 const SAVE_EVERY_TICKS := 10
+## Seconds until players are asked for again, the system map open, when an answer brought none and named no
+## time (_wait_for_players).
+const PLAYERS_RETRY := 30
 ## The base's ambience (base_bed): how far a panel or the system map ducks it (dB), and how long its
 ## fades take (seconds).
 const BED_DUCK_DB := -8.0
@@ -116,6 +119,8 @@ var _ticks: int = 0
 ## _process: the base's view, the ghost and the HUD; and the system map while it is open.
 var _dirty: bool = false
 var _sector_dirty: bool = false
+## When players are asked for next while none are offered (unix; _wait_for_players).
+var _players_due: int = 0
 ## Seconds since boot, counted up to PRERENDER_AFTER; and whether the HUD's pictures are rendering
 ## in the base's idle frames (Hud.prerender).
 var _booted: float = 0.0
@@ -373,6 +378,7 @@ func _on_tick() -> void:
 	hud.fit_safe_area()
 	if system_map.is_open():
 		system_map.tick(state)
+		_tick_players()
 	_ticks += 1
 	if _ticks % SAVE_EVERY_TICKS == 0:
 		_save()
@@ -776,6 +782,30 @@ func start_online(backend: Backend) -> void:
 ## out of a session or once the sync has stopped, when none could be scouted or attacked.
 func _show_players() -> void:
 	system_map.set_player_cards(online.targets if online.is_online() and online.stopped == "" else [])
+	_show_status()
+	_wait_for_players()
+
+
+## With nobody offered, players are asked for again when the next set is due, which the client leaves to the
+## game, or, with none awaited (nobody in reach, or a request refused), after PLAYERS_RETRY.
+func _wait_for_players() -> void:
+	var now := time_source.now()
+	_players_due = online.targets_refresh_at if online.targets_refresh_at > now else now + PLAYERS_RETRY
+
+
+## Why there are no players on the system map, on its status chip (OnlineText.no_players).
+func _show_status() -> void:
+	var least: int = catalog.online["matchmaking"]["min_cc"]
+	system_map.set_status(OnlineText.no_players(online, least if state.cc_level() < least else 0, time_source.now()))
+
+
+## The open map each second: the wait on the chip counts down, and the next set of players is asked for
+## when it is due. A request refused brings no answer, so the next wait begins as it is made.
+func _tick_players() -> void:
+	_show_status()
+	if online.targets.is_empty() and time_source.now() >= _players_due:
+		_wait_for_players()
+		online.find_targets()
 
 
 ## The backend this run is to use, null for none.

@@ -101,6 +101,7 @@ const TOAST_CLEAR := 18.0
 const TITLE_TURN := -2.0
 const HINT_TURN := -1.0
 const SCAN_SIZE := Vector2(200, 56)
+const STATUS_MARK := 26.0
 const SCAN_MARK_LEFT := 30.0
 const SCAN_MARK := 34.0
 const SCAN_MARK_GAP := 8.0
@@ -220,6 +221,9 @@ var _fade: Tween
 var _quit_on_back: bool = true
 var _header: HBoxContainer
 var _title: Control
+## Why there are no players, after the title; hidden while it says nothing.
+var _status: Control
+var _status_words: Label
 var _scan_button: Button
 var _scan_mark: HudIcon
 var _scan_fitted: bool = false
@@ -453,6 +457,15 @@ func setup(catalog: Catalog) -> void:
 	words.theme_type_variation = &"SectorTitle"
 	words.text = TITLE
 	title.add_child(words)
+	_status = PanelContainer.new()
+	_status.theme_type_variation = &"SectorStatus"
+	_status.mouse_filter = Control.MOUSE_FILTER_STOP
+	_status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_status.visible = false
+	_header.add_child(_status)
+	var said := _row(_status, 8)
+	_icon(said, Hud.TOAST_MARKS[Hud.ToastKind.INFO], STATUS_MARK)
+	_status_words = _label(said, "", &"SectorStatusText")
 	var room := Control.new()
 	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -891,6 +904,14 @@ func _take_offered() -> void:
 	refresh(_state)
 
 
+## Says `text` on a chip after the title, why there are no other players on the map; "" for nothing to
+## say. It gives way to the sheet, as Scan does: the header is narrower then.
+func set_status(text: String) -> void:
+	if _status_words.text != text:
+		_status_words.text = text
+		_status.visible = text != "" and not is_sheet_open()
+
+
 ## Player `target_id`'s base as scouted, the sim's defender with its hidden types left out
 ## (BaseSnapshot.scouted): the sheet shows it, its loot and Attack. One that is not whole
 ## (RaidTargets.whole_defender) is a failed scout. Nothing unless that player is selected and their
@@ -1008,7 +1029,10 @@ func tick(state: BaseState) -> void:
 
 
 func _show_hint() -> void:
-	_hint.visible = _state != null and _state.sector.cc < _state.cc_level()
+	var shown := _state != null and _state.sector.cc < _state.cc_level()
+	if _hint.visible != shown:
+		_hint.visible = shown
+		_place_toast()
 
 
 ## The zoom's range and the pan's bounds for the planets shown, and the whole system's framing:
@@ -1135,6 +1159,7 @@ func _show_sheet(on: bool) -> void:
 	if on:
 		_fit_sheet()
 	_scan_button.visible = not on
+	_status.visible = not on and _status_words.text != ""
 	_column.offset_right = -Hud.MARGIN - (size.x * SHEET_SHARE + SHEET_GAP if on else 0.0)
 	_laid_revision = -1
 
@@ -1768,6 +1793,15 @@ func hint_shown() -> bool:
 	return _hint.visible
 
 
+## The status chip's words while it shows, else ""; and the chip.
+func status_text() -> String:
+	return _status_words.text if _status.visible else ""
+
+
+func status_chip() -> Control:
+	return _status
+
+
 func hint_strip() -> Control:
 	return _hint
 
@@ -2102,16 +2136,23 @@ func _fit_scan() -> void:
 	_scan_button.custom_minimum_size.x = maxf(SCAN_SIZE.x, width)
 
 
-## Tells the HUD where its toast shows while the map is open: the header's room between the title
-## and the first button showing (Scan, or with the sheet open the close button), TOAST_CLEAR in from
-## each.
+## Tells the HUD where its toast shows while the map is open: the header's room between the title and the
+## first button showing (Scan, or with the sheet open the close button), TOAST_CLEAR in from each; or, while
+## the status chip has that room, a row as tall under the header, right of the hint when it shows, so a
+## toast's words are never squeezed beside the chip.
 func _place_toast() -> void:
 	if not visible or not _header.is_visible_in_tree():
+		return
+	var header := _header.get_global_rect()
+	if _status.visible:
+		var under := Rect2(header.position + Vector2(0.0, header.size.y), header.size)
+		if _hint.visible:
+			under = under.grow_side(SIDE_LEFT, -_hint.get_combined_minimum_size().x - TOAST_CLEAR)
+		toast_zone_changed.emit(under)
 		return
 	var left := _title.get_global_rect().end.x + TOAST_CLEAR
 	var first := _scan_button if _scan_button.visible else _close_button
 	var right := first.get_global_rect().position.x - TOAST_CLEAR
-	var header := _header.get_global_rect()
 	toast_zone_changed.emit(Rect2(left, header.position.y, maxf(right - left, 0.0), header.size.y))
 
 

@@ -109,6 +109,8 @@ func run(main: MainScript) -> void:
 		"the system took the base's place, its camera current, the HUD's base parts hidden")
 	await _check_switch_gone(map, "the way in")
 	_check_whole(main, map, "16:9")
+	check(map.status_text() == "" and map.view().targets.size() == state.sector.field_count(main.catalog),
+		"with no backend the map has the outposts alone and no status chip")
 
 	# The way out, for real, by the close button: the base exactly as it was.
 	heard = heard_counts(main)

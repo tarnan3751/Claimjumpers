@@ -358,7 +358,9 @@ them when a signal says so; no screen knows the client, and nothing waits.
 **The players on the system map** (`main._show_players`): the client's `targets`, while there is a
 session and the sync has not stopped; none otherwise, when none could be scouted or attacked, and the
 map then shows the outposts alone, as it does with no backend. The set is asked for as the map opens and
-handed over whenever `targets_changed`, `status_changed` or `sync_stopped` says it may differ.
+handed over whenever `targets_changed`, `status_changed` or `sync_stopped` says it may differ. While
+there are none, a chip on the map says why (`hud.md`, **System map**), and the next set is asked for when
+it is due if the map is open; a request that brought nobody and named no time is made again after 30 s.
 
 **Costs** on the development Mac with two maxed bases (363 buildings; the `pvp_core` scenario), the
 host's part on the fake's worker: `base_sync` 18 to 25 ms for 34 KB sent, `attack_begin` 14 to 22 ms for

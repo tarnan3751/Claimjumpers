@@ -34,7 +34,39 @@ const REASONS := {
 	"bad_clock": "Your base is ahead of the server",
 }
 
+## Why the sync has stopped, for the system map's chip: what happened, in STOPPED's words or STOPPED_ELSE, and
+## that the game goes on (STOPPED_STILL).
+const STOPPED := {
+	"conflict": "Your online base is another version",
+	"superseded": "Another device is online",
+	"update_required": "This version is too old",
+}
+const STOPPED_ELSE := "The server refused your base"
+const STOPPED_STILL := "You play offline"
+
 
 ## The words for `code`, or `otherwise` for one that has none.
 static func reason(code: String, otherwise: String) -> String:
 	return REASONS.get(code, otherwise)
+
+
+## Why the system map has no players on it, as things stand with `client` at `now`; "" when it has some or
+## there is no backend, so nothing is missing. `needs_cc`: the Command Center players are met from, when
+## the base's is below it, else 0.
+static func no_players(client: OnlineClient, needs_cc: int, now: int) -> String:
+	if client.stopped != "":
+		return "%s. %s" % [STOPPED.get(client.stopped, STOPPED_ELSE), STOPPED_STILL]
+	match client.status:
+		OnlineClient.Status.OFF:
+			return ""
+		OnlineClient.Status.CONNECTING:
+			return "Connecting"
+		OnlineClient.Status.OFFLINE:
+			return "Offline"
+	if not client.targets.is_empty():
+		return ""
+	if needs_cc > 0:
+		return "Players from Command Center %d" % needs_cc
+	if client.targets_refresh_at > now:
+		return "New players in %s" % Format.duration(client.targets_refresh_at - now)
+	return "Looking for players"
