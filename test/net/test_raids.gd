@@ -255,6 +255,8 @@ func test_a_raid_that_cannot_be_settled_does_not_count() -> void:
 	world.work()
 	assert_eq(_sync_once()["status"], OnlineApi.OK, "and she goes on")
 	assert_eq([_attacks(), _points()], [[], points])
+	assert_eq(world.rpcs.raid_now(ann, world.at)["ok"], true, "one over in the same second is fought")
+	assert_eq(_come_back(), 1)
 	_check_world()
 
 
@@ -271,6 +273,18 @@ func test_raids_on_a_base_that_never_heard_its_link() -> void:
 	assert_eq([told["events"][0]["op"], told["more"]], ["link", true])
 	assert_eq(_come_back(), 3)
 	_check_world()
+
+
+func test_a_raid_when_asked_for() -> void:
+	world.set_guard(ann, {"shield_until": world.at + 900})
+	assert_eq(world.rpcs.raid_now(ann, world.at), OnlineHost.success(), "whatever the shield, and she is about")
+	assert_eq(_come_back(), 1)
+	assert_true(world.stored("guard", ann, ann)["shield_until"] >= world.at + 900, "which is no shorter for it")
+	assert_eq(world.stored("guard", ann, ann)["last_seen"], world.at)
+	_check_world()
+	assert_eq(world.rpcs.raid_now("nobody", world.at)["message"], OnlineApi.ERR_NO_BASE)
+	for id: String in ["raid_now", "work_raid"]:
+		assert_eq(world.ask(ann, id, {}).code, BackendResult.NOT_FOUND, "no client can ask for it")
 
 
 ## Two players and the simulated ones through many absences, attacks of their own between them, the host

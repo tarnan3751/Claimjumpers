@@ -28,6 +28,8 @@ signal reset_pressed
 signal template_pressed
 ## Debug builds: a practice raid on the template base.
 signal practice_pressed
+## Debug builds on the in-process fake: a raid by a simulated player on this base, now.
+signal raid_pressed
 ## A training card: queue one `unit` at producer `id`.
 signal train_pressed(id: int, unit: String)
 ## A queue entry: cancel the newest queued `unit` at producer `id`.
@@ -609,6 +611,7 @@ var _toast_zone: Rect2 = Rect2()
 var _reset_button: Button
 var _template_button: Button
 var _practice_button: Button
+var _raid_button: Button
 ## When the player's shield ends (set_shield, unix), 0 for none, and its chip.
 var _shield_until: int = 0
 var _shield_chip: Control
@@ -1683,6 +1686,11 @@ func reset_button() -> Button:
 ## The debug Practice raid button; null in a release build.
 func practice_button() -> Button:
 	return _practice_button
+
+
+## The debug Raid me button, which shows on the in-process fake alone; null in a release build.
+func raid_button() -> Button:
+	return _raid_button
 
 
 ## The shield's chip and its words; the report of what happened while the player was away.
@@ -4837,8 +4845,8 @@ func _build_toast() -> void:
 
 
 ## Debug builds only: start over without digging through user:// for the save file, swap the
-## base for the template, every type at its top level (TemplateBase), or raid the template with
-## the army in the Hangars (Practice raid, main.gd). Under the top bar's strip at the left, small
+## base for the template, every type at its top level (TemplateBase), raid the template with
+## the army in the Hangars (Practice raid, main.gd), or, on the in-process fake, be raided (Raid me). Under the top bar's strip at the left, small
 ## and grey under a "DEV" label in the body face, so a tester never takes them for the game's.
 func _build_debug_buttons() -> void:
 	var column := VBoxContainer.new()
@@ -4865,6 +4873,11 @@ func _build_debug_buttons() -> void:
 	reset.pressed.connect(func() -> void: reset_pressed.emit())
 	row.add_child(reset)
 	_reset_button = reset
+	var raid := _button("Raid me", DEBUG_SIZE, &"DebugButton", &"ui_tap_soft")
+	raid.pressed.connect(func() -> void: raid_pressed.emit())
+	raid.visible = false
+	row.add_child(raid)
+	_raid_button = raid
 
 
 func _card_label(parent: Control, text: String, variation: StringName) -> Label:

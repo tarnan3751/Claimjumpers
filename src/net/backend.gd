@@ -117,6 +117,12 @@ func open_socket() -> BackendResult:
 	return await _send(Kind.SOCKET, "open_socket", {})
 
 
+## One raid by a simulated player on the one signed in, at once and whatever shield they have: for whoever
+## is building the game. The in-process fake alone does it; no server takes a call for it.
+func raid_now() -> BackendResult:
+	return BackendResult.failure(BackendResult.NOT_FOUND, "only the in-process fake raids when asked to")
+
+
 ## JSON text as an object, its whole numbers ints; {} for anything else, told by nothing: what comes
 ## off a wire or out of a file may be anything. The one way in for either, so everything after it
 ## may walk what it gives: text nested past `max_depth`, or with a number no payload may hold, is

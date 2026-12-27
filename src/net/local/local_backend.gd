@@ -154,6 +154,20 @@ func _put_to_work(job: Job) -> void:
 	_start(job)
 
 
+## One raid on the player signed in, at once (OnlineRpcs.raid_now), in its turn among the requests. It
+## crosses as a request does but for its latency and its faults.
+func raid_now() -> BackendResult:
+	if _closed or _rpcs == null:
+		return BackendResult.failure(BackendResult.OFFLINE, "no players to raid")
+	var job := Job.new()
+	var user_token := token
+	job.sent_frame = Engine.get_process_frames()
+	job.work = func(at: int) -> Dictionary: return _rpcs.raid_now(_host.user_of(user_token, at), at)
+	_jobs.append(job)
+	set_process(true)
+	return await job.done
+
+
 func close() -> void:
 	if _closed:
 		return

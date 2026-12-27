@@ -411,6 +411,10 @@ uploads are trusted (**The base in step**), that is a way to dodge a loss.
 and the raids before it. So nobody can time their return, as far as clients are honest; a real server would mix in
 its secret.
 
+**Asked for.** `raid_me()` brings one raid at once, whatever the shield (`Backend.raid_now`,
+`RaidRules.raid_now`), told by `raided(reason)` when it is in the base or refused. `LocalBackend` alone
+does it: it is no RPC, so nothing that crosses a wire leads to it. The debug row's "Raid me" asks for it.
+
 **What a player has been told of.** `untold_defences()` gives the log's defences not told of yet, each with `lost`,
 what this base lost to it; `told_defences(rows)` keeps in `device.json` that those shown are told, and no other,
 since the log may hold more by then. `main` measures the loss as it applies the event, the stores before and

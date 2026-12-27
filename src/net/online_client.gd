@@ -56,6 +56,8 @@ signal log_changed
 ## The server's replay: {"attack_id", "attacker", "defender", "setup", "result", "battle_rules"}.
 signal replay_ready(replay: Dictionary)
 signal replay_failed(attack_id: String, reason: String)
+## The raid asked for with raid_me is over and in the base, or was refused for `reason`.
+signal raided(reason: String)
 
 ## No backend; signing in; in a session; out of one, trying again later.
 enum Status { OFF, CONNECTING, ONLINE, OFFLINE }
@@ -793,6 +795,23 @@ func told_defences(rows: Array) -> void:
 	var logged := battle_log.map(func(row: Dictionary) -> String: return row["attack_id"])
 	_told = _told.filter(func(id: Variant) -> bool: return logged.has(id) and not ids.has(id)) + ids
 	_write_device()
+
+
+## Asks the in-process fake for a raid on this player now (Backend.raid_now), the base sent first so it is
+## the one raided: for whoever is building the game (raided).
+func raid_me() -> void:
+	_run(_raid_me)
+
+
+func _raid_me() -> void:
+	var reason := _unready()
+	if reason == "":
+		_dirty = true
+		reason = await _sync()
+	if reason == "":
+		var result := await _backend.raid_now()
+		reason = await _sync() if result.ok else _reason(result)
+	raided.emit(reason)
 
 
 ## Asks for a battle to be shown again (replay_ready, replay_failed).

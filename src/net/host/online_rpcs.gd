@@ -424,6 +424,29 @@ func work_raid(_at: int) -> Dictionary:
 	return OnlineHost.success()
 
 
+## One raid on a player at once, whatever shield they have (RaidRules.raid_now): success(), or the rule's
+## refusal. For whoever is building the game: no RPC, so nothing a client sends leads here.
+func raid_now(user_id: String, at: int) -> Dictionary:
+	_versions.clear()
+	_close_late([user_id], at)
+	var target := _side(user_id)
+	if target["base"].is_empty():
+		return _rejected(OnlineApi.ERR_NO_BASE)
+	var seed_value := ("now:%s:%d:%s" % [user_id, at, target["base"]["seq"]]).md5_text().left(8).hex_to_int()
+	var raider := _raider_of(target, at, seed_value)
+	if raider.is_empty():
+		return _rejected(RaidRules.ERR_NOBODY)
+	var id := "%010d-%s" % [ID_FROM - at, ("raid:%s:%d" % [user_id, seed_value]).md5_text().left(16)]
+	var answer := RaidRules.raid_now(_catalog, raider, target, id, planet_seed(user_id), seed_value, at, _stamp)
+	if answer["error"] != "":
+		return _rejected(answer["error"])
+	for write: Dictionary in answer["writes"]:
+		if write["collection"] == AttackRules.ATTACKS:
+			var refused := _close(write["value"], answer, at)
+			return OnlineHost.success() if refused == "" else OnlineHost.failure(refused, "the base changed meanwhile")
+	return OnlineHost.failure(BackendResult.INTERNAL, "the raid was not settled")
+
+
 ## Whether raids of the time a player was away are still to be fought, heard from again at `at`; they are then
 ## up for fighting. The rule is asked each time (RaidRules.falls_at), of the time away kept while there are
 ## any, or of the one that ends now: that one is kept from here on, and the player counts as seen, so that the

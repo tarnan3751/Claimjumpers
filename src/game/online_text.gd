@@ -15,6 +15,7 @@ const REASONS := {
 	"no_army": "Train some units first",
 	"attack_open": "You have an attack under way",
 	"base_under_attack": "Your base is under attack",
+	"no_raider": "Nobody can raid your base yet",
 	"own_base": "This is your own base",
 	"wrong_player": "This base is another player's",
 	"no_online_rules": "Online play is not available",

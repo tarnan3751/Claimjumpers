@@ -1210,6 +1210,9 @@ func test_raids_while_away() -> void:
 	_kill()
 	_beat()
 	assert_eq([client.battle_log.size(), client.untold_defences()], [3, []], "nor by the next start")
+	client.raid_me()
+	_idle()
+	assert_eq(client.untold_defences().size(), 1, "one asked for")
 	_done()
 
 
@@ -1454,6 +1457,33 @@ func test_a_page_given_again_and_again_ends_the_sync() -> void:
 	_done()
 
 
+## Told of the defences shown and of no other, the log having read more by then; and of what the base lost, not
+## of what the raider took.
+func test_only_what_was_shown_is_told() -> void:
+	_play()
+	client.base_events.connect(func(events: Array) -> void:
+		if events[-1]["op"] == "defence_loss":
+			client.note_losses({events[-1]["attack_id"]: {"metal": state.online_seq}}))
+	_beat()
+	client.raid_me()
+	_idle()
+	var shown := client.untold_defences()
+	assert_eq([shown.size(), shown[0]["lost"]], [1, {"metal": 1}])
+	client.raid_me()
+	_idle()
+	assert_eq(client.untold_defences().size(), 2)
+	client.told_defences(shown)
+	var left := client.untold_defences()
+	assert_eq([left.size(), left[0]["lost"]], [1, {"metal": 2}])
+	assert_true(left[0]["attack_id"] != shown[0]["attack_id"])
+	_kill()
+	_beat()
+	assert_eq(client.untold_defences(), left, "a start later too")
+	client.told_defences(left)
+	assert_eq([client.untold_defences(), client._losses], [[], {}])
+	_done()
+
+
 ## A backlog of events and raids still to be fought: the pages come at once, all of them in the first beat, and the
 ## raids after them as they are fought.
 func test_a_backlog_and_raids_drain_together() -> void:
@@ -1488,6 +1518,23 @@ func test_a_backlog_and_raids_drain_together() -> void:
 	state.advance_to(net.at)
 	assert_eq(JSON.stringify(there.to_dict()), JSON.stringify(state.to_dict()))
 	assert_eq(backend._host.storage.find("inbox", user, user)["value"]["events"], [])
+	_done()
+
+
+## What a server's row says of the loss is not what the base lost.
+func test_a_row_cannot_speak_for_the_base() -> void:
+	_play()
+	client.base_events.connect(func(events: Array) -> void:
+		if events[-1]["op"] == "defence_loss":
+			client.note_losses({events[-1]["attack_id"]: {"metal": 7}}))
+	_beat()
+	client.raid_me()
+	_idle()
+	for bent: Variant in [5, "a text", {"metal": 900}, {"metal": "all"}, null]:
+		client.battle_log[0]["lost"] = bent
+		assert_eq(client.untold_defences()[0]["lost"], {"metal": 7}, str(bent))
+	client._losses = {}
+	assert_eq(client.untold_defences()[0]["lost"], {}, "nothing known, nothing lost")
 	_done()
 
 

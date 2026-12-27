@@ -220,6 +220,7 @@ func _ready() -> void:
 	hud.reset_pressed.connect(_reset_base)
 	hud.template_pressed.connect(_template_base)
 	hud.practice_pressed.connect(_practice_raid)
+	hud.raid_pressed.connect(func() -> void: online.raid_me())
 	hud.train_pressed.connect(_on_train_pressed)
 	hud.cancel_training_pressed.connect(_on_cancel_training_pressed)
 	hud.research_pressed.connect(_on_research_pressed)
@@ -973,6 +974,11 @@ func start_online(backend: Backend) -> void:
 		_tell_outcome()
 		_tell_defences())
 	hud.defences_shown.connect(online.told_defences)
+	online.raided.connect(func(reason: String) -> void:
+		if reason != "":
+			hud.show_message(OnlineText.reason(reason, "No raid came"), Hud.ToastKind.REFUSAL))
+	if hud.raid_button() != null:
+		hud.raid_button().visible = backend is LocalBackend
 	online.replay_ready.connect(_on_replay_ready)
 	online.replay_failed.connect(_on_replay_failed)
 	online.scout_failed.connect(func(user_id: String, reason: String) -> void:
