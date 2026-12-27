@@ -28,6 +28,7 @@ const KINDS := [
 	["rate", "", "rate"], ["targets", "", "targets"], ["hidden", "", "hidden"], ["swarm", "", "swarm"],
 	["emp", "", "emp"], ["strike", "", "strike"], ["human", "", "human"], ["piloted", "", "piloted"],
 	["autonomous", "", "autonomous"], ["speaker", "", "speaker"], ["muted", "", "muted"], ["scan", "", "scan"],
+	["shield", "", "shield"],
 	["star", "1a124f", "star off"], ["star", "3b3480", "star unwon"], ["cross", "fffdf3", "cross paper"],
 	["gear", "0d0a1a", "gear ink"], ["speaker", "0d0a1a", "speaker ink"], ["muted", "fffdf3", "muted paper"],
 	["lock", "fffdf3", "lock paper"], ["starburst", "", "starburst"],

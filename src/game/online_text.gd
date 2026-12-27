@@ -96,6 +96,17 @@ static func outcome(catalog: Catalog, opponent: String, settled: Dictionary, gai
 		int(settled["destruction"]), ", ".join(parts)]
 
 
+## What beginning an attack at `now` does to the player's own shield, which stands until `shield_until`; ""
+## with none to lose.
+static func shield_cost(catalog: Catalog, shield_until: int, now: int) -> String:
+	if shield_until <= now:
+		return ""
+	var after := ShieldRules.after_attacking(catalog, shield_until, now)
+	if after <= now:
+		return "Attacking ends your shield"
+	return "Attacking takes %s off your shield" % Format.duration(shield_until - after)
+
+
 ## What the server gave for an attack by resource, its loot and the league's bonus, whether or not the stores
 ## had room: `settled` an outcome or a row of
 ## the log, neither of which has either for one never fought.

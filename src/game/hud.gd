@@ -268,6 +268,9 @@ const LOG_GAP := 16.0
 const LOG_MARK := 34.0
 const LOG_MARK_LEFT := 14.0
 const LOG_MARK_GAP := 6.0
+## The shield's chip, under the Log button, SHIELD_GAP below it: its mark SHIELD_MARK across.
+const SHIELD_GAP := 14.0
+const SHIELD_MARK := Vector2(30, 30)
 ## The close buttons' cross, in paper.
 const CROSS_ICON := Vector2(28, 28)
 ## The toast's mark at its left, and the room after it; it turns TOAST_TURN degrees, TOAST_TOP down
@@ -601,6 +604,10 @@ var _toast_zone: Rect2 = Rect2()
 var _reset_button: Button
 var _template_button: Button
 var _practice_button: Button
+## When the player's shield ends (set_shield, unix), 0 for none, and its chip.
+var _shield_until: int = 0
+var _shield_chip: Control
+var _shield_text: Label
 ## The building selected at the last refresh, 0 for none.
 var _selected_id: int = 0
 ## The info panel's Train, Make or Research button, shown for a finished producer, Foundry or research
@@ -1112,6 +1119,7 @@ func setup(catalog: Catalog) -> void:
 	_build_train_button()
 	_build_expedition_button()
 	_build_log_button()
+	_build_shield_chip()
 	_build_settings()
 	_build_place_bar()
 	_build_info_panel()
@@ -1152,6 +1160,7 @@ func refresh(state: BaseState, selected_id: int, placing: bool, ghost_ok: bool, 
 		_meter_amounts[res] = amount
 		_meter_capacities[res] = capacity
 	_drone_ring.set_counts(_drones_total - _drones_busy, _drones_total)
+	_show_shield(state.now)
 
 	var has_selection := selected_id != 0 and state.buildings.has(selected_id)
 	_selected_id = selected_id if has_selection else 0
@@ -1365,6 +1374,11 @@ func add_screen(screen: Control) -> void:
 	if screen is SystemMap:
 		(screen as SystemMap).toast_zone_changed.connect(place_toast)
 		(screen as SystemMap).toast_held.connect(hold_toast)
+
+
+## The player's shield ends at `until` (unix), 0 for none: its chip shows from the next refresh.
+func set_shield(until: int) -> void:
+	_shield_until = until
 
 
 ## Shows or hides the base's own parts (the top bar, the buttons, the panels), each kept as it was;
@@ -1631,6 +1645,15 @@ func reset_button() -> Button:
 ## The debug Practice raid button; null in a release build.
 func practice_button() -> Button:
 	return _practice_button
+
+
+## The shield's chip and its words.
+func shield_chip() -> Control:
+	return _shield_chip
+
+
+func shield_text() -> String:
+	return _shield_text.text
 
 
 ## The debug Template base button; null in a release build.
@@ -3913,6 +3936,47 @@ func _build_log_button() -> void:
 	_card_body(_log_button).add_child(mark)
 
 
+## Top right, under the Log button: the player's shield and its time left, a paper chip that shows while one
+## stands. The top row has no room for it on a phone (the meters reach nearly to the gear) and the bottom
+## corners are full, while under the Log button the screen's edge is free above every bottom panel. It
+## stops a touch on it, as the meters do.
+func _build_shield_chip() -> void:
+	var chip := PanelContainer.new()
+	chip.theme_type_variation = &"ShieldChip"
+	chip.visible = false
+	_base.add_child(chip)
+	chip.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	chip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	chip.offset_left = -MARGIN
+	chip.offset_right = -MARGIN
+	chip.offset_top = _log_button.offset_bottom + SHIELD_GAP
+	chip.offset_bottom = chip.offset_top
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 4)
+	chip.add_child(row)
+	var mark := HudIcon.new()
+	mark.kind = "shield"
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.custom_minimum_size = SHIELD_MARK
+	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(mark)
+	_shield_text = Label.new()
+	_shield_text.theme_type_variation = &"ShieldText"
+	row.add_child(_shield_text)
+	_shield_chip = chip
+
+
+## The chip as of `now`, its words set when they read differently.
+func _show_shield(now: int) -> void:
+	_shield_chip.visible = _shield_until > now
+	if not _shield_chip.visible:
+		return
+	var text := Format.duration(_shield_until - now)
+	if _shield_text.text != text:
+		_shield_text.text = text
+
+
 ## The Battle log (BattleLog), docked as the build panel is and in its place. Built hidden;
 ## _slide_log shows it.
 func _build_battle_log() -> void:
@@ -5057,6 +5121,11 @@ func _make_theme() -> Theme:
 	ui.set_constant("line_spacing", &"LogReason", -1)
 	_ink_button(ui, &"ReplayButton", _ink(ACCENT, ACCENT_BAND, SLANT, BORDER, SHADOW_SMALL,
 		Vector2.ONE * BUTTON_MARGIN), spaced, TAB_TEXT, 0, INK)
+
+	# The player's shield: its chip under the Log button.
+	ui.set_type_variation(&"ShieldChip", &"PanelContainer")
+	ui.set_stylebox("panel", &"ShieldChip", _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL, Vector2(8, 3)))
+	_label_variation(ui, &"ShieldText", 24, INK, 0, spaced)
 
 	# Settings: the rows' names; the volume sliders, a thick slanted trough as the meters' that a yellow
 	# fill fills up to a square paper knob; Mute, a button that says its state: paper with ink words

@@ -449,6 +449,7 @@ func _hear_completions(quiet: bool) -> void:
 func _refresh_hud() -> void:
 	if state == null:
 		return
+	hud.set_shield(_shield())
 	hud.refresh(state, placement.selected_id, placement.is_placing(), placement.ghost_is_valid(),
 		placement.is_painting())
 
@@ -879,6 +880,11 @@ func _tell_outcome() -> void:
 				break
 
 
+## When the player's shield ends, as last heard; 0 while the base there is is not the one it covers.
+func _shield() -> int:
+	return online.shield_until if online != null and online.stopped == "" else 0
+
+
 func _fetch_replay(attack_id: String) -> void:
 	_fetching = attack_id
 	hud.battle_log().set_fetching(attack_id)
@@ -974,10 +980,12 @@ func _wait_for_players() -> void:
 	_players_due = online.targets_refresh_at if online.targets_refresh_at > now else now + PLAYERS_RETRY
 
 
-## Why there are no players on the system map, on its status chip (OnlineText.no_players).
+## Why there are no players on the system map, on its status chip (OnlineText.no_players), and what attacking
+## one costs the player's own shield, on the sheet.
 func _show_status() -> void:
 	var least: int = catalog.online["matchmaking"]["min_cc"]
 	system_map.set_status(OnlineText.no_players(online, least if state.cc_level() < least else 0, time_source.now()))
+	system_map.set_shield_cost(OnlineText.shield_cost(catalog, _shield(), time_source.now()))
 
 
 ## The open map each second: the wait on the chip counts down, and the next set of players is asked for

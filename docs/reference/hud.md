@@ -194,6 +194,7 @@ area**), every other part. The root comes after the panel, so its parts draw ove
 | Place bar | bottom centre | The floating panel holding `Cancel` (paper) and `Place` (170×72); `Place`, yellow, is disabled unless the ghost is valid. While walls are painted it reads `Done`, cyan, and is always enabled: there is nothing to confirm. |
 | Info panel | bottom, 716 wide, between Expedition and Build | The building's picture on its tile, its name, its level's chip and the close button; a row per stat with its mark and bar; Upgrade (or its progress while busy, or "MAX LEVEL"), Train, Make or Research, and Move (**Info panel**). |
 | Battle log button | top right, under the gear, 16 px below it (`LOG_GAP`), 124×56 (`LOG_SIZE`) | "LOG" in Bangers 27 in ink on paper (`LogButton`, slanted, a 5 px shadow), a secondary button, after the `damage` mark, a blast, 34 across, sinking with it. Opens the Battle log (**Battle log**). It stands there because the bottom corners are full at a phone's measure (on a 16:9 screen Build and Train are already compact beside the info panel) and the top left is the meters' and the debug row's, while the column under the gear is empty, inside the thumb's reach and clear of every panel but the settings, which open over it. Hidden while Expedition is. |
+| Shield chip | top right, under the Log button, 14 px below it (`SHIELD_GAP`) | While the player's shield stands: the `shield` mark at 30 px and its time left (`Format.duration`) in Bangers 24 in ink on a paper chip (`ShieldChip`, slanted, a 5 px shadow), set by `set_shield(until)` and counted down by the refresh the second's tick makes, never per frame; it goes as the shield ends. It stands there because the top row has no room for it on a phone (the meters and the drones reach nearly to the gear) and the bottom corners are full, while under the Log button the screen's edge is free above every bottom panel. It stops a touch on it, as the meters do. |
 | Battle log | bottom, the screen's full width | Slides up in the build panel's place: the battles kept, a card each, with Replay (**Battle log**). |
 | Army panel | bottom, the screen's full width | Slides up in the build panel's place: a producer's training, the Foundry's making or the lab's research, its cards beside a queue column (**Army panel**); opened by Train, the Train panel, a tab per training building type (**Train panel**). |
 | Toast | top centre, 96 down (`TOAST_TOP`), clear of the top bar; while the system map is open, in its header (**Messages**) | A yellow caption box with its kind's mark and a line (**Messages**), that fades out after 1.8 s over 0.6 s, then hides. |
@@ -359,7 +360,8 @@ red "x"; **chevron** a yellow chevron, its upper arm light; **alert** a red disc
 **damage** a red eight-point blast round a yellow core; **range** two cyan arcs from a yellow dot;
 **rate** (new: the info panel's "Fires every") a paper stopwatch with a yellow crown and a red bolt;
 **targets** a paper reticle round a red dot; **hidden** a paper eye with a violet iris, slashed in red;
-**speaker** a paper speaker with two sound waves, **muted** the speaker with a red "x"; **scan** a
+**speaker** a paper speaker with two sound waves, **muted** the speaker with a red "x"; **shield** a blue shield, its right half darker, with a paper star
+at the large sizes; **scan** a
 navy screen with a cyan sweep, a cyan ring and a yellow blip. The unit classes by their crew
 (`catalog.unit_crew`), kept on the icon sheet (`icon_sheet`; the army panel's cards and queue show the
 unit's own picture, **Pictures**): **human** an orange helmet with a cyan visor, **piloted** an orange
@@ -1343,7 +1345,11 @@ shows a scout that failed: why, in words for every code of `online-rules.md` and
 Back, the minimap greyed, "Not scouted" for the loot and no Attack. Its `audio` plays Back's and Attack's taps (the system map
 hands it its own; without one they are silent). `set_field` takes no index, so a host that hears
 `OutpostLayouts.field_ready(index)` checks that index against the shown target's before calling it.
-Queries: `target()`, `field()`, `is_waiting()`, `minimap()`, `stamp()`, `cleared_line()`,
+While the player's own shield stands, a line over the buttons says what attacking does to it, after the
+shield's mark: "Attacking takes 3h 00m off your shield", or "Attacking ends your shield" with no more than that left
+(`set_shield_cost(text)`, the words `OnlineText.shield_cost`'s, by the rule itself; `main.gd` hands them on as the map opens and each second). The
+sheet of an outpost, or of a player who cannot be scouted, has no such line.
+Queries: `shield_cost()`, `target()`, `field()`, `is_waiting()`, `minimap()`, `stamp()`, `cleared_line()`,
 `attack_button()`, `back_button()`, `has_failed()`, `name_label()`, `loot_line()`, `tile_texts()`; `TargetSheet.color_of(target)` gives a target's colour, `TargetSheet.band_skulls(catalog)` gives each band's skulls, and
 `BAND_COLORS` each band's colour. The sheet is `MOUSE_FILTER_STOP` over its own
 rect, so no touch on it reaches what lies under it, and its containers are IGNORE; it plays its own
@@ -1735,6 +1741,7 @@ and `train_tab_locked(type)`, `train_notice()` a locked tab's words ("" while no
 chooser's buildings in its order, `train_choice(index)` a chip's button and `train_choice_text(index)`
 its words, "Lv 10, 2 queued". The system map's own queries are under **System map**.
 `MENU_OPEN_SECONDS` and `MENU_CLOSE_SECONDS` say how long to wait for a slide.
+`shield_chip()` and `shield_text()` the shield's chip and its words.
 `is_panel_open()` whether the build, army or settings panel or the Battle log is open or opening. The
 Battle log: `log_button()`, `is_log_open()` (open or opening) and `battle_log()`, the panel, whose own are
 `rows()`, `card(index)`, `replay_button(index)`, `card_lines(index)` (every text on a card, in order),

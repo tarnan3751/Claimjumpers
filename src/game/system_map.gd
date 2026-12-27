@@ -110,7 +110,7 @@ const SCAN_MARK_GAP := 8.0
 ## sheet's hard shadows fall 8 px out at its right and bottom), roomier on a safe area SHEET_TALL tall
 ## or more, tighter under it; the least height the sheet holds without clipping at about 434 px
 ## across (the notched phone's: its narrow layout's minimap at its least, 64 px; measured from the
-## system_map scenario's parts), and a cleared target's line and stamp more, under which it scrolls.
+## system_map scenario's parts), and what a line over the buttons takes more, under which it scrolls.
 const SHEET_SHARE := 0.4
 const SHEET_GAP := 12.0
 const SHEET_TALL := 700.0
@@ -949,6 +949,15 @@ func set_setting_off(target_id: String) -> void:
 	_sheet.set_setting_off(target_id)
 
 
+## What attacking a player does to one's own shield, "" for nothing (TargetSheet.set_shield_cost).
+func set_shield_cost(text: String) -> void:
+	var before := _sheet.shield_cost()
+	_sheet.set_shield_cost(text)
+	# Its line needs room, on a screen with little.
+	if (_sheet.shield_cost() == "") != (before == "") and is_sheet_open():
+		_fit_sheet()
+
+
 ## Closes the sheet of `target_id`, if it is the one selected.
 func close_sheet_of(target_id: String) -> void:
 	if _selected >= 0 and _view.targets[_selected].id == target_id:
@@ -1179,7 +1188,7 @@ func _show_sheet(on: bool) -> void:
 ## The sheet's panel in the screen panel's look, SHEET_EDGE from the safe area's top and bottom with
 ## the room SHEET_PAD inside it, or on a safe area under SHEET_TALL the short ones (both boxes made at
 ## the first showing, when the theme is there); the sheet at least SHEET_FLOOR tall, a cleared
-## target's line (or a failed scout's) more, so where the safe area is shorter still it scrolls,
+## target's line (or a failed scout's, or what attacking costs the player's shield) more, so where the safe area is shorter still it scrolls,
 ## shown at its bottom, Back and Attack.
 func _fit_sheet() -> void:
 	if _sheet_boxes.is_empty():
@@ -1195,8 +1204,8 @@ func _fit_sheet() -> void:
 	var edge := SHEET_EDGE_SHORT if short else SHEET_EDGE
 	_sheet_panel.offset_top = edge
 	_sheet_panel.offset_bottom = -edge
-	var cleared := _selected >= 0 and (_view.targets[_selected].cleared or _scout_failed)
-	_sheet.custom_minimum_size.y = SHEET_FLOOR + (SHEET_CLEARED if cleared else 0.0)
+	var lined := _selected >= 0 and (_view.targets[_selected].cleared or _scout_failed or _sheet.shield_cost() != "")
+	_sheet.custom_minimum_size.y = SHEET_FLOOR + (SHEET_CLEARED if lined else 0.0)
 	_sheet_scroll.set_deferred(&"scroll_vertical", 1 << 20)
 
 

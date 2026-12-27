@@ -88,7 +88,7 @@ const EMBLEM_GROW_SMALL := 0.08
 ## The resources, "metal", "crystal" and "antimatter", and "drones"; "army" (the army's housing);
 ## a unit's crew, "human", "piloted" or "autonomous"; an ability's effect, "swarm", "emp" or
 ## "strike"; a mark, "lock", "clock", "chevron", "star", "skull", "cross", "gear", "alert", "info",
-## "speaker", "muted" or "scan"; the info panel's stat marks, "hull", "damage", "range", "rate",
+## "speaker", "muted", "scan" or "shield" (a player's, that nobody attacks); the info panel's stat marks, "hull", "damage", "range", "rate",
 ## "targets" or "hidden"; or "starburst", a count's badge. Anything else draws a plain gem.
 var kind: String = ""
 ## The whole mark in one colour, its inner marks in ink or paper against it (a role's: the paper
@@ -630,6 +630,11 @@ static func _table() -> Dictionary[String, IconDef]:
 			_path("M32,5 L55,13 V31 C55,45 45,55 32,60 C19,55 9,45 9,31 V13 Z").shaded([
 				_path("M32,5 L55,13 V31 C55,45 45,55 32,60 Z").dark()]),
 			_plus(32, 31, 11, 4).paper().large(),
+		]),
+		"shield": IconDef.new("3E8BFF", "B5D3FF", "1C52C4", [
+			_path("M32,5 L55,13 V31 C55,45 45,55 32,60 C19,55 9,45 9,31 V13 Z").shaded([
+				_path("M32,5 L55,13 V31 C55,45 45,55 32,60 Z").dark()]),
+			_star(32, 31, 14, 6, 5, -90).paper().large(),
 		]),
 		"damage": IconDef.new("FF4A2E", "FF9166", "B81E0A", [
 			_star(32, 32, 28, 15, 8, -80),

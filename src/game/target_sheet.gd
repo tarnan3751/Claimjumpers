@@ -80,6 +80,7 @@ const CLEARED_LINE := "CLEARED. A SCAN BRINGS NEW TARGETS"
 const SCOUTING := "SCOUTING THE BASE..."
 const NOT_SCOUTED := "Not scouted"
 const SCOUT_FAILED := "THIS BASE CANNOT BE SCOUTED NOW"
+const SHIELD_MARK := Vector2(24, 24)
 ## The cleared stamp (_stamp): its star, its turn, and the room kept
 ## between its turned box and the edge of the plate it lies on.
 const STAMP_STAR := 48.0
@@ -119,6 +120,9 @@ var _legend: Control
 var _stamp_shown: Control
 var _greyed: ShaderMaterial
 var _cleared_line: Label
+## What attacking does to the player's own shield, over the buttons: its row, its words.
+var _shield_row: Control
+var _shield_line: Label
 var _back_button: Button
 var _attack_button: Button
 ## The containers _arrange turns, and whether the columns are stacked.
@@ -253,6 +257,10 @@ func setup(catalog: Catalog) -> void:
 	_cleared_line = _label(side, CLEARED_LINE, &"SectorHeading")
 	_cleared_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_cleared_line.visible = false
+	_shield_row = _row(side, 8)
+	_shield_row.visible = false
+	art.add_icon(Hud.spacer(_shield_row, SHIELD_MARK), "shield")
+	_shield_line = _label(_shield_row, "", &"SectorHeading")
 	var buttons := _row(side, 22)
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	_back_button = _button("BACK", BACK_SIZE, &"BarButton", &"ui_tap_soft")
@@ -283,6 +291,7 @@ func show_target(target: RaidTarget, field: Dictionary = {}) -> void:
 	_cleared_line.visible = target.cleared
 	_failed = false
 	_attack_button.visible = true
+	_show_shield_cost()
 	_cut_name()
 	set_field(field)
 
@@ -295,6 +304,7 @@ func show_failed(reason: String) -> void:
 	_cleared_line.text = OnlineText.reason(reason, SCOUT_FAILED).to_upper()
 	_cleared_line.visible = true
 	_attack_button.visible = false
+	_show_shield_cost()
 
 
 ## The target's field, laid out (OutpostGenerator.generate's shape): the minimap and the tiles
@@ -316,6 +326,23 @@ func set_field(field: Dictionary) -> void:
 func set_setting_off(target_id: String) -> void:
 	_setting_off = target_id
 	_show_attack()
+
+
+## What attacking a player does to one's own shield, "" for nothing: said over the buttons while a player
+## who can be attacked shows.
+func set_shield_cost(text: String) -> void:
+	if _shield_line.text != text:
+		_shield_line.text = text
+		_show_shield_cost()
+
+
+func _show_shield_cost() -> void:
+	_shield_row.visible = _shield_line.text != "" and _is_player() and not _failed
+
+
+## The line over the buttons, "" while it does not show.
+func shield_cost() -> String:
+	return _shield_line.text if _shield_row.visible else ""
 
 
 func _show_attack() -> void:
