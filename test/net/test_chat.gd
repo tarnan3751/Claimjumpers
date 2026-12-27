@@ -338,6 +338,125 @@ func test_without_rules_there_is_no_room() -> void:
 		assert_eq(_call(ann, ann, call_name, {"target": ChatRules.room_of(id), "channel_id": _channel()}), AttackRules.ERR_NO_RULES)
 
 
+# --- Simulated members ------------------------------------------------------------------------
+
+## Another world, with simulated players, and ann in the first of her simulated alliances that is open and has
+## room; its id.
+func _join_simulated(at: int = World.START) -> String:
+	world = World.new()
+	world.at = at
+	world.fill()
+	ann = world.player("ann")
+	world.sync(ann)
+	_call(ann, ann, "open_socket", {})
+	var found: Array = world.ask(ann, "alliance_search", {"name": "", "cursor": ""}).payload["alliances"].filter(
+		func(alliance: Dictionary) -> bool: return alliance["open"] and int(alliance["members"]) < int(alliance["max_members"]))
+	assert_eq(_do(ann, "join", {"alliance_id": found[0]["alliance_id"]}), "")
+	return found[0]["alliance_id"]
+
+
+## What simulated members have said in a room, oldest first, as "time text".
+func _talk(alliance: String) -> Array:
+	var lines := world.host.channels.newest(_channel(alliance), 100).filter(func(line: Dictionary) -> bool:
+		return SimulatedWorld.is_simulated({"user_id": line["sender_id"]}))
+	lines.reverse()
+	return lines.map(func(line: Dictionary) -> String: return "%d %s" % [line["create_usec"], line["content"]["text"]])
+
+
+func _tidy() -> void:
+	world._simulated.tidy(world.host.storage, world.rpcs)
+
+
+func test_simulated_members_talk_and_the_same_however_often_asked() -> void:
+	var alliance := _join_simulated(1_200_000)
+	var before := _talk(alliance)
+	assert_true(before.size() > 2, "%d lines before ann came" % before.size())
+	assert_eq(_lines(alliance)[-1], "joined " + _name(ann), "and she came after them")
+	var file := world.host.to_text()
+	world.at += 3600
+	world.sync(ann)
+	var once := _talk(alliance)
+	assert_true(once.size() > before.size())
+	var again := OnlineHost.from_dict(Backend.read_json(file, Backend.MAX_HOST_DEPTH))
+	var tokens := world.host._tokens
+	world.host = again
+	world.rpcs = OnlineRpcs.new(again, world.catalog)
+	world.fill()
+	again._tokens = tokens
+	world.at -= 3600
+	for i: int in 12:
+		world.at += 300
+		world.sync(ann)
+	assert_eq(_talk(alliance), once, "asked twelve times as when asked once")
+	for i: int in range(1, once.size()):
+		assert_true((once[i - 1] as String).to_int() < (once[i] as String).to_int())
+		assert_true((once[i - 1] as String).get_slice(" ", 1) != "", "in order")
+
+
+func test_simulated_talk_after_a_long_absence_is_short() -> void:
+	var alliance := _join_simulated()
+	var before := _talk(alliance).size()
+	world.at += 30 * 86400
+	world.sync(ann)
+	var after := _talk(alliance)
+	assert_true(after.size() - before <= SimulatedChat.SLOTS_BACK and after.size() > before, "%d lines" % (after.size() - before))
+	for line: String in after.slice(before):
+		assert_true(line.to_int() > (world.at - (SimulatedChat.SLOTS_BACK + 1) * SimulatedChat.SLOT_SECONDS) * 1_000_000)
+
+
+## Live, and to the player in the room alone.
+func test_simulated_talk_arrives_live() -> void:
+	var alliance := _join_simulated()
+	assert_eq(_join(ann, alliance), "")
+	world.host.take_pushes()
+	world.at += 7200
+	world.sync(ann)
+	var heard := _heard()
+	assert_true(heard.size() > 0 and heard.all(func(session: String) -> bool: return session == ann))
+
+
+## However many alliances an account goes through, the file has the room of the one it is in and no other, and a
+## room of an alliance it only asked to join is never made.
+func test_one_account_keeps_one_room() -> void:
+	var first := _join_simulated()
+	_tidy()
+	assert_eq(world.host.channels.rooms(), [_channel(first)] as Array[String])
+	assert_eq(_do(ann, "leave"), "")
+	_tidy()
+	assert_eq(world.host.channels.rooms(), [] as Array[String], "left to simulated players, it is let go of")
+	for object: Dictionary in world.host.storage.all("alliance"):
+		if not object["value"]["open"]:
+			_do(ann, "join", {"alliance_id": object["key"]})
+	assert_eq(world.host.channels.rooms(), [] as Array[String], "asked, and not in it")
+	var led_on := 0
+	for i: int in 3:
+		for res: String in world.catalog.resources:
+			world.bases[ann].resources[res] = world.bases[ann].capacity(res)
+		world.sync(ann)
+		var led := _found(ann, "Owls %d" % i)
+		var member := AllianceRules.new_member(SimulatedWorld.id_of(ann, 59 - i))
+		if world.stored("member", member["user_id"], member["user_id"]).get("alliance_id", "") != "":
+			_do(ann, "leave")
+			continue
+		world.rpcs._objects.begin()
+		world.rpcs.alliances.store(AllianceRules.enter(world.catalog, world.rpcs.alliances.alliance_of(led), member,
+			world.rpcs.alliances.card_of(member["user_id"]), [], world.at), world.at, member["user_id"])
+		assert_eq([_do(ann, "set_role", {"user_id": member["user_id"], "role": 1}), _do(ann, "set_role", {"user_id": member["user_id"], "role": 0}),
+			_do(ann, "leave")], ["", "", ""])
+		_tidy()
+		assert_eq(world.host.channels.rooms(), [] as Array[String], "led, passed on and left")
+		led_on += 1
+	assert_true(led_on > 0, "at least once")
+
+
+func test_what_simulated_players_say() -> void:
+	var shipped := Catalog.load_default()
+	for text: String in SimulatedChat.LINES:
+		assert_eq(ChatRules.check_text(shipped, text), "", text)
+		assert_false(text.contains("%"), text)
+	assert_true(SimulatedChat.LINES.size() % SimulatedChat.STEP != 0)
+
+
 # --- Bounds ---------------------------------------------------------------------------------
 
 ## The longest line there can be crosses a socket's limit whatever is in it, and a full room of them stays small.

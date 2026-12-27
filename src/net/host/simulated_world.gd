@@ -42,6 +42,7 @@ func fill(rpcs: OnlineRpcs) -> void:
 	rpcs.is_raider = is_simulated
 	rpcs.alliances.bots = SimulatedAlliances.new(_catalog)
 	rpcs.league.bots = SimulatedLeague.new(_catalog)
+	rpcs.chat.fill()
 
 
 ## The id of an account's simulated player `index`, from 0.
@@ -110,8 +111,8 @@ func base_of(card: Dictionary, at: int) -> BaseState:
 
 
 ## Lets go of what the simulated players would never look at, so a server that is a file on a phone stays
-## small: their logs but the newest rows, a battle its attacker has let go of, and the events no client
-## of theirs will ever ask for.
+## small: their logs but the newest rows, a battle its attacker has let go of, the talk in alliances no player is
+## in, and the events no client of theirs will ever ask for.
 func tidy(storage: HostStorage, rpcs: OnlineRpcs) -> void:
 	var kept := {}
 	var rows := storage.all(AttackRules.BATTLE_LOG).filter(func(row: Dictionary) -> bool:
@@ -122,6 +123,7 @@ func tidy(storage: HostStorage, rpcs: OnlineRpcs) -> void:
 		kept[user] = kept.get(user, 0) + 1
 		if kept[user] > LOG_KEPT or storage.find(AttackRules.BATTLE_LOG, row["key"], row["value"]["opponent"]).is_empty():
 			rpcs.forget(row)
+	rpcs.chat.tidy()
 	for inbox: Dictionary in storage.all(OnlineRpcs.INBOX):
 		if (inbox["user_id"] as String).begins_with(PREFIX):
 			storage.remove(OnlineRpcs.INBOX, inbox["key"], inbox["user_id"])

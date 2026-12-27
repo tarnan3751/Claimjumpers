@@ -12,6 +12,9 @@ extends RefCounted
 ## member by what is stored is taken out of it (changed). A join that was let in before and arrives after is taken
 ## out again by the hook behind it, which reads the membership anew: either the one sees it or the other.
 
+## The simulated members' talk, null where there are none (fill).
+var simulated: SimulatedChat
+
 var _host: OnlineHost
 var _catalog: Catalog
 var _alliances: AllianceRpcs
@@ -28,13 +31,33 @@ func _init(host: OnlineHost, catalog: Catalog, alliances: AllianceRpcs) -> void:
 	alliances.changed = changed
 
 
+## Has the simulated players talk.
+func fill() -> void:
+	simulated = SimulatedChat.new(_host, _catalog, _alliances)
+
+
+## Brings the room of a player's alliance up to date with what simulated members say.
+func catch_up(user_id: String, at: int) -> void:
+	if simulated != null:
+		var alliance := _alliances.alliance_of(_alliances.member_of(user_id)["alliance_id"])
+		if not alliance.is_empty():
+			simulated.catch_up(alliance, at)
+
+
+## The simulated world's upkeep of the rooms (SimulatedChat.tidy).
+func tidy() -> void:
+	if simulated != null:
+		simulated.tidy()
+
+
 # --- The guards -----------------------------------------------------------------
 
 ## Into their own alliance's room alone, seen, and with every line kept: how to come in is not the client's to say.
-func _before_join(user_id: String, args: Dictionary, _at: int) -> Dictionary:
+func _before_join(user_id: String, args: Dictionary, at: int) -> Dictionary:
 	var refused := _check(user_id, args.get("target"))
 	if refused != "":
 		return OnlineHost.failure(BackendResult.REJECTED, refused)
+	catch_up(user_id, at)
 	return OnlineHost.success({"target": args["target"], "type": HostChannels.ROOM, "persistence": true, "hidden": false})
 
 
@@ -48,6 +71,7 @@ func _before_send(user_id: String, args: Dictionary, at: int) -> Dictionary:
 	var refused := _check_channel(user_id, args.get("channel_id"))
 	if refused != "":
 		return OnlineHost.failure(BackendResult.REJECTED, refused)
+	catch_up(user_id, at)
 	var said := ChatRules.said(_catalog, args.get("content"))
 	refused = said["error"]
 	if refused == "":
@@ -58,9 +82,12 @@ func _before_send(user_id: String, args: Dictionary, at: int) -> Dictionary:
 	return OnlineHost.success({"channel_id": args["channel_id"], "content": said["content"]})
 
 
-func _before_list(user_id: String, args: Dictionary, _at: int) -> Dictionary:
+func _before_list(user_id: String, args: Dictionary, at: int) -> Dictionary:
 	var refused := _check_channel(user_id, args.get("channel_id"))
-	return OnlineHost.success(args) if refused == "" else OnlineHost.failure(BackendResult.REJECTED, refused)
+	if refused != "":
+		return OnlineHost.failure(BackendResult.REJECTED, refused)
+	catch_up(user_id, at)
+	return OnlineHost.success(args)
 
 
 ## "" when `room`, of any type, is the one of this player's alliance as it is stored now.
@@ -91,7 +118,11 @@ func changed(before: Dictionary, after: Dictionary, by: String, at: int) -> void
 			_host.channels.leave(session, channel_id)
 	if after.is_empty():
 		_host.channels.forget(channel_id)
-	for line: Dictionary in ChatRules.told(before, after, by):
+	var lines := ChatRules.told(before, after, by)
+	if simulated != null and not lines.is_empty():
+		# What was said before this comes before it, by those who were there.
+		simulated.catch_up(before, at)
+	for line: Dictionary in lines:
 		_host.channels.write(channel_id, "", "", ChatRules.server_line(line, _name_of(line["user_id"]), _name_of(line["by"])), at)
 
 

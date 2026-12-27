@@ -85,6 +85,7 @@ func _call(user_id: String, body: Dictionary, at: int, id: String) -> Dictionary
 	_close_late([user_id], at)
 	if id == "base_sync" and alliances.bots != null:
 		alliances.bots.catch_up(alliances, user_id, at)
+		chat.catch_up(user_id, at)
 	if id in ["targets_find", "target_scout", "attack_begin"] and _has_raids_due(user_id, at):
 		return _rejected(OnlineApi.ERR_RAIDED)
 	match id:
