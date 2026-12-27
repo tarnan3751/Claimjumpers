@@ -41,6 +41,19 @@ extends RefCounted
 ## band's target: loot_pct of the player's capacity at the scan, for each resource some building
 ## of the outpost holds.
 
+## The version of the layout written in code, the designs' (OutpostDesigns) and the sector's rules
+## (Sector) included. It goes up by one whenever a pinned output of the generator in the tests changes:
+## a raid kept by its field's inputs is then laid out as another field, and rules_stamp says so.
+const GENERATOR_VERSION: int = 1
+
+## What the generator reads of rules.expedition and of each of its bands (their ids and design
+## weights apart), for rules_stamp.
+const _RULES_FIELDS := ["margin", "jitter", "spacing", "wall_gap_cells", "slack_pct", "fields_min", "fields_max"]
+const _BAND_FIELDS := ["fields_min", "fields_max", "cc_offset", "level_offset", "density_pct", "loot_pct",
+	"wall_gaps", "deposits", "hazards", "wall_pct", "forward_pct"]
+## And of a building's level.
+const _LEVEL_FIELDS := ["requires_cc", "range_cells", "throw_cells"]
+
 const ROLE_HQ := 0
 const ROLE_STORAGE := 1
 const ROLE_COLLECTOR := 2
@@ -119,6 +132,32 @@ var _hazard_ids: Array = []
 ## The spiral's rotation (0-3) and mirror (0-1), drawn once per field.
 var _turn: int = 0
 var _mirror: int = 0
+
+
+## Which rules a field is laid out by: GENERATOR_VERSION, a dash and a hash of the data the generator
+## reads, "1-0123456789abcdef", as BattleSim.rules_stamp names a battle's. The same inputs lay out the
+## same field only under the same stamp. Only what the generator reads is hashed, so a change of
+## prices, times or names (the dev cheats' included) keeps the stamp; a field it comes to read is
+## added here. Bands, types and resources go in the catalog's order, which the layout depends on.
+static func rules_stamp(catalog: Catalog) -> String:
+	var read := [catalog.grid_size.x, catalog.grid_size.y, catalog.wall_cost_units,
+		BattleSim.whole_values(catalog.expedition, _RULES_FIELDS)]
+	for band: Dictionary in catalog.expedition_bands():
+		read.append_array([str(band["id"]), BattleSim.whole_values(band, _BAND_FIELDS),
+			BattleSim.whole_values(band["designs"], Catalog.OUTPOST_DESIGNS)])
+	for res: String in catalog.resources:
+		read.append_array([res, catalog.loot_pct(res)])
+	for type: String in catalog.types():
+		read.append_array([type, catalog.battle_class(type), catalog.size_of(type), catalog.targets_of(type)])
+		for cc: int in range(1, catalog.max_cc_level() + 1):
+			read.append(catalog.max_count(type, cc))
+		for level: int in range(1, catalog.max_level(type) + 1):
+			var stats := catalog.level_stats(type, level)
+			var storage: Dictionary = stats.get("storage", {})
+			read.append_array([BattleSim.whole_values(stats, _LEVEL_FIELDS), storage.is_empty(),
+				BattleSim.whole_values(storage, catalog.resources),
+				BattleSim.whole_values(stats.get("produces", {}), catalog.resources)])
+	return "%d-%s" % [GENERATOR_VERSION, JSON.stringify(read).sha256_text().left(16)]
 
 
 ## The field `index` of the state's sector; {} for an index that is not a field.

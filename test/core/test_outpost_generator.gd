@@ -112,7 +112,7 @@ func test_no_building_inside_the_walls_is_reached_but_through_a_gap() -> void:
 func test_every_design_lays_out_a_valid_outpost_at_every_level() -> void:
 	for design: String in Catalog.OUTPOST_DESIGNS:
 		var built := 0
-		for forced: Catalog in [_forced({design: 1}), _roomy({design: 1})]:
+		for forced: Catalog in [_forced({design: 1}), Fixtures.roomy_catalog({design: 1})]:
 			for cc: int in range(1, 11):
 				for index: int in Sector.field_count_of(forced, 7, 0):
 					var field := OutpostGenerator.generate_field(forced, 7, 0, index, cc, _capacity(cc))
@@ -131,7 +131,7 @@ func test_every_design_lays_out_a_valid_outpost_at_every_level() -> void:
 
 func test_every_design_draws_each_of_its_variants() -> void:
 	for design: String in Catalog.OUTPOST_DESIGNS:
-		var forced := _roomy({design: 1})
+		var forced := Fixtures.roomy_catalog({design: 1})
 		var seen := {}
 		for seed_value: int in range(1, 16):
 			for cc: int in [6, 10]:
@@ -377,7 +377,7 @@ func test_the_core_room_is_a_ring_once_its_lines_stand() -> void:
 
 
 func test_a_citadel_holds_its_defences_between_closed_rings() -> void:
-	var walled := _roomy({"citadel": 1})
+	var walled := Fixtures.roomy_catalog({"citadel": 1})
 	var checked := 0
 	for seed_value: int in range(1, 9):
 		for index: int in Sector.field_count_of(walled, seed_value, 0):
@@ -399,7 +399,7 @@ func test_a_citadel_holds_its_defences_between_closed_rings() -> void:
 
 
 func test_the_bastions_pods_hold_a_defence_each() -> void:
-	var walled := _roomy({"bastions": 1})
+	var walled := Fixtures.roomy_catalog({"bastions": 1})
 	var checked := 0
 	for seed_value: int in range(1, 9):
 		for index: int in Sector.field_count_of(walled, seed_value, 0):
@@ -426,7 +426,7 @@ func test_the_bastions_pods_hold_a_defence_each() -> void:
 
 
 func test_a_courtyards_court_holds_nothing_but_traps() -> void:
-	var walled := _roomy({"courtyard": 1})
+	var walled := Fixtures.roomy_catalog({"courtyard": 1})
 	var checked := 0
 	for seed_value: int in range(1, 9):
 		for index: int in Sector.field_count_of(walled, seed_value, 0):
@@ -447,7 +447,7 @@ func test_a_courtyards_court_holds_nothing_but_traps() -> void:
 func test_a_pinwheel_has_no_straight_lane_to_its_command_center() -> void:
 	# Every straight line in from the field's edge to the Command Center crosses two wall lines at
 	# least: the spokes stand and no gap lines up with the core.
-	var walled := _roomy({"pinwheel": 1})
+	var walled := Fixtures.roomy_catalog({"pinwheel": 1})
 	var checked := 0
 	for seed_value: int in range(1, 9):
 		for cc: int in [6, 8, 10]:
@@ -463,7 +463,7 @@ func test_a_pinwheel_has_no_straight_lane_to_its_command_center() -> void:
 
 
 func test_a_citadel_holds_its_command_center_three_lines_in_from_three_sides() -> void:
-	var walled := _roomy({"citadel": 1})
+	var walled := Fixtures.roomy_catalog({"citadel": 1})
 	var checked := 0
 	for seed_value: int in range(1, 9):
 		for index: int in Sector.field_count_of(walled, seed_value, 0):
@@ -485,7 +485,7 @@ func test_no_room_stands_empty() -> void:
 	var weights := {}
 	for design: String in Catalog.OUTPOST_DESIGNS:
 		weights[design] = 1
-	var catalogs: Array[Catalog] = [catalog, _forced(weights), _roomy(weights)]
+	var catalogs: Array[Catalog] = [catalog, _forced(weights), Fixtures.roomy_catalog(weights)]
 	for n: int in catalogs.size():
 		var walled := catalogs[n]
 		for cc: int in range(1, 11):
@@ -548,7 +548,7 @@ func test_the_designs_are_pinned() -> void:
 	var weights := {}
 	for design: String in Catalog.OUTPOST_DESIGNS:
 		weights[design] = 1
-	var walled := _roomy(weights)
+	var walled := Fixtures.roomy_catalog(weights)
 	for index: int in Sector.field_count_of(walled, 7, 0):
 		var field := OutpostGenerator.generate_field(walled, 7, 0, index, 10, _capacity(10))
 		var cell: Array = []
@@ -812,21 +812,6 @@ func _forced(designs: Dictionary, density: int = -1) -> Catalog:
 			band["wall_pct"] = 100
 			if density >= 0:
 				band["density_pct"] = density)
-
-
-## A roomy expedition catalog for the designs that need a large field and many walls (the citadel's
-## three rings, the bastions' pods): the shipped 48x48 field, three times the fixture's walls, every
-## band weighing the designs as `designs` and building every wall.
-func _roomy(designs: Dictionary) -> Catalog:
-	return Fixtures.expedition_catalog(func(rules: Dictionary) -> void:
-		rules["grid"] = {"width": 48, "height": 48}
-		for band: Dictionary in rules["expedition"]["bands"]:
-			band["designs"] = designs.duplicate()
-			band["wall_pct"] = 100,
-		func(buildings: Dictionary) -> void:
-			var counts: Array = buildings["wall"]["max_count"]
-			for n: int in counts.size():
-				counts[n] = int(counts[n]) * 3)
 
 
 func _rect_of(ring: Dictionary) -> Rect2i:

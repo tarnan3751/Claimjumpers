@@ -116,6 +116,20 @@ static func expedition_catalog(change: Callable = Callable(), change_buildings: 
 	return Catalog.from_json(JSON.stringify(rules), JSON.stringify(buildings), JSON.stringify(units))
 
 
+## The expedition catalog on the shipped grid with three times the walls, all of them drawn, and every
+## band's `designs` weighed so: every design has room, at every variant.
+static func roomy_catalog(designs: Dictionary) -> Catalog:
+	return expedition_catalog(func(rules: Dictionary) -> void:
+		rules["grid"] = {"width": 48, "height": 48}
+		for band: Dictionary in rules["expedition"]["bands"]:
+			band["designs"] = designs.duplicate()
+			band["wall_pct"] = 100,
+		func(buildings: Dictionary) -> void:
+			var counts: Array = buildings["wall"]["max_count"]
+			for n: int in counts.size():
+				counts[n] = int(counts[n]) * 3)
+
+
 ## The battle catalog with the online rules of online.json. `change` may edit the parsed rules
 ## first. Their numbers: Command Center 1 and up, one level either way; points within 100, by 50;
 ## two targets, a new set after 100 s; a player seen under 10 s ago is safe; 10 s past the battle's

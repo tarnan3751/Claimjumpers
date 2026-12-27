@@ -117,9 +117,9 @@ static func rules_stamp(battle_catalog: Catalog) -> String:
 			battle_catalog.targets_of(type), battle_catalog.is_hidden(type)])
 		for level: int in range(1, battle_catalog.max_level(type) + 1):
 			var stats := battle_catalog.level_stats(type, level)
-			read.append(_values(stats, _BUILDING_FIELDS))
+			read.append(whole_values(stats, _BUILDING_FIELDS))
 			for amounts: String in ["storage", "produces"]:
-				read.append(_values(stats.get(amounts, {}), battle_catalog.resources))
+				read.append(whole_values(stats.get(amounts, {}), battle_catalog.resources))
 	var units := battle_catalog.unit_types().duplicate()
 	units.sort()
 	for unit: String in units:
@@ -129,12 +129,12 @@ static func rules_stamp(battle_catalog: Catalog) -> String:
 		for building_class: String in BattleLayout.CLASS_NAMES:
 			read.append(battle_catalog.unit_damage_pct(unit, building_class))
 		for level: int in range(1, battle_catalog.unit_max_level(unit) + 1):
-			read.append(_values(battle_catalog.unit_level_stats(unit, level), Catalog.UNIT_LEVEL_WHOLE_FIELDS))
+			read.append(whole_values(battle_catalog.unit_level_stats(unit, level), Catalog.UNIT_LEVEL_WHOLE_FIELDS))
 	for ability: String in battle_catalog.ability_types():
 		var effect := battle_catalog.ability_effect(ability)
 		read.append_array([ability, effect, battle_catalog.ability_radius(ability)])
 		for level: int in range(1, battle_catalog.ability_max_level(ability) + 1):
-			read.append(_values(battle_catalog.ability_level_stats(ability, level),
+			read.append(whole_values(battle_catalog.ability_level_stats(ability, level),
 				Catalog.EFFECT_FIELDS.get(effect, [])))
 	return "%d-%s" % [RULES_VERSION, JSON.stringify(read).sha256_text().left(16)]
 
@@ -442,8 +442,9 @@ func state_hash() -> int:
 
 # --- Internals -----------------------------------------------------------------
 
-## The whole numbers of `fields` in `stats`, 0 where it has none, as the sim reads them.
-static func _values(stats: Dictionary, fields: Array) -> Array[int]:
+## The whole numbers of `fields` in `stats`, 0 where it has none, for a stamp (rules_stamp, and
+## OutpostGenerator's).
+static func whole_values(stats: Dictionary, fields: Array) -> Array[int]:
 	var values: Array[int] = []
 	for field: String in fields:
 		values.append(int(stats.get(field, 0)))

@@ -93,7 +93,7 @@ queries. `OutpostGenerator.generate(catalog, state, index)` lays out a field of 
    counts as much as their offsets) or to the layout (the designs of 2026-12-23 among them) lays an
    old record's field out differently, and its commands then play another battle. The battle rules'
    stamp (`battle.md`, **The rules' stamp**) covers the data the sim reads, not
-   `rules.expedition` or the generator's code, so it does not tell such a record apart.
+   `rules.expedition` or the generator's code; the generator's own does (**The generator's stamp**).
 4. `{"op": "scan"}` starts the next epoch once the cooldown allows.
 
 In the game: the HUD's Expedition button opens the system map in the base's place, a planet a field
@@ -112,6 +112,30 @@ layer should call `apply` directly and read its code rather than check and then 
 two layouts.
 
 There is no expedition cost in this step: the army spent is the cost and the scan the gate.
+
+## The generator's stamp
+
+An expedition's raid is kept by its field's inputs, so it plays again only while they lay the same
+field out. `OutpostGenerator.rules_stamp(catalog)` names the rules they are laid out by, in the shape of
+`BattleSim.rules_stamp`: `"<version>-<hash>"`, `1-` and sixteen hex digits.
+
+- **The version** is `OutpostGenerator.GENERATOR_VERSION`, for what is written in code: the generator,
+  the designs (`OutpostDesigns`) and the sector's rules (`Sector`). **It is bumped whenever a pinned
+  output of the generator in the tests changes**. The pins are whole
+  fields: every variant of every design at Command Center 6 and 10, and the compact's
+  (`test_every_variant_of_every_design_is_pinned_whole`), every field of an epoch at every level on the
+  fixture's own rules (`test_the_fields_are_pinned_whole`), and `test_the_designs_are_pinned`. A change to
+  the fixture data alone moves a pin without a bump.
+- **The hash** covers the data the generator reads and nothing else: the grid, the wall's path cost,
+  `rules.expedition` but for `scan_seconds`, the resources with their loot percents, and each
+  building's class, size, targets and `max_count` with, by level, its `requires_cc`, range, throw,
+  storage and production. Prices, times and names are left out, so a catalog with the dev cheats
+  applied has the stamp of one without.
+
+Bands, types and resources are hashed in the catalog's order, which the layout depends on. A field the
+generator comes to read must join `rules_stamp`; `test_generator_stamp.gd` changes every number of
+the fixture data in turn and fails on one that is neither in the stamp nor on its list of numbers the
+generator does not read.
 
 ## The outpost generator
 
