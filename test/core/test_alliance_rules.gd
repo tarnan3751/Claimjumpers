@@ -235,6 +235,61 @@ func test_descriptions_and_emblems() -> void:
 	assert_eq(_found("ann", "The Foxes", true, {"emblem": {"shape": 3, "colour": 2}}), "")
 
 
+## What a founding is refused for, in the order it is reported in when there is more than one reason.
+const FOUND_ORDER := ["in_alliance", "base_moved_on", "alliance_exists", "needs_beacon", "bad_name", "bad_description",
+	"bad_emblem", "name_taken", "cannot_afford"]
+## The same of joining, or asking to.
+const JOIN_ORDER := ["needs_beacon", "in_alliance", "no_such_alliance", "alliance_full", "already_asked", "too_many_requests",
+	"alliance_has_too_many_requests"]
+
+
+## Every set of `order`'s entries, each of them in its order.
+func _sets(order: Array) -> Array:
+	return range(1 << order.size()).map(func(bits: int) -> Array:
+		return order.filter(func(fault: String) -> bool: return bits >> order.find(fault) & 1 == 1))
+
+
+## Ann's stored base, without a Beacon and short of the cost when `faults` say so.
+func _base_with(faults: Array) -> Dictionary:
+	_player("ann", 500, func(state: BaseState) -> void:
+		if faults.has("needs_beacon"):
+			state.buildings.erase(state.buildings.keys().back())
+		if faults.has("cannot_afford"):
+			state.resources["crystal"] = 0)
+	return _of("base", "ann")
+
+
+func test_of_several_faults_of_a_founding_the_first_is_told() -> void:
+	for faults: Array in _sets(FOUND_ORDER):
+		var base := _base_with(faults)
+		var member := AllianceRules.new_member("ann")
+		member["alliance_id"] = "another" if faults.has("in_alliance") else ""
+		var wanted := {"name": "a" if faults.has("bad_name") else "The Foxes", "description": "a\nb" if faults.has("bad_description") else "",
+			"open": true, "emblem": {"shape": 99 if faults.has("bad_emblem") else 1, "colour": 2},
+			"seq": int(base["seq"]) + (1 if faults.has("base_moved_on") else 0)}
+		var there := {"alliance_id": "new"} if faults.has("alliance_exists") else {}
+		var named := {"alliance_id": "theirs"} if faults.has("name_taken") else {}
+		var answer := AllianceRules.found(catalog, wanted, "new", there, base, member, _of("player", "ann"), named, [], NOW + 1000)
+		assert_eq(answer["error"], faults[0] if not faults.is_empty() else "", str(faults))
+
+
+func test_of_several_faults_of_a_join_the_first_is_told() -> void:
+	for faults: Array in _sets(JOIN_ORDER):
+		var base := _base_with(faults)
+		var member := AllianceRules.new_member("ann")
+		member["alliance_id"] = "another" if faults.has("in_alliance") else ""
+		member["requests"] = (["theirs"] if faults.has("already_asked") else []) + (["b", "c"] if faults.has("too_many_requests") else [])
+		var people := func(count: int) -> Array: return range(count).map(func(i: int) -> Dictionary:
+			return {"user_id": "u%d" % i, "role": mini(i, 2), "joined_at": 0, "points": 0, "at": 0})
+		var alliance := {"alliance_id": "theirs", "name": "Theirs", "description": "", "open": false, "emblem": {"shape": 0, "colour": 0},
+			"points": 0, "members": people.call(5 if faults.has("alliance_full") else 1),
+			"requests": people.call(3 if faults.has("alliance_has_too_many_requests") else 0)}
+		if faults.has("no_such_alliance"):
+			alliance = {}
+		var answer := AllianceRules.join(catalog, base, alliance, member, _of("player", "ann"), [], NOW + 1000)
+		assert_eq(answer["error"], faults[0] if not faults.is_empty() else "", str(faults))
+
+
 # --- Coming in ------------------------------------------------------------------
 
 func test_an_open_alliance_lets_in_and_a_closed_one_is_asked() -> void:
