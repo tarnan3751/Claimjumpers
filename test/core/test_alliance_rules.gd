@@ -375,6 +375,41 @@ func _state_of(base: Dictionary) -> BaseState:
 	return state
 
 
+# --- Who hears that it changed ----------------------------------------------------
+
+## Every kind of change: who is told to look again, among ann the leader, olaf an officer, pia and pim plain members,
+## and rob, who asks.
+func test_who_is_told_that_an_alliance_changed() -> void:
+	var told_by := func(by: String, act: Callable) -> Array:
+		objects = {}
+		_people()
+		_player("sam")
+		var before := _of("alliance", "of-ann")
+		assert_eq(act.call(), "")
+		return AllianceRules.nudged(before, _of("alliance", "of-ann"), by)
+	var of_ann := func() -> Dictionary: return _of("alliance", "of-ann")
+	assert_eq(told_by.call("ann", func() -> String: return _role("ann", "pia", 1)), ["olaf", "pia", "pim"], "a role")
+	assert_eq(told_by.call("ann", func() -> String: return _role("ann", "olaf", 2)), ["olaf", "pia", "pim"], "a role taken")
+	assert_eq(told_by.call("ann", func() -> String: return _role("ann", "olaf", 0)), ["olaf", "pia", "pim"], "the lead")
+	assert_eq(told_by.call("olaf", func() -> String: return _kick("olaf", "pia")), ["ann", "pim"], "put out, who is not told")
+	assert_eq(told_by.call("pim", func() -> String: return _leave("pim")), ["ann", "olaf", "pia"], "left")
+	assert_eq(told_by.call("ann", func() -> String: return _accept("ann", "rob", "ann")), ["olaf", "pia", "pim", "rob"], "let in, who is one of them")
+	assert_eq(told_by.call("ann", func() -> String:
+		return _keep(AllianceRules.change(catalog, "ann", of_ann.call(), "Other words", false))), ["olaf", "pia", "pim"], "the settings")
+	assert_eq(told_by.call("sam", func() -> String: return _join("sam", "ann")), ["ann", "olaf"], "asked: those who may answer")
+	assert_eq(told_by.call("rob", func() -> String:
+		return _keep(AllianceRules.cancel(of_ann.call(), _of("member", "rob"), _of("player", "rob")))), ["ann", "olaf"], "taken back")
+	assert_eq(told_by.call("olaf", func() -> String:
+		return _keep(AllianceRules.decline("olaf", of_ann.call(), _of("member", "rob"), _of("player", "rob")))), ["ann"], "declined")
+	assert_eq(told_by.call("ann", func() -> String: return _role("ann", "olaf", 1)), [], "nothing")
+	objects = {}
+	_people()
+	assert_eq(AllianceRules.nudged(of_ann.call(), AllianceRules.with_points(of_ann.call(), "pia", 900)["value"], "pia"), [], "points")
+	assert_eq(AllianceRules.nudged(of_ann.call(), {}, "ann"), [], "dissolved")
+	var open: Dictionary = of_ann.call().merged({"open": true}, true)
+	assert_eq(AllianceRules.nudged(of_ann.call(), open, "ann"), ["olaf", "pia", "pim"], "opened")
+
+
 # --- Coming in ------------------------------------------------------------------
 
 func test_an_open_alliance_lets_in_and_a_closed_one_is_asked() -> void:

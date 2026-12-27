@@ -216,11 +216,19 @@ func push(user_id: String, notice: Dictionary) -> void:
 	_pushes.append({"user_id": user_id, "notice": notice})
 
 
+## The same for one that says no more said twice: not queued while one with its id waits for the user.
+func push_once(user_id: String, notice: Dictionary) -> void:
+	if not _pushes.any(func(push: Dictionary) -> bool:
+			return push["user_id"] == user_id and push["notice"]["id"] == notice["id"]):
+		push(user_id, notice)
+
+
 ## The file has not what the queued pushes tell of, so they wait for the next request: the newest
 ## OnlineApi.PUSHES_WAITING of the notices, and of the lines. A notice that goes is made good as any lost push is: news
-## that is kept (notify) is in its player's list, and one of an attack only hurries the next sync. A line that goes
-## would leave a hole in a room its connection takes for whole, so such a connection is to be ended, as the real
-## server ends one with too much waiting: the names of those, for the transport.
+## that is kept (notify) is in its player's list, one of an attack only hurries the next sync, and one that an alliance
+## changed the next look at it. A line that goes would leave a hole in a room its connection takes for whole, so such
+## a connection is to be ended, as the real server ends one with too much waiting: the names of those, for the
+## transport.
 func hold_pushes() -> Array[String]:
 	_pushes = _pushes.slice(maxi(0, _pushes.size() - OnlineApi.PUSHES_WAITING))
 	return channels.hold_pushes()

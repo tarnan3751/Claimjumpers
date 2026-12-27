@@ -72,6 +72,115 @@ func _told(user: String) -> Array:
 	return page["notifications"].map(func(notice: Dictionary) -> String: return notice["subject"])
 
 
+# --- The nudge ----------------------------------------------------------------------
+
+## Who has been pushed that an alliance changed since the last look, by the names given, each with its alliance.
+func _nudged(names: Dictionary) -> Array:
+	var pushes := world.host.take_pushes().filter(func(push: Dictionary) -> bool:
+		return push.has("notice") and push["notice"]["code"] == OnlineApi.NOTICE_ALLIANCE)
+	for push: Dictionary in pushes:
+		assert_true(Backend.is_notice(push["notice"]))
+		assert_eq([push["notice"]["content"].keys(), push["notice"]["sender_id"]], [["alliance_id"], ""], "nothing but which")
+	var told := pushes.map(func(push: Dictionary) -> String: return "%s of %s" % [names[push["user_id"]], names[push["notice"]["content"]["alliance_id"]]])
+	told.sort()
+	return told
+
+
+## Each change through the door: its members are pushed, as the rule says, and nobody of another alliance or of none,
+## nor the one put out; and nothing of it is kept.
+func test_members_are_nudged() -> void:
+	var names := {}
+	var users: Array[String] = []
+	for name: String in ["ann", "bob", "cid", "dan", "eve"]:
+		users.append(world.player(name))
+		world.sync(users[-1])
+		names[users[-1]] = name
+	var ann := users[0]
+	var bob := users[1]
+	var cid := users[2]
+	var foxes := _found(ann, "The Foxes", true)
+	var owls := _found(users[4], "The Owls")
+	names.merge({foxes: "foxes", owls: "owls"})
+	assert_eq(_nudged(names), [], "founding one tells nobody")
+	assert_eq(_do(bob, "join", {"alliance_id": foxes}), "")
+	assert_eq(_nudged(names), ["ann of foxes"])
+	_do(ann, "set_role", {"user_id": bob, "role": 1})
+	assert_eq(_nudged(names), ["bob of foxes"])
+	_do(ann, "settings", {"description": "", "open": false})
+	assert_eq(_nudged(names), ["bob of foxes"])
+	_do(cid, "join", {"alliance_id": owls})
+	assert_eq(_nudged(names), ["eve of owls"])
+	_do(cid, "join", {"alliance_id": foxes})
+	assert_eq(_nudged(names), ["ann of foxes", "bob of foxes"], "one who asks, those who can answer")
+	_do(cid, "cancel", {"alliance_id": foxes})
+	assert_eq(_nudged(names), ["ann of foxes", "bob of foxes"], "and one who asks no more")
+	_do(cid, "join", {"alliance_id": foxes})
+	_nudged(names)
+	_do(bob, "accept", {"user_id": cid})
+	assert_eq(_nudged(names), ["ann of foxes", "cid of foxes", "eve of owls"], "let in here, who asks there no more")
+	_do(users[3], "join", {"alliance_id": foxes})
+	assert_eq(_nudged(names), ["ann of foxes", "bob of foxes"], "nothing for a plain member of what they cannot see")
+	_do(ann, "kick", {"user_id": cid})
+	assert_eq(_nudged(names), ["bob of foxes"], "and nothing for who is out")
+	_do(bob, "leave")
+	assert_eq(_nudged(names), ["ann of foxes"])
+	assert_eq(_told(ann), ["asked"], "none of it is kept: dan's request alone")
+
+
+## Waiting for a write, the nudges of one alliance are one a member however much is changed, beside the news, which is
+## replaced and taken back as ever and is not crowded out.
+func test_nudges_that_wait_are_one_a_member() -> void:
+	var ann := world.player("ann")
+	var bob := world.player("bob")
+	var cid := world.player("cid")
+	for user: String in [ann, bob, cid]:
+		world.sync(user)
+	var foxes := _found(ann, "The Foxes", true)
+	_do(bob, "join", {"alliance_id": foxes})
+	_do(ann, "settings", {"description": "", "open": false})
+	world.host.take_pushes()
+	for i: int in 20:
+		assert_eq(_do(ann, "set_role", {"user_id": bob, "role": 1 + i % 2}), "")
+		world.host.hold_pushes()
+	for i: int in 10:
+		assert_eq(_do(cid, "join" if i % 2 == 0 else "cancel", {"alliance_id": foxes}), "")
+		world.host.hold_pushes()
+	var waiting := world.host.take_pushes().map(func(push: Dictionary) -> String:
+		return "%s %s" % [world.host.username_of(push["user_id"]), push["notice"]["subject"]])
+	var a := world.host.username_of(ann)
+	var b := world.host.username_of(bob)
+	assert_eq([waiting.count(b + " alliance_changed"), waiting.count(a + " alliance_changed")], [1, 1])
+	assert_eq([waiting.count(b + " promoted") + waiting.count(b + " demoted"), waiting.count(a + " asked")], [20, 5], "the news waits as it did")
+	assert_eq([_told(ann), _told(bob)], [[], ["promoted", "demoted"]], "and is kept, replaced and taken back as it was")
+	# Told, the next change is pushed again.
+	_do(ann, "set_role", {"user_id": bob, "role": 1})
+	_do(ann, "set_role", {"user_id": bob, "role": 2})
+	assert_eq(_nudged({bob: "bob", foxes: "foxes"}), ["bob of foxes"])
+	# The cap holds with them in it, the newest staying.
+	for i: int in OnlineApi.PUSHES_WAITING + 10:
+		world.host.notify(bob, {"subject": "s%d" % i, "code": 1, "content": {}, "sender_id": ""}, world.at)
+	_do(ann, "set_role", {"user_id": bob, "role": 1})
+	world.host.hold_pushes()
+	assert_eq([world.host._pushes.size(), world.host._pushes.filter(func(push: Dictionary) -> bool:
+		return push["notice"]["code"] == OnlineApi.NOTICE_ALLIANCE).size()], [OnlineApi.PUSHES_WAITING, 1])
+
+
+## Simulated members hear nothing, and what they do is told to the player.
+func test_simulated_members_are_not_nudged() -> void:
+	world.fill()
+	var ann := world.player("ann")
+	world.sync(ann)
+	var id := _found(ann, "The Foxes", true)
+	world.ask(ann, "alliance_get", {"alliance_id": id})
+	world.host.take_pushes()
+	world.at += 1800
+	world.ask(ann, "alliance_get", {"alliance_id": id})
+	assert_true(_roles(id).size() > 1, "somebody has come")
+	assert_eq(_nudged({ann: "ann", id: "foxes"}), ["ann of foxes"], "however many")
+	_do(ann, "settings", {"description": "x", "open": true})
+	assert_eq(_nudged({}), [])
+
+
 # --- The calls ----------------------------------------------------------------------
 
 func test_founding_charges_the_base_once() -> void:

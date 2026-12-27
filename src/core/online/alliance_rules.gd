@@ -454,6 +454,30 @@ static func requests_seen(alliance: Dictionary, user_id: String) -> Array:
 	return (alliance["requests"] as Array).duplicate(true) if role >= 0 and role <= OFFICER else []
 
 
+## Who is to be told that an alliance is not what it was, `by` having changed it, so that they look again if they are
+## looking: its members as they are now, when who is in it, a role or its settings changed, and only those who may
+## answer a request when nothing but the requests did, since nobody else sees any. Not `by`, who has the answer, and
+## nobody for points alone.
+static func nudged(before: Dictionary, after: Dictionary, by: String) -> Array[String]:
+	var told: Array[String] = []
+	if after.is_empty():
+		return told
+	var shown := func(alliance: Dictionary) -> Array:
+		return [alliance["description"], alliance["open"], (alliance["members"] as Array).map(func(entry: Dictionary) -> Array:
+			return [entry["user_id"], int(entry["role"])])]
+	var askers := func(alliance: Dictionary) -> Array:
+		return (alliance["requests"] as Array).map(func(entry: Dictionary) -> String: return entry["user_id"])
+	var least := PLAIN
+	if shown.call(before) == shown.call(after):
+		if askers.call(before) == askers.call(after):
+			return told
+		least = OFFICER
+	for entry: Dictionary in after["members"]:
+		if int(entry["role"]) <= least and entry["user_id"] != by:
+			told.append(entry["user_id"])
+	return told
+
+
 # --- Internals -----------------------------------------------------------------
 
 static func _new_alliance(wanted: Dictionary, alliance_id: String, creator: String, now: int) -> Dictionary:

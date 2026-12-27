@@ -24,6 +24,9 @@ const TAKEN_OVER := "taken_over"
 const ERR_CLOCK := "clocks_disagree"
 ## A notification's code: this player's base was attacked.
 const NOTICE_ATTACKED := 1
+## And one that is pushed and never kept: something of this player's alliance, content's `alliance_id`, has changed.
+const NOTICE_ALLIANCE := 2
+const ALLIANCE_NUDGE := "alliance_changed"
 ## The most events one answer brings, the oldest first: a base left for long has the rest with the next.
 const EVENTS_SENT := 500
 ## What a player is told of what others did to their alliance (AllianceRules.TOLD_*, a notice's subject), and

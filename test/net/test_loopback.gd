@@ -698,6 +698,45 @@ func test_what_cannot_be_written_is_pushed_to_nobody() -> void:
 	DirAccess.remove_absolute(path)
 
 
+## Members of an alliance hear over the socket that it changed, once its change is in the file and not before.
+func test_a_nudge_waits_for_the_write() -> void:
+	var path := _file("nudge")
+	_open(path)
+	var other := net.client()
+	var users: Array[String] = []
+	var catalog := Loopback.World.online_catalog()
+	for each: LoopbackBackend in [backend, other]:
+		users.append(net.sign_in(each, "device-number-%d-of-two" % users.size()))
+		var state := Loopback.World.base(catalog, net.at - 100_000)
+		for i: int in 2:
+			var save := state.to_dict()
+			save.erase("raids")
+			var synced := net.run(each.call_rpc.bind("base_sync", {"request_id": "sync-%d" % i, "battle_rules": BattleSim.rules_stamp(catalog),
+				"device": "d", "account": state.online_account, "seq": state.online_seq, "rev": -1, "starting": true, "take_over": false, "base": save}))
+			for event: Dictionary in synced.payload.get("events", []):
+				state.apply(event, net.at)
+		assert_true(net.run(each.open_socket).ok)
+	var made := net.run(backend.call_rpc.bind("alliance_found", {"request_id": "f", "name": "Foxes", "description": "", "open": true,
+		"emblem": {"shape": 0, "colour": 0}, "seq": 0}))
+	var id: String = made.payload["alliance"]["alliance_id"]
+	var heard: Array[Dictionary] = []
+	backend.notification_received.connect(func(notice: Dictionary) -> void: heard.append(notice))
+	DirAccess.make_dir_absolute(path + AtomicFile.TEMPORARY)
+	var join := other.call_rpc.bind("alliance_join", {"request_id": "j", "alliance_id": id})
+	assert_eq(net.run(join).code, BackendResult.TIMEOUT)
+	for i: int in 50:
+		net.pump()
+		OS.delay_msec(1)
+	assert_eq(heard, [] as Array[Dictionary])
+	DirAccess.remove_absolute(path + AtomicFile.TEMPORARY)
+	assert_true(net.run(join).ok, "asked again")
+	assert_true(net.settle(func() -> bool: return not heard.is_empty()))
+	assert_eq([heard.size(), heard[0]["code"], heard[0]["content"]], [1, OnlineApi.NOTICE_ALLIANCE, {"alliance_id": id}])
+	assert_eq(net.run(backend.list_notifications).payload["notifications"], [], "and it is not kept")
+	_close()
+	DirAccess.remove_absolute(path)
+
+
 ## What waits is bounded, and the oldest goes: a notice that is kept is in its player's list all the same.
 func test_only_so_much_waits_for_a_write() -> void:
 	var path := _file("many wait")

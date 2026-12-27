@@ -184,8 +184,11 @@ func store(answer: Dictionary, at: int, by: String = "") -> String:
 	if refused != "":
 		return refused
 	for change: Array in changes:
-		if changed.is_valid() and not (change[0] as Dictionary).is_empty():
+		if (change[0] as Dictionary).is_empty():
+			continue
+		if changed.is_valid():
 			changed.call(change[0], change[1], by, at)
+		_nudge(change[0], change[1], by, at)
 	for notice: Dictionary in answer["notices"]:
 		if bots != null and SimulatedWorld.is_simulated(notice):
 			continue
@@ -195,6 +198,15 @@ func store(answer: Dictionary, at: int, by: String = "") -> String:
 		_host.notify(notice["user_id"], {"subject": notice["kind"], "code": OnlineApi.ALLIANCE_NOTICES[notice["kind"]],
 			"content": notice["content"], "sender_id": ""}, at)
 	return ""
+
+
+## Has whoever the rule names look at their alliance again, if they are looking (AllianceRules.nudged). Pushed and not
+## kept: whoever misses it sees the change the next time they look.
+func _nudge(before: Dictionary, after: Dictionary, by: String, at: int) -> void:
+	for user: String in AllianceRules.nudged(before, after, by):
+		if bots == null or not SimulatedWorld.is_simulated({"user_id": user}):
+			_host.push_once(user, {"id": "changed:" + after["alliance_id"], "subject": OnlineApi.ALLIANCE_NUDGE,
+				"code": OnlineApi.NOTICE_ALLIANCE, "content": {"alliance_id": after["alliance_id"]}, "sender_id": "", "create_time": at})
 
 
 ## How a player stands: {"alliance": theirs (AllianceRules.standing), "alliance_requests": the ids of those
