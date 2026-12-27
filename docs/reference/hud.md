@@ -196,6 +196,7 @@ area**), every other part. The root comes after the panel, so its parts draw ove
 | Info panel | bottom, 716 wide, between Expedition and Build | The building's picture on its tile, its name, its level's chip and the close button; a row per stat with its mark and bar; Upgrade (or its progress while busy, or "MAX LEVEL"), Train, Make or Research, and Move (**Info panel**). |
 | Battle log button | top right, under the gear, 16 px below it (`LOG_GAP`), 124×56 (`LOG_SIZE`) | "LOG" in Bangers 27 in ink on paper (`LogButton`, slanted, a 5 px shadow), a secondary button, after the `damage` mark, a blast, 34 across, sinking with it. Opens the Battle log (**Battle log**). It stands there because the bottom corners are full at a phone's measure (on a 16:9 screen Build and Train are already compact beside the info panel) and the top left is the meters' and the debug row's, while the column under the gear is empty, inside the thumb's reach and clear of every panel but the settings, which open over it. Hidden while Expedition is. |
 | Shield chip | top right, under the Log button, 14 px below it (`SHIELD_GAP`) | While the player's shield stands: the `shield` mark at 30 px and its time left (`Format.duration`) in Bangers 24 in ink on a paper chip (`ShieldChip`, slanted, a 5 px shadow), set by `set_shield(until)` and counted down by the refresh the second's tick makes, never per frame; it goes as the shield ends. It stands there because the top row has no room for it on a phone (the meters and the drones reach nearly to the gear) and the bottom corners are full, while under the Log button the screen's edge is free above every bottom panel. It stops a touch on it, as the meters do. |
+| Defence report | the middle of the screen, over the dimmed base | What happened while the player was away (**Defence report**). |
 | Battle log | bottom, the screen's full width | Slides up in the build panel's place: the battles kept, a card each, with Replay (**Battle log**). |
 | Army panel | bottom, the screen's full width | Slides up in the build panel's place: a producer's training, the Foundry's making or the lab's research, its cards beside a queue column (**Army panel**); opened by Train, the Train panel, a tab per training building type (**Train panel**). |
 | Toast | top centre, 96 down (`TOAST_TOP`), clear of the top bar; while the system map is open, in its header (**Messages**) | A yellow caption box with its kind's mark and a line (**Messages**), that fades out after 1.8 s over 0.6 s, then hides. |
@@ -989,6 +990,24 @@ takes (`BaseState.raid_setup`) and its record whole, as raids load unchecked. It
 view's replay mode (`battle-view.md`, **Replays**); one that cannot is toasted, "That battle can't be
 replayed".
 
+## Defence report
+
+`DefenceReport` (`defence_report.gd`): what happened to the base while the player was away, a floating panel
+640 wide in the middle of the safe area over the dimmed screen (`BattleHud.BACKDROP`; the dimmer is a
+`STOP`, so nothing under it is touched). From the top: "WHILE YOU WERE AWAY" in the panels' name style
+(`InfoName`); "Your base was attacked twice" (`BattleHeading`); what this base lost in all (`lost`,
+`online.md`, **Raids while a player is away**; a log card gives what the raider took, by the server's reckoning), a chip a resource as a
+battle's result has them (`BattleLootChip`, its emblem at 34 px and "-44,473"), or "Nothing was taken"; the
+league points moved on a yellow strip (`ReplayNote`); while a shield stands, "Shield up for 9h 27m" after
+its mark on a paper strip (`ShieldNote`), counted down each second; then Close (paper) and Battle log
+(cyan), 72 tall, which opens the log in its place.
+
+`Hud.set_defences(rows)` gives it the defences to tell of (`OnlineClient.untold_defences`), all of them together. It shows
+at the first refresh with the base in view, no panel, placing or selected building, and no battle or map
+(`_show_report`), so it covers nothing; it is one of the base's own parts, so a map that comes back after a battle hides it and
+it is there again when the map closes; `defences_shown(rows)` then says which the player
+has been told of. A row with a part it cannot read (`DefenceReport.readable`) is neither shown nor told. Queries: `Hud.report()`, whose own are `card()`, `lines()`, `log_button()` and `close_button()`.
+
 ## Train panel
 
 The Train button opens the army panel as the **Train panel**: one panel for every producer's training
@@ -1690,6 +1709,7 @@ shows at that edge), `toast_text()`.
 | `expedition_pressed` | the Expedition button | `main.open_system_map` (**System map**) |
 | `select_pressed(id)` | the Train panel: opening, a tab, a chip (0 on a locked tab) | `placement.select` |
 | `replay_pressed(row)` | a Battle log card's Replay | `main._on_replay_pressed` (**Battle log**) |
+| `defences_shown(rows)` | the defence report, as it shows | `online.told_defences` (**Defence report**) |
 
 ## Queries for the harness
 
@@ -1744,7 +1764,7 @@ chooser's buildings in its order, `train_choice(index)` a chip's button and `tra
 its words, "Lv 10, 2 queued". The system map's own queries are under **System map**.
 `MENU_OPEN_SECONDS` and `MENU_CLOSE_SECONDS` say how long to wait for a slide.
 `shield_chip()` and `shield_text()` the shield's chip and its words.
-`is_panel_open()` whether the build, army or settings panel or the Battle log is open or opening. The
+`is_panel_open()` whether the build, army or settings panel, the Battle log or the defence report is open or opening. The
 Battle log: `log_button()`, `is_log_open()` (open or opening) and `battle_log()`, the panel, whose own are
 `rows()`, `card(index)`, `replay_button(index)`, `card_lines(index)` (every text on a card, in order),
 `close_button()`, `is_empty()` and `strip()`. The settings:

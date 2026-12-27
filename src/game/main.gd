@@ -366,6 +366,7 @@ func _quit() -> void:
 func _on_base_events(events: Array) -> void:
 	# To now first, so that what an attack brings is told apart from what the base made meanwhile.
 	state.advance_to(time_source.now())
+	var losses := {}
 	for event: Dictionary in events:
 		var before := state.resources.duplicate()
 		var error := placement.apply_online(event)
@@ -374,9 +375,16 @@ func _on_base_events(events: Array) -> void:
 			for res: String in before:
 				gained[res] = state.resources[res] - before[res]
 			_gained = {"attack_id": event["attack_id"], "loot": gained}
+		elif event["op"] == "defence_loss" and error == "":
+			var lost := {}
+			for res: String in before:
+				lost[res] = before[res] - state.resources[res]
+			losses[event["attack_id"]] = lost
 		if error != "":
 			push_warning("The base did not take the server's %s: %s" % [event["op"], error])
 			break
+	if not losses.is_empty():
+		online.note_losses(losses)
 	_save()
 
 
@@ -880,6 +888,13 @@ func _tell_outcome() -> void:
 				break
 
 
+## The attacks on the base that the player has not been told of, for the HUD to tell of once the base is in
+## view: all of a time away together, so none while the server is still fighting its raids.
+func _tell_defences() -> void:
+	if not online.is_raided():
+		hud.set_defences(online.untold_defences())
+
+
 ## When the player's shield ends, as last heard; 0 while the base there is is not the one it covers.
 func _shield() -> int:
 	return online.shield_until if online != null and online.stopped == "" else 0
@@ -944,7 +959,9 @@ func start_online(backend: Backend) -> void:
 	online.base_events.connect(_on_base_events)
 	placement.command_applied.connect(online.note_command)
 	online.status_changed.connect(func(_status: OnlineClient.Status) -> void: _show_players())
-	online.sync_stopped.connect(func(_reason: String) -> void: _show_players())
+	online.sync_stopped.connect(func(_reason: String) -> void:
+		_show_players()
+		_tell_defences())
 	online.targets_changed.connect(_show_players)
 	online.scouted.connect(func(user_id: String) -> void:
 		system_map.set_scouted(RaidTargets.player_id(user_id), online.scouted_base(user_id).get("defender")))
@@ -953,7 +970,9 @@ func start_online(backend: Backend) -> void:
 	online.attack_settled.connect(_on_attack_settled)
 	online.log_changed.connect(func() -> void:
 		hud.set_online_battles(online.battle_log)
-		_tell_outcome())
+		_tell_outcome()
+		_tell_defences())
+	hud.defences_shown.connect(online.told_defences)
 	online.replay_ready.connect(_on_replay_ready)
 	online.replay_failed.connect(_on_replay_failed)
 	online.scout_failed.connect(func(user_id: String, reason: String) -> void:

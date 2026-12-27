@@ -46,6 +46,9 @@ signal expedition_pressed
 signal select_pressed(id: int)
 ## The Battle log's Replay on the card of `row`.
 signal replay_pressed(row: BattleLogRow)
+## These of the defences given to set_defences are on the screen (DefenceReport), so the player has been told of
+## them.
+signal defences_shown(rows: Array)
 
 ## What the army panel shows: nothing (closed or closing), a producer's training, the lab's
 ## research, or the Foundry's making.
@@ -610,6 +613,9 @@ var _practice_button: Button
 var _shield_until: int = 0
 var _shield_chip: Control
 var _shield_text: Label
+## What happened while the player was away: the report, and the defences it is still to show, none for [].
+var _report: DefenceReport
+var _defences: Array = []
 ## The building selected at the last refresh, 0 for none.
 var _selected_id: int = 0
 ## The info panel's Train, Make or Research button, shown for a finished producer, Foundry or research
@@ -1125,6 +1131,7 @@ func setup(catalog: Catalog) -> void:
 	_build_settings()
 	_build_place_bar()
 	_build_info_panel()
+	_build_report()
 	_build_toast()
 	if OS.is_debug_build():
 		_build_debug_buttons()
@@ -1212,6 +1219,7 @@ func refresh(state: BaseState, selected_id: int, placing: bool, ghost_ok: bool, 
 		else:
 			_tick_army(state)
 	_army_stale = false
+	_show_report(state.now)
 
 
 ## Placement began, ended or its ghost moved. A move changes only the Place button, so
@@ -1383,6 +1391,34 @@ func set_shield(until: int) -> void:
 	_shield_until = until
 
 
+## The defences the player is still to be told of (OnlineClient.untold_defences), [] for none: they show all
+## together in the report (DefenceReport) once the base is in view with no panel over it, and
+## defences_shown says that they do. In place of any still waiting.
+func set_defences(rows: Array) -> void:
+	_defences = rows
+
+
+## Shows the report that waits, once nothing else has the screen; one that shows counts its shield down.
+func _show_report(now: int) -> void:
+	if _report.visible:
+		_report.tick(_shield_until, now)
+	elif not _defences.is_empty() and visible and _base.visible and _bottom_free() and not _info_panel.visible \
+			and not _settings.visible:
+		# One that cannot be read is not shown, and so not told.
+		var rows := DefenceReport.readable(_defences)
+		_defences = []
+		if rows.is_empty():
+			return
+		_report.show_report(rows, _shield_until, now)
+		audio.play(&"ui_open")
+		defences_shown.emit(rows)
+
+
+func _close_report() -> void:
+	_report.visible = false
+	audio.play(&"ui_close")
+
+
 ## Shows or hides the base's own parts (the top bar, the buttons, the panels), each kept as it was;
 ## the screens and the toast stay. The system map hides them while it shows its own world.
 func show_base(on: bool) -> void:
@@ -1528,10 +1564,10 @@ func is_menu_open() -> bool:
 	return _menu_open
 
 
-## Whether a panel is open or sliding open: the build panel, the army panel, the Battle log or the
-## settings panel (main.gd ducks the base's ambience under it).
+## Whether a panel is open or sliding open: the build panel, the army panel, the Battle log, the
+## settings panel or the report of what happened meanwhile (main.gd ducks the base's ambience under it).
 func is_panel_open() -> bool:
-	return _menu_open or _army_page != ArmyPage.NONE or _log_open or _settings.visible
+	return _menu_open or _army_page != ArmyPage.NONE or _log_open or _settings.visible or _report.visible
 
 
 ## The Battle log's button, its panel, and whether it is open or opening.
@@ -1649,13 +1685,17 @@ func practice_button() -> Button:
 	return _practice_button
 
 
-## The shield's chip and its words.
+## The shield's chip and its words; the report of what happened while the player was away.
 func shield_chip() -> Control:
 	return _shield_chip
 
 
 func shield_text() -> String:
 	return _shield_text.text
+
+
+func report() -> DefenceReport:
+	return _report
 
 
 ## The debug Template base button; null in a release build.
@@ -3979,6 +4019,19 @@ func _show_shield(now: int) -> void:
 		_shield_text.text = text
 
 
+## Over every part of the base's, under the toast: the report of the defences (DefenceReport), hidden until
+## there are any to tell of. It is one of the base's parts, so a map that opens as it shows (the one a
+## battle was begun from) has the screen first, and the report is there again after it.
+func _build_report() -> void:
+	_report = DefenceReport.new()
+	_base.add_child(_report)
+	_report.setup(_catalog)
+	_report.closed.connect(_close_report)
+	_report.log_pressed.connect(func() -> void:
+		_report.visible = false
+		_slide_log(true))
+
+
 ## The Battle log (BattleLog), docked as the build panel is and in its place. Built hidden;
 ## _slide_log shows it.
 func _build_battle_log() -> void:
@@ -5125,9 +5178,10 @@ func _make_theme() -> Theme:
 	_ink_button(ui, &"ReplayButton", _ink(ACCENT, ACCENT_BAND, SLANT, BORDER, SHADOW_SMALL,
 		Vector2.ONE * BUTTON_MARGIN), spaced, TAB_TEXT, 0, INK)
 
-	# The player's shield: its chip under the Log button.
-	ui.set_type_variation(&"ShieldChip", &"PanelContainer")
-	ui.set_stylebox("panel", &"ShieldChip", _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL, Vector2(8, 3)))
+	# The player's shield: its chip under the Log button, and its strip on the report (DefenceReport).
+	for look: Array in [[&"ShieldChip", Vector2(8, 3)], [&"ShieldNote", Vector2(14, 3)]]:
+		ui.set_type_variation(look[0], &"PanelContainer")
+		ui.set_stylebox("panel", look[0], _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL, look[1]))
 	_label_variation(ui, &"ShieldText", 24, INK, 0, spaced)
 
 	# Settings: the rows' names; the volume sliders, a thick slanted trough as the meters' that a yellow
