@@ -22,8 +22,9 @@ const WRITE_NONE := 0
 const WRITE_OWNER := 1
 ## A write's version that only creates.
 const CREATE_ONLY := "*"
-## The collections the online rules keep their objects in.
-const RESERVED: Array[String] = ["base", "player", "guard", "attacks", "battle_log"]
+## The collections the server's side keeps its objects in: the online rules' (online-rules.md), and
+## what each player has been offered to attack (OnlineRpcs).
+const RESERVED: Array[String] = ["base", "player", "guard", "attacks", "battle_log", "inbox", "offers"]
 ## The longest cursor: a collection, a key and an owner, with the breaks between (_address).
 const CURSOR_MAX := 3 * Backend.TEXT_MAX + 2
 
@@ -95,18 +96,52 @@ func write(caller: String, objects: Variant, at: int) -> Dictionary:
 ## `invalid` for what could not be loaded again. `user_id` "" for an object of nobody's.
 func put(collection: String, key: String, user_id: String, value: Dictionary, read_permission: int,
 		write_permission: int, version: String, at: int) -> Dictionary:
-	var fault := _fault(collection, key, user_id, value, read_permission, write_permission)
-	if fault != "":
-		push_error("The server cannot store '%s' in '%s': %s" % [key.c_escape(), collection.c_escape(), fault])
-		return OnlineHost.failure(BackendResult.INVALID, fault)
-	var address := _address(collection, key, user_id)
-	var before: Dictionary = _objects.get(address, {})
-	if not _version_holds(before, version):
-		return OnlineHost.failure(BackendResult.CONFLICT, "'%s' is at another version" % key)
-	_objects[address] = _object(before, collection, key, user_id, Catalog.ints(value), read_permission,
-		write_permission, at)
+	var result := put_all([{"collection": collection, "key": key, "user_id": user_id, "value": value,
+		"read": read_permission, "write": write_permission, "version": version}], at)
+	if result["ok"]:
+		return OnlineHost.success({"version": result["payload"]["versions"][0]})
+	return result
+
+
+## Several of the server's own writes, each as put takes them, all or none: {"versions": [...]} in
+## their order. Each is checked against what the ones before it leave.
+func put_all(entries: Array, at: int) -> Dictionary:
+	var staged: Dictionary[String, Dictionary] = {}
+	var versions := []
+	for entry: Dictionary in entries:
+		var fault := _fault(entry.get("collection"), entry.get("key"), entry.get("user_id"), entry.get("value"),
+			entry.get("read"), entry.get("write"))
+		if fault != "":
+			push_error("The server cannot store '%s' in '%s': %s" % [str(entry.get("key")).c_escape(),
+				str(entry.get("collection")).c_escape(), fault])
+			return OnlineHost.failure(BackendResult.INVALID, fault)
+		var address := _address(entry["collection"], entry["key"], entry["user_id"])
+		var before: Dictionary = staged.get(address, _objects.get(address, {}))
+		if not _version_holds(before, entry.get("version", "")):
+			return OnlineHost.failure(BackendResult.CONFLICT, "'%s' is at another version" % entry["key"])
+		staged[address] = _object(before, entry["collection"], entry["key"], entry["user_id"],
+			Catalog.ints(entry["value"]), entry["read"], entry["write"], at)
+		versions.append(staged[address]["version"])
+	_objects.merge(staged, true)
 	writes += 1
-	return OnlineHost.success({"version": _objects[address]["version"]})
+	return OnlineHost.success({"versions": versions})
+
+
+## Forgets an object, whatever its permissions; nothing when there is none.
+func remove(collection: String, key: String, user_id: String) -> void:
+	if _objects.erase(_address(collection, key, user_id)):
+		writes += 1
+
+
+## Every object of a collection, or of one owner's in it, in no order that means anything: for the
+## server's side alone. Read them, never change them.
+func all(collection: String, user_id: String = "") -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for address: String in _objects:
+		var object := _objects[address]
+		if object["collection"] == collection and (user_id == "" or object["user_id"] == user_id):
+			found.append(object)
+	return found
 
 
 ## An object whatever its permissions, for the server's side; {} for none. Read it, never change it.

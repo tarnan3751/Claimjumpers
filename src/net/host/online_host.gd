@@ -91,6 +91,11 @@ func handle(user_id: String, request: Dictionary, at: int) -> Dictionary:
 	return result
 
 
+## A user's name; "" for no user of this host's.
+func username_of(user_id: String) -> String:
+	return _users[user_id]["username"] if _users.has(user_id) else ""
+
+
 ## Queues a notification for a user's socket.
 func push(user_id: String, notice: Dictionary) -> void:
 	_pushes.append({"user_id": user_id, "notice": notice})

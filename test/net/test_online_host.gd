@@ -183,6 +183,25 @@ func test_the_server_writes_conditionally_too() -> void:
 	assert_eq(put.call("c", first["payload"]["version"])["ok"], true)
 
 
+func test_the_servers_batch_is_written_whole_or_not_at_all() -> void:
+	var entry := func(key: String, version: String) -> Dictionary:
+		return {"collection": "guard", "key": key, "user_id": me, "value": {"k": key}, "read": 0, "write": 0, "version": version}
+	var written := host.storage.put_all([entry.call("a", "*"), entry.call("b", "")], 100)
+	assert_eq((written["payload"]["versions"] as Array).size(), 2)
+	var version: String = written["payload"]["versions"][0]
+	assert_eq(host.storage.find("guard", "a", me)["version"], version)
+	assert_eq(_code(host.storage.put_all([entry.call("c", "*"), entry.call("a", "stale")], 100)), BackendResult.CONFLICT)
+	assert_eq(_code(host.storage.put_all([entry.call("c", "*"), entry.call("c", "*")], 100)), BackendResult.CONFLICT,
+		"each against what the ones before it leave")
+	assert_true(host.storage.find("guard", "c", me).is_empty())
+	assert_eq(host.storage.put_all([entry.call("a", version)], 100)["ok"], true)
+	host.storage.put("guard", "a", other, {}, 0, 0, "", 100)
+	assert_eq([host.storage.all("guard").size(), host.storage.all("guard", me).size(), host.storage.all("base").size()], [3, 2, 0])
+	host.storage.remove("guard", "a", me)
+	host.storage.remove("guard", "nothing", me)
+	assert_eq(host.storage.all("guard", me).size(), 1)
+
+
 func test_listing_pages() -> void:
 	for i: int in 5:
 		_write(me, {"key": "k%d" % i})
