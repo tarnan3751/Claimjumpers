@@ -1028,6 +1028,7 @@ func test_every_shape_takes_its_answer_and_no_bent_one_raises() -> void:
 		"target_scout": func() -> void: client.scout(client.targets[0]["user_id"]),
 		"list_objects": func() -> void: client.refresh_log(),
 		"replay_get": func() -> void: client.fetch_replay(client.battle_log[0]["attack_id"]),
+		"league_board": func() -> void: client.refresh_board(),
 	}
 	server.target = "ping"
 	_beat()
@@ -1089,7 +1090,7 @@ func _parts(call_name: String) -> Array:
 ## What the client and its base know, as text.
 func _kept() -> String:
 	return JSON.stringify([client.targets, client.targets_refresh_at, client.player, client.shield_until, client.battle_log,
-		client.session.user_id, client._scouted, state.to_dict()])
+		client.session.user_id, client._scouted, client.board, state.to_dict()])
 
 
 func test_a_bent_answer_to_an_attack_fails_it_whole() -> void:
@@ -1604,4 +1605,212 @@ func test_a_server_that_never_runs_out_of_events_is_left() -> void:
 	assert_eq([server.bent, state.online_seq], [OnlineClient.PAGES, OnlineClient.PAGES * OnlineApi.EVENTS_SENT])
 	assert_true(_next_attempt() > 0, "the next beat takes up the rest")
 	server.target = ""
+	_done()
+
+
+# --- A revenge and the league's board ---------------------------------------------------
+
+## The board's news beside the rest of `heard`.
+func _hear_board() -> void:
+	client.board_changed.connect(func() -> void: heard.append("board"))
+	client.board_failed.connect(func(reason: String) -> void: heard.append("no board: " + reason))
+
+
+## Away for a while and back, with every raid told of and ten of melee at home: the defences that can be avenged.
+func _raided() -> Array:
+	_go_away()
+	_beat()
+	_beat_through_raids()
+	_arm()
+	return _to_avenge()
+
+
+func _arm() -> void:
+	state.army["melee"] = 10
+	client.mark_changed()
+	_beat()
+
+
+func _to_avenge() -> Array:
+	return client.battle_log.filter(func(row: Dictionary) -> bool:
+		return RevengeRules.check(catalog, row, row["opponent"], net.at) == "")
+
+
+func _stored(collection: String, user: String) -> Dictionary:
+	return backend._host.storage.find(collection, user, user).get("value", {})
+
+
+func test_a_revenge_from_the_client() -> void:
+	_play()
+	_beat()
+	_hear_board()
+	var defences := _raided()
+	assert_eq(defences.size(), 3)
+	var row: Dictionary = defences[0]
+	var offered := _stored("offers", state.online_account).duplicate(true)
+	heard.clear()
+	client.scout(row["opponent"], row["attack_id"])
+	_idle()
+	assert_true(heard == (["scouted"] as Array[String]) and client.scouted_base(row["opponent"]).has("defender"))
+	client.begin_attack(row["opponent"], row["attack_id"])
+	_idle()
+	assert_eq(heard.slice(1), ["ready", "log"] as Array[String], "the log says so at once")
+	assert_eq([_to_avenge().size(), ticket["user_id"]], [2, row["opponent"]])
+	net.at += 20
+	client.submit_attack(_fight(ticket))
+	_idle()
+	assert_true(heard.has("settled"))
+	assert_eq(client.battle_log[0]["revenge"], true)
+	assert_eq(_stored("offers", state.online_account), offered)
+	client.refresh_board()
+	_idle()
+	assert_eq([heard[-1], client.board["me"]["points"]], ["board", client.player["points"]])
+	assert_eq(client.board["me"]["points"], _stored("player", state.online_account)["points"])
+	_arm()
+	for wrong: Array in [[row["opponent"], row["attack_id"], RevengeRules.ERR_TAKEN], [row["opponent"], "nothing", RevengeRules.ERR_NO_DEFENCE]]:
+		client.begin_attack(wrong[0], wrong[1])
+		_idle()
+		assert_true(heard.has("failed " + wrong[2]), wrong[2])
+	assert_false(client.is_attacking())
+	_done()
+
+
+## The log shown still has a revenge that was used up with its answers lost: refused, it is read again.
+func test_a_revenge_begun_unheard() -> void:
+	_play()
+	_beat()
+	var row: Dictionary = _raided()[0]
+	backend.faults.next = [FaultPlan.Outcome.NONE, FaultPlan.Outcome.LOSE, FaultPlan.Outcome.LOSE, FaultPlan.Outcome.LOSE]
+	client.begin_attack(row["opponent"], row["attack_id"])
+	_idle()
+	assert_eq(heard[-1], "failed " + BackendResult.TIMEOUT)
+	assert_eq(_to_avenge().size(), 3, "as far as it knows")
+	_beat()
+	assert_eq(_to_avenge().size(), 2, "the next session's log tells")
+	backend.faults.next = [FaultPlan.Outcome.NONE, FaultPlan.Outcome.LOSE, FaultPlan.Outcome.LOSE]
+	net.at += 100
+	row = _to_avenge()[0]
+	_arm()
+	client.begin_attack(row["opponent"], row["attack_id"])
+	_idle()
+	assert_true(heard.has("ready"), "lost twice and asked again is one revenge")
+	assert_eq(_to_avenge().size(), 1)
+	_done()
+
+
+## Asked for as the first thing after an absence: the raids are fought first, and it comes by itself.
+func test_a_board_waits_for_raids() -> void:
+	_play()
+	_beat()
+	_hear_board()
+	_go_away()
+	heard.clear()
+	client.refresh_board()
+	_idle()
+	assert_true(client.is_raided() and not heard.has("board"), "not while they are being fought")
+	for i: int in 10:
+		client.tick(Time.get_ticks_msec() + OnlineClient.RAIDS_MSEC)
+		_idle()
+	assert_eq([heard.count("board"), heard.count("defence_loss"), client.is_raided()], [1, 3, false], "%s" % [heard])
+	assert_false(heard.any(func(news: String) -> bool: return news.begins_with("no board")))
+	assert_eq(client.board["me"]["points"], _stored("player", state.online_account)["points"])
+	# The server gone, or the sync stopped, while it waits.
+	for how: String in ["offline", "stopped"]:
+		_go_away()
+		heard.clear()
+		client.refresh_board()
+		_idle()
+		assert_true(client._board_due)
+		if how == "offline":
+			backend.set_down(true)
+			_beat()
+			assert_eq(heard.count("no board: offline"), 1)
+			backend.set_down(false)
+			_beat()
+			_beat_through_raids()
+		else:
+			client._stop(OnlineApi.CONFLICT)
+			assert_eq(heard.count("no board: conflict"), 1)
+		assert_false(client._board_due)
+	client.refresh_board()
+	_idle()
+	assert_eq(heard[-1], "no board: conflict")
+	_done()
+
+
+## A server that always says raids are due is asked no more than so often.
+func test_a_board_refused_for_ever_is_given_up() -> void:
+	_play()
+	_beat()
+	_hear_board()
+	var asked := [0]
+	backend._host.add_rpc("league_board", func(_user: String, _body: Dictionary, _at: int) -> Dictionary:
+		asked[0] += 1
+		return OnlineHost.failure(BackendResult.REJECTED, OnlineApi.ERR_RAIDED))
+	heard.clear()
+	client.refresh_board()
+	_idle()
+	assert_eq([heard, asked[0]], [["no board: base_under_attack"] as Array[String], OnlineClient.BOARD_WAITS + 1])
+	_done()
+
+
+func test_a_board_of_any_other_shape_is_no_board() -> void:
+	var place := {"rank": 1, "user_id": "u", "name": "N", "cc": 3, "points": 500, "tier": 1}
+	var emblem := {"shape": 0, "colour": 1}
+	var good := {"top": [place], "around": [place], "me": place}
+	assert_true(OnlineShapes.is_answer("league_board", good))
+	assert_true(OnlineShapes.is_answer("league_board", {"top": [], "around": [], "me": {}}))
+	place["alliance"] = {"id": "a", "name": "A", "emblem": emblem}
+	assert_true(OnlineShapes.is_answer("league_board", good))
+	for bent: Dictionary in [{"rank": -1}, {"points": 1 << 60}, {"tier": 1.0}, {"name": "x".repeat(129)}, {"user_id": 5}, {"alliance": {}},
+			{"alliance": {"id": "a", "name": "x".repeat(129), "emblem": emblem}}]:
+		for part: String in ["top", "around", "me"]:
+			var other: Dictionary = place.merged(bent, true)
+			assert_false(OnlineShapes.is_answer("league_board", good.merged({part: other if part == "me" else [other]}, true)), "%s in %s" % [bent, part])
+	for longer: Dictionary in [{"top": range(51).map(func(_i: int) -> Dictionary: return place)}, {"around": range(22).map(func(_i: int) -> Dictionary: return place)}]:
+		assert_false(OnlineShapes.is_answer("league_board", good.merged(longer, true)), "a longer list")
+	assert_true(OnlineShapes.is_answer("league_board", good.merged({"top": range(50).map(func(_i: int) -> Dictionary: return place)}, true)))
+
+
+## Raided, avenged and looked at while requests are lost: every defence is avenged once at most, the board says what
+## the server does, and the bases are one.
+func test_revenges_under_heavy_faults() -> void:
+	_play()
+	_beat()
+	_hear_board()
+	var fought := 0
+	var boards := 0
+	for i: int in 8:
+		_raided()
+		backend.faults.fail_per_mille = 200
+		backend.faults.lose_per_mille = 200
+		heard.clear()
+		for row: Dictionary in _to_avenge().slice(0, 1):
+			client.begin_attack(row["opponent"], row["attack_id"])
+			_idle()
+			if heard.has("ready"):
+				client.submit_attack(_fight(ticket))
+		client.refresh_board()
+		for beat: int in 4:
+			_beat()
+		fought += heard.count("settled")
+		boards += heard.count("board")
+		backend.faults.fail_per_mille = 0
+		backend.faults.lose_per_mille = 0
+		_beat()
+		_beat()
+	assert_eq(client.stopped, "")
+	assert_true(fought >= 3 and boards >= 3, "%d revenges and %d boards" % [fought, boards])
+	var avenged := {}
+	for object: Dictionary in backend._host.storage.all("attacks"):
+		if object["value"].has("revenge_of"):
+			assert_false(avenged.has(object["value"]["revenge_of"]), "once")
+			avenged[object["value"]["revenge_of"]] = true
+	client.refresh_board()
+	_idle()
+	assert_eq(client.board["me"]["points"], _stored("player", state.online_account)["points"])
+	var stored := BaseState.from_dict(catalog, _stored("base", state.online_account))
+	stored.advance_to(net.at)
+	state.advance_to(net.at)
+	assert_eq(stored.resources, state.resources)
 	_done()

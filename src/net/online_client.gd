@@ -34,6 +34,9 @@ extends Node
 ## attack this device began and never submitted, the game having been killed or the server gone, is
 ## submitted with the commands noted as soon as there is a session.
 ##
+## **A revenge** is scouted and begun by the same calls, with the id of the defence it avenges, a row of battle_log
+## (RevengeRules.check says which can be); the log is read again after it, since the row says so from then on.
+##
 ## Requests run one at a time, in the order asked for. Everything learned is kept here to be read at
 ## any time (targets, scouted, battle_log), and the signals say when it changed.
 
@@ -53,6 +56,9 @@ signal attack_failed(reason: String)
 ## (the game was gone before the battle was over, and showed none).
 signal attack_settled(outcome: Dictionary)
 signal log_changed
+## The league's board has come (`board`), or could not be had for `reason` (refresh_board).
+signal board_changed
+signal board_failed(reason: String)
 ## The server's replay: {"attack_id", "attacker", "defender", "setup", "result", "battle_rules"}.
 signal replay_ready(replay: Dictionary)
 signal replay_failed(attack_id: String, reason: String)
@@ -95,6 +101,8 @@ const TRIES := 3
 const ROUNDS := 5
 ## The most full pages of events one sync takes: ten thousand events are more than any base is behind by.
 const PAGES := 20
+## How often one asking for the board waits for raids that it was refused for.
+const BOARD_WAITS := 3
 ## The least time between two writes of a battle's commands to the device's file.
 const JOURNAL_MSEC := 1000
 
@@ -114,6 +122,8 @@ var targets: Array = []
 var targets_refresh_at: int = 0
 ## The rows of the player's battles, newest first.
 var battle_log: Array = []
+## The league's board as it last came: LeagueRules.board's answer, {} before.
+var board: Dictionary = {}
 ## The defences the player has been told of (told_defences), by attack id, as far as the log still has them; and
 ## what the base lost to each they have not (note_losses), by attack id, oldest first. In the device's file.
 var _told: Array = []
@@ -162,6 +172,9 @@ var _taking_over: bool = false
 var _raided: bool = false
 var _log_behind: bool = false
 var _scouted: Dictionary[String, Dictionary] = {}
+## The board was refused while raids are being fought and is asked for once they are over; how often it was so far.
+var _board_due: bool = false
+var _board_waits: int = 0
 var _requests: int = 0
 ## Unique to this run, so no request_id of an earlier one is met again.
 var _run_id: String = Crypto.new().generate_random_bytes(8).hex_encode()
@@ -235,9 +248,12 @@ func _run(request: Callable) -> void:
 		return
 	_busy = true
 	await request.call()
-	while _socket_lost or not _waiting.is_empty():
+	while _socket_lost or not _waiting.is_empty() or _board_due and not _raided:
 		if _socket_lost:
 			await _open_socket_again()
+			continue
+		if _board_due and not _raided:
+			await _read_board()
 			continue
 		var next: Callable = _waiting.pop_front()
 		await next.call()
@@ -411,6 +427,7 @@ func _lose_session(reason: String = "") -> void:
 	offline_reason = reason
 	_time.session_lost()
 	_set_status(Status.OFFLINE)
+	_give_up_board(BackendResult.OFFLINE)
 	if _busy and _next_at > 0:
 		# The next attempt comes with the back-off, not when the next beat was due.
 		_next_at = UNSET
@@ -570,6 +587,7 @@ func _stop(reason: String) -> void:
 	push_warning("The base is no longer kept in step with the server: " + reason)
 	# Nothing more can be sent of an attack that is open.
 	_end_attack(reason)
+	_give_up_board(reason)
 	sync_stopped.emit(reason)
 
 
@@ -600,29 +618,41 @@ func _find_targets(refresh: bool) -> void:
 		targets_changed.emit()
 
 
-## Asks what can be seen of a player's base (scouted, scout_failed).
-func scout(user_id: String) -> void:
-	_run(_scout.bind(user_id))
+## Asks what can be seen of a player's base (scouted, scout_failed): one offered, or, with the id of a defence in
+## `revenge`, whoever made that attack: then it is refused for all an attack on them would be now but a missing army
+## (a shield, the Command Center range, ...), and the revenge is left.
+func scout(user_id: String, revenge: String = "") -> void:
+	_run(_scout.bind(user_id, revenge))
 
 
-func _scout(user_id: String) -> void:
+func _scout(user_id: String, revenge: String) -> void:
 	var reason := _unready()
 	if reason == "":
-		var result := await _call_rpc("target_scout", {"user_id": user_id}, TRIES)
+		var result := await _call_rpc("target_scout", _aimed({"user_id": user_id}, revenge), TRIES)
 		if result.ok:
 			_scouted[user_id] = result.payload
 			scouted.emit(user_id)
 			return
 		reason = _reason(result)
 	scout_failed.emit(user_id, reason)
-	await _renew_offer(reason)
+	await _renew_offer(reason, revenge)
 
 
 ## A target refused as not offered means the set shown here is not the one that stands: the one that does
-## is asked for, and told (targets_changed).
-func _renew_offer(reason: String) -> void:
-	if reason == Matchmaking.ERR_NOT_OFFERED:
+## is asked for, and told (targets_changed). A revenge refused may be one the log shown here has wrong: that is
+## read again.
+func _renew_offer(reason: String, revenge: String) -> void:
+	if revenge != "":
+		await _read_log()
+	elif reason == Matchmaking.ERR_NOT_OFFERED:
 		await _find_targets(false)
+
+
+## `body` with the defence to avenge, when there is one.
+static func _aimed(body: Dictionary, revenge: String) -> Dictionary:
+	if revenge != "":
+		body["revenge"] = revenge
+	return body
 
 
 ## What was last seen of a player's base: {"card", "defender"}, {} before it was scouted.
@@ -682,12 +712,12 @@ func _charged() -> Dictionary:
 
 
 ## Begins an attack on a player (attack_ready, attack_failed), the base sent first so the server knows
-## the army.
-func begin_attack(user_id: String) -> void:
-	_run(_begin.bind(user_id))
+## the army. With the id of a defence in `revenge` it avenges that one, which is used up as it begins.
+func begin_attack(user_id: String, revenge: String = "") -> void:
+	_run(_begin.bind(user_id, revenge))
 
 
-func _begin(user_id: String) -> void:
+func _begin(user_id: String, revenge: String) -> void:
 	var reason := _unready()
 	if reason == "" and is_attacking():
 		reason = AttackRules.ERR_ATTACKING
@@ -695,7 +725,7 @@ func _begin(user_id: String) -> void:
 		_dirty = true
 		reason = await _sync()
 	if reason == "":
-		var result := await _change("attack_begin", {"battle_rules": _stamp, "user_id": user_id})
+		var result := await _change("attack_begin", _aimed({"battle_rules": _stamp, "user_id": user_id}, revenge))
 		if result.ok and _taking_over:
 			# Asked for meanwhile: the attack is the last base's, and closes with it.
 			attack_failed.emit(OnlineApi.TAKEN_OVER)
@@ -709,10 +739,12 @@ func _begin(user_id: String) -> void:
 			_fighting = true
 			_write_device()
 			attack_ready.emit(ticket)
+			if revenge != "":
+				await _read_log()
 			return
 		reason = _reason(result)
 	attack_failed.emit(reason)
-	await _renew_offer(reason)
+	await _renew_offer(reason, revenge)
 
 
 ## A command the battle has accepted, with the tick it was given at, as BattleSim logs it.
@@ -859,6 +891,45 @@ func _raid_me() -> void:
 		var result := await _backend.raid_now()
 		reason = await _sync() if result.ok else _reason(result)
 	raided.emit(reason)
+
+
+# --- The league ---------------------------------------------------------------------
+
+## Asks for the league's board (board_changed, board_failed). While raids of a time away are being fought the server
+## gives none; then it is asked for again by itself once they are over, BOARD_WAITS times at most, and nobody is told
+## of a failure that was only a wait.
+func refresh_board() -> void:
+	_board_waits = 0
+	_run(_read_board)
+
+
+func _read_board() -> void:
+	_board_due = false
+	var reason := _unready()
+	while reason == "":
+		var result := await _call_rpc("league_board", {}, TRIES)
+		if result.ok:
+			board = result.payload
+			board_changed.emit()
+			return
+		reason = _reason(result)
+		if reason != OnlineApi.ERR_RAIDED or _board_waits == BOARD_WAITS:
+			break
+		_board_waits += 1
+		# The sync that hears of the raids asks for them until there are no more (_wait), and _run comes back here.
+		reason = await _sync()
+		if reason == OnlineApi.ERR_RAIDED:
+			_board_due = true
+			wake()
+			return
+	board_failed.emit(reason)
+
+
+## The board that waits for raids will not come.
+func _give_up_board(reason: String) -> void:
+	if _board_due:
+		_board_due = false
+		board_failed.emit(reason)
 
 
 # --- Alliances --------------------------------------------------------------------

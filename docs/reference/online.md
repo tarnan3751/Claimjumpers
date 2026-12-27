@@ -10,8 +10,8 @@ server until there is one. The design and the slices still to come are in
 with its latency, faults, limits and file; the client's session and status; the time source; an attack on
 another player's base in the host and the client, among the fake's simulated players; the loopback server,
 the same host in a process of its own, on which two games meet; that attack in the game (**In the game**);
-the simulated players' raids on a player who is away; and alliances in the host and the client, with no
-screen yet. Chat and leaderboards join the interface and the host with the features that use them.
+the simulated players' raids on a player who is away; and alliances, revenge and the league's board in the host and the
+client, with no screen yet. Chat joins the interface and the host with the feature that uses it.
 
 ## The layers
 
@@ -545,6 +545,27 @@ A ticket is checked against the clock before the game hears of it: one whose `ex
 `attack_failed` with `timeout`, never a battle that could not count.
 
 `fetch_replay(attack_id)` → `replay_ready(replay)` or `replay_failed`; `refresh_log()`.
+
+### Revenge, as the client carries it
+
+`scout(user_id, revenge)` and `begin_attack(user_id, revenge)` take the id of the defence to avenge, a row of
+`battle_log`, and are told by the same signals as any scout and any attack; from `attack_ready` on it is one. The log is read
+again after a revenge began or was refused, so its row says `revenged` at once, and one used up by a beginning whose
+answers were lost shows so by the next session. `RevengeRules.check(catalog, row, row["opponent"], now)` says which rows
+can be avenged; the server asks it again.
+
+### The league, as the client carries it
+
+`refresh_board()` → `board_changed`, with `board` as the server gave it, or `board_failed(reason)`. The player's own points
+and tier are in `player` too, brought by every sync.
+
+A board refused because raids of a time away are due is no failure to be told of: the client syncs, which is how
+it hears of the raids, goes on asking until there are no more (**Raids while a player is away**), and then asks for the
+board again by itself, three times at most (`BOARD_WAITS`). `board_failed` comes only when the server is gone or the sync
+has stopped meanwhile, or after the last of these.
+
+An answer that is no board is no answer: at most 50 and 21 rows, each number whole and from 0 up, each text at most
+128 characters (`OnlineShapes.BOARD`).
 
 ### Alliances, as the client carries them
 

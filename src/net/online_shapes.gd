@@ -7,7 +7,8 @@ extends RefCounted
 ##
 ## A shape is a type (TYPE_*); an object of shapes, whose parts must all be there, but for one whose name
 ## ends in "?", and beside which others may stand; a list of one shape, for a list of any length of it; or
-## one of the texts below.
+## one of the texts below. Where a screen draws what comes as it is, a list and a text have a bound too (AT_MOST,
+## SHORT).
 
 ## An object of whole numbers from 0 up, whatever its keys: resources, units, levels.
 const AMOUNTS := "amounts"
@@ -15,6 +16,12 @@ const AMOUNTS := "amounts"
 const CELL := "cell"
 ## An object of the shape that follows it, or an empty one: [OR_NONE, shape].
 const OR_NONE := "or none"
+## A list of no more entries than the number that follows, of the shape after it: [AT_MOST, count, shape].
+const AT_MOST := "at most"
+## A whole number from 0 up, one JSON holds exactly.
+const COUNT := "count"
+## A text of any length a name or an id may have (Backend.TEXT_MAX), "" included.
+const SHORT := "short"
 
 const SESSION := {"token": TYPE_STRING, "refresh_token": TYPE_STRING, "user_id": TYPE_STRING, "username": TYPE_STRING,
 	"expires_at": TYPE_INT, "refresh_expires_at": TYPE_INT}
@@ -41,6 +48,11 @@ const NOTICES := {"notifications": [{"id": TYPE_STRING, "subject": TYPE_STRING, 
 ## What is in a notice about an alliance.
 const ALLIANCE_NEWS := {"alliance_id": TYPE_STRING, "name": TYPE_STRING,
 	"player?": {"user_id": TYPE_STRING, "name": TYPE_STRING}}
+## A player's place on the league's board, and the board (LeagueRules.board).
+const PLACE := {"rank": COUNT, "user_id": SHORT, "name": SHORT, "cc": COUNT, "points": COUNT, "tier": COUNT,
+	"alliance?": {"id": SHORT, "name": SHORT, "emblem": {"shape": COUNT, "colour": COUNT}}}
+const BOARD := {"top": [AT_MOST, OnlineApi.BOARD_TOP, PLACE], "around": [AT_MOST, 2 * OnlineApi.BOARD_AROUND + 1, PLACE],
+	"me": [OR_NONE, PLACE]}
 const EVENT := {"op": TYPE_STRING, "seq": TYPE_INT}
 ## What an event has beside these, by its op.
 const EVENTS := {
@@ -61,7 +73,7 @@ const ROW := {"attack_id": TYPE_STRING, "side": TYPE_STRING, "opponent": TYPE_ST
 	# Missing from a row stored before rows had it.
 	"battle_rules?": TYPE_STRING,
 	# On a defence that was avenged, the attack that did it; on both rows of a revenge.
-	"revenged?": TYPE_STRING, "revenge?": TYPE_BOOL}
+	"revenged?": SHORT, "revenge?": TYPE_BOOL}
 ## A page of the battle log, from list_objects.
 const LOG := {"objects": [{"value": ROW}]}
 ## What base_sync adds to its status, by status.
@@ -83,6 +95,7 @@ const RPCS := {
 		"stars": TYPE_INT, "destruction": TYPE_INT, "points": TYPE_INT, "loot": AMOUNTS, "bonus": AMOUNTS}},
 	"replay_get": {"attack_id": TYPE_STRING, "attacker": TYPE_STRING, "defender": TYPE_STRING, "setup": SETUP,
 		"result": RESULT, "battle_rules": TYPE_STRING},
+	"league_board": BOARD,
 	"alliance_found": {"alliance": [OR_NONE, OWN_ALLIANCE], "alliance_requests": [TYPE_STRING], "view": [OR_NONE, ALLIANCE_VIEW],
 		"events": [EVENT]},
 	"alliance_search": {"alliances": [ALLIANCE], "cursor": TYPE_STRING},
@@ -111,6 +124,8 @@ static func fits(value: Variant, shape: Variant) -> bool:
 		TYPE_ARRAY:
 			if typeof(shape[0]) == TYPE_STRING and shape[0] == OR_NONE:
 				return typeof(value) == TYPE_DICTIONARY and ((value as Dictionary).is_empty() or fits(value, shape[1]))
+			if typeof(shape[0]) == TYPE_STRING and shape[0] == AT_MOST:
+				return typeof(value) == TYPE_ARRAY and (value as Array).size() <= shape[1] and fits(value, [shape[2]])
 			return typeof(value) == TYPE_ARRAY \
 				and (value as Array).all(func(entry: Variant) -> bool: return fits(entry, shape[0]))
 		TYPE_DICTIONARY:
@@ -123,4 +138,8 @@ static func fits(value: Variant, shape: Variant) -> bool:
 		return typeof(value) == TYPE_DICTIONARY \
 			and (value as Dictionary).values().all(func(entry: Variant) -> bool:
 				return BaseState.bounded_whole(entry) >= 0)
+	if shape == COUNT:
+		return typeof(value) == TYPE_INT and BaseState.bounded_whole(value) >= 0
+	if shape == SHORT:
+		return Backend.is_text(value, 0)
 	return fits(value, [TYPE_INT]) and (value as Array).size() == 2
