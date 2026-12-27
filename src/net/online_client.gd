@@ -244,16 +244,15 @@ func _connect_session() -> void:
 
 
 func _sign_in() -> BackendResult:
-	var result := await _backend.authenticate(_device_id)
-	_take_session(result)
-	return result
+	return _take_session(await _backend.authenticate(_device_id))
 
 
 ## Every RPC goes through here: the token renewed first when it is about to expire, a call the
 ## server does not know the token of made once more after signing in again, the server's time taken
 ## from the answer, and the session given up when the server was not reached, did not answer or
 ## would not sign this device in again. It is made `tries` times at most while no answer comes, for a call
-## that may safely be repeated: one request lost on a phone's network is not a server gone.
+## that may safely be repeated: one request lost on a phone's network is not a server gone. An answer that
+## is not of its function's shape (OnlineShapes) is `internal`, and nothing of it is taken.
 func _call_rpc(id: String, body: Dictionary = {}, tries: int = 1) -> BackendResult:
 	if session.expires_at - _time.now() <= RENEW_SECONDS:
 		var renewed := await _backend.refresh_session(session.refresh_token)
@@ -268,6 +267,8 @@ func _call_rpc(id: String, body: Dictionary = {}, tries: int = 1) -> BackendResu
 	while tries > 1 and [BackendResult.OFFLINE, BackendResult.TIMEOUT].has(result.code):
 		tries -= 1
 		result = await _backend.call_rpc(id, body)
+	if result.ok and not OnlineShapes.is_answer(id, result.payload):
+		result = BackendResult.failure(BackendResult.INTERNAL, "that is no answer of '%s'" % id)
 	if result.ok:
 		_time.heard(result.server_time)
 	elif [BackendResult.OFFLINE, BackendResult.TIMEOUT, BackendResult.UNAUTHENTICATED].has(result.code):
@@ -284,10 +285,15 @@ func _change(id: String, body: Dictionary) -> BackendResult:
 	return result
 
 
-func _take_session(result: BackendResult) -> void:
-	if result.ok:
-		session = OnlineSession.from_payload(result.payload)
-		_backend.token = session.token
+## The session an answer gives; the answer, `internal` when it gives none.
+func _take_session(result: BackendResult) -> BackendResult:
+	if not result.ok:
+		return result
+	if not OnlineShapes.fits(result.payload, OnlineShapes.SESSION):
+		return BackendResult.failure(BackendResult.INTERNAL, "that is no session")
+	session = OnlineSession.from_payload(result.payload)
+	_backend.token = session.token
+	return result
 
 
 func _on_socket_closed(_reason: String) -> void:
@@ -310,7 +316,7 @@ func _set_status(new_status: Status) -> void:
 
 
 func _on_notice(notice: Dictionary) -> void:
-	if notice.get("code") == OnlineApi.NOTICE_ATTACKED:
+	if typeof(notice.get("code")) == TYPE_INT and notice["code"] == OnlineApi.NOTICE_ATTACKED:
 		_dirty = true
 		wake()
 
@@ -640,7 +646,7 @@ func _read_log() -> void:
 	if _unready() != "":
 		return
 	var result := await _backend.list_objects(AttackRules.BATTLE_LOG, session.user_id, OnlineApi.LOG_KEPT)
-	if not result.ok:
+	if not result.ok or not OnlineShapes.fits(result.payload, OnlineShapes.LOG):
 		return
 	var rows: Array = result.payload["objects"].map(func(object: Dictionary) -> Dictionary: return object["value"])
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:

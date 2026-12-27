@@ -826,3 +826,198 @@ func test_raids_under_heavy_faults() -> void:
 	assert_eq(state.online_seq, backend._host.storage.all("attacks").filter(func(object: Dictionary) -> bool:
 		return object["value"]["state"] == AttackRules.SETTLED).size())
 	_done()
+
+
+# --- A server that is not believed ----------------------------------------------------
+
+const WRONG := [null, true, 7, -3, 1.5, "a text", [], [1], [[]], {}, {"a": "b"}]
+
+
+## A server whose answer to one call is bent on its way: `bend` takes the payload and gives another.
+class Bent extends LocalBackend:
+	var target: String = ""
+	var bend: Callable
+	var bent: int = 0
+
+	func _send(kind: Kind, call_name: String, args: Dictionary) -> BackendResult:
+		var result := await super(kind, call_name, args)
+		var name: String = args["id"] if call_name == "rpc" else call_name
+		if result.ok and name == target:
+			bent += 1
+			result.payload = bend.call(result.payload.duplicate(true))
+		return result
+
+
+## Every place in a payload: [path, value], a list's first entry standing for all of it.
+func _places(value: Variant, path: Array = []) -> Array:
+	var found := []
+	if typeof(value) == TYPE_DICTIONARY:
+		for key: String in value:
+			found.append([path + [key], value[key]])
+			found.append_array(_places(value[key], path + [key]))
+	elif typeof(value) == TYPE_ARRAY and not (value as Array).is_empty():
+		found.append([path + [0], value[0]])
+		found.append_array(_places(value[0], path + [0]))
+	return found
+
+
+static func _put(payload: Dictionary, path: Array, value: Variant, erase: bool) -> Dictionary:
+	var inside: Variant = payload
+	for key: Variant in path.slice(0, -1):
+		inside = inside[key]
+	if erase and typeof(inside) == TYPE_DICTIONARY:
+		inside.erase(path[-1])
+	else:
+		inside[path[-1]] = value
+	return payload
+
+
+func test_every_shape_takes_its_answer_and_no_bent_one_raises() -> void:
+	_play()
+	client.free()
+	var server := Bent.new()
+	backend = server
+	backend.setup("", net.clock, FaultPlan.new(), catalog)
+	_client()
+	# The answers as they are, one of each call.
+	var seen := {}
+	server.bend = func(payload: Dictionary) -> Dictionary:
+		seen[server.target] = payload
+		return payload
+	var steps: Dictionary[String, Callable] = {
+		"authenticate": func() -> void:
+			client._lose_session()
+			client.wake(),
+		"ping": func() -> void:
+			client._lose_session()
+			client.wake(),
+		"base_sync": func() -> void: client.wake(),
+		"targets_find": func() -> void: client.find_targets(),
+		"target_scout": func() -> void: client.scout(client.targets[0]["user_id"]),
+		"list_objects": func() -> void: client.refresh_log(),
+		"replay_get": func() -> void: client.fetch_replay(client.battle_log[0]["attack_id"]),
+	}
+	server.target = "ping"
+	_beat()
+	server.target = "attack_begin"
+	_raid()
+	server.target = "attack_submit"
+	client.submit_attack(_fight(ticket))
+	_idle()
+	assert_eq(heard.count("settled"), 1)
+	for step: String in steps:
+		server.target = step
+		steps[step].call()
+		client.tick(Time.get_ticks_msec())
+		_idle()
+		assert_true(seen.has(step), step + " is asked")
+	var tried := 0
+	for call_name: String in seen:
+		var shape: Variant = OnlineShapes.SESSION if call_name == "authenticate" else OnlineShapes.LOG
+		var is_rpc := OnlineShapes.RPCS.has(call_name)
+		for place: Array in _places(seen[call_name]):
+			for wrong: Variant in WRONG + ["(missing)"]:
+				var bent := _put((seen[call_name] as Dictionary).duplicate(true), place[0], wrong, typeof(wrong) == TYPE_STRING and wrong == "(missing)")
+				var taken := OnlineShapes.is_answer(call_name, bent) if is_rpc else OnlineShapes.fits(bent, shape)
+				tried += 1
+				# One of the parts at the top, bent, is never an answer.
+				if (place[0] as Array).size() == 1 and place[0][0] in _parts(call_name) and typeof(wrong) != typeof(place[1]):
+					assert_false(taken, "%s: %s as %s" % [call_name, place[0], str(wrong)])
+				if taken or not steps.has(call_name):
+					continue
+				# Through the client: nothing of it is taken, and the next good one is.
+				var kept := _kept()
+				server.target = call_name
+				server.bend = func(_payload: Dictionary) -> Dictionary: return bent
+				server.bent = 0
+				heard.clear()
+				steps[call_name].call()
+				client.tick(Time.get_ticks_msec())
+				_idle()
+				assert_true(server.bent > 0, call_name)
+				assert_eq(_kept(), kept, "%s: %s as %s" % [call_name, place[0], str(wrong)])
+				assert_false(heard.has("scouted") or heard.has("targets") and call_name == "targets_find", call_name)
+				server.target = ""
+				client.wake()
+				client.tick(Time.get_ticks_msec())
+				_idle()
+				assert_true(client.is_online() and client.stopped == "", "%s: found again" % call_name)
+	assert_true(tried > 1000, "%d tried" % tried)
+	_done()
+
+
+func _parts(call_name: String) -> Array:
+	if call_name == "authenticate":
+		return OnlineShapes.SESSION.keys()
+	if call_name == "list_objects":
+		return OnlineShapes.LOG.keys()
+	return (OnlineShapes.RPCS[call_name] as Dictionary).keys()
+
+
+## What the client and its base know, as text.
+func _kept() -> String:
+	return JSON.stringify([client.targets, client.targets_refresh_at, client.player, client.shield_until, client.battle_log,
+		client.session.user_id, client._scouted, state.to_dict()])
+
+
+func test_a_bent_answer_to_an_attack_fails_it_whole() -> void:
+	for call_name: String in ["attack_begin", "attack_submit"]:
+		for part: String in OnlineShapes.RPCS[call_name]:
+			_play()
+			client.free()
+			var server := Bent.new()
+			backend = server
+			backend.setup("", net.clock, FaultPlan.new(), catalog)
+			_client()
+			_beat()
+			server.bend = func(payload: Dictionary) -> Dictionary: return _put(payload, [part], 1.5, false)
+			server.target = call_name
+			heard.clear()
+			_raid()
+			if call_name == "attack_submit":
+				var before := JSON.stringify(state.to_dict())
+				client.submit_attack(_fight(ticket))
+				Net.settle(backend, func() -> bool: return server.bent > 0 and not client.is_attacking())
+				assert_eq(JSON.stringify(state.to_dict()), before, "nothing of it is taken")
+				_idle()
+			assert_true(heard.has("failed " + BackendResult.INTERNAL), "%s of %s: %s" % [part, call_name, heard])
+			assert_false(heard.has("settled") or client.is_attacking())
+			server.target = ""
+			_beat()
+			assert_eq([client.stopped, state.online_seq], ["", 1 if call_name == "attack_submit" else 0], "the next sync brings what was done")
+	_done()
+
+
+## What the client reads of an event goes by its op, and a row stored before rows had a stamp is one still.
+func test_events_and_rows_have_what_is_read_of_them() -> void:
+	var settled := {"op": "attack_settled", "seq": 1, "attack_id": "a", "deployed": {"melee": 1}, "abilities_used": {}, "loot": {}}
+	var loss := {"op": "defence_loss", "seq": 1, "attack_id": "a", "loot": {"metal": 1}}
+	var link := {"op": "link", "seq": 1, "account": "ann"}
+	for event: Dictionary in [settled, loss, link]:
+		assert_true(OnlineShapes.is_answer("base_sync", {"status": OnlineApi.EVENTS, "events": [link, event]}), event["op"])
+		for part: String in event:
+			for wrong: Variant in WRONG:
+				if part == "op" or typeof(wrong) == typeof(event[part]) and typeof(wrong) != TYPE_DICTIONARY or typeof(wrong) == TYPE_DICTIONARY \
+						and wrong.is_empty():
+					continue
+				var bent := event.duplicate()
+				bent[part] = wrong
+				assert_false(OnlineShapes.is_answer("base_sync", {"status": OnlineApi.EVENTS, "events": [link, bent]}),
+					"%s: %s as %s" % [event["op"], part, str(wrong)])
+	var row := {"attack_id": "a", "side": "attack", "opponent": "bob", "opponent_name": "Bob", "stars": 1, "destruction": 50,
+		"loot": {}, "bonus": {}, "points": 5, "at": 9}
+	assert_true(OnlineShapes.fits(row, OnlineShapes.ROW))
+	assert_true(OnlineShapes.fits(row.merged({"battle_rules": "1-abc"}), OnlineShapes.ROW))
+	assert_false(OnlineShapes.fits(row.merged({"battle_rules": null}), OnlineShapes.ROW))
+
+
+func test_notices_of_any_shape_are_heard() -> void:
+	_beat()
+	for wrong: Variant in WRONG:
+		for notice: Dictionary in [{"code": wrong}, {}]:
+			client._next_at = 1 << 50
+			client._on_notice(notice)
+			assert_eq(client._next_at, 1 << 50, str(wrong))
+	client._on_notice({"code": OnlineApi.NOTICE_ATTACKED})
+	assert_eq(client._next_at, 0)
+	_done()
