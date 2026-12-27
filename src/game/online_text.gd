@@ -39,6 +39,41 @@ const REASONS := {
 	"bad_base": "The server did not take your base",
 	"bad_clock": "Your base is ahead of the server",
 	"clocks_disagree": "The server's clock and this device's disagree",
+	"needs_beacon": "Build an Alliance Beacon first",
+	"in_alliance": "Already in an alliance",
+	"not_in_alliance": "You are in no alliance",
+	"no_such_alliance": "That alliance is gone",
+	"bad_name": "That name will not do",
+	"name_taken": "That name is taken",
+	"bad_description": "That description will not do",
+	"refused_words": "That word is not allowed here",
+	"bad_emblem": "Choose another emblem",
+	"cannot_afford": "Not enough resources",
+	"base_moved_on": "Your base has changed. Try again",
+	"alliance_exists": "That did not work. Try again",
+	"alliance_full": "The alliance is full",
+	"already_asked": "You have asked already",
+	"too_many_requests": "You are asking enough alliances",
+	"alliance_has_too_many_requests": "Too many are asking to join",
+	"no_such_request": "They no longer ask to join",
+	"no_such_member": "They are no longer a member",
+	"not_allowed": "Your role does not allow that",
+	"not_yourself": "Not with yourself",
+	"not_an_officer": "Make them an officer first",
+	"last_leader": "Pass the lead first",
+	"bad_role": "There is no such role",
+}
+
+## What others have done to the player's alliance or to them in it, by the notice (AllianceRules.TOLD_*), with the
+## alliance's name.
+const NEWS := {
+	"accepted": "You are in %s now",
+	"declined": "%s did not take you in",
+	"kicked": "%s has put you out",
+	"promoted": "You are an officer of %s now",
+	"demoted": "You are no longer an officer of %s",
+	"leader": "You lead %s now",
+	"dissolved": "%s is no more",
 }
 
 ## Why the sync has stopped, for the system map's chip: what happened, in STOPPED's words or STOPPED_ELSE, and
@@ -55,6 +90,34 @@ const STOPPED_STILL := "You play offline"
 ## The words for `code`, or `otherwise` for one that has none.
 static func reason(code: String, otherwise: String) -> String:
 	return REASONS.get(code, otherwise)
+
+
+## Why something of an alliance's was refused, or could not be had: what is not found there is the alliance.
+static func alliance_reason(code: String) -> String:
+	return reason(AllianceRules.ERR_NO_ALLIANCE if code == BackendResult.NOT_FOUND else code, "That did not work")
+
+
+## A notice about the alliance `name` in words, "" for one this version does not know.
+static func news(kind: String, name: String) -> String:
+	return NEWS[kind] % RaidTargets.one_line(name) if NEWS.has(kind) else ""
+
+
+## Who asks to join the player's alliance, by their `names`: one by theirs, several by the first and how many more.
+static func asking(names: PackedStringArray) -> String:
+	var first := RaidTargets.one_line(names[0])
+	return "%s asks to join your alliance" % first if names.size() == 1 else "%s and %d more ask to join" % [first, names.size() - 1]
+
+
+## Why nothing can be asked of the server now, as things stand with `client`; "" in a session.
+static func no_session(client: OnlineClient) -> String:
+	if client.stopped != "":
+		return "%s\n%s" % [STOPPED.get(client.stopped, STOPPED_ELSE), STOPPED_STILL]
+	match client.status:
+		OnlineClient.Status.ONLINE:
+			return ""
+		OnlineClient.Status.CONNECTING:
+			return "Connecting"
+	return reason(client.offline_reason, "The server cannot be reached")
 
 
 ## Why the system map has no players on it, as things stand with `client` at `now`; "" when it has some or
