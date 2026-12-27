@@ -1292,3 +1292,60 @@ func test_a_ticket_past_its_end_is_no_battle() -> void:
 		else:
 			assert_eq([heard, client.is_attacking()], [["failed " + BackendResult.TIMEOUT] as Array[String], false], "%d s ago" % past)
 	_done()
+
+
+## What happened to a base left for long comes a page at a time, every page at once: each event is applied
+## once, in order, and the base ends as the server's copy.
+func test_a_long_backlog_of_events_is_drained_at_once() -> void:
+	const EVENTS := 7000
+	_play()
+	_beat()
+	client.mark_changed()
+	_beat()
+	var user := client.session.user_id
+	var rpcs := {"asked": 0}
+	var copy := BaseState.from_dict(catalog, backend._host.storage.find("base", user, user)["value"])
+	var stored: Dictionary = backend._host.storage.find("base", user, user)["value"]
+	var events := []
+	for i: int in EVENTS:
+		var event := {"op": "defence_loss", "seq": copy.online_seq + 1, "attack_id": "a%d" % i, "loot": {"metal": i % 3 / 2}}
+		assert_eq(copy.apply(event, net.at), "")
+		events.append(event)
+	backend._host.storage.put("base", user, user, BaseSnapshot.stored_state(copy, stored["rev"] + 1, stored["device"]), 1, 0, "", net.at)
+	backend._host.storage.put("inbox", user, user, {"user_id": user, "events": events}, 0, 0, "", net.at)
+	var seqs: Array[int] = []
+	client.base_events.connect(func(page: Array) -> void:
+		rpcs["asked"] += 1
+		assert_true(page.size() <= OnlineApi.EVENTS_SENT)
+		for event: Dictionary in page:
+			seqs.append(event["seq"]))
+	_beat()
+	assert_eq(rpcs["asked"], EVENTS / OnlineApi.EVENTS_SENT, "in one beat")
+	assert_eq(seqs, range(1, EVENTS + 1) as Array[int], "each once and in order")
+	assert_eq([client.stopped, state.online_seq], ["", EVENTS])
+	var there := BaseState.from_dict(catalog, backend._host.storage.find("base", user, user)["value"])
+	assert_eq(JSON.stringify(state.to_dict()), JSON.stringify(there.to_dict()))
+	assert_eq(backend._host.storage.find("inbox", user, user)["value"]["events"], [], "nothing is left waiting")
+	_done()
+
+
+## A server that gives the same full page again and again holds nobody up: only a page that moved the base on
+## is worth asking after at once.
+func test_a_page_given_again_and_again_ends_the_sync() -> void:
+	_play()
+	client.free()
+	var server := Bent.new()
+	backend = server
+	backend.setup("", net.clock, FaultPlan.new(), catalog)
+	_client()
+	_beat()
+	var page := []
+	for i: int in OnlineApi.EVENTS_SENT:
+		page.append({"op": "defence_loss", "seq": 0, "attack_id": "a", "loot": {}})
+	server.target = "base_sync"
+	server.bend = func(payload: Dictionary) -> Dictionary:
+		return {"status": OnlineApi.EVENTS, "events": page, "server_time": payload["server_time"]}
+	server.bent = 0
+	_beat()
+	assert_eq(server.bent, OnlineClient.ROUNDS)
+	_done()

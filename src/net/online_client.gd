@@ -70,7 +70,8 @@ const DIRTY_SECONDS := 10
 ## How often a call is made before its answers are given up on; one that changes something always with
 ## the one request_id.
 const TRIES := 3
-## A sync that has not ended after so many exchanges is left for the next beat.
+## A sync that has not ended after so many exchanges is left for the next beat, those that brought a full page
+## of events not counted.
 const ROUNDS := 5
 ## The least time between two writes of a battle's commands to the device's file.
 const JOURNAL_MSEC := 1000
@@ -402,7 +403,9 @@ func take_over() -> void:
 
 ## Brings the server's copy in step with the base; "" once it is, else why not.
 func _sync() -> String:
-	for i: int in ROUNDS:
+	var left := ROUNDS
+	while left > 0:
+		left -= 1
 		var state: BaseState = _base.call()
 		var claiming := _taking_over
 		var body := {"battle_rules": _stamp, "device": _device_id.sha256_text().left(16), "account": state.online_account,
@@ -435,6 +438,10 @@ func _sync() -> String:
 					_taking_over = false
 				if not _apply(result.payload["events"]):
 					return "events_not_applied"
+				# A full page, and the base further on for it: the rest is asked for now and not at the beat.
+				if (result.payload["events"] as Array).size() >= OnlineApi.EVENTS_SENT \
+						and (_base.call() as BaseState).online_seq > int(body["seq"]):
+					left = ROUNDS
 			var status_name:
 				_stop(status_name)
 				return status_name

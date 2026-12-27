@@ -22,5 +22,7 @@ const TAKEN_OVER := "taken_over"
 const ERR_CLOCK := "clocks_disagree"
 ## A notification's code: this player's base was attacked.
 const NOTICE_ATTACKED := 1
+## The most events one answer brings, the oldest first: a base left for long has the rest with the next.
+const EVENTS_SENT := 500
 ## The battles kept a player, newest first.
 const LOG_KEPT := 20

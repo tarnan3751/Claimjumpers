@@ -331,7 +331,7 @@ func _attack_submit(user_id: String, body: Dictionary, at: int) -> Dictionary:
 		return OnlineHost.failure(refused, "the attack changed meanwhile")
 	if answer["error"] != "":
 		return _rejected(answer["error"])
-	# Every event the player has not shown yet, not this attack's alone: they apply in order.
+	# The events the player has not shown yet, not this attack's alone: they apply in order.
 	return OnlineHost.success({"outcome": answer["outcome"], "corrected": answer["corrected"],
 		"events": _events_after(user_id, 0)})
 
@@ -497,8 +497,10 @@ func _is_unheard(inbox: Dictionary, body: Dictionary, stored: Dictionary) -> boo
 		and _is_same_base(body.get("base", {}), stored)
 
 
+## The events a player's base lacks after number `seq`, oldest first, OnlineApi.EVENTS_SENT at most.
 func _events_after(user_id: String, seq: int) -> Array:
-	return (_inbox(user_id)["events"] as Array).filter(func(event: Dictionary) -> bool: return event["seq"] > seq)
+	return (_inbox(user_id)["events"] as Array).filter(func(event: Dictionary) -> bool:
+		return event["seq"] > seq).slice(0, OnlineApi.EVENTS_SENT)
 
 
 ## The write of a player's inbox without what their base shows by `seq`; {} when that changes nothing.
