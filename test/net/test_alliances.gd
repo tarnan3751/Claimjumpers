@@ -1,6 +1,7 @@
 extends TestCase
 ## The alliances' functions through the host's door (docs/reference/online.md, **The RPCs**), by the players of
-## OnlineWorld. The rules themselves are test_alliance_rules.gd's.
+## OnlineWorld and, where it says so, among simulated ones. The rules themselves are
+## test_alliance_rules.gd's.
 
 const World := preload("res://test/support/online_world.gd")
 const EMBLEM := {"shape": 1, "colour": 2}
@@ -207,7 +208,7 @@ func test_requests_are_for_those_who_answer_them() -> void:
 	_do(ann, "accept", {"user_id": bob})
 	_do(cid, "join", {"alliance_id": id})
 	assert_eq(_view(bob, id)["asking"], [], "nor for a plain member")
-	for collection: String in ["alliance", "alliance_name", "member", "notices"]:
+	for collection: String in ["alliance", "alliance_name", "member", "notices", "alliance_bots"]:
 		for owner: String in ["", ann, bob]:
 			var ids := [{"collection": collection, "key": id if owner == "" else owner, "user_id": owner}]
 			var read := world.host.handle(bob, {"call": "read_objects", "args": {"ids": ids}}, world.at)
@@ -420,3 +421,152 @@ func test_notices_are_kept_paged_and_let_go_of() -> void:
 	assert_eq(ask.call("list_notifications", {"limit": 100, "cursor": ""})["payload"]["notifications"].size(), 40)
 	world.host.notify(ann, {"subject": "new", "code": 10, "content": {}, "sender_id": ""}, world.at)
 	assert_true(ask.call("list_notifications", {"limit": 100, "cursor": rest["cursor"]})["payload"]["notifications"].size() == 1, "ids go on")
+
+
+## The raids of a time away are fought before the base is looked at or charged.
+func test_a_base_with_raids_due_founds_and_joins_nothing() -> void:
+	var ann := _among_simulated()
+	world.sync(ann)
+	world.set_guard(ann, {"shield_until": 0})
+	var id := ""
+	for alliance: Dictionary in world.ask(ann, "alliance_search", {"name": "", "cursor": ""}).payload["alliances"]:
+		if alliance["open"] and alliance["members"] < alliance["max_members"]:
+			id = alliance["alliance_id"]
+	world.at += 5000
+	var before: Dictionary = world.stored("base", ann, ann)
+	assert_eq(_found(ann), OnlineApi.ERR_RAIDED)
+	assert_eq(_do(ann, "join", {"alliance_id": id}), OnlineApi.ERR_RAIDED)
+	assert_eq([world.stored("base", ann, ann), world.stored("member", ann, ann)], [before, {}])
+	assert_true(world.rpcs.has_raids(), "and they are up for fighting")
+	assert_true(world.ask(ann, "alliance_get", {"alliance_id": id}).ok, "what only looks goes on")
+	for i: int in 20:
+		if world.rpcs.has_raids():
+			world.host.run_own(world.rpcs.work_raid, world.at)
+	assert_false(world.rpcs.has_raids())
+	world.sync(ann)
+	assert_eq(_do(ann, "join", {"alliance_id": id}), "")
+
+
+# --- Simulated players ------------------------------------------------------------------
+
+## Held here, since what it gives the functions to call keeps nothing.
+var _crowd: SimulatedWorld
+
+func _among_simulated(name: String = "ann") -> String:
+	_crowd = SimulatedWorld.new(world.catalog)
+	_crowd.fill(world.rpcs)
+	return world.player(name)
+
+
+func test_simulated_alliances_are_there_to_be_found() -> void:
+	var texts: Array[String] = []
+	for i: int in 2:
+		world = World.new()
+		var ann := _among_simulated()
+		assert_eq(world.host.storage.all("alliance").size(), 0, "none before somebody looks")
+		var found: Array = world.ask(ann, "alliance_search", {"name": "", "cursor": ""}).payload["alliances"]
+		assert_eq(found.size(), SimulatedAlliances.SIZES_PCT.size())
+		var kinds := found.map(func(alliance: Dictionary) -> Array: return [alliance["members"], alliance["open"]])
+		kinds.sort()
+		assert_eq(kinds, [[1, false], [1, false], [2, true], [5, true]], "of every size, open and closed")
+		for alliance: Dictionary in found:
+			assert_eq(AllianceRules.check_name(world.catalog, alliance["name"]), "")
+			var view := _view(ann, alliance["alliance_id"])
+			assert_eq(view["roster"].filter(func(entry: Dictionary) -> bool: return entry["role"] == 0).size(), 1)
+			for entry: Dictionary in view["roster"]:
+				assert_eq(world.stored("player", entry["user_id"], entry["user_id"])["alliance"]["id"], alliance["alliance_id"])
+		texts.append(JSON.stringify(found))
+	assert_eq(texts[1], texts[0], "the same account meets the same ones")
+	# Another account finds its own beside them.
+	var bob := world.player("bob")
+	assert_eq(world.ask(bob, "alliance_search", {"name": "", "cursor": ""}).payload["alliances"].size(), 8)
+
+
+## Whatever a client calls its request, a founding makes an alliance or nothing: those that are there, simulated
+## or founded by anybody, stay as they are.
+func test_no_founding_writes_over_an_alliance() -> void:
+	var ann := _among_simulated()
+	var bob := world.player("bob")
+	for user: String in [ann, bob]:
+		world.sync(user)
+	var theirs: Array = world.ask(ann, "alliance_search", {"name": "", "cursor": ""}).payload["alliances"]
+	var open: String = theirs.filter(func(alliance: Dictionary) -> bool: return alliance["open"] and alliance["members"] < 5)[0]["alliance_id"]
+	assert_eq(_do(bob, "join", {"alliance_id": open}), "")
+	for i: int in 4:
+		var before := {}
+		for alliance: Dictionary in theirs:
+			before[alliance["alliance_id"]] = world.stored("alliance", alliance["alliance_id"], "")
+		var result := _ask(ann, "found", _wanted(ann, "Mine %d" % i, true), str(i))
+		assert_true(result.ok, "%s" % result.message)
+		assert_false(before.has(result.payload["alliance"]["alliance_id"]), "an id of its own")
+		for id: String in before:
+			assert_eq(world.stored("alliance", id, ""), before[id])
+		_check_whole()
+		world.sync(ann)
+		assert_eq(_do(ann, "leave"), "")
+	assert_eq(_do(bob, "leave"), "", "whoever joined one is in it still")
+	_check_whole()
+
+
+## Rules no name of words can meet, or no name at all, end the making of them and nothing else.
+func test_names_run_out_and_the_host_goes_on() -> void:
+	var changes := {
+		"too short for words": func(online: Dictionary) -> void: online["alliance"]["name_max"] = 4,
+		"every word refused": func(online: Dictionary) -> void:
+			online["alliance"]["refused_words"] = SimulatedAlliances.NAME_FIRST.map(func(word: String) -> String: return word.to_lower()),
+		"no name left": func(online: Dictionary) -> void:
+			online["alliance"].merge({"name_min": 1, "name_max": 1, "refused_words": range(1, 10).map(func(i: int) -> String: return str(i))}, true),
+	}
+	for what: String in changes:
+		world = World.new(changes[what])
+		var ann := _among_simulated()
+		var found: Array = world.ask(ann, "alliance_search", {"name": "", "cursor": ""}).payload["alliances"]
+		assert_eq(found.map(func(alliance: Dictionary) -> String: return alliance["name"]),
+			[] if what == "no name left" else ["001", "002", "003", "004"], what)
+		_check_whole()
+
+
+## A simulated leader answers when the time drawn for it has passed, whichever call comes first.
+func test_a_simulated_leader_answers_in_time() -> void:
+	var answers := {}
+	for name: String in ["ann", "bob", "cid", "dan", "eve", "fay", "gus", "hal", "ida", "jon"]:
+		world = World.new()
+		var user := _among_simulated(name)
+		var closed: Dictionary = world.ask(user, "alliance_search", {"name": "", "cursor": ""}).payload["alliances"].filter(
+			func(alliance: Dictionary) -> bool: return not alliance["open"])[0]
+		assert_eq(_do(user, "join", {"alliance_id": closed["alliance_id"]}), "")
+		world.at += SimulatedAlliances.ANSWER_SECONDS[0] - 1
+		assert_eq(world.ask(user, "base_sync", world.sync_body(user)).payload["alliance_requests"], [closed["alliance_id"]], "not yet")
+		assert_eq(_told(user), [])
+		world.at += SimulatedAlliances.ANSWER_SECONDS[1]
+		var standing := world.ask(user, "base_sync", world.sync_body(user)).payload
+		assert_eq(standing["alliance_requests"], [])
+		var told := _told(user)
+		assert_eq(told, ["accepted"] if not standing["alliance"].is_empty() else ["declined"], name)
+		answers[told[0]] = true
+	assert_eq(answers.size(), 2, "some accept and some do not")
+
+
+func test_simulated_players_ask_to_join_the_players_alliance() -> void:
+	var ann := _among_simulated()
+	var id := _found(ann)
+	assert_true(id.length() == 32, id)
+	world.sync(ann)
+	assert_eq(_view(ann, id)["asking"], [])
+	world.at += SimulatedAlliances.ASK_SECONDS[1]
+	world.ask(ann, "base_sync", world.sync_body(ann))
+	var asking: Array = _view(ann, id)["asking"]
+	assert_true(asking.size() >= 1, "somebody asks")
+	assert_eq(_told(ann), asking.map(func(_entry: Dictionary) -> String: return "asked"))
+	var bot: String = asking[0]["user_id"]
+	assert_eq(_do(ann, "accept", {"user_id": bot}), "")
+	assert_eq(_do(ann, "set_role", {"user_id": bot, "role": 1}), "")
+	assert_eq(_do(ann, "set_role", {"user_id": bot, "role": 0}), "")
+	assert_eq(_do(ann, "leave"), "")
+	assert_eq(world.stored("notices", bot, bot), {}, "nobody is told who is not there")
+	# Years away: a few have asked, not thousands.
+	var other := _found(ann, "The Owls")
+	world.sync(ann)
+	world.at += 100_000_000
+	world.sync(ann)
+	assert_true(_view(ann, other)["asking"].size() <= int(world.catalog.online["alliance"]["requests_alliance"]))

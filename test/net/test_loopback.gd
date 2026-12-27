@@ -194,6 +194,37 @@ func test_a_notice_is_pushed_as_it_is_kept() -> void:
 	_close()
 
 
+## Through the socket, as any client may send it: a request named like nothing the game would, and the same again
+## once its answer is no longer kept.
+func test_a_founding_through_the_socket_only_ever_creates() -> void:
+	errors = ErrorCount.new()
+	OS.add_logger(errors)
+	net = Loopback.new("", true)
+	backend = net.client()
+	var user := net.sign_in(backend)
+	var catalog := Loopback.World.online_catalog()
+	var state := Loopback.World.base(catalog, net.at - 100_000)
+	for i: int in 2:
+		var save := state.to_dict()
+		save.erase("raids")
+		var synced := net.run(backend.call_rpc.bind("base_sync", {"request_id": "sync-%d" % i, "battle_rules": BattleSim.rules_stamp(catalog),
+			"device": "d", "account": state.online_account, "seq": state.online_seq, "rev": -1, "starting": true, "take_over": false, "base": save}))
+		for event: Dictionary in synced.payload.get("events", []):
+			state.apply(event, net.at)
+	var search := backend.call_rpc.bind("alliance_search", {"name": "", "cursor": ""})
+	var before: Array = net.run(search).payload["alliances"]
+	assert_eq(before.size(), 4)
+	var wanted := {"request_id": "1", "name": "Mine", "description": "", "open": true, "emblem": {"shape": 0, "colour": 0}, "seq": 0}
+	assert_true(net.run(backend.call_rpc.bind("alliance_found", wanted)).ok)
+	assert_true(net.run(backend.call_rpc.bind("alliance_leave", {"request_id": "leave"})).ok)
+	for i: int in OnlineHost.ANSWERS_KEPT:
+		net.run(backend.call_rpc.bind("targets_find", {"request_id": "other-%d" % i, "refresh": false}))
+	assert_eq(net.run(backend.call_rpc.bind("alliance_found", wanted)).message, AllianceRules.ERR_MOVED_ON)
+	assert_eq(net.run(search).payload["alliances"], before, "those that were there are as they were")
+	assert_true(user != "")
+	_close()
+
+
 # --- Limits -----------------------------------------------------------------------
 
 func test_the_size_limits() -> void:

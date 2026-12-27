@@ -40,6 +40,12 @@ func fill(rpcs: OnlineRpcs) -> void:
 	rpcs.newcomers = newcomers
 	rpcs.missing_base = base_of
 	rpcs.is_raider = is_simulated
+	rpcs.alliances.bots = SimulatedAlliances.new(_catalog)
+
+
+## The id of an account's simulated player `index`, from 0.
+static func id_of(user_id: String, index: int) -> String:
+	return "%s%02d-%s" % [PREFIX, index, ("%s:%d" % [user_id, index]).md5_text().left(12)]
 
 
 ## Whether the player whose card this is is one of these: only they raid a player who is away.
@@ -62,7 +68,7 @@ func newcomers(user_id: String, at: int) -> Array[Dictionary]:
 				NAME_SECOND[rng.range_int(0, NAME_SECOND.size() - 1)]]
 		names[name] = true
 		var points := maxi(0, int(_catalog.online["league"]["start_points"]) + rng.range_int(-POINTS_SPREAD, POINTS_SPREAD))
-		var id := "%s%02d-%s" % [PREFIX, i, ("%s:%d" % [user_id, i]).md5_text().left(12)]
+		var id := id_of(user_id, i)
 		var guard := AttackRules.new_guard(_catalog, id, "none", at)
 		guard["shield_until"] = 0
 		guard["last_seen"] = 0

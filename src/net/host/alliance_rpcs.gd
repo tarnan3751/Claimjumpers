@@ -10,6 +10,8 @@ const IDS := ["alliance_found", "alliance_search", "alliance_get", "alliance_joi
 ## The calls that only look, and take no request_id.
 const LOOKS := ["alliance_search", "alliance_get"]
 
+## The simulated players' alliances, null where there are none.
+var bots: SimulatedAlliances
 ## Whether raids of a player's time away are still to be fought: is_raided(user_id: String, at: int) -> bool.
 var is_raided: Callable
 
@@ -40,6 +42,9 @@ func _call(user_id: String, body: Dictionary, at: int, id: String) -> Dictionary
 	# These read the player's stored base as it is now, and founding moves it on: the raids first.
 	if id in ["alliance_found", "alliance_join"] and is_raided.is_valid() and is_raided.call(user_id, at):
 		return _rejected(OnlineApi.ERR_RAIDED)
+	if bots != null:
+		bots.settle(self, user_id, at)
+		bots.catch_up(self, user_id, at)
 	match id:
 		"alliance_search":
 			return _search(body)
@@ -165,12 +170,14 @@ func _answer(user_id: String, answer: Dictionary, at: int) -> Dictionary:
 	return OnlineHost.success(after)
 
 
-## Stores a rule's answer and tells whom it says; "" or why it was not stored.
+## Stores a rule's answer and tells whom it says, but for simulated players; "" or why it was not stored.
 func store(answer: Dictionary, at: int) -> String:
 	var refused := _objects.commit(answer["writes"], answer["events"], at)
 	if refused != "":
 		return refused
 	for notice: Dictionary in answer["notices"]:
+		if bots != null and SimulatedWorld.is_simulated(notice):
+			continue
 		if notice.get("withdrawn", false):
 			_host.withdraw(notice["user_id"], notice["kind"], notice["content"], at)
 			continue
