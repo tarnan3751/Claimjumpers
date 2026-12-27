@@ -10,10 +10,10 @@ extends Node3D
 ##
 ## The time comes from one TimeSource, and everything online goes through one OnlineClient
 ## (docs/reference/online.md). A debug build runs its client on the in-process fake (LocalBackend);
-## a release build has no backend until there is a server. A `--backend=local` or `--backend=off`
-## user argument says otherwise, and `--backend-faults=<plan>` (FaultPlan.parse) sets what goes
-## wrong on the fake. The fake's file (backend.json) and the device's (device.json) lie beside the
-## save.
+## a release build has no backend until there is a server. A `--backend=local`, `--backend=off` or, in a
+## debug build, `--backend=ws://127.0.0.1:<port>` (a loopback server's, LoopbackBackend) user argument
+## says otherwise, and `--backend-faults=<plan>` (FaultPlan.parse) sets what goes wrong on either. The
+## fake's file (backend.json) and the device's (device.json) lie beside the save.
 ##
 ## A `--save-path=<file>` user argument (after `--` on the command line) replaces the
 ## save file, so the harness and the gates never touch the real one.
@@ -87,8 +87,8 @@ var cheats: bool = false
 
 ## The game's clock. The harness sets its override before main enters the tree.
 var time_source: TimeSource = TimeSource.new()
-## What goes wrong on the fake backend; the harness sets it before main enters the tree. Null takes
-## --backend-faults, or a phone's connection without it.
+## What goes wrong on the backend; the harness sets it before main enters the tree. Null takes
+## --backend-faults, or without it a phone's connection on the fake and nothing on a real socket.
 var faults: FaultPlan
 ## Everything online; OFF without a backend.
 var online: OnlineClient
@@ -994,25 +994,31 @@ func _make_backend() -> Backend:
 	var choice := backend_choice(OS.get_cmdline_user_args(), OS.is_debug_build())
 	if choice == BACKEND_OFF:
 		return null
-	if choice != BACKEND_LOCAL:
+	var is_loopback := LoopbackWire.is_url(choice)
+	if choice != BACKEND_LOCAL and not is_loopback:
 		push_warning("No backend for '%s'; playing without one" % choice)
 		return null
 	if faults == null:
-		faults = FaultPlan.played()
+		faults = FaultPlan.new() if is_loopback else FaultPlan.played()
 		for arg: String in OS.get_cmdline_user_args():
 			if arg.begins_with(FAULTS_ARG):
 				faults = FaultPlan.parse(arg.trim_prefix(FAULTS_ARG))
+	if is_loopback:
+		var loopback := LoopbackBackend.new()
+		loopback.setup(choice, faults)
+		return loopback
 	var backend := LocalBackend.new()
 	backend.setup(_beside_save("backend.json"), time_source.device_now, faults, catalog)
 	return backend
 
 
 ## What --backend names, or the build's own: the fake for a debug build, none for a release one, so
-## no player ever meets it as a server.
+## no player ever meets it as a server. A release build takes no loopback server either.
 static func backend_choice(args: PackedStringArray, debug: bool) -> String:
 	for arg: String in args:
 		if arg.begins_with(BACKEND_ARG):
-			return arg.trim_prefix(BACKEND_ARG)
+			var named := arg.trim_prefix(BACKEND_ARG)
+			return named if debug or not named.begins_with("ws://") else BACKEND_OFF
 	return BACKEND_LOCAL if debug else BACKEND_OFF
 
 

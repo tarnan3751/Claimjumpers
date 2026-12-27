@@ -105,6 +105,9 @@ func run(main: MainScript) -> void:
 	check(MainScript.backend_choice([], false) == "off", "a release build takes none")
 	check(MainScript.backend_choice(["--backend=off"], true) == "off", "--backend=off takes none")
 	check(MainScript.backend_choice(["--backend=local"], false) == "local", "--backend=local takes the fake")
+	var loopback := "%s51000" % LoopbackWire.URL_START
+	check(MainScript.backend_choice(["--backend=" + loopback], true) == loopback, "a loopback server's address takes it")
+	check(MainScript.backend_choice(["--backend=" + loopback], false) == "off", "but not in a release build")
 
 
 func _until(online: OnlineClient, status: OnlineClient.Status, what: String) -> void:
