@@ -232,7 +232,8 @@ src/core/        catalog, base_state, building_state, training_queue, base_grid,
 src/             atomic_file: a file written whole or not at all, for the save and src/net's files
 src/net/         backend, backend_result, online_api, online_session, online_client, online_shapes, time_source,
                  fault_plan, host_work (runs the host on a worker and writes its file); host/,
-                 the server's side (online_host, host_storage, online_rpcs, simulated_world); local/,
+                 the server's side (online_host, host_storage, online_objects, online_rpcs, alliance_rpcs, simulated_world,
+                 simulated_alliances); local/,
                  the in-process fake (local_backend); loopback/, the same host behind a socket for games on one
                  machine (loopback_server, loopback_backend, loopback_wire)
 src/game/        main, template_base, iso_camera, world_input, placement_controller, base_view,

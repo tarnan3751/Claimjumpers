@@ -6,12 +6,12 @@ server until there is one. The design and the slices still to come are in
 `docs/plans/online-seam.md`; the server's rules, which are core code, have their own reference file
 (`online-rules.md`).
 
-**Built so far**: the interface's sessions, storage, RPCs and socket; the host's side of the same;
-the fake with its latency, faults, limits and file; the client's session and status; the time
-source; an attack on another player's base in the host and the client, among the fake's simulated
-players; the loopback server, the same host in a process of its own, on which two games meet;
-that attack in the game (**In the game**); and the simulated players' raids on a player who is away. Groups, chat, leaderboards and notification lists join the
-interface and the host with the features that use them.
+**Built so far**: the interface's sessions, storage, RPCs and socket; the host's side of the same; the fake
+with its latency, faults, limits and file; the client's session and status; the time source; an attack on
+another player's base in the host and the client, among the fake's simulated players; the loopback server,
+the same host in a process of its own, on which two games meet; that attack in the game (**In the game**);
+the simulated players' raids on a player who is away; and alliances in the host and the client, with no
+screen yet. Chat and leaderboards join the interface and the host with the features that use them.
 
 ## The layers
 
@@ -62,6 +62,7 @@ checked when the adapter is written.
 | `write_objects(objects)` | `{"objects": [{collection, key, user_id, version}]}` | WriteStorageObjects †, a batch written whole or not at all † | HTTP |
 | `list_objects(collection, user_id, limit, cursor)` | `{"objects": [...], "cursor"}` | ListStorageObjects † | HTTP |
 | `call_rpc(id, body)` | the function's own, with `server_time` | Rpc: an id and a JSON string each way | HTTP |
+| `list_notifications(limit, cursor)`, `delete_notifications(ids)` | `{"notifications": [...], "cursor"}`, the kept ones, oldest first; `{}` | ListNotifications, DeleteNotifications | HTTP |
 | `open_socket()` | `{}` | the socket's connect | socket |
 
 | Signal | When | Nakama |
@@ -278,21 +279,36 @@ the file is, and becomes `internal` when it is not.
 `OnlineRpcs` adds the online game to a host. Each function reads stored objects, asks a rule in
 `src/core/online/`, and stores what it gives in one batch; it decides nothing a rule decides. A rule's
 refusal is `rejected` with the rule's code (`online-rules.md`), an argument of the wrong type
-`invalid`, and one a call does not take is not read. All but `target_scout` and `replay_get` take a `request_id`.
+`invalid`, and one a call does not take is not read. All but `target_scout`, `replay_get`,
+`alliance_search` and `alliance_get` take a `request_id`.
 
 | RPC | Takes | Gives |
 | --- | --- | --- |
-| `base_sync` | `battle_rules`, `device`, `account`, `seq`, `rev`, `starting`, `take_over`, `base` (when it changed) | `status`: `ok` with `rev`, `player` (the card), `shield_until`; `events` with `events` and `more`; `conflict`; `superseded` |
+| `base_sync` | `battle_rules`, `device`, `account`, `seq`, `rev`, `starting`, `take_over`, `base` (when it changed) | `status`: `ok` with `rev`, `player` (the card), `shield_until`, `alliance`, `alliance_requests` and `notices` (whether any wait); `events` with `events` and `more`; `conflict`; `superseded` |
 | `targets_find` | `refresh` | `targets`, cards with a `seed` each; `refresh_at` |
 | `target_scout` | `user_id` | `card`, `defender` (the setup's shape, without hidden types) |
 | `attack_begin` | `battle_rules`, `user_id` | `attack_id`, `user_id`, `setup`, `expires_at`, `battle_rules` |
 | `attack_submit` | `attack_id`, `commands`, `claimed` | `outcome`, `corrected`, `events` |
 | `replay_get` | `attack_id` | `attack_id`, `attacker`, `defender`, `setup` with its commands, `result`, `battle_rules` |
+| `alliance_search` | `name` (a part of it, `""` for all), `cursor` | `alliances`, 20 summaries at most in the order of their names; `cursor`, `""` on the last page |
+| `alliance_get` | `alliance_id` | `view`: the summary, `roster` (each member with their card's name, Command Center, points and tier) and `asking` |
+| `alliance_found` | `name`, `description`, `open`, `emblem`, `seq`, the number of the base's last event | a standing, and `events`, the charge among them |
+| `alliance_join`, `alliance_cancel` | `alliance_id` | a standing |
+| `alliance_leave` | | a standing |
+| `alliance_accept`, `alliance_decline`, `alliance_kick` | `user_id` | a standing |
+| `alliance_set_role` | `user_id`, `role` | a standing |
+| `alliance_settings` | `description`, `open` | a standing |
 
 - **The rules' stamp.** `battle_rules` (`main.battle_rules`, `BattleSim.rules_stamp`) other than the host's is
   `update_required`: the two would fight different battles.
 - **What is stored** is readable by: `base` and `battle_log` their owner, `player` everyone, `guard`,
-  `attacks`, `inbox`, `offers` and `away` nobody. No client writes any of them.
+  `attacks`, `inbox`, `offers`, `away`, `alliance`, `alliance_name`, `member`, `notices` and `alliance_bots`
+  nobody. No client writes any of them.
+- **One request's objects** (`OnlineObjects`): each is read with its version, and what a rule gives goes in one
+  batch, every write against the version read, so of two requests that read the same object only one is stored
+  and the other is a `conflict`. What was not read is only created (the version `*`, which Nakama takes for "if there
+  is none"), so an id made from what a client sent never writes over what has it already. One host runs one request at a time and never meets it; two servers would, and
+  a real server's function then begins again.
 - **Closing late attacks.** Nothing runs by itself. An attack past its `expires_at` is closed (`expire`)
   when either player is next touched by any of these calls, before the call goes on, and so is every
   late attack of whoever that touches in turn, the first to end first: closing one moves points.
@@ -319,6 +335,39 @@ refusal is `rejected` with the rule's code (`online-rules.md`), an argument of t
 - **Its own refusals**: `update_required`, `bad_base`, `bad_clock`, `no_base` (nothing synced yet),
   `no_battle` (a replay of an attack never fought).
 
+### Alliances
+
+An alliance is stored objects changed by RPCs (`AllianceRpcs`), like everything else here, and the rules are
+`AllianceRules` (`online-rules.md`, **Alliances**, which says why it is not a group of Nakama's). A **standing**
+is how the player stands after the call: `alliance`, their own with their `role`, `{}` for none;
+`alliance_requests`, the ids of those they have asked to join; `view`, their alliance as `alliance_get` gives it.
+
+- `asking`, the players who have asked, is empty for everybody but the alliance's officers and leader.
+- **Raids come first.** Founding and joining read the player's stored base as it is now, and founding moves it on,
+  so both are refused as `base_under_attack` while raids of a time away are due (**Raids while a player is
+  away**), like a scout or an attack. The other calls touch no base.
+- **Founded once, and only ever created.** An alliance's id is made from the founder's and the `request_id`, in a
+  space of its own beside the simulated ones'. The answers kept (32) end some day, the request may still come again:
+  founding is an event of the base, so one whose `seq` is not the stored base's number is `base_moved_on`, and an id
+  that is there is `alliance_exists`. A raid that ends between the sync and the founding is `base_moved_on` too: the
+  client syncs and asks once more by itself, and tells the player of a second one.
+- **Points.** Closing an attack, a raid included, writes the alliance of each side in the same batch, with that
+  member's points. Nothing is ever counted again.
+- **Searching** goes through every name, which is the fake's way; a real server asks an index.
+
+**Notices.** What others did is told by a notification (`OnlineHost.notify`): kept for the player, the newest 100,
+until their client deletes it, and pushed to their socket. `subject` is the rule's kind, `code` its number
+(`OnlineApi.ALLIANCE_NOTICES`), `content` `{"alliance_id", "name"}` with `player` for a request. Ids rise, so a list
+is in order. One with the same subject and content as one that waits takes its place, and a request that is over, taken
+back, answered or ended by joining another, takes the news of it back from every member (`withdraw`): so nobody pushes the
+news of others out by doing one thing over and over. On Nakama that is a matter of listing and deleting a user's own
+notifications from the function, to be checked (`docs/plans/online-seam.md`, §10).
+
+**What the kept answers weigh.** An answer with a full view, 30 members and 50 who ask, is 9.8 KB, so a leader who has
+just made 32 changes there has 313 KB of them in the host's file, which the fake writes whole at each change. They could
+be kept as their code and events alone, the standing and the view made again from the stored objects when one is
+repeated: a repeat would then tell how things stand now and not then, which each client call has to be read for first.
+
 ### The base in step
 
 The client's base is the one played on; the server keeps a copy that attacks are fought on, and changes
@@ -328,7 +377,8 @@ it only by events (`core-economy.md`, **Events from a server**), each with the a
 2. A base behind the copy gets `events`, those in its `inbox` after that number, the oldest first and 500
    at most (`OnlineApi.EVENTS_SENT`). It applies them, is saved at once, and sends itself again. After a full
    page that moved the base on the client goes on asking, so thousands of events come in one sync and not
-   over as many beats; any other sync ends after five exchanges.
+   over as many beats, twenty pages of them at most (`OnlineClient.PAGES`); any other sync ends after five
+   exchanges.
 3. A base at the copy's number is checked (`BaseSnapshot.check_save`; `bad_base`, the sentence logged
    and not sent), refused as `bad_clock` when its time is more than 30 s ahead of the server's, and
    stored as `BaseSnapshot.stored` with the next `rev`. What it shows is dropped from the inbox. A
@@ -370,6 +420,11 @@ only that the client knows the number, not that it applied the events: a forged 
 settlement can keep the army it spent, or undo a loss. Exactly once holds for an honest client. Uploads
 are trusted so until a server checks the economy command by command, which is open
 (`docs/project_overview.md` §3.2).
+
+**What that gains with alliances.** A forged upload can show a Beacon that was never built and stores that
+were never filled, so its player founds or joins without the days a Beacon takes. A `take_over()` with a
+base from before a founding undoes the charge and keeps the alliance: founding is free to whoever does that.
+Neither gains anything else, since who is in an alliance, with what role, is never read from a base.
 
 ### Raids while a player is away
 
@@ -458,6 +513,28 @@ A ticket is checked against the clock before the game hears of it: one whose `ex
 
 `fetch_replay(attack_id)` → `replay_ready(replay)` or `replay_failed`; `refresh_log()`.
 
+### Alliances, as the client carries them
+
+`alliance`, the player's own with their `role` (`{}` for none), and `alliance_requests` are kept, brought by every sync
+and by every call that changes them, and `alliance_changed` says when they are not what they were, whoever did it.
+
+| Asked for | Told by |
+| --- | --- |
+| `search_alliances(name)`, `search_more()` while `has_more_alliances()` | `alliances_searched`; `alliances_found` |
+| `show_alliance(id)` | `alliance_shown(id)`; `alliance_seen(id)`, the last view of it |
+| `found_alliance(name, description, open, emblem)`, `join_alliance(id)` (both send the base first), `cancel_request(id)`, `leave_alliance()`, `accept_member(user)`, `decline_member(user)`, `kick_member(user)`, `set_member_role(user, role)`, `change_alliance(description, open)` | `alliance_done(action)` |
+| any of them not done | `alliance_failed(action, reason)`; after a rule's refusal the next beat comes at once and the player's alliance is looked at again (`alliance_shown`), since what is shown may be why |
+
+What founding costs goes out through `base_events`, as an attack's spoils do; not when `take_over()` was asked for
+while the founding was on its way: the cost stays with the base it was asked for, and the alliance is the account's.
+
+**News.** The push of a notice makes the next beat due at once; the sync says that notices wait, they are listed,
+and one more exchange with the server, once a sync, says how the player stands after all of them; then they are told by
+`noticed(notices)`, each once and in order, and deleted. So `alliance` shows whatever they tell of. If that exchange
+fails, they are told after the next that does not. Those told of are noted
+in `device.json` until the server has let go of them, so a deletion that was lost tells nothing twice. A client
+that hears no push learns all of it at the next beat.
+
 ### In the game
 
 `main.gd` is the one place the client meets the screens. It calls the client and hands what it keeps to
@@ -527,6 +604,14 @@ host's part on the fake's worker: `base_sync` 18 to 25 ms for 34 KB sent, `attac
 limit. On the main thread, the client's part of a sync is about 1 ms and a pause 2.4 ms, the save
 included.
 
+In an alliance a sync brings 0.3 KB more, and takes the host 0.1 ms more, with a base or without; founding
+14 ms on a maxed base; the first search 11 ms, making the simulated alliances, and later ones 0.4 ms. Those
+alliances add 31 KB to the fake's file, 71 KB for a maxed base alone.
+
+**After a submission with 500 or more events waiting**, the attack's own event is not in the page that comes with
+the result but in the next request's, so for that moment the units still show as home and the outcome says none
+was spent. The base is right once the sync that follows is over.
+
 ## The fake: `LocalBackend`
 
 An `OnlineHost` in the game's own process, reached only as JSON text both ways.
@@ -567,6 +652,15 @@ player who is away (**Raids while a player is away**), with an army given for th
 Nobody plays them, so after a request that changed something `tidy` lets go of what only
 their own clients would ask for: all but the two newest rows of a log, a battle its attacker has let go
 of, and their inboxes. That is the fake's upkeep and no rule.
+
+**Their alliances** (`SimulatedAlliances`). The first time an account asks about alliances, four are made of
+its own simulated players: a full one and one at 40% of the limit, both open, and a closed one at 27% and at
+10%. Their names are two words each, or a number when the catalog's rules or the names there are allow no words; when no
+number does either, fewer are made. The rest are in none. A simulated leader answers a request 1 to 10 minutes after it was made, yes three
+times in four, no when there is no room by then; and every 2 to 15 minutes one of the players in no alliance
+comes to the one the account leads, or asks to when it is closed. Both are drawn from a seed with their time
+and done when the player's next sync or alliance call finds that time past, as if done then. They change
+nobody's role and put nobody out.
 
 ### Faults
 
@@ -680,16 +774,15 @@ a write leaves the file as it was. It is no guard against the power failing.
 ## Tests
 
 `test/net/`: `test_time_source.gd`, `test_online_host.gd`, `test_local_backend.gd` and
-`test_online_client.gd`, with `test_online_rpcs.gd` (every function through the host's door, by the
-players of `test/support/online_world.gd`), `test_raids.gd` (raids while away, at the same door, the host
-stopped between any two steps) and `test_simulated_world.gd`. The runner has no frames,
-so `test/support/net.gd` pumps a backend's queue to an answer. `test_loopback.gd` runs a
-`LoopbackServer` and its clients behind a real socket in the test's own process
-(`test/support/loopback.gd`), on a port the system finds free. The `online_session` harness scenario
-runs the session in the game, through an outage and back, `pvp_core` an attack with no screen, under
-faults and through a killed client, `pvp_attack` one in the game, by taps, and `defences` a base raided
-while its player is away. On the loopback
-server (`run_pair.sh`), `pvp_core` and `pvp_attack` run as they are, `defences` its parts that need no
-more than the client, `pair_attack_a` and `_b` are
-two games of which one raids the other, and `pair_outage_a` and `_b` the same with the server killed
-at work and a game killed in mid-battle.
+`test_online_client.gd`, with `test_online_rpcs.gd` (every function through the host's door, by the players
+of `test/support/online_world.gd`), `test_raids.gd` (raids while away, at the same door, the host stopped
+between any two steps), `test_simulated_world.gd` and `test_alliances.gd` (alliances through the door, among
+simulated players and in the client). The runner has no frames, so `test/support/net.gd` pumps a backend's
+queue to an answer. `test_loopback.gd` runs a `LoopbackServer` and its clients behind a real socket in the
+test's own process (`test/support/loopback.gd`), on a port the system finds free. The `online_session`
+harness scenario runs the session in the game, through an outage and back, `pvp_core` an attack with no
+screen, under faults and through a killed client, `pvp_attack` one in the game, by taps, and `defences` a
+base raided while its player is away. On the loopback server (`run_pair.sh`), `pvp_core` and `pvp_attack`
+run as they are, `defences` its parts that need no more than the client, `pair_attack_a` and `_b` are two
+games of which one raids the other, and `pair_alliance_a` and `_b` one alliance, and `pair_outage_a` and
+`_b` a raid with the server killed at work and a game killed in mid-battle.

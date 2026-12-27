@@ -54,7 +54,7 @@ notifications.
 | 4 | The loopback server, and two games run against it | Built 2026-12-27 |
 | 5 | Attacked while away: simulated raids, shields, the defence log and its replays | Built 2026-12-27 |
 | 6 | Revenge and the league | Planned |
-| 7 | Alliances | Planned |
+| 7 | Alliances: the rules, the host's functions, the client's calls and the simulated ones built 2026-12-27; the screens to come | In progress |
 | 8 | Chat | Planned |
 | 9 | Donations | Planned |
 
@@ -84,7 +84,7 @@ since a request for units is a message in the alliance's chat.
 - **The device's file is `device.json`**, apart from the save: an account belongs to the device, and
   resetting a base does not make a new player.
 
-Left for the slices that use them: groups, channels, leaderboards, notification lists, changing a
+Left for the slices that use them: channels, leaderboards, changing a
 name, blocking.
 
 ## 5. Decisions of slice 2
@@ -217,9 +217,40 @@ did not and are as they were. The client did, in how it lost a session, and it b
 
 Left for later slices: revenge on a raider; a push notification of a raid, which needs a phone's own service.
 
-## 9. To check before the adapter
+## 9. Decisions of slice 7, alliances without a screen
+
+- **An alliance is stored objects changed by RPCs**, not one of Nakama's groups: read in its source, the group
+  calls cannot be made once, charge a base, hold one alliance a player or keep requests private
+  (`docs/reference/online-rules.md`, **Why not Nakama's groups**, with the places). `Backend` gains no group call.
+  The real server's groups go unused, and the chat slice needs a room channel guarded by membership.
+- **A name is an object of its own**, created only where there is none, and a player's membership another. Both
+  are in the batch that founds or joins, so a race for either has one winner.
+- **A role is asked for by its name**, not a step up or down, so a repeated request does it once.
+- **What founding costs is a base event**, `alliance_founded`, like everything a server does to a base. It adds
+  nothing to the save, so the save's version stays 7.
+- **Founding is asked with the base's event number**, which founding itself moves on, so a request that comes again
+  after its answer is forgotten is refused with nothing kept for it. And whatever a function writes without having
+  read it is only ever created.
+- **Raids due come first** for founding and joining, which read the base; no other call here does.
+- **News comes twice, by a push and by the next sync**, and is told once. The client's own state never depends on
+  a notice: a sync says how the player stands, and news is told after a sync later than it. A request that is over takes the
+  news of it back.
+- **Name and emblem are fixed**, so nothing has to rewrite the cards of thirty members.
+- **Simulated leaders answer lazily**, like raids fall: the answer and its time are drawn, and done when the player
+  next asks.
+
+**Open, for the maintainer**, every number a placeholder in `data/online.json`: the cost (4,000 metal and 2,000
+crystal); the Beacon's level; 30 members; the lengths of names and descriptions; the characters of a name, ASCII
+alone for now; the words refused, none yet; how many emblems; 5 requests a player and 50 an alliance. And
+as rules: whether officers may make officers; whether a kicked player may ask again at once, or a ban is
+needed; what becomes of an alliance whose leader never returns; whether members of one alliance may be offered
+each other to attack, as they are now; and whether a founding undone by a `take_over()` is charged again: now
+the alliance stays and the resources are back.
+
+## 10. To check before the adapter
 
 The entries marked † in `docs/reference/online.md`: the endpoints' names, that a storage batch is
 written whole or not at all, how a lost version is told from a refused permission, the lengths
 allowed for device ids and names, and that a before-hook on storage writes can refuse the reserved
-collections.
+collections. Also how a function finds and deletes a user's notification it sent before, for news taken back or said again; without
+it such news is only old. Before the chat: that a room channel can be guarded by a check of alliance membership.

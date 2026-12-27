@@ -139,11 +139,12 @@ shield, the game killed while they are fought, and what they cost.
 
 `tools/harness/run_pair.sh` runs one scenario, or two at once, on the loopback server (`online.md`, **The
 loopback server**), which it starts on a free port with a store in the run's folder, waits for, and stops
-however the run ends: `pvp_core --bots` and `pvp_attack --bots`, the
-same raids across a socket; `pair_attack_a pair_attack_b`, one game
-raiding the other; `pair_outage_a pair_outage_b`, the same with the server killed at work on a request. It
-fails when a game does or the server logs an error. `test/net/test_loopback.gd` tests the server and its client in one
-process, on a port the system finds free, so the gate depends on no port in particular.
+however the run ends: `pvp_core --bots` and `pvp_attack --bots`, the same raids across a socket;
+`pair_attack_a pair_attack_b`, one game raiding the other; `alliances --bots` and `pair_alliance_a
+pair_alliance_b`, alliances among simulated players and between two games; `pair_outage_a pair_outage_b`,
+the same with the server killed at work on a request. It fails when a game does or the server logs an error.
+`test/net/test_loopback.gd` tests the server and its client in one process, on a port the system finds free,
+so the gate depends on no port in particular.
 
 `scenarios/sounds.gd` checks the sounds (`audio.md`): every key's file, the buses, the cooldown,
 the voice cap, a loop, scheduled plays, the settings file, and the hooks (the boot's sting and the

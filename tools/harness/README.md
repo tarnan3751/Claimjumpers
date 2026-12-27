@@ -166,9 +166,12 @@ error. The server is stopped on any exit, and ends by itself after an hour if th
   hear_other(point)`, files in `server/meet/`. Each waits for the other's word before a step whose order
   matters. `harness.role` is `a` or `b`; `a`'s header tells the story of both.
 - **The server's side is read from its file**: `stored(main, collection, key, user)`, on the fake too, so a scenario runs on
-  either. `set_faults(main, plan)` sets either's faults; on the loopback server a fault breaks the connection.
+  either. `set_faults(main, plan)` sets either's faults, for a client made anew too; on the loopback server a fault breaks the connection.
 - `harness.server.kill(now())` kills the server where it stands (SIGKILL); the runner starts it again on its file, its
   port and that time.
+
+`pair_alliance_a` and `pair_alliance_b`: one founds a closed alliance, the other finds it by its name, asks, is let in,
+made an officer and put out, each learning of the other's doings from the server's push.
 
 `pair_attack_a` and `pair_attack_b`: with no simulated players the two are each other's only targets. One who has just
 been heard of is offered to nobody; silent for two minutes, each is offered the other; one is raided, its game
@@ -413,6 +416,12 @@ raids, each once, in step. Last the phone's screen, and the costs, in the log. W
 is five days away under those faults instead. On the loopback server it ends before Raid me, which only the fake has. Its times are fixed, so but for the costs two runs are the same.
 Screenshots: the report, a defence's replay, the chip, the sheet's warning, the log with a card of each
 kind, and the report, the chip, the warning and the log on the phone.
+
+`scenarios/alliances.gd` (headless; `run_pair.sh alliances --bots` on the loopback server) founds an alliance on the
+template base, paid for once, searches and looks at others, joins an open one and is in it after a new start,
+asks to join a closed one and is answered, then leads: a simulated player asks, is accepted, promoted, demoted and
+put out, the settings change, the lead passes and the player leaves. Then all of it under heavy faults
+(`--backend-faults` sets others, for this part alone), a new start included, each thing asked for until it is so and done once. The server's file is measured in the log.
 
 `scenarios/expedition_flow.gd` drives the expedition flow in the game (`docs/reference/hud.md`,
 **System map**; `docs/reference/battle-view.md`, **Expeditions**) on the debug build's Template
