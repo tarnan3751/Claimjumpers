@@ -1569,12 +1569,16 @@ func test_a_raid_gets_its_turn() -> void:
 	var box: Array[BackendResult] = []
 	client.wake()
 	client.tick(Time.get_ticks_msec())
+	var fought := false
 	for i: int in 5000:
-		if backend._host.storage.all("attacks").size() > 0:
+		# Only with the host at rest: a task under way changes what this would read.
+		if backend._running == null or WorkerThreadPool.is_task_completed(backend._task):
+			fought = backend._host.storage.all("attacks").size() > 0
+		if fought:
 			break
 		while backend._jobs.size() < 8:
 			Net.start(backend.call_rpc.bind("ping"), box)
 		backend.pump(Time.get_ticks_msec() + Net.LATER, Net.NEXT_FRAME)
 		OS.delay_msec(1)
-	assert_true(backend._host.storage.all("attacks").size() > 0, "after %d pings" % box.size())
+	assert_true(fought, "after %d pings" % box.size())
 	_done()
