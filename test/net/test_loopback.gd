@@ -575,6 +575,60 @@ func test_what_cannot_be_written_is_not_answered() -> void:
 	DirAccess.remove_absolute(path)
 
 
+## Nor is anybody else told, until a write has it; then they are, once.
+func test_what_cannot_be_written_is_pushed_to_nobody() -> void:
+	var path := _file("full push")
+	_open(path)
+	var other := net.client()
+	var user := net.sign_in(backend)
+	net.sign_in(other, "device-number-two")
+	net.server.add_rpc("tell", func(_caller: String, _body: Dictionary, at: int) -> Dictionary:
+		net.server._host.notify(user, {"subject": "kicked", "code": 12, "content": {"alliance_id": "a", "name": "b"}, "sender_id": ""}, at)
+		return OnlineHost.success())
+	net.run(backend.open_socket)
+	var heard: Array[Dictionary] = []
+	backend.notification_received.connect(func(notice: Dictionary) -> void: heard.append(notice))
+	DirAccess.make_dir_absolute(path + AtomicFile.TEMPORARY)
+	assert_eq(net.run(other.call_rpc.bind("tell")).code, BackendResult.TIMEOUT)
+	for i: int in 50:
+		net.pump()
+		OS.delay_msec(1)
+	assert_eq(heard, [] as Array[Dictionary])
+	DirAccess.remove_absolute(path + AtomicFile.TEMPORARY)
+	assert_true(net.run(other.call_rpc.bind("ping")).ok)
+	assert_true(net.settle(func() -> bool: return not heard.is_empty()))
+	assert_eq(heard, net.run(backend.list_notifications).payload["notifications"])
+	assert_eq(heard.size(), 1)
+	_close()
+	DirAccess.remove_absolute(path)
+
+
+## What waits is bounded, and the oldest goes: a notice that is kept is in its player's list all the same.
+func test_only_so_much_waits_for_a_write() -> void:
+	var path := _file("many wait")
+	_open(path)
+	var other := net.client()
+	var user := net.sign_in(backend)
+	net.sign_in(other, "device-number-two")
+	net.run(backend.open_socket)
+	var heard: Array[int] = []
+	backend.notification_received.connect(func(notice: Dictionary) -> void: heard.append(int(notice["content"]["n"])))
+	var most := OnlineApi.PUSHES_WAITING
+	DirAccess.make_dir_absolute(path + AtomicFile.TEMPORARY)
+	for i: int in most + 30:
+		net.server._host.notify(user, {"subject": "s", "code": 1, "content": {"n": i}, "sender_id": ""}, net.at)
+	net.server._host.changed = true
+	assert_eq(net.run(other.call_rpc.bind("ping")).code, BackendResult.TIMEOUT)
+	assert_eq(net.server._host._pushes.size(), most)
+	DirAccess.remove_absolute(path + AtomicFile.TEMPORARY)
+	assert_true(net.run(other.call_rpc.bind("ping")).ok)
+	assert_true(net.settle(func() -> bool: return heard.size() == most))
+	assert_eq([heard[0], heard[-1]], [30, most + 29])
+	assert_eq(net.run(backend.list_notifications).payload["notifications"].size(), most + 30)
+	_close()
+	DirAccess.remove_absolute(path)
+
+
 func test_a_file_that_is_not_a_servers_is_left_alone() -> void:
 	var path := _file("foreign")
 	var file := FileAccess.open(path, FileAccess.WRITE)

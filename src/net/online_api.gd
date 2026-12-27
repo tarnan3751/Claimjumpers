@@ -35,5 +35,8 @@ const ALLIANCES_SENT := 20
 ## The most players a league's board shows from the top, and before and after the player who asks.
 const BOARD_TOP := 50
 const BOARD_AROUND := 10
+## The most pushes that wait for a write of the server's file to work, the newest: as many as Nakama lets wait for
+## one session (socket.outgoing_queue_size).
+const PUSHES_WAITING := 64
 ## The battles kept a player, newest first.
 const LOG_KEPT := 20

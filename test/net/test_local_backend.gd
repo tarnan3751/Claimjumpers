@@ -348,6 +348,30 @@ func test_a_write_that_fails_gives_no_answer() -> void:
 	DirAccess.remove_absolute(path)
 
 
+func test_a_write_that_fails_pushes_nothing() -> void:
+	var path := _file("full push")
+	_make(path)
+	Net.sign_in(backend)
+	backend.add_rpc("tell", func(caller: String, _body: Dictionary, at: int) -> Dictionary:
+		backend._host.notify(caller, {"subject": "s", "code": 1, "content": {}, "sender_id": ""}, at)
+		return OnlineHost.success())
+	Net.run(backend, backend.open_socket)
+	var heard: Array[Dictionary] = []
+	backend.notification_received.connect(func(notice: Dictionary) -> void: heard.append(notice))
+	DirAccess.make_dir_absolute(path + AtomicFile.TEMPORARY)
+	assert_eq(Net.run(backend, backend.call_rpc.bind("tell")).code, BackendResult.TIMEOUT)
+	assert_eq(heard, [] as Array[Dictionary])
+	for i: int in OnlineApi.PUSHES_WAITING + 9:
+		backend._host.push("somebody", {"n": i})
+	Net.run(backend, backend.call_rpc.bind("tell"))
+	assert_eq(backend._host._pushes.size(), OnlineApi.PUSHES_WAITING, "only so many wait")
+	DirAccess.remove_absolute(path + AtomicFile.TEMPORARY)
+	assert_true(Net.run(backend, backend.call_rpc.bind("ping")).ok)
+	assert_eq(heard.size(), 1, "told once the file has it, the newest")
+	backend.free()
+	DirAccess.remove_absolute(path)
+
+
 ## A pause does not wait for a request at work. The request writes what it did as it ends, and when the
 ## app is gone before its answer, asking again gives the one answer.
 func test_a_pause_does_not_wait_for_a_request() -> void:

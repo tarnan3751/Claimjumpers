@@ -222,8 +222,12 @@ func _finish() -> void:
 	_running = null
 	if job.host != null:
 		job.finished = true
-		job.pushes = _host.take_pushes()
-		if not _jobs.has(job) and job.answer != "" and not _closed:
+		# With no answer the file has not what they tell of: they wait with the host until a write has it.
+		if job.answer != "":
+			job.pushes = _host.take_pushes()
+		else:
+			_host.hold_pushes()
+		if not _jobs.has(job) and not _closed:
 			# A raid: nobody waits for an answer, and its player is told by the push.
 			_push(job)
 	elif job.read != null:

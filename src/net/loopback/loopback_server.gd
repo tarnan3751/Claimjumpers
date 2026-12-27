@@ -233,14 +233,14 @@ func _finish() -> void:
 	if not request.admin.is_empty():
 		var args: Variant = request.admin.get("args")
 		request.answer = JSON.stringify(admin.call(str(request.admin.get("call")), args if typeof(args) == TYPE_DICTIONARY else {}))
-	if request.link == null:
-		if request.answer == "":
-			# A raid the file has not: nobody is told of it before it has.
-			_host.take_pushes()
-	elif request.answer == "":
-		# What it changed could not be written, so nobody may be told: no answer is one that may have worked.
-		request.link.socket.close(-1)
-	else:
+	if request.answer == "":
+		# What it changed could not be written, so nobody may be told: no answer is one that may have worked, and what
+		# there is to push waits with the host until a write has it.
+		_host.hold_pushes()
+		if request.link != null:
+			request.link.socket.close(-1)
+		return
+	if request.link != null:
 		_send(request.link, request.frame(request.answer))
 		if request.opens_for != "":
 			request.link.user = request.opens_for

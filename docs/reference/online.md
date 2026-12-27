@@ -686,7 +686,7 @@ An `OnlineHost` in the game's own process, reached only as JSON text both ways.
   written to the file as a request's changes are; none while the server is down.
 - **What a request changed is in its file before the answer is given**, as with any server, so a game
   killed at any moment finds the server at or ahead of its own base, never behind it. The request writes
-  the file itself, on the worker. When that fails no answer comes (`timeout`), nor any other while the
+  the file itself, on the worker. When that fails nothing is pushed and no answer comes (`timeout`), nor any other while the
   file is behind, and the next request or a pause tries again.
 - **A pause waits for nothing** and has nothing to write but after a failure. A request under way writes
   what it did as it ends; its answer was not given yet, so asking again with the same `request_id`, or
@@ -769,7 +769,9 @@ it. It opens no window and no scene of the game's, and keeps nothing under `user
 
 - **A request is run by a worker** (`HostWork`), one at a time over all the connections, and what it changed
   is in the file before its answer leaves, as in the fake. When the file cannot be written the connection is
-  ended with no answer. Every connection is polled meanwhile. Whose turn it is goes round the connections; a
+  ended with no answer, and what there is to push waits until a write has it, the newest 64 notices at most
+  (`OnlineApi.PUSHES_WAITING`). Of those let go of, an alliance's news is in its player's list, and the notice of an
+  attack was only to hurry the next sync, which brings the attack all the same. Every connection is polled meanwhile. Whose turn it is goes round the connections; a
   connection's next request waits until its last answer has left, so its answers are in order.
 - **Raids** a sync found due are fought when no request waits, a task each, as in the fake (**Raids while a player
   is away**); with `--bots` only, since nobody else raids by itself. Nobody can ask for one.

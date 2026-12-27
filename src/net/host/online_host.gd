@@ -183,6 +183,13 @@ func push(user_id: String, notice: Dictionary) -> void:
 	_pushes.append({"user_id": user_id, "notice": notice})
 
 
+## The file has not what the queued pushes tell of, so they wait for the next request: the newest
+## OnlineApi.PUSHES_WAITING. One that goes is made good as any lost push is: news that is kept (notify) is in its
+## player's list, and one of an attack only hurries the next sync.
+func hold_pushes() -> void:
+	_pushes = _pushes.slice(maxi(0, _pushes.size() - OnlineApi.PUSHES_WAITING))
+
+
 ## The pushes queued since the last call, oldest first: [{"user_id", "notice"}].
 func take_pushes() -> Array[Dictionary]:
 	var taken := _pushes
