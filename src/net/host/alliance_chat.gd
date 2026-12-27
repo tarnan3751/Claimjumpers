@@ -52,8 +52,11 @@ func tidy() -> void:
 
 # --- The guards -----------------------------------------------------------------
 
+# Each is the beginning of a request of its own, or its end, so it reads anew (OnlineObjects.begin).
+
 ## Into their own alliance's room alone, seen, and with every line kept: how to come in is not the client's to say.
 func _before_join(user_id: String, args: Dictionary, at: int) -> Dictionary:
+	_alliances.objects().begin()
 	var refused := _check(user_id, args.get("target"))
 	if refused != "":
 		return OnlineHost.failure(BackendResult.REJECTED, refused)
@@ -62,12 +65,14 @@ func _before_join(user_id: String, args: Dictionary, at: int) -> Dictionary:
 
 
 func _after_join(user_id: String, session: String, args: Dictionary, _at: int) -> void:
+	_alliances.objects().begin()
 	if _check(user_id, args["target"]) != "":
 		_host.channels.leave(session, HostChannels.id_of(args["target"]))
 
 
 ## A line the rules let through goes on as they made it, whatever else came with it.
 func _before_send(user_id: String, args: Dictionary, at: int) -> Dictionary:
+	_alliances.objects().begin()
 	var refused := _check_channel(user_id, args.get("channel_id"))
 	if refused != "":
 		return OnlineHost.failure(BackendResult.REJECTED, refused)
@@ -83,6 +88,7 @@ func _before_send(user_id: String, args: Dictionary, at: int) -> Dictionary:
 
 
 func _before_list(user_id: String, args: Dictionary, at: int) -> Dictionary:
+	_alliances.objects().begin()
 	var refused := _check_channel(user_id, args.get("channel_id"))
 	if refused != "":
 		return OnlineHost.failure(BackendResult.REJECTED, refused)

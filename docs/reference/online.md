@@ -337,10 +337,12 @@ refusal is `rejected` with the rule's code (`online-rules.md`), an argument of t
   `attacks`, `inbox`, `offers`, `away`, `alliance`, `alliance_name`, `member`, `notices`, `alliance_bots`
   and `league_bots` nobody. No client writes any of them.
 - **One request's objects** (`OnlineObjects`): each is read with its version, and what a rule gives goes in one
-  batch, every write against the version read, so of two requests that read the same object only one is stored
+  batch, every write against the version the request read **first**, however often it read the object since, so of two requests that read the same object only one is stored
   and the other is a `conflict`. What was not read is only created (the version `*`, which Nakama takes for "if there
   is none"), so an id made from what a client sent never writes over what has it already. One host runs one request at a time and never meets it; two servers would, and
-  a real server's function then begins again.
+  a real server's function then begins again. With the version of the last read a change between two reads would go
+  unseen, and what was decided on the first be stored over it. On Nakama a function keeps the versions of its first `storageRead` of each
+  object and writes with those.
 - **Closing late attacks.** Nothing runs by itself. An attack past its `expires_at` is closed (`expire`)
   when either player is next touched by any of these calls, before the call goes on, and so is every
   late attack of whoever that touches in turn, the first to end first: closing one moves points.

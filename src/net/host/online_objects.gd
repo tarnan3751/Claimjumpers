@@ -6,6 +6,10 @@ extends RefCounted
 ## read the same object, served by two servers, one stores what it made of it and the other is told of a
 ## `conflict`.
 ##
+## What a write expects is the version its object had when this request read it first, however often it was read
+## since: whatever was decided on the way was decided on that. So a request that anything it writes has changed under
+## stores nothing, wherever between its reads the change fell.
+##
 ## A write of what was not read only creates (HostStorage.CREATE_ONLY, Nakama's version "*"), so an id that
 ## something already has, however it was come by, never writes over what is there.
 
@@ -28,8 +32,8 @@ const READ := {
 }
 
 var _storage: HostStorage
-## The version each object was read at in this request, by "collection/key/user": what a write expects
-## still to find.
+## The version each object was first read at in this request, or that this request gave it, by "collection/key/user":
+## what a write expects still to find.
 var _versions: Dictionary[String, String] = {}
 
 
@@ -45,8 +49,16 @@ func begin() -> void:
 ## An object's value, a copy to change at will, {} for none; its version kept for the write.
 func read(collection: String, key: String, user_id: String) -> Dictionary:
 	var object := _storage.find(collection, key, user_id)
-	_versions["%s/%s/%s" % [collection, key, user_id]] = object.get("version", HostStorage.CREATE_ONLY)
+	var address := "%s/%s/%s" % [collection, key, user_id]
+	if not _versions.has(address):
+		_versions[address] = object.get("version", HostStorage.CREATE_ONLY)
 	return (object.get("value", {}) as Dictionary).duplicate(true)
+
+
+## Lets go of an object, whatever its version.
+func remove(collection: String, key: String, user_id: String) -> void:
+	_storage.remove(collection, key, user_id)
+	_versions["%s/%s/%s" % [collection, key, user_id]] = HostStorage.CREATE_ONLY
 
 
 ## The events a player's base has not shown yet: {"user_id", "events": [event, ...]}, oldest first. While a

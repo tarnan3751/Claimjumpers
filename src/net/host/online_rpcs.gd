@@ -446,7 +446,7 @@ func work_raid(_at: int) -> Dictionary:
 			answer = RaidRules.raid(_catalog, raider, target, away, "%010d-%s" % [ID_FROM - at,
 				("raid:%s:%d" % [user_id, seed_value]).md5_text().left(16)], planet_seed(user_id), seed_value, at, _stamp)
 	if answer["error"] != "":
-		_host.storage.remove(AWAY, user_id, user_id)
+		_objects.remove(AWAY, user_id, user_id)
 		return OnlineHost.success()
 	away["fought"] += 1
 	away["ended_at"] = answer["ended_at"]
@@ -460,7 +460,7 @@ func work_raid(_at: int) -> Dictionary:
 	if refused != "":
 		return OnlineHost.failure(refused, "the raid could not be stored")
 	if is_over:
-		_host.storage.remove(AWAY, user_id, user_id)
+		_objects.remove(AWAY, user_id, user_id)
 	else:
 		_raided.append(user_id)
 	return OnlineHost.success()
@@ -506,7 +506,7 @@ func _has_raids_due(user_id: String, at: int) -> bool:
 		else RaidRules.falls_at(_catalog, away, guard, base["now"], _raid_seed(away))
 	if falls_at == RaidRules.NEVER or not _is_in_reach(base, falls_at):
 		if not is_new:
-			_host.storage.remove(AWAY, user_id, user_id)
+			_objects.remove(AWAY, user_id, user_id)
 		return false
 	if is_new:
 		guard["last_seen"] = at
@@ -624,9 +624,9 @@ func rows_of(player: String) -> Array[Dictionary]:
 
 ## Lets a player's row go, and the battle with it once the other side has let theirs go.
 func forget(row: Dictionary) -> void:
-	_host.storage.remove(AttackRules.BATTLE_LOG, row["key"], row["user_id"])
+	_objects.remove(AttackRules.BATTLE_LOG, row["key"], row["user_id"])
 	if _host.storage.find(AttackRules.BATTLE_LOG, row["key"], row["value"]["opponent"]).is_empty():
-		_host.storage.remove(AttackRules.ATTACKS, row["key"], "")
+		_objects.remove(AttackRules.ATTACKS, row["key"], "")
 
 
 # --- Stored objects -------------------------------------------------------------
