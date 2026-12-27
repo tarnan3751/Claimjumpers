@@ -1,0 +1,23 @@
+class_name OnlineApi
+extends RefCounted
+## The words the client and the server's functions share (docs/reference/online.md, **The RPCs**):
+## what base_sync answers, the server's own refusals beside the rules', a notification's codes and how
+## many battles a log holds.
+
+## base_sync's statuses: in step; the client has events to apply first; the server's base is not one
+## this device's follows from; another device is the active one.
+const OK := "ok"
+const EVENTS := "events"
+const CONFLICT := "conflict"
+const SUPERSEDED := "superseded"
+## The server's own refusals.
+const ERR_UPDATE := "update_required"
+const ERR_BAD_BASE := "bad_base"
+const ERR_NO_BASE := "no_base"
+const ERR_NO_BATTLE := "no_battle"
+## Why an attack ended on this device alone: another base has taken the place of the one that fought it.
+const TAKEN_OVER := "taken_over"
+## A notification's code: this player's base was attacked.
+const NOTICE_ATTACKED := 1
+## The battles kept a player, newest first.
+const LOG_KEPT := 20

@@ -1,0 +1,558 @@
+class_name OnlineRpcs
+extends RefCounted
+## The online game's server functions on an OnlineHost (docs/reference/online.md, **The RPCs**): a
+## player's base kept in step with the server's copy, players to attack, and an attack from its
+## beginning to both sides settled. Each reads stored objects, asks a rule in src/core/online, and
+## stores what the rule gives, all or none. What a rule decides is decided there, and a rule's
+## refusal goes out as `rejected` with the rule's code.
+##
+## Nothing here runs by itself. An attack nobody submitted is closed when either of its players is next
+## touched by any of these calls, before the call goes on (_close_late).
+##
+## Like the host it is plain logic, and runs wherever the host does: on the fake's worker.
+
+const INBOX := "inbox"
+const OFFERS := "offers"
+## Who may read each collection (HostStorage.READ_*); no client writes any of them.
+const READ := {
+	AttackRules.BASE: HostStorage.READ_OWNER, AttackRules.PLAYER: HostStorage.READ_PUBLIC,
+	AttackRules.GUARD: HostStorage.READ_NONE, AttackRules.ATTACKS: HostStorage.READ_NONE,
+	AttackRules.BATTLE_LOG: HostStorage.READ_OWNER, INBOX: HostStorage.READ_NONE, OFFERS: HostStorage.READ_NONE,
+}
+## Attack ids count down from here by the second, so a list in key order gives the newest first.
+const ID_FROM := 9_999_999_999
+## Mixed with a player's id into the seed of their planet, which their battles are fought on.
+const PLANET_SALT := 0x2B1D5E77
+
+## The players a new player finds here, for a server that has to make them up: called with a user id
+## and the time, it gives [{"player", "guard"}, ...], cards and guards as the rules keep them.
+var newcomers: Callable
+## The base of a player who has a card and none stored: called with the card and the time, it gives a
+## BaseState linked to them, or null.
+var missing_base: Callable
+
+var _host: OnlineHost
+var _catalog: Catalog
+var _stamp: String
+## The version each object was read at in this call, by "collection/key/user": what a write expects
+## still to find.
+var _versions: Dictionary[String, String] = {}
+## The users whose last upload was refused: a refusal is logged once until one of theirs is taken.
+var _refused: Dictionary[String, bool] = {}
+
+
+func _init(host: OnlineHost, catalog: Catalog) -> void:
+	_host = host
+	_catalog = catalog
+	_stamp = BattleSim.rules_stamp(catalog)
+	for id: String in ["base_sync", "targets_find", "target_scout", "attack_begin", "attack_submit", "replay_get"]:
+		host.add_rpc(id, _call.bind(id))
+
+
+## The seed of a player's planet: how it looks, and the landscape and seed of every battle there.
+static func planet_seed(user_id: String) -> int:
+	return Sector.mix(PLANET_SALT, user_id.md5_text().left(8).hex_to_int())
+
+
+# --- The calls -----------------------------------------------------------------
+
+func _call(user_id: String, body: Dictionary, at: int, id: String) -> Dictionary:
+	_versions.clear()
+	var problem := _check(body, id)
+	if problem != "":
+		return OnlineHost.failure(BackendResult.INVALID, problem)
+	if _catalog.online.is_empty():
+		return _rejected(AttackRules.ERR_NO_RULES)
+	if id in ["base_sync", "attack_begin"] and body["battle_rules"] != _stamp:
+		return _rejected(OnlineApi.ERR_UPDATE)
+	_close_late([user_id], at)
+	match id:
+		"base_sync":
+			return _base_sync(user_id, body, at)
+		"targets_find":
+			return _targets_find(user_id, body, at)
+		"target_scout":
+			return _target_scout(user_id, body, at)
+		"attack_begin":
+			return _attack_begin(user_id, body, at)
+		"attack_submit":
+			return _attack_submit(user_id, body, at)
+	return _replay_get(user_id, body, at)
+
+
+## Whether `body` has a call's arguments, each of its type; "" or what is wrong. What else is in it is
+## nobody's to read.
+static func _check(body: Dictionary, id: String) -> String:
+	var texts: Array[String] = []
+	match id:
+		"base_sync":
+			texts = ["request_id", "battle_rules", "device"]
+			if not Backend.is_text(body.get("account"), 0) or typeof(body.get("starting")) != TYPE_BOOL \
+					or typeof(body.get("take_over")) != TYPE_BOOL \
+					or BaseState.bounded_whole(body.get("seq")) < 0 or typeof(body.get("rev")) != TYPE_INT:
+				return "account, seq, rev, starting and take_over are needed"
+			if typeof(body.get("base", {})) != TYPE_DICTIONARY:
+				return "base must be an object"
+		"targets_find":
+			texts = ["request_id"]
+			if typeof(body.get("refresh")) != TYPE_BOOL:
+				return "refresh must be a truth value"
+		"target_scout":
+			texts = ["user_id"]
+		"attack_begin":
+			texts = ["request_id", "battle_rules", "user_id"]
+		"attack_submit":
+			texts = ["request_id", "attack_id"]
+			if typeof(body.get("commands")) != TYPE_ARRAY or typeof(body.get("claimed")) != TYPE_DICTIONARY:
+				return "commands must be a list and claimed an object"
+		"replay_get":
+			texts = ["attack_id"]
+	for name: String in texts:
+		if not Backend.is_text(body.get(name)) or (body[name] as String).contains("\n"):
+			return "%s must be a text of 1 to %d characters on one line" % [name, Backend.TEXT_MAX]
+	return ""
+
+
+## Keeps the server's copy of a base in step with the player's. The client sends the account and the
+## number of the last event its base has, and its base when it changed. In the order asked: another
+## account's base, or a base the stored one does not follow from, is a `conflict`; a device that is not
+## the active one is `superseded`, unless its game is `starting`; a base behind the server's gets the
+## `events` it lacks, and is sent again once they are in it; the rest is checked and stored, and is
+## `ok`.
+##
+## One base with no event leading from it to the stored one is no conflict: the very one stored, from a game
+## killed after it was tied to the account here and before it was saved with that `link` (_is_unheard).
+## It is told the `link` again.
+##
+## `take_over` is the way out of the first two, asked for by the player: the base sent is the account's
+## from now on, whatever it was, tied to it at the number the server has reached. What the server did to
+## the one before stays with that one, and an attack it had open is over.
+func _base_sync(user_id: String, body: Dictionary, at: int) -> Dictionary:
+	var account: String = body["account"]
+	var device: String = body["device"]
+	var seq: int = body["seq"]
+	var upload: Dictionary = body.get("base", {})
+	var stored := _read(AttackRules.BASE, user_id, user_id)
+	var guard := _read(AttackRules.GUARD, user_id, user_id)
+	if body["take_over"]:
+		if upload.is_empty():
+			return _rejected(OnlineApi.ERR_NO_BASE)
+		return _store_upload(user_id, body, at, stored, guard, true)
+	if stored.is_empty():
+		if account != "" and account != user_id:
+			return _status(OnlineApi.CONFLICT)
+		if upload.is_empty():
+			return _rejected(OnlineApi.ERR_NO_BASE)
+		return _store_upload(user_id, body, at, stored, guard, account == "")
+	var inbox := _inbox(user_id)
+	var unheard := _is_unheard(inbox, body, stored)
+	if account != user_id and not unheard:
+		return _status(OnlineApi.CONFLICT)
+	if guard["device"] != device and not body["starting"]:
+		return _status(OnlineApi.SUPERSEDED)
+	if unheard:
+		_commit([_own(AttackRules.GUARD, _seen(guard, device, at))], [], at)
+		return _status(OnlineApi.EVENTS, {"events": [_link(user_id, inbox["tied"]["at"])]})
+	if stored["device"] != device and body["rev"] != stored["rev"]:
+		return _status(OnlineApi.CONFLICT)
+	if seq > stored["seq"] or seq < int(stored["seq"]) - (inbox["events"] as Array).size():
+		return _status(OnlineApi.CONFLICT)
+	if seq < stored["seq"]:
+		_commit([_own(AttackRules.GUARD, _seen(guard, device, at)), _inbox_from(user_id, seq)], [], at)
+		return _status(OnlineApi.EVENTS, {"events": _events_after(user_id, seq)})
+	if upload.is_empty():
+		_commit([_own(AttackRules.GUARD, _seen(guard, device, at)), _inbox_from(user_id, seq)], [], at)
+		return _status(OnlineApi.OK, _standing(user_id, stored["rev"]))
+	return _store_upload(user_id, body, at, stored, guard, false)
+
+
+## Stores an uploaded base in the place of `stored` ({} for none). One new to the account (`link`) is
+## tied to it here, at the number the server has reached, and the client is sent the same `link`.
+func _store_upload(user_id: String, body: Dictionary, at: int, stored: Dictionary, guard: Dictionary,
+		link: bool) -> Dictionary:
+	var rev: int = stored.get("rev", 0)
+	var upload: Dictionary = body["base"]
+	var problem := BaseSnapshot.check_save(_catalog, upload)
+	if problem == "" and (upload["online"]["account"] != body["account"] or upload["online"]["seq"] != body["seq"]):
+		problem = "its account or seq is not the one it was sent with"
+	if problem != "":
+		if not _refused.has(user_id):
+			_refused[user_id] = true
+			push_warning("An uploaded base was refused: " + problem)
+		return _rejected(OnlineApi.ERR_BAD_BASE)
+	if int(upload["now"]) > at + TimeSource.HOLD_SECONDS:
+		return _rejected(BaseState.ERR_BAD_CLOCK)
+	if link:
+		_abandon_attack(user_id, at)
+		guard = _read(AttackRules.GUARD, user_id, user_id)
+	var base := BaseSnapshot.stored(_catalog, upload, rev + 1, body["device"])
+	var state := BaseState.from_dict(_catalog, base)
+	var tie := _link(user_id, stored.get("seq", 0))
+	if link:
+		var error := state.apply(tie, state.now)
+		if error != "":
+			return OnlineHost.failure(BackendResult.INTERNAL, "the base could not be linked: " + error)
+		base = BaseSnapshot.stored_state(state, rev + 1, body["device"])
+	var writes := [_own(AttackRules.BASE, base, user_id), _inbox_from(user_id, state.online_seq, body if link else {})]
+	var card := _read(AttackRules.PLAYER, user_id, user_id)
+	var points: int = card["points"] if not card.is_empty() else int(_catalog.online["league"]["start_points"])
+	if guard.is_empty():
+		guard = AttackRules.new_guard(_catalog, user_id, body["device"], at)
+		if newcomers.is_valid():
+			for other: Dictionary in newcomers.call(user_id, at):
+				writes.append(_own(AttackRules.PLAYER, other["player"]))
+				writes.append(_own(AttackRules.GUARD, other["guard"]))
+	writes.append(_own(AttackRules.PLAYER, BaseSnapshot.card_of(state, user_id, _host.username_of(user_id), points)))
+	writes.append(_own(AttackRules.GUARD, _seen(guard, body["device"], at)))
+	var refused := _commit(writes, [], at)
+	if refused != "":
+		return OnlineHost.failure(refused, "the base changed meanwhile")
+	_refused.erase(user_id)
+	if link:
+		return _status(OnlineApi.EVENTS, {"events": [tie]})
+	return _status(OnlineApi.OK, _standing(user_id, rev + 1))
+
+
+## The players offered to this one: the set they hold while it stands (Matchmaking.is_offer_over), or a new
+## one (Matchmaking.pick) when one is due (refresh_seconds_left) and either asked for or needed. Nobody
+## when the set is over and another is not due, with the time it will be.
+func _targets_find(user_id: String, body: Dictionary, at: int) -> Dictionary:
+	var me := _read(AttackRules.PLAYER, user_id, user_id)
+	if me.is_empty():
+		return _rejected(OnlineApi.ERR_NO_BASE)
+	var offers := _read(OFFERS, user_id, user_id)
+	if offers.is_empty():
+		offers = {"user_id": user_id, "offered_at": 0, "attacked_at": 0, "fought": false, "targets": []}
+	var left := Matchmaking.refresh_seconds_left(_catalog, offers, at)
+	if left == 0 and (body["refresh"] or Matchmaking.is_offer_over(_catalog, offers, at)):
+		_close_late(_host.storage.all(AttackRules.GUARD).map(func(object: Dictionary) -> String: return object["user_id"]), at)
+		me = _read(AttackRules.PLAYER, user_id, user_id)
+		var cards := []
+		var guards := {}
+		for object: Dictionary in _host.storage.all(AttackRules.PLAYER):
+			cards.append(object["value"])
+		for object: Dictionary in _host.storage.all(AttackRules.GUARD):
+			guards[object["user_id"]] = object["value"]
+		var seed_value := ("%s:%d" % [user_id, at]).md5_text().left(8).hex_to_int()
+		var picked := Matchmaking.pick(_catalog, me, cards, guards, offers["targets"], seed_value, at)
+		if picked.is_empty():
+			# Nobody else to offer: the last ones again.
+			picked = Matchmaking.pick(_catalog, me, cards, guards, [], seed_value, at)
+		offers["targets"] = picked.map(func(card: Dictionary) -> String: return card["user_id"])
+		# With nobody to offer (a player too low to attack yet, say) nothing was offered.
+		offers["offered_at"] = at if not picked.is_empty() else 0
+		offers["attacked_at"] = 0
+		offers["fought"] = false
+		_commit([_own(OFFERS, offers)], [], at)
+		left = Matchmaking.refresh_seconds_left(_catalog, offers, at)
+	var targets := []
+	# A set that is over offers nobody, though another may still be some time away.
+	if not Matchmaking.is_offer_over(_catalog, offers, at):
+		_close_late(offers["targets"], at)
+		for target: String in offers["targets"]:
+			targets.append(_card(target))
+	return OnlineHost.success({"targets": targets, "refresh_at": at + left})
+
+
+## A player's card and base as an attacker may see it before the attack (BaseSnapshot.scouted), its
+## stores as they are now.
+func _target_scout(user_id: String, body: Dictionary, at: int) -> Dictionary:
+	var target: String = body["user_id"]
+	var error := Matchmaking.check_offered(_catalog, _read(OFFERS, user_id, user_id), target, at)
+	if error != "":
+		return _rejected(error)
+	_close_late([target], at)
+	var base := _base_of(target, at)
+	if base.is_empty():
+		return OnlineHost.failure(BackendResult.NOT_FOUND, "no such player")
+	var state := BaseState.from_dict(_catalog, base)
+	state.advance_to(at)
+	return OnlineHost.success({"card": _card(target), "defender": BaseSnapshot.scouted(_catalog,
+		BaseSnapshot.defender_of(state))})
+
+
+func _attack_begin(user_id: String, body: Dictionary, at: int) -> Dictionary:
+	var target: String = body["user_id"]
+	var mine := _read(AttackRules.BASE, user_id, user_id)
+	if mine.is_empty():
+		return _rejected(OnlineApi.ERR_NO_BASE)
+	var offers := _read(OFFERS, user_id, user_id)
+	var error := Matchmaking.check_offered(_catalog, offers, target, at)
+	if error != "":
+		return _rejected(error)
+	_close_late([target], at)
+	var theirs := _base_of(target, at)
+	if theirs.is_empty():
+		return OnlineHost.failure(BackendResult.NOT_FOUND, "no such player")
+	var attack_id := "%010d-%s" % [ID_FROM - at, ("%s:%s" % [user_id, body["request_id"]]).md5_text().left(16)]
+	var answer := AttackRules.begin(_catalog, mine, _read(AttackRules.GUARD, user_id, user_id), theirs,
+		_read(AttackRules.GUARD, target, target), attack_id, planet_seed(target), at, _stamp)
+	if answer["error"] != "":
+		return _rejected(answer["error"])
+	offers["attacked_at"] = at
+	answer["writes"].append(_own(OFFERS, offers))
+	var refused := _commit(answer["writes"], answer["events"], at)
+	if refused != "":
+		return OnlineHost.failure(refused, "another attack came first")
+	var attack: Dictionary = answer["attack"]
+	return OnlineHost.success({"attack_id": attack_id, "user_id": target, "setup": attack["setup"],
+		"expires_at": attack["expires_at"], "battle_rules": _stamp})
+
+
+## Runs the battle again from the setup frozen at the beginning and the commands sent, and settles both
+## sides by what that gives, whatever was claimed.
+func _attack_submit(user_id: String, body: Dictionary, at: int) -> Dictionary:
+	var id: String = body["attack_id"]
+	var attack := _read(AttackRules.ATTACKS, id, "")
+	if attack.is_empty() or attack["attacker"] != user_id:
+		return OnlineHost.failure(BackendResult.NOT_FOUND, "no such attack of this player's")
+	# The one submitted is the caller's, closed already if it was late; any other of the defender's goes
+	# before it, as their time was up before now.
+	_close_late([attack["defender"]], at)
+	attack = _read(AttackRules.ATTACKS, id, "")
+	var verified := {"result": {}, "matches": false, "refused": ""}
+	if attack["state"] == AttackRules.OPEN:
+		var setup: Dictionary = (attack["setup"] as Dictionary).duplicate()
+		setup["commands"] = body["commands"]
+		verified = BattleVerify.run(_catalog, setup, body["claimed"])
+	var target: String = attack["defender"]
+	var answer := AttackRules.settle(_catalog, attack, verified, _read(AttackRules.PLAYER, user_id, user_id),
+		_read(AttackRules.PLAYER, target, target), _read(AttackRules.BASE, user_id, user_id),
+		_read(AttackRules.BASE, target, target), _read(AttackRules.GUARD, user_id, user_id),
+		_read(AttackRules.GUARD, target, target), at)
+	for write: Dictionary in answer["writes"]:
+		if write["collection"] == AttackRules.ATTACKS and AttackRules.was_fought(write["value"]):
+			var offers := _read(OFFERS, user_id, user_id)
+			offers["fought"] = true
+			answer["writes"].append(_own(OFFERS, offers))
+			break
+	var refused := _close(attack, answer, at)
+	if refused != "":
+		return OnlineHost.failure(refused, "the attack changed meanwhile")
+	if answer["error"] != "":
+		return _rejected(answer["error"])
+	# Every event the player has not shown yet, not this attack's alone: they apply in order.
+	return OnlineHost.success({"outcome": answer["outcome"], "corrected": answer["corrected"],
+		"events": _events_after(user_id, 0)})
+
+
+## A fought attack's battle, for either of its players: the setup with the commands accepted, what it
+## gave and the stamp of the rules that played it.
+func _replay_get(user_id: String, body: Dictionary, at: int) -> Dictionary:
+	var attack := _read(AttackRules.ATTACKS, body["attack_id"], "")
+	if attack.is_empty() or attack["attacker"] != user_id and attack["defender"] != user_id:
+		return OnlineHost.failure(BackendResult.NOT_FOUND, "no such attack of this player's")
+	_close_late([attack["attacker"], attack["defender"]], at)
+	if attack["state"] != AttackRules.SETTLED:
+		return _rejected(OnlineApi.ERR_NO_BATTLE)
+	var setup: Dictionary = (attack["setup"] as Dictionary).duplicate()
+	setup["commands"] = attack["commands"]
+	return OnlineHost.success({"attack_id": attack["attack_id"], "attacker": attack["attacker"],
+		"defender": attack["defender"], "setup": setup, "result": attack["result"], "battle_rules": attack["battle_rules"]})
+
+
+# --- Closing an attack -----------------------------------------------------------
+
+## Closes every attack past its time that one of `players` has a part in, and then every one of whoever
+## else had a part in those, since closing one moves the points of both. The earliest to end goes first,
+## as if each had been closed as its time came.
+func _close_late(players: Array, at: int) -> void:
+	var waiting := players.duplicate()
+	var seen := {}
+	var late := {}
+	while not waiting.is_empty():
+		var player: String = waiting.pop_back()
+		if seen.has(player):
+			continue
+		seen[player] = true
+		var guard := _read(AttackRules.GUARD, player, player)
+		for open: String in ["attacking", "lock"]:
+			var held: Dictionary = guard.get(open, {})
+			if held.is_empty() or int(held["until"]) > at or late.has(held["attack_id"]):
+				continue
+			var attack := _read(AttackRules.ATTACKS, held["attack_id"], "")
+			if not attack.is_empty():
+				late[held["attack_id"]] = attack
+				waiting.append_array([attack["attacker"], attack["defender"]])
+	var ids := late.keys()
+	ids.sort_custom(func(a: String, b: String) -> bool:
+		return late[a]["expires_at"] < late[b]["expires_at"] or late[a]["expires_at"] == late[b]["expires_at"] and a < b)
+	for id: String in ids:
+		_close_with(AttackRules.expire, late[id], at)
+
+
+## Ends the attack a player has open, if any, their base being about to be replaced.
+func _abandon_attack(user_id: String, at: int) -> void:
+	var held: Dictionary = _read(AttackRules.GUARD, user_id, user_id).get("attacking", {})
+	if not held.is_empty():
+		var attack := _read(AttackRules.ATTACKS, held["attack_id"], "")
+		if not attack.is_empty():
+			_close_with(AttackRules.abandon, attack, at)
+
+
+## Closes an attack nobody fought by `rule`, AttackRules.expire or abandon.
+func _close_with(rule: Callable, attack: Dictionary, at: int) -> void:
+	var mine: String = attack["attacker"]
+	var theirs: String = attack["defender"]
+	_close(attack, rule.call(_catalog, attack, _read(AttackRules.PLAYER, mine, mine), _read(AttackRules.PLAYER, theirs, theirs),
+		_read(AttackRules.GUARD, mine, mine), _read(AttackRules.GUARD, theirs, theirs), at), at)
+
+
+## Stores what closing an attack gave, tells the defender, and lets go of battles too old to keep; ""
+## or why it was not stored.
+func _close(attack: Dictionary, answer: Dictionary, at: int) -> String:
+	if (answer["writes"] as Array).is_empty():
+		return ""
+	var refused := _commit(answer["writes"], answer["events"], at)
+	if refused != "":
+		return refused
+	_host.push(attack["defender"], {"id": attack["attack_id"], "subject": "attacked", "code": OnlineApi.NOTICE_ATTACKED,
+		"content": {"attack_id": attack["attack_id"]}, "sender_id": attack["attacker"], "create_time": at})
+	for player: String in [attack["attacker"], attack["defender"]]:
+		for row: Dictionary in rows_of(player).slice(OnlineApi.LOG_KEPT):
+			forget(row)
+	return ""
+
+
+## A player's rows of the battle log, newest first.
+func rows_of(player: String) -> Array[Dictionary]:
+	var rows := _host.storage.all(AttackRules.BATTLE_LOG, player)
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["key"] < b["key"])
+	return rows
+
+
+## Lets a player's row go, and the battle with it once the other side has let theirs go.
+func forget(row: Dictionary) -> void:
+	_host.storage.remove(AttackRules.BATTLE_LOG, row["key"], row["user_id"])
+	if _host.storage.find(AttackRules.BATTLE_LOG, row["key"], row["value"]["opponent"]).is_empty():
+		_host.storage.remove(AttackRules.ATTACKS, row["key"], "")
+
+
+# --- Stored objects -------------------------------------------------------------
+
+## An object's value, a copy to change at will, {} for none; its version kept for the write.
+func _read(collection: String, key: String, user_id: String) -> Dictionary:
+	var object := _host.storage.find(collection, key, user_id)
+	_versions["%s/%s/%s" % [collection, key, user_id]] = object.get("version", HostStorage.CREATE_ONLY)
+	return (object.get("value", {}) as Dictionary).duplicate(true)
+
+
+## A player's stored base, made first when they have a card and none (missing_base); {} for no player.
+func _base_of(user_id: String, at: int) -> Dictionary:
+	var base := _read(AttackRules.BASE, user_id, user_id)
+	if not base.is_empty() or not missing_base.is_valid():
+		return base
+	var card := _read(AttackRules.PLAYER, user_id, user_id)
+	if card.is_empty():
+		return {}
+	var state: BaseState = missing_base.call(card, at)
+	if state == null:
+		return {}
+	_commit([_own(AttackRules.BASE, BaseSnapshot.stored_state(state, 1, "none"), user_id)], [], at)
+	return _read(AttackRules.BASE, user_id, user_id)
+
+
+## Stores a rule's writes and puts each event in its player's inbox, all or none: "" or the code of
+## the refusal. Each object read in this call must be as it was read.
+func _commit(writes: Array, events: Array, at: int) -> String:
+	var all := writes.filter(func(write: Dictionary) -> bool: return not write.is_empty())
+	var inboxes := {}
+	for entry: Dictionary in events:
+		var user: String = entry["user_id"]
+		if not inboxes.has(user):
+			inboxes[user] = _inbox(user)
+			all.append(_own(INBOX, inboxes[user]))
+		inboxes[user]["events"].append(entry["event"])
+	var entries := all.map(func(write: Dictionary) -> Dictionary:
+		var entry := write.duplicate()
+		entry["read"] = READ[write["collection"]]
+		entry["write"] = HostStorage.WRITE_NONE
+		entry["version"] = _versions.get("%s/%s/%s" % [write["collection"], write["key"], write["user_id"]], "")
+		return entry)
+	var result := _host.storage.put_all(entries, at)
+	if not result["ok"]:
+		return result["code"]
+	for i: int in entries.size():
+		_versions["%s/%s/%s" % [entries[i]["collection"], entries[i]["key"], entries[i]["user_id"]]] = \
+			result["payload"]["versions"][i]
+	return ""
+
+
+## The events a player's base has not shown yet: {"user_id", "events": [event, ...]}, oldest first. While a
+## `link` made here has not been shown either, "tied" is {"at": its number, "account", "seq": what the base
+## said of itself before it}.
+func _inbox(user_id: String) -> Dictionary:
+	var inbox := _read(INBOX, user_id, user_id)
+	return inbox if not inbox.is_empty() else {"user_id": user_id, "events": []}
+
+
+## Whether what is synced is the stored base as it was before it was tied, its `link` never heard: the same
+## base, from the same device, saying of itself just what it said then. The first sync that shows the
+## link clears the mark (_inbox_from), and from then on a base with those numbers is an old one put back,
+## which must not undo what has happened since.
+func _is_unheard(inbox: Dictionary, body: Dictionary, stored: Dictionary) -> bool:
+	if not inbox.has("tied") or stored["device"] != body["device"]:
+		return false
+	return body["account"] == inbox["tied"]["account"] and body["seq"] == inbox["tied"]["seq"] \
+		and _is_same_base(body.get("base", {}), stored)
+
+
+func _events_after(user_id: String, seq: int) -> Array:
+	return (_inbox(user_id)["events"] as Array).filter(func(event: Dictionary) -> bool: return event["seq"] > seq)
+
+
+## The write of a player's inbox without what their base shows by `seq`; {} when that changes nothing.
+## `untied` is the sync of a base that is being tied at `seq`: what it said of itself is kept until it
+## shows otherwise.
+func _inbox_from(user_id: String, seq: int, untied: Dictionary = {}) -> Dictionary:
+	var inbox := _inbox(user_id)
+	var left := {"user_id": user_id, "events": (inbox["events"] as Array).filter(func(event: Dictionary) -> bool:
+		return event["seq"] > seq)}
+	if not untied.is_empty() and (untied["account"] != user_id or untied["seq"] != seq):
+		left["tied"] = {"at": seq, "account": untied["account"], "seq": untied["seq"]}
+	return _own(INBOX, left) if left != inbox else {}
+
+
+## The write of an object a player has one of.
+static func _own(collection: String, value: Dictionary, user_id: String = "") -> Dictionary:
+	var user: String = user_id if user_id != "" else value["user_id"]
+	return {"collection": collection, "key": user, "user_id": user, "value": value}
+
+
+static func _seen(guard: Dictionary, device: String, at: int) -> Dictionary:
+	guard["last_seen"] = at
+	guard["device"] = device
+	return guard
+
+
+static func _link(user_id: String, seq: int) -> Dictionary:
+	return {"op": "link", "account": user_id, "seq": seq}
+
+
+## Whether an upload is the base stored, at whatever point of its life: a base's sector is seeded as it
+## is made. Read by type, since nobody has checked the upload yet.
+static func _is_same_base(upload: Dictionary, stored: Dictionary) -> bool:
+	var sector: Variant = upload.get("sector")
+	return typeof(sector) == TYPE_DICTIONARY and typeof(sector.get("seed")) == TYPE_INT \
+		and sector["seed"] == stored["sector"]["seed"]
+
+
+## A player's card with their planet's seed.
+func _card(user_id: String) -> Dictionary:
+	var card := _read(AttackRules.PLAYER, user_id, user_id)
+	card["seed"] = planet_seed(user_id)
+	return card
+
+
+## Where a player stands, for their own client.
+func _standing(user_id: String, rev: int) -> Dictionary:
+	return {"rev": rev, "player": _card(user_id),
+		"shield_until": _read(AttackRules.GUARD, user_id, user_id)["shield_until"]}
+
+
+static func _status(status: String, more: Dictionary = {}) -> Dictionary:
+	return OnlineHost.success(more.merged({"status": status}))
+
+
+static func _rejected(code: String) -> Dictionary:
+	return OnlineHost.failure(BackendResult.REJECTED, code)
