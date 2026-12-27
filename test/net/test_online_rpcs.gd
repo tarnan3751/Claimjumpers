@@ -308,7 +308,7 @@ func test_two_raiders_and_one_lock() -> void:
 
 ## Two hosts' worth of raiders cannot both take a lock read free: the batch checks what it read.
 func test_a_batch_whose_objects_moved_is_not_stored() -> void:
-	world.rpcs._versions.clear()
+	world.rpcs._objects._versions.clear()
 	var guard := world.rpcs._read("guard", bob, bob)
 	world.set_guard(bob, {"lock": {"attacker": ann, "attack_id": "x", "until": world.at + 9}})
 	var before := world.host.to_text()

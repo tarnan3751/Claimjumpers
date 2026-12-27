@@ -17,17 +17,10 @@ extends RefCounted
 ##
 ## Like the host it is plain logic, and runs wherever the host does: on the fake's worker.
 
-const INBOX := "inbox"
-const OFFERS := "offers"
+const INBOX := OnlineObjects.INBOX
+const OFFERS := OnlineObjects.OFFERS
 ## The time a player was away while raids of it are still to be fought (RaidRules).
-const AWAY := "away"
-## Who may read each collection (HostStorage.READ_*); no client writes any of them.
-const READ := {
-	AttackRules.BASE: HostStorage.READ_OWNER, AttackRules.PLAYER: HostStorage.READ_PUBLIC,
-	AttackRules.GUARD: HostStorage.READ_NONE, AttackRules.ATTACKS: HostStorage.READ_NONE,
-	AttackRules.BATTLE_LOG: HostStorage.READ_OWNER, INBOX: HostStorage.READ_NONE, OFFERS: HostStorage.READ_NONE,
-	AWAY: HostStorage.READ_NONE,
-}
+const AWAY := OnlineObjects.AWAY
 ## Attack ids count down from here by the second, so a list in key order gives the newest first.
 const ID_FROM := 9_999_999_999
 ## Mixed with a player's id into the seed of their planet, which their battles are fought on.
@@ -45,9 +38,7 @@ var is_raider: Callable
 var _host: OnlineHost
 var _catalog: Catalog
 var _stamp: String
-## The version each object was read at in this call, by "collection/key/user": what a write expects
-## still to find.
-var _versions: Dictionary[String, String] = {}
+var _objects: OnlineObjects
 ## The users whose last upload was refused: a refusal is logged once until one of theirs is taken.
 var _refused: Dictionary[String, bool] = {}
 ## Who has raids still to be fought, as their calls found; not kept, since the next call finds them again.
@@ -58,6 +49,7 @@ func _init(host: OnlineHost, catalog: Catalog) -> void:
 	_host = host
 	_catalog = catalog
 	_stamp = BattleSim.rules_stamp(catalog)
+	_objects = OnlineObjects.new(host.storage)
 	for id: String in ["base_sync", "targets_find", "target_scout", "attack_begin", "attack_submit", "replay_get"]:
 		host.add_rpc(id, _call.bind(id))
 
@@ -70,7 +62,7 @@ static func planet_seed(user_id: String) -> int:
 # --- The calls -----------------------------------------------------------------
 
 func _call(user_id: String, body: Dictionary, at: int, id: String) -> Dictionary:
-	_versions.clear()
+	_objects.begin()
 	var problem := _check(body, id)
 	if problem != "":
 		return OnlineHost.failure(BackendResult.INVALID, problem)
@@ -390,7 +382,7 @@ func has_raids() -> bool:
 ## (OnlineHost.run_own).
 func work_raid(_at: int) -> Dictionary:
 	var user_id: String = _raided.pop_front()
-	_versions.clear()
+	_objects.begin()
 	var away := _read(AWAY, user_id, user_id)
 	if away.is_empty():
 		return OnlineHost.success()
@@ -427,7 +419,7 @@ func work_raid(_at: int) -> Dictionary:
 ## One raid on a player at once, whatever shield they have (RaidRules.raid_now): success(), or the rule's
 ## refusal. For whoever is building the game: no RPC, so nothing a client sends leads here.
 func raid_now(user_id: String, at: int) -> Dictionary:
-	_versions.clear()
+	_objects.begin()
 	_close_late([user_id], at)
 	var target := _side(user_id)
 	if target["base"].is_empty():
@@ -591,9 +583,7 @@ func forget(row: Dictionary) -> void:
 
 ## An object's value, a copy to change at will, {} for none; its version kept for the write.
 func _read(collection: String, key: String, user_id: String) -> Dictionary:
-	var object := _host.storage.find(collection, key, user_id)
-	_versions["%s/%s/%s" % [collection, key, user_id]] = object.get("version", HostStorage.CREATE_ONLY)
-	return (object.get("value", {}) as Dictionary).duplicate(true)
+	return _objects.read(collection, key, user_id)
 
 
 ## A player's stored base, made first when they have a card and none (missing_base); {} for no player.
@@ -611,38 +601,12 @@ func _base_of(user_id: String, at: int) -> Dictionary:
 	return _read(AttackRules.BASE, user_id, user_id)
 
 
-## Stores a rule's writes and puts each event in its player's inbox, all or none: "" or the code of
-## the refusal. Each object read in this call must be as it was read.
 func _commit(writes: Array, events: Array, at: int) -> String:
-	var all := writes.filter(func(write: Dictionary) -> bool: return not write.is_empty())
-	var inboxes := {}
-	for entry: Dictionary in events:
-		var user: String = entry["user_id"]
-		if not inboxes.has(user):
-			inboxes[user] = _inbox(user)
-			all.append(_own(INBOX, inboxes[user]))
-		inboxes[user]["events"].append(entry["event"])
-	var entries := all.map(func(write: Dictionary) -> Dictionary:
-		var entry := write.duplicate()
-		entry["read"] = READ[write["collection"]]
-		entry["write"] = HostStorage.WRITE_NONE
-		entry["version"] = _versions.get("%s/%s/%s" % [write["collection"], write["key"], write["user_id"]], "")
-		return entry)
-	var result := _host.storage.put_all(entries, at)
-	if not result["ok"]:
-		return result["code"]
-	for i: int in entries.size():
-		_versions["%s/%s/%s" % [entries[i]["collection"], entries[i]["key"], entries[i]["user_id"]]] = \
-			result["payload"]["versions"][i]
-	return ""
+	return _objects.commit(writes, events, at)
 
 
-## The events a player's base has not shown yet: {"user_id", "events": [event, ...]}, oldest first. While a
-## `link` made here has not been shown either, "tied" is {"at": its number, "account", "seq": what the base
-## said of itself before it}.
 func _inbox(user_id: String) -> Dictionary:
-	var inbox := _read(INBOX, user_id, user_id)
-	return inbox if not inbox.is_empty() else {"user_id": user_id, "events": []}
+	return _objects.inbox(user_id)
 
 
 ## Whether what is synced is the stored base as it was before it was tied, its `link` never heard: the same

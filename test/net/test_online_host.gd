@@ -244,6 +244,20 @@ func test_the_servers_batch_is_written_whole_or_not_at_all() -> void:
 	assert_eq(host.storage.all("guard", me).size(), 1)
 
 
+## What a function writes without having read it only creates: an id that something has already, however it was come
+## by, is a conflict, and nothing of the batch is stored.
+func test_an_unread_object_is_only_ever_created() -> void:
+	host.storage.put("attacks", "a", "", {"n": 1}, HostStorage.READ_NONE, HostStorage.WRITE_NONE, "", 1000)
+	var writes := ["b", "a"].map(func(key: String) -> Dictionary: return {"collection": "attacks", "key": key, "user_id": "", "value": {"n": 2}})
+	assert_eq(OnlineObjects.new(host.storage).commit(writes, [], 1000), BackendResult.CONFLICT)
+	assert_eq([host.storage.find("attacks", "a", "")["value"], host.storage.find("attacks", "b", "")], [{"n": 1}, {}])
+	var objects := OnlineObjects.new(host.storage)
+	for key: String in ["a", "b"]:
+		objects.read("attacks", key, "")
+	assert_eq(objects.commit(writes, [], 1000), "", "read first, it is written over")
+	assert_eq(host.storage.find("attacks", "a", "")["value"], {"n": 2})
+
+
 func test_listing_pages() -> void:
 	for i: int in 5:
 		_write(me, {"key": "k%d" % i})
