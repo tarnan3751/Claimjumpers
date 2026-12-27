@@ -20,6 +20,9 @@ const SAVE_AFTER_MSEC := 10_000
 var faults: FaultPlan = FaultPlan.new()
 
 var _host: OnlineHost = OnlineHost.new(Crypto.new().generate_random_bytes(32).hex_encode())
+## The online game's functions and its players, held here: a Callable to a RefCounted keeps nothing.
+var _rpcs: OnlineRpcs
+var _world: SimulatedWorld
 var _path: String = ""
 var _clock: Callable = func() -> int: return 0
 ## The requests sent and not answered, oldest first.
@@ -66,8 +69,10 @@ class Job:
 
 
 ## A fake kept in the file `path` ("" for none), its server's time read from `clock` (unix
-## seconds). A file that is not one this version wrote is started afresh and written over.
-func setup(path: String, clock: Callable, fault_plan: FaultPlan) -> void:
+## seconds). A file that is not one this version wrote is started afresh and written over. With a
+## catalog it serves the online game (OnlineRpcs) among simulated players (SimulatedWorld); without,
+## accounts and storage alone.
+func setup(path: String, clock: Callable, fault_plan: FaultPlan, catalog: Catalog = null) -> void:
 	_path = path
 	_clock = clock
 	faults = fault_plan
@@ -78,6 +83,11 @@ func setup(path: String, clock: Callable, fault_plan: FaultPlan) -> void:
 			_unsaved = true
 		else:
 			_host = kept
+	if catalog != null:
+		_world = SimulatedWorld.new(catalog)
+		_rpcs = OnlineRpcs.new(_host, catalog)
+		_rpcs.newcomers = _world.newcomers
+		_rpcs.missing_base = _world.base_of
 
 
 ## Adds an RPC to the host (OnlineHost.add_rpc). Before the first call only: a task may be running
