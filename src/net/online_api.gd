@@ -38,5 +38,7 @@ const BOARD_AROUND := 10
 ## The most pushes that wait for a write of the server's file to work, the newest: as many as Nakama lets wait for
 ## one session (socket.outgoing_queue_size).
 const PUSHES_WAITING := 64
+## The lines of an alliance's chat a client holds and a stand-in keeps, the newest: a page of a list at its longest.
+const CHAT_KEPT := Backend.MAX_PAGE
 ## The battles kept a player, newest first.
 const LOG_KEPT := 20

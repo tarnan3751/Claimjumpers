@@ -231,6 +231,16 @@ static func is_notice(value: Variant) -> bool:
 		and typeof(notice.get("create_time")) == TYPE_INT
 
 
+## Whether `value` is a line of a channel as message_received gives one, every part of its type.
+static func is_message(value: Variant) -> bool:
+	if typeof(value) != TYPE_DICTIONARY:
+		return false
+	var message: Dictionary = value
+	return is_text(message.get("channel_id")) and is_text(message.get("message_id")) and is_text(message.get("sender_id"), 0) \
+		and is_text(message.get("username"), 0) and typeof(message.get("content")) == TYPE_DICTIONARY \
+		and typeof(message.get("create_usec")) == TYPE_INT and message["create_usec"] > 0
+
+
 ## Whether a value is of JSON's types, at most `max_depth` objects and lists deep, every number finite
 ## and within MAX_NUMBER. It goes level by level, never by calling itself.
 static func _is_shallow(root: Variant, max_depth: int) -> bool:

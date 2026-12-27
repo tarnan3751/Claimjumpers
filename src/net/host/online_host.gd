@@ -28,9 +28,10 @@ const NOTICES_KEPT := 100
 const NOTICES := "notices"
 ## The calls that need no session, and those that travel on the socket, whose messages are shorter.
 const OPEN_CALLS: Array[String] = ["authenticate", "refresh_session"]
-const SOCKET_CALLS: Array[String] = ["open_socket"]
+const SOCKET_CALLS: Array[String] = ["open_socket", "channel_join", "channel_message_send"]
 
 var storage: HostStorage = HostStorage.new()
+var channels: HostChannels = HostChannels.new()
 ## Set by every request that changed what to_text() holds; the transport clears it when it saves.
 var changed: bool = false
 
@@ -49,6 +50,9 @@ var _tokens: Dictionary = {}
 var _refresh_tokens: Dictionary = {}
 var _tokens_made: int = 0
 var _rpcs: Dictionary[String, Callable] = {}
+## The hooks in front of a call and behind it, by the call's name (add_before, add_after).
+var _before: Dictionary[String, Callable] = {}
+var _after: Dictionary[String, Callable] = {}
 var _pushes: Array[Dictionary] = []
 ## Whose socket each connection is, by the transport's name for it (open_socket). Not saved: a host starts with
 ## none open.
@@ -68,6 +72,20 @@ func _init(secret: String) -> void:
 ## success() or a failure().
 func add_rpc(id: String, handler: Callable) -> void:
 	_rpcs[id] = handler
+
+
+## Has `hook` asked before every `call_name`, one a call: hook(user_id: String, args: Dictionary, at: int) ->
+## Dictionary, a success() with the arguments to go on with, or the failure() that is the answer. The arguments
+## are as the client sent them, checked by nobody. What Nakama's before-hooks are, and like them the only guard of a
+## call that has none of its own.
+func add_before(call_name: String, hook: Callable) -> void:
+	_before[call_name] = hook
+
+
+## Has `hook` called after every `call_name` that was done, one a call: hook(user_id: String, session: String,
+## args: Dictionary, at: int). It changes nothing of the answer.
+func add_after(call_name: String, hook: Callable) -> void:
+	_after[call_name] = hook
 
 
 ## One request as text ({"token", "call", "args"}) to its answer as text: {"ok": true, "payload"}
@@ -128,24 +146,25 @@ func socket_user(session: String) -> String:
 ## A connection is over, however it ended: nothing of it stays. The transport says so between requests.
 func end_session(session: String) -> void:
 	_sockets.erase(session)
+	channels.end_session(session)
 
 
 ## Runs one request of `user_id` ("" for nobody signed in) at unix time `at`, come on `session` (answer).
 func handle(user_id: String, request: Dictionary, at: int, session: String = "") -> Dictionary:
 	if _secret == "":
 		return failure(BackendResult.INTERNAL, "the host has no secret")
-	var writes := storage.writes
+	var writes := storage.writes + channels.writes
 	var result := _run(user_id, request, at, session)
-	changed = changed or storage.writes != writes
+	changed = changed or storage.writes + channels.writes != writes
 	return result
 
 
 ## Runs something of the server's own that no request asked for, as one is run: work(at: int) -> Dictionary, a
 ## success() or a failure(), given back as text.
 func run_own(work: Callable, at: int) -> String:
-	var writes := storage.writes
+	var writes := storage.writes + channels.writes
 	var result := JSON.stringify(work.call(at))
-	changed = changed or storage.writes != writes
+	changed = changed or storage.writes + channels.writes != writes
 	if changed:
 		_prove()
 	return result
@@ -198,17 +217,21 @@ func push(user_id: String, notice: Dictionary) -> void:
 
 
 ## The file has not what the queued pushes tell of, so they wait for the next request: the newest
-## OnlineApi.PUSHES_WAITING. One that goes is made good as any lost push is: news that is kept (notify) is in its
-## player's list, and one of an attack only hurries the next sync.
-func hold_pushes() -> void:
+## OnlineApi.PUSHES_WAITING of the notices, and of the lines. A notice that goes is made good as any lost push is: news
+## that is kept (notify) is in its player's list, and one of an attack only hurries the next sync. A line that goes
+## would leave a hole in a room its connection takes for whole, so such a connection is to be ended, as the real
+## server ends one with too much waiting: the names of those, for the transport.
+func hold_pushes() -> Array[String]:
 	_pushes = _pushes.slice(maxi(0, _pushes.size() - OnlineApi.PUSHES_WAITING))
+	return channels.hold_pushes()
 
 
-## The pushes queued since the last call, oldest first: [{"user_id", "notice"}].
+## The pushes queued since the last call, oldest first: [{"user_id", "notice"}], for every connection of a user's,
+## then [{"session", "message"}], a channel's lines, each for one connection.
 func take_pushes() -> Array[Dictionary]:
 	var taken := _pushes
 	_pushes = []
-	return taken
+	return taken + channels.take_pushes()
 
 
 static func success(body: Dictionary = {}) -> Dictionary:
@@ -237,7 +260,7 @@ func to_text() -> String:
 	for user: String in _answers:
 		by_user.append("%s:[%s]" % [JSON.stringify(user), ",".join(PackedStringArray(_answer_texts[user]))])
 	var objects := storage.to_text()
-	return '%s,"answers":{%s},"objects":%s}' % [text.left(-1), ",".join(by_user), objects]
+	return '%s,"answers":{%s},"objects":%s,"channels":%s}' % [text.left(-1), ",".join(by_user), objects, channels.to_text()]
 
 
 ## Makes the text of every object and every answer that has none, and reads each back; whether all of
@@ -267,7 +290,9 @@ static func from_dict(data: Dictionary) -> OnlineHost:
 	if not _are_devices(data.get("devices"), users) or not _are_answers(data.get("answers"), users):
 		return null
 	var kept := HostStorage.from_list(data.get("objects"))
-	if kept == null:
+	# A file from before there were any has none.
+	var kept_channels := HostChannels.from_dict(data.get("channels", {}))
+	if kept == null or kept_channels == null:
 		return null
 	var host := OnlineHost.new(data["secret"])
 	host._devices = data["devices"]
@@ -276,6 +301,7 @@ static func from_dict(data: Dictionary) -> OnlineHost:
 	for user: String in host._answers:
 		host._answer_texts[user] = host._answers[user].map(func(entry: Array) -> String: return JSON.stringify(entry))
 	host.storage = kept
+	host.channels = kept_channels
 	return host
 
 
@@ -287,8 +313,25 @@ func _run(user_id: String, request: Dictionary, at: int, session: String) -> Dic
 		return failure(BackendResult.INVALID, "call must be a text and args an object")
 	var call_name: String = request["call"]
 	var args: Dictionary = given
-	if user_id == "" and not OPEN_CALLS.has(call_name):
+	if SOCKET_CALLS.has(call_name) and call_name != "open_socket":
+		# A socket is its user's from its opening on, whatever has become of the token.
+		user_id = socket_user(session)
+		if user_id == "":
+			return failure(BackendResult.OFFLINE, "no socket is open")
+	elif user_id == "" and not OPEN_CALLS.has(call_name):
 		return failure(BackendResult.UNAUTHENTICATED, "no session")
+	if _before.has(call_name):
+		var asked: Dictionary = _before[call_name].call(user_id, args, at)
+		if not asked["ok"]:
+			return asked
+		args = asked["payload"]
+	var result := _do(call_name, user_id, args, at, session)
+	if result["ok"] and _after.has(call_name):
+		_after[call_name].call(user_id, session, args, at)
+	return result
+
+
+func _do(call_name: String, user_id: String, args: Dictionary, at: int, session: String) -> Dictionary:
 	match call_name:
 		"authenticate":
 			return _authenticate(args, at)
@@ -308,6 +351,12 @@ func _run(user_id: String, request: Dictionary, at: int, session: String) -> Dic
 			return _delete_notices(user_id, args.get("ids"), at)
 		"open_socket":
 			return _open_socket(user_id, session)
+		"channel_join":
+			return channels.join(user_id, session, args)
+		"channel_message_send":
+			return channels.send(user_id, username_of(user_id), session, args, at)
+		"channel_messages_list":
+			return channels.list(args)
 	return failure(BackendResult.NOT_FOUND, "no call '%s'" % call_name)
 
 
