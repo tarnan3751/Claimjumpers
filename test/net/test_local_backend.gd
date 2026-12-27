@@ -507,3 +507,22 @@ func test_the_secret_is_random_and_kept() -> void:
 	_make(path)
 	assert_true(backend._host._secret != secret, "another server, another secret")
 	backend.free()
+
+
+## The host is told of the sockets that are over before the next request runs, one whose opening was lost
+## included.
+func test_a_socket_that_is_over_is_over_for_the_host() -> void:
+	_make()
+	Net.sign_in(backend)
+	assert_true(Net.run(backend, backend.open_socket).ok)
+	assert_eq(backend._host._sockets.keys(), [backend._session])
+	var first := backend._session
+	backend.set_down(true)
+	backend.set_down(false)
+	backend.faults.next = [FaultPlan.Outcome.LOSE]
+	assert_eq(Net.run(backend, backend.open_socket).code, BackendResult.TIMEOUT)
+	assert_true(Net.run(backend, backend.open_socket).ok)
+	assert_true(backend._session != first)
+	Net.run(backend, backend.call_rpc.bind("ping"))
+	assert_eq(backend._host._sockets.keys(), [backend._session])
+	backend.free()

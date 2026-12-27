@@ -50,6 +50,9 @@ var _refresh_tokens: Dictionary = {}
 var _tokens_made: int = 0
 var _rpcs: Dictionary[String, Callable] = {}
 var _pushes: Array[Dictionary] = []
+## Whose socket each connection is, by the transport's name for it (open_socket). Not saved: a host starts with
+## none open.
+var _sockets: Dictionary[String, String] = {}
 
 
 ## `secret` is from a cryptographic source for a host anyone else can reach. Without one no token
@@ -68,9 +71,10 @@ func add_rpc(id: String, handler: Callable) -> void:
 
 
 ## One request as text ({"token", "call", "args"}) to its answer as text: {"ok": true, "payload"}
-## or {"ok": false, "code", "message"}.
-func answer(text: String, at: int) -> String:
-	return answer_read(read_request(text), at)
+## or {"ok": false, "code", "message"}. `session` is the transport's name for the connection the request came on,
+## any text it never gives to two; "" for none, on which nothing can stay open.
+func answer(text: String, at: int, session: String = "") -> String:
+	return answer_read(read_request(text), at, session)
 
 
 ## The first half of answer(): the text read, once, as {"request", "refusal"}, for a transport with something
@@ -94,14 +98,14 @@ static func read_request(text: String) -> Dictionary:
 
 
 ## The second half: the answer, as text, to what read_request() gave.
-func answer_read(given: Dictionary, at: int) -> String:
+func answer_read(given: Dictionary, at: int, session: String = "") -> String:
 	if _secret == "":
 		return JSON.stringify(failure(BackendResult.INTERNAL, "the host has no secret"))
 	if not (given["refusal"] as Dictionary).is_empty():
 		return JSON.stringify(given["refusal"])
 	var request: Dictionary = given["request"]
 	var token: String = request.get("token", "")
-	var result := JSON.stringify(handle(user_of(token, at), request, at))
+	var result := JSON.stringify(handle(user_of(token, at), request, at, session))
 	if changed:
 		_prove()
 	var size := result.to_utf8_buffer().size()
@@ -116,12 +120,22 @@ func user_of(token: String, at: int) -> String:
 	return _holder(_tokens, token, at)
 
 
-## Runs one request of `user_id` ("" for nobody signed in) at unix time `at`.
-func handle(user_id: String, request: Dictionary, at: int) -> Dictionary:
+## Whose socket a connection is; "" for one that has none open.
+func socket_user(session: String) -> String:
+	return _sockets.get(session, "")
+
+
+## A connection is over, however it ended: nothing of it stays. The transport says so between requests.
+func end_session(session: String) -> void:
+	_sockets.erase(session)
+
+
+## Runs one request of `user_id` ("" for nobody signed in) at unix time `at`, come on `session` (answer).
+func handle(user_id: String, request: Dictionary, at: int, session: String = "") -> Dictionary:
 	if _secret == "":
 		return failure(BackendResult.INTERNAL, "the host has no secret")
 	var writes := storage.writes
-	var result := _run(user_id, request, at)
+	var result := _run(user_id, request, at, session)
 	changed = changed or storage.writes != writes
 	return result
 
@@ -267,7 +281,7 @@ static func from_dict(data: Dictionary) -> OnlineHost:
 
 # --- Internals -----------------------------------------------------------------
 
-func _run(user_id: String, request: Dictionary, at: int) -> Dictionary:
+func _run(user_id: String, request: Dictionary, at: int, session: String) -> Dictionary:
 	var given: Variant = request.get("args")
 	if not Backend.is_text(request.get("call")) or typeof(given) != TYPE_DICTIONARY:
 		return failure(BackendResult.INVALID, "call must be a text and args an object")
@@ -293,7 +307,7 @@ func _run(user_id: String, request: Dictionary, at: int) -> Dictionary:
 		"delete_notifications":
 			return _delete_notices(user_id, args.get("ids"), at)
 		"open_socket":
-			return success()
+			return _open_socket(user_id, session)
 	return failure(BackendResult.NOT_FOUND, "no call '%s'" % call_name)
 
 
@@ -318,6 +332,15 @@ func _authenticate(args: Dictionary, at: int) -> Dictionary:
 		_users[user_id] = {"username": username, "create_time": at}
 		changed = true
 	return _open_session(_devices[device], at)
+
+
+## A connection opened again by another user is a new one: nothing the last had open passes to them.
+func _open_socket(user_id: String, session: String) -> Dictionary:
+	if session != "":
+		if socket_user(session) != user_id:
+			end_session(session)
+		_sockets[session] = user_id
+	return success()
 
 
 func _notices_of(user_id: String) -> Dictionary:

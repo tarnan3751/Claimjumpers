@@ -34,6 +34,10 @@ var _path: String = ""
 var _clock: Callable
 var _listener: TCPServer = TCPServer.new()
 var _links: Array[Link] = []
+## The connections accepted so far, which numbers them: none has another's name (Link.id). And the names of those
+## that have ended and the host has not been told of, which waits until no request is at work.
+var _accepted: int = 0
+var _ended: Array[String] = []
 ## The place in _links whose turn is next.
 var _turn: int = 0
 ## The request at work and its task; null and -1.
@@ -45,6 +49,7 @@ var _passed: int = 0
 
 ## One client's connection.
 class Link:
+	var id: String = ""
 	var socket: WebSocketPeer = WebSocketPeer.new()
 	## When it came, or was last seen open with nothing left to read (ms).
 	var since: int = 0
@@ -131,6 +136,11 @@ func pump(msec: int) -> bool:
 	for link: Link in _links.duplicate():
 		if not _poll(link, msec):
 			_links.erase(link)
+			_ended.append(link.id)
+	if _running == null:
+		for session: String in _ended:
+			_host.end_session(session)
+		_ended.clear()
 	if _running == null and not (_rpcs.has_raids() and _passed >= HostWork.REQUESTS_BEFORE_RAID):
 		_begin_next()
 	if _running == null and _rpcs.has_raids():
@@ -158,6 +168,8 @@ func _accept(stream: StreamPeerTCP, msec: int) -> void:
 		stream.disconnect_from_host()
 		return
 	var link := Link.new()
+	_accepted += 1
+	link.id = "link-%d" % _accepted
 	link.since = msec
 	link.socket.inbound_buffer_size = LoopbackWire.REQUEST_BYTES
 	link.socket.outbound_buffer_size = 2 * LoopbackWire.ANSWER_BYTES
@@ -206,6 +218,7 @@ func _begin_next() -> void:
 		_turn = place + 1
 		var request := Request.new()
 		request.link = link
+		request.session = link.id
 		request.bytes = bytes
 		request.secret = secret
 		_put_to_work(request)

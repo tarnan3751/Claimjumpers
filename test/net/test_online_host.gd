@@ -590,3 +590,18 @@ func test_only_a_change_marks_the_host_changed() -> void:
 	assert_false(host.changed)
 	_write(me, {})
 	assert_true(host.changed)
+
+
+# --- Connections ----------------------------------------------------------------------
+
+func test_a_connection_is_whoever_opened_its_socket() -> void:
+	var open := func(user: String, session: String) -> bool:
+		return host.handle(user, {"call": "open_socket", "args": {}}, 100, session)["ok"]
+	assert_true(open.call(me, "one") and open.call(other, "two") and open.call(me, ""))
+	assert_eq([host.socket_user("one"), host.socket_user("two"), host.socket_user(""), host.socket_user("none")], [me, other, "", ""])
+	host.end_session("one")
+	host.end_session("never there")
+	assert_eq([host.socket_user("one"), host.socket_user("two")], ["", other])
+	assert_true(open.call(me, "two"))
+	assert_eq(host.socket_user("two"), me, "opened again by another")
+	assert_true(_reloaded()._sockets.is_empty(), "and none outlives the host")

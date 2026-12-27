@@ -36,8 +36,12 @@ var _task: int = -1
 var _running: Job
 ## The requests run since a raid became due, or since the last one (HostWork.REQUESTS_BEFORE_RAID).
 var _passed: int = 0
-## Whose socket is open, "" for none.
+## Whose socket is open, "" for none, and the host's name for it (OnlineHost.answer): each opening has its own. And
+## those that are over and the host has not been told of, which waits until no request is at work.
 var _socket_user: String = ""
+var _session: String = ""
+var _sessions_made: int = 0
+var _ended: Array[String] = []
 var _closed: bool = false
 ## The functions added with add_rpc, for the host the file gives.
 var _added: Dictionary[String, Callable] = {}
@@ -146,8 +150,15 @@ func _has_raids() -> bool:
 ## Runs a job on the host as it is now.
 func _put_to_work(job: Job) -> void:
 	_passed = _passed + 1 if _jobs.has(job) and _has_raids() else 0
+	for session: String in _ended:
+		_host.end_session(session)
+	_ended.clear()
 	job.host = _host
 	job.path = _path
+	job.session = _session
+	if job.opens_socket:
+		_sessions_made += 1
+		job.session = "socket-%d-%d" % [get_instance_id(), _sessions_made]
 	if _world != null:
 		job.tidy = _world.tidy.bind(_host.storage, _rpcs)
 	job.at = _clock.call()
@@ -243,8 +254,12 @@ func _deliver(job: Job) -> void:
 	var result := job.refused if job.refused != null else BackendResult.parse(job.answer)
 	if job.refused == null and (job.outcome == FaultPlan.Outcome.LOSE or job.answer == ""):
 		result = BackendResult.failure(BackendResult.TIMEOUT, "no answer came")
+	if job.opens_socket:
+		# An answer that was lost leaves the server a socket that nobody has.
+		_ended.append(_session if result.ok else job.session)
 	if job.opens_socket and result.ok:
 		_socket_user = _host.user_of(job.token, job.at)
+		_session = job.session
 		socket_opened.emit()
 	job.done.emit(result)
 	_push(job)
@@ -260,4 +275,6 @@ func _push(job: Job) -> void:
 func _close_socket(reason: String) -> void:
 	if _socket_user != "":
 		_socket_user = ""
+		_ended.append(_session)
+		_session = ""
 		socket_closed.emit(reason)

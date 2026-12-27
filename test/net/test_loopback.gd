@@ -225,6 +225,25 @@ func test_a_founding_through_the_socket_only_ever_creates() -> void:
 	_close()
 
 
+## The host is told of a connection's end however it ends, the raw drop of a killed game too, and no two
+## connections have one name.
+func test_a_connection_that_ends_is_over_for_the_host() -> void:
+	_open()
+	var host := net.server._host
+	net.sign_in(backend)
+	assert_true(net.run(backend.open_socket).ok)
+	assert_eq(host._sockets.size(), 1)
+	var first: String = host._sockets.keys()[0]
+	backend._link.close(-1)
+	backend._link = null
+	assert_true(net.settle(func() -> bool: return host._sockets.is_empty()), "dropped with no close")
+	assert_true(net.run(backend.open_socket).ok)
+	assert_true(host._sockets.keys() != [first], "another connection has another name")
+	backend.close()
+	assert_true(net.settle(func() -> bool: return host._sockets.is_empty()), "closed")
+	_close()
+
+
 # --- Limits -----------------------------------------------------------------------
 
 func test_the_size_limits() -> void:

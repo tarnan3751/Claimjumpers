@@ -15,6 +15,8 @@ const REQUESTS_BEFORE_RAID := 4
 ## (OnlineHost.run_own).
 var text: String = ""
 var work: Callable
+## The connection the request came on, as whatever runs this names it (OnlineHost.answer).
+var session: String = ""
 ## What it runs on: the host (null to read the file), its file ("" for none), the simulated world's
 ## upkeep and the server's time.
 var host: OnlineHost = null
@@ -39,7 +41,7 @@ func run() -> void:
 
 ## Answers a request read (OnlineHost.read_request), and writes what it changed.
 func serve(given: Dictionary) -> void:
-	answer = host.answer_read(given, at)
+	answer = host.answer_read(given, at, session)
 	_keep()
 
 
