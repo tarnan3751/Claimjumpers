@@ -11,7 +11,8 @@ extends PanelContainer
 ##   block's foot; who it is and how long ago; the loot; and Replay, or, for a battle that cannot be
 ##   replayed, a greyed Replay beside the reason on an alert red strip.
 ##   An attack on another player has its header in the players' green, as their planets' labels are, and
-##   its Replay reads LOADING while the battle is fetched (set_fetching).
+##   its Replay reads LOADING while the battle is fetched (set_fetching). A defence against another player's
+##   attack has its header in the shield's blue, their name on the strip, the stars they won and what was lost.
 ## - With no battle, a line that says so.
 ##
 ## The cards are built when the rows change (show_rows), never per frame; tick() only moves the "ago"
@@ -25,6 +26,8 @@ signal replay_pressed(row: BattleLogRow)
 signal closed
 
 const CARD_SIZE := Vector2(288, 224)
+## A card's variation by its battle's kind (BattleLogRow.Kind, card_variation).
+const CARDS: Array[String] = ["LogCard", "PlayerLogCard", "DefenceLogCard"]
 ## The card's header block, inside its border, and the room at the card's sides.
 const HEADER := 72.0
 const SIDE := 14.0
@@ -214,7 +217,7 @@ func _add_card(row: BattleLogRow, alternate: int) -> void:
 	_cards.add_child(card)
 	_card_list.append(card)
 	var shape := Panel.new()
-	shape.theme_type_variation = card_variation(alternate, row.attack_id != "")
+	shape.theme_type_variation = card_variation(alternate, row.kind)
 	shape.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(shape)
 	shape.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -260,9 +263,9 @@ func _add_card(row: BattleLogRow, alternate: int) -> void:
 			Hud.spacer(loot, Vector2(2, 0))
 		total += row.loot[res]
 		art.add_icon(Hud.spacer(loot, LOOT_ICON), res)
-		_label(loot, Format.compact(row.loot[res]), &"InkCardCostSmall")
+		_label(loot, Format.compact(-row.loot[res] if row.kind == BattleLogRow.Kind.DEFENCE else row.loot[res]), &"InkCardCostSmall")
 	if total == 0:
-		_label(loot, "No loot", &"InkCardTime")
+		_label(loot, "Nothing lost" if row.kind == BattleLogRow.Kind.DEFENCE else "No loot", &"InkCardTime")
 
 	var width := CARD_SIZE.x - 2.0 * SIDE - Hud.SHADOW_SMALL.x
 	var replay := Button.new()
@@ -285,7 +288,7 @@ func _add_card(row: BattleLogRow, alternate: int) -> void:
 		art.add_slab(why, Hud.ALERT, Hud.STRIP_BORDER, Vector2.ZERO, Vector2(8, 2))
 
 
-## What was attacked, on its ink strip across the header block's foot, turned as a build card's name
+## What was attacked, or who attacked, on its ink strip across the header block's foot, turned as a build card's name
 ## is; one wider than NAME_MAX is cut with an ellipsis.
 func _add_name(face: Control, art: TargetSheet.Art, text: String) -> void:
 	var name_label := _label(face, text, &"InkCardName")
@@ -305,10 +308,10 @@ func _add_name(face: Control, art: TargetSheet.Art, text: String) -> void:
 	art.add_slab(name_label, Hud.INK, 0.0, Vector2.ZERO, Vector2(Hud.NAME_PAD[0], Hud.NAME_PAD[1]))
 
 
-## A card's variation in the theme (Hud._make_theme), turned one way or, `alternate` 1, the other; `player`
-## for an attack on another player.
-static func card_variation(alternate: int, player: bool = false) -> StringName:
-	return StringName("%s%d" % ["PlayerLogCard" if player else "LogCard", alternate])
+## A card's variation in the theme (Hud._make_theme) for a battle of `kind`, turned one way or, `alternate` 1,
+## the other.
+static func card_variation(alternate: int, kind: BattleLogRow.Kind = BattleLogRow.Kind.RAID) -> StringName:
+	return StringName("%s%d" % [CARDS[kind], alternate])
 
 
 ## A centred row of `separation` over `rect` of `parent`.

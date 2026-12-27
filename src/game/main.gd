@@ -890,7 +890,8 @@ func _fetch_replay(attack_id: String) -> void:
 	hud.battle_log().set_fetching(attack_id)
 
 
-## The battle asked for last, on the planet it was fought on, unless the player has left the log since. One
+## The battle asked for last, on the planet it was fought on (a defence on the player's own base, in its own
+## colours), unless the player has left the log since. One
 ## fought by other rules than today's is refused, whatever its card showed.
 func _on_replay_ready(replay: Dictionary) -> void:
 	if replay["attack_id"] != _fetching:
@@ -900,8 +901,9 @@ func _on_replay_ready(replay: Dictionary) -> void:
 		return
 	if replay["battle_rules"] != battle_rules:
 		hud.show_message("That battle was fought under older rules", Hud.ToastKind.REFUSAL)
-	elif open_battle(replay["setup"], BattleView.Mode.REPLAY, {}, replay["result"]["hash"],
-			RaidTargets.player_hue(replay["defender"])) != "":
+		return
+	var hue := -1.0 if replay["defender"] == state.online_account else RaidTargets.player_hue(replay["defender"])
+	if open_battle(replay["setup"], BattleView.Mode.REPLAY, {}, replay["result"]["hash"], hue) != "":
 		hud.show_message("That battle can't be replayed", Hud.ToastKind.REFUSAL)
 
 

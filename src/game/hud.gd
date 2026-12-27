@@ -107,6 +107,8 @@ const RAID := Color("ff4a2e")
 const RAID_BAND := Color("ff9166")
 ## The close buttons, a shortfall's strip, a refusal's mark; a shortfall's cost number.
 const ALERT := Color("ff3b5c")
+## The player's shield, and a defence in the Battle log: its card's header block.
+const SHIELD := Color("3e8bff")
 const SHORT := Color("e3183d")
 const TROUGH := Color("1a124f")
 ## A button that cannot be pressed now: its fill, without its band.
@@ -4024,7 +4026,7 @@ func set_online_battles(battles: Array) -> void:
 		_refresh_log(_state)
 
 
-## The log's rows from the base's raids (BattleLogRow.of_raids) and the attacks on players (of_attacks),
+## The log's rows from the base's raids (BattleLogRow.of_raids) and the battles with players (of_battles),
 ## built again only when either changed: another list from the server, another base, another raid kept, or
 ## the newest's time moved (a clock set back moves them all); else its words for how long ago.
 func _refresh_log(state: BaseState) -> void:
@@ -4040,7 +4042,7 @@ func _refresh_log(state: BaseState) -> void:
 	_log_newest = newest
 	_log_at = newest.get("at")
 	_log.show_rows(BattleLogRow.merged(BattleLogRow.of_raids(_catalog, state.raids, battle_rules, expedition_rules),
-		BattleLogRow.of_attacks(_catalog, _online_battles, battle_rules)), state.now)
+		BattleLogRow.of_battles(_catalog, _online_battles, battle_rules)), state.now)
 
 
 ## The army panel (docs/reference/hud.md, **Army panel**): docked as the build panel is, the screen's
@@ -5097,7 +5099,7 @@ func _make_theme() -> Theme:
 	_label_variation(ui, &"ProgressText", 20, TEXT, 2.5)
 
 	# The Battle log (BattleLog): its cards, paper as the build cards, turned as they are, the header
-	# block in the raid orange with its band, or in the players' green;
+	# block in the raid orange with its band, in the players' green or, for a defence, in the shield's blue;
 	# the destruction and its word in paper outlined in ink over
 	# the block; Replay, cyan, the safe choice, in the tabs' type; a refused one's reason in paper on its
 	# red strip, its two lines close together.
@@ -5110,11 +5112,12 @@ func _make_theme() -> Theme:
 		log_card.header_band = RAID_BAND
 		ui.set_type_variation(BattleLog.card_variation(alternate), &"Panel")
 		ui.set_stylebox("panel", BattleLog.card_variation(alternate), log_card)
-		var player_card := log_card.copy()
-		player_card.header_fill = TargetSheet.PLAYER_COLOR
-		player_card.header_band = TargetSheet.PLAYER_COLOR.lerp(Color.WHITE, HEADER_BAND_WHITE)
-		ui.set_type_variation(BattleLog.card_variation(alternate, true), &"Panel")
-		ui.set_stylebox("panel", BattleLog.card_variation(alternate, true), player_card)
+		for look: Array in [[BattleLogRow.Kind.ATTACK, TargetSheet.PLAYER_COLOR], [BattleLogRow.Kind.DEFENCE, SHIELD]]:
+			var player_card := log_card.copy()
+			player_card.header_fill = look[1]
+			player_card.header_band = player_card.header_fill.lerp(Color.WHITE, HEADER_BAND_WHITE)
+			ui.set_type_variation(BattleLog.card_variation(alternate, look[0]), &"Panel")
+			ui.set_stylebox("panel", BattleLog.card_variation(alternate, look[0]), player_card)
 	_label_variation(ui, &"LogFigure", 34, TEXT, 5, spaced)
 	_label_variation(ui, &"LogFigureWord", 17, TEXT, 2.5)
 	_label_variation(ui, &"LogReason", 17, TEXT, 0)

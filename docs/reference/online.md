@@ -501,7 +501,8 @@ the stores really gained, which a full one keeps below the loot, measured as the
 (`main._on_base_events`); for an event applied in an earlier run that is not known, and the toast gives
 the points alone. The battle is not opened again.
 
-**The Battle log** shows the attacks of `battle_log` among the base's own raids (`hud.md`, **Battle log**).
+**The Battle log** shows the battles of `battle_log`, attacks and defences, among the base's own raids
+(`hud.md`, **Battle log**). A defence is played again on the player's own base, in its own colours.
 A row says by its `battle_rules` whether the battle can still be replayed. A replay is fetched as it is
 asked for, and its own stamp decides.
 

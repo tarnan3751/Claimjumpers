@@ -2,23 +2,28 @@ class_name BattleLogRow
 extends RefCounted
 ## One battle as the Battle log shows it (docs/reference/hud.md, **Battle log**): plain values, so
 ## the panel (BattleLog) does not know where its rows come from: a raid the base kept (of_raids), or an
-## attack on another player, from the server's log (of_attacks). It is presentation: nothing here is
+## battle with another player, an attack on them or a defence against theirs, from the server's log
+## (of_battles). It is presentation: nothing here is
 ## saved, and nothing changes through it.
 
 ## Why a battle fought under rules that have changed since cannot be replayed.
 const OLDER_RULES := "Fought under\nolder rules"
 
+## A raid of the base's own, an attack on another player, or a defence against one's.
+enum Kind { RAID, ATTACK, DEFENCE }
+
+var kind: Kind = Kind.RAID
 ## The battle's place in BaseState.raids, which its replay is opened by (BaseState.raid_setup), -1 for one
-## on another player; and that one's id, which the server gives its replay for, "" for a raid of the base's.
+## with another player; and that one's id, which the server gives its replay for, "" for a raid of the base's.
 var index: int = -1
 var attack_id: String = ""
-## What was attacked, and who or what it is.
+## What was attacked, or who attacked, and who or what it is.
 var title: String
 var subtitle: String
 var stars: int
 ## Percent.
 var destruction: int
-## What the raid took, by resource.
+## What the raid took, by resource; what was lost, for a defence.
 var loot: Dictionary[String, int] = {}
 ## When it was fought, in unix seconds.
 var at: int
@@ -35,19 +40,18 @@ static func is_current(raid: Dictionary, battle_rules: String, expedition_rules:
 	return str(raid.get("battle_rules", "")) == (expedition_rules if raid.has("expedition") else battle_rules)
 
 
-## A row per attack of this player's in `battles` (OnlineClient.battle_log, the server's rows of both sides'
-## battles, newest first), in its order: whom it was on, the league points it moved, and what came home,
-## the league's bonus in it; replayable when it was fought by today's `battle_rules`, which a row kept
-## before the server stamped them does not say.
-static func of_attacks(catalog: Catalog, battles: Array, battle_rules: String) -> Array[BattleLogRow]:
+## A row per battle in `battles` (OnlineClient.battle_log, the server's rows of this player's attacks and
+## defences, newest first), in its order: whom it was with, the league points it moved for this player, the
+## attacker's stars, and what came home, the league's bonus in it, or what a defence lost; replayable when it
+## was fought by today's `battle_rules`, which a row kept before the server stamped them does not say.
+static func of_battles(catalog: Catalog, battles: Array, battle_rules: String) -> Array[BattleLogRow]:
 	var rows: Array[BattleLogRow] = []
 	for battle: Dictionary in battles:
-		if battle["side"] != "attack":
-			continue
 		var row := BattleLogRow.new()
+		row.kind = Kind.DEFENCE if battle["side"] == "defence" else Kind.ATTACK
 		row.attack_id = battle["attack_id"]
 		row.title = RaidTargets.one_line(battle["opponent_name"])
-		row.subtitle = "Player · %+d points" % int(battle["points"])
+		row.subtitle = "%s · %+d points" % ["Defence" if row.kind == Kind.DEFENCE else "Player", int(battle["points"])]
 		row.stars = battle["stars"]
 		row.destruction = battle["destruction"]
 		row.loot = OnlineText.banked(catalog, battle)
