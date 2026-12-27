@@ -124,12 +124,17 @@ func changed(before: Dictionary, after: Dictionary, by: String, at: int) -> void
 			_host.channels.leave(session, channel_id)
 	if after.is_empty():
 		_host.channels.forget(channel_id)
-	var lines := ChatRules.told(before, after, by)
-	if simulated != null and not lines.is_empty():
-		# What was said before this comes before it, by those who were there.
-		simulated.catch_up(before, at)
-	for line: Dictionary in lines:
-		_host.channels.write(channel_id, "", "", ChatRules.server_line(line, _name_of(line["user_id"]), _name_of(line["by"])), at)
+	for line: Dictionary in ChatRules.told(before, after, by):
+		tell(before, line, at)
+
+
+## The server's `line` (ChatRules.told, units_line) in the room of `alliance`, after what its simulated members have
+## said by then.
+func tell(alliance: Dictionary, line: Dictionary, at: int) -> void:
+	if simulated != null:
+		simulated.catch_up(alliance, at)
+	_host.channels.write(HostChannels.id_of(ChatRules.room_of(alliance["alliance_id"])), "", "",
+		ChatRules.server_line(line, _name_of(line["user_id"]), _name_of(line["by"])), at)
 
 
 func _name_of(user_id: String) -> String:

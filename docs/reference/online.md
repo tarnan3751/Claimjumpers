@@ -311,7 +311,7 @@ the file is, and becomes `internal` when it is not.
 `src/core/online/`, and stores what it gives in one batch; it decides nothing a rule decides. A rule's
 refusal is `rejected` with the rule's code (`online-rules.md`), an argument of the wrong type
 `invalid`, and one a call does not take is not read. All but `target_scout`, `replay_get`, `league_board`,
-`alliance_search` and `alliance_get` take a `request_id`.
+`alliance_search`, `alliance_get` and `units_requests` take a `request_id`.
 
 | RPC | Takes | Gives |
 | --- | --- | --- |
@@ -330,19 +330,25 @@ refusal is `rejected` with the rule's code (`online-rules.md`), an argument of t
 | `alliance_accept`, `alliance_decline`, `alliance_kick` | `user_id` | a standing |
 | `alliance_set_role` | `user_id`, `role` | a standing |
 | `alliance_settings` | `description`, `open` | a standing |
+| `units_ask` | | `request`, `ask_at` (**Units given**) |
+| `units_give` | `user_id`, `asked_at`, which request of theirs; `units`, `{unit: count}`; `rev`, the stored base's as the last sync gave it | `request`, `events` |
+| `units_requests` | | `requests`, `ask_at` |
 
 - **The rules' stamp.** `battle_rules` (`main.battle_rules`, `BattleSim.rules_stamp`) other than the host's is
   `update_required`: the two would fight different battles.
 - **What is stored** is readable by: `base` and `battle_log` their owner, `player` everyone, `guard`,
-  `attacks`, `inbox`, `offers`, `away`, `alliance`, `alliance_name`, `member`, `notices`, `alliance_bots`
+  `attacks`, `inbox`, `offers`, `away`, `alliance`, `alliance_name`, `member`, `unit_request`, `notices`, `alliance_bots`
   and `league_bots` nobody. No client writes any of them.
 - **One request's objects** (`OnlineObjects`): each is read with its version, and what a rule gives goes in one
   batch, every write against the version the request read **first**, however often it read the object since, so of two requests that read the same object only one is stored
   and the other is a `conflict`. What was not read is only created (the version `*`, which Nakama takes for "if there
   is none"), so an id made from what a client sent never writes over what has it already. One host runs one request at a time and never meets it; two servers would, and
   a real server's function then begins again. With the version of the last read a change between two reads would go
-  unseen, and what was decided on the first be stored over it. On Nakama a function keeps the versions of its first `storageRead` of each
-  object and writes with those.
+  unseen: a sync that had looked at the base, then met a gift and read the base again, would store its upload over the
+  gift. `test_donations.gd` runs another server's gift behind every read of an attack's beginning and its end, of both sides'
+  syncs and of a raid. On Nakama a function keeps the versions of its first `storageRead` of each object and writes with those; and
+  since a write is all that is checked, whatever a decision rests on and does not write has to be read after something it
+  does: `attack_begin` reads the guard, which it writes, before the base.
 - **Nothing is built on what a refused batch left undone.** A take-over whose attack could not be ended takes nothing; a sync
   that stores no base says how things stand only once its device is noted as the active one; and an attack does not begin over one past
   its time that is still open, whose place in the guards is the only way to it. Each is a `conflict`. A late closing refused
@@ -476,6 +482,29 @@ the join does.
 missing after a crash, never wrong. Nakama keeps every line for good. Letting go of a dissolved alliance's, and of
 old ones, is housekeeping (`sqlExec`; the table's key begins with the room), and no client can tell, since none
 asks for more than the newest hundred.
+### Units given
+
+`DonationRpcs` asks `DonationRules` (`online-rules.md`, **Donations**) and stores a request or a gift, then has the
+alliance's room told of it (`asks`, `gave`).
+
+- **A request** as it is shown: `user_id`, `name`, `asked_at`, `until`, `room`, `given`, and `mine`, what the caller gave. The
+  asker's own has `gifts` more, each `user_id`, `name`, `at`, `units`. `ask_at` is when the caller may ask again, 0 for at once.
+- **`units_requests`** gives the open ones of the caller's alliance, their own among them, the oldest first. **The stored request is
+  the truth and a line only news of it**: a room keeps a hundred lines, and on the real server a line is sent after
+  the batch and can be lost. Whoever hears of one reads the requests.
+- **The giver's raids come first** (`base_under_attack`), and an attack of theirs past its time is closed. **The
+  receiver's do not**: a gift is written into their stored base at the time that stands at, so the raids of their time away fall
+  when they would have, and on the same stores.
+- **Both hear of it by their events**: the giver with the answer, the receiver with their next sync, which the line in the
+  room brings forward.
+
+An answer with 30 open requests is 8 KB with names as players have them, 22 KB with the longest there can be; a stored request
+with 29 gifts 2.7 KB.
+
+**On Nakama** each is a function that reads with `storageRead` and writes both bases, both inboxes, the request and **the giver's guard** in
+one `storageWrite`, every object with the version it was read at, and begins again when that is refused. The guard has to be
+among them: an attack begun at the same moment writes the guard and only reads the base, and without it both would be
+stored and the units fight and be given. The line is sent afterwards.
 
 ### The base in step
 
@@ -555,6 +584,12 @@ settlement can keep the army it spent, or undo a loss. Exactly once holds for an
 are trusted so until a server checks the economy command by command, which is open
 (`docs/project_overview.md` §3.2). The units others gave are not trusted: only events change them, so no upload can add
 to them, bring back what an attack spent, or spend any outside one.
+
+**What that gains with units given.** The receiving side gains nothing, since what a base was given is not believed of
+it. On the giving side a forged upload made after a gift, or a `take_over()` with a base from before it, brings the units back
+while the receiver keeps them; the second needs nothing forged, only another device left behind. It is what keeps an army after
+an attack, with this added: the units can go to somebody else, at most `giver_housing` a member for each request, and to one
+receiver at most their Beacon's room every `wait_seconds`. Nothing short of checking the economy stops it.
 
 **What that gains with alliances.** A forged upload can show a Beacon that was never built and stores that
 were never filled, so its player founds or joins without the days a Beacon takes. A `take_over()` with a

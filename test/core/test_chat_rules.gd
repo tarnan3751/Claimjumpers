@@ -134,6 +134,16 @@ func test_a_server_line_names_whom_it_is_about() -> void:
 		{"kind": "kicked", "user_id": "bob", "name": "Bob", "by": "ann", "by_name": "Ann"})
 
 
+func test_a_request_and_a_gift_as_lines() -> void:
+	var request := {"user_id": "bob", "alliance_id": "a1", "asked_at": 9, "room": 15, "gifts": []}
+	var line := ChatRules.units_line(request, "")
+	assert_eq(ChatRules.server_line(line, "Bob", ""), {"kind": "asks", "user_id": "bob", "name": "Bob", "asked_at": 9, "room": 15})
+	request["gifts"] = [{"user_id": "cid", "at": 9, "units": {"melee": 9}}, {"user_id": "ann", "at": 9, "units": {"melee": 2}}]
+	line = ChatRules.units_line(request, "ann")
+	assert_eq(ChatRules.server_line(line, "Bob", "Ann"), {"kind": "gave", "user_id": "bob", "name": "Bob", "by": "ann", "by_name": "Ann",
+		"asked_at": 9, "units": {"melee": 2}}, "the last gift")
+
+
 func test_a_kind_is_believed_of_its_sender_alone() -> void:
 	assert_true(ChatRules.is_line("ann", _say("hi")))
 	assert_false(ChatRules.is_line("", _say("hi")), "the server says nothing as a player")

@@ -40,6 +40,8 @@ var alliances: AllianceRpcs
 var league: LeagueRpcs
 ## The alliances' rooms.
 var chat: AllianceChat
+## The units members ask for and give, on the same objects.
+var donations: DonationRpcs
 
 var _host: OnlineHost
 var _catalog: Catalog
@@ -62,6 +64,9 @@ func _init(host: OnlineHost, catalog: Catalog) -> void:
 	league.is_raided = _has_raids_due
 	league.close_late = _close_late
 	chat = AllianceChat.new(host, catalog, alliances)
+	donations = DonationRpcs.new(host, catalog, _objects, alliances, chat)
+	donations.is_raided = _has_raids_due
+	donations.close_late = _close_late
 	for id: String in ["base_sync", "targets_find", "target_scout", "attack_begin", "attack_submit", "replay_get"]:
 		host.add_rpc(id, _call.bind(id))
 

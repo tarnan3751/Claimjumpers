@@ -476,6 +476,13 @@ func test_the_longest_lines() -> void:
 	var told := ChatRules.server_line({"kind": "promoted", "user_id": ann, "by": bob}, "😀".repeat(Backend.TEXT_MAX), "😀".repeat(Backend.TEXT_MAX))
 	for i: int in OnlineApi.CHAT_KEPT:
 		world.host.channels.write("2...told", "", "", told, world.at)
+	# And of a gift with one of every unit.
+	var units := {}
+	for unit: String in shipped.unit_types():
+		units[unit] = 25
+	var gave := told.merged({"kind": ChatRules.GAVE, "asked_at": 2_000_000_000, "units": units}, true)
+	world.host.channels.write("2...gave", "", "", gave, world.at)
+	assert_true(JSON.stringify(world.host.channels.newest("2...gave", 1)).to_utf8_buffer().size() < Backend.MAX_SOCKET_BYTES)
 	for room: String in world.host.channels.rooms():
 		var bytes := JSON.stringify(world.host.channels.newest(room, 100)).to_utf8_buffer().size()
 		assert_true(bytes < 150_000, "%d bytes" % bytes)

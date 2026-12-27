@@ -7,7 +7,8 @@ extends RefCounted
 ## What a line says is an object, its content: {"kind", ...}. A player sends SAY alone, {"kind", "id", "text"},
 ## `id` being the sender's own name for the line, by which one sent twice is known. Every other kind is the
 ## server's, {"kind", "user_id", "name", "by", "by_name"}, the last two only for one that somebody else did: whom it
-## is about and who did it, named as they were then, never a finished sentence. Who sent a line decides which it
+## is about and who did it, named as they were then, never a finished sentence. Two are of units (DonationRules):
+## ASKS has "asked_at" and "room" of a request beside whose it is, GAVE its "asked_at" and the "units" that `by` gave. Who sent a line decides which it
 ## may be (is_line), never the content alone, which a player could forge. The server's sender is "".
 
 const SAY := "say"
@@ -16,7 +17,9 @@ const LEFT := "left"
 const KICKED := "kicked"
 const PROMOTED := "promoted"
 const LEADER := "leader"
-const SERVER_KINDS := [JOINED, LEFT, KICKED, PROMOTED, LEADER]
+const ASKS := "asks"
+const GAVE := "gave"
+const SERVER_KINDS := [JOINED, LEFT, KICKED, PROMOTED, LEADER, ASKS, GAVE]
 
 const ERR_BAD_LINE := "bad_line"
 const ERR_TOO_FAST := "too_fast"
@@ -137,11 +140,24 @@ static func told(before: Dictionary, after: Dictionary, by: String) -> Array:
 	return lines
 
 
-## The content of a line of `told`, with the names the two go by.
+## What a request for units just made is told as, or, `by` a member, the last gift for it.
+static func units_line(request: Dictionary, by: String) -> Dictionary:
+	var line := {"kind": GAVE if by != "" else ASKS, "user_id": request["user_id"], "by": by, "asked_at": request["asked_at"]}
+	if by != "":
+		line["units"] = request["gifts"][-1]["units"]
+	else:
+		line["room"] = request["room"]
+	return line
+
+
+## The content of a line of `told` or `units_line`, with the names the two go by.
 static func server_line(line: Dictionary, name: String, by_name: String) -> Dictionary:
-	var content := {"kind": line["kind"], "user_id": line["user_id"], "name": name}
+	var content := line.duplicate(true)
+	content["name"] = name
 	if line["by"] != "":
-		content.merge({"by": line["by"], "by_name": by_name})
+		content["by_name"] = by_name
+	else:
+		content.erase("by")
 	return content
 
 

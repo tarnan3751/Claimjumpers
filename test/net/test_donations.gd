@@ -4,10 +4,14 @@ extends TestCase
 ## truth.
 
 const World := preload("res://test/support/online_world.gd")
+const Between := preload("res://test/support/between.gd")
+const Loopback := preload("res://test/support/loopback.gd")
+const EMBLEM := {"shape": 1, "colour": 2}
 
 var world: World
 var ann: String
 var bob: String
+var _asked: int = 0
 
 
 func before_each() -> void:
@@ -191,3 +195,638 @@ func test_a_unit_that_is_no_more() -> void:
 	world.host.storage.put("base", ann, ann, stored, 0, 0, "", world.at)
 	_in_step(ann)
 	assert_eq(world.stored("base", ann, ann)["reinforcements"], {"melee": 2, "gunner": 1})
+
+
+# --- Asking and giving ------------------------------------------------------------------------
+
+func _do(user: String, id: String, body: Dictionary = {}, request: String = "") -> BackendResult:
+	_asked += 1
+	var whole := {"request_id": request if request != "" else "units-%d" % _asked}.merged(body)
+	if id == "units_give" and not whole.has("rev"):
+		whole["rev"] = world.stored("base", user, user).get("rev", 0)
+	return world.ask(user, id, whole)
+
+
+## Ann leads an open alliance that bob is in, and whoever else is named, whose ids it gives.
+func _together(names: Array = []) -> Array[String]:
+	var found := _do(ann, "alliance_found", {"name": "The Foxes", "description": "", "open": true, "emblem": EMBLEM,
+		"seq": world.stored("base", ann, ann)["seq"]})
+	assert_true(found.ok, found.message)
+	var others: Array[String] = []
+	for name: String in names:
+		others.append(world.player(name))
+	for user: String in [bob] + others:
+		assert_true(_do(user, "alliance_join", {"alliance_id": found.payload["alliance"]["alliance_id"]}).ok)
+	_in_step(ann)
+	return others
+
+
+func _ask(user: String) -> int:
+	var result := _do(user, "units_ask")
+	assert_true(result.ok, result.message)
+	return result.payload["request"]["asked_at"] if result.ok else -1
+
+
+func _give(by: String, to: String, asked_at: int, units: Variant, request: String = "") -> String:
+	var result := _do(by, "units_give", {"user_id": to, "asked_at": asked_at, "units": units}, request)
+	return "" if result.ok else result.message if result.code == BackendResult.REJECTED else result.code
+
+
+func _held(user: String) -> Dictionary:
+	return world.stored("base", user, user)["reinforcements"]
+
+
+func _army(user: String) -> int:
+	return int((world.stored("base", user, user)["army"] as Dictionary).get("melee", 0))
+
+
+## What the server said of units in the alliance's room, oldest first.
+func _lines() -> Array:
+	var id: String = world.stored("member", ann, ann)["alliance_id"]
+	var lines := world.host.channels.newest(HostChannels.id_of(ChatRules.room_of(id)), 100).filter(func(line: Dictionary) -> bool:
+		return line["content"]["kind"] in [ChatRules.ASKS, ChatRules.GAVE])
+	lines.reverse()
+	return lines.map(func(line: Dictionary) -> Dictionary: return line["content"])
+
+
+func test_one_asks_and_another_gives() -> void:
+	_together()
+	world.host.take_pushes()
+	var asked := _do(ann, "units_ask")
+	assert_eq(asked.payload["request"], {"user_id": ann, "name": "", "asked_at": world.at, "until": world.at + 500, "room": 20, "given": 0,
+		"mine": {}, "gifts": []}.merged({"name": world.host.username_of(ann)}, true))
+	assert_eq(asked.payload["ask_at"], world.at + 100)
+	var seen: Array = world.ask(bob, "units_requests", {}).payload["requests"]
+	assert_eq([seen.size(), seen[0]["user_id"], seen[0]["room"], seen[0].has("gifts")], [1, ann, 20, false], "bob sees it, and not who gives")
+	var given := _do(bob, "units_give", {"user_id": ann, "asked_at": world.at, "units": {"melee": 4}})
+	assert_true(given.ok, given.message)
+	assert_eq([given.payload["request"]["given"], given.payload["request"]["mine"]], [4, {"melee": 4}])
+	assert_eq(given.payload["events"], [{"op": "units_given", "to": ann, "units": {"melee": 4}, "seq": world.bases[bob].online_seq + 1}])
+	_in_step(bob, "the giver")
+	_in_step(ann, "the receiver")
+	assert_eq([world.bases[bob].army["melee"], world.bases[ann].army["melee"], world.bases[ann].reinforcements["melee"]], [6, 10, 4])
+	var mine := world.ask(ann, "units_requests", {})
+	assert_eq(mine.payload["requests"][0]["gifts"], [{"user_id": bob, "name": world.host.username_of(bob), "at": world.at, "units": {"melee": 4}}])
+	# Neither changes the alliance, so nobody is told to look at it again.
+	assert_eq(world.host.take_pushes().filter(func(push: Dictionary) -> bool: return push.has("notice")), [])
+	assert_eq(_lines(), [
+		{"kind": "asks", "user_id": ann, "name": world.host.username_of(ann), "asked_at": world.at, "room": 20},
+		{"kind": "gave", "user_id": ann, "name": world.host.username_of(ann), "by": bob, "by_name": world.host.username_of(bob),
+			"asked_at": world.at, "units": {"melee": 4}}])
+
+
+## What was given fights, is spent, and the server's own run of the battle says so.
+func test_what_was_given_is_fought_with() -> void:
+	_together()
+	var at := _ask(ann)
+	assert_eq(_give(bob, ann, at, {"melee": 5}), "")
+	_in_step(ann)
+	var cid := world.player("cid")
+	world.set_guard(cid, {"shield_until": 0})
+	world.at += 1000
+	_in_step(ann)
+	var ticket := world.begin(ann, cid)
+	assert_true(ticket.ok, ticket.message)
+	assert_eq(ticket.payload["setup"]["attacker"]["army"], {"melee": 15})
+	var result := world.fight(ticket.payload)
+	assert_eq(result["deployed"], {"melee": 15})
+	var settled := world.submit(ann, ticket.payload, result)
+	assert_eq([settled.ok, settled.payload["corrected"]], [true, false])
+	_in_step(ann)
+	assert_eq([world.bases[ann].army["melee"], world.bases[ann].reinforcements["melee"]], [0, 0])
+	var replay := world.ask(ann, "replay_get", {"attack_id": ticket.payload["attack_id"]}).payload
+	assert_true(BattleVerify.run(world.catalog, replay["setup"], replay["result"])["matches"], "and it plays again to the same end")
+
+
+# --- Exactly once -------------------------------------------------------------------------------
+
+## The same call again, as after an answer that was lost, and as a new one, as from a game killed meanwhile.
+func test_each_is_done_once() -> void:
+	_together()
+	var first := _do(ann, "units_ask", {}, "ask").payload
+	assert_eq(JSON.stringify(_do(ann, "units_ask", {}, "ask").payload), JSON.stringify(first))
+	assert_eq(_do(ann, "units_ask").message, "asked_lately")
+	var gift := {"user_id": ann, "asked_at": first["request"]["asked_at"], "units": {"melee": 3}}
+	var given := _do(bob, "units_give", gift, "give").payload
+	world.restart()
+	assert_eq(JSON.stringify(_do(bob, "units_give", gift, "give").payload), JSON.stringify(given), "over a restart too")
+	assert_eq(_do(bob, "units_give", gift).message, "already_gave")
+	world.at += 500
+	assert_eq(_do(bob, "units_give", gift).message, "no_such_request", "and long after")
+	assert_eq([_army(bob), _held(ann), _lines().size()], [7, {"melee": 3}, 2])
+	_in_step(bob)
+	_in_step(ann)
+
+
+## Two rules read the same objects and both would store: the second is a conflict, whichever it is.
+func test_a_gift_and_an_attack_at_once() -> void:
+	_together()
+	var at := _ask(ann)
+	var cid := world.player("cid")
+	world.set_guard(cid, {"shield_until": 0, "last_seen": 0})
+	_in_step(bob)
+	var write := func(objects: OnlineObjects, answer: Dictionary) -> String:
+		assert_eq(answer["error"], "")
+		return objects.commit(answer["writes"], answer["events"], world.at)
+	var gift := func(objects: OnlineObjects) -> Dictionary:
+		return DonationRules.give(world.catalog, {"melee": 4}, at, {"user_id": bob, "base": objects.read("base", bob, bob), "guard": objects.read("guard", bob, bob),
+				"rev": world.stored("base", bob, bob)["rev"]},
+			{"user_id": ann, "base": objects.read("base", ann, ann)}, objects.read("alliance", world.stored("member", bob, bob)["alliance_id"], ""),
+			objects.read("unit_request", ann, ann), world.at)
+	var attack := func(objects: OnlineObjects) -> Dictionary:
+		return AttackRules.begin(world.catalog, objects.read("base", bob, bob), objects.read("guard", bob, bob), objects.read("base", cid, cid),
+			objects.read("guard", cid, cid), "x1", 5, world.at)
+	var file := world.host.to_text()
+	for order: Array in [[gift, attack], [attack, gift]]:
+		world.host.storage = OnlineHost.from_dict(Backend.read_json(file, Backend.MAX_HOST_DEPTH)).storage
+		# The giver was seen this very second, so a guard that said only when would be written as it was.
+		assert_eq(world.stored("guard", bob, bob)["last_seen"], world.at)
+		var one := OnlineObjects.new(world.host.storage)
+		var other := OnlineObjects.new(world.host.storage)
+		var first: Dictionary = order[0].call(one)
+		var second: Dictionary = order[1].call(other)
+		assert_eq([write.call(one, first), write.call(other, second)], ["", BackendResult.CONFLICT])
+		# Begun again, as the real server's function is, it meets what the first left.
+		var again: Dictionary = order[1].call(OnlineObjects.new(world.host.storage))
+		if order[1] == gift:
+			assert_eq(again["error"], "attack_open")
+		else:
+			assert_eq(again["attack"]["setup"]["attacker"]["army"], {"melee": 6}, "without the units given")
+
+
+## Calls a function on one of the servers, as a request of its own.
+func _on(rpcs: OnlineRpcs, user: String, id: String, body: Dictionary) -> Dictionary:
+	_asked += 1
+	var whole := {"request_id": "between-%d" % _asked}.merged(body)
+	return rpcs.donations._call(user, whole, world.at, id) if id.begins_with("units") else rpcs._call(user, whole, world.at, id)
+
+
+func _gift_of(user: String, to: String, asked_at: int, units: Dictionary) -> Callable:
+	return func(rpcs: OnlineRpcs) -> Dictionary: return _on(rpcs, user, "units_give", {"user_id": to, "asked_at": asked_at, "units": units,
+		"rev": world.stored("base", user, user)["rev"]})
+
+
+## Two servers, a gift out of the army that an attack freezes: whichever comes behind whichever read of the other, no
+## unit is both given and in the battle.
+func test_a_gift_and_an_attack_on_two_servers() -> void:
+	_together()
+	var cid := world.player("cid")
+	world.set_guard(cid, {"shield_until": 0})
+	world.at += 1000
+	_in_step(bob)
+	var at := _ask(ann)
+	world.offer(bob, cid)
+	var give := _gift_of(bob, ann, at, {"melee": 4})
+	var begin := func(rpcs: OnlineRpcs) -> Dictionary:
+		return _on(rpcs, bob, "attack_begin", {"battle_rules": BattleSim.rules_stamp(world.catalog), "user_id": cid})
+	var check := func(gave: Dictionary, began: Dictionary, what: String) -> void:
+		var given := 4 if gave["ok"] else 0
+		assert_true(gave["ok"] or began["ok"], "%s: neither, for %s and %s" % [what, gave.get("message"), began.get("message")])
+		assert_eq([_army(bob), _held(ann)], [10 - given, {"melee": 4} if given > 0 else {}], what)
+		if began["ok"]:
+			assert_eq(began["payload"]["setup"]["attacker"]["army"], {"melee": 10 - given}, "%s: gave %s" % [what, gave["ok"]])
+	Between.at_every_read(self, world, begin, give, func(began: Dictionary, gave: Dictionary, what: String) -> void: check.call(gave, began, what))
+	Between.at_every_read(self, world, give, begin, check)
+
+
+## A gift behind each read of what else writes a base: the giver's and the receiver's upload, and a battle of the
+## receiver's settled. Both bases come in step with every unit there once.
+func test_a_gift_and_what_else_writes_a_base_on_two_servers() -> void:
+	_together()
+	var cid := world.player("cid")
+	world.set_guard(cid, {"shield_until": 0})
+	world.at += 1000
+	_in_step(bob)
+	_in_step(ann)
+	var at := _ask(ann)
+	var give := _gift_of(bob, ann, at, {"melee": 4})
+	var both := func(ann_has: int, what: String) -> void:
+		_in_step(ann, what)
+		_in_step(bob, what)
+		assert_eq([_army(bob), _army(ann), _held(ann)], [6, ann_has, {"melee": 4}], what)
+	for user: String in [ann, bob]:
+		Between.at_every_read(self, world, func(rpcs: OnlineRpcs) -> Dictionary: return _on(rpcs, user, "base_sync", world.sync_body(user)), give,
+			func(_synced: Dictionary, gave: Dictionary, what: String) -> void:
+				assert_true(gave["ok"], "%s's upload, %s: %s" % ["ann" if user == ann else "bob", what, gave.get("message")])
+				both.call(10, what))
+	var ticket := world.begin(ann, cid)
+	assert_true(ticket.ok, ticket.message)
+	var result := world.fight(ticket.payload)
+	Between.at_every_read(self, world, func(rpcs: OnlineRpcs) -> Dictionary:
+			return _on(rpcs, ann, "attack_submit", {"attack_id": ticket.payload["attack_id"], "commands": result["commands"], "claimed": {}}), give,
+		func(settled: Dictionary, gave: Dictionary, what: String) -> void:
+			assert_true(settled["ok"] and gave["ok"], "%s: %s, %s" % [what, settled.get("message"), gave.get("message")])
+			both.call(0, what))
+
+
+## And a raid on the receiver as it is stored: it is, or is worked out again, and the gift is there either way.
+func test_a_gift_and_a_raid_on_two_servers() -> void:
+	world = World.new()
+	world.fill()
+	ann = world.player("ann")
+	bob = world.player("bob")
+	for user: String in [ann, bob]:
+		world.set_guard(user, {"shield_until": 0})
+	_together()
+	var at := _ask(ann)
+	var left := world.at
+	world.at = left + 480
+	_status(bob)
+	world.work()
+	_in_step(bob)
+	world.set_guard(ann, {"last_seen": left})
+	assert_eq(_status(ann), "events")
+	var file := world.host.to_text()
+	var fought := 0
+	for k: int in range(1, 60, 3):
+		world.host = OnlineHost.from_dict(Backend.read_json(file, Backend.MAX_HOST_DEPTH))
+		world.rpcs = OnlineRpcs.new(world.host, world.catalog)
+		world.fill()
+		var second := OnlineHost.new("another server")
+		second.storage = world.host.storage
+		var others := OnlineRpcs.new(second, world.catalog)
+		world.rpcs._call(ann, world.sync_body(ann), world.at, "base_sync")
+		var said := {}
+		var store := Between.new(world.host.storage)
+		store.left = k
+		store.then = func() -> void: said["gave"] = _on(others, bob, "units_give", {"user_id": ann, "asked_at": at, "units": {"melee": 3},
+			"rev": world.stored("base", bob, bob)["rev"]})
+		world.rpcs._objects._storage = store
+		var raid := world.rpcs.work_raid(world.at)
+		world.rpcs._objects._storage = world.host.storage
+		if store.left > 0:
+			break
+		assert_true(said["gave"]["ok"], "behind read %d" % k)
+		fought += 1
+		if not raid["ok"]:
+			assert_eq(raid["code"], BackendResult.CONFLICT)
+		for i: int in 6:
+			var again := world.rpcs._call(ann, world.sync_body(ann), world.at, "base_sync")
+			if again["payload"]["status"] == "ok" or not again["payload"]["more"]:
+				break
+			var next := world.rpcs.work_raid(world.at)
+			assert_true(next["ok"], "behind read %d: %s" % [k, next.get("message")])
+		assert_eq(_held(ann), {"melee": 3}, "behind read %d" % k)
+		var seqs := (world.stored("inbox", ann, ann)["events"] as Array).map(func(event: Dictionary) -> int: return event["seq"])
+		assert_eq(int(world.stored("base", ann, ann)["seq"]), seqs[-1], "every event of the base is there to be heard")
+		assert_eq(seqs, range(seqs[0], seqs[0] + seqs.size()), "in order, each once")
+	assert_true(fought > 3, "%d" % fought)
+
+
+func test_no_unit_is_given_and_fights() -> void:
+	_together()
+	var cid := world.player("cid")
+	world.set_guard(cid, {"shield_until": 0})
+	world.at += 1000
+	_in_step(bob)
+	var at := _ask(ann)
+	var ticket := world.begin(bob, cid)
+	assert_true(ticket.ok, ticket.message)
+	assert_eq(_give(bob, ann, at, {"melee": 4}), "attack_open")
+	assert_true(world.submit(bob, ticket.payload, world.fight(ticket.payload)).ok)
+	assert_eq(_give(bob, ann, at, {"melee": 4}), "not_enough_units", "they were all in it")
+	# One whose time is up is closed on the way, and spent nothing.
+	world.bases[ann].army["melee"] = 10
+	world.set_guard(cid, {"shield_until": 0, "last_seen": 0})
+	world.at += 200
+	_in_step(ann)
+	at = _ask(ann)
+	_in_step(bob)
+	world.bases[bob].army["melee"] = 10
+	world.set_guard(bob, {"shield_until": 0, "last_seen": 0})
+	assert_eq(world.sync(bob)["status"], "ok")
+	assert_true(world.begin(bob, cid).ok)
+	world.at += 80
+	assert_eq(_give(bob, ann, at, {"melee": 4}), "")
+
+
+func test_the_last_place_is_one_members() -> void:
+	var others := _together(["cid", "dan"])
+	world.bases[ann].advance_to(world.at)
+	_lend(ann, {"walker": 2, "melee": 2})
+	var at := _ask(ann)
+	assert_eq(world.stored("unit_request", ann, ann)["room"], 8)
+	assert_eq(_give(bob, ann, at, {"melee": 6}), "")
+	assert_eq(_give(others[0], ann, at, {"melee": 3}), "gift_too_large")
+	assert_eq(_give(others[0], ann, at, {"melee": 2}), "")
+	assert_eq(_give(others[1], ann, at, {"melee": 1}), "request_full")
+	assert_eq(world.ask(bob, "units_requests", {}).payload["requests"], [], "a full one is nobody's to see")
+
+
+# --- Who is in, who is away ---------------------------------------------------------------------
+
+func test_a_member_who_goes_ends_the_request_and_keeps_the_units() -> void:
+	var cid := _together(["cid"])[0]
+	var at := _ask(bob)
+	assert_eq(_give(ann, bob, at, {"melee": 2}), "")
+	assert_true(_do(ann, "alliance_kick", {"user_id": bob}).ok)
+	assert_eq(_give(cid, bob, at, {"melee": 2}), "no_such_request")
+	assert_eq(_give(bob, cid, at, {"melee": 2}), "not_in_alliance")
+	assert_eq(world.ask(bob, "units_requests", {}).payload["requests"], [])
+	assert_eq(world.ask(cid, "units_requests", {}).payload["requests"], [])
+	world.at += 1
+	assert_true(_do(bob, "alliance_join", {"alliance_id": world.stored("member", ann, ann)["alliance_id"]}).ok)
+	assert_eq(_give(cid, bob, at, {"melee": 2}), "no_such_request", "nor when they are back")
+	assert_eq(_do(bob, "units_ask").message, "asked_lately", "and the wait goes on")
+	assert_eq(_held(bob), {"melee": 2})
+	assert_true(_do(cid, "alliance_leave").ok)
+	assert_eq(_do(cid, "units_ask").message, "not_in_alliance")
+
+
+## The giver's raids come first, as for whatever moves a stored base on; the receiver's are left as they are.
+func test_raids_due() -> void:
+	var fought := []
+	for gives: bool in [false, true]:
+		world = World.new()
+		world.fill()
+		ann = world.player("ann")
+		bob = world.player("bob")
+		for user: String in [ann, bob]:
+			world.set_guard(user, {"shield_until": 0})
+			assert_eq(world.sync(user)["status"], "ok")
+		_together()
+		var at := _ask(ann)
+		var left := world.at
+		world.at = left + 480
+		if gives:
+			assert_eq(_give(bob, ann, at, {"melee": 3}), "base_under_attack", "bob has been away too")
+			world.work()
+			assert_eq(_give(bob, ann, at, {"melee": 3}), "")
+			assert_eq(int(world.stored("base", ann, ann)["now"]), left, "the receiver's base stands where it stood")
+		world.at = left + 5000
+		for i: int in 12:
+			if _status(ann) == "ok":
+				break
+			world.work(1)
+			world.sync(ann)
+		_in_step(ann)
+		assert_eq(_held(ann), {"melee": 3} if gives else {})
+		var attacks := world.host.storage.all("attacks").map(func(object: Dictionary) -> Dictionary: return object["value"]).filter(
+			func(attack: Dictionary) -> bool: return attack["defender"] == ann)
+		assert_eq(attacks.size(), 3)
+		fought.append(attacks.map(func(attack: Dictionary) -> Array:
+			return [attack["attack_id"].get_slice("-", 0), attack["begun_at"] - left, attack["setup"]["defender"]["resources"]]))
+	assert_eq(JSON.stringify(fought[0].map(func(raid: Array) -> Array: return raid.slice(1))),
+		JSON.stringify(fought[1].map(func(raid: Array) -> Array: return raid.slice(1))), "the same raids at the same times on the same stores")
+
+
+## The gap on the giving side while uploads are trusted (docs/reference/online.md, **The base in step**): an older
+## base that takes over has the units again, and the receiver keeps them. An honest game's sync never does it.
+func test_a_take_over_with_an_older_base_undoes_a_gift() -> void:
+	_together()
+	_in_step(bob)
+	var older := BaseState.from_dict(world.catalog, world.bases[bob].to_dict())
+	var at := _ask(ann)
+	assert_eq(_give(bob, ann, at, {"melee": 6}), "")
+	_in_step(bob)
+	assert_eq(_army(bob), 4)
+	world.bases[bob] = older
+	assert_eq(_status(bob), "conflict", "as it is, it is refused: it had shown the gift already")
+	assert_eq(world.sync(bob, {"take_over": true, "starting": true})["status"], "never in step")
+	assert_eq([_army(bob), _held(ann)], [10, {"melee": 6}], "the recorded gap")
+	assert_eq(_give(bob, ann, at, {"melee": 6}), "already_gave", "once a request")
+
+
+## A receiver whose base another took the place of is given to by what the new one has.
+func test_a_gift_to_a_base_that_took_over() -> void:
+	_together()
+	_in_step(ann)
+	var at := _ask(ann)
+	var bare := BaseState.create_new(world.catalog, world.at)
+	assert_eq(bare.apply({"op": "link", "account": ann, "seq": world.bases[ann].online_seq}, world.at), "")
+	world.bases[ann] = bare
+	assert_eq(_status(ann, {"take_over": true}), "events")
+	assert_eq(_give(bob, ann, at, {"melee": 1}), "request_full", "it has no Beacon")
+	assert_eq(_do(ann, "units_ask").message, "asked_lately")
+	world.at += 100
+	assert_eq(_do(ann, "units_ask").message, "needs_beacon")
+
+
+# --- What may be sent -----------------------------------------------------------------------------
+
+func test_every_collection_is_the_servers_own() -> void:
+	for collection: String in OnlineObjects.READ:
+		assert_true(HostStorage.RESERVED.has(collection), collection)
+
+
+const WRONG := [null, true, 7, -1, 1.5, "", "a text", "a\nb", [], [1], {}, {"a": 1}, 9007199254740992, 1e18]
+
+
+## Hostile arguments through a real socket: every part of every wrong type or missing, and requests and units that
+## are not there to be given. Nothing changes, and the game goes on.
+func test_hostile_arguments_through_the_socket() -> void:
+	var net := Loopback.new("", true)
+	var catalog := World.online_catalog()
+	var ids: Array[String] = []
+	var states: Array[BaseState] = []
+	var clients: Array[LoopbackBackend] = []
+	for i: int in 3:
+		var backend := net.client()
+		clients.append(backend)
+		var signed := net.run(backend.authenticate.bind("the device number %d" % i))
+		backend.token = signed.payload["token"]
+		ids.append(signed.payload["user_id"])
+		assert_true(net.run(backend.open_socket).ok)
+		states.append(World.base(catalog, net.at - 100_000))
+	var call := func(i: int, id: String, body: Dictionary) -> BackendResult:
+		_asked += 1
+		return net.run(clients[i].call_rpc.bind(id, {"request_id": "h-%d" % _asked}.merged(body, true)))
+	var sync := func(i: int) -> void:
+		for k: int in 3:
+			var save := states[i].to_dict()
+			save.erase("raids")
+			var synced: BackendResult = call.call(i, "base_sync", {"battle_rules": BattleSim.rules_stamp(catalog), "device": "d",
+				"account": states[i].online_account, "seq": states[i].online_seq, "rev": -1, "starting": true, "take_over": false, "base": save})
+			assert_true(synced.ok, synced.message)
+			for event: Dictionary in synced.payload.get("events", []):
+				assert_eq(states[i].apply(event, net.at), "")
+	assert_eq(call.call(0, "units_ask", {}).message, "no_base")
+	for i: int in 3:
+		sync.call(i)
+	assert_eq(call.call(0, "units_ask", {}).message, "not_in_alliance")
+	var found: BackendResult = call.call(0, "alliance_found", {"name": "Mine", "description": "", "open": true, "emblem": EMBLEM, "seq": 0})
+	assert_true(found.ok, found.message)
+	assert_true(call.call(1, "alliance_join", {"alliance_id": found.payload["alliance"]["alliance_id"]}).ok)
+	assert_true(call.call(2, "alliance_found", {"name": "Theirs", "description": "", "open": true, "emblem": EMBLEM, "seq": 0}).ok)
+	# One unit in training beside the ten that stand.
+	assert_true(states[1].apply({"op": "place", "type": "academy", "cell": [6, 2]}, net.at) == "", "an academy")
+	states[1].advance_to(net.at + 1)
+	var at: int = call.call(0, "units_ask", {}).payload["request"]["asked_at"]
+	assert_true(call.call(2, "units_ask", {}).ok)
+	assert_true(call.call(1, "units_ask", {}).ok)
+	# Each is asked with the revision there is, but where that is what is wrong.
+	var revs := func(i: int) -> int: return net.server._host.storage.find("base", ids[i], ids[i])["value"]["rev"]
+	var good := {"user_id": ids[0], "asked_at": at, "units": {"melee": 1}, "rev": revs.call(1)}
+	var text := func() -> String:
+		var parts := [net.server._host.storage.all("base"), net.server._host.storage.all("unit_request"), net.server._host.storage.all("inbox")]
+		return JSON.stringify(parts)
+	var before: String = text.call()
+	for part: String in ["request_id", "user_id", "asked_at", "units", "rev"]:
+		for wrong: Variant in WRONG:
+			if typeof(wrong) == TYPE_STRING and wrong == "a text" and part == "request_id" or typeof(wrong) == TYPE_INT and part == "asked_at" and wrong == 7 or part == "rev" and typeof(wrong) == TYPE_INT and wrong == revs.call(1):
+				continue
+			var body := good.duplicate(true)
+			body[part] = wrong
+			var result: BackendResult = call.call(1, "units_give", body)
+			assert_true(not result.ok and result.code in [BackendResult.INVALID, BackendResult.REJECTED], "%s as %s: %s" % [part, wrong, result.code])
+			if part == "request_id":
+				assert_false(call.call(1, "units_ask", body).ok, "ask, %s as %s" % [part, wrong])
+		if part != "request_id":
+			var without := good.duplicate(true)
+			without.erase(part)
+			assert_eq((call.call(1, "units_give", without) as BackendResult).code, BackendResult.INVALID, "no " + part)
+	assert_eq(net.run(clients[1].call_rpc.bind("units_give", good)).code, BackendResult.INVALID, "no request_id")
+	assert_eq(net.run(clients[1].call_rpc.bind("units_ask", {})).code, BackendResult.INVALID)
+	var cases := [[1, {"user_id": ids[1]}, "own_request"], [1, {"user_id": ids[2]}, "no_such_request"], [2, {}, "no_such_request"],
+		[1, {"asked_at": at - 1}, "no_such_request"], [1, {"asked_at": at + 1}, "no_such_request"], [1, {"user_id": "nobody"}, "no_such_request"],
+		[1, {"user_id": "sim-00-nobody"}, "no_such_request"], [1, {"units": {"hunter": 1}}, "not_enough_units"], [1, {"units": {"grunt": 1}}, "not_enough_units"],
+		[1, {"units": {"ghost": 1}}, "bad_gift"], [1, {"units": {"melee": 0}}, "bad_gift"], [1, {"units": {"melee": -2}}, "bad_gift"],
+		[1, {"units": {"melee": 1.5}}, "bad_gift"], [1, {"units": {"melee": 9007199254740991}}, "gift_too_large"],
+		[1, {"units": {"melee": 7}}, "gift_too_large"], [1, {"units": {"melee": {}}}, "bad_gift"], [1, {"units": {"melee": "1"}}, "bad_gift"],
+		[1, {"units": {"melee": 1, "ghost": 0}}, "bad_gift"], [1, {"units": {"": 1}}, "bad_gift"]]
+	for case: Array in cases:
+		var result: BackendResult = call.call(case[0], "units_give", good.merged(case[1], true))
+		assert_eq([result.code, result.message], [BackendResult.REJECTED, case[2]], "%s" % [case[1]])
+	assert_eq((call.call(1, "units_give", good.merged({"units": {"melee": 9007199254740992}}, true)) as BackendResult).code, BackendResult.INVALID,
+		"no number JSON holds, so no request")
+	assert_eq(text.call(), before, "nothing of it changed anything")
+	# Forged lines of the server's kinds.
+	var room: String = "alliance:" + found.payload["alliance"]["alliance_id"]
+	var channel: String = net.run(clients[1].join_channel.bind(room)).payload["channel_id"]
+	for kind: String in [ChatRules.ASKS, ChatRules.GAVE]:
+		assert_eq(net.run(clients[1].send_message.bind(channel, {"kind": kind, "id": "a", "text": "x", "user_id": ids[0], "name": "x", "asked_at": at,
+			"room": 20, "by": ids[1], "by_name": "y", "units": {"melee": 9}})).message, "bad_line", kind)
+	assert_true(call.call(1, "units_give", good).ok, "and a good one is taken")
+	assert_eq(call.call(1, "units_give", good).message, "already_gave")
+	sync.call(0)
+	assert_eq(states[0].reinforcements["melee"], 1)
+	# One that another request took the place of.
+	net.at += 100
+	for i: int in 3:
+		clients[i].token = net.run(clients[i].authenticate.bind("the device number %d" % i)).payload["token"]
+	assert_true(call.call(0, "units_ask", {}).ok)
+	assert_eq(call.call(1, "units_give", good).message, "no_such_request")
+	net.stop()
+
+
+## The most there can be in an answer and in the store: every member of a full alliance asking, every other having
+## given, the longest names.
+func test_the_largest_answer() -> void:
+	var shipped := Catalog.load_default()
+	var host := OnlineHost.new("secret")
+	var rpcs := OnlineRpcs.new(host, shipped)
+	var objects := OnlineObjects.new(host.storage)
+	var people: Array[String] = []
+	var members := []
+	for i: int in int(shipped.online["alliance"]["members"]):
+		var id := "%036d" % i
+		people.append(id)
+		members.append({"card": {"user_id": id, "name": "é".repeat(Backend.TEXT_MAX), "cc": 10, "points": 5000, "tier": 6}, "role": 2 if i > 0 else 0})
+	assert_eq(objects.commit(AllianceRules.made({"name": "All", "description": "", "open": true, "emblem": EMBLEM}, "a".repeat(32), members, 10)["writes"], [], 10), "")
+	objects.commit([{"collection": "base", "key": people[0], "user_id": people[0], "value": {"a": 1}}], [], 10)
+	var largest := 0
+	for id: String in people:
+		var request := {"user_id": id, "alliance_id": "a".repeat(32), "asked_at": 2_000_000_000, "room": 40, "gifts": people.filter(func(other: String) -> bool:
+			return other != id).map(func(other: String) -> Dictionary: return {"user_id": other, "at": 2_000_000_000, "units": {"ranger": 1}})}
+		largest = maxi(largest, JSON.stringify(request).length())
+		objects.commit([{"collection": "unit_request", "key": id, "user_id": id, "value": request}], [], 10)
+	var result := rpcs.donations._call(people[0], {}, 2_000_000_100, "units_requests")
+	assert_true(result["ok"])
+	assert_eq((result["payload"]["requests"] as Array).size(), people.size())
+	var bytes := JSON.stringify(result).to_utf8_buffer().size()
+	assert_true(largest < 4000 and bytes < 24_000 and bytes < Backend.MAX_ANSWER_BYTES, "%d and %d bytes" % [largest, bytes])
+
+
+# --- Whatever is played ------------------------------------------------------------------------------
+
+## Four players over random asking, giving, attacking, training, leaving and coming back, with answers lost, devices
+## put back to their last save as a killed game's are, and the server started again. No sync of theirs is ever
+## refused, and no unit is made or lost: what the givers gave is what the receivers got, and what those hold and
+## have spent.
+func test_random_play_keeps_every_unit_and_refuses_nobody() -> void:
+	var others := _together(["cid", "dan"])
+	var users: Array[String] = [ann, bob, others[0], others[1]]
+	var id: String = world.stored("member", ann, ann)["alliance_id"]
+	var rng := SeededRng.new(41)
+	var done := {}
+	# Counted from the events the server made, each player's own.
+	var sums := {"units_given": 0, "reinforced": 0, "attack_settled": 0}
+	var seen_seq := {}
+	for user: String in users:
+		seen_seq[user] = int(world.stored("base", user, user)["seq"])
+	var tally := func() -> void:
+		for user: String in users:
+			for event: Dictionary in world.stored("inbox", user, user).get("events", []):
+				if event["seq"] > seen_seq[user]:
+					assert_eq(event["seq"], seen_seq[user] + 1, "none missed")
+					seen_seq[user] = event["seq"]
+					if sums.has(event["op"]):
+						var units: Dictionary = event["units"] if event.has("units") else event.get("reinforcements", {})
+						sums[event["op"]] += DonationRules.housing_of(world.catalog, units)
+	for step: int in 700:
+		world.at += rng.range_int(0, 30)
+		var who := users[rng.range_int(0, 3)]
+		var other := users[rng.range_int(0, 3)]
+		var kept := world.bases[who].to_dict()
+		match rng.range_int(0, 9):
+			0, 1:
+				if _do(who, "units_ask").ok:
+					done["ask"] = done.get("ask", 0) + 1
+			2, 3, 4:
+				var request := world.stored("unit_request", other, other)
+				var units := {"melee": rng.range_int(1, 6)} if rng.chance(3, 4) else {"gunner": rng.range_int(1, 3)}
+				var body := {"user_id": other, "asked_at": request.get("asked_at", 0), "units": units}
+				var name := "r%d" % step
+				var first := _do(who, "units_give", body, name)
+				# The answer lost, and asked for again.
+				if rng.chance(1, 2):
+					assert_eq(_do(who, "units_give", body, name).ok, first.ok)
+				if first.ok:
+					done["give"] = done.get("give", 0) + 1
+			5:
+				tally.call()
+				world.set_guard(other, {"shield_until": 0, "last_seen": 0})
+				if world.sync(who)["status"] == "ok":
+					var ticket := world.begin(who, other)
+					if ticket.ok:
+						done["attack"] = done.get("attack", 0) + 1
+						if rng.chance(3, 4):
+							world.submit(who, ticket.payload, world.fight(ticket.payload))
+						else:
+							world.at += 100
+			6:
+				world.bases[who].army["melee"] = maxi(world.bases[who].army["melee"], 10)
+				world.bases[who].army["gunner"] = maxi(world.bases[who].army["gunner"], 4)
+				done["train"] = done.get("train", 0) + 1
+			7:
+				var member := world.stored("member", who, who)
+				if member["alliance_id"] == "":
+					_do(who, "alliance_join", {"alliance_id": id})
+				elif who != ann and rng.chance(1, 3):
+					_do(who, "alliance_leave")
+					done["leave"] = done.get("leave", 0) + 1
+			8:
+				if rng.chance(1, 3):
+					world.restart()
+					done["restart"] = done.get("restart", 0) + 1
+		tally.call()
+		if rng.chance(1, 5):
+			# The game was killed before it saved what it had just heard: its last save has the same events or fewer.
+			world.ask(who, "base_sync", world.sync_body(who))
+			world.bases[who] = BaseState.from_dict(world.catalog, kept)
+			done["killed"] = done.get("killed", 0) + 1
+		# A sync of whoever it is, whatever they have missed, is never refused.
+		var status: String = world.sync(who)["status"]
+		assert_eq(status, "ok", "step %d" % step)
+		if status != "ok":
+			return
+		var held := 0
+		for user: String in users:
+			held += DonationRules.housing_of(world.catalog, _held(user))
+			assert_eq(int(world.stored("base", user, user)["seq"]), seen_seq[user], "every event is counted")
+		if sums["units_given"] != sums["reinforced"] or sums["reinforced"] != held + sums["attack_settled"]:
+			assert_true(false, "step %d: %s, %d held" % [step, sums, held])
+			return
+	for what: String in ["ask", "give", "attack", "train", "leave", "restart", "killed"]:
+		assert_true(int(done.get(what, 0)) > 3, "%s: %s" % [what, done])
+	assert_true(sums["attack_settled"] > 5, "%s" % sums)

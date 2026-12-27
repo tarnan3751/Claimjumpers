@@ -431,6 +431,8 @@ An alliance talks in a room of its own, over `chat` in `data/online.json`. What 
 | `joined` | The server | `user_id`, `name`; `by`, `by_name` when an officer let them in |
 | `left` | The server | `user_id`, `name` |
 | `kicked`, `promoted`, `leader` | The server | `user_id`, `name`, `by`, `by_name` |
+| `asks` | The server | `user_id`, `name`, who asks for units; `asked_at`, `room` (**Donations**) |
+| `gave` | The server | `user_id`, `name`, whose request it was; `by`, `by_name`, who gave; `asked_at`; `units`, `{unit: count}` |
 
 Names are as they were then. No line holds a sentence: the game words it. More kinds may join the server's; a player
 has `say` alone. Who sent a line says which kinds it may be (`is_line`), since anybody can write a content.
@@ -441,7 +443,7 @@ has `say` alone. Who sent a line says which kinds it may be (`is_line`), since a
 | `check_text(catalog, text)` | 1 to `line_max` characters once spaces at the ends and doubled ones are gone, else `bad_line`; each one that the HUD's body font draws: ASCII, the letters and marks of Latin-1, and `symbols`. Then the word filter of alliances: `refused_words` refuses the line. |
 | `said(catalog, content)` | What a player asks to say, made anew of its three parts; `bad_line` for any other shape or kind. |
 | `check_pace(catalog, user_id, id, recent, now)` | `already_sent` when the room's newest hundred lines hold this player's line of this id, by the sender and the id together (after a hundred others it is said again); `too_fast` after `lines` of theirs in `seconds`. Counted from the room itself, so nothing more is stored. |
-| `told(before, after, by)`, `server_line` | What a change to an alliance is announced as. Not told: a demotion, which its player hears of by their notice, the settings, a request to join, and an alliance's beginning and end. |
+| `told(before, after, by)`, `server_line` | What a change to an alliance is announced as. Not told: a demotion, which its player hears of by their notice, the settings, a request to join, and an alliance's beginning and end. `units_line(request, by)` is a request for units just made, or the gift `by` just gave for it. |
 
 **What the real server must hook.** Nakama checks nothing on a room, so each of these fails open when it is
 forgotten. Read in its source, 3.43.1:
