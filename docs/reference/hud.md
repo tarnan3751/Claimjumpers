@@ -1484,7 +1484,7 @@ locked cards' shader under the cards' CLEARED stamp (the `star` and "CLEARED" on
 wrapping) over the buttons, and Attack disabled. It emits `back_pressed` and `attack_pressed(index,
 field)`, the target's index (-1 for a target that is not an outpost) and the field shown; Attack does
 nothing while waiting. Units out on an attack the server has still to settle are not sent to an outpost, and
-with no other Attack is refused, "Every unit is out on an attack until the server settles it" (the limit
+with no other Attack is refused, "Every unit is out on an attack until the server settles it", or, with none out and some on their way to another member, "The last of your units are on their way to your alliance" (the limit
 and its reason: `online.md`, **In the game**). A **player** shows the same way, their scouted base as `{"defender": ...}` in
 the field's place: the name (always cut to the room it has), the tier ("TIER 3", lime) where a band
 stands, on the minimap's strip or its tag; the loot, `RaidTargets.loot_of(catalog, defender)` (each

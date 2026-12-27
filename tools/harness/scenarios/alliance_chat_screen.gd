@@ -51,7 +51,8 @@ func _chat() -> ChatPage:
 	return _panel.chat()
 
 
-## Every code a line can be refused with, and every kind the server says, has its words.
+## Every code a line can be refused with, and every kind the server says, has its words, but for those of units: the
+## chat passes over them until asking and giving have a screen.
 func _words() -> void:
 	var without := []
 	var constants := (ChatRules as GDScript).get_script_constant_map()
@@ -59,7 +60,7 @@ func _words() -> void:
 		if key.begins_with("ERR_") and not OnlineText.REASONS.has(constants[key]):
 			without.append(constants[key])
 	for kind: String in ChatRules.SERVER_KINDS:
-		if OnlineText.chat_line({"kind": kind, "name": "A", "by_name": "B"}) == "":
+		if not OnlineShapes.UNIT_LINES.has(kind) and OnlineText.chat_line({"kind": kind, "name": "A", "by_name": "B"}) == "":
 			without.append(kind)
 	check(without.is_empty() and OnlineText.REASONS.has(OnlineChat.ERR_NOT_OPEN), "every refusal and every kind has its words %s" % str(without))
 

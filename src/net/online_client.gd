@@ -37,7 +37,8 @@ extends Node
 ## **A revenge** is scouted and begun by the same calls, with the id of the defence it avenges, a row of battle_log
 ## (RevengeRules.check says which can be); the log is read again after it, since the row says so from then on.
 ##
-## **The chat** of the player's alliance is `chat` (OnlineChat), which this keeps in its room.
+## **The chat** of the player's alliance is `chat` (OnlineChat), which this keeps in its room, and the units its
+## members ask for and give are `donations` (OnlineDonations).
 ##
 ## Requests run one at a time, in the order asked for. Everything learned is kept here to be read at
 ## any time (targets, scouted, battle_log), and the signals say when it changed.
@@ -160,6 +161,8 @@ var _search_cursor: String = ""
 var _alliances: Dictionary[String, Dictionary] = {}
 ## The chat of the player's alliance.
 var chat: OnlineChat = OnlineChat.new(self)
+## The units its members ask for and give.
+var donations: OnlineDonations = OnlineDonations.new(self)
 ## The notices told of that the server may still have, by id, in the device's file.
 var _noticed: Array = []
 ## Notices listed and not told yet: how the player stands has to be heard again first.
@@ -240,6 +243,7 @@ func setup(backend: Backend, time: TimeSource, device_path: String) -> void:
 	# What was pushed while there was no socket is lost.
 	backend.socket_opened.connect(_nudge)
 	chat.listen(backend)
+	donations.listen(backend)
 
 
 ## The base to keep in step, before adding to the tree: `base` gives the BaseState as it is now.
@@ -286,12 +290,15 @@ func _run(request: Callable) -> void:
 		return
 	_busy = true
 	await request.call()
-	while _socket_lost or chat.is_behind() or not _waiting.is_empty() or _board_due and not _raided:
+	while _socket_lost or chat.is_behind() or donations.is_behind() or not _waiting.is_empty() or _board_due and not _raided:
 		if _socket_lost:
 			await _open_socket_again()
 			continue
 		if chat.is_behind():
 			await chat.follow()
+			continue
+		if donations.is_behind():
+			await donations.follow()
 			continue
 		if _board_due and not _raided:
 			await _read_board()
@@ -551,6 +558,7 @@ func take_over() -> void:
 		_claim = {"sector": (_base.call() as BaseState).sector.sector_seed, "known": _known}
 		_is_claim_kept = false
 	_end_attack(OnlineApi.TAKEN_OVER)
+	donations.let_go()
 	stopped = ""
 	_taking_over = true
 	_dirty = true
@@ -605,6 +613,7 @@ func _sync() -> String:
 				player = result.payload["player"]
 				shield_until = result.payload["shield_until"]
 				_set_raided(false)
+				donations.in_step()
 				if _log_behind:
 					await _read_log()
 				_take_standing(result.payload)
@@ -690,8 +699,9 @@ func _stop(reason: String) -> void:
 		_write_device()
 	_raided = false
 	push_warning("The base is no longer kept in step with the server: " + reason)
-	# Nothing more can be sent of an attack that is open.
+	# Nothing more can be sent of an attack that is open, nor heard of a gift.
 	_end_attack(reason)
+	donations.let_go()
 	_give_up_board(reason)
 	sync_stopped.emit(reason)
 
@@ -785,15 +795,19 @@ func is_attacking() -> bool:
 	return not _attack.is_empty()
 
 
-## What the attack that is open has deployed and used, by the commands it holds, and the base still shows:
-## {"units": {unit: count}, "abilities": {ability: count}}. A battle begun meanwhile must leave them out.
+## What the attack that is open has deployed of the army and used, by the commands it holds, and the base still shows:
+## {"units": {unit: count}, "abilities": {ability: count}}. A battle begun meanwhile must leave them out. Of the units it
+## deployed the reinforcements were the first (AttackRules.settle), and those are not of the army. Units on their way to
+## another member (OnlineDonations) are out too.
 ## Nothing once the base has the event that takes them (_note_charge), which may be before the submission
 ## is answered.
 func committed() -> Dictionary:
-	var spent := {"units": {}, "abilities": {}}
+	var spent := {"units": donations.on_their_way().duplicate(), "abilities": {}}
 	var charged := _charged()
 	if not charged.is_empty() and (_base.call() as BaseState).online_seq >= int(charged["seq"]):
 		return spent
+	var kept: Variant = _attack.get("reinforcements")
+	var lent: Dictionary = (kept as Dictionary).duplicate() if OnlineShapes.fits(kept, OnlineShapes.AMOUNTS) else {}
 	for command: Variant in _attack.get("commands", []):
 		# From the device's file they may be anything.
 		if typeof(command) != TYPE_DICTIONARY:
@@ -802,6 +816,9 @@ func committed() -> Dictionary:
 		if op == "deploy" or op == "ability":
 			var part: Dictionary = spent["units" if op == "deploy" else "abilities"]
 			var type := str(command.get("unit" if op == "deploy" else "ability"))
+			if op == "deploy" and int(lent.get(type, 0)) > 0:
+				lent[type] -= 1
+				continue
 			part[type] = int(part.get(type, 0)) + 1
 	return spent
 
@@ -841,6 +858,8 @@ func _begin(user_id: String, revenge: String) -> void:
 		if result.ok:
 			var ticket := result.payload
 			_attack = {"attack_id": ticket["attack_id"], "commands": [], "claimed": {}}
+			if ticket["setup"]["attacker"].has("reinforcements"):
+				_attack["reinforcements"] = ticket["setup"]["attacker"]["reinforcements"]
 			_fighting = true
 			_write_device()
 			attack_ready.emit(ticket)
@@ -1193,6 +1212,7 @@ func _take_standing(payload: Dictionary) -> void:
 	alliance = payload["alliance"]
 	alliance_requests = payload["alliance_requests"]
 	chat.belong(alliance.get("alliance_id", ""))
+	donations.belong(alliance.get("alliance_id", ""))
 	_tell_alliance()
 
 
@@ -1269,6 +1289,7 @@ func _load_device() -> void:
 			and typeof(attack.get("commands")) == TYPE_ARRAY and typeof(attack.get("claimed")) == TYPE_DICTIONARY:
 		_attack = attack
 	chat.load_read(data.get("chat_read"))
+	donations.load_gift(data.get("gift"))
 	if OnlineShapes.is_whole(data.get("known")):
 		_known = data["known"]
 	if OnlineShapes.fits(data.get("taking_over"), {"sector": TYPE_INT, "known": TYPE_INT}) \
@@ -1297,6 +1318,8 @@ func _write_device() -> void:
 		data["noticed"] = _noticed
 	if not chat.kept_read().is_empty():
 		data["chat_read"] = chat.kept_read()
+	if not donations.kept_gift().is_empty():
+		data["gift"] = donations.kept_gift()
 	if not _told.is_empty():
 		data["told"] = _told
 	if not _losses.is_empty():

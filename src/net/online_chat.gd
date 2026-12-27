@@ -77,7 +77,8 @@ func listen(backend: Backend) -> void:
 
 ## The room's lines as far as they are held, oldest first, then the player's that are not said yet: [{"key", which
 ## no other has and stays, "kind" (ChatRules), "sender_id" ("" for the server), "name", "mine", "at" (unix time),
-## "state", "reason", and what the kind has: "text", or "user_id", "by" and "by_name"}, ...].
+## "state", "reason", and what the kind has: "text", or "user_id", "by" and "by_name", with "asked_at" and "room" of a
+## request for units, or "asked_at" and "units" of a gift}, ...].
 func lines() -> Array[Dictionary]:
 	return _said + _unsaid
 
@@ -268,6 +269,8 @@ func _list(limit: int) -> void:
 
 func _hear(message: Dictionary) -> void:
 	if _take(message):
+		if message["content"]["kind"] in OnlineShapes.UNIT_LINES:
+			_client.donations.heard()
 		_tell()
 
 
@@ -312,6 +315,11 @@ func _line(message: Variant) -> Dictionary:
 		"at": int(message["create_usec"]) / 1_000_000, "state": SAID, "reason": "", "usec": message["create_usec"],
 		"message_id": message["message_id"]}
 	if sender == "":
+		var more: Dictionary = OnlineShapes.UNIT_LINES.get(content["kind"], {})
+		if not OnlineShapes.fits(content, more):
+			return {}
+		for part: String in more:
+			line[part] = content[part]
 		line.merge({"user_id": content["user_id"], "name": content["name"], "by": content.get("by", ""), "by_name": content.get("by_name", "")}, true)
 		return line
 	if not ChatRules.is_id(content["id"]) or (content["text"] as String).length() > Catalog.MAX_CHAT_LINE:

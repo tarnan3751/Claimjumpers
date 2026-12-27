@@ -60,21 +60,33 @@ const LINES := {
 	true: {"kind": TYPE_STRING, "id": TYPE_STRING, "text": TYPE_STRING},
 	false: {"kind": TYPE_STRING, "user_id": TYPE_STRING, "name": TYPE_STRING, "by?": TYPE_STRING, "by_name?": TYPE_STRING},
 }
+## What the server's lines of units have beside those, by kind.
+const UNIT_LINES := {
+	ChatRules.ASKS: {"asked_at": COUNT, "room": COUNT},
+	ChatRules.GAVE: {"asked_at": COUNT, "units": AMOUNTS, "by": TYPE_STRING, "by_name": TYPE_STRING},
+}
+## A member's request for units, "gifts" in the player's own alone.
+const REQUEST := {"user_id": SHORT, "name": SHORT, "asked_at": COUNT, "until": COUNT, "room": COUNT, "given": COUNT, "mine": AMOUNTS,
+	"gifts?": [AT_MOST, OnlineApi.REQUESTS_MOST, {"user_id": SHORT, "name": SHORT, "at": COUNT, "units": AMOUNTS}]}
 ## How far a player has read, in the device's file.
 const CHAT_READ := {"alliance_id": TYPE_STRING, "usec": TYPE_INT, "message_id": TYPE_STRING}
 const EVENT := {"op": TYPE_STRING, "seq": TYPE_INT}
 ## What an event has beside these, by its op.
 const EVENTS := {
 	"link": {"account": TYPE_STRING},
-	"attack_settled": {"attack_id": TYPE_STRING, "deployed": AMOUNTS, "abilities_used": AMOUNTS, "loot": AMOUNTS},
+	"attack_settled": {"attack_id": TYPE_STRING, "deployed": AMOUNTS, "abilities_used": AMOUNTS, "loot": AMOUNTS,
+		"reinforcements?": AMOUNTS},
 	"defence_loss": {"attack_id": TYPE_STRING, "loot": AMOUNTS},
 	"alliance_founded": {"alliance_id": TYPE_STRING, "cost": AMOUNTS},
+	"units_given": {"to": TYPE_STRING, "units": AMOUNTS},
+	"reinforced": {"from": TYPE_STRING, "units": AMOUNTS},
 }
 const DEFENDER := {"buildings": [{"id": TYPE_INT, "type": TYPE_STRING, "level": TYPE_INT, "cell": CELL}],
 	"resources": AMOUNTS}
 const COMMAND := {"tick": TYPE_INT}
 const SETUP := {"seed": TYPE_INT, "defender": DEFENDER, "commands": [COMMAND],
-	"attacker": {"army": AMOUNTS, "unit_levels": AMOUNTS, "abilities": AMOUNTS, "ability_levels": AMOUNTS}}
+	"attacker": {"army": AMOUNTS, "unit_levels": AMOUNTS, "abilities": AMOUNTS, "ability_levels": AMOUNTS,
+		"reinforcements?": AMOUNTS}}
 const RESULT := {"stars": TYPE_INT, "destruction": TYPE_INT, "ticks": TYPE_INT, "hash": TYPE_INT, "loot": AMOUNTS,
 	"deployed": AMOUNTS, "abilities_used": AMOUNTS}
 const ROW := {"attack_id": TYPE_STRING, "side": TYPE_STRING, "opponent": TYPE_STRING, "opponent_name": TYPE_STRING,
@@ -111,6 +123,9 @@ const RPCS := {
 	"alliance_get": {"view": ALLIANCE_VIEW},
 	"alliance_join": STANDING, "alliance_cancel": STANDING, "alliance_leave": STANDING, "alliance_accept": STANDING,
 	"alliance_decline": STANDING, "alliance_kick": STANDING, "alliance_set_role": STANDING, "alliance_settings": STANDING,
+	"units_ask": {"request": REQUEST, "ask_at": COUNT},
+	"units_give": {"request": REQUEST, "events": [EVENT]},
+	"units_requests": {"requests": [AT_MOST, OnlineApi.REQUESTS_MOST, REQUEST], "ask_at": COUNT},
 }
 
 
@@ -120,7 +135,7 @@ static func is_answer(id: String, payload: Dictionary) -> bool:
 		return false
 	if id == "base_sync" and not (SYNCS.has(payload["status"]) and fits(payload, SYNCS[payload["status"]])):
 		return false
-	var has_events: bool = id == "attack_submit" or id == "alliance_found" or id == "base_sync" and payload["status"] == OnlineApi.EVENTS
+	var has_events: bool = id in ["attack_submit", "alliance_found", "units_give"] or id == "base_sync" and payload["status"] == OnlineApi.EVENTS
 	return not has_events or (payload["events"] as Array).all(func(event: Dictionary) -> bool:
 		return fits(event, EVENTS.get(event["op"], {})))
 

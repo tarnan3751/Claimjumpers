@@ -43,5 +43,7 @@ const BOARD_AROUND := 10
 const PUSHES_WAITING := 64
 ## The lines of an alliance's chat a client holds and a stand-in keeps, the newest: a page of a list at its longest.
 const CHAT_KEPT := Backend.MAX_PAGE
+## The most requests for units an answer has, and gifts a request: more than an alliance has members.
+const REQUESTS_MOST := 100
 ## The battles kept a player, newest first.
 const LOG_KEPT := 20

@@ -773,6 +773,31 @@ anything shows it.
 - **Unread** counts other members' lines after the last one read, which `device.json` keeps (`chat_read`), so a
   second device counts for itself. What the server says does not count, nor does what was said before the player came.
 - **It waits its turn** like every request of the client's: behind a battle being verified, a line takes that long.
+### Units given, as the client carries them
+
+`online.donations` (`OnlineDonations`) holds what the player's alliance asks for.
+
+| Asked for | Told by |
+| --- | --- |
+| `requests()`, the open ones, the oldest first; `ask_at()`, when the player may ask again; `refresh()` | `changed` |
+| `ask()`; `give(user_id, asked_at, units)`, `asked_at` the request's own (both send the base first) | `done("ask")`, `done("give")`; `failed(action, reason)` |
+
+- **The requests are read** as a session starts, with another alliance, after a refusal, and whenever the room tells of a
+  request or a gift, once for however many lines came. What a line says is shown in the chat and is never taken for what is so.
+- **A receiver hears at once**: the line in the room makes their next beat due, and the sync brings the event.
+- **Units on their way.** From `give()` on the units are the receiver's or may be, and the base here still shows them. They
+  are counted in `committed()`, so no battle takes them, and noted in `device.json` before the gift is sent. An answer ends
+  it once the base has the event. When none comes, the next sync that ends in step does: by then the base has the
+  event, or there was no gift, and will be none: the sync sends the base, which raises the stored one's `rev`, and a gift
+  that turns up later names the last. A game killed in between finds the note and waits for that sync. A sync that stops, or a
+  `take_over()`, ends it too, since no answer will come. One gift is on its way at a time (`gift_on_its_way`), each with the units
+  it was asked for with, and none while an attack of the player's is open.
+- **Units in an expedition's battle** may be spent as it ends, and the server knows nothing of it, so the game says which they
+  are (`in_battle`) and they are not given (`units_in_battle`). The raid could not make it good: spending what is no longer
+  there would leave units both given and fought with.
+- **Refused as `base_moved_on`**, something having reached the stored base since the sync, a gift is asked for once more after another.
+- **An attack's units.** The ticket's `reinforcements` are kept with the attack in `device.json`, and `committed()` counts the
+  units deployed past those: the first of each type were never in the army.
 
 ### In the game
 
@@ -810,7 +835,8 @@ answer was lost may have been settled, and the units it spent would fight again 
 it. They keep their room in the Hangars too, so new units are trained meanwhile only into what room is left.
 A player who sent in every unit and then lost the server can therefore raid only with units trained since,
 and with the Hangars full before the attack trains none until it is back; the outpost's Attack says so
-("Every unit is out on an attack until the server settles it").
+("Every unit is out on an attack until the server settles it"). With units on their way to another member and no attack out it says
+that instead.
 
 **The result** shows at once from the battle fought here, marked as being confirmed; `attack_settled` then
 puts the server's figures in the same places, with the points and the league's bonus, and says so when it

@@ -691,8 +691,9 @@ static func _left(counts: Dictionary[String, int], out: Dictionary) -> Dictionar
 
 
 ## The detail's Attack on field `index` (laid out as `field`): the army in the Hangars and the
-## abilities in stock, less those deployed and used in an attack on a player still to be settled (_left:
-## whether they are spent is the server's to say, so no time that passes here brings them back), at their
+## abilities in stock, less those deployed and used in an attack on a player still to be settled, or on their way to
+## another member of the alliance (_left: whether they are spent is the server's to say, so no time that passes here
+## brings them back), and none of the units others gave, which fight players alone, at their
 ## levels, against the outpost, its field's seed the landscape's, the map closed for the battle. With no
 ## units it is refused with a toast.
 func _on_attack_pressed(index: int, field: Dictionary) -> void:
@@ -701,8 +702,11 @@ func _on_attack_pressed(index: int, field: Dictionary) -> void:
 	var out := online.committed()
 	var army := _left(state.army, out["units"])
 	if army.is_empty():
-		hud.show_message("Train some units first" if state.housing_used() == 0
-			else "Every unit is out on an attack\nuntil the server settles it", Hud.ToastKind.REFUSAL)
+		var why := "Train some units first"
+		if state.housing_used() > 0:
+			why = "Every unit is out on an attack\nuntil the server settles it" if online.donations.on_their_way().is_empty() \
+				else "The last of your units are on their way\nto your alliance"
+		hud.show_message(why, Hud.ToastKind.REFUSAL)
 		return
 	var abilities := _left(state.ability_stock, out["abilities"])
 	var setup := OutpostGenerator.battle_setup(field, army, state.unit_levels, abilities, state.ability_levels)
@@ -711,6 +715,12 @@ func _on_attack_pressed(index: int, field: Dictionary) -> void:
 	if error != "":
 		hud.show_error(error)
 		open_system_map(true)
+
+
+## The army of the expedition being fought, {} for none: spent as it ends, so none of it is to give meanwhile
+## (OnlineDonations.in_battle).
+func _in_expedition() -> Dictionary:
+	return battle.battle_setup["attacker"]["army"] if battle != null and battle.mode == BattleView.Mode.EXPEDITION else {}
 
 
 ## Runs the battle of `setup` in the base's place: "" or why the setup was refused. `mode`: what is
@@ -975,6 +985,7 @@ func start_online(backend: Backend) -> void:
 	online = OnlineClient.new()
 	online.setup(backend, time_source, _beside_save("device.json"))
 	online.keep_base(func() -> BaseState: return state, battle_rules)
+	online.donations.in_battle = _in_expedition
 	online.base_events.connect(_on_base_events)
 	placement.command_applied.connect(online.note_command)
 	online.status_changed.connect(func(_status: OnlineClient.Status) -> void:
