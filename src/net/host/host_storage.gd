@@ -35,6 +35,9 @@ var reserved: Array[String] = RESERVED.duplicate()
 
 ## Address (_address) -> the object, as read_objects gives it.
 var _objects: Dictionary[String, Dictionary] = {}
+## Address -> the object's text in the host's file, for those it has been made for since they last
+## changed: a file of a megabyte is mostly bases and battles that have not.
+var _texts: Dictionary[String, String] = {}
 
 
 ## The objects of `ids` that `caller` may read; missing and unreadable ones are left out alike, so
@@ -86,8 +89,7 @@ func write(caller: String, objects: Variant, at: int) -> Dictionary:
 		var object := _object(before, collection, key, caller, value, read_permission, write_permission, at)
 		staged[address] = object
 		written.append({"collection": collection, "key": key, "user_id": caller, "version": object["version"]})
-	_objects.merge(staged, true)
-	writes += 1
+	_take(staged)
 	return OnlineHost.success({"objects": written})
 
 
@@ -122,14 +124,15 @@ func put_all(entries: Array, at: int) -> Dictionary:
 		staged[address] = _object(before, entry["collection"], entry["key"], entry["user_id"],
 			Catalog.ints(entry["value"]), entry["read"], entry["write"], at)
 		versions.append(staged[address]["version"])
-	_objects.merge(staged, true)
-	writes += 1
+	_take(staged)
 	return OnlineHost.success({"versions": versions})
 
 
 ## Forgets an object, whatever its permissions; nothing when there is none.
 func remove(collection: String, key: String, user_id: String) -> void:
-	if _objects.erase(_address(collection, key, user_id)):
+	var address := _address(collection, key, user_id)
+	if _objects.erase(address):
+		_texts.erase(address)
 		writes += 1
 
 
@@ -182,26 +185,58 @@ func list(caller: String, args: Dictionary) -> Dictionary:
 	return OnlineHost.success({"objects": page, "cursor": next})
 
 
-## Every object, for the host's file.
-func to_list() -> Array:
-	return _objects.values()
+## Makes the text of every object that has changed since it last was, and reads it back; whether all of
+## them can be.
+func prove() -> bool:
+	for address: String in _objects:
+		if not _texts.has(address):
+			var text := JSON.stringify(_objects[address])
+			if not _is_object(Backend.read_json(text, Backend.MAX_HOST_DEPTH)):
+				push_error("'%s' could not be read back from a file" % address.c_escape())
+				return false
+			_texts[address] = text
+	return true
 
 
-## The storage of a list to_list() gave, read back; null when any of it is not such an object.
+## Every object as a JSON list, for the host's file; "" when one of them could not be read back.
+func to_text() -> String:
+	if not prove():
+		return ""
+	var texts := PackedStringArray()
+	for address: String in _objects:
+		texts.append(_texts[address])
+	return "[%s]" % ",".join(texts)
+
+
+## The storage of a list to_text() gave, read back; null when any of it is not such an object.
 static func from_list(objects: Variant) -> HostStorage:
 	if typeof(objects) != TYPE_ARRAY:
 		return null
 	var storage := HostStorage.new()
 	for entry: Variant in objects:
-		if typeof(entry) != TYPE_DICTIONARY:
+		if not _is_object(entry):
 			return null
-		var object: Dictionary = entry
-		if _fault(object.get("collection"), object.get("key"), object.get("user_id"), object.get("value"),
-				object.get("read"), object.get("write")) != "" or not Backend.is_text(object.get("version")) \
-				or typeof(object.get("create_time")) != TYPE_INT or typeof(object.get("update_time")) != TYPE_INT:
-			return null
-		storage._objects[_address(object["collection"], object["key"], object["user_id"])] = object
+		var address := _address(entry["collection"], entry["key"], entry["user_id"])
+		storage._objects[address] = entry
+		storage._texts[address] = JSON.stringify(entry)
 	return storage
+
+
+func _take(staged: Dictionary[String, Dictionary]) -> void:
+	_objects.merge(staged, true)
+	for address: String in staged:
+		_texts.erase(address)
+	writes += 1
+
+
+## Whether a value read back (Backend.read_json) is an object as _object makes them.
+static func _is_object(value: Variant) -> bool:
+	if typeof(value) != TYPE_DICTIONARY:
+		return false
+	var object: Dictionary = value
+	return _fault(object.get("collection"), object.get("key"), object.get("user_id"), object.get("value"),
+		object.get("read"), object.get("write")) == "" and Backend.is_text(object.get("version")) \
+		and typeof(object.get("create_time")) == TYPE_INT and typeof(object.get("update_time")) == TYPE_INT
 
 
 static func _object(before: Dictionary, collection: String, key: String, user_id: String, value: Dictionary,

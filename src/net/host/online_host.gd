@@ -27,7 +27,7 @@ const ANSWERS_KEPT := 32
 const OPEN_CALLS: Array[String] = ["authenticate", "refresh_session"]
 
 var storage: HostStorage = HostStorage.new()
-## Set by every request that changed what to_dict() holds; the transport clears it when it saves.
+## Set by every request that changed what to_text() holds; the transport clears it when it saves.
 var changed: bool = false
 
 ## Device id -> user id, and user id -> {"username", "create_time"}.
@@ -36,6 +36,8 @@ var _users: Dictionary = {}
 ## User id -> the last answers given to calls with a request_id, oldest first:
 ## [[RPC id, request id, answer], ...].
 var _answers: Dictionary = {}
+## User id -> the texts of those entries in the host's file, "" until one is made.
+var _answer_texts: Dictionary = {}
 ## The key every token is made with (_make_token). Kept with the rest, never sent.
 var _secret: String
 ## Token -> {"user_id", "expires_at"}, for each kind. Not saved: a client signs in again.
@@ -73,7 +75,10 @@ func answer(text: String, at: int) -> String:
 	if not Backend.is_text(request.get("token", ""), 0):
 		return JSON.stringify(failure(BackendResult.INVALID, "the token must be a text"))
 	var token: String = request.get("token", "")
-	return JSON.stringify(handle(user_of(token, at), request, at))
+	var result := JSON.stringify(handle(user_of(token, at), request, at))
+	if changed:
+		_prove()
+	return result
 
 
 ## The user a token is for; "" for an unknown or an expired one.
@@ -116,12 +121,43 @@ static func failure(code: String, message: String) -> Dictionary:
 	return {"ok": false, "code": code, "message": message}
 
 
-func to_dict() -> Dictionary:
-	return {"version": SAVE_VERSION, "secret": _secret, "devices": _devices, "users": _users,
-		"answers": _answers, "objects": storage.to_list()}
+## Everything kept, as JSON text; "" when something in it could not be read back, with an error logged:
+## a file that could not would lose everything in it. The objects and the answers are made into text
+## and proven once each, by the request that changed them (answer), so this only puts them together. A
+## transport calls it after each request, on the worker, and on the main thread only as it stops, or to
+## try again after a write that failed.
+func to_text() -> String:
+	var rest := {"version": SAVE_VERSION, "secret": _secret, "devices": _devices, "users": _users}
+	var text := JSON.stringify(rest)
+	var back := Backend.read_json(text, Backend.MAX_HOST_DEPTH)
+	if not _are_users(back.get("users")) or not _are_devices(back.get("devices"), back["users"]):
+		push_error("The accounts could not be read back from a file")
+		return ""
+	if not _prove():
+		return ""
+	var by_user := PackedStringArray()
+	for user: String in _answers:
+		by_user.append("%s:[%s]" % [JSON.stringify(user), ",".join(PackedStringArray(_answer_texts[user]))])
+	var objects := storage.to_text()
+	return '%s,"answers":{%s},"objects":%s}' % [text.left(-1), ",".join(by_user), objects]
 
 
-## A host from to_dict() output read back (Backend.read_json, to MAX_HOST_DEPTH); null for anything
+## Makes the text of every object and every answer that has none, and reads each back; whether all of
+## them can be.
+func _prove() -> bool:
+	for user: String in _answers:
+		var texts: Array = _answer_texts[user]
+		for i: int in texts.size():
+			if texts[i] == "":
+				var text := JSON.stringify(_answers[user][i])
+				if not _is_kept(Backend.read_json('{"kept":%s}' % text, Backend.MAX_HOST_DEPTH).get("kept")):
+					push_error("An answer of '%s' could not be read back from a file" % _answers[user][i][0])
+					return false
+				texts[i] = text
+	return storage.prove()
+
+
+## A host from to_text() output read back (Backend.read_json, to MAX_HOST_DEPTH); null for anything
 ## else, another version included. Every part is checked before any of it is kept, so a host never
 ## stands on a file it cannot run from.
 static func from_dict(data: Dictionary) -> OnlineHost:
@@ -139,6 +175,8 @@ static func from_dict(data: Dictionary) -> OnlineHost:
 	host._devices = data["devices"]
 	host._users = users
 	host._answers = data["answers"]
+	for user: String in host._answers:
+		host._answer_texts[user] = host._answers[user].map(func(entry: Array) -> String: return JSON.stringify(entry))
 	host.storage = kept
 	return host
 
@@ -294,9 +332,12 @@ func _keep_answer(user_id: String, id: String, request_id: String, result: Dicti
 	if not _answers.has(user_id):
 		_answers[user_id] = []
 	var kept: Array = _answers[user_id]
+	var texts: Array = _answer_texts.get_or_add(user_id, [])
 	kept.append([id, request_id, result])
+	texts.append("")
 	if kept.size() > ANSWERS_KEPT:
 		kept.remove_at(0)
+		texts.remove_at(0)
 	changed = true
 
 
@@ -305,7 +346,7 @@ func _ping(_user_id: String, _body: Dictionary, _at: int) -> Dictionary:
 	return success()
 
 
-# The shapes of a file's parts, as to_dict() writes them.
+# The shapes of a file's parts, as to_text() writes them.
 
 static func _is_int(value: Variant) -> bool:
 	return typeof(value) == TYPE_INT
@@ -342,10 +383,14 @@ static func _are_answers(value: Variant, users: Dictionary) -> bool:
 		if not users.has(user) or typeof(answers[user]) != TYPE_ARRAY:
 			return false
 		for entry: Variant in answers[user]:
-			if typeof(entry) != TYPE_ARRAY or (entry as Array).size() != 3 or not Backend.is_text(entry[0]) \
-					or not Backend.is_text(entry[1]) or not _is_answer(entry[2]):
+			if not _is_kept(entry):
 				return false
 	return true
+
+
+static func _is_kept(entry: Variant) -> bool:
+	return typeof(entry) == TYPE_ARRAY and (entry as Array).size() == 3 and Backend.is_text(entry[0]) \
+		and Backend.is_text(entry[1]) and _is_answer(entry[2])
 
 
 ## What a handler may give and a file may hold: the same, so an answer kept can be read back.

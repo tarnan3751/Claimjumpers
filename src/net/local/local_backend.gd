@@ -72,7 +72,7 @@ func setup(path: String, clock: Callable, fault_plan: FaultPlan) -> void:
 	_clock = clock
 	faults = fault_plan
 	if path != "" and FileAccess.file_exists(path):
-		var kept := _read_back(FileAccess.get_file_as_string(path))
+		var kept := OnlineHost.from_dict(read_json(FileAccess.get_file_as_string(path), MAX_HOST_DEPTH))
 		if kept == null:
 			push_warning("The local server's file is unreadable, starting a new one")
 			_unsaved = true
@@ -235,15 +235,8 @@ func _saved(error: Error) -> void:
 		push_warning("Could not save the local server: %s" % error_string(error))
 
 
-## What is written is first read as the next start will read it: a file that could not be would lose
-## everything in it, where one not written loses what changed since the last.
+## Nothing is written that could not be read back (OnlineHost.to_text): the file as it was loses only
+## what changed since.
 static func write_file(path: String, host: OnlineHost) -> Error:
-	var text := JSON.stringify(host.to_dict())
-	if _read_back(text) == null:
-		push_error("The local server holds something its file could not give back")
-		return ERR_INVALID_DATA
-	return AtomicFile.write(path, text)
-
-
-static func _read_back(text: String) -> OnlineHost:
-	return OnlineHost.from_dict(read_json(text, MAX_HOST_DEPTH))
+	var text := host.to_text()
+	return AtomicFile.write(path, text) if text != "" else ERR_INVALID_DATA

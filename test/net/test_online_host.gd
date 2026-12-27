@@ -306,7 +306,7 @@ func test_every_argument_is_checked() -> void:
 
 ## The host as its file gives it back; null when it cannot.
 func _reloaded() -> OnlineHost:
-	return OnlineHost.from_dict(Backend.read_json(JSON.stringify(host.to_dict()), Backend.MAX_HOST_DEPTH))
+	return OnlineHost.from_dict(Backend.read_json(host.to_text(), Backend.MAX_HOST_DEPTH))
 
 
 ## Every code point to U+02FF, raw and as an escape, in a name, a key and a value: refused at the door
@@ -331,7 +331,7 @@ func test_no_text_makes_the_file_unreadable() -> void:
 			var again := _reloaded()
 			assert_true(again != null, "U+%04X reloads" % code)
 			if again != null:
-				assert_eq(JSON.stringify(again.to_dict()), JSON.stringify(host.to_dict()), "U+%04X" % code)
+				assert_eq(again.to_text(), host.to_text(), "U+%04X" % code)
 				assert_eq(again._users.size(), 2 if signed.ok else 1)
 		assert_true(out == 0 or out == shapes.size(), "U+%04X is refused however it is written, or never" % code)
 		if out > 0:
@@ -384,7 +384,7 @@ func test_everything_the_host_stores_is_loaded_again() -> void:
 		_ask(me, "rpc", {"id": id, "payload": {"request_id": "r", "values": values}})
 	var again := _reloaded()
 	assert_true(again != null)
-	assert_eq(JSON.stringify(again.to_dict()), JSON.stringify(host.to_dict()))
+	assert_eq(again.to_text(), host.to_text())
 	assert_eq(again.storage.find("attacks", "a1", "")["value"], {"state": "open"})
 	assert_eq(again.storage.find(long, long, long)["value"], {"n": 2})
 	host = again
@@ -394,7 +394,7 @@ func test_everything_the_host_stores_is_loaded_again() -> void:
 
 ## The server's own code is held to the same, and told so where nobody can miss it.
 func test_the_server_cannot_store_what_it_could_not_load() -> void:
-	var before := JSON.stringify(host.to_dict())
+	var before := host.to_text()
 	var deep: Variant = 1
 	for i: int in Backend.MAX_DEPTH:
 		deep = [deep]
@@ -421,7 +421,7 @@ func test_the_server_cannot_store_what_it_could_not_load() -> void:
 		assert_eq(_code(_ask(me, "rpc", {"id": "bad", "payload": {}})), BackendResult.INTERNAL, str(answer))
 	OS.remove_logger(logged)
 	assert_eq(logged.count, wrong, "each one an error in the log")
-	assert_eq(JSON.stringify(host.to_dict()), before, "and nothing kept")
+	assert_eq(host.to_text(), before, "and nothing kept")
 
 
 func test_a_host_needs_a_secret_and_a_token() -> void:
@@ -463,7 +463,7 @@ func test_a_request_id_runs_once_a_user() -> void:
 	assert_eq(_ask(me, "rpc", {"id": "other", "payload": {"request_id": "r1"}})["payload"]["other"], true,
 		"nor is another call's")
 	assert_eq(other_runs[0], 1)
-	host = OnlineHost.from_dict(Backend.read_json(JSON.stringify(host.to_dict())))
+	host = OnlineHost.from_dict(Backend.read_json(host.to_text()))
 	host.add_rpc("count", func(_user: String, _body: Dictionary, _at: int) -> Dictionary: return OnlineHost.success({"n": 99}))
 	assert_eq(_ask(me, "rpc", call_args)["payload"]["n"], 1, "a restarted host still knows")
 	for i: int in OnlineHost.ANSWERS_KEPT:
@@ -473,8 +473,8 @@ func test_a_request_id_runs_once_a_user() -> void:
 
 func test_a_host_survives_its_file() -> void:
 	_write(me, {"value": {"n": 7, "list": [1, 2]}})
-	var again := OnlineHost.from_dict(Backend.read_json(JSON.stringify(host.to_dict())))
-	assert_eq(JSON.stringify(again.to_dict()), JSON.stringify(host.to_dict()))
+	var again := OnlineHost.from_dict(Backend.read_json(host.to_text()))
+	assert_eq(again.to_text(), host.to_text())
 	host = again
 	assert_eq(_sign_in(DEVICE)["user_id"], me)
 	assert_eq(_read(me)[0]["value"], {"n": 7, "list": [1, 2]})
@@ -484,12 +484,12 @@ func test_a_file_no_host_wrote_gives_none() -> void:
 	_write(me, {})
 	host.add_rpc("echo", func(_user: String, body: Dictionary, _at: int) -> Dictionary: return OnlineHost.success(body))
 	_ask(me, "rpc", {"id": "echo", "payload": {"request_id": "r"}})
-	var good := JSON.stringify(host.to_dict())
+	var good := host.to_text()
 	assert_true(OnlineHost.from_dict(Backend.read_json(good)) != null)
 	assert_true(OnlineHost.from_dict({}) == null)
 	assert_true(OnlineHost.from_dict({"devices": []}) == null)
 	assert_true(OnlineHost.from_dict({"objects": [1]}) == null)
-	var object: Dictionary = host.to_dict()["objects"][0]
+	var object: Dictionary = Backend.read_json(good)["objects"][0]
 	var wrong := {
 		"version": [null, 0, 2, "1", [], true],
 		"secret": [null, "", 3],
