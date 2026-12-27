@@ -52,7 +52,7 @@ notifications.
 | 2 | PvP underneath: the base's snapshot and its sync, attacks begun, submitted and settled, the simulated players | Built 2026-12-26 |
 | 3 | PvP in the game: players' planets in the system, scouting, the attack and its result, its row in the Battle log and its replay | Built 2026-12-26 |
 | 4 | The loopback server, and two games run against it | Built 2026-12-27 |
-| 5 | Attacked while away: simulated raids, shields, the defence log, the replay viewer | Planned |
+| 5 | Attacked while away: simulated raids, shields, the defence log and its replays | Built 2026-12-27 |
 | 6 | Revenge and the league | Planned |
 | 7 | Alliances | Planned |
 | 8 | Chat | Planned |
@@ -185,7 +185,39 @@ did not and are as they were. The client did, in how it lost a session, and it b
   be set right before it can go online.
 - **A release build has no way to a loopback server**, and a debug build's leads to this machine alone.
 
-## 8. To check before the adapter
+## 8. Decisions of slice 5
+
+- **A raid is an attack by the rules that are there.** The simulated player is given an army and a script;
+  everything else is what a player's attack goes through. So what is seen, the loss, the shield, the
+  replay, is what a real raid will show, and nothing of it is thrown away when there are players enough.
+- **Raids are worked out as the player comes back**, from what is stored and the time, as late attacks are closed.
+  No timer runs, and a server that was off for a week gives the same raids as one that was on.
+- **They are fought on the base as it was stored**, before the base that comes back is taken. The client is
+  told that there is more and asks again: the player plays on, and sees the first events within a second.
+- **A raid is stored whole.** Begun, fought and settled in one batch, it leaves no lock and no open attack
+  for a killed game to find.
+- **The report waits for the last raid**, so an absence is told of once, all together.
+- **A raid on request is no RPC.** The fake has a method for it, and a socket carries only calls.
+- **A defence has a colour of its own**, the shield's blue, which nothing else on the HUD wears.
+- **The shield's chip stands under the Log button.** The top row is full at a phone's width.
+
+**Open, for the maintainer**, each a number in `data/online.json` and untuned:
+
+- `raids.per_absence` 3, `wait_seconds` 1,800 and `spread_seconds` 3,600: how often a player who is away is
+  raided. The wait holds after a raid that won no star too, which earns no shield; without it three
+  could fall in a row.
+- `raids.housing_pct` 60 to 100 and `kinds` 3: how strong a raider is. On simulated bases of Command
+  Center 3 to 10 between 39 and 75 in a hundred win a star; on the template base none does.
+- What a failed raid is worth. The player raided gains `league.loss_points` less the shift of up to `max_shift`,
+  at least 10 points, and nothing limits how often. The template base, away in stretches of 95 minutes for 7.9
+  days, took 135 raids and went from 1,000 points to 2,483, and was still gaining about 160 a day. The league's
+  slice has to settle it.
+- Raiders bring no abilities, and any simulated player in reach may raid, one the player has just
+  beaten included.
+
+Left for later slices: revenge on a raider; a push notification of a raid, which needs a phone's own service.
+
+## 9. To check before the adapter
 
 The entries marked † in `docs/reference/online.md`: the endpoints' names, that a storage batch is
 written whole or not at all, how a lost version is told from a refused permission, the lengths

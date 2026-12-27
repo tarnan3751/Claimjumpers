@@ -149,13 +149,13 @@ or `data/`.
 | Core and economy: catalog, base state, commands, timers, production, grid, seeded RNG | `src/core/` | `docs/reference/core-economy.md` |
 | Battle sim: the setup and replay, ticks, pathing, targeting, defences, specials, traps, loot, the result, determinism | `src/core/battle/` | `docs/reference/battle.md` |
 | Expeditions: the sector, scans, the outpost generator, loot profiles, clearing a field | `src/core/expedition/` | `docs/reference/expeditions.md` |
-| Online rules: who a player can attack, beginning and settling an attack for both sides, shields, league points, the objects a server stores | `src/core/online/`, `data/online.json` | `docs/reference/online-rules.md` |
+| Online rules: who a player can attack, beginning and settling an attack for both sides, shields, league points, simulated raids, the objects a server stores | `src/core/online/`, `data/online.json` | `docs/reference/online-rules.md` |
 | Data format: `rules.json`, `buildings.json`, `online.json`, the fixtures, the save file | `data/`, `test/support/fixtures/` | `docs/reference/data-format.md` |
 | Online: the backend interface and its Nakama mapping, the client and its session, the base's sync, an attack on a player, the time source, the server's host and its functions, the in-process fake, its faults and its simulated players | `src/net/` | `docs/reference/online.md` |
 | Input and camera: the scene, camera, gestures, placement, views | `src/game/` (all but the HUD's, the art style's, the battle view's and the profile's files) | `docs/reference/input-camera.md` |
 | Battle view: the battle scene, driving the sim, the field and its falls, the units' MultiMeshes, the weapons, shots and impacts, deploying, the practice raid, replays | `src/game/battle_view.gd`, `battle_units.gd`, `battle_effects.gd`, `weapons.gd`, `src/game/models/rubble.gd` | `docs/reference/battle-view.md` |
 | Art style: the look, light, colours, the material kit, `LowPolyMesh`, outlines, models, unit models, planets, a raid's ground in its planet's colours and on its kind of land, a planet's scenery, a gas giant's cloud sea, the system screen's sky, animation, the construction drone, view states | `src/game/models/`, `unit_models.gd`, `planet_models.gd`, `ground_palette.gd`, `biome.gd`, `space_backdrop.gd`, `construction_drone.gd`, `src/game/*.gdshader*`, `material_kit.gd`, `surf.gd`, `motion.gd`, `rig.gd`, `low_poly_mesh.gd`, `assets/textures/kit/`, `assets/textures/*.png`, `tools/gen_textures.gd` | `docs/reference/art-style.md` |
-| HUD: the theme and fonts, top bar (meters, drone meter), Build button and build panel, Train button and Train panel, place bar, info panel, toasts, the cards' pictures, the attack HUD, the Expedition button and the system map (the planetary system: raid targets, the system view and its camera, the target sheet, the outposts' layouts), the Battle log and its replays' buttons | `src/game/hud.gd`, `battle_hud.gd`, `hud_icon.gd`, `ink_box.gd`, `drone_ring.gd`, `model_preview.gd`, `system_map.gd`, `system_view.gd`, `system_camera.gd`, `raid_target.gd`, `raid_targets.gd`, `target_sheet.gd`, `outpost_layouts.gd`, `battle_log.gd`, `battle_log_row.gd`, `online_text.gd`, `meter.gdshader`, `locked.gdshader`, `starmap.gdshader`, `format.gd`, `assets/fonts/`, `assets/textures/emblems.png` | `docs/reference/hud.md` |
+| HUD: the theme and fonts, top bar (meters, drone meter), Build button and build panel, Train button and Train panel, place bar, info panel, toasts, the cards' pictures, the attack HUD, the Expedition button and the system map (the planetary system: raid targets, the system view and its camera, the target sheet, the outposts' layouts), the Battle log and its replays' buttons, the defence report, the shield's chip | `src/game/hud.gd`, `battle_hud.gd`, `hud_icon.gd`, `ink_box.gd`, `drone_ring.gd`, `model_preview.gd`, `system_map.gd`, `system_view.gd`, `system_camera.gd`, `raid_target.gd`, `raid_targets.gd`, `target_sheet.gd`, `outpost_layouts.gd`, `battle_log.gd`, `battle_log_row.gd`, `defence_report.gd`, `online_text.gd`, `meter.gdshader`, `locked.gdshader`, `starmap.gdshader`, `format.gd`, `assets/fonts/`, `assets/textures/emblems.png` | `docs/reference/hud.md` |
 | Audio: the sound identity, the recipes and the generator that renders them, the `Audio` node (voices, buses, cooldowns, loops, music, stings, volume settings), the hooks | `src/game/audio.gd`, `sounds.gd`, `tools/gen_sounds.gd`, `assets/audio/` | `docs/reference/audio.md` |
 | Testing and tools: runner, fixtures, gate, harness, the profile, landing, API dump | `test/`, `tools/`, `src/game/profile.gd` | `docs/reference/testing-tools.md`, `tools/harness/README.md` |
 
@@ -213,7 +213,7 @@ makes server-side validation and replayable PvP possible later, so treat these a
   requires_lab, hp, damage, fire_ms, range_units) and `abilities.json` (per ability: effect,
   make_seconds, requires_foundry, radius_units; per level: make_cost, the effect's numbers, and
   the research fields as for units) and `online.json` (the online rules' numbers: matchmaking,
-  attack, shield, league; placeholders until they are tuned).
+  attack, shield, raids, league; placeholders until they are tuned).
 - The server will load the same files. Change numbers here, not in code.
 - `Catalog` converts JSON numbers to ints on load (Godot parses all JSON numbers as float).
   `test_shipped_data_is_valid` checks the real files.
@@ -240,7 +240,7 @@ src/game/        main, template_base, iso_camera, world_input, placement_control
                  battle_view, battle_units, battle_effects, weapons, battle_hud,
                  motion, rig, material_kit, hud, hud_icon, ink_box, drone_ring, format, model_preview, profile, audio,
                  sounds, system_map, system_view, system_camera, raid_target, raid_targets, target_sheet,
-                 outpost_layouts, battle_log, battle_log_row, online_text, planet_models, ground_palette, biome, space_backdrop, toon.gdshader,
+                 outpost_layouts, battle_log, battle_log_row, defence_report, online_text, planet_models, ground_palette, biome, space_backdrop, toon.gdshader,
                  toon_move.gdshader, toon_body.gdshaderinc, toon_common.gdshaderinc, effects.gdshaderinc, ink.gdshader,
                  ink_move.gdshader, ink_body.gdshaderinc, holo.gdshader, holo_move.gdshader, holo_body.gdshaderinc,
                  ground.gdshader, terrain.gdshader, field_marks.gdshaderinc, ground_pattern.gdshaderinc,
