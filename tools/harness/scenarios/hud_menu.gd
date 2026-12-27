@@ -142,11 +142,14 @@ func run(main: MainScript) -> void:
 	await open_build_menu(main)
 	hud.entry_button("crystal_harvester").pressed.emit()
 	before = heard_counts(main)
+	var tapped_at := Motion.clock()
 	await tap_screen(main, hud.place_button().get_global_rect().get_center())
 	check_heard(main, before, &"ui_tap", 1, "Place tapped")
 	check_heard(main, before, &"place_ok", 1, "Place tapped")
 	var flash_at: float = _meter_shader(hud, "metal").get_shader_parameter(&"flash_time")
-	check(absf(Motion.clock() - flash_at) < 0.05, "the purchase flashed the metal meter at %.2f s (now %.2f s)" % [flash_at, Motion.clock()])
+	# Between the tap and now, however long the frame that builds the harvester's site takes.
+	check(flash_at >= tapped_at and flash_at <= Motion.clock(), "the purchase flashed the metal meter at %.2f s (tapped at %.2f s, now %.2f s)"
+		% [flash_at, tapped_at, Motion.clock()])
 	await screenshot("purchase-flash")
 	say("flash shot %.2f s after the purchase" % (Motion.clock() - flash_at))
 	await wait_seconds(main, Hud.MENU_CLOSE_SECONDS)
