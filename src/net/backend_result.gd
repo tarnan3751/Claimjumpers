@@ -49,10 +49,17 @@ static func failure(error: String, reason: String = "") -> BackendResult:
 
 ## A host's answer (OnlineHost.answer), as text; `internal` for one that is not an answer.
 static func parse(text: String) -> BackendResult:
-	var answer := Backend.read_json(text, Backend.MAX_HOST_DEPTH)
-	if answer.get("ok") != true:
-		return failure(str(answer.get("code", INTERNAL)), str(answer.get("message", "")))
-	var body: Variant = answer.get("payload")
-	if typeof(body) != TYPE_DICTIONARY:
-		return failure(INTERNAL, "the answer's payload is not an object")
-	return success(body)
+	var result := of(Backend.read_json(text, Backend.MAX_HOST_DEPTH))
+	return result if result != null else failure(INTERNAL, "that is no answer")
+
+
+## An answer already read: {"ok": true, "payload": an object} or {"ok": false, "code", "message"}, texts
+## and the code not empty; null for anything else, whoever sent it.
+static func of(answer: Dictionary) -> BackendResult:
+	if typeof(answer.get("ok")) != TYPE_BOOL:
+		return null
+	if answer["ok"]:
+		return success(answer["payload"]) if typeof(answer.get("payload")) == TYPE_DICTIONARY else null
+	if typeof(answer.get("code")) != TYPE_STRING or answer["code"] == "" or typeof(answer.get("message")) != TYPE_STRING:
+		return null
+	return failure(answer["code"], answer["message"])

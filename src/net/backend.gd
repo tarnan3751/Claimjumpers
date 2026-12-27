@@ -29,6 +29,11 @@ enum Kind { HTTP, SOCKET }
 ## socket.max_message_size_bytes and socket.max_request_size_bytes.
 const MAX_SOCKET_BYTES := 4096
 const MAX_HTTP_BYTES := 256 * 1024
+## The longest answer, in bytes of its JSON text, which a host holds itself to: ours, not Nakama's. A
+## client reads an answer on its main thread, and one this long made of the smallest values there are takes
+## about 0.2 s on the development Mac. The largest the game asks for is 37 KB (docs/reference/online.md,
+## **Limits**).
+const MAX_ANSWER_BYTES := 511 * 1024
 ## The most entries a list call may ask for (Nakama refuses a limit outside 1 to 100), and the most objects
 ## a read may name.
 const MAX_PAGE := 100
@@ -99,7 +104,11 @@ func list_objects(collection: String, user_id: String, limit: int = MAX_PAGE, cu
 ## to the attempt's purpose, so repeating it after a timeout gives the first answer again.
 func call_rpc(id: String, body: Dictionary = {}) -> BackendResult:
 	var result := await _send(Kind.HTTP, "rpc", {"id": id, "payload": body})
-	result.server_time = int(result.payload.get("server_time", 0))
+	if not result.ok:
+		return result
+	if typeof(result.payload.get("server_time")) != TYPE_INT:
+		return BackendResult.failure(BackendResult.INTERNAL, "the answer has no server_time")
+	result.server_time = result.payload["server_time"]
 	return result
 
 
@@ -192,6 +201,16 @@ static func is_plain(value: Variant, max_depth: int = MAX_DEPTH) -> bool:
 ## Whether `value` is a text of `least` to `most` characters.
 static func is_text(value: Variant, least: int = 1, most: int = TEXT_MAX) -> bool:
 	return typeof(value) == TYPE_STRING and (value as String).length() >= least and (value as String).length() <= most
+
+
+## Whether `value` is a notification as notification_received gives one, every part of its type.
+static func is_notice(value: Variant) -> bool:
+	if typeof(value) != TYPE_DICTIONARY:
+		return false
+	var notice: Dictionary = value
+	return is_text(notice.get("id")) and is_text(notice.get("subject")) and typeof(notice.get("code")) == TYPE_INT \
+		and typeof(notice.get("content")) == TYPE_DICTIONARY and is_text(notice.get("sender_id"), 0) \
+		and typeof(notice.get("create_time")) == TYPE_INT
 
 
 ## Whether a value is of JSON's types, at most `max_depth` objects and lists deep, every number finite

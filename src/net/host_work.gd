@@ -24,8 +24,13 @@ var read: OnlineHost = null
 func run() -> void:
 	if host == null:
 		read = read_file(path)
-		return
-	answer = host.answer(text, at)
+	else:
+		serve(OnlineHost.read_request(text))
+
+
+## Answers a request read (OnlineHost.read_request), and writes what it changed.
+func serve(given: Dictionary) -> void:
+	answer = host.answer_read(given, at)
 	if host.changed and tidy.is_valid():
 		tidy.call()
 	if not write_file(path, host):

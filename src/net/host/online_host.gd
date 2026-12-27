@@ -67,23 +67,44 @@ func add_rpc(id: String, handler: Callable) -> void:
 ## One request as text ({"token", "call", "args"}) to its answer as text: {"ok": true, "payload"}
 ## or {"ok": false, "code", "message"}.
 func answer(text: String, at: int) -> String:
-	if _secret == "":
-		return JSON.stringify(failure(BackendResult.INTERNAL, "the host has no secret"))
+	return answer_read(read_request(text), at)
+
+
+## The first half of answer(): the text read, once, as {"request", "refusal"}, for a transport with something
+## of its own in the envelope. `request` is {} for a text that is none; `refusal` is the failure() that
+## answers one the host will not take, {} for the rest.
+static func read_request(text: String) -> Dictionary:
 	var size := text.to_utf8_buffer().size()
 	if size > Backend.MAX_HTTP_BYTES:
-		return JSON.stringify(failure(BackendResult.TOO_LARGE, "%d bytes, over %d" % [size, Backend.MAX_HTTP_BYTES]))
+		return {"request": {},
+			"refusal": failure(BackendResult.TOO_LARGE, "%d bytes, over %d" % [size, Backend.MAX_HTTP_BYTES])}
 	var request := Backend.read_json(text)
-	if size > Backend.MAX_SOCKET_BYTES and str(request.get("call")) in SOCKET_CALLS:
-		return JSON.stringify(failure(BackendResult.TOO_LARGE, "%d bytes, over %d" % [size, Backend.MAX_SOCKET_BYTES]))
+	var refusal := {}
 	if request.is_empty():
-		return JSON.stringify(failure(BackendResult.INVALID,
-			"the request is not a JSON object, or is too deep, or holds a number too large or a control character"))
-	if not Backend.is_text(request.get("token", ""), 0):
-		return JSON.stringify(failure(BackendResult.INVALID, "the token must be a text"))
+		refusal = failure(BackendResult.INVALID,
+			"the request is not a JSON object, or is too deep, or holds a number too large or a control character")
+	elif size > Backend.MAX_SOCKET_BYTES and str(request.get("call")) in SOCKET_CALLS:
+		refusal = failure(BackendResult.TOO_LARGE, "%d bytes, over %d" % [size, Backend.MAX_SOCKET_BYTES])
+	elif not Backend.is_text(request.get("token", ""), 0):
+		refusal = failure(BackendResult.INVALID, "the token must be a text")
+	return {"request": request, "refusal": refusal}
+
+
+## The second half: the answer, as text, to what read_request() gave.
+func answer_read(given: Dictionary, at: int) -> String:
+	if _secret == "":
+		return JSON.stringify(failure(BackendResult.INTERNAL, "the host has no secret"))
+	if not (given["refusal"] as Dictionary).is_empty():
+		return JSON.stringify(given["refusal"])
+	var request: Dictionary = given["request"]
 	var token: String = request.get("token", "")
 	var result := JSON.stringify(handle(user_of(token, at), request, at))
 	if changed:
 		_prove()
+	var size := result.to_utf8_buffer().size()
+	if size > Backend.MAX_ANSWER_BYTES:
+		return JSON.stringify(failure(BackendResult.INTERNAL,
+			"the answer is %d bytes, over %d" % [size, Backend.MAX_ANSWER_BYTES]))
 	return result
 
 
