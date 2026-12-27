@@ -125,6 +125,11 @@ static func is_answer(id: String, payload: Dictionary) -> bool:
 		return fits(event, EVENTS.get(event["op"], {})))
 
 
+## Whether `value` is a whole number, below 0 or not, one JSON holds exactly.
+static func is_whole(value: Variant) -> bool:
+	return typeof(value) in [TYPE_INT, TYPE_FLOAT] and BaseState.bounded_whole(abs(value)) >= 0
+
+
 ## Whether `value` is of `shape`. It goes as deep as the shape does, whatever the value.
 static func fits(value: Variant, shape: Variant) -> bool:
 	match typeof(shape):

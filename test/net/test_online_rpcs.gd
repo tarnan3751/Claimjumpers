@@ -570,6 +570,78 @@ func test_a_guard_of_an_attack_that_is_gone_keeps_nobody_from_attacking() -> voi
 		assert_eq([world.stored("guard", ann, ann)["attacking"], world.stored("guard", bob, bob)["lock"]], [{}, {}], whose)
 
 
+## A take-over that an earlier run of the game asked for goes through while no device has put a base here since it was
+## last in step, whatever the server did to the one that is; and is a conflict once one has.
+func test_a_take_over_of_an_earlier_run_is_held_to_what_was_known() -> void:
+	var known := OnlineRpcs._puts(world.stored("base", bob, bob))
+	var hers := OnlineRpcs._puts(world.stored("base", ann, ann))
+	var ticket := world.begin(ann, bob).payload
+	assert_true(world.submit(ann, ticket, world.fight(ticket)).ok)
+	assert_eq([world.stored("base", bob, bob)["seq"], OnlineRpcs._puts(world.stored("base", bob, bob)),
+		world.stored("base", ann, ann)["seq"], OnlineRpcs._puts(world.stored("base", ann, ann))], [1, known, 1, hers], "no event counts")
+	var there := world.host.to_text()
+	var fresh := World.base(world.catalog, world.at - 100_001)
+	var take := func(more: Dictionary) -> BackendResult:
+		world.bases[bob] = fresh
+		return world.ask(bob, "base_sync", world.sync_body(bob, {"take_over": true, "starting": true}.merged(more)))
+	for bad: Variant in [-1.5, 1.5, 9007199254740992.0, -9007199254740992.0, "3", null, [], {}]:
+		assert_eq(take.call({"known": bad}).code, BackendResult.INVALID, "%s" % [bad])
+	assert_eq(OnlineRpcs._puts(world.stored("base", bob, bob)), known, "and nothing of it stored")
+	var left := []
+	for more: Dictionary in [{"known": known}, {"known": 9007199254740991}, {}]:
+		_back_to(there)
+		assert_eq(take.call(more).payload["events"], [{"op": "link", "account": bob, "seq": 1}], str(more))
+		left.append(JSON.stringify(world.stored("base", bob, bob)))
+	assert_eq([left[1], left[2]], [left[0], left[0]], "one that claims more gets what one asked for now does")
+	# The account goes on from another device, which may do no more than take over.
+	_back_to(there)
+	world.bases[bob] = World.base(world.catalog, world.at - 100_002)
+	assert_eq(world.ask(bob, "base_sync", world.sync_body(bob, {"take_over": true, "device": "another"})).payload["status"], OnlineApi.EVENTS)
+	var newer := JSON.stringify(world.stored("base", bob, bob))
+	for less: int in [known, 0, -1, -9007199254740991]:
+		assert_eq(take.call({"known": less}).payload["status"], OnlineApi.CONFLICT, str(less))
+	assert_eq([JSON.stringify(world.stored("base", bob, bob)), world.stored("guard", bob, bob)["device"]], [newer, "another"])
+	assert_eq(take.call({}).payload["status"], OnlineApi.EVENTS, "asked for now it is taken")
+
+
+func _back_to(text: String) -> void:
+	world.host = OnlineHost.from_dict(Backend.read_json(text, Backend.MAX_HOST_DEPTH))
+	for user: String in world.tokens:
+		world.host._tokens[world.tokens[user]] = {"user_id": user, "expires_at": 1 << 50}
+	world.rpcs = OnlineRpcs.new(world.host, world.catalog)
+
+
+## Its answer lost, a take-over is asked for again: it is done already, and what came in between is neither undone nor
+## done twice, whatever the base says of itself and whichever run asks.
+func test_a_take_over_asked_again_is_not_done_again() -> void:
+	for said: Dictionary in [{"account": "", "seq": 0}, {"account": bob, "seq": 0}, {"account": bob, "seq": 9}, {"account": "another", "seq": 0}]:
+		for is_later_run: bool in [false, true]:
+			_new_world()
+			var more := {"known": OnlineRpcs._puts(world.stored("base", bob, bob))} if is_later_run else {}
+			var fresh := World.base(world.catalog, world.at - 100_001)
+			fresh.online_account = said["account"]
+			fresh.online_seq = said["seq"]
+			world.bases[bob] = fresh
+			var metal := fresh.resources["metal"]
+			var what := "%s, %s" % [said, more]
+			var ask := {"take_over": true, "starting": true}.merged(more)
+			assert_eq(world.ask(bob, "base_sync", world.sync_body(bob, ask)).payload["events"], [{"op": "link", "account": bob, "seq": 0}], what)
+			world.set_guard(bob, {"shield_until": 0, "last_seen": 0})
+			var ticket := world.begin(ann, bob).payload
+			var settled := world.submit(ann, ticket, world.fight(ticket)).payload
+			var loot: int = settled["outcome"]["loot"]["metal"]
+			assert_true(loot > 0)
+			var stored := JSON.stringify(world.stored("base", bob, bob))
+			for time: int in 2:
+				assert_eq(world.ask(bob, "base_sync", world.sync_body(bob, ask)).payload["events"], [{"op": "link", "account": bob, "seq": 0}], what)
+				assert_eq(JSON.stringify(world.stored("base", bob, bob)), stored, what)
+			fresh.apply({"op": "link", "account": bob, "seq": 0}, world.at)
+			assert_eq(world.sync(bob)["status"], OnlineApi.OK, what)
+			assert_eq([fresh.online_seq, fresh.resources["metal"]], [1, metal - loot], what)
+			_same_base(bob)
+			assert_false(world.stored("inbox", bob, bob).has("tied"), what)
+
+
 ## Another server writes something the ending of that attack goes by, behind each read of the take-over: it is told of a
 ## conflict and stores nothing, rather than leave the last base's attack to end on the new one.
 func test_a_take_over_that_cannot_end_the_attack_takes_nothing() -> void:

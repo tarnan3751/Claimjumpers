@@ -89,6 +89,10 @@ signal raided(reason: String)
 enum Status { OFF, CONNECTING, ONLINE, OFFLINE }
 
 const BEAT_SECONDS := 45
+## Refusals of a sync that say nothing about its base (_stop).
+const NOT_OF_THE_BASE: Array[String] = [OnlineApi.ERR_UPDATE, AttackRules.ERR_NO_RULES]
+## Less than any count of the bases put at a server (_known), and one JSON holds exactly.
+const NEVER_KNOWN := -9007199254740991
 const RETRY_MIN_SECONDS := 2
 const RETRY_MAX_SECONDS := 60
 ## A token this close to its end is renewed before a call uses it.
@@ -184,6 +188,18 @@ var _dirty: bool = true
 var _rev: int = -1
 var _first_sync: bool = true
 var _taking_over: bool = false
+## The take-over the server has not answered: {"sector": the seed of the base's sector, which says which base it is,
+## "known": _known as it was asked for}, {} for none. In the device's file, so that a game closed before the server heard
+## goes on taking over at the next start: this base never led to the stored one, and an ordinary sync would say that it
+## does. Two bases made within one second share a seed: were the game killed within that second, before the second one was
+## saved, the first would be taken for it and lose what a base that takes over loses. That is accepted.
+var _claim: Dictionary = {}
+## Whether that is one of a run before this. The account may have gone on elsewhere since, so the server is told what
+## was known when it was asked for, and holds it to that; one asked for in this run replaces whatever there is.
+var _is_claim_kept: bool = false
+## How often a device had put a base at the server (its `rev` less its `seq`) when this one was last in step, below 0
+## where the server had lost the one before; NEVER_KNOWN for never. In the device's file.
+var _known: int = NEVER_KNOWN
 ## Raids of the time away are still being fought at the server (_set_raided); and there may be defences that the
 ## log here has not.
 var _raided: bool = false
@@ -531,10 +547,15 @@ func mark_changed() -> void:
 ## server did to the other base stays with it, and so does an attack it had open: that is over here
 ## (attack_failed), and the server closes it as one never fought.
 func take_over() -> void:
+	if _base.is_valid():
+		_claim = {"sector": (_base.call() as BaseState).sector.sector_seed, "known": _known}
+		_is_claim_kept = false
 	_end_attack(OnlineApi.TAKEN_OVER)
 	stopped = ""
 	_taking_over = true
 	_dirty = true
+	if _backend != null:
+		_write_device()
 	if status == Status.ONLINE:
 		wake()
 
@@ -547,9 +568,16 @@ func _sync() -> String:
 	while left > 0:
 		left -= 1
 		var state: BaseState = _base.call()
+		if _taking_over and _claim.get("sector") != state.sector.sector_seed:
+			# Noted for a base that was never saved, the game closed first: the one before it is here still.
+			_taking_over = false
+			_claim = {}
+			_write_device()
 		var claiming := _taking_over
 		var body := {"battle_rules": _stamp, "device": _device_id.sha256_text().left(16), "account": state.online_account,
 			"seq": state.online_seq, "rev": _rev, "starting": _first_sync, "take_over": claiming}
+		if claiming and _is_claim_kept:
+			body["known"] = _claim["known"]
 		# None is taken while raids are still being fought.
 		if _dirty and (claiming or not _raided):
 			var save := state.to_dict()
@@ -571,6 +599,9 @@ func _sync() -> String:
 		match str(result.payload["status"]):
 			OnlineApi.OK:
 				_rev = result.payload["rev"]
+				if _known != _rev - int(body["seq"]):
+					_known = _rev - int(body["seq"])
+					_unwritten = true
 				player = result.payload["player"]
 				shield_until = result.payload["shield_until"]
 				_set_raided(false)
@@ -589,7 +620,10 @@ func _sync() -> String:
 			OnlineApi.EVENTS:
 				_set_raided(result.payload["more"])
 				if claiming and not _raided:
+					# Before the base has the events: should the game be closed in between, the server tells it again.
 					_taking_over = false
+					_claim = {}
+					_write_device()
 				if not _apply(result.payload["events"]):
 					return "events_not_applied"
 				# A full page, and the base further on for it: the rest is asked for now and not at the beat.
@@ -644,9 +678,16 @@ func _note_charge(events: Array) -> void:
 			_write_device()
 
 
+## The base is not kept in step any more, for `reason`. A take-over that waits (_claim) has its answer when the reason
+## speaks of the base, and the next start is an ordinary one: `conflict`, `superseded`, `bad_base`, `no_base`, and any this
+## game does not know. The others (NOT_OF_THE_BASE) are said before the server has looked at it, `update_required` and
+## `no_online_rules`, so it is asked again at the next start. `bad_clock` stops nothing.
 func _stop(reason: String) -> void:
 	stopped = reason
 	_taking_over = false
+	if not _claim.is_empty() and not NOT_OF_THE_BASE.has(reason):
+		_claim = {}
+		_write_device()
 	_raided = false
 	push_warning("The base is no longer kept in step with the server: " + reason)
 	# Nothing more can be sent of an attack that is open.
@@ -1228,6 +1269,13 @@ func _load_device() -> void:
 			and typeof(attack.get("commands")) == TYPE_ARRAY and typeof(attack.get("claimed")) == TYPE_DICTIONARY:
 		_attack = attack
 	chat.load_read(data.get("chat_read"))
+	if OnlineShapes.is_whole(data.get("known")):
+		_known = data["known"]
+	if OnlineShapes.fits(data.get("taking_over"), {"sector": TYPE_INT, "known": TYPE_INT}) \
+			and OnlineShapes.is_whole(data["taking_over"]["known"]):
+		_claim = data["taking_over"]
+		_is_claim_kept = true
+		_taking_over = true
 	if typeof(data.get("noticed")) == TYPE_ARRAY:
 		_noticed = data["noticed"]
 	if typeof(data.get("told")) == TYPE_ARRAY:
@@ -1241,6 +1289,10 @@ func _write_device() -> void:
 	var data := {"device_id": _device_id}
 	if not _attack.is_empty():
 		data["attack"] = _attack
+	if _known != NEVER_KNOWN:
+		data["known"] = _known
+	if not _claim.is_empty():
+		data["taking_over"] = _claim
 	if not _noticed.is_empty():
 		data["noticed"] = _noticed
 	if not chat.kept_read().is_empty():

@@ -113,6 +113,8 @@ static func _check(body: Dictionary, id: String) -> String:
 					or typeof(body.get("take_over")) != TYPE_BOOL \
 					or BaseState.bounded_whole(body.get("seq")) < 0 or typeof(body.get("rev")) != TYPE_INT:
 				return "account, seq, rev, starting and take_over are needed"
+			if not OnlineShapes.is_whole(body.get("known", 0)):
+				return "known must be a whole number"
 			if typeof(body.get("base", {})) != TYPE_DICTIONARY:
 				return "base must be an object"
 		"targets_find":
@@ -156,6 +158,11 @@ static func _check(body: Dictionary, id: String) -> String:
 ## from now on, whatever it was, tied to it at the number the server has reached. What the server did to
 ## the one before stays with that one, raids still due on it included, which come first; and an attack it
 ## had open is over.
+## Asked again by a base it was done for, one that has not heard its `link` (_is_unheard), it is not done again: the
+## `link` is told, and the next sync gives the events since, so none of them is undone.
+## One the game was closed on is asked for at a later start, and the account may have gone on elsewhere since: it says
+## in `known` how often a device had put a base here when this one was last in step (_puts), and is a `conflict` if one
+## has since. Without `known` it is asked for now, and whatever is stored goes.
 func _base_sync(user_id: String, body: Dictionary, at: int) -> Dictionary:
 	var account: String = body["account"]
 	var device: String = body["device"]
@@ -163,23 +170,29 @@ func _base_sync(user_id: String, body: Dictionary, at: int) -> Dictionary:
 	var upload: Dictionary = body.get("base", {})
 	var stored := _read(AttackRules.BASE, user_id, user_id)
 	var guard := _read(AttackRules.GUARD, user_id, user_id)
+	var inbox := _inbox(user_id)
+	var unheard := not stored.is_empty() and _is_unheard(inbox, body, stored)
 	if body["take_over"]:
 		if upload.is_empty():
 			return _rejected(OnlineApi.ERR_NO_BASE)
+		if not unheard and body.has("known") and not stored.is_empty() and _puts(stored) > int(body["known"]):
+			return _status(OnlineApi.CONFLICT)
 		if _has_raids_due(user_id, at):
 			return _status(OnlineApi.EVENTS, {"events": [], "more": true})
-		return _store_upload(user_id, body, at, stored, guard, true)
-	if stored.is_empty():
+		if not unheard:
+			return _store_upload(user_id, body, at, stored, guard, true)
+		var refusal := _refusal(user_id, body, at)
+		if not refusal.is_empty():
+			return refusal
+	elif stored.is_empty():
 		if account != "" and account != user_id:
 			return _status(OnlineApi.CONFLICT)
 		if upload.is_empty():
 			return _rejected(OnlineApi.ERR_NO_BASE)
 		return _store_upload(user_id, body, at, stored, guard, account == "")
-	var inbox := _inbox(user_id)
-	var unheard := _is_unheard(inbox, body, stored)
 	if account != user_id and not unheard:
 		return _status(OnlineApi.CONFLICT)
-	if guard["device"] != device and not body["starting"]:
+	if guard["device"] != device and not body["starting"] and not body["take_over"]:
 		return _status(OnlineApi.SUPERSEDED)
 	if unheard:
 		var due := _has_raids_due(user_id, at)
@@ -206,11 +219,8 @@ func _heard(writes: Array, at: int, answer: Dictionary) -> Dictionary:
 	return answer if refused == "" else OnlineHost.failure(refused, "something of the player's changed meanwhile")
 
 
-## Stores an uploaded base in the place of `stored` ({} for none). One new to the account (`link`) is
-## tied to it here, at the number the server has reached, and the client is sent the same `link`.
-func _store_upload(user_id: String, body: Dictionary, at: int, stored: Dictionary, guard: Dictionary,
-		link: bool) -> Dictionary:
-	var rev: int = stored.get("rev", 0)
+## The answer to an uploaded base that is not taken, {} for one that is.
+func _refusal(user_id: String, body: Dictionary, at: int) -> Dictionary:
 	var upload: Dictionary = body["base"]
 	var problem := BaseSnapshot.check_save(_catalog, upload)
 	if problem == "" and (upload["online"]["account"] != body["account"] or upload["online"]["seq"] != body["seq"]):
@@ -220,15 +230,24 @@ func _store_upload(user_id: String, body: Dictionary, at: int, stored: Dictionar
 			_refused[user_id] = true
 			push_warning("An uploaded base was refused: " + problem)
 		return _rejected(OnlineApi.ERR_BAD_BASE)
-	if int(upload["now"]) > at + TimeSource.HOLD_SECONDS:
-		return _rejected(BaseState.ERR_BAD_CLOCK)
+	return _rejected(BaseState.ERR_BAD_CLOCK) if int(upload["now"]) > at + TimeSource.HOLD_SECONDS else {}
+
+
+## Stores an uploaded base in the place of `stored` ({} for none). One new to the account (`link`) is
+## tied to it here, at the number the server has reached, and the client is sent the same `link`.
+func _store_upload(user_id: String, body: Dictionary, at: int, stored: Dictionary, guard: Dictionary,
+		link: bool) -> Dictionary:
+	var rev: int = stored.get("rev", 0)
+	var refusal := _refusal(user_id, body, at)
+	if not refusal.is_empty():
+		return refusal
 	if link:
 		var still_open := _abandon_attack(user_id, at)
 		if still_open != "":
 			# Left open it would end on the new base.
 			return OnlineHost.failure(still_open, "the attack it has open changed meanwhile")
 		guard = _read(AttackRules.GUARD, user_id, user_id)
-	var base := BaseSnapshot.stored(_catalog, upload, rev + 1, body["device"])
+	var base := BaseSnapshot.stored(_catalog, body["base"], rev + 1, body["device"])
 	var state := BaseState.from_dict(_catalog, base)
 	var tie := _link(user_id, stored.get("seq", 0))
 	if link:
@@ -680,9 +699,13 @@ func _inbox(user_id: String) -> Dictionary:
 ## Whether what is synced is the stored base as it was before it was tied, its `link` never heard: the same
 ## base, from the same device, saying of itself just what it said then. The first sync that shows the
 ## link clears the mark (_inbox_from), and from then on a base with those numbers is an old one put back,
-## which must not undo what has happened since.
+## which must not undo what has happened since. A take-over is asked for until its answer is heard, so there the
+## numbers alone say it.
 func _is_unheard(inbox: Dictionary, body: Dictionary, stored: Dictionary) -> bool:
 	if not inbox.has("tied") or stored["device"] != body["device"]:
+		return false
+	if not body["take_over"] and body["account"] == inbox["user_id"] and body["seq"] == inbox["tied"]["at"]:
+		# Tied where it already was it says the same as before, and has nothing to hear.
 		return false
 	return body["account"] == inbox["tied"]["account"] and body["seq"] == inbox["tied"]["seq"] \
 		and _is_same_base(body.get("base", {}), stored)
@@ -701,7 +724,7 @@ func _inbox_from(user_id: String, seq: int, untied: Dictionary = {}) -> Dictiona
 	var inbox := _inbox(user_id)
 	var left := {"user_id": user_id, "events": (inbox["events"] as Array).filter(func(event: Dictionary) -> bool:
 		return event["seq"] > seq)}
-	if not untied.is_empty() and (untied["account"] != user_id or untied["seq"] != seq):
+	if not untied.is_empty():
 		left["tied"] = {"at": seq, "account": untied["account"], "seq": untied["seq"]}
 	return _own(INBOX, left) if left != inbox else {}
 
@@ -720,6 +743,13 @@ static func _seen(guard: Dictionary, device: String, at: int) -> Dictionary:
 
 static func _link(user_id: String, seq: int) -> Dictionary:
 	return {"op": "link", "account": user_id, "seq": seq}
+
+
+## How often a device has put a base here, by an upload or a take-over. Whatever the server does to a base comes as one
+## event, and moves its `rev` and its `seq` by one each. Counted from the `seq` it came with where the server had lost the
+## one before, so it may be below 0.
+static func _puts(stored: Dictionary) -> int:
+	return int(stored["rev"]) - int(stored["seq"])
 
 
 ## Whether an upload is the base stored, at whatever point of its life: a base's sector is seeded as it

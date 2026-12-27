@@ -779,6 +779,193 @@ func test_a_kill_during_a_take_over_ends_in_step() -> void:
 	_done()
 
 
+## The game started again on its files.
+func _start_again() -> void:
+	client.free()
+	state = BaseState.from_dict(catalog, JSON.parse_string(JSON.stringify(_saved)))
+	backend = LocalBackend.new()
+	backend.setup(_path, net.clock, FaultPlan.new(), catalog)
+	_client()
+
+
+## Another base in this one's place with no server, and the game closed before there was one: the next start still asks
+## for it, however often it is started, so what the server does to a base that is replaced is done.
+func test_a_take_over_outlives_the_game() -> void:
+	_play_on_files()
+	_beat()
+	_raid()
+	var user := client.session.user_id
+	backend.set_down(true)
+	state = World.base(catalog, net.at - 100_000 + 7)
+	state.apply({"op": "link", "account": user, "seq": 0}, net.at)
+	_saved = state.to_dict()
+	client.take_over()
+	for i: int in 2:
+		_start_again()
+		assert_true(client._taking_over, "start %d" % i)
+	_beat()
+	assert_eq([client.stopped, client._taking_over], ["", false])
+	assert_eq(backend._host.storage.find("base", user, user)["value"]["sector"]["seed"], state.sector.sector_seed)
+	assert_eq(backend._host.storage.find("guard", user, user)["value"]["attacking"], {}, "the last one's attack is over")
+	_start_again()
+	assert_false(client._taking_over, "asked for once")
+	# One noted for a base that never was saved is let go of.
+	client.take_over()
+	state = World.base(catalog, net.at - 100_000 + 7)
+	state.apply({"op": "link", "account": user, "seq": 0}, net.at)
+	client._claim["sector"] = 5
+	client._write_device()
+	_saved = state.to_dict()
+	_start_again()
+	_beat()
+	assert_eq([client.stopped, client._claim], ["", {}])
+	_done()
+
+
+## The note of a take-over the game was closed on goes with any answer: one the server refuses is not asked for at the
+## next start.
+func test_a_refused_take_over_is_not_asked_for_again() -> void:
+	_play_on_files()
+	state.resources["metal"] = 10_000_000
+	client.take_over()
+	assert_true(Backend.read_json(FileAccess.get_file_as_string(device_path)).has("taking_over"))
+	_beat()
+	assert_eq([client.stopped, client._claim], [OnlineApi.ERR_BAD_BASE, {}])
+	assert_false(Backend.read_json(FileAccess.get_file_as_string(device_path)).has("taking_over"))
+	_start_again()
+	assert_false(client._taking_over)
+	_done()
+
+
+## Asked for with no server and the game closed: the next start asks for it still, over raids due on the last base and
+## from a run that never had a session. But once the account has gone on from another device it is an ordinary
+## start, which stops, and the newer base stays.
+func test_a_take_over_of_an_earlier_run_never_undoes_a_newer_base() -> void:
+	for how: String in ["nothing since", "raids due", "gone on elsewhere"]:
+		_play_on_files()
+		_beat()
+		client._write_device()
+		var user := client.session.user_id
+		_start_again()
+		backend.set_down(true)
+		_beat()
+		state = World.base(catalog, net.at - 100_000 + 7)
+		state.apply({"op": "link", "account": user, "seq": 0}, net.at)
+		_saved = state.to_dict()
+		client.take_over()
+		var host := HostWork.read_file(_path)
+		if how == "raids due":
+			var guard: Dictionary = host.storage.find("guard", user, user)["value"].merged({"shield_until": 0}, true)
+			host.storage.put("guard", user, user, guard, 0, 0, "", net.at)
+			net.at += 5000
+		elif how == "gone on elsewhere":
+			var newer := World.base(catalog, net.at - 100_000 + 9)
+			newer.resources["metal"] = 77
+			var rev: int = host.storage.find("base", user, user)["value"]["rev"]
+			host.storage.put("base", user, user, BaseSnapshot.stored_state(newer, rev + 1, "another"), 1, 0, "", net.at)
+		client.free()
+		client = OnlineClient.new()
+		host.changed = true
+		assert_true(HostWork.write_file(_path, host))
+		_start_again()
+		assert_true(client._taking_over and client._is_claim_kept)
+		_beat()
+		if how == "raids due":
+			assert_true(client.is_raided() and client._taking_over)
+			_beat_through_raids()
+		var stored: Dictionary = backend._host.storage.find("base", user, user)["value"]
+		if how != "gone on elsewhere":
+			assert_eq([client.stopped, client._claim, stored["sector"]["seed"]], ["", {}, state.sector.sector_seed], how)
+			continue
+		assert_eq([client.stopped, client._claim, int(stored["resources"]["metal"])], [OnlineApi.CONFLICT, {}, 77])
+		_start_again()
+		assert_false(client._taking_over)
+		_beat()
+		assert_eq([client.stopped, int(backend._host.storage.find("base", user, user)["value"]["resources"]["metal"])], [OnlineApi.CONFLICT, 77])
+		client.take_over()
+		_beat()
+		assert_eq([client.stopped, backend._host.storage.find("base", user, user)["value"]["sector"]["seed"]], ["", state.sector.sector_seed],
+			"pressed now it is taken")
+	_done()
+
+
+## Where the server had lost its copy the base is stored again with the number it had, and counts of what devices put
+## there run from below 0. A take-over the game was closed on is remembered and held to them all the same.
+func test_a_take_over_of_an_earlier_run_after_a_lost_copy() -> void:
+	for how: String in ["nothing since", "gone on elsewhere", "never in step"]:
+		var seed_then := 0
+		_play_on_files()
+		_beat()
+		var user := client.session.user_id
+		state.apply({"op": "link", "account": user, "seq": 6}, net.at)
+		_saved = state.to_dict()
+		var host := HostWork.read_file(_path)
+		for collection: String in ["base", "inbox"]:
+			host.storage.remove(collection, user, user)
+		_put_server(host)
+		_start_again()
+		_beat()
+		assert_eq([client.stopped, client._known], ["", -5])
+		if how == "never in step":
+			client._known = OnlineClient.NEVER_KNOWN
+			seed_then = backend._host.storage.find("base", user, user)["value"]["sector"]["seed"]
+		client._write_device()
+		_start_again()
+		backend.set_down(true)
+		_beat()
+		state = World.base(catalog, net.at - 100_000 + 7)
+		state.apply({"op": "link", "account": user, "seq": 6}, net.at)
+		_saved = state.to_dict()
+		client.take_over()
+		var seed_now: int = state.sector.sector_seed if how != "never in step" else seed_then
+		if how == "gone on elsewhere":
+			host = HostWork.read_file(_path)
+			var newer := World.base(catalog, net.at - 100_000 + 9)
+			newer.apply({"op": "link", "account": user, "seq": 6}, net.at)
+			seed_now = newer.sector.sector_seed
+			host.storage.put("base", user, user, BaseSnapshot.stored_state(newer, 2, "another"), 1, 0, "", net.at)
+			_put_server(host)
+		_start_again()
+		assert_true(client._taking_over and client._is_claim_kept, how)
+		_beat()
+		assert_eq([client.stopped, client._claim, backend._host.storage.find("base", user, user)["value"]["sector"]["seed"]],
+			["" if how == "nothing since" else OnlineApi.CONFLICT, {}, seed_now], how)
+	_done()
+
+
+## The server's file made `host`'s, with no game on it.
+func _put_server(host: OnlineHost) -> void:
+	client.free()
+	client = OnlineClient.new()
+	host.changed = true
+	assert_true(HostWork.write_file(_path, host))
+
+
+## A refusal that says nothing about the base leaves the take-over to the next start, as of a game that is too old and
+## then updated.
+func test_a_take_over_a_game_too_old_asked_for_waits() -> void:
+	for reason: String in [OnlineApi.ERR_UPDATE, AttackRules.ERR_NO_RULES]:
+		_play_on_files()
+		_beat()
+		var user := client.session.user_id
+		state = World.base(catalog, net.at - 100_000 + 7)
+		_saved = state.to_dict()
+		if reason == OnlineApi.ERR_UPDATE:
+			client._stamp = "0-older"
+			client.take_over()
+			_beat()
+		else:
+			client.take_over()
+			client._stop(reason)
+		assert_eq([client.stopped, client._claim.is_empty()], [reason, false])
+		_start_again()
+		assert_true(client._taking_over, reason)
+		_beat()
+		assert_eq([client.stopped, client._claim, backend._host.storage.find("base", user, user)["value"]["sector"]["seed"]],
+			["", {}, state.sector.sector_seed], reason)
+	_done()
+
+
 func test_another_base_in_its_place() -> void:
 	_play()
 	_beat()

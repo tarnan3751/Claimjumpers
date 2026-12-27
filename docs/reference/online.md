@@ -315,7 +315,7 @@ refusal is `rejected` with the rule's code (`online-rules.md`), an argument of t
 
 | RPC | Takes | Gives |
 | --- | --- | --- |
-| `base_sync` | `battle_rules`, `device`, `account`, `seq`, `rev`, `starting`, `take_over`, `base` (when it changed) | `status`: `ok` with `rev`, `player` (the card), `shield_until`, `alliance`, `alliance_requests` and `notices` (whether any wait); `events` with `events` and `more`; `conflict`; `superseded` |
+| `base_sync` | `battle_rules`, `device`, `account`, `seq`, `rev`, `starting`, `take_over`, `known` (with a take-over of an earlier run), `base` (when it changed) | `status`: `ok` with `rev`, `player` (the card), `shield_until`, `alliance`, `alliance_requests` and `notices` (whether any wait); `events` with `events` and `more`; `conflict`; `superseded` |
 | `targets_find` | `refresh` | `targets`, cards with a `seed` each; `refresh_at` |
 | `target_scout` | `user_id`; `revenge`, the id of an attack to avenge, when it is one | `card`, `defender` (the setup's shape, without hidden types) |
 | `attack_begin` | `battle_rules`, `user_id`; `revenge`, the same | `attack_id`, `user_id`, `setup`, `expires_at`, `battle_rules` |
@@ -514,6 +514,29 @@ can be asked for, and the base plays on.
 server holds, tied to it at the number the server has reached (a `link` event), and this device the
 active one. The debug buttons' new bases take over at once, so no file ever has to be deleted. Asked for
 while another sync is on its way, it stands whatever that one answers.
+
+**It stands until the server has answered it**, taken or refused, whatever becomes of the game: `device.json` keeps that it was asked for
+(`taking_over`), with the seed of the base's sector, which says for which base. A game closed first goes on taking over at its
+next start. An ordinary sync would not do: the new base stands at the last one's number, so the server
+would take it for the last one gone on, and an attack of that one's would go on too. When the base there is another by
+then, the game having been closed before the new one was saved, the note is dropped and the last one goes on. (Two bases made
+within one second share a seed, so there the last one is taken for the new one.) An answer is one that speaks of the base: `conflict`,
+`bad_base`, `no_base`. A game that is too old (`update_required`) and a server without the online rules (`no_online_rules`) stop
+the sync before the server has looked at the base, so the next start asks again; `bad_clock` stops nothing.
+
+**One of an earlier run undoes nothing newer.** The account may have gone on from another device since, and nobody is asked
+again. So it says what this device last knew: `known`, how often a device had put a base at the server when this one was last in
+step. That is the stored base's `rev` less its `seq`, since whatever the server itself does to a base is one event and moves both by
+one; the device's file keeps it from every sync that is `ok`. Has one been put there since, the answer is `conflict`: the
+note is dropped, the newer base stays, and the player may ask again. A forged number gains nothing: it gives what a take-over asked for
+now gives anybody. One is refused as well when the base put there since was this device's
+own, stored with its answer never heard: then too it is asked for once more. A take-over asked for in this run sends no `known` and
+replaces whatever there is. A server that had lost its copy stores the base again at `rev` 1 with the number it has, so the count
+starts anew there, below 0 for a base with events; what a device knew from before the loss is of the old count and says nothing of what came after.
+
+**Asked again it is not done again.** The server may have stored the base, its answer lost, and done something to it before the
+next try. It knows the base by `tied`, by its numbers alone, those of a base that takes over at the number it had
+included, and tells the `link` again: the events since follow, and none is undone or done twice.
 
 An attack this account has open ends with the other base: `attack_failed` (`taken_over`) on the device, and
 at the host closed as one never fought (`AttackRules.abandon`), so nothing of it comes to the new base and
