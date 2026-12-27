@@ -271,6 +271,9 @@ func test_of_several_faults_of_a_founding_the_first_is_told() -> void:
 		var named := {"alliance_id": "theirs"} if faults.has("name_taken") else {}
 		var answer := AllianceRules.found(catalog, wanted, "new", there, base, member, _of("player", "ann"), named, [], NOW + 1000)
 		assert_eq(answer["error"], faults[0] if not faults.is_empty() else "", str(faults))
+		# What the server alone knows aside, whoever asks beforehand is told the same.
+		if not faults.has("base_moved_on") and not faults.has("alliance_exists"):
+			assert_eq(AllianceRules.check_found(catalog, _state_of(base), member["alliance_id"], wanted, named), answer["error"], str(faults))
 
 
 func test_of_several_faults_of_a_join_the_first_is_told() -> void:
@@ -288,6 +291,88 @@ func test_of_several_faults_of_a_join_the_first_is_told() -> void:
 			alliance = {}
 		var answer := AllianceRules.join(catalog, base, alliance, member, _of("player", "ann"), [], NOW + 1000)
 		assert_eq(answer["error"], faults[0] if not faults.is_empty() else "", str(faults))
+		var seen := AllianceRules.summary(catalog, alliance) if not alliance.is_empty() else {}
+		var said := AllianceRules.check_join(catalog, _state_of(base), seen, member["alliance_id"], member["requests"])
+		assert_eq(said, answer["error"] if answer["error"] != "alliance_has_too_many_requests" else "", str(faults))
+		if not faults.has("needs_beacon"):
+			assert_eq(AllianceRules.check_enter(catalog, seen, member["alliance_id"], member["requests"]), said, "a base with the Beacon")
+
+
+## What a player can be shown before anything is named: the Beacon, the cost, and what is missing of it.
+func test_what_founding_needs_of_a_base() -> void:
+	var check := func(change: Callable) -> Array:
+		_player("ann", 500, change)
+		var state := _state_of(_of("base", "ann"))
+		return [AllianceRules.check_beacon(catalog, state), AllianceRules.check_found(catalog, state, ""), AllianceRules.short_of(catalog, state)]
+	assert_eq(check.call(Callable()), ["", "", [] as Array[String]])
+	assert_eq(check.call(func(state: BaseState) -> void:
+		state.resources["crystal"] = 49
+		state.resources["metal"] = 99), ["", "cannot_afford", ["metal", "crystal"] as Array[String]])
+	assert_eq(check.call(func(state: BaseState) -> void:
+		state.resources["crystal"] = 49
+		state.buildings[state.buildings.keys().back()].level = 0), ["needs_beacon", "needs_beacon", ["crystal"] as Array[String]])
+	assert_eq(AllianceRules.check_found(catalog, _state_of(_of("base", "ann")), "mine"), "in_alliance")
+	# A search's alliance, as the game has it, open and full.
+	var seen := {"alliance_id": "a", "open": true, "members": 4}
+	assert_eq(AllianceRules.check_enter(catalog, seen, "", ["a", "b", "c"]), "", "an open one lets in whoever has asked elsewhere")
+	assert_eq(AllianceRules.check_enter(catalog, seen.merged({"members": 5}, true), "", []), "alliance_full")
+
+
+## A form is asked about as it is filled in, whatever is in it: what is there is checked and what is not there is not,
+## and nothing malformed is let through or raises.
+func test_a_form_half_filled_in() -> void:
+	const WRONG := [null, true, 7, 1.5, [], [1], {}, {"a": 1}]
+	_player("ann")
+	var state := _state_of(_of("base", "ann"))
+	var check := func(wanted: Dictionary) -> String: return AllianceRules.check_found(catalog, state, "", wanted)
+	var good := {"name": "The Foxes", "description": "Hello", "emblem": {"shape": 1, "colour": 2}}
+	for field: String in good:
+		assert_eq(check.call({field: good[field]}), "", "%s alone" % field)
+	assert_eq([check.call({}), check.call(good), check.call({"other": 1})], ["", "", ""])
+	assert_eq([check.call({"name": "Fo"}), check.call({"name": ""}), check.call({"name": "Foxes", "description": "a\nb"})],
+		["bad_name", "bad_name", "bad_description"])
+	var refusals := {"name": "bad_name", "description": "bad_description", "emblem": "bad_emblem"}
+	for wrong: Variant in WRONG:
+		for field: String in refusals:
+			assert_eq(check.call({field: wrong}), refusals[field], "%s as %s" % [field, str(wrong)])
+			assert_eq(check.call(good.merged({field: wrong}, true)), refusals[field], "%s among good ones as %s" % [field, str(wrong)])
+		for part: String in ["shape", "colour"]:
+			if typeof(wrong) != TYPE_INT and typeof(wrong) != TYPE_FLOAT:
+				assert_eq(check.call({"emblem": {"shape": 1, "colour": 1}.merged({part: wrong}, true)}), "bad_emblem")
+	assert_eq([check.call({"emblem": "a text"}), check.call({"emblem": {"shape": 1}})], ["bad_emblem", "bad_emblem"])
+
+
+## What is no summary is no alliance, and a list of requests that cannot be read lets nobody ask.
+func test_junk_is_nothing_to_join() -> void:
+	const WRONG := [null, true, 7, 1.5, "a text", [], {}, -1]
+	_player("ann")
+	var state := _state_of(_of("base", "ann"))
+	var both := func(seen: Dictionary, requests: Array) -> String:
+		var said := AllianceRules.check_enter(catalog, seen, "", requests)
+		assert_eq(AllianceRules.check_join(catalog, state, seen, "", requests), said)
+		return said
+	for open: bool in [true, false]:
+		var good := {"alliance_id": "a", "open": open, "members": 1}
+		assert_eq(both.call(good, ["b"]), "")
+		for field: String in good:
+			for wrong: Variant in WRONG:
+				if typeof(wrong) == typeof(good[field]) and not (typeof(wrong) == TYPE_INT and wrong < 0):
+					continue
+				assert_eq(both.call(good.merged({field: wrong}, true), []), "no_such_alliance", "%s as %s" % [field, str(wrong)])
+			var less := good.duplicate()
+			less.erase(field)
+			assert_eq(both.call(less, []), "no_such_alliance", "no " + field)
+		for wrong: Variant in WRONG:
+			if typeof(wrong) != TYPE_STRING:
+				assert_eq(both.call(good, [wrong]), "already_asked", str(wrong))
+	assert_eq([both.call({}, []), both.call({"x": 1}, []), both.call({"members": null, "open": null}, [])],
+		["no_such_alliance", "no_such_alliance", "no_such_alliance"])
+
+
+func _state_of(base: Dictionary) -> BaseState:
+	var state := BaseState.from_dict(catalog, base)
+	state.advance_to(NOW + 1000)
+	return state
 
 
 # --- Coming in ------------------------------------------------------------------

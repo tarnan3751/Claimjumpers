@@ -159,6 +159,78 @@ static func _is_emblem(catalog: Catalog, emblem: Dictionary) -> bool:
 	return true
 
 
+# --- What it needs ----------------------------------------------------------------
+
+## "" when the base `state`, as it is now, has the Beacon that founding an alliance and joining one need, built and
+## of the level.
+static func check_beacon(catalog: Catalog, state: BaseState) -> String:
+	var rules: Dictionary = catalog.online["alliance"]
+	for id: int in state.buildings:
+		var building: BuildingState = state.buildings[id]
+		if building.type == rules["building"] and building.level >= int(rules["building_level"]):
+			return ""
+	return ERR_BEACON
+
+
+## The resources that `state` has less of than founding costs, in the catalog's order.
+static func short_of(catalog: Catalog, state: BaseState) -> Array[String]:
+	var short: Array[String] = []
+	var cost: Dictionary = catalog.online["alliance"]["cost"]
+	for res: String in catalog.resources:
+		if state.resources[res] < int(cost.get(res, 0)):
+			short.append(res)
+	return short
+
+
+## "" when a player in the alliance `alliance_id`, "" for none, can found one from the base `state`: the one place
+## that says what it needs, for the server (found) and for whoever shows it. `wanted` is as much as is known yet of
+## what is to be founded: what it has is checked, whatever it is, and what is left out is not, so a form is asked
+## about as it is filled in, and "" for {} says that the base will do. `named` is the `alliance_name` object there is
+## for the name, which the server alone knows.
+static func check_found(catalog: Catalog, state: BaseState, alliance_id: String, wanted: Dictionary = {},
+		named: Dictionary = {}) -> String:
+	if alliance_id != "":
+		return ERR_IN_ALLIANCE
+	var error := check_beacon(catalog, state)
+	if error == "" and wanted.has("name"):
+		error = check_name(catalog, wanted["name"]) if typeof(wanted["name"]) == TYPE_STRING else ERR_BAD_NAME
+	if error == "" and wanted.has("description"):
+		error = check_description(catalog, wanted["description"]) if typeof(wanted["description"]) == TYPE_STRING else ERR_BAD_TEXT
+	if error == "" and wanted.has("emblem") and (typeof(wanted["emblem"]) != TYPE_DICTIONARY or not _is_emblem(catalog, wanted["emblem"])):
+		error = ERR_BAD_EMBLEM
+	if error == "" and not named.is_empty():
+		error = ERR_NAME_TAKEN
+	if error == "" and not short_of(catalog, state).is_empty():
+		error = ERR_COST
+	return error
+
+
+## "" when a player can join the alliance that `seen` is the summary of, or ask to: {} for one that is not there, as
+## which anything that is no summary counts. `alliance_id` is their own, "" for none, and `requests` the ids of those
+## they have asked to join; one that holds anything else may hold this one too, and counts as if it did.
+static func check_enter(catalog: Catalog, seen: Dictionary, alliance_id: String, requests: Array) -> String:
+	var rules: Dictionary = catalog.online["alliance"]
+	if alliance_id != "":
+		return ERR_IN_ALLIANCE
+	if typeof(seen.get("alliance_id")) != TYPE_STRING or BaseState.bounded_whole(seen.get("members")) < 0 or typeof(seen.get("open")) != TYPE_BOOL:
+		return ERR_NO_ALLIANCE
+	if int(seen["members"]) >= int(rules["members"]):
+		return ERR_FULL
+	if not requests.all(func(id: Variant) -> bool: return typeof(id) == TYPE_STRING):
+		return ERR_ASKED
+	if seen["open"]:
+		return ""
+	if requests.has(seen["alliance_id"]):
+		return ERR_ASKED
+	return ERR_ASKED_ENOUGH if requests.size() >= int(rules["requests_player"]) else ""
+
+
+## The same for a player with the base `state`, which has to have the Beacon.
+static func check_join(catalog: Catalog, state: BaseState, seen: Dictionary, alliance_id: String, requests: Array) -> String:
+	var error := check_beacon(catalog, state)
+	return error if error != "" else check_enter(catalog, seen, alliance_id, requests)
+
+
 # --- Coming in --------------------------------------------------------------------
 
 ## Founds an alliance: `wanted` is {"name", "description", "open", "emblem", "seq"}. The stored base must have a
@@ -171,28 +243,17 @@ static func _is_emblem(catalog: Catalog, emblem: Dictionary) -> bool:
 ## on, and founds nothing.
 static func found(catalog: Catalog, wanted: Dictionary, alliance_id: String, there: Dictionary, base: Dictionary,
 		member: Dictionary, card: Dictionary, named: Dictionary, asked: Array, now: int) -> Dictionary:
-	if member["alliance_id"] != "":
-		return _refused(ERR_IN_ALLIANCE)
 	var state := _advanced(catalog, base, now)
-	if int(wanted["seq"]) != state.online_seq:
-		return _refused(ERR_MOVED_ON)
-	if not there.is_empty():
-		return _refused(ERR_EXISTS)
-	var error := _check_beacon(catalog, state)
-	if error == "":
-		error = check_name(catalog, wanted["name"])
-	if error == "":
-		error = check_description(catalog, wanted["description"])
-	if error == "" and not _is_emblem(catalog, wanted["emblem"]):
-		error = ERR_BAD_EMBLEM
-	if error == "" and not named.is_empty():
-		error = ERR_NAME_TAKEN
+	# What only the server knows; whoever is in an alliance is told that first.
+	if member["alliance_id"] == "":
+		if int(wanted["seq"]) != state.online_seq:
+			return _refused(ERR_MOVED_ON)
+		if not there.is_empty():
+			return _refused(ERR_EXISTS)
+	var error := check_found(catalog, state, member["alliance_id"], wanted, named)
 	if error != "":
 		return _refused(error)
 	var cost: Dictionary = Catalog.ints(catalog.online["alliance"]["cost"])
-	for res: String in cost:
-		if state.resources[res] < cost[res]:
-			return _refused(ERR_COST)
 	var event := {"op": "alliance_founded", "seq": state.online_seq + 1, "alliance_id": alliance_id, "cost": cost}
 	error = state.apply(event, now)
 	if error != "":
@@ -223,27 +284,21 @@ static func made(wanted: Dictionary, alliance_id: String, people: Array, now: in
 ## Joins an open alliance, or asks to join one that is not, for a player with a built Beacon.
 static func join(catalog: Catalog, base: Dictionary, alliance: Dictionary, member: Dictionary, card: Dictionary,
 		asked: Array, now: int) -> Dictionary:
-	var error := _check_beacon(catalog, _advanced(catalog, base, now))
+	var error := check_beacon(catalog, _advanced(catalog, base, now))
 	return _refused(error) if error != "" else enter(catalog, alliance, member, card, asked, now)
 
 
 ## `join` past the Beacon: what a simulated player, whose base has none, joins by.
 static func enter(catalog: Catalog, alliance: Dictionary, member: Dictionary, card: Dictionary, asked: Array,
 		now: int) -> Dictionary:
-	var rules: Dictionary = catalog.online["alliance"]
-	if member["alliance_id"] != "":
-		return _refused(ERR_IN_ALLIANCE)
-	if alliance.is_empty():
-		return _refused(ERR_NO_ALLIANCE)
-	if (alliance["members"] as Array).size() >= int(rules["members"]):
-		return _refused(ERR_FULL)
+	var error := check_enter(catalog, summary(catalog, alliance) if not alliance.is_empty() else {}, member["alliance_id"],
+		member["requests"])
+	if error != "":
+		return _refused(error)
 	if alliance["open"]:
 		return _enter(alliance, member, card, asked, PLAIN, now)
-	if (member["requests"] as Array).has(alliance["alliance_id"]):
-		return _refused(ERR_ASKED)
-	if (member["requests"] as Array).size() >= int(rules["requests_player"]):
-		return _refused(ERR_ASKED_ENOUGH)
-	if (alliance["requests"] as Array).size() >= int(rules["requests_alliance"]):
+	# How many ask is only for its officers to know, so nothing shown says it.
+	if (alliance["requests"] as Array).size() >= int(catalog.online["alliance"]["requests_alliance"]):
 		return _refused(ERR_ASKED_BY_ENOUGH)
 	var user_id: String = member["user_id"]
 	var after := _copy(alliance)
@@ -408,15 +463,6 @@ static func _new_alliance(wanted: Dictionary, alliance_id: String, creator: Stri
 		"open": wanted["open"], "emblem": {"shape": int(emblem["shape"]), "colour": int(emblem["colour"])},
 		"creator_id": creator, "created_at": now, "points": 0, "members": [], "requests": [],
 	}
-
-
-static func _check_beacon(catalog: Catalog, state: BaseState) -> String:
-	var rules: Dictionary = catalog.online["alliance"]
-	for id: int in state.buildings:
-		var building: BuildingState = state.buildings[id]
-		if building.type == rules["building"] and building.level >= int(rules["building_level"]):
-			return ""
-	return ERR_BEACON
 
 
 static func _check_request(by: String, alliance: Dictionary, member: Dictionary) -> String:
