@@ -1084,7 +1084,8 @@ The chat will be a tab after Members; there is none until it is built.
   about can no more be done, or the role or company it was asked in is another.
 - **One thing at a time.** The button pressed reads "JOINING", "ACCEPTING" and so on and it and every other that does
   something are disabled until the client says that it is done or not; then the panel is what the client's state says,
-  whatever the answer was. A refusal, or no answer, is a toast in words.
+  whatever the answer was. A refusal, or no answer, is a toast in words. What others change meanwhile is looked at once it is
+  over (`AllianceLink._is_behind`), since the answer may be older: one that was lost is given again as it was.
 - **It follows by itself.** `set_standing` turns it to the player's alliance when they are taken in and back to Find
   when they are out, and takes away the tabs a lost role had. Lists are built only when what they show has changed
   (`AllianceList.show_items`), and one that only grew keeps its rows. The points and the number of members are the roster's

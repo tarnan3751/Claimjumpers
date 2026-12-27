@@ -10,6 +10,10 @@ var _catalog: Catalog
 var _panel: AlliancePanel
 ## Whether what was asked for is on its way.
 var _is_acting: bool = false
+## Whether others changed the alliance meanwhile, which the answer may be older than; and how the player stood when the
+## client last told of a change, [their alliance, their requests]: the same again means that others made it.
+var _is_behind: bool = false
+var _standing: Array = []
 ## The searches asked for and not answered. The client answers each once and in order, so only the answer that leaves none is
 ## the last one's; those before it are of a search the player has left. Further pages are not counted: the client may
 ## let go of one without a word. The panel opening counts anew, so nothing ever lost is waited for longer than that.
@@ -72,10 +76,20 @@ func _refresh_open() -> void:
 
 func _on_changed() -> void:
 	_panel.set_standing(_client.session.user_id if _client.session != null else "", _client.alliance, _client.alliance_requests)
+	var standing := [_client.alliance, _client.alliance_requests]
 	# What an action of the player's own changed comes with its answer.
-	if not _is_acting and not _client.alliance.is_empty() and (_panel.visible or int(_client.alliance["role"]) <= AllianceRules.OFFICER):
-		_client.show_alliance(_client.alliance["alliance_id"])
+	if not _is_acting:
+		_look()
+	elif standing == _standing:
+		_is_behind = true
+	_standing = standing
 	_count()
+
+
+## Looks at the player's alliance again, if it is on the screen, or its count of those who ask is.
+func _look() -> void:
+	if not _client.alliance.is_empty() and (_panel.visible or int(_client.alliance["role"]) <= AllianceRules.OFFICER):
+		_client.show_alliance(_client.alliance["alliance_id"])
 
 
 func _count() -> void:
@@ -121,6 +135,7 @@ func _on_failed(action: String, reason: String) -> void:
 		return
 	_hud.show_message(OnlineText.alliance_reason(reason), Hud.ToastKind.REFUSAL)
 	_client.wake()
+	_is_behind = false
 	_end()
 	if not _client.alliance.is_empty():
 		_client.show_alliance(_client.alliance["alliance_id"])
@@ -147,6 +162,9 @@ func _end() -> void:
 	_is_acting = false
 	_panel.finish()
 	_count()
+	if _is_behind:
+		_is_behind = false
+		_look()
 
 
 ## Tells of what others did, a toast each, but one for all who ask to join. The client's state shows it by now.

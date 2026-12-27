@@ -5,7 +5,8 @@ extends OnlineScenario
 ## The button over Expedition opens the panel. In no alliance the player finds one by its name, looks at it, joins an open
 ## one and leaves it, asks a closed one, takes that back, asks again and is answered by its leader, and founds one, which
 ## the meters pay for. Then they lead it: a simulated player asks, the badge says so, and is accepted, promoted, demoted,
-## promoted, put out; the settings change, and the lead is passed to another. All of it again with a share of the requests
+## promoted, put out; the settings change, others change the alliance while that is on its way, and the lead is passed to
+## another. All of it again with a share of the requests
 ## and answers lost (--backend-faults sets another), each button pressed until it is so. With the server gone the panel says so,
 ## and goes on by itself once it is back. Then every state of it on a panel of the scenario's own, at a phone's size and on
 ## the narrowest screen, up to fifty members and the longest texts, with what that costs; a phone's keyboard; and a
@@ -196,6 +197,8 @@ func _leads(is_first: bool) -> void:
 	var form := _panel.form(Page.SETTINGS)
 	await _type(form.text_field(), "Ask and wait")
 	await _press(form.submit_button, func() -> bool: return _main.online.alliance["description"] == "Ask and wait", "the settings change")
+	if is_first:
+		await _changes_meanwhile(id, form)
 	bot = await _somebody_asks(id)
 	if bot == "":
 		return
@@ -210,6 +213,31 @@ func _leads(is_first: bool) -> void:
 	await _press(_member_button.bind(1), func() -> bool: return _role() == AllianceRules.OFFICER, "the lead passed, once confirmed", "Pass the lead to")
 	check(not _panel.tab_button(Page.SETTINGS).visible and _panel.tab_button(Page.REQUESTS).visible, "the tabs are an officer's now")
 	await _leaves("again", "Leave")
+
+
+## Others change the alliance while something of the player's own is on its way: its answer may be older than that, one
+## the server has kept from an earlier try, so the alliance is looked at once more when it is over, and once only.
+func _changes_meanwhile(id: String, form: AllianceForm) -> void:
+	await _until(_main, func() -> bool: return not _main.online._busy, "the client is done")
+	var shown := [0]
+	var count := func(_id: String) -> void: shown[0] += 1
+	_main.online.alliance_shown.connect(count)
+	set_faults(_main, FaultPlan.parse(SLOW))
+	await _type(form.text_field(), "Ask and wait a little")
+	await _tap(form.submit_button())
+	check(_panel.is_working(), "something is on its way")
+	# With none waiting to be told, this one is told at once and not after the answer.
+	_main.online._nudge_at = OnlineClient.NEVER
+	_main.online._nudged_at = -OnlineClient.LOOK_MSEC
+	_main.online._on_notice({"code": OnlineApi.NOTICE_ALLIANCE, "content": {"alliance_id": id}})
+	await frames(3)
+	check(_panel.is_working() and shown[0] == 0, "and the alliance changes meanwhile")
+	await _until(_main, func() -> bool: return not _panel.is_working(), "it is done")
+	set_faults(_main, FaultPlan.new())
+	await _until(_main, func() -> bool: return not _main.online._busy, "the client is done")
+	await frames(10)
+	check(shown[0] == 2, "its own answer, and one look after it: %d" % shown[0])
+	_main.online.alliance_shown.disconnect(count)
 
 
 ## Leaves, answering the question, which has `words`.
