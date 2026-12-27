@@ -286,8 +286,8 @@ refusal is `rejected` with the rule's code (`online-rules.md`), an argument of t
 | --- | --- | --- |
 | `base_sync` | `battle_rules`, `device`, `account`, `seq`, `rev`, `starting`, `take_over`, `base` (when it changed) | `status`: `ok` with `rev`, `player` (the card), `shield_until`, `alliance`, `alliance_requests` and `notices` (whether any wait); `events` with `events` and `more`; `conflict`; `superseded` |
 | `targets_find` | `refresh` | `targets`, cards with a `seed` each; `refresh_at` |
-| `target_scout` | `user_id` | `card`, `defender` (the setup's shape, without hidden types) |
-| `attack_begin` | `battle_rules`, `user_id` | `attack_id`, `user_id`, `setup`, `expires_at`, `battle_rules` |
+| `target_scout` | `user_id`; `revenge`, the id of an attack to avenge, when it is one | `card`, `defender` (the setup's shape, without hidden types) |
+| `attack_begin` | `battle_rules`, `user_id`; `revenge`, the same | `attack_id`, `user_id`, `setup`, `expires_at`, `battle_rules` |
 | `attack_submit` | `attack_id`, `commands`, `claimed` | `outcome`, `corrected`, `events` |
 | `replay_get` | `attack_id` | `attack_id`, `attacker`, `defender`, `setup` with its commands, `result`, `battle_rules` |
 | `alliance_search` | `name` (a part of it, `""` for all), `cursor` | `alliances`, 20 summaries at most in the order of their names; `cursor`, `""` on the last page |
@@ -314,6 +314,13 @@ refusal is `rejected` with the rule's code (`online-rules.md`), an argument of t
   late attack of whoever that touches in turn, the first to end first: closing one moves points.
 - **Only the offered.** `target_scout` and `attack_begin` ask `Matchmaking.check_offered` first: a target
   outside the player's set is `target_not_offered`.
+- **Or a revenge** (`online-rules.md`, **Revenge**). With `revenge` both ask `RevengeRules.check` in its place, on the
+  row of that id in the caller's own log: the row says who may be attacked, and a `user_id` that is not its attacker
+  is `no_such_defence`. The row is read again once late attacks are closed, which may put it out of the log.
+  `attack_begin` writes it as avenged in its batch, against the version read. A scout for a revenge is refused for all that the
+  attack would be (`AttackRules.check_begin`) but an army that is missing: while the target is shielded, online, under attack or
+  out of the Command Center range, or the player has an attack open. The revenge is left. The set of
+  players offered is neither asked nor used up, and a revenge fought earns no other.
 - **A player's planet.** `OnlineRpcs.planet_seed(user_id)` is the `seed` of a card and of every battle
   against that player, so the planet shown is the ground fought on.
 - **Offers.** A set stands until an attack begins from it, which uses all of it up, or until it is

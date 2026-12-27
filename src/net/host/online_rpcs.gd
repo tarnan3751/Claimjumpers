@@ -120,6 +120,9 @@ static func _check(body: Dictionary, id: String) -> String:
 				return "commands must be a list and claimed an object"
 		"replay_get":
 			texts = ["attack_id"]
+	if id in ["target_scout", "attack_begin"] and (not Backend.is_text(body.get("revenge", ""), 0) \
+			or (body.get("revenge", "") as String).contains("\n")):
+		return "revenge must be a text of at most %d characters on one line" % Backend.TEXT_MAX
 	for name: String in texts:
 		if not Backend.is_text(body.get(name)) or (body[name] as String).contains("\n"):
 			return "%s must be a text of 1 to %d characters on one line" % [name, Backend.TEXT_MAX]
@@ -277,42 +280,71 @@ func _targets_find(user_id: String, body: Dictionary, at: int) -> Dictionary:
 
 
 ## A player's card and base as an attacker may see it before the attack (BaseSnapshot.scouted), its
-## stores as they are now.
+## stores as they are now. One looked at for a `revenge` (_right_to) need not be offered, and is refused for all that
+## attack_begin would refuse them for now but an army that is missing: a shield, an attack on them, their being
+## online, the Command Center range, an attack of the player's own. So a player learns it before choosing an army, and
+## the revenge is left.
 func _target_scout(user_id: String, body: Dictionary, at: int) -> Dictionary:
 	var target: String = body["user_id"]
-	var error := Matchmaking.check_offered(_catalog, _read(OFFERS, user_id, user_id), target, at)
-	if error != "":
-		return _rejected(error)
-	_close_late([target], at)
+	var right := _right_to(user_id, target, body.get("revenge", ""), at)
+	if right["error"] != "":
+		return _rejected(right["error"])
 	var base := _base_of(target, at)
 	if base.is_empty():
 		return OnlineHost.failure(BackendResult.NOT_FOUND, "no such player")
+	if not (right["row"] as Dictionary).is_empty():
+		var error := AttackRules.check_begin(_catalog, _read(AttackRules.BASE, user_id, user_id),
+			_read(AttackRules.GUARD, user_id, user_id), base, _read(AttackRules.GUARD, target, target), at)
+		# The army is asked after last, so nothing is hidden behind it.
+		if error != "" and error != AttackRules.ERR_NO_ARMY:
+			return _rejected(error)
 	var state := BaseState.from_dict(_catalog, base)
 	state.advance_to(at)
 	return OnlineHost.success({"card": _card(target), "defender": BaseSnapshot.scouted(_catalog,
 		BaseSnapshot.defender_of(state))})
 
 
+## Whether a player may look at and attack `target`: {"error", "row", "offers"}. Either they are offered them
+## (`offers`, the set that has them), or, with the id of an attack in `revenge`, it was `target` who made it and it is
+## not avenged yet (`row`, {} else). Of the client's words the id alone counts, and only for a row of the player's own
+## log. The target's late attacks are closed on the way, and the row read again after it: one more battle in the log
+## may have put it out.
+func _right_to(user_id: String, target: String, revenge: String, at: int) -> Dictionary:
+	var right := {"error": "", "row": {}, "offers": {}}
+	if revenge == "":
+		right["offers"] = _read(OFFERS, user_id, user_id)
+		right["error"] = Matchmaking.check_offered(_catalog, right["offers"], target, at)
+	else:
+		right["error"] = RevengeRules.check(_catalog, _read(AttackRules.BATTLE_LOG, revenge, user_id), target, at)
+	if right["error"] != "":
+		return right
+	_close_late([target], at)
+	if revenge != "":
+		right["row"] = _read(AttackRules.BATTLE_LOG, revenge, user_id)
+		right["error"] = RevengeRules.check(_catalog, right["row"], target, at)
+	return right
+
+
+## Begins an attack on a player offered, which uses the set of them up, or a `revenge`, which leaves it as it is.
 func _attack_begin(user_id: String, body: Dictionary, at: int) -> Dictionary:
 	var target: String = body["user_id"]
 	var mine := _read(AttackRules.BASE, user_id, user_id)
 	if mine.is_empty():
 		return _rejected(OnlineApi.ERR_NO_BASE)
-	var offers := _read(OFFERS, user_id, user_id)
-	var error := Matchmaking.check_offered(_catalog, offers, target, at)
-	if error != "":
-		return _rejected(error)
-	_close_late([target], at)
+	var right := _right_to(user_id, target, body.get("revenge", ""), at)
+	if right["error"] != "":
+		return _rejected(right["error"])
 	var theirs := _base_of(target, at)
 	if theirs.is_empty():
 		return OnlineHost.failure(BackendResult.NOT_FOUND, "no such player")
 	var attack_id := "%010d-%s" % [ID_FROM - at, ("%s:%s" % [user_id, body["request_id"]]).md5_text().left(16)]
 	var answer := AttackRules.begin(_catalog, mine, _read(AttackRules.GUARD, user_id, user_id), theirs,
-		_read(AttackRules.GUARD, target, target), attack_id, planet_seed(target), at, _stamp)
+		_read(AttackRules.GUARD, target, target), attack_id, planet_seed(target), at, _stamp, right["row"])
 	if answer["error"] != "":
 		return _rejected(answer["error"])
-	offers["attacked_at"] = at
-	answer["writes"].append(_own(OFFERS, offers))
+	if (right["row"] as Dictionary).is_empty():
+		right["offers"]["attacked_at"] = at
+		answer["writes"].append(_own(OFFERS, right["offers"]))
 	var refused := _commit(answer["writes"], answer["events"], at)
 	if refused != "":
 		return OnlineHost.failure(refused, "another attack came first")
@@ -346,7 +378,9 @@ func _attack_submit(user_id: String, body: Dictionary, at: int) -> Dictionary:
 		_read(AttackRules.BASE, target, target), _read(AttackRules.GUARD, user_id, user_id),
 		_read(AttackRules.GUARD, target, target), at)
 	for write: Dictionary in answer["writes"]:
-		if write["collection"] == AttackRules.ATTACKS and AttackRules.was_fought(write["value"]):
+		# A revenge came from no set of targets and earns no other: its player may never have had one.
+		if write["collection"] == AttackRules.ATTACKS and AttackRules.was_fought(write["value"]) \
+				and not write["value"].has("revenge_of"):
 			var offers := _read(OFFERS, user_id, user_id)
 			offers["fought"] = true
 			answer["writes"].append(_own(OFFERS, offers))

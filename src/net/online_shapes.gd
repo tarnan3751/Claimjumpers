@@ -59,7 +59,9 @@ const RESULT := {"stars": TYPE_INT, "destruction": TYPE_INT, "ticks": TYPE_INT, 
 const ROW := {"attack_id": TYPE_STRING, "side": TYPE_STRING, "opponent": TYPE_STRING, "opponent_name": TYPE_STRING,
 	"stars": TYPE_INT, "destruction": TYPE_INT, "loot": AMOUNTS, "bonus": AMOUNTS, "points": TYPE_INT, "at": TYPE_INT,
 	# Missing from a row stored before rows had it.
-	"battle_rules?": TYPE_STRING}
+	"battle_rules?": TYPE_STRING,
+	# On a defence that was avenged, the attack that did it; on both rows of a revenge.
+	"revenged?": TYPE_STRING, "revenge?": TYPE_BOOL}
 ## A page of the battle log, from list_objects.
 const LOG := {"objects": [{"value": ROW}]}
 ## What base_sync adds to its status, by status.
