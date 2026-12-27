@@ -323,10 +323,65 @@ func test_a_server_gone_in_battle_hears_of_it_when_it_is_back() -> void:
 	client.submit_attack(result)
 	_beat()
 	assert_true(client.is_attacking(), "waiting")
+	assert_eq(client.committed(), {"units": result["deployed"], "abilities": result["abilities_used"]}, "its units are out")
 	backend.set_down(false)
 	_beat()
+	assert_eq(client.committed(), {"units": {}, "abilities": {}})
 	assert_eq(heard.count("settled"), 1)
 	assert_eq([outcome["corrected"], outcome["cut_short"]], [false, false])
+	_done()
+
+
+## The server settles, no answer to the submission comes, and the next session brings the event before the
+## submission is made again: from the event on the units are taken from the base, and are not out as well.
+func test_the_event_ahead_of_the_submissions_answer() -> void:
+	for restarted: bool in [false, true]:
+		_play()
+		_beat()
+		var before := state.army.duplicate()
+		_raid()
+		var result := _fight(ticket)
+		backend.faults.next = [FaultPlan.Outcome.LOSE, FaultPlan.Outcome.LOSE, FaultPlan.Outcome.LOSE]
+		client.submit_attack(result)
+		_idle()
+		assert_eq(client.committed()["units"], result["deployed"], "settled, and nobody has heard")
+		var gone := func(_events: Array) -> void: backend.set_down(true)
+		client.base_events.connect(gone)
+		_beat()
+		assert_eq(state.online_seq, 1, "the event came")
+		assert_eq(heard.count("settled"), 0)
+		if restarted:
+			_kill()
+		assert_true(client.is_attacking(), "the submission still waits")
+		assert_eq(client.committed(), {"units": {}, "abilities": {}}, "restarted: %s" % restarted)
+		for unit: String in before:
+			assert_eq(state.army[unit], before[unit] - int(result["deployed"].get(unit, 0)), unit)
+		if not restarted:
+			client.base_events.disconnect(gone)
+		backend.set_down(false)
+		_beat()
+		assert_eq(heard.count("settled"), 1)
+		assert_eq(outcome["deployed"], result["deployed"], "the answer knows what was charged")
+		assert_eq(state.online_seq, 1, "once")
+	_done()
+
+
+## A battle that could not be opened: sent as one nobody was in, so another attack may follow.
+func test_an_attack_given_up_is_closed() -> void:
+	_play()
+	_beat()
+	var before := state.army.duplicate()
+	_raid()
+	assert_eq(heard[-1], "ready")
+	client.give_up_attack()
+	_idle()
+	assert_eq(heard.count("settled"), 1)
+	assert_eq([outcome["deployed"], outcome["stars"]], [{}, 0])
+	assert_eq(state.army, before)
+	assert_false(client.is_attacking())
+	client.give_up_attack()
+	_idle()
+	assert_eq(heard.count("settled"), 1, "nothing left to give up")
 	_done()
 
 
@@ -611,8 +666,9 @@ func _snap_to_the_end() -> void:
 
 ## A fresh server and a fresh client on the files of each moment: the two bases come out one. Gives how
 ## many different moments there were; `check` is asked of each. `from` is the revision a base in conflict
-## was stored at before it took over, when there was one.
-func _restart_at_every_moment(check: Callable, from: int = -1) -> int:
+## was stored at before it took over, when there was one. `first` is asked of each before anything is
+## heard from the server.
+func _restart_at_every_moment(check: Callable, from: int = -1, first: Callable = func(_moment: String) -> void: pass) -> int:
 	client.free()
 	var seen := {}
 	for moment: Dictionary in _moments:
@@ -628,6 +684,7 @@ func _restart_at_every_moment(check: Callable, from: int = -1) -> int:
 		backend = LocalBackend.new()
 		backend.setup(_path, net.clock, FaultPlan.new(), catalog)
 		_client()
+		first.call(moment["moment"])
 		_beat()
 		_beat()
 		if client.stopped == OnlineApi.CONFLICT and backend._host.storage.find("base", state.online_account, state.online_account)["value"]["rev"] == from:
@@ -659,8 +716,13 @@ func test_a_kill_at_any_moment_ends_in_step() -> void:
 	client.submit_attack(result)
 	_snap_to_the_end()
 	assert_true(_moments.any(func(moment: Dictionary) -> bool: return moment["moment"] == "as it settles"))
+	# Whatever a kill left, the units there are for another battle are those not deployed: never too many,
+	# and none both taken and out.
+	var home := func(moment: String) -> void:
+		var out := int(client.committed()["units"].get("melee", 0))
+		assert_eq(state.army["melee"] - out, 10 - (0 if moment == "in step" else int(result["deployed"]["melee"])), moment)
 	var moments := _restart_at_every_moment(func(moment: String) -> void:
-		assert_eq(state.online_seq, 0 if moment == "in step" else 1, moment))
+		assert_eq(state.online_seq, 0 if moment == "in step" else 1, moment), -1, home)
 	assert_true(moments >= 4, "%d different moments" % moments)
 	_done()
 

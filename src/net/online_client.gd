@@ -44,8 +44,9 @@ signal scout_failed(user_id: String, reason: String)
 ## The battle may begin: {"attack_id", "user_id", "setup" (BattleSim's), "expires_at", "battle_rules"}.
 signal attack_ready(ticket: Dictionary)
 signal attack_failed(reason: String)
-## An attack is over for the server: AttackRules' outcome with "corrected" (the result shown was not the
-## server's) and "cut_short" (the game was gone before the battle was over, and showed none).
+## An attack is over for the server: AttackRules' outcome with "deployed" and "abilities_used" (what the
+## base was charged, {} for nothing), "corrected" (the result shown was not the server's) and "cut_short"
+## (the game was gone before the battle was over, and showed none).
 signal attack_settled(outcome: Dictionary)
 signal log_changed
 ## The server's replay: {"attack_id", "attacker", "defender", "setup", "result", "battle_rules"}.
@@ -112,7 +113,8 @@ var _requests: int = 0
 ## Unique to this run, so no request_id of an earlier one is met again.
 var _run_id: String = Crypto.new().generate_random_bytes(8).hex_encode()
 ## The attack open: {} or {"attack_id", "commands", "claimed"}, as the device's file has it once
-## written, `claimed` empty until the battle is over; whether its battle is still being fought here; whether the file is behind it, and
+## written, `claimed` empty until the battle is over, and "charged" once the server has settled it
+## (_note_charge); whether its battle is still being fought here; whether the file is behind it, and
 ## when it may next be written (ms).
 var _attack: Dictionary = {}
 var _fighting: bool = false
@@ -391,10 +393,23 @@ func _apply(events: Array) -> bool:
 	if fresh.is_empty():
 		return true
 	_dirty = true
+	_note_charge(fresh)
 	base_events.emit(fresh)
 	# Another base may have taken its place in between.
 	state = _base.call()
 	return state.online_seq >= fresh[-1]["seq"] and state.online_account != ""
+
+
+## Notes in the device's file what the server charged for the attack that is open, when `events` have it: the
+## event's number, and the units and abilities it takes. Before the base has the event, so that a game
+## killed between the two finds either the base without it or the note with it, never the base charged and
+## the units still counted as out (committed).
+func _note_charge(events: Array) -> void:
+	for event: Dictionary in events:
+		if event["op"] == "attack_settled" and event["attack_id"] == _attack.get("attack_id"):
+			_attack["charged"] = {"seq": event["seq"], "deployed": event["deployed"],
+				"abilities_used": event["abilities_used"]}
+			_write_device()
 
 
 func _stop(reason: String) -> void:
@@ -483,6 +498,37 @@ func is_attacking() -> bool:
 	return not _attack.is_empty()
 
 
+## What the attack that is open has deployed and used, by the commands it holds, and the base still shows:
+## {"units": {unit: count}, "abilities": {ability: count}}. A battle begun meanwhile must leave them out.
+## Nothing once the base has the event that takes them (_note_charge), which may be before the submission
+## is answered.
+func committed() -> Dictionary:
+	var spent := {"units": {}, "abilities": {}}
+	var charged := _charged()
+	if not charged.is_empty() and (_base.call() as BaseState).online_seq >= int(charged["seq"]):
+		return spent
+	for command: Variant in _attack.get("commands", []):
+		# From the device's file they may be anything.
+		if typeof(command) != TYPE_DICTIONARY:
+			continue
+		var op := str(command.get("op"))
+		if op == "deploy" or op == "ability":
+			var part: Dictionary = spent["units" if op == "deploy" else "abilities"]
+			var type := str(command.get("unit" if op == "deploy" else "ability"))
+			part[type] = int(part.get(type, 0)) + 1
+	return spent
+
+
+## What _note_charge noted for the attack that is open, {} for nothing whole: the device's file may hold
+## anything.
+func _charged() -> Dictionary:
+	var charged: Variant = _attack.get("charged")
+	if typeof(charged) != TYPE_DICTIONARY or typeof(charged.get("seq")) != TYPE_INT \
+			or typeof(charged.get("deployed")) != TYPE_DICTIONARY or typeof(charged.get("abilities_used")) != TYPE_DICTIONARY:
+		return {}
+	return charged
+
+
 ## Begins an attack on a player (attack_ready, attack_failed), the base sent first so the server knows
 ## the army.
 func begin_attack(user_id: String) -> void:
@@ -534,6 +580,17 @@ func submit_attack(result: Dictionary) -> void:
 	_run(_submit)
 
 
+## The battle cannot be fought here: the attack is sent as one nobody was deployed in, for the server to
+## close (attack_settled), so that it does not stay open.
+func give_up_attack() -> void:
+	if not _fighting:
+		return
+	_fighting = false
+	_attack["commands"] = []
+	_write_device()
+	_run(_submit)
+
+
 ## Whether an attack waits to be submitted that is not being fought here.
 func _is_left_over() -> bool:
 	return not _attack.is_empty() and not _fighting
@@ -553,15 +610,19 @@ func _submit() -> void:
 	if [BackendResult.OFFLINE, BackendResult.TIMEOUT, BackendResult.UNAUTHENTICATED].has(result.code):
 		return
 	var cut_short: bool = sent["claimed"].is_empty()
+	if result.ok:
+		_apply(result.payload["events"])
+	var charged := _charged()
 	_attack = {}
 	_write_device()
 	if not result.ok:
 		attack_failed.emit(_reason(result))
 		return
-	_apply(result.payload["events"])
 	var outcome: Dictionary = result.payload["outcome"]
 	outcome["corrected"] = result.payload["corrected"] and not cut_short
 	outcome["cut_short"] = cut_short
+	outcome["deployed"] = charged.get("deployed", {})
+	outcome["abilities_used"] = charged.get("abilities_used", {})
 	attack_settled.emit(outcome)
 	await _sync()
 	await _find_targets(false)

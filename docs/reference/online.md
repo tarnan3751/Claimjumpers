@@ -333,7 +333,16 @@ are trusted so until a server checks the economy command by command, which is op
    `attack_settled(outcome)`: the rule's outcome with `corrected`, and `cut_short`.
 5. `log_changed`, and a new set of targets.
 
-An attack with no session to submit it to waits for one. A game killed in mid-battle finds the attack in
+An attack with no session to submit it to waits for one. Until the event that settles it is applied, the base
+still shows the units it deployed; `committed()` counts them, and the abilities used, by the commands
+noted, for whatever begins another battle meanwhile. The event may come before the submission is
+answered, when that answer was lost and the next session's sync brings it. Its number, and what it takes,
+are therefore noted with the attack in `device.json` before the base has it (`_note_charge`), and
+`committed()` is empty once the base is at that number: a game killed anywhere in between never counts a
+unit both taken and out. `attack_settled` tells what was charged as `deployed` and `abilities_used`.
+
+A battle that cannot be opened is `give_up_attack()`: submitted with nobody in it, it is closed rather than left
+open, which would refuse every later attack. A game killed in mid-battle finds the attack in
 `device.json` at the next start and submits what was noted: the server fights it on to its end with the
 units deployed (`cut_short`). One never submitted, or after its `expires_at`, costs the points of a
 defeat and no units; whether it should cost more is an open rule. So does a beginning whose answers were
