@@ -12,6 +12,7 @@ const ERR_NOT_OFFERED := "target_not_offered"
 
 ## Mixed with the host's seed, so seeds one apart draw unrelated sets.
 const PICK_SALT := 0x3A7C4E19
+const RAIDER_SALT := 0x66D2B08F
 
 
 ## Whether a player may scout or attack `target` at all at `now`: only somebody in the set they hold, or
@@ -80,20 +81,7 @@ static func pick(catalog: Catalog, me: Dictionary, cards: Array, guards: Diction
 			# Of two different cards of one player, the first as text: neither depends on the order.
 			if not by_id.has(id) or JSON.stringify(whole) < JSON.stringify(by_id[id]):
 				by_id[id] = whole
-	# By id before any draw, so the order the host's query gave them in changes nothing.
-	var ids := by_id.keys()
-	ids.sort()
-	var found: Array[Dictionary] = []
-	for id: String in ids:
-		found.append(by_id[id])
-	var gaps: Array[int] = []
-	for card: Dictionary in found:
-		gaps.append(absi(int(card["points"]) - points))
-	var window := _window(rules, gaps)
-	var pool: Array[Dictionary] = []
-	for i: int in found.size():
-		if gaps[i] <= window:
-			pool.append(found[i])
+	var pool := _in_reach(rules, by_id, points)
 	var rng := SeededRng.new(Sector.mix(PICK_SALT, seed_value))
 	var picked: Array[Dictionary] = []
 	while picked.size() < count and not pool.is_empty():
@@ -101,6 +89,20 @@ static func pick(catalog: Catalog, me: Dictionary, cards: Array, guards: Diction
 		picked.append(pool[index])
 		pool.remove_at(index)
 	return picked
+
+
+## Who of `cards` raids the player whose card is `me` and whose Command Center is `cc`, {} for nobody:
+## pick's rules from the raider's side, the levels from theirs to the player's and the points within the
+## same window. Their own shields and locks keep nobody from attacking.
+static func raider(catalog: Catalog, me: Dictionary, cc: int, cards: Array, seed_value: int) -> Dictionary:
+	var by_id: Dictionary[String, Dictionary] = {}
+	for card: Dictionary in cards:
+		if str(card["user_id"]) != str(me["user_id"]) and check_levels(catalog, int(card["cc"]), cc) == "":
+			by_id[str(card["user_id"])] = Catalog.ints(card)
+	var pool := _in_reach(catalog.online["matchmaking"], by_id, int(me["points"]))
+	if pool.is_empty():
+		return {}
+	return pool[SeededRng.new(Sector.mix(RAIDER_SALT, seed_value)).range_int(0, pool.size() - 1)]
 
 
 ## Seconds until the player `offers` belongs to may have another set: none before the first, or once they
@@ -111,6 +113,22 @@ static func refresh_seconds_left(catalog: Catalog, offers: Dictionary, now: int)
 	if offers.is_empty() or int(offers["offered_at"]) == 0 or offers["fought"]:
 		return 0
 	return maxi(0, int(offers["offered_at"]) + int(catalog.online["matchmaking"]["refresh_seconds"]) - now)
+
+
+## Those of `by_id` ({user id: card}) within the window round `points`, by id, so that the order the
+## host's query gave them in changes no draw from them.
+static func _in_reach(rules: Dictionary, by_id: Dictionary[String, Dictionary], points: int) -> Array[Dictionary]:
+	var ids := by_id.keys()
+	ids.sort()
+	var gaps: Array[int] = []
+	for id: String in ids:
+		gaps.append(absi(int(by_id[id]["points"]) - points))
+	var window := _window(rules, gaps)
+	var pool: Array[Dictionary] = []
+	for i: int in ids.size():
+		if gaps[i] <= window:
+			pool.append(by_id[ids[i]])
+	return pool
 
 
 ## The narrowest window, points_window and whole points_steps, that holds `targets` of the gaps, or

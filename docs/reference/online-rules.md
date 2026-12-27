@@ -150,6 +150,11 @@ player who leaves the list open is refused only when a new set is theirs for the
 both refusals, since the answer to either is to ask. A host asks it before a scout and before `begin`,
 which itself does not know the set. Revenge will be another list in the same object.
 
+`raider(catalog, me, cc, cards, seed)` is the same question from the other side, for a simulated player's
+raid: one of `cards` who may attack a player of Command Center `cc` (`check_levels`, theirs first), drawn
+from those within the same window round the player's points; `{}` for nobody. Their own shields and locks
+keep nobody from attacking.
+
 `refresh_seconds_left(catalog, offers, now)` is the wait for another set: none before the first, none once
 the player has fought an attack from this one (`fought`), else `refresh_seconds` after it was offered.
 `AttackRules.was_fought(attack)` says which attack that is: one settled with at least one unit deployed.

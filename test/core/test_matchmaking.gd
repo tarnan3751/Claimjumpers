@@ -189,3 +189,22 @@ func test_a_set_is_over() -> void:
 			[{"offered_at": 601, "attacked_at": 0, "targets": ["bob"]}, false],
 			[{"offered_at": 600, "attacked_at": 0, "targets": ["bob"]}, true]]:
 		assert_eq(Matchmaking.is_offer_over(catalog, case[0], 1000), case[1], str(case[0]))
+
+
+func test_who_raids_a_player() -> void:
+	var catalog := Fixtures.online_catalog(func(online: Dictionary) -> void:
+		online["matchmaking"]["min_cc"] = 2)
+	var me := _card("me", 5, 500)
+	var cards := [me, _card("a", 4, 590), _card("b", 6, 410), _card("c", 5, 601), _card("high", 7, 500), _card("low", 3, 500)]
+	var backwards := cards.duplicate()
+	backwards.reverse()
+	var drawn := {}
+	for seed_value: int in 60:
+		var raider := Matchmaking.raider(catalog, me, 5, cards, seed_value)
+		assert_eq(Matchmaking.raider(catalog, me, 5, backwards, seed_value), raider, "whatever their order")
+		drawn[raider["user_id"]] = true
+	var seen := drawn.keys()
+	seen.sort()
+	assert_eq(seen, ["a", "b"], "one level either way, and the two within 100 points are enough")
+	assert_eq(Matchmaking.raider(catalog, me, 1, cards + [_card("two", 2, 500)], 1), {}, "nobody raids below the least level")
+	assert_eq(Matchmaking.raider(catalog, me, 5, [me], 1), {}, "nor oneself")
