@@ -16,6 +16,7 @@ extends Node
 
 ## The socket is open: pushes arrive until it closes.
 signal socket_opened
+## Told before the calls that it takes with it are answered.
 signal socket_closed(reason: String)
 ## A notification, live: {"id", "subject", "content", "code", "sender_id", "create_time"}.
 signal notification_received(notice: Dictionary)

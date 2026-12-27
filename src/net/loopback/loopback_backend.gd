@@ -197,8 +197,8 @@ func _send_due(msec: int) -> void:
 		if call.due > msec:
 			return
 		if faults.down or call.outcome == FaultPlan.Outcome.FAIL:
-			_fail(call, BackendResult.OFFLINE, "a fault: the server was not reached")
-			_drop("a fault: the connection broke")
+			# The connection's end is told before the call's, as when it breaks by itself.
+			_drop("a fault: the server was not reached")
 			return
 		if call.text.to_utf8_buffer().size() > LoopbackWire.REQUEST_BYTES:
 			_fail(call, BackendResult.TOO_LARGE, "over %d bytes" % LoopbackWire.REQUEST_BYTES)

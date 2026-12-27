@@ -836,6 +836,25 @@ func test_faults_break_the_connection() -> void:
 	_close()
 
 
+## Whoever asks again at once has to know first that there is no socket: its end is told before the call's.
+func test_the_end_is_told_before_the_calls_it_takes() -> void:
+	_open()
+	net.sign_in(backend)
+	for outcome: FaultPlan.Outcome in [FaultPlan.Outcome.FAIL, FaultPlan.Outcome.LOSE]:
+		assert_true(net.run(backend.open_socket).ok)
+		var told: Array[String] = []
+		var tell := func(_reason: String) -> void: told.append("closed")
+		backend.socket_closed.connect(tell)
+		backend.faults.next = [outcome]
+		assert_false(net.run(func() -> BackendResult:
+			var result := await backend.call_rpc("ping")
+			told.append(result.code)
+			return result).ok)
+		backend.socket_closed.disconnect(tell)
+		assert_eq(told, ["closed", BackendResult.OFFLINE if outcome == FaultPlan.Outcome.FAIL else BackendResult.TIMEOUT] as Array[String])
+	_close()
+
+
 func test_a_server_that_never_answers_is_given_up() -> void:
 	_open()
 	net.sign_in(backend)
