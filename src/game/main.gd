@@ -841,11 +841,18 @@ func _on_attack_failed(reason: String) -> void:
 			# After that one the client asks by itself.
 			online.find_targets()
 		return
-	hud.queue_message(OnlineText.not_counted(reason), Hud.ToastKind.REFUSAL)
+	if battle != null and battle.mode == BattleView.Mode.PLAYER:
+		battle_hud.call_off(OnlineText.not_counted(reason, ": "))
+	else:
+		hud.queue_message(OnlineText.not_counted(reason, "\n"), Hud.ToastKind.REFUSAL)
 
 
-## What the server made of an attack: its events are in the base already.
+## What the server made of an attack, its events in the base already: on the result, or, with that no longer
+## in view, in a toast.
 func _on_attack_settled(outcome: Dictionary) -> void:
+	if battle != null and battle.mode == BattleView.Mode.PLAYER:
+		battle_hud.settle(outcome)
+		return
 	var gained: Dictionary = _gained["loot"] if _gained.get("attack_id") == outcome["attack_id"] else {}
 	_untold.append({"outcome": outcome, "gained": gained})
 

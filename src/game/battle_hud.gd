@@ -23,6 +23,10 @@ extends CanvasLayer
 ## - A toast for a refused deploy or cast, the base's caption box with the refusal's mark
 ##   (ToastKind).
 ##
+## An attack on another player (BattleView.Mode.PLAYER) shows its result at once from the battle here, a
+## strip under the stars saying that it is being confirmed; settle() then sets what the server decided in
+## the same places, and call_off() takes the result back when the attack does not count.
+##
 ## A replay's HUD (BattleView.Mode.REPLAY) has no tray and asks nothing: Exit in End's place leaves at
 ## once, a paper plate at the bottom centre says REPLAY, the result carries the same plate on its
 ## banner's corner, and its one button reads Back; one that did not end as its battle did says so
@@ -108,11 +112,13 @@ const RETURN_SIZE := Vector2(300, 72)
 const REPLAY_MARK := Vector2(30, 30)
 const REPLAY_BOTTOM := 20.0
 const REPLAY_ON_BANNER := Vector2(26, 8)
-## What a replay that did not end as its battle did says under the stars, and the room between the
-## result's lines then: a little less than the usual (RESULT_GAP, LINES_GAP), so that its tallest card,
-## two rows of tiles, still fits a phone's safe area.
-const DIFFERS_GAP := 4
+## What a replay that did not end as its battle did says on a strip under the stars, and the room between
+## the result's lines when it has the strip: a little less than the usual (RESULT_GAP, LINES_GAP), so that
+## its tallest card, two rows of tiles, still fits a phone's safe area.
+const NOTE_GAP := 4
 const DIFFERS_TEXT := "Not how the battle ended when it was fought"
+## What the same strip says of an attack on a player until the server has answered (settle, call_off).
+const CONFIRMING_TEXT := "Being confirmed..."
 ## The dim behind the End confirmation and the result, which takes every touch while it shows: the
 ## ink at 55 %, so the field does not compete with the question.
 const BACKDROP := Color(Hud.INK, 0.55)
@@ -177,6 +183,18 @@ var _result_title: Label
 var _result_lines: VBoxContainer
 var _result_tiles: Dictionary[String, Label] = {}
 var _return_button: Button
+## What of the result is set again once the server has answered: the stars, the destruction, the loot's
+## heading and amounts (null and none for "No loot"), the army's heading and its tiles, and the strip.
+var _star_row: ResultStars
+var _result_pct: Label
+var _loot_heading: Label
+var _result_loot: Dictionary[String, Label] = {}
+var _army_heading: Label
+var _army: Control
+var _note: PanelContainer
+var _note_words: Label
+## Why the attack counts for nothing, "" while it does (call_off).
+var _called_off: String = ""
 var _toast: PanelContainer
 var _toast_mark: HudIcon
 var _toast_label: Label
@@ -330,6 +348,11 @@ func _is_replay() -> bool:
 	return _view.mode == BattleView.Mode.REPLAY
 
 
+## An attack on another player, whose result the server has the last word on.
+func _is_attack() -> bool:
+	return _view.mode == BattleView.Mode.PLAYER
+
+
 func _ready() -> void:
 	get_viewport().size_changed.connect(_fit)
 	_fit()
@@ -427,6 +450,15 @@ func result_tiles() -> Dictionary[String, String]:
 	for id: String in _result_tiles:
 		tiles[id] = _result_tiles[id].text
 	return tiles
+
+
+## The strip under the result's stars, null without one, and its words, "" without.
+func result_note() -> Control:
+	return _note
+
+
+func result_note_text() -> String:
+	return _note_words.text if _note != null else ""
 
 
 ## The result's panel; the dim behind it; what lies between its banner and Return.
@@ -919,62 +951,147 @@ func _show_result(result: Dictionary) -> void:
 	_end_button.disabled = true
 	_speed_button.disabled = true
 	var stars := int(result.get("stars", 0))
-	var victory := stars > 0
-	_result_title.text = "VICTORY" if victory else "DEFEAT"
-	_result_title.theme_type_variation = &"BattleBanner" if victory else &"BattleBannerPaper"
-	_banner.victory = victory
-	_banner.queue_redraw()
-	_view.audio.sting(&"victory" if victory else &"defeat")
-	var star_row := ResultStars.new()
-	star_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	star_row.won = stars
-	star_row.custom_minimum_size = Vector2(3.0 * RESULT_STAR * STAR_SCALE + 2.0 * STAR_GAP_PX,
+	_view.audio.sting(&"victory" if stars > 0 and _called_off == "" else &"defeat")
+	_star_row = ResultStars.new()
+	_star_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_star_row.custom_minimum_size = Vector2(3.0 * RESULT_STAR * STAR_SCALE + 2.0 * STAR_GAP_PX,
 		RESULT_STAR * STAR_SCALE + STAR_RISE)
-	star_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_result_lines.add_child(star_row)
+	_star_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_result_lines.add_child(_star_row)
 	if not _view.ended_as_fought():
-		(_result_lines.get_parent() as Control).add_theme_constant_override("separation", DIFFERS_GAP)
-		_result_lines.add_theme_constant_override("separation", DIFFERS_GAP)
-		var caption := PanelContainer.new()
-		caption.theme_type_variation = &"ReplayNote"
-		caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_row(_result_lines, 0).add_child(caption)
-		_label(caption, DIFFERS_TEXT, &"InkCardCostSmall")
+		_add_note(DIFFERS_TEXT)
+	elif _is_attack():
+		_add_note(CONFIRMING_TEXT, &"PendingNote")
 	var destruction := _row(_result_lines, 8)
-	_label(destruction, "%d%%" % int(result.get("destruction", 0)), &"BattleResultFigure")
+	_result_pct = _label(destruction, "", &"BattleResultFigure")
 	_label(destruction, "destruction", &"BattleResultDim").size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	# The loot: kept on a defeat, which beside its amounts would otherwise read as a mistake; with
-	# none, only "No loot", no heading.
+	# none, only "No loot", no heading. An attack on a player keeps its chips, for what the server adds.
 	var loot: Dictionary = result.get("loot", {})
 	var total := 0
 	for res: String in _catalog.resources:
 		total += int(loot.get(res, 0))
-	if total == 0:
+	if total == 0 and not _is_attack():
 		_label(_row(_result_lines, 0), "No loot", &"BattleNote")
 	else:
-		_heading("LOOT" if victory else "LOOT KEPT")
+		_loot_heading = _heading("")
 		var chips := _row(_result_lines, 18)
 		for res: String in _catalog.resources:
-			_loot_chip(chips, res, "+" + Format.short(int(loot.get(res, 0))), RESULT_LOOT_ICON, &"BattleLoot")
+			_result_loot[res] = _loot_chip(chips, res, "", RESULT_LOOT_ICON, &"BattleLoot")
+	_fill_result(stars, int(result.get("destruction", 0)), loot)
 	var deployed: Dictionary = result.get("deployed", {})
 	var used: Dictionary = result.get("abilities_used", {})
-	_heading("ARMY DEPLOYED" if not deployed.is_empty() or not used.is_empty() else "NO UNITS DEPLOYED")
-	if not deployed.is_empty() or not used.is_empty():
-		_army_tiles(deployed, used)
+	_army_heading = _heading("")
+	_show_army(deployed, used)
+	if _called_off != "":
+		_show_called_off()
 	_result_dim.show()
 	_fit_result()
 
 
+## The result's figures: the banner by the stars, the destruction and the loot, "kept" on a defeat; set
+## in place, so a card that shows already does not move.
+func _fill_result(stars: int, destruction: int, loot: Dictionary) -> void:
+	_show_banner("VICTORY" if stars > 0 else "DEFEAT", stars > 0)
+	_star_row.won = stars
+	_star_row.queue_redraw()
+	_result_pct.text = "%d%%" % destruction
+	if _loot_heading != null:
+		_loot_heading.text = "LOOT" if stars > 0 else "LOOT KEPT"
+	for res: String in _result_loot:
+		_result_loot[res].text = "+" + Format.short(int(loot.get(res, 0)))
+
+
+func _show_banner(title: String, victory: bool) -> void:
+	_result_title.text = title
+	_result_title.theme_type_variation = &"BattleBanner" if victory else &"BattleBannerPaper"
+	_banner.victory = victory
+	_banner.queue_redraw()
+
+
+## The strip under the stars that says something of the whole result, in `look` (_set_note): the card's
+## lines closer together for it (NOTE_GAP).
+func _add_note(text: String, look: StringName = &"ReplayNote") -> void:
+	(_result_lines.get_parent() as Control).add_theme_constant_override("separation", NOTE_GAP)
+	_result_lines.add_theme_constant_override("separation", NOTE_GAP)
+	_note = PanelContainer.new()
+	_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_row(_result_lines, 0).add_child(_note)
+	_note_words = _label(_note, "", &"InkCardCostSmall")
+	_set_note(text, look)
+
+
+## The strip's words and look: paper while waiting (PendingNote), yellow (ReplayNote), or red (AlertNote).
+## One height in all three.
+func _set_note(text: String, look: StringName) -> void:
+	_note.theme_type_variation = look
+	_note_words.text = text
+	_note_words.add_theme_color_override("font_color", Hud.TEXT if look == &"AlertNote" else Hud.INK)
+
+
+## What the server made of the attack whose result shows (AttackRules' outcome, OnlineClient's
+## attack_settled): its figures in place of the battle's, the league's bonus in the loot, and the points on
+## the strip, which says so when the server corrected the result; the army is then the one it charged the
+## base for. An attack it closed unfought, submitted too late or refused, counts for nothing but its points.
+func settle(outcome: Dictionary) -> void:
+	var points := "%+d league points" % int(outcome["points"])
+	if outcome["state"] != AttackRules.SETTLED:
+		call_off(("Too late to count: " if outcome["refused"] == "" else "The server refused this: ") + points)
+		return
+	_fill_result(outcome["stars"], outcome["destruction"], OnlineText.banked(_catalog, outcome))
+	for res: String in outcome["bonus"]:
+		if int(outcome["bonus"][res]) > 0:
+			_loot_heading.text = "LOOT AND LEAGUE BONUS"
+	if outcome["corrected"]:
+		_show_army(outcome["deployed"], outcome["abilities_used"])
+	_set_note("The server corrected this: " + points if outcome["corrected"] else points, &"ReplayNote")
+
+
+## The attack is over and counts for nothing, for `why`, a line: in mid-battle the battle ends with it;
+## under a result that shows, the result is taken back.
+func call_off(why: String) -> void:
+	_called_off = why
+	if is_result_open():
+		_show_called_off()
+	else:
+		_view.surrender()
+
+
+func _show_called_off() -> void:
+	_fill_result(0, _view.sim.destruction_pct(), {})
+	_show_banner("NO RESULT", false)
+	_loot_heading.text = "NOTHING TAKEN"
+	if not _result_tiles.is_empty():
+		_army_heading.text = "ARMY BACK HOME"
+	_set_note(_called_off, &"AlertNote")
+
+
 ## A centred heading in the result.
-func _heading(text: String) -> void:
-	_label(_row(_result_lines, 0), text, &"BattleHeading")
+func _heading(text: String) -> Label:
+	return _label(_row(_result_lines, 0), text, &"BattleHeading")
+
+
+## The army under its heading, in the place of the one shown before, whose height it keeps.
+func _show_army(deployed: Dictionary, used: Dictionary) -> void:
+	var tall := 0.0
+	if _army != null:
+		tall = _army.size.y
+		_result_lines.remove_child(_army)
+		_army.queue_free()
+		_army = null
+	_result_tiles.clear()
+	var any := not deployed.is_empty() or not used.is_empty()
+	_army_heading.text = "ARMY DEPLOYED" if any else "NO UNITS DEPLOYED"
+	if any or tall > 0.0:
+		_army = _army_tiles(deployed, used)
+		_army.custom_minimum_size.y = tall
 
 
 ## The result's tiles: a paper tile per unit type deployed (its picture) and then, after a small
 ## gap, per ability used (its emblem), each turned alternately, its count on a yellow chip at its
 ## lower right; in rows that wrap when they do not fit across. Their boxes are one TileArt under
 ## them.
-func _army_tiles(deployed: Dictionary, used: Dictionary) -> void:
+func _army_tiles(deployed: Dictionary, used: Dictionary) -> Control:
 	var stack := MarginContainer.new()
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Room for the chips reaching past the last row's corners and the tiles' shadows.
@@ -1009,6 +1126,7 @@ func _army_tiles(deployed: Dictionary, used: Dictionary) -> void:
 		Hud.show_ability_glyph(glyph, _catalog, ability)
 		art.tiles.append(_tile(flow, ability, glyph, TILE_EMBLEM, int(used[ability]), n % 2))
 		n += 1
+	return stack
 
 
 ## A tile in `flow` for `id`: `picture` `picture_size` big at its centre, turned TILE_TURNS[`turn`],

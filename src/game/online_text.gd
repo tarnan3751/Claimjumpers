@@ -72,9 +72,9 @@ static func no_players(client: OnlineClient, needs_cc: int, now: int) -> String:
 	return "Looking for players"
 
 
-## An attack that came to nothing, for the code `code`.
-static func not_counted(code: String) -> String:
-	return "Your attack did not count\n" + reason(code, "The server did not take it")
+## An attack that came to nothing, and why, for the code `code`, after `between`.
+static func not_counted(code: String, between: String) -> String:
+	return "This attack did not count" + between + reason(code, "The server did not take it")
 
 
 ## What the server made of an attack on `opponent` (AttackRules' outcome), in two lines: the battle; the

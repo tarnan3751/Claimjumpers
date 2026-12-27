@@ -5125,6 +5125,12 @@ func _make_theme() -> Theme:
 	note.content_margin_bottom = 7
 	note.turn = SystemMap.HINT_TURN
 	ui.set_stylebox("panel", &"ReplayNote", note)
+	# The same strip in paper while a result waits for the server, and in alert red when it does not count.
+	for look: Array in [[&"PendingNote", PAPER], [&"AlertNote", ALERT]]:
+		var strip := note.copy()
+		strip.fill = look[1]
+		ui.set_type_variation(look[0], &"PanelContainer")
+		ui.set_stylebox("panel", look[0], strip)
 	# The deploy tray, docked on the screen's bottom edge as the build panel is: the panel's fill, a
 	# 6 px ink line along its top, the halftone; its strip reaches its sides.
 	var tray := _ink(PANEL, Color.TRANSPARENT, 0.0, PANEL_LINE, Vector2.ZERO, Vector2.ZERO)

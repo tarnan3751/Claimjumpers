@@ -1598,6 +1598,21 @@ unit's picture, which `battle_view` checks), and the
 The tray hides and Speed and End are disabled. The result's sting plays with the banner and each
 star won chimes (`audio.md`, **Battle**).
 
+**An attack on another player** (`BattleView.Mode.PLAYER`, `battle-view.md`, **Attacks on players**) shows
+its result at once, from the battle fought here, and the server has the last word. The same strip a
+replay that differs has, under the stars, says where it stands, and the lines are as close together
+for it (`NOTE_GAP`):
+
+| State | The strip | The card |
+| --- | --- | --- |
+| Waiting | "Being confirmed..." in ink on paper (`PendingNote`) | the battle's own stars, destruction and loot, its three chips shown even with nothing taken |
+| Settled (`settle(outcome)`) | "+30 league points" on yellow (`ReplayNote`); "The server corrected this: +12 league points" when the server's battle gave something else | the server's stars, destruction and loot, the league's bonus added to it, "LOOT AND LEAGUE BONUS" over it when there is one; corrected, the tiles are the units and abilities the base was charged for |
+| Does not count (`call_off(why)`) | "This attack did not count: Another device is online" in paper on alert red (`AlertNote`); "Too late to count: -14 league points" for one submitted after its time, "The server refused this: ..." for one it could not run | "NO RESULT" on the defeat's banner, no star, "NOTHING TAKEN" over empty chips, "ARMY BACK HOME" over the tiles |
+
+Every state fills the same places, the strip one height in all three, so the card does not move when the
+answer comes. Return works in all of them: leaving early loses nothing (`online.md`, **In the game**). In
+mid-battle `call_off` ends the battle, and the card comes up in the last state.
+
 **A replay** (`BattleView.Mode.REPLAY`, `battle-view.md`, **Replays**) has no tray and no
 confirmation to answer: in End's place **Exit**, the same alert red button, leaves at once, since a
 replay costs nothing to leave. Where the tray would be, 20 px up from the safe area's bottom centre, a
@@ -1608,7 +1623,7 @@ the end the result shows as after a battle, the plate now on its banner's top le
 one button reads "BACK". A replay that did not end on its battle's hash does not pretend to: under the
 stars a yellow caption strip reads "Not how the battle ended when it was fought" in ink (Lilita One 19
 on `ReplayNote`: a 4 px ink border, a 5 px shadow, slanted, turned -1 degree), and the card's lines stand
-4 px apart (`DIFFERS_GAP`), so that with two rows of tiles it still fits a phone's safe area 34 px short
+4 px apart (`NOTE_GAP`), so that with two rows of tiles it still fits a phone's safe area 34 px short
 of the screen's bottom.
 
 Every part takes a variation of its own, made in the Battle HUD block at the end of `_make_theme`
@@ -1631,7 +1646,7 @@ pass). Queries for the harness: `card(unit)`, `card_count(unit)` ("×40"), `card
 text under the banner in order: the destruction, the headings, the loot's amounts, each tile's
 count), `result_tiles()` (each unit type deployed and ability used with its count's text),
 `result_panel()`, `result_dim()`, `result_content()` (what lies between the banner and Return),
-`return_button()`, `replay_plate()` (null but in a replay), `deploy_bar()` (the tray, null in a replay), `ability_bar()` (its abilities' part: the divider and
+`return_button()`, `result_note()` and `result_note_text()` (the strip under the stars and its words), `replay_plate()` (null but in a replay), `deploy_bar()` (the tray, null in a replay), `ability_bar()` (its abilities' part: the divider and
 their cards), `tray_strip()` (the tray's `ScrollContainer`), `apply_safe_area(area)` (to try a notch-like inset), `tray_fade(left)` (whether its fade
 shows at that edge), `toast_text()`.
 

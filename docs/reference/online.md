@@ -388,6 +388,12 @@ A player who sent in every unit and then lost the server can therefore raid only
 and with the Hangars full before the attack trains none until it is back; the outpost's Attack says so
 ("Every unit is out on an attack until the server settles it").
 
+**The result** shows at once from the battle fought here, marked as being confirmed; `attack_settled` then
+puts the server's figures in the same places, with the points and the league's bonus, and says so when it
+corrected them (`BattleHud.settle`; `hud.md`, **Battle HUD**). `attack_failed` in mid-battle, when the
+sync stops, ends the battle there; then, or under a result still waiting, the card says that the attack
+did not count and why (`call_off`), and nothing is applied. With no result in view that is a toast.
+
 **An attack nobody was looking at** when it was settled, its result left early or the game closed in
 mid-battle and the attack submitted at the next start, is told in a toast that names the player and says
 what came of it (`_tell_outcome`, `OnlineText.outcome`), once the log has its row, no battle is on and no other toast is up (`Hud.queue_message`). Several are
