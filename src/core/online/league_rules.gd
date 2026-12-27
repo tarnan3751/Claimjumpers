@@ -1,6 +1,6 @@
 class_name LeagueRules
 extends RefCounted
-## League points, tiers and the win bonus (docs/reference/online-rules.md): integer tables and
+## League points, tiers, the win bonus and the board (docs/reference/online-rules.md): integer tables and
 ## formulas over online.json's `league`. Pure logic, like all of src/core. Stars outside 0 to 3 count
 ## as the nearest.
 
@@ -56,3 +56,28 @@ static func bonus(catalog: Catalog, tier: int, stars: int, capacity: Dictionary)
 	for res: Variant in capacity:
 		amounts[str(res)] = int(capacity[res]) * percent / 10000
 	return amounts
+
+
+## The league's board as the player `user_id` sees it: {"top": the first `top` players, "around": the player with
+## up to `around` before and after them, more on one side where the other runs out, "me": their own row}. A row is
+## a card with its "rank", from 1. `cards` are every player's; those below matchmaking's min_cc, who can neither
+## attack nor be attacked, are in no place, and one of them who asks gets "around" [] and "me" {}. Most points
+## first, and of two with as many the higher user id, whatever order the cards come in.
+static func board(catalog: Catalog, cards: Array, user_id: String, top: int, around: int) -> Dictionary:
+	var ranked := cards.filter(func(card: Dictionary) -> bool:
+		return int(card["cc"]) >= int(catalog.online["matchmaking"]["min_cc"]))
+	ranked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a["points"] > b["points"] or a["points"] == b["points"] and a["user_id"] > b["user_id"])
+	var mine := ranked.find_custom(func(card: Dictionary) -> bool: return card["user_id"] == user_id)
+	var from := clampi(mine - around, 0, maxi(0, ranked.size() - 2 * around - 1))
+	return {"top": _places(ranked, 0, top), "around": _places(ranked, from, 2 * around + 1) if mine >= 0 else [],
+		"me": _places(ranked, mine, 1)[0] if mine >= 0 else {}}
+
+
+static func _places(ranked: Array, from: int, count: int) -> Array:
+	var rows := []
+	for i: int in range(from, mini(from + count, ranked.size())):
+		var row: Dictionary = Catalog.ints(ranked[i])
+		row["rank"] = i + 1
+		rows.append(row)
+	return rows

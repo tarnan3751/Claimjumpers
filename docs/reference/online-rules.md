@@ -76,6 +76,13 @@ beat would drain everybody else's points while its player is away.
 bonus per resource: the tier's `bonus_pct` of the attacker's own capacity, scaled by `stars_pct`,
 rounded down.
 
+`board(catalog, cards, user_id, top, around)` is the league's board as a player sees it, from every player's card:
+`top`, the first so many; `around`, the player with so many before and after, more on one side where the other runs
+out, so it is as long as it can be wherever they stand; `me`, their own row. A row is a card with its `rank`. Players
+below `matchmaking.min_cc` have no place, as they can neither win points nor lose them; asked for by one, `around` is
+empty and `me` `{}`. Of two with as many points the higher user id is first, as on Nakama's leaderboards
+(`online.md`, **The league's board**).
+
 ## Shields (`shield_rules.gd`)
 
 A shield is the unix time it ends. `shield_after(catalog, stars)` is the seconds a defence earns, 0

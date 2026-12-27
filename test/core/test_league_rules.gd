@@ -87,3 +87,27 @@ func test_the_bonus_is_a_share_of_the_capacity() -> void:
 		{"metal": 160, "crystal": 80, "antimatter": 0} as Dictionary[String, int])
 	assert_eq(LeagueRules.bonus(catalog, 2, 0, capacity),
 		{"metal": 0, "crystal": 0, "antimatter": 0} as Dictionary[String, int])
+
+
+func test_the_board() -> void:
+	var catalog := Fixtures.online_catalog(func(online: Dictionary) -> void: online["matchmaking"]["min_cc"] = 2)
+	var cards := []
+	for i: int in 30:
+		cards.append({"user_id": "u%02d" % i, "name": "N%d" % i, "cc": 2, "points": 1000 - i / 2, "tier": 2})
+	cards.append({"user_id": "low", "name": "LOW", "cc": 1, "points": 5000, "tier": 2})
+	var ids := func(rows: Array) -> Array: return rows.map(func(row: Dictionary) -> String: return "%d %s" % [row["rank"], row["user_id"]])
+	var board := LeagueRules.board(catalog, cards, "u10", 4, 2)
+	assert_eq(ids.call(board["top"]), ["1 u01", "2 u00", "3 u03", "4 u02"], "the higher id of two first, and nobody of a low level")
+	assert_eq(ids.call(board["around"]), ["10 u08", "11 u11", "12 u10", "13 u13", "14 u12"])
+	assert_eq(board["me"], {"user_id": "u10", "name": "N10", "cc": 2, "points": 995, "tier": 2, "rank": 12})
+	assert_eq(ids.call(LeagueRules.board(catalog, cards, "u01", 4, 2)["around"]), ["1 u01", "2 u00", "3 u03", "4 u02", "5 u05"])
+	assert_eq(ids.call(LeagueRules.board(catalog, cards, "u28", 4, 2)["around"]), ["26 u24", "27 u27", "28 u26", "29 u29", "30 u28"])
+	for nobody: String in ["low", "stranger"]:
+		var seen := LeagueRules.board(catalog, cards, nobody, 4, 2)
+		assert_eq([seen["top"], seen["around"], seen["me"]], [board["top"], [], {}])
+	assert_eq(LeagueRules.board(catalog, [], "u10", 4, 2), {"top": [], "around": [], "me": {}})
+	assert_eq(ids.call(LeagueRules.board(catalog, cards.slice(0, 2), "u00", 4, 2)["around"]), ["1 u01", "2 u00"])
+	var turned: Array = JSON.parse_string(JSON.stringify(cards))
+	turned.reverse()
+	assert_eq(JSON.stringify(LeagueRules.board(catalog, turned, "u10", 4, 2)), JSON.stringify(board), "whatever the order, and from JSON")
+	assert_false(cards[0].has("rank"), "the cards are not changed")
