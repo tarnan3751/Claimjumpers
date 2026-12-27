@@ -64,20 +64,10 @@ func _refresh_open() -> void:
 	if not _panel.visible or _state == null:
 		return
 	_panel.set_session(OnlineText.no_session(_client), _client.stopped != "")
-	var rules: Dictionary = _catalog.online["alliance"]
-	var least: int = rules["building_level"]
-	var no_beacon := OnlineText.alliance_reason(AllianceRules.ERR_BEACON)
-	for id: int in _state.buildings:
-		var building: BuildingState = _state.buildings[id]
-		if building.type == rules["building"] and building.level >= least:
-			no_beacon = ""
-			break
-	var short := []
-	for res: String in rules["cost"]:
-		if _state.resources[res] < int(rules["cost"][res]):
-			short.append(res)
-	_panel.set_means(no_beacon, no_beacon if no_beacon != "" else OnlineText.alliance_reason(AllianceRules.ERR_COST) if not short.is_empty() else "",
-		short)
+	var beacon := AllianceRules.check_beacon(_catalog, _state)
+	var found := AllianceRules.check_found(_catalog, _state, "")
+	_panel.set_means("" if beacon == "" else OnlineText.alliance_reason(beacon),
+		"" if found == "" else OnlineText.alliance_reason(found), AllianceRules.short_of(_catalog, _state))
 
 
 func _on_changed() -> void:

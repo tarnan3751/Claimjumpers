@@ -370,14 +370,11 @@ func _render_left() -> void:
 		_join.theme_type_variation = &"BarButton" if has_asked else &"ConfirmButton"
 	var why := ""
 	if not is_own and not has_asked:
-		if not _own.is_empty():
-			why = OnlineText.alliance_reason(AllianceRules.ERR_IN_ALLIANCE)
-		elif _no_beacon != "":
+		var error := AllianceRules.check_enter(_catalog, alliance, _own.get("alliance_id", ""), _requests)
+		if _own.is_empty() and _no_beacon != "":
 			why = _no_beacon
-		elif int(alliance["members"]) >= int(alliance["max_members"]):
-			why = OnlineText.alliance_reason(AllianceRules.ERR_FULL)
-		elif not alliance["open"] and _requests.size() >= int(_catalog.online["alliance"]["requests_player"]):
-			why = OnlineText.alliance_reason(AllianceRules.ERR_ASKED_ENOUGH)
+		elif error != "":
+			why = OnlineText.alliance_reason(error)
 	_note.text = "You have asked to join" if has_asked and not is_own else why
 	_note.visible = _note.text != ""
 	_join.disabled = why != "" or _is_working
