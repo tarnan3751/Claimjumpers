@@ -262,7 +262,7 @@ decision still open, and the file exists so that settling one is a data change.
                 "refused_words": [], "emblem_shapes": 12, "emblem_colours": 8,
                 "requests_player": 5, "requests_alliance": 50 },
   "league": { "start_points": 1000, "win_points": 30, "loss_points": 20, "gap_per_point": 20,
-              "max_shift": 10, "stars_pct": [0, 34, 67, 100],
+              "max_shift": 20, "stars_pct": [0, 34, 67, 100],
               "tiers": [ { "points": 0, "bonus_pct": 2 }, { "points": 1100, "bonus_pct": 3 }, "..." ] }
 }
 ```
@@ -295,7 +295,7 @@ decision still open, and the file exists so that settling one is a data change.
 | `alliance.requests_player`, `requests_alliance` | The most requests to join a player may have open, and an alliance. |
 | `league.start_points` | A new player's points. An attack only moves points between two players, so without a start above 0 there would be none to move. |
 | `league.win_points`, `loss_points` | What the attacker gains for a three-star win and loses for a defeat, between players of equal points. |
-| `league.gap_per_point`, `max_shift` | Each `gap_per_point` (at least 1) points the defender stands above the attacker adds one to a win and takes one off a loss, up to `max_shift`; below, the reverse. `max_shift` is at most `win_points` and `loss_points`. |
+| `league.gap_per_point`, `max_shift` | Each `gap_per_point` (at least 1) points the defender stands above the attacker adds one to a win and takes one off a loss, up to `max_shift`; below, the reverse. `max_shift` is at most `win_points` and `loss_points`; in the shipped file it is `loss_points` (`test_catalog.gd` holds it to that), so that a defence's gain dies out with the gap (`online-rules.md`, **League points**). |
 | `league.stars_pct` | The percent of the win's points and of the win bonus each count of stars earns, 0 to 3: four numbers from 0, none below the one before, at most 100. |
 | `league.tiers` | The tiers, lowest first, each `{ "points", "bonus_pct" }`: the points it starts at (rising, the first 0) and the win bonus as a percent of the attacker's own storage capacity. Tiers are numbered from 1 and have no names yet. |
 

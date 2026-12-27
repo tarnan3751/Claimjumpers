@@ -61,8 +61,15 @@ loss  = loss_points - shift                                 no star
 ```
 
 in integers, rounding towards 0. Beating a stronger player pays more and losing to one costs less.
-No more moves than the loser has, so neither falls below 0. A closed system needs points to begin
-with, which is why a new player has `start_points`.
+No more moves than the loser has, so neither falls below 0. A closed system needs points to begin with, which is
+why a new player has `start_points`.
+
+**What a defence can gain is bounded.** With `max_shift` equal to `loss_points`, as shipped, a failed attack
+between equals moves `loss_points`, one point less for each whole `gap_per_point` the defender stands above the attacker,
+and nothing from `gap_per_point` × `loss_points` on, 400 points. So a failed attack by a raider with `r` points
+never lifts the defender above `r` + `gap_per_point` × `loss_points`, however many there are. With a smaller
+`max_shift` each failed attack would go on paying `loss_points` - `max_shift` for ever, and a base nobody can
+beat would drain everybody else's points while its player is away.
 
 `tier_of(catalog, points)` is the tier, from 1. `bonus(catalog, tier, stars, capacity)` is the win
 bonus per resource: the tier's `bonus_pct` of the attacker's own capacity, scaled by `stars_pct`,

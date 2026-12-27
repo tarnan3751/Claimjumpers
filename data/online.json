@@ -44,7 +44,7 @@
     "win_points": 30,
     "loss_points": 20,
     "gap_per_point": 20,
-    "max_shift": 10,
+    "max_shift": 20,
     "stars_pct": [0, 34, 67, 100],
     "tiers": [
       { "points": 0, "bonus_pct": 2 },

@@ -981,6 +981,8 @@ func test_shipped_online_rules() -> void:
 		assert_eq(typeof(catalog.online.get(section)), TYPE_DICTIONARY, section)
 	assert_eq(typeof(catalog.online["matchmaking"]["min_cc"]), TYPE_INT, "an int, not JSON's float")
 	assert_false((catalog.online["league"]["tiers"] as Array).is_empty())
+	# Else every failed attack goes on paying the defender, however far ahead they are.
+	assert_eq(catalog.online["league"]["max_shift"], catalog.online["league"]["loss_points"])
 	# A base that can have the Beacon can hold what founding costs.
 	var rules: Dictionary = catalog.online["alliance"]
 	var cc := int(catalog.level_stats(rules["building"], rules["building_level"]).get("requires_cc", 1))

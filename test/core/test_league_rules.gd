@@ -46,6 +46,28 @@ func test_points_never_fall_below_zero_and_only_move() -> void:
 				assert_true(change <= 0 if stars == 0 else change >= 0)
 
 
+## With the shift as large as a defeat's cost, failed attacks lift a defender no higher than the raider's points and
+## the gap at which a defeat costs nothing.
+func test_what_defences_gain_dies_out_with_the_gap() -> void:
+	var catalog := Fixtures.online_catalog(func(online: Dictionary) -> void: online["league"]["max_shift"] = 20)
+	assert_eq(LeagueRules.points_for(catalog, 500, 699, 0), -1)
+	assert_eq(LeagueRules.points_for(catalog, 500, 700, 0), 0)
+	for raider: int in [0, 7, 500, 1300]:
+		for defender: int in range(0, 2000):
+			var after := defender - LeagueRules.points_for(catalog, raider, defender, 0)
+			assert_true(after <= maxi(defender, raider + 200), "%d against %d ends at %d" % [raider, defender, after])
+	# A week of raids on a base nobody beats, by the three nearest it.
+	var raiders := [700, 900, 1000, 1200, 1300]
+	var points := 1000
+	for raid: int in 1000:
+		raiders.sort()
+		var loss := LeagueRules.points_for(catalog, raiders[-1 - raid % 3], points, 0)
+		raiders[-1 - raid % 3] += loss
+		points -= loss
+	assert_true(points <= 1500, "%d" % points)
+	assert_eq(raiders.reduce(func(sum: int, each: int) -> int: return sum + each, points), 6100, "points only moved")
+
+
 func test_tiers() -> void:
 	var catalog := Fixtures.online_catalog()
 	assert_eq(LeagueRules.tier_of(catalog, 0), 1)
