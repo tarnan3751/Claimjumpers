@@ -37,6 +37,8 @@ extends Node
 ## **A revenge** is scouted and begun by the same calls, with the id of the defence it avenges, a row of battle_log
 ## (RevengeRules.check says which can be); the log is read again after it, since the row says so from then on.
 ##
+## **The chat** of the player's alliance is `chat` (OnlineChat), which this keeps in its room.
+##
 ## Requests run one at a time, in the order asked for. Everything learned is kept here to be read at
 ## any time (targets, scouted, battle_log), and the signals say when it changed.
 
@@ -139,6 +141,8 @@ var _search: String = ""
 var _search_cursor: String = ""
 ## The alliances looked at, by id, as they were then.
 var _alliances: Dictionary[String, Dictionary] = {}
+## The chat of the player's alliance.
+var chat: OnlineChat = OnlineChat.new(self)
 ## The notices told of that the server may still have, by id, in the device's file.
 var _noticed: Array = []
 ## Notices listed and not told yet: how the player stands has to be heard again first.
@@ -204,6 +208,7 @@ func setup(backend: Backend, time: TimeSource, device_path: String) -> void:
 	add_child(backend)
 	backend.socket_closed.connect(_on_socket_closed)
 	backend.notification_received.connect(_on_notice)
+	chat.listen(backend)
 
 
 ## The base to keep in step, before adding to the tree: `base` gives the BaseState as it is now.
@@ -248,9 +253,12 @@ func _run(request: Callable) -> void:
 		return
 	_busy = true
 	await request.call()
-	while _socket_lost or not _waiting.is_empty() or _board_due and not _raided:
+	while _socket_lost or chat.is_behind() or not _waiting.is_empty() or _board_due and not _raided:
 		if _socket_lost:
 			await _open_socket_again()
+			continue
+		if chat.is_behind():
+			await chat.follow()
 			continue
 		if _board_due and not _raided:
 			await _read_board()
@@ -261,6 +269,8 @@ func _run(request: Callable) -> void:
 	# Set meanwhile by wake() or by a command, that stands.
 	if _next_at == UNSET:
 		_next_at = Time.get_ticks_msec() + (RAIDS_MSEC if _raided and status == Status.ONLINE else _wait() * 1000)
+	if chat.wanted_in() > 0 and status == Status.ONLINE:
+		_next_at = mini(_next_at, Time.get_ticks_msec() + chat.wanted_in() * 1000)
 
 
 ## Seconds until the next beat or attempt.
@@ -273,6 +283,7 @@ func _wait() -> int:
 
 
 func _beat() -> void:
+	chat.try_again()
 	if status != Status.ONLINE:
 		await _connect_session()
 	elif stopped == "" and _base.is_valid():
@@ -367,10 +378,7 @@ func _open_socket_again() -> void:
 ## one with a time not to be believed (TimeSource.heard), its `message` OnlineApi.ERR_CLOCK, and a server that
 ## gives one is not played on.
 func _call_rpc(id: String, body: Dictionary = {}, tries: int = 1) -> BackendResult:
-	if session.expires_at - _time.now() <= RENEW_SECONDS:
-		var renewed := await _backend.refresh_session(session.refresh_token)
-		_take_session(renewed)
-	var result := await _backend.call_rpc(id, body)
+	var result := await _called(_backend.call_rpc.bind(id, body))
 	if result.code == BackendResult.UNAUTHENTICATED:
 		result = await _sign_in()
 		if not result.ok:
@@ -387,6 +395,14 @@ func _call_rpc(id: String, body: Dictionary = {}, tries: int = 1) -> BackendResu
 	elif _is_unheard(result) or result.code == BackendResult.UNAUTHENTICATED:
 		_lose_session()
 	return result
+
+
+## What `call` gives, the token renewed first when it is about to expire.
+func _called(call: Callable) -> BackendResult:
+	if session.expires_at - _time.now() <= RENEW_SECONDS:
+		var renewed := await _backend.refresh_session(session.refresh_token)
+		_take_session(renewed)
+	return await call.call()
 
 
 ## A call that changes something: made again, with the one request_id, while no answer comes, since the
@@ -1049,6 +1065,8 @@ func _act(action: String, body: Dictionary, needs_base: bool = false) -> void:
 			_take_standing(result.payload)
 			if not (result.payload["view"] as Dictionary).is_empty():
 				_see(result.payload["view"])
+			if action == "join":
+				chat.come_in_again()
 			alliance_done.emit(action)
 			if _dirty:
 				await _sync()
@@ -1085,6 +1103,7 @@ func _take_standing(payload: Dictionary) -> void:
 		return
 	alliance = payload["alliance"]
 	alliance_requests = payload["alliance_requests"]
+	chat.belong(alliance.get("alliance_id", ""))
 	alliance_changed.emit()
 
 
@@ -1113,6 +1132,8 @@ func _tell_news() -> void:
 	if not fresh.is_empty():
 		_noticed = ids
 		_write_device()
+		if fresh.any(func(notice: Dictionary) -> bool: return notice["subject"] == AllianceRules.TOLD_ACCEPTED):
+			chat.come_in_again()
 		noticed.emit(fresh)
 	if (await _tried(_backend.delete_notifications.bind(ids), TRIES)).ok:
 		_noticed = []
@@ -1158,6 +1179,7 @@ func _load_device() -> void:
 	if typeof(attack) == TYPE_DICTIONARY and Backend.is_text(attack.get("attack_id")) \
 			and typeof(attack.get("commands")) == TYPE_ARRAY and typeof(attack.get("claimed")) == TYPE_DICTIONARY:
 		_attack = attack
+	chat.load_read(data.get("chat_read"))
 	if typeof(data.get("noticed")) == TYPE_ARRAY:
 		_noticed = data["noticed"]
 	if typeof(data.get("told")) == TYPE_ARRAY:
@@ -1173,6 +1195,8 @@ func _write_device() -> void:
 		data["attack"] = _attack
 	if not _noticed.is_empty():
 		data["noticed"] = _noticed
+	if not chat.kept_read().is_empty():
+		data["chat_read"] = chat.kept_read()
 	if not _told.is_empty():
 		data["told"] = _told
 	if not _losses.is_empty():

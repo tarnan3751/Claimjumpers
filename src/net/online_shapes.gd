@@ -53,6 +53,13 @@ const PLACE := {"rank": COUNT, "user_id": SHORT, "name": SHORT, "cc": COUNT, "po
 	"alliance?": {"id": SHORT, "name": SHORT, "emblem": {"shape": COUNT, "colour": COUNT}}}
 const BOARD := {"top": [AT_MOST, OnlineApi.BOARD_TOP, PLACE], "around": [AT_MOST, 2 * OnlineApi.BOARD_AROUND + 1, PLACE],
 	"me": [OR_NONE, PLACE]}
+## What a line of a channel says, by whether a player says it (ChatRules); the line round it is Backend.is_message's.
+const LINES := {
+	true: {"kind": TYPE_STRING, "id": TYPE_STRING, "text": TYPE_STRING},
+	false: {"kind": TYPE_STRING, "user_id": TYPE_STRING, "name": TYPE_STRING, "by?": TYPE_STRING, "by_name?": TYPE_STRING},
+}
+## How far a player has read, in the device's file.
+const CHAT_READ := {"alliance_id": TYPE_STRING, "usec": TYPE_INT, "message_id": TYPE_STRING}
 const EVENT := {"op": TYPE_STRING, "seq": TYPE_INT}
 ## What an event has beside these, by its op.
 const EVENTS := {
