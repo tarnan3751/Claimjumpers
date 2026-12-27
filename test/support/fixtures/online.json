@@ -17,6 +17,9 @@
     "attack_cost_seconds": 50,
     "new_player_seconds": 1000
   },
+  "revenge": {
+    "open_seconds": 6000
+  },
   "raids": {
     "per_absence": 3,
     "wait_seconds": 300,

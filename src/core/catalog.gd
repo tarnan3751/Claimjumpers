@@ -678,6 +678,7 @@ func _read_online(rules: Dictionary) -> PackedStringArray:
 			"refresh_seconds": 0, "offer_seconds": 1, "seen_seconds": 0},
 		"attack": {"grace_seconds": 1},
 		"shield": {"attack_cost_seconds": 0, "new_player_seconds": 0},
+		"revenge": {"open_seconds": 1},
 		"raids": {"per_absence": 0, "wait_seconds": 0, "spread_seconds": 0, "kinds": 1},
 		"alliance": {"building_level": 1, "members": 1, "name_min": 1, "name_max": 1, "description_max": 0,
 			"emblem_shapes": 1, "emblem_colours": 1, "requests_player": 1, "requests_alliance": 1},
@@ -701,6 +702,8 @@ func _read_online(rules: Dictionary) -> PackedStringArray:
 		problems.append("online.matchmaking.offer_seconds must be more than refresh_seconds")
 	if not _is_per_star(rules["shield"].get("stars_seconds")):
 		problems.append("online.shield.stars_seconds must be four whole numbers, for 0 to 3 stars, none below the one before")
+	elif int(rules["revenge"]["open_seconds"]) <= int(rules["shield"]["stars_seconds"][3]):
+		problems.append("online.revenge.open_seconds must be more than the longest of shield.stars_seconds")
 	if int(rules["raids"]["wait_seconds"]) < int(rules["matchmaking"]["seen_seconds"]):
 		problems.append("online.raids.wait_seconds must be at least matchmaking.seen_seconds")
 	var housing: Variant = rules["raids"].get("housing_pct")

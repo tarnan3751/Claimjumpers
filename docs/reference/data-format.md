@@ -255,6 +255,7 @@ decision still open, and the file exists so that settling one is a data change.
   "attack": { "grace_seconds": 120 },
   "shield": { "stars_seconds": [0, 43200, 50400, 57600], "attack_cost_seconds": 10800,
               "new_player_seconds": 259200 },
+  "revenge": { "open_seconds": 259200 },
   "raids": { "per_absence": 3, "wait_seconds": 1800, "spread_seconds": 3600, "housing_pct": [60, 100],
              "kinds": 3 },
   "alliance": { "building": "alliance_beacon", "building_level": 1, "cost": { "metal": 4000, "crystal": 2000 },
@@ -281,6 +282,7 @@ decision still open, and the file exists so that settling one is a data change.
 | `shield.stars_seconds` | The shield a defence earns, by the attacker's stars, 0 to 3: four numbers, none below the one before. |
 | `shield.attack_cost_seconds` | What beginning an attack takes off the attacker's own shield. |
 | `shield.new_player_seconds` | A new player's shield. |
+| `revenge.open_seconds` | How long after an attack on a player they may avenge it; more than the longest shield a defence earns, since a target's shield is waited for. |
 | `raids.per_absence` | The most raids by simulated players in one absence of a player's; 0 for none ever. |
 | `raids.wait_seconds` | How long after a player was last seen, or after the last raid ended, the next may fall, at the soonest and once no shield stands; at least `matchmaking.seen_seconds`. |
 | `raids.spread_seconds` | How much later than that it may fall, drawn. |

@@ -7,7 +7,7 @@ every host runs the same ones: the in-process stand-in for a server, a local ser
 A host stores objects, tells the time, draws the seeds and moves messages; it decides nothing.
 Every number is in `data/online.json` (`data-format.md`), untuned.
 
-Not here: revenge, donations and chat. The economy of an uploaded base is trusted;
+Not here: donations and chat. The economy of an uploaded base is trusted;
 whether a server checks it command by command is open (`docs/project_overview.md` §3.2), and
 `BaseSnapshot.check_save` below catches impossible bases only.
 
@@ -33,11 +33,11 @@ JSON, every number a float; what comes out holds ints.
 | `base` | the user, the user | The save (`BaseState.to_dict`) without `raids`, with `rev` (one up at each write), `seq` (the number of the last event in it, always its `online.seq`) and `device` (the one that wrote it). `BaseSnapshot.stored` and `stored_state` build it and `BaseState.from_dict` loads it as it is. |
 | `player` | the user, the user | The public card: `user_id`, `name`, `cc`, `points`, `tier`. `BaseSnapshot.card_of` builds it. |
 | `guard` | the user, the user | `user_id`; `shield_until`; `last_seen`; `device`, the active one; `lock`, the attack open on this player, `{"attacker", "attack_id", "until"}` or `{}`; `attacking`, the attack this player has open, `{"attack_id", "until"}` or `{}`. `AttackRules.new_guard` builds a new player's. |
-| `attacks` | the attack id, no user (`""`) | `attack_id`; `attacker` and `defender`, user ids; `setup`, the frozen battle (`battle.md`, **The setup and the commands**), its `commands` empty; `commands` and `result`, the battle fought (`[]` and `{}` until then); `battle_rules`, the stamp of the rules that play it; `begun_at`, `expires_at`; `state`, `open`, `settled` or `expired`; `answer`, what closing it gave. |
+| `attacks` | the attack id, no user (`""`) | `attack_id`; `attacker` and `defender`, user ids; `setup`, the frozen battle (`battle.md`, **The setup and the commands**), its `commands` empty; `commands` and `result`, the battle fought (`[]` and `{}` until then); `battle_rules`, the stamp of the rules that play it; `begun_at`, `expires_at`; `state`, `open`, `settled` or `expired`; `answer`, what closing it gave. A revenge has `revenge_of` more, the id of the attack it avenges. |
 | `offers` | the user, the user | The players this one may scout and attack: `user_id`; `targets`, the ids of the set they hold; `offered_at`, when it was offered; `attacked_at`, when an attack was begun from it, 0 for none yet; `fought`, whether that one was fought. The host keeps it; `check_offered`, `is_offer_over` and `refresh_seconds_left` read it. |
 | `inbox` | the user, the user | The host's own, no rule reads it: `user_id` and `events`, the events above that the player's client has not shown to have applied, oldest first; and `tied`, `{"at", "account", "seq"}`, while a `link` made by the host has not been shown either: its number, and what the base said of itself before it (`online.md`, **The base in step**). |
 | `away` | the user, the user | The time a player was away, while raids of it are still to be fought: `user_id`; `from`, when they were last seen; `to`, when they were seen again; `fought`, the raids fought so far; `ended_at`, when the last of them ended, 0 for none. `RaidRules.absence` makes it; it goes once the last raid is fought. |
-| `battle_log` | the attack id, the user | One row a side: `attack_id`, `side` (`attack` or `defence`), `opponent`, `opponent_name`, `stars`, `destruction`, `loot` (what the attacker took; what the defender lost), `bonus` (the attacker's), `points` (this side's change), `battle_rules` (the attack's stamp, so a player sees which battles today's rules can still replay), `at`. |
+| `battle_log` | the attack id, the user | One row a side: `attack_id`, `side` (`attack` or `defence`), `opponent`, `opponent_name`, `stars`, `destruction`, `loot` (what the attacker took; what the defender lost), `bonus` (the attacker's), `points` (this side's change), `battle_rules` (the attack's stamp, so a player sees which battles today's rules can still replay), `at`. A defence that has been avenged has `revenged`, the id of the attack that did it; both rows of a revenge have `revenge`, true. |
 
 | `alliance` | the alliance's id, no user | `alliance_id`, `name`, `description`, `open`, `emblem` (`shape`, `colour`), `creator_id`, `created_at`; `points`, the members' added up; `members`, in the order they came, each `user_id`, `role`, `joined_at`, `points`; `requests`, oldest first, each `user_id`, `at`. |
 | `alliance_name` | the name in lower case, no user | `alliance_id`. There is one for a name, which is what makes the name one alliance's. |
@@ -164,7 +164,7 @@ now)` is whether the set stands no more: an attack has begun from it, which uses
 set for good and come back whenever a shield ends. `offer_seconds` is longer than `refresh_seconds`, so a
 player who leaves the list open is refused only when a new set is theirs for the asking; one code serves
 both refusals, since the answer to either is to ask. A host asks it before a scout and before `begin`,
-which itself does not know the set. Revenge will be another list in the same object.
+which itself does not know the set. A revenge needs no offer (**Revenge**).
 
 `raider(catalog, me, cc, cards, seed)` is the same question from the other side, for a simulated player's
 raid: one of `cards` who may attack a player of Command Center `cc` (`check_levels`, theirs first), drawn
@@ -186,7 +186,7 @@ unit is price enough is the maintainer's to settle.
 ## An attack (`attack_rules.gd`)
 
 **`begin(catalog, attacker_base, attacker_guard, defender_base, defender_guard, attack_id, seed, now,
-battle_rules = "")`** advances both stored bases to `now` and freezes the battle: the attacker's
+battle_rules = "", revenge = {})`** advances both stored bases to `now` and freezes the battle: the attacker's
 army, abilities and their levels, the defender's buildings and stores, and the seed (its low 32 bits,
 all `SeededRng` reads and exact in JSON). It writes the `attacks` object, open until the battle's
 length plus `grace_seconds` from `now`, locks the defender and marks the attacker as attacking until
@@ -248,6 +248,32 @@ for an attacker whose base has been replaced: nothing of the old base's battle c
 **A closed attack stays closed.** `settle`, `expire` and `abandon` keep their answer in the attack, and called
 again they return it with nothing to write, whatever they are given, so a client that lost the
 answer asks again safely.
+
+## Revenge (`revenge_rules.gd`)
+
+A player may attack whoever attacked them, once for each time it happened, whoever they are offered. The defence's
+row in their own log is the right to it and the only record of it, so it needs no object of its own and ends when the
+row leaves the log (a host keeps the newest 20). `check(catalog, row, target, now)` is `""` or a code:
+
+| Code | When |
+| --- | --- |
+| `no_such_defence` | The row is not there, is not a defence, or was against somebody else than `target`. |
+| `revenge_answered` | The attack was itself a revenge. |
+| `revenge_taken` | It has been avenged. |
+| `revenge_over` | `revenge.open_seconds` have passed since the battle. |
+
+`begin` is given the row and asks this after everything else it asks of any attack, so a target who is shielded,
+online, under attack or out of the Command Center range is refused as ever, and so is an attacker with no army: **a
+beginning that is refused uses nothing up**, and the revenge waits. One that begins writes the row as `revenged` in
+its own batch, so of two at once one is stored, and the revenge is spent whether or not the battle is then fought:
+the target was locked for it. It costs the attacker's shield what any attack does, and it is settled, verified, paid
+and counted in points as any attack is. It takes nothing from the set of players offered and earns no other set.
+
+Every defence can be avenged, one that lost nothing included. A revenge cannot: two players who avenged each other
+in turn would have a way to attack each other for the win bonus for ever, past what matchmaking offers.
+
+A simulated raider is attacked as they are stored: the base they raided from, with what they took banked in it as
+far as it fits. They avenge nobody themselves; they raid as ever.
 
 ## Raids by simulated players (`raid_rules.gd`)
 

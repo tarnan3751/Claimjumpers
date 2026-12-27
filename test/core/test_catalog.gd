@@ -1016,6 +1016,10 @@ func test_validation_reports_bad_online_rules() -> void:
 			online["shield"]["new_player_seconds"] = -1,
 		"online.shield.stars_seconds must be": func(online: Dictionary) -> void:
 			online["shield"]["stars_seconds"] = [0, 100, 200],
+		"online.revenge.open_seconds must be more than": func(online: Dictionary) -> void:
+			online["revenge"]["open_seconds"] = 300,
+		"online.revenge must be an object": func(online: Dictionary) -> void:
+			online.erase("revenge"),
 		"online.raids.wait_seconds must be at least": func(online: Dictionary) -> void:
 			online["raids"]["wait_seconds"] = 9,
 		"online.raids.kinds must be": func(online: Dictionary) -> void:

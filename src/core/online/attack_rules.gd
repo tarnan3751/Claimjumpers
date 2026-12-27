@@ -58,10 +58,12 @@ static func check_begin(catalog: Catalog, attacker_base: Dictionary, attacker_gu
 ## defender's buildings and stores, both advanced to `now`, and the seed), locks the defender until
 ## the attack expires and takes the attack's cost off the attacker's shield. Nothing is spent yet.
 ## `battle_rules` is the stamp of the rules that will play it (BattleSim.rules_stamp), kept as it
-## comes. The answer adds "attack", the object written, {} with an error.
+## comes. `revenge` is the row of the attacker's own log that the attack avenges (RevengeRules), {} for an attack
+## that is none: it is written as taken with the rest, and the attack keeps its id as "revenge_of".
+## The answer adds "attack", the object written, {} with an error.
 static func begin(catalog: Catalog, attacker_base: Dictionary, attacker_guard: Dictionary,
 		defender_base: Dictionary, defender_guard: Dictionary, attack_id: String, seed_value: int, now: int,
-		battle_rules: String = "") -> Dictionary:
+		battle_rules: String = "", revenge: Dictionary = {}) -> Dictionary:
 	if catalog.online.is_empty():
 		return _not_begun(ERR_NO_RULES)
 	if attack_id.is_empty():
@@ -69,6 +71,8 @@ static func begin(catalog: Catalog, attacker_base: Dictionary, attacker_guard: D
 	var attacker := _advanced(catalog, attacker_base, now)
 	var defender := _advanced(catalog, defender_base, now)
 	var error := _check_begin(catalog, attacker, attacker_guard, defender, defender_guard, now)
+	if error == "" and not revenge.is_empty():
+		error = RevengeRules.check(catalog, revenge, defender_guard["user_id"], now)
 	if error != "":
 		return _not_begun(error)
 	var mine: Dictionary = Catalog.ints(attacker_guard)
@@ -98,8 +102,11 @@ static func begin(catalog: Catalog, attacker_base: Dictionary, attacker_guard: D
 	mine["shield_until"] = ShieldRules.after_attacking(catalog, int(mine["shield_until"]), now)
 	mine["attacking"] = {"attack_id": attack_id, "until": expires_at}
 	theirs["lock"] = {"attacker": mine["user_id"], "attack_id": attack_id, "until": expires_at}
-	return {"error": "", "writes": [_write(ATTACKS, attack_id, "", attack), _own(GUARD, mine), _own(GUARD, theirs)],
-		"events": [], "attack": attack.duplicate(true)}
+	var writes := [_write(ATTACKS, attack_id, "", attack), _own(GUARD, mine), _own(GUARD, theirs)]
+	if not revenge.is_empty():
+		attack["revenge_of"] = revenge["attack_id"]
+		writes.append(_write(BATTLE_LOG, revenge["attack_id"], mine["user_id"], RevengeRules.taken(revenge, attack_id)))
+	return {"error": "", "writes": writes, "events": [], "attack": attack.duplicate(true)}
 
 
 ## Settles an attack with `verified`, what the server's own run of the battle gave (BattleVerify.run):
@@ -305,8 +312,12 @@ static func _close(catalog: Catalog, attack: Dictionary, outcome: Dictionary, ta
 		_own(PLAYER, attacker), _own(PLAYER, defender),
 		_own(GUARD, mine), _own(GUARD, theirs),
 		_row("attack", attacker, defender, outcome, outcome["loot"], outcome["bonus"], points, attack["battle_rules"], now),
-		_row("defence", defender, attacker, outcome, taken, {}, -points, attack["battle_rules"], now),
+		_row(RevengeRules.DEFENCE, defender, attacker, outcome, taken, {}, -points, attack["battle_rules"], now),
 	]
+	if attack.has("revenge_of"):
+		for write: Dictionary in answer["writes"]:
+			if write["collection"] == BATTLE_LOG:
+				write["value"]["revenge"] = true
 	return answer
 
 
