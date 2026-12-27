@@ -243,6 +243,7 @@ func test_an_attack_from_beginning_to_both_sides_settled() -> void:
 	_same_base(bob)
 	for user: String in [ann, bob]:
 		assert_eq(world.stored("battle_log", ticket["attack_id"], user)["side"], "attack" if user == ann else "defence")
+		assert_eq(world.stored("battle_log", ticket["attack_id"], user)["battle_rules"], ticket["battle_rules"])
 		assert_eq(world.stored("inbox", user, user)["events"], [], "shown, and let go")
 		var replay := world.ask(user, "replay_get", {"attack_id": ticket["attack_id"]}).payload
 		var run := BattleVerify.run(world.catalog, replay["setup"], replay["result"])

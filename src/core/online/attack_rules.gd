@@ -304,8 +304,8 @@ static func _close(catalog: Catalog, attack: Dictionary, outcome: Dictionary, ta
 		_write(ATTACKS, id, "", attack),
 		_own(PLAYER, attacker), _own(PLAYER, defender),
 		_own(GUARD, mine), _own(GUARD, theirs),
-		_row("attack", attacker, defender, outcome, outcome["loot"], outcome["bonus"], points, now),
-		_row("defence", defender, attacker, outcome, taken, {}, -points, now),
+		_row("attack", attacker, defender, outcome, outcome["loot"], outcome["bonus"], points, attack["battle_rules"], now),
+		_row("defence", defender, attacker, outcome, taken, {}, -points, attack["battle_rules"], now),
 	]
 	return answer
 
@@ -318,13 +318,14 @@ static func _first_answer(attack: Dictionary) -> Dictionary:
 	return answer
 
 
-## One side's row of the battle log. `loot` is what the attacker took or the defender lost.
+## One side's row of the battle log. `loot` is what the attacker took or the defender lost; `battle_rules`
+## the attack's stamp, so that a player sees which battles today's rules can still replay.
 static func _row(side: String, player: Dictionary, opponent: Dictionary, outcome: Dictionary, loot: Dictionary,
-		bonus: Dictionary, points: int, now: int) -> Dictionary:
+		bonus: Dictionary, points: int, battle_rules: String, now: int) -> Dictionary:
 	return _write(BATTLE_LOG, outcome["attack_id"], player["user_id"], {
 		"attack_id": outcome["attack_id"], "side": side, "opponent": opponent["user_id"],
 		"opponent_name": opponent["name"], "stars": outcome["stars"], "destruction": outcome["destruction"],
-		"loot": loot, "bonus": bonus, "points": points, "at": now})
+		"loot": loot, "bonus": bonus, "points": points, "battle_rules": battle_rules, "at": now})
 
 
 static func _advanced(catalog: Catalog, base: Dictionary, now: int) -> BaseState:

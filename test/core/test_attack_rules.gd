@@ -291,10 +291,11 @@ func test_settle_for_both_sides() -> void:
 	assert_eq(_value(answer, "guard", "bob")["shield_until"], NOW + 20 + 300)
 	assert_eq(_value(answer, "battle_log", "ann"), {"attack_id": "x1", "side": "attack", "opponent": "bob",
 		"opponent_name": "BOB", "stars": 3, "destruction": 100, "loot": {"antimatter": 0, "crystal": 200, "metal": 400},
-		"bonus": {"metal": 100, "crystal": 100, "antimatter": 0}, "points": 30, "at": NOW + 20})
+		"bonus": {"metal": 100, "crystal": 100, "antimatter": 0}, "points": 30, "battle_rules": "rules-1",
+		"at": NOW + 20})
 	assert_eq(_value(answer, "battle_log", "bob"), {"attack_id": "x1", "side": "defence", "opponent": "ann",
 		"opponent_name": "ANN", "stars": 3, "destruction": 100, "loot": {"metal": 400, "crystal": 200, "antimatter": 0},
-		"bonus": {}, "points": -30, "at": NOW + 20})
+		"bonus": {}, "points": -30, "battle_rules": "rules-1", "at": NOW + 20})
 	var attack := _value(answer, "attacks")
 	assert_eq(attack["state"], AttackRules.SETTLED)
 	assert_eq(attack["commands"], result["commands"])
@@ -382,6 +383,8 @@ func test_an_attack_never_submitted_expires() -> void:
 		"loot": {}, "bonus": {}, "points": -20})
 	assert_eq(_keys(answer), ["attacks/x1/", "player/ann/ann", "player/bob/bob", "guard/ann/ann", "guard/bob/bob",
 		"battle_log/x1/ann", "battle_log/x1/bob"])
+	for user: String in ["ann", "bob"]:
+		assert_eq(_value(answer, "battle_log", user)["battle_rules"], "rules-1")
 	assert_eq(_value(answer, "player", "ann")["points"], 480)
 	assert_eq(_value(answer, "player", "bob")["points"], 520)
 	assert_eq(_value(answer, "guard", "bob")["lock"], {})
