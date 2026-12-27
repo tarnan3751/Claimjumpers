@@ -266,3 +266,20 @@ func _shifted(saved: Dictionary, by: int) -> String:
 	for raid: Dictionary in saved["raids"]:
 		raid["at"] += by
 	return JSON.stringify(saved)
+
+
+func test_founding_an_alliance_takes_its_cost() -> void:
+	var state := Fixtures.new_base()
+	state.apply({"op": "link", "account": "a", "seq": 4}, 0)
+	var metal := state.resources["metal"]
+	for bad: Dictionary in [{"alliance_id": ""}, {"alliance_id": 7}, {"cost": []}, {"cost": {"metal": -1}}, {"cost": {"metal": 0.5}},
+			{"cost": {"metal": "9"}}]:
+		var command := {"op": "alliance_founded", "seq": 5, "alliance_id": "x", "cost": {"metal": 10}}.merged(bad, true)
+		_refused(state, command, state.check_alliance_founded(command), BaseState.ERR_BAD_EVENT)
+	for seq: Variant in [4, 6, null]:
+		var command := {"op": "alliance_founded", "seq": seq, "alliance_id": "x", "cost": {"metal": 10}}
+		_refused(state, command, state.check_alliance_founded(command), BaseState.ERR_BAD_SEQ)
+	assert_eq(state.apply({"op": "alliance_founded", "seq": 5, "alliance_id": "x", "cost": {"metal": 10.0, "unobtainium": 3}}, 0), "")
+	assert_eq([state.resources["metal"], state.online_seq], [metal - 10, 5])
+	assert_eq(state.apply({"op": "alliance_founded", "seq": 6, "alliance_id": "x", "cost": {"metal": 1 << 40}}, 0), "")
+	assert_eq([state.resources["metal"], state.online_seq], [0, 6], "never refused for a shortage")

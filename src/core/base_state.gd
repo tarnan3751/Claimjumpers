@@ -30,7 +30,8 @@ extends RefCounted
 ## next epoch, at most once every rules.expedition.scan_seconds after the first.
 ##
 ## Events from a server (docs/reference/online-rules.md): `attack_settled` and `defence_loss` are what
-## an attack does to the attacker's and to the defender's base. Each carries the account's next
+## an attack does to the attacker's and to the defender's base, `alliance_founded` what an alliance costs
+## its founder's. Each carries the account's next
 ## sequence number (`online_seq` + 1), so every copy of the base applies it once and in order. An
 ## event clamps to what the base has and is never refused for a shortage or for an id the catalog
 ## does not know: one that could not be applied would block every event after it.
@@ -200,6 +201,7 @@ static func create_new(base_catalog: Catalog, start_time: int) -> BaseState:
 ##   {"op": "attack_settled", "seq": int, "attack_id": String, "deployed": {unit: int},
 ##    "abilities_used": {ability: int}, "loot": {resource: int}}
 ##   {"op": "defence_loss", "seq": int, "attack_id": String, "loot": {resource: int}}
+##   {"op": "alliance_founded", "seq": int, "alliance_id": String, "cost": {resource: int}}
 func apply(command: Dictionary, at_time: int) -> String:
 	advance_to(at_time)
 	var result := ""
@@ -237,6 +239,8 @@ func apply(command: Dictionary, at_time: int) -> String:
 			result = _attack_settled(command)
 		"defence_loss":
 			result = _defence_loss(command)
+		"alliance_founded":
+			result = _alliance_founded(command)
 		_:
 			result = ERR_UNKNOWN_OP
 	if result == "":
@@ -498,6 +502,10 @@ func check_attack_settled(command: Dictionary) -> String:
 
 func check_defence_loss(command: Dictionary) -> String:
 	return _check_event(command, ["loot"])
+
+
+func check_alliance_founded(command: Dictionary) -> String:
+	return _check_event(command, ["cost"], "alliance_id")
 
 
 # --- Time ----------------------------------------------------------------------
@@ -1368,17 +1376,30 @@ func _defence_loss(command: Dictionary) -> String:
 	var error := check_defence_loss(command)
 	if error != "":
 		return error
-	var loot := _known_amounts(command["loot"])
-	for res: String in loot:
-		resources[res] -= mini(loot[res], resources[res])
+	_lose(_known_amounts(command["loot"]))
 	online_seq += 1
 	return ""
 
 
-## An event is an attack's (`attack_id`, not empty), each of its `fields` an object of whole amounts
-## up to MAX_WHOLE, and the next in the account's sequence.
-func _check_event(command: Dictionary, fields: Array[String]) -> String:
-	if typeof(command.get("attack_id")) != TYPE_STRING or str(command["attack_id"]).is_empty():
+## What founding an alliance costs goes, no more of a resource than is stored.
+func _alliance_founded(command: Dictionary) -> String:
+	var error := check_alliance_founded(command)
+	if error != "":
+		return error
+	_lose(_known_amounts(command["cost"]))
+	online_seq += 1
+	return ""
+
+
+func _lose(amounts: Dictionary[String, int]) -> void:
+	for res: String in amounts:
+		resources[res] -= mini(amounts[res], resources[res])
+
+
+## An event is an attack's (`attack_id`, not empty), or what `subject` names instead, each of its `fields`
+## an object of whole amounts up to MAX_WHOLE, and the next in the account's sequence.
+func _check_event(command: Dictionary, fields: Array[String], subject: String = "attack_id") -> String:
+	if typeof(command.get(subject)) != TYPE_STRING or str(command[subject]).is_empty():
 		return ERR_BAD_EVENT
 	for field: String in fields:
 		if typeof(command.get(field)) != TYPE_DICTIONARY:

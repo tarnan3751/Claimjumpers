@@ -109,6 +109,7 @@ emits `changed`. A failed command changes nothing and charges nothing. The ops, 
 | `{"op": "rebase_clock", "to": int}` | `check_rebase_clock(to)` | Sets `now` back to `to` and every stored time back by as much, so the time left on every timer is unchanged. |
 | `{"op": "attack_settled", "seq": int, "attack_id": String, "deployed": {unit: int}, "abilities_used": {ability: int}, "loot": {res: int}}` | `check_attack_settled(command)` | Event: spends the units and the abilities, as many as there are, and banks the loot up to storage. |
 | `{"op": "defence_loss", "seq": int, "attack_id": String, "loot": {res: int}}` | `check_defence_loss(command)` | Event: takes the loot, no more of a resource than is stored. |
+| `{"op": "alliance_founded", "seq": int, "alliance_id": String, "cost": {res: int}}` | `check_alliance_founded(command)` | Event: takes what founding an alliance costs, no more of a resource than is stored. |
 
 `"cell"` may also be a `Vector2i`; anything else becomes `(-1, -1)` and fails as `blocked`.
 
@@ -167,9 +168,10 @@ Checks, in the order they are made:
 - `check_link(command)`: `bad_account` unless `account` is a string that is not empty; `bad_seq`
   unless `seq` is whole, from 0 to `MAX_WHOLE` (2^53 − 1).
 - `check_rebase_clock(to)`: `bad_clock` unless `to` is after 0 and before `now`.
-- `check_attack_settled(command)`, `check_defence_loss(command)`: `bad_event` unless `attack_id` is a
-  string that is not empty and each amount object is there with whole amounts from 0 to `MAX_WHOLE`;
-  `bad_seq` unless `seq` is `online_seq + 1`. Nothing else refuses an event.
+- `check_attack_settled(command)`, `check_defence_loss(command)`, `check_alliance_founded(command)`:
+  `bad_event` unless `attack_id` (`alliance_id` for the last) is a string that is not empty and each amount
+  object is there with whole amounts from 0 to `MAX_WHOLE`; `bad_seq` unless `seq` is `online_seq + 1`.
+  Nothing else refuses an event.
 - Level requirements (`_check_level_requirements(stats)`): `needs_command_center_level` when
   `requires_cc` (default 1) exceeds `cc_level()`; `no_free_builder` when `build_seconds > 0`
   and `builders_free() <= 0`; `insufficient_resources` unless `can_afford(cost)`.
