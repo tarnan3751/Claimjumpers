@@ -2,7 +2,8 @@ class_name LoopbackWire
 extends RefCounted
 ## What the loopback server and its client agree on (docs/reference/online.md, **The wire**): JSON
 ## text frames on a WebSocket, a request {"id", "call", "args", "token"} answered by {"id", "ok",
-## "code", "message", "payload", "server_time"}, and a push {"notice"}, which has no id.
+## "code", "message", "payload", "server_time"}, and a push, {"notice"} or {"message"} (a channel's line), which
+## has no id.
 
 ## The only address either end uses: nothing here is made to be reached from another machine.
 const HOST := "127.0.0.1"

@@ -68,6 +68,10 @@ func _notice(subject: String) -> Dictionary:
 	return {"id": "n", "subject": subject, "content": {}, "code": 1, "sender_id": "", "create_time": 5}
 
 
+func _line() -> Dictionary:
+	return {"channel_id": "2...a", "message_id": "m", "sender_id": "", "username": "", "content": {}, "create_usec": 5}
+
+
 func _is_served() -> bool:
 	return net.run(backend.call_rpc.bind("ping")).ok
 
@@ -241,6 +245,48 @@ func test_a_connection_that_ends_is_over_for_the_host() -> void:
 	assert_true(host._sockets.keys() != [first], "another connection has another name")
 	backend.close()
 	assert_true(net.settle(func() -> bool: return host._sockets.is_empty()), "closed")
+	_close()
+
+
+## A channel's calls and its lines across the wire: to every connection that joined and no other, whichever of its
+## user's it is, and never to one that has gone.
+func test_a_channels_lines_reach_who_joined() -> void:
+	_open()
+	var heard: Array[String] = []
+	var clients: Array[LoopbackBackend] = [backend, net.client(), net.client()]
+	for i: int in 3:
+		# The first two are one user's.
+		net.sign_in(clients[i], "device-number-%d" % maxi(i, 1))
+		clients[i].message_received.connect(func(line: Dictionary) -> void: heard.append("%d %s" % [i, line["content"]["n"]]))
+	assert_eq(net.run(backend.join_channel.bind("r")).code, BackendResult.OFFLINE, "with no socket open")
+	for each: LoopbackBackend in clients:
+		assert_true(net.run(each.open_socket).ok)
+	assert_eq(net.run(backend.join_channel.bind("r")).payload, {"channel_id": "2...r"})
+	assert_true(net.run(clients[2].join_channel.bind("r")).ok)
+	assert_eq(net.run(clients[1].send_message.bind("2...r", {"n": 0})).code, BackendResult.INVALID, "that connection has not joined")
+	var sent := net.run(clients[2].send_message.bind("2...r", {"n": 1})).payload
+	assert_true(net.settle(func() -> bool: return heard.size() == 2))
+	# Which of two sockets is heard first is nobody's to say.
+	heard.sort()
+	assert_eq(heard, ["0 1", "2 1"] as Array[String])
+	var listed: Array = net.run(clients[1].list_messages.bind("2...r", 5)).payload["messages"]
+	assert_eq([listed.size(), listed[0]["message_id"], Backend.is_message(listed[0])], [1, sent["message_id"], true])
+	# One is gone without a word: the line after it goes to whoever is left, and the new connection hears nothing
+	# until it joins.
+	heard.clear()
+	backend._link.close(-1)
+	backend._link = null
+	backend._socket_open = false
+	assert_true(net.settle(func() -> bool: return net.server._host.channels.present("2...r").size() == 1), "no presence outlives it")
+	assert_true(net.run(backend.open_socket).ok)
+	assert_true(net.run(clients[2].send_message.bind("2...r", {"n": 2})).ok)
+	assert_true(net.settle(func() -> bool: return heard.size() == 1))
+	assert_true(net.run(backend.join_channel.bind("r")).ok)
+	assert_true(net.run(clients[2].send_message.bind("2...r", {"n": 3})).ok)
+	assert_true(net.settle(func() -> bool: return heard.size() == 3))
+	heard.sort()
+	assert_eq(heard, ["0 3", "2 2", "2 3"] as Array[String])
+	assert_eq(net.run(backend.send_message.bind("2...r", {"n": "x".repeat(4096)})).code, BackendResult.TOO_LARGE)
 	_close()
 
 
@@ -594,6 +640,33 @@ func test_what_cannot_be_written_is_not_answered() -> void:
 	DirAccess.remove_absolute(path)
 
 
+## A line the file has not is heard by nobody, its sender's next try and the lines after it bring it, in order.
+func test_a_line_that_cannot_be_written_is_heard_once_it_is() -> void:
+	var path := _file("full line")
+	_open(path)
+	net.server._host._before.clear()
+	net.server._host._after.clear()
+	var other := net.client()
+	for each: LoopbackBackend in [backend, other]:
+		net.sign_in(each, "device-number-%d" % net.clients.find(each) + "-of-two")
+		net.run(each.open_socket)
+		net.run(each.join_channel.bind("r"))
+	var heard: Array = []
+	backend.message_received.connect(func(line: Dictionary) -> void: heard.append(line["content"]["n"]))
+	DirAccess.make_dir_absolute(path + AtomicFile.TEMPORARY)
+	assert_eq(net.run(other.send_message.bind("2...r", {"n": 1})).code, BackendResult.TIMEOUT)
+	for i: int in 50:
+		net.pump()
+		OS.delay_msec(1)
+	assert_eq(heard, [])
+	DirAccess.remove_absolute(path + AtomicFile.TEMPORARY)
+	assert_true(net.run(backend.send_message.bind("2...r", {"n": 2})).ok)
+	assert_true(net.settle(func() -> bool: return heard.size() == 2))
+	assert_eq(heard, [1, 2])
+	_close()
+	DirAccess.remove_absolute(path)
+
+
 ## Nor is anybody else told, until a write has it; then they are, once.
 func test_what_cannot_be_written_is_pushed_to_nobody() -> void:
 	var path := _file("full push")
@@ -673,7 +746,7 @@ func test_a_server_that_is_none_is_not_believed() -> void:
 	var answers: Array[String] = []
 	var good := {"id": 0, "ok": true, "payload": {"server_time": 9}, "server_time": 9}
 	var refusal := {"id": 0, "ok": false, "code": "invalid", "message": "m", "server_time": 9}
-	for whole: Dictionary in [good, refusal, {"notice": _notice("s")}]:
+	for whole: Dictionary in [good, refusal, {"notice": _notice("s")}, {"message": _line()}]:
 		for part: String in whole:
 			for wrong: Variant in WRONG:
 				# Its own type, whatever it says, or, for a refusal's id, none.
@@ -687,6 +760,12 @@ func test_a_server_that_is_none_is_not_believed() -> void:
 		notice[part] = {}
 		if part != "content":
 			answers.append(JSON.stringify({"notice": notice}))
+	for part: String in _line():
+		var line := _line()
+		line[part] = [] if part == "content" else {}
+		answers.append(JSON.stringify({"message": line}))
+		line.erase(part)
+		answers.append(JSON.stringify({"message": line}))
 	# A frame longer than the client takes, well formed and not.
 	var envelope := '{"id":0,"ok":true,"server_time":9,"payload":{"server_time":9,"text":"%s"}}'
 	answers.append(envelope % "x".repeat(LoopbackWire.ANSWER_BYTES))
@@ -694,6 +773,7 @@ func test_a_server_that_is_none_is_not_believed() -> void:
 	answers.append_array(["", "not json", "[]", "{}", '{"id":1e999}', "{"])
 	var pushed := [0]
 	backend.notification_received.connect(func(_given: Dictionary) -> void: pushed[0] += 1)
+	backend.message_received.connect(func(_given: Dictionary) -> void: pushed[0] += 1)
 	for text: String in answers:
 		var box: Array[BackendResult] = []
 		Loopback.begin(backend.call_rpc.bind("ping"), box)
@@ -862,3 +942,71 @@ func test_a_raid_gets_its_turn() -> void:
 	assert_true(net.settle(func() -> bool: return not net.server._rpcs.has_raids()))
 	assert_true(asked.size() - before <= 10, "after %d requests" % (asked.size() - before))
 	_close()
+
+
+## A connection that lost a line to the bound is ended, so that whoever it was comes in again and lists the room.
+func test_a_connection_with_too_much_waiting_is_ended() -> void:
+	var path := _file("too much")
+	_open(path)
+	var host := net.server._host
+	host._before.clear()
+	host._after.clear()
+	var other := net.client()
+	net.sign_in(backend)
+	net.sign_in(other, "device-number-two")
+	net.run(backend.open_socket)
+	net.run(backend.join_channel.bind("r"))
+	var closed := [0]
+	backend.socket_closed.connect(func(_reason: String) -> void: closed[0] += 1)
+	DirAccess.make_dir_absolute(path + AtomicFile.TEMPORARY)
+	for i: int in OnlineApi.PUSHES_WAITING + 1:
+		host.channels.write("2...r", "", "", {"n": i}, net.at)
+	host.changed = true
+	assert_eq(net.run(other.call_rpc.bind("ping")).code, BackendResult.TIMEOUT)
+	assert_true(net.settle(func() -> bool: return closed[0] == 1 and host.channels._pushes.is_empty()), "and nothing waits for it")
+	DirAccess.remove_absolute(path + AtomicFile.TEMPORARY)
+	assert_true(_is_served())
+	_close()
+	DirAccess.remove_absolute(path)
+
+
+## What waits for a write is for the user and the connection it was made for: none of it reaches whoever opens the
+## socket next, on that connection or on another, nor one who has been taken out of the room meanwhile.
+func test_what_waits_reaches_nobody_else() -> void:
+	for how: String in ["the same connection", "another connection", "out of the room"]:
+		var path := _file("waits " + how)
+		_open(path)
+		var host := net.server._host
+		host._before.clear()
+		host._after.clear()
+		var other := net.client()
+		var ann := net.sign_in(backend)
+		net.sign_in(other, "device-number-two")
+		net.server.add_rpc("tell", func(_caller: String, _body: Dictionary, at: int) -> Dictionary:
+			host.notify(ann, {"subject": "s", "code": 1, "content": {}, "sender_id": ""}, at)
+			return OnlineHost.success())
+		net.run(backend.open_socket)
+		net.run(backend.join_channel.bind("r"))
+		var heard: Array[String] = []
+		backend.message_received.connect(func(_line: Dictionary) -> void: heard.append("line"))
+		backend.notification_received.connect(func(_notice: Dictionary) -> void: heard.append("notice"))
+		DirAccess.make_dir_absolute(path + AtomicFile.TEMPORARY)
+		net.run(other.call_rpc.bind("tell"))
+		host.channels.write("2...r", "", "", {"n": 1}, net.at)
+		assert_eq([host._pushes.size(), host.channels._pushes.size()], [1, 1], how + ": they wait")
+		if how == "another connection":
+			backend._link.close(-1)
+			net.settle(func() -> bool: return backend._link == null)
+		elif how == "out of the room":
+			host.channels.leave(host._sockets.keys()[0], "2...r")
+		if how != "out of the room":
+			backend.token = other.token
+		DirAccess.remove_absolute(path + AtomicFile.TEMPORARY)
+		assert_true(net.run(backend.open_socket).ok)
+		assert_true(net.run(backend.call_rpc.bind("ping")).ok)
+		for i: int in 50:
+			net.pump()
+			OS.delay_msec(1)
+		assert_eq(heard, ["notice"] as Array[String] if how == "out of the room" else [] as Array[String], how)
+		_close()
+		DirAccess.remove_absolute(path)

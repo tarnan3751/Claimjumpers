@@ -268,6 +268,26 @@ func test_the_socket_takes_pushes_until_it_closes() -> void:
 	backend.free()
 
 
+func test_a_channels_lines_come_while_its_socket_is_open() -> void:
+	_make()
+	var heard: Array[Dictionary] = []
+	backend.message_received.connect(func(line: Dictionary) -> void: heard.append(line))
+	Net.sign_in(backend)
+	assert_eq(Net.run(backend, backend.join_channel.bind("r")).code, BackendResult.OFFLINE)
+	Net.run(backend, backend.open_socket)
+	assert_eq(Net.run(backend, backend.join_channel.bind("r")).payload, {"channel_id": "2...r"})
+	assert_true(Net.run(backend, backend.send_message.bind("2...r", {"n": 1})).ok)
+	assert_eq(heard.map(func(line: Dictionary) -> int: return line["content"]["n"]), [1])
+	heard[0]["content"]["n"] = 7
+	assert_eq(Net.run(backend, backend.list_messages.bind("2...r")).payload["messages"][0]["content"], {"n": 1}, "the host's own is another")
+	backend.set_down(true)
+	backend.set_down(false)
+	Net.run(backend, backend.open_socket)
+	assert_eq(Net.run(backend, backend.send_message.bind("2...r", {"n": 2})).code, BackendResult.INVALID, "a new socket has joined nothing")
+	assert_eq(heard.size(), 1)
+	backend.free()
+
+
 func test_closing_answers_what_waits() -> void:
 	for how: String in ["close", "free"]:
 		_make()
@@ -526,3 +546,55 @@ func test_a_socket_that_is_over_is_over_for_the_host() -> void:
 	Net.run(backend, backend.call_rpc.bind("ping"))
 	assert_eq(backend._host._sockets.keys(), [backend._session])
 	backend.free()
+
+
+func test_a_socket_with_too_much_waiting_is_closed() -> void:
+	var path := _file("too much")
+	_make(path)
+	Net.sign_in(backend)
+	Net.run(backend, backend.open_socket)
+	Net.run(backend, backend.join_channel.bind("r"))
+	var closed := [0]
+	backend.socket_closed.connect(func(_reason: String) -> void: closed[0] += 1)
+	DirAccess.make_dir_absolute(path + AtomicFile.TEMPORARY)
+	for i: int in OnlineApi.PUSHES_WAITING + 1:
+		backend._host.channels.write("2...r", "", "", {"n": i}, 5)
+	backend._host.changed = true
+	Net.run(backend, backend.call_rpc.bind("ping"))
+	assert_eq([closed[0], backend._session], [1, ""])
+	DirAccess.remove_absolute(path + AtomicFile.TEMPORARY)
+	assert_true(Net.run(backend, backend.call_rpc.bind("ping")).ok)
+	assert_true(backend._host.channels._pushes.is_empty(), "nothing waits for it")
+	backend.free()
+	DirAccess.remove_absolute(path)
+
+
+## What waits for a write is for the user and the socket it was made for: whoever opens the next one, another user
+## or the same, gets no line of it, and another user no notice.
+func test_what_waits_reaches_nobody_else() -> void:
+	for who: String in ["another", "the same"]:
+		var path := _file("waits")
+		_make(path)
+		var ann := Net.sign_in(backend)
+		var token := backend.token
+		Net.sign_in(backend, "device-number-two")
+		var others := backend.token
+		backend.token = token
+		Net.run(backend, backend.open_socket)
+		Net.run(backend, backend.join_channel.bind("r"))
+		var heard: Array[String] = []
+		backend.message_received.connect(func(_line: Dictionary) -> void: heard.append("line"))
+		backend.notification_received.connect(func(_notice: Dictionary) -> void: heard.append("notice"))
+		DirAccess.make_dir_absolute(path + AtomicFile.TEMPORARY)
+		backend._host.notify(ann, {"subject": "s", "code": 1, "content": {}, "sender_id": ""}, 5)
+		backend._host.channels.write("2...r", "", "", {"n": 1}, 5)
+		backend._host.changed = true
+		assert_eq(Net.run(backend, backend.call_rpc.bind("ping")).code, BackendResult.TIMEOUT)
+		DirAccess.remove_absolute(path + AtomicFile.TEMPORARY)
+		if who == "another":
+			backend.token = others
+		assert_true(Net.run(backend, backend.open_socket).ok)
+		assert_true(Net.run(backend, backend.call_rpc.bind("ping")).ok)
+		assert_eq(heard, [] as Array[String] if who == "another" else ["notice"] as Array[String], who)
+		backend.free()
+		DirAccess.remove_absolute(path)

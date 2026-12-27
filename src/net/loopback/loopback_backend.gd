@@ -48,11 +48,12 @@ class Call:
 	var sent_at: int = -1
 
 
-## A call's result, or a push, or, with neither, the connection's end.
+## A call's result, or a push, a notice or a channel's line, or, with none of them, the connection's end.
 class News:
 	var call: Call
 	var result: BackendResult
 	var notice: Dictionary = {}
+	var message: Dictionary = {}
 	var reason: String = ""
 
 
@@ -98,7 +99,7 @@ func close() -> void:
 	for news: News in left:
 		if news.call != null:
 			news.call.done.emit(news.result)
-		elif news.notice.is_empty() and _socket_open:
+		elif news.notice.is_empty() and news.message.is_empty() and _socket_open:
 			_socket_open = false
 			socket_closed.emit(news.reason)
 
@@ -161,6 +162,11 @@ func _hear(bytes: PackedByteArray) -> void:
 	var news := News.new()
 	if message.has("notice") and is_notice(message["notice"]):
 		news.notice = message["notice"]
+		_news.append(news)
+		return
+	# A refusal has a `message` too, a text, and an `ok`.
+	if not message.has("ok") and is_message(message.get("message")):
+		news.message = message["message"]
 		_news.append(news)
 		return
 	news.result = BackendResult.of(message)
@@ -239,6 +245,9 @@ func _tell(news: News) -> void:
 	elif not news.notice.is_empty():
 		if _socket_open:
 			notification_received.emit(news.notice)
+	elif not news.message.is_empty():
+		if _socket_open:
+			message_received.emit(news.message)
 	elif _socket_open:
 		_socket_open = false
 		socket_closed.emit(news.reason)

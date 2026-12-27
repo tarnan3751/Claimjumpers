@@ -19,6 +19,10 @@ signal socket_opened
 signal socket_closed(reason: String)
 ## A notification, live: {"id", "subject", "content", "code", "sender_id", "create_time"}.
 signal notification_received(notice: Dictionary)
+## A line of a channel this socket has joined, live, its own lines too, before or after the answer to their
+## sending: {"channel_id", "message_id", "sender_id" ("" for the server), "username", "content", "create_usec"
+## (unix time in microseconds)}. Lines are in the order of `create_usec`, then `message_id`.
+signal message_received(message: Dictionary)
 
 ## How a call travels: request and response over HTTP, or a message on the socket. The limits below
 ## go by it.
@@ -127,6 +131,24 @@ func delete_notifications(ids: Array) -> BackendResult:
 ## Opens the socket pushes come on (socket_opened).
 func open_socket() -> BackendResult:
 	return await _send(Kind.SOCKET, "open_socket", {})
+
+
+## Comes into the room `room`, whose lines arrive from then on (message_received) until the socket closes or the
+## server takes it out, which nothing tells. Payload: {"channel_id"}. Joining twice does no more than once.
+func join_channel(room: String) -> BackendResult:
+	return await _send(Kind.SOCKET, "channel_join", {"target": room})
+
+
+## Sends a line, `content`, to a channel this socket has joined. Payload: {"channel_id", "message_id",
+## "create_usec"}. Made again after a timeout it may send the line twice: whoever sends knows it by its content.
+func send_message(channel_id: String, content: Dictionary) -> BackendResult:
+	return await _send(Kind.SOCKET, "channel_message_send", {"channel_id": channel_id, "content": content})
+
+
+## A channel's newest `limit` lines, MAX_PAGE at most, the newest first: {"messages": [as message_received gives
+## one]}.
+func list_messages(channel_id: String, limit: int = MAX_PAGE) -> BackendResult:
+	return await _send(Kind.HTTP, "channel_messages_list", {"channel_id": channel_id, "limit": limit})
 
 
 ## One raid by a simulated player on the one signed in, at once and whatever shield they have: for whoever

@@ -236,8 +236,8 @@ func _finish() -> void:
 		# With no answer the file has not what they tell of: they wait with the host until a write has it.
 		if job.answer != "":
 			job.pushes = _host.take_pushes()
-		else:
-			_host.hold_pushes()
+		elif _host.hold_pushes().has(_session):
+			_close_socket("too much waits for it")
 		if not _jobs.has(job) and not _closed:
 			# A raid: nobody waits for an answer, and its player is told by the push.
 			_push(job)
@@ -268,7 +268,13 @@ func _deliver(job: Job) -> void:
 ## Gives the socket's user what a job had for them.
 func _push(job: Job) -> void:
 	for push: Dictionary in job.pushes:
-		if push["user_id"] == _socket_user:
+		if _socket_user == "":
+			return
+		if push.has("session"):
+			if push["session"] == _session:
+				# A copy, since the host keeps the line.
+				message_received.emit((push["message"] as Dictionary).duplicate(true))
+		elif push["user_id"] == _socket_user:
 			notification_received.emit(push["notice"])
 
 

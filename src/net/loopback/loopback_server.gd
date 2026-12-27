@@ -249,7 +249,10 @@ func _finish() -> void:
 	if request.answer == "":
 		# What it changed could not be written, so nobody may be told: no answer is one that may have worked, and what
 		# there is to push waits with the host until a write has it.
-		_host.hold_pushes()
+		var missed := _host.hold_pushes()
+		for link: Link in _links:
+			if missed.has(link.id):
+				link.socket.close(-1)
 		if request.link != null:
 			request.link.socket.close(-1)
 		return
@@ -258,9 +261,10 @@ func _finish() -> void:
 		if request.opens_for != "":
 			request.link.user = request.opens_for
 	for push: Dictionary in _host.take_pushes():
-		var text := JSON.stringify({"notice": push["notice"]})
+		var is_line := push.has("session")
+		var text := JSON.stringify({"message": push["message"]} if is_line else {"notice": push["notice"]})
 		for link: Link in _links:
-			if link.user == push["user_id"]:
+			if link.id == push["session"] if is_line else link.user == push["user_id"]:
 				_send(link, text)
 
 
