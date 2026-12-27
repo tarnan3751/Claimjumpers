@@ -1046,6 +1046,8 @@ func test_validation_reports_bad_online_rules() -> void:
 			online["league"]["tiers"] = [],
 		"online.league.tiers need": func(online: Dictionary) -> void:
 			online["league"]["tiers"][1]["points"] = 0,
+		"0-100 and a name": func(online: Dictionary) -> void:
+			online["league"]["tiers"][1].erase("name"),
 		"online.league.tiers must start at 0 points": func(online: Dictionary) -> void:
 			online["league"]["tiers"][0]["points"] = 5,
 		"online.league.win_points must be": func(online: Dictionary) -> void:

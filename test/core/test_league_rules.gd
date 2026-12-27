@@ -74,6 +74,8 @@ func test_tiers() -> void:
 	assert_eq(LeagueRules.tier_of(catalog, 599), 1)
 	assert_eq(LeagueRules.tier_of(catalog, 600), 2)
 	assert_eq(LeagueRules.tier_of(catalog, 100000), 2)
+	assert_eq([-1, 0, 1, 2, 3].map(func(tier: int) -> String: return LeagueRules.name_of(catalog, tier)), ["Low", "Low", "Low", "High", "High"])
+	assert_eq([0, 599, 600, 9999].map(func(points: int) -> int: return LeagueRules.next_at(catalog, points)), [600, 600, 0, 0])
 
 
 func test_the_bonus_is_a_share_of_the_capacity() -> void:

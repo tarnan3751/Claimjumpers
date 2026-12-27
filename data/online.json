@@ -47,12 +47,12 @@
     "max_shift": 20,
     "stars_pct": [0, 34, 67, 100],
     "tiers": [
-      { "points": 0, "bonus_pct": 2 },
-      { "points": 1100, "bonus_pct": 3 },
-      { "points": 1300, "bonus_pct": 4 },
-      { "points": 1600, "bonus_pct": 5 },
-      { "points": 2000, "bonus_pct": 6 },
-      { "points": 2500, "bonus_pct": 8 }
+      { "name": "Drifter", "points": 0, "bonus_pct": 2 },
+      { "name": "Prospector", "points": 1100, "bonus_pct": 3 },
+      { "name": "Raider", "points": 1300, "bonus_pct": 4 },
+      { "name": "Marshal", "points": 1600, "bonus_pct": 5 },
+      { "name": "Warlord", "points": 2000, "bonus_pct": 6 },
+      { "name": "Sovereign", "points": 2500, "bonus_pct": 8 }
     ]
   }
 }

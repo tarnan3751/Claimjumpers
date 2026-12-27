@@ -47,8 +47,8 @@
     "max_shift": 10,
     "stars_pct": [0, 40, 70, 100],
     "tiers": [
-      { "points": 0, "bonus_pct": 10 },
-      { "points": 600, "bonus_pct": 20 }
+      { "name": "Low", "points": 0, "bonus_pct": 10 },
+      { "name": "High", "points": 600, "bonus_pct": 20 }
     ]
   }
 }

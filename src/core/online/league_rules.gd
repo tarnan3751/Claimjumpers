@@ -31,6 +31,19 @@ static func tier_of(catalog: Catalog, points: int) -> int:
 	return tier
 
 
+## The name of `tier`; one out of range has the nearest's.
+static func name_of(catalog: Catalog, tier: int) -> String:
+	var tiers: Array = catalog.online["league"]["tiers"]
+	return tiers[clampi(tier, 1, tiers.size()) - 1]["name"]
+
+
+## The points the tier after that of `points` starts at; 0 when there is none after it.
+static func next_at(catalog: Catalog, points: int) -> int:
+	var tiers: Array = catalog.online["league"]["tiers"]
+	var tier := tier_of(catalog, points)
+	return int(tiers[tier]["points"]) if tier < tiers.size() else 0
+
+
 ## The win bonus of each resource in `capacity` ({resource: the attacker's own storage}): the
 ## tier's bonus_pct of it, scaled by stars_pct, rounded down; 0 without a star. The two percents
 ## multiply to at most 10,000, so the product fits 64 bits for any capacity up to 9e14; a

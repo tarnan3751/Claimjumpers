@@ -721,8 +721,9 @@ func _read_online(rules: Dictionary) -> PackedStringArray:
 	var last := -1
 	for tier: Variant in tiers:
 		if typeof(tier) != TYPE_DICTIONARY or not _is_online_number(tier.get("points")) or int(tier["points"]) <= last \
-				or not _is_whole(tier.get("bonus_pct")) or int(tier["bonus_pct"]) > 100:
-			problems.append("online.league.tiers need whole rising points and a bonus_pct of 0-100")
+				or not _is_whole(tier.get("bonus_pct")) or int(tier["bonus_pct"]) > 100 \
+				or typeof(tier.get("name")) != TYPE_STRING or tier["name"] == "":
+			problems.append("online.league.tiers need whole rising points, a bonus_pct of 0-100 and a name")
 			return problems
 		last = int(tier["points"])
 	if int(tiers[0]["points"]) != 0:

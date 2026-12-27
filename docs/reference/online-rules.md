@@ -71,7 +71,8 @@ never lifts the defender above `r` + `gap_per_point` × `loss_points`, however m
 `max_shift` each failed attack would go on paying `loss_points` - `max_shift` for ever, and a base nobody can
 beat would drain everybody else's points while its player is away.
 
-`tier_of(catalog, points)` is the tier, from 1. `bonus(catalog, tier, stars, capacity)` is the win
+`tier_of(catalog, points)` is the tier, from 1, `name_of(catalog, tier)` its name, and
+`next_at(catalog, points)` the points the next one starts at, 0 in the last. `bonus(catalog, tier, stars, capacity)` is the win
 bonus per resource: the tier's `bonus_pct` of the attacker's own capacity, scaled by `stars_pct`,
 rounded down.
 
