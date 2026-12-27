@@ -55,7 +55,7 @@ notifications.
 | 5 | Attacked while away: simulated raids, shields, the defence log and its replays | Built 2026-12-27 |
 | 6 | Revenge and the league: the rules, the host's functions and the client's calls; Revenge in the Battle log and the league's screen | Built 2026-12-27 |
 | 7 | Alliances: the rules, the host's functions, the client's calls and the simulated ones built 2026-12-27; the screens to come | In progress |
-| 8 | Chat | Planned |
+| 8 | Chat: the rules, the host's channels and their guards, the client's room and the simulated members' talk built 2026-12-27; the screen to come | In progress |
 | 9 | Donations | Planned |
 
 Shields come with the simulated raids, which would drain a base without them; chat before donations,
@@ -222,7 +222,7 @@ Left for later slices: a push notification of a raid, which needs a phone's own 
 - **An alliance is stored objects changed by RPCs**, not one of Nakama's groups: read in its source, the group
   calls cannot be made once, charge a base, hold one alliance a player or keep requests private
   (`docs/reference/online-rules.md`, **Why not Nakama's groups**, with the places). `Backend` gains no group call.
-  The real server's groups go unused, and the chat slice needs a room channel guarded by membership.
+  The real server's groups go unused, and the chat is a room channel guarded by membership (§11).
 - **A name is an object of its own**, created only where there is none, and a player's membership another. Both
   are in the batch that founds or joins, so a race for either has one winner.
 - **A role is asked for by its name**, not a step up or down, so a repeated request does it once.
@@ -323,11 +323,57 @@ against somebody 400 points ahead it costs nothing at all.
 - **The board shows no alliance**, though its rows have it: there is no emblem yet to show it by.
 - **The map still says "Tier 3"** on a player's label and sheet; the leagues' names wait for the maintainer's word on them.
 
-## 11. To check before the adapter
+## 11. Decisions of slice 8, chat without a screen
+
+- **A room channel an alliance, guarded by hooks**, read in Nakama's source
+  (`docs/reference/online-rules.md`, **Chat**, with the places). Groups of Nakama's kept in step with the alliances
+  would bring its built-in check of membership, and a second store that can drift and a dozen calls to shut.
+- **The guards stand apart from the channels.** The host's channels let anybody in, as the real server's do, and each
+  guard has a test that takes it away and finds the door open. A stand-in with the check inside it would never
+  show a hook forgotten.
+- **The host knows connections.** A presence belongs to one: a second device hears nothing until it joins, and one
+  that drops hears nothing more.
+- **Nobody is told by the room that they were taken out.** Nakama tells only those still in it, so the client hears
+  of it by its notice, here too.
+- **A repeat is known by the server from the room's own lines**, by sender and id together, since Nakama's chat has no
+  request ids. The pace is counted there too, so a line stores nothing but itself.
+- **The newest hundred lines, and no cursor.** It is all a client holds, so the stand-in's bound and a server that
+  keeps everything look the same.
+- **Join first, then list**, and take the hundred in the place of all when there may be a hole. Whether there may be is
+  told by the lines held before the join alone: one said just after it is in the newest page whatever was missed.
+- **A room the server does not give is asked for once a beat**, sooner than the next would be. A hook that breaks is
+  one answer of the real server's, and the chat must neither stay shut for it nor ask without end.
+- **A line that failed is sent again by the player alone**: minutes later it may be out of place. It keeps its id, by
+  which the server knows it among the room's newest hundred lines. After a hundred others it would be said a second time.
+- **What the server says is a kind with names**, told by comparing an alliance before and after a change, so the
+  rules of alliances know nothing of a chat.
+- **How far a player has read is the device's to know.** On the server it would cost a write a reading.
+- **Simulated members say general things**, by a schedule and never in answer, so none is taken for a person who
+  speaks to the player.
+- **An account keeps one room on the fake**, so its file does not grow with the alliances a player has been through.
+
+**Open, for the maintainer**, the numbers placeholders in `data/online.json`: 160 characters a line and 5 lines in 15
+seconds; the words refused, none yet. And as choices:
+
+- **Which characters.** A line holds what the HUD's body font draws: ASCII, Latin-1 and some typographic marks.
+  Other scripts, the rest of Latin (Polish, Czech, Turkish) and emoji are refused for now, because the HUD's two
+  fonts cannot draw them. Letting them in is a choice of fonts first.
+- Whether a refused word refuses the line, as now, or is masked in it.
+- Whether a new member reads what was said before they came, as now.
+- What a member who was put out had said stays, as now.
+- Joining and leaving an open alliance over and over fills its room with the server's lines and pushes the talk
+  out of the newest hundred. A wait before joining again would belong to the rules of alliances.
+- A demotion is told to its player alone.
+
+Left for later slices: the screen with its badge, who is in the room at the moment, muting and reporting; a request
+for units as a kind of line (slice 9).
+
+## 12. To check before the adapter
 
 The entries marked † in `docs/reference/online.md`: the endpoints' names, that a storage batch is
 written whole or not at all, how a lost version is told from a refused permission, the lengths
 allowed for device ids and names, and that a before-hook on storage writes can refuse the reserved
 collections. Also how a function finds and deletes a user's notification it sent before, for news taken back or said again; without
-it such news is only old. For the league: that a leaderboard's ranks are on (`enableRank`). Before the chat: that a
-room channel can be guarded by a check of alliance membership.
+it such news is only old. For the league: that a leaderboard's ranks are on (`enableRank`). For the chat: that a
+time is cut and not rounded to microseconds as it is stored; and every hook listed in
+`docs/reference/online-rules.md`, **Chat**, tried by taking it away.

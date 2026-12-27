@@ -2,12 +2,12 @@
 
 The server's rules for an attack on another player's base: who can be met, beginning an attack,
 settling it for both sides, shields and league points, the raids of simulated players on one who is
-away, revenge, and alliances. They are core code (`src/core/online/`), so
+away, revenge, and alliances and their chat. They are core code (`src/core/online/`), so
 every host runs the same ones: the in-process stand-in for a server, a local server, the real one.
 A host stores objects, tells the time, draws the seeds and moves messages; it decides nothing.
 Every number is in `data/online.json` (`data-format.md`), untuned.
 
-Not here: donations and chat. The economy of an uploaded base is trusted;
+Not here: donations. The economy of an uploaded base is trusted;
 whether a server checks it command by command is open (`docs/project_overview.md` §3.2), and
 `BaseSnapshot.check_save` below catches impossible bases only.
 
@@ -384,8 +384,68 @@ the members' own added up, at most thirty, each time the alliance is written.
 
 As stored objects they take one batch with the base, the cards and the names, all or none. The roles' numbers are
 Nakama's states, so moving onto its groups later would change nothing on the game's side. **The cost**: the
-real server's groups go unused, and an alliance's chat will be a room channel guarded by a check of
-membership, not a group's own channel. That such a guard can be had is to be verified before the chat is built.
+real server's groups go unused, and an alliance's chat is a room channel guarded by a check of membership, not
+a group's own channel.
+
+## Chat (`chat_rules.gd`)
+
+An alliance talks in a room of its own, over `chat` in `data/online.json`. What a line says is an object with a `kind`:
+
+| Kind | Who sends it | Holds |
+| --- | --- | --- |
+| `say` | A player | `id`, the sender's own name for the line (1 to 40 letters, digits and dashes), and `text` |
+| `joined` | The server | `user_id`, `name`; `by`, `by_name` when an officer let them in |
+| `left` | The server | `user_id`, `name` |
+| `kicked`, `promoted`, `leader` | The server | `user_id`, `name`, `by`, `by_name` |
+
+Names are as they were then. No line holds a sentence: the game words it. More kinds may join the server's; a player
+has `say` alone. Who sent a line says which kinds it may be (`is_line`), since anybody can write a content.
+
+| Rule | What |
+| --- | --- |
+| `room_of`, `check_room(member, room)` | A player is in the room of the alliance their `member` object names and in no other: `not_in_alliance`. A new member reads what was said before they came. |
+| `check_text(catalog, text)` | 1 to `line_max` characters once spaces at the ends and doubled ones are gone, else `bad_line`; each one that the HUD's body font draws: ASCII, the letters and marks of Latin-1, and `symbols`. Then the word filter of alliances: `refused_words` refuses the line. |
+| `said(catalog, content)` | What a player asks to say, made anew of its three parts; `bad_line` for any other shape or kind. |
+| `check_pace(catalog, user_id, id, recent, now)` | `already_sent` when the room's newest hundred lines hold this player's line of this id, by the sender and the id together (after a hundred others it is said again); `too_fast` after `lines` of theirs in `seconds`. Counted from the room itself, so nothing more is stored. |
+| `told(before, after, by)`, `server_line` | What a change to an alliance is announced as. Not told: a demotion, which its player hears of by their notice, the settings, a request to join, and an alliance's beginning and end. |
+
+**What the real server must hook.** Nakama checks nothing on a room, so each of these fails open when it is
+forgotten. Read in its source, 3.43.1:
+
+| Hook | What fails open without it |
+| --- | --- |
+| `registerRtBefore("ChannelJoin")` | Any signed-in player joins any alliance's room by its name (`server/core_channel.go:611`), unseen or sending lines that are not kept, both of which the client chooses (`server/pipeline_channel.go:69`); and direct messages and group channels open to everybody. |
+| `registerRtAfter("ChannelJoin")` | One put out while joining stays in the room and hears all of it. |
+| `registerRtBefore("ChannelMessageSend")` | A send asks only for a presence (`server/pipeline_channel.go:210`): any length under 4,096 bytes, any kind, any pace. |
+| `registerBeforeListChannelMessages` | The history of any room for anybody who knows its name (`server/core_channel.go:99`). |
+| `registerRtBefore("ChannelMessageUpdate")`, `("ChannelMessageRemove")`, always refusing | A player put out changes or takes back their old lines through any other channel (`server/core_channel.go:386`, `:441`). |
+
+A hook refuses by throwing `{message: <the rule's code>}`: the session stays open and nothing is done. One that
+returns nothing closes the session (`server/pipeline.go:203`).
+
+**Nakama's other ways to pass text between strangers**, which the game does not use and nothing above covers. Each
+is open to any signed-in player until its hook refuses:
+
+| Hook, always refusing | What is open without it |
+| --- | --- |
+| `registerRtBefore` of `PartyCreate`, `PartyJoin`, `PartyUpdate`, `PartyDataSend`; `registerBeforeListParties` | Parties, whose members send each other any data, and whose label, a text of the leader's given at its making or changed later (`server/pipeline_party.go:48`, `:624`), anybody can list (`server/api_party.go:27`). |
+| `registerRtBefore` of `MatchCreate`, `MatchJoin`, `MatchDataSend`, `MatchmakerAdd`, `PartyMatchmakerAdd` | Relayed matches, the same as parties; and being put together with strangers, each shown the texts the others gave as properties (`server/pipeline_matchmaker.go:90`). |
+| `registerRtBefore` of `StatusUpdate`, `StatusFollow` | A status text of one's own that whoever follows sees. |
+| `registerBeforeCreateGroup`, `registerBeforeUpdateGroup`, `registerBeforeJoinGroup`, `registerBeforeAddGroupUsers` | Groups with names and descriptions nobody has checked, and channels of their own; the alliances use none (**Why not Nakama's groups**). |
+| `registerBeforeAddFriends` | Requests with a name on them, which the server tells the other of. |
+| `registerBeforeUpdateAccount` | A display name, a place and an avatar's address of any text. |
+| `registerBeforeWriteLeaderboardRecord`, `registerBeforeWriteTournamentRecord` | A record's `metadata`, any JSON object, shown to whoever lists the board (`server/api_leaderboard.go:194`). Closed as well by making every board authoritative, which refuses a client's write (`server/core_leaderboard.go:427`). |
+| `registerBeforeAuthenticateCustom`, `…Email`, `…Apple`, `…Facebook`, `…FacebookInstantGame`, `…GameCenter`, `…Google`, `…Steam`, `…Provider` | An account whose user name is the client's own text: every one of them takes a `username`, up to 128 bytes and checked for control characters alone (`server/api_authenticate.go:34`, `:177`). Google's sign-in also takes over a display name (`server/core_authenticate.go:827`). |
+
+Two calls the game does use carry text to others too, and need a check rather than a refusal:
+`registerBeforeWriteStorageObjects`, since a player may store an object everybody can read, and
+`registerBeforeAuthenticateDevice`, whose `username` is the same as the others'.
+
+Read only as being there, in the runtime's types, and not followed: the `registerBeforeLink…` hooks, which tie another
+identity to an account, `registerBeforeImportFacebookFriends` and `…SteamFriends`, `registerBeforeJoinTournament` and
+`registerBeforeEvent`. What each could show to another player is to be read before the adapter.
+
+Direct messages need no hook of their own: they are a type of `ChannelJoin`, which lets in the alliance's room alone.
 
 ## Determinism
 

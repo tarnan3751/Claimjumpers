@@ -10,14 +10,14 @@ server until there is one. The design and the slices still to come are in
 with its latency, faults, limits and file; the client's session and status; the time source; an attack on
 another player's base in the host and the client, among the fake's simulated players; the loopback server,
 the same host in a process of its own, on which two games meet; that attack in the game (**In the game**);
-the simulated players' raids on a player who is away; and alliances, revenge and the league's board in the host, the client
-and the game, but for the alliances' screens. Chat joins the interface and the host with the feature that uses it.
+the simulated players' raids on a player who is away; and alliances and their chat, revenge and the league's board in the
+host, the client and the game, but for the screens of alliances and of the chat.
 
 ## The layers
 
 | Folder | Holds | Depends on |
 | --- | --- | --- |
-| `src/net/` | `Backend` (the interface), `BackendResult`, `OnlineSession`, `OnlineClient`, `TimeSource`, `OnlineApi`, the words the client and the server's functions share, `OnlineShapes`, the shape of every answer the client reads, and what the fake and the loopback server share: `FaultPlan`, what goes wrong, and `HostWork`, one request run on a worker and written to the host's file, the one thing here that knows that file | core; `HostWork` the host |
+| `src/net/` | `Backend` (the interface), `BackendResult`, `OnlineSession`, `OnlineClient` and its part for the chat, `OnlineChat`, `TimeSource`, `OnlineApi`, the words the client and the server's functions share, `OnlineShapes`, the shape of every answer the client reads, and what the fake and the loopback server share: `FaultPlan`, what goes wrong, and `HostWork`, one request run on a worker and written to the host's file, the one thing here that knows that file | core; `HostWork` the host |
 | `src/net/host/` | `OnlineHost` and its stores (`HostStorage`), and the online game's functions on it (`OnlineRpcs`): the server's side, plain logic; and `SimulatedWorld`, the players a stand-in may be filled with | core, and the interface's constants and results |
 | `src/net/local/` | `LocalBackend`, the in-process fake | host, core |
 | `src/net/loopback/` | `LoopbackServer`, the host behind a socket; `LoopbackBackend`, its client; `LoopbackWire`, what the two agree on | host, core |
@@ -64,11 +64,25 @@ checked when the adapter is written.
 | `call_rpc(id, body)` | the function's own, with `server_time` | Rpc: an id and a JSON string each way | HTTP |
 | `list_notifications(limit, cursor)`, `delete_notifications(ids)` | `{"notifications": [...], "cursor"}`, the kept ones, oldest first; `{}` | ListNotifications, DeleteNotifications | HTTP |
 | `open_socket()` | `{}` | the socket's connect | socket |
+| `join_channel(room)` | `{"channel_id"}` | ChannelJoin, a room (type 1), `persistence` true, `hidden` false | socket |
+| `send_message(channel_id, content)` | `{"channel_id", "message_id", "create_usec"}` | ChannelMessageSend, the content as JSON text | socket |
+| `list_messages(channel_id, limit)` | `{"messages": [...]}`, the newest first | ListChannelMessages, with `forward` false and the limit always sent: left out they are true and 1 (`api_channel.go:60`) | HTTP |
 
 | Signal | When | Nakama |
 | --- | --- | --- |
-| `socket_opened`, `socket_closed(reason)` | the socket opened, or ended for any reason | the socket's open and close |
+| `socket_opened`, `socket_closed(reason)` | the socket opened, or ended for any reason, told before the calls it takes with it are answered | the socket's open and close |
 | `notification_received(notice)` | a live notification: `{id, subject, content, code, sender_id, create_time}` | the socket's notifications |
+
+| `message_received(message)` | a line of a channel this socket has joined, its own too, before or after the answer to its sending: `{channel_id, message_id, sender_id, username, content, create_usec}` | the socket's ChannelMessage; the sender `""` stands for the nil user id |
+
+**A channel's lines** are in the order of `create_usec`, unix time in microseconds, then `message_id`. Nakama sends a
+live line with its clock's full time and stores it in microseconds (`core_channel.go:302`, the column a
+`TIMESTAMPTZ`), so the adapter cuts both to those. The list takes no cursor: nothing goes further back than one
+page. Nakama's own can be added to the call later without changing whoever makes it now.
+
+**No call leaves a channel, edits a line or removes one.** The server takes a player out of a room. An edit or a
+removal on Nakama goes by the line's id and its sender alone (`core_channel.go:386`, `:441`), whatever channel it is
+asked for through, so a player put out could still change what they said: both stay shut there.
 
 `token` is the session's token, which every call carries. `close()` answers every call still waiting,
 `offline` or, for one the server had run, `timeout`, and every later one at once; leaving the tree or
@@ -102,6 +116,8 @@ holds the game to them, so nothing comes to depend on more.
 | A message on the socket | 4,096 bytes | `Backend.MAX_SOCKET_BYTES`, the same |
 | An answer | 511 KB of JSON text; a longer one is `internal` in its place | `Backend.MAX_ANSWER_BYTES`, held by the host |
 | A page of a list, the ids of a read | 1 to 100 entries, 100 at most | `Backend.MAX_PAGE` |
+| A room's name | 1 to 64 bytes, one line | `HostChannels.NAME_BYTES` |
+| A room's lines held and kept | the newest 100 | `OnlineApi.CHAT_KEPT` |
 | A request's nesting; what a host wrote (an answer, its file) | 32 objects and lists deep; 64 | `Backend.MAX_DEPTH`, `MAX_HOST_DEPTH` |
 | A character in a string | no control character but tab, line feed and carriage return | `Backend.holds_controls` |
 | A number's text | an exponent of two digits at most, 24 digits in a row | `Backend.holds_long_numbers` |
@@ -227,10 +243,19 @@ runs its server on.
 
 ## The host: `OnlineHost`
 
-`answer(text, at)` takes a request as JSON text, `{"token", "call", "args"}`, and gives the answer as
+`answer(text, at, session)` takes a request as JSON text, `{"token", "call", "args"}`, and gives the answer as
 JSON text, `{"ok": true, "payload"}` or `{"ok": false, "code", "message"}`; any transport passes text
-through it. Inside, `user_of(token, at)` finds the user and `handle(user_id, request, at)` runs the
-request. `take_pushes()` gives what `push(user_id, notice)` queued. One request runs at a time.
+through it. Inside, `user_of(token, at)` finds the user and `handle(user_id, request, at, session)` runs the
+request. `take_pushes()` gives what `push(user_id, notice)` and the channels queued. One request runs at a time.
+
+**A connection** is `session`, a text of the transport's that the host only compares, never given to two: the loopback
+server numbers its links, the fake each opening of its socket. `open_socket` ties it to a user, whose it is until the
+transport says it is over (`end_session`, between requests), however it ended; then its presences are gone. A
+channel's calls go by that user and not by the token, as on Nakama, and are `offline` with no socket.
+
+**Hooks** stand in front of a call or behind it, one each (`add_before`, `add_after`), as Nakama's do. A
+before-hook is given the arguments as the client sent them and gives those to go on with, or the refusal. An
+after-hook hears only of what was done and changes nothing of the answer.
 
 **Every argument is checked** for its type and its length before it is used, and anything else is
 `invalid`; nothing is turned into text to pass for it.
@@ -267,6 +292,12 @@ the file is, and becomes `internal` when it is not.
   client's write is `denied`. Whatever the game trusts is kept in one, because permissions do not say
   who made an object: a client may store one of its own with write 0, here as in Nakama. The real
   server holds the rule with a before-hook on storage writes †.
+- **Channels** (`HostChannels`), by Nakama's rules for a room, and as unguarded: anybody signed in may join any
+  room by its name, `hidden` and with a `persistence` of their own choosing, send to one they have joined, and list
+  one they have not. Who a room is for is a hook's business (**The chat's guards**), and one forgotten fails open
+  here as it would there. The newest 100 lines a room are kept, in the file; who is in a room is not. A line's
+  time always rises, whatever the clock does. **Nobody is told that they were taken out**: Nakama deletes the
+  presence first and sends the event of it to the sessions still in the stream (`tracker.go:400`, `:432`, `:1057`).
 - **The file** (`to_text`, `from_dict`): `to_text` is everything kept, as JSON text, `""` when something in
   it could not be read back; `from_dict` takes that read back (`Backend.read_json`) and gives null for
   another version or for any part that is not of the shape `to_text` writes.
@@ -394,12 +425,40 @@ until their client deletes it, and pushed to their socket. `subject` is the rule
 is in order. One with the same subject and content as one that waits takes its place, and a request that is over, taken
 back, answered or ended by joining another, takes the news of it back from every member (`withdraw`): so nobody pushes the
 news of others out by doing one thing over and over. On Nakama that is a matter of listing and deleting a user's own
-notifications from the function, to be checked (`docs/plans/online-seam.md`, §10).
+notifications from the function, to be checked (`docs/plans/online-seam.md`, §12).
 
 **What the kept answers weigh.** An answer with a full view, 30 members and 50 who ask, is 9.8 KB, so a leader who has
 just made 32 changes there has 313 KB of them in the host's file, which the fake writes whole at each change. They could
 be kept as their code and events alone, the standing and the view made again from the stored objects when one is
 repeated: a repeat would then tell how things stand now and not then, which each client call has to be read for first.
+
+### The chat's guards
+
+An alliance's chat is the room `alliance:<its id>`, its channel `2...alliance:<id>`. `AllianceChat` puts a hook in
+front of each of the three calls, and what a hook decides is a rule's (`online-rules.md`, **Chat**):
+
+| Hook | Does | Without it |
+| --- | --- | --- |
+| before `channel_join` | refuses every room but that of the player's own alliance as it is stored now; sets the type, `persistence` true and `hidden` false, whatever was asked | anybody listens, unseen if they like, and a member sends lines that are never kept |
+| after `channel_join` | reads the membership anew and takes the connection out again if it is no member's | one put out while their join was on its way stays in the room |
+| before `channel_message_send` | the membership again, since a presence says only who somebody was as they came; the line's shape, text, repeat and pace; the content goes on as the rules made it | one put out and still present talks, and any member says anything, however long and often |
+| before `channel_messages_list` | the membership: a list needs no join | anybody signed in reads any alliance's talk |
+
+A refusal is `rejected` with the rule's code. Nakama's socket gives a hook's refusal as a text alone, always under
+one code (`pipeline.go:203`), which it is too when a hook breaks; so the adapter takes the text for a rule's code only
+when it is one the game knows, and for `internal` otherwise.
+
+**When an alliance changes** (`AllianceRpcs.changed`, called for whatever `store` has stored, with the alliance as it was
+and as it is): everybody in the room who is no member by what is stored is taken out, on every connection they
+have; then the server says there what happened (`ChatRules.told`); then come the notices. A member put out does not
+hear even that. They learn it from their notice, which has the client ask at once. A join on its way at that
+moment is let in before and arrives after, or the other way round, and either the sweep finds it or the hook behind
+the join does.
+
+**On the real server** the room's lines cannot be in the batch that stores the membership: a server's line may be
+missing after a crash, never wrong. Nakama keeps every line for good. Letting go of a dissolved alliance's, and of
+old ones, is housekeeping (`sqlExec`; the table's key begins with the room), and no client can tell, since none
+asks for more than the newest hundred.
 
 ### The base in step
 
@@ -589,6 +648,42 @@ fails, they are told after the next that does not. Those told of are noted
 in `device.json` until the server has let go of them, so a deletion that was lost tells nothing twice. A client
 that hears no push learns all of it at the next beat.
 
+### The chat, as the client carries it
+
+`online.chat` (`OnlineChat`) holds the room of the player's alliance for as long as there is a session, whether or not
+anything shows it.
+
+| Asked for | Told by |
+| --- | --- |
+| `lines()`, oldest first: the room's, then the player's not said yet. Each `{"key", "kind", "sender_id", "name", "mine", "at", "state", "reason"}` with `text`, or `user_id`, `by` and `by_name` | `changed` |
+| `send(text)` → the line's `key`, `""` with no alliance; `send_again(key)`, `drop(key)` for one that failed | `changed`; `line_failed(key, reason)` |
+| `unread()`, `mark_read()`; `is_open()`, whether lines arrive as they are said | `changed`, as soon as the room opens or shuts, whatever did it |
+
+- **Into the room.** Whenever a socket has opened or the alliance is another, the client joins and then asks for the
+  newest lines, in that order: a line is either among them or comes live. It holds each once, by its sender and
+  their id for it. It asks for 25 when it held any before the room was last left, and when none of those is among the
+  25, for the newest 100, which then take the place of all: once the room is open, what is held has no hole in it, only a
+  beginning. A line heard live between the join and the lines does not count as held before: it is among the
+  newest however much was missed. Three tries in a row that nobody answers end the session.
+- **A room not given.** Until the lines have come `is_open()` is false. A join or a list that the server answers with
+  anything else, a hook that broke or a page that is none, is tried once more at the next beat, which is brought
+  forward to 2 s, then 4, 8, 16, 32 and 45. A line of the player's asks for the room once itself, and fails with
+  `chat_not_open` when it is still not given; it can be sent again.
+- **One bad line in a page** is passed over, as a bad one is live, and the others are taken: the same check stands
+  before both (`_line`), the room's id and a time above 0 among it. A page with nothing of the room in it is no page.
+- **A line of the player's** is `sending` at once, tried three times with one id, and then said or `failed` with the
+  reason. The server refuses one it has as `already_sent`, which is as good as sent. One that failed with
+  `timeout` may have been said; when it turns up in the room it takes the failed one's place. None is sent
+  again by itself. A game that is closed loses the lines that were not said.
+- **Whose line it is** decides everything: a line takes the place of the player's own only when it is theirs, so
+  another's with the same id is another line; a server's kind from a player is no line, nor is a player's kind
+  from the server (`ChatRules.is_line`).
+- **Out of an alliance** the lines are gone at once. One who was put out and let in again between two beats has the
+  same alliance as before, and is in no room: the notice `accepted`, or their own join, has the client come in anew.
+- **Unread** counts other members' lines after the last one read, which `device.json` keeps (`chat_read`), so a
+  second device counts for itself. What the server says does not count, nor does what was said before the player came.
+- **It waits its turn** like every request of the client's: behind a battle being verified, a line takes that long.
+
 ### In the game
 
 `main.gd` is the one place the client meets the screens. It calls the client and hands what it keeps to
@@ -669,6 +764,11 @@ In an alliance a sync brings 0.3 KB more, and takes the host 0.1 ms more, with a
 14 ms on a maxed base; the first search 11 ms, making the simulated alliances, and later ones 0.4 ms. Those
 alliances add 31 KB to the fake's file, 71 KB for a maxed base alone.
 
+A line of chat of 35 characters is 0.3 KB on the wire and in the file; a page of 25 is 7.5 KB, read in 0.6 ms on the
+main thread, one of 100 is 30 KB and 2.1 ms. On the fake, with a maxed base and a full room (141 KB of file, 30 of
+them the room's), a line costs the worker 0.7 ms in all, 0.5 of them the file's writing. Coming into the room is
+two requests a session; an idle chat makes none and costs nothing a frame.
+
 **After a submission with 500 or more events waiting**, the attack's own event is not in the page that comes with
 the result but in the next request's, so for that moment the units still show as home and the outcome says none
 was spent. The base is right once the sync that follows is over.
@@ -737,6 +837,15 @@ every card is sorted, which only the fake does (**The league's board**): on the 
 (61 cards) and 2.2 ms with ten (610), and with 72 hours to catch up with 20 to 22 ms, whichever it is, with
 nothing else running, 30 to 38 ms on a busy machine.
 
+**Their talk** (`SimulatedChat`). In each five minutes one of an alliance's simulated members says something four times
+in ten: which, who and when follow from the alliance, the slot and who is in it. It is done when a player of that
+alliance next syncs or asks anything of its room, each line at the time it falls at, and no further back than two
+hours. The lines stand in the code, being no balance; none names or answers anybody. A room is made only where a
+player is or comes, and after a request `tidy` lets go of every one that only simulated players are left in, so
+**an account keeps one room**, that of the alliance it is in: 30 KB as people write, and at the very most 150 KB, a
+hundred lines of the longest text under the longest name. A player who comes back to such an alliance finds its talk
+begun anew, where a real server would have kept it.
+
 ### Faults
 
 A `FaultPlan` says how long each request takes and which fail, both drawn from one `SeededRng` as the
@@ -769,10 +878,13 @@ it. It opens no window and no scene of the game's, and keeps nothing under `user
 
 - **A request is run by a worker** (`HostWork`), one at a time over all the connections, and what it changed
   is in the file before its answer leaves, as in the fake. When the file cannot be written the connection is
-  ended with no answer, and what there is to push waits until a write has it, the newest 64 notices at most
-  (`OnlineApi.PUSHES_WAITING`). Of those let go of, an alliance's news is in its player's list, and the notice of an
-  attack was only to hurry the next sync, which brings the attack all the same. Every connection is polled meanwhile. Whose turn it is goes round the connections; a
-  connection's next request waits until its last answer has left, so its answers are in order.
+  ended with no answer, and what there is to push waits until a write has it, the newest 64 notices and 64 lines at
+  most (`OnlineApi.PUSHES_WAITING`). Of the notices let go of, an alliance's news is in its player's list, and that of
+  an attack was only to hurry the next sync, which brings the attack all the same. A connection that lost a line is
+  ended, as Nakama ends one with too much waiting, so that its client comes in again and lists the room. What waits
+  for a connection goes with it, and with its place in the room, so it reaches nobody else. Every connection is polled
+  meanwhile. Whose turn it is goes round the connections; a connection's next request waits until its last answer has
+  left, so its answers are in order.
 - **Raids** a sync found due are fought when no request waits, a task each, as in the fake (**Raids while a player
   is away**); with `--bots` only, since nobody else raids by itself. Nobody can ask for one.
 - **The time** is the machine's clock, given to the host with each request. With `--harness` it is a clock of
@@ -792,6 +904,7 @@ One JSON text frame each way on a WebSocket:
 | A request | `{"id", "call", "args", "token"}` |
 | Its answer | `{"id", "ok", "code", "message", "payload", "server_time"}`, as the host gives it; `id` null when the request could not be read |
 | A push | `{"notice"}`, no id; to every connection whose `open_socket` its user made |
+| A channel's line | `{"message"}`, no id; to each connection that has joined it |
 
 A request's text goes through the one door every request does (`OnlineHost.answer`). Before it:
 
@@ -854,12 +967,16 @@ a write leaves the file as it was. It is no guard against the power failing.
 `test_online_client.gd`, with `test_online_rpcs.gd` (every function through the host's door, by the players
 of `test/support/online_world.gd`), `test_raids.gd` (raids while away, at the same door, the host stopped
 between any two steps), `test_simulated_world.gd` and `test_alliances.gd` (alliances through the door, among
-simulated players and in the client). The runner has no frames, so `test/support/net.gd` pumps a backend's
+simulated players and in the client), `test_channels.gd` (the channels with nothing in front of them), `test_chat.gd`
+(their guards, each one taken away as well) and `test_online_chat.gd` (the client's chat, two games on real
+sockets). The runner has no frames, so `test/support/net.gd` pumps a backend's
 queue to an answer. `test_loopback.gd` runs a `LoopbackServer` and its clients behind a real socket in the
 test's own process (`test/support/loopback.gd`), on a port the system finds free. The `online_session`
 harness scenario runs the session in the game, through an outage and back, `pvp_core` an attack with no
 screen, under faults and through a killed client, `pvp_attack` one in the game, by taps, and `defences` a
-base raided while its player is away. On the loopback server (`run_pair.sh`), `pvp_core` and `pvp_attack`
+base raided while its player is away, and `chat` an alliance's chat, under faults too. On the loopback server
+(`run_pair.sh`), `pvp_core`, `pvp_attack` and `chat`
 run as they are, `defences` its parts that need no more than the client, `pair_attack_a` and `_b` are two
-games of which one raids the other, and `pair_alliance_a` and `_b` one alliance, and `pair_outage_a` and
-`_b` a raid with the server killed at work and a game killed in mid-battle.
+games of which one raids the other, and `pair_alliance_a` and `_b` one alliance, `pair_chat_a` and `_b` its chat,
+through a killed server, a lost connection and one put out, and `pair_outage_a` and `_b` a raid with the
+server killed at work and a game killed in mid-battle.

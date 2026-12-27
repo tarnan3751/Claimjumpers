@@ -262,6 +262,7 @@ decision still open, and the file exists so that settling one is a data change.
                 "members": 30, "name_min": 3, "name_max": 20, "name_symbols": "-'.!&", "description_max": 200,
                 "refused_words": [], "emblem_shapes": 12, "emblem_colours": 8,
                 "requests_player": 5, "requests_alliance": 50 },
+  "chat": { "line_max": 160, "lines": 5, "seconds": 15, "symbols": "ıŁłŒœŠšŸŽž…" },
   "league": { "start_points": 1000, "win_points": 30, "loss_points": 20, "gap_per_point": 20,
               "max_shift": 20, "stars_pct": [0, 34, 67, 100],
               "tiers": [ { "name": "Drifter", "points": 0, "bonus_pct": 2 },
@@ -296,6 +297,9 @@ decision still open, and the file exists so that settling one is a data change.
 | `alliance.refused_words` | Words neither may hold, in lower case. Empty: which ones is open. |
 | `alliance.emblem_shapes`, `emblem_colours` | How many shapes and colours an emblem is chosen from; it is kept as two indices from 0. |
 | `alliance.requests_player`, `requests_alliance` | The most requests to join a player may have open, and an alliance. |
+| `chat.line_max` | The longest line of an alliance's chat, in characters, 400 at most (`Catalog.MAX_CHAT_LINE`), so one message of a server's socket holds it whatever is in it. |
+| `chat.lines`, `seconds` | How many lines a player may say in how long. |
+| `chat.symbols` | What a line may hold beside ASCII and Latin-1: the other characters the HUD's body font draws. |
 | `league.start_points` | A new player's points. An attack only moves points between two players, so without a start above 0 there would be none to move. |
 | `league.win_points`, `loss_points` | What the attacker gains for a three-star win and loses for a defeat, between players of equal points. |
 | `league.gap_per_point`, `max_shift` | Each `gap_per_point` (at least 1) points the defender stands above the attacker adds one to a win and takes one off a loss, up to `max_shift`; below, the reverse. `max_shift` is at most `win_points` and `loss_points`; in the shipped file it is `loss_points` (`test_catalog.gd` holds it to that), so that a defence's gain dies out with the gap (`online-rules.md`, **League points**). |
