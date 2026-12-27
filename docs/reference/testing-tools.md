@@ -139,7 +139,8 @@ players through the client, under faults and through a killed client, and logs t
 shield, the game killed while they are fought, and what they cost. `scenarios/revenge.gd` avenges such raids and
 reads the league's board, by taps and with no screen, under faults too; `scenarios/league.gd` opens the league's screen in each
 of its states, and `scenarios/alliance_screen.gd` the alliance's, after doing all of it by taps. `scenarios/chat.gd` talks in
-a simulated alliance's room, under faults and through an outage, and logs what a line costs.
+a simulated alliance's room, under faults and through an outage, and logs what a line costs;
+`scenarios/alliance_chat_screen.gd` talks there by typed text, and shows every state of the chat's tab.
 
 `test/net/test_revenge.gd` avenges attacks at the host's door: the right to it, what uses it up and what does not, two at
 once, late attacks and raids first, simulated raiders; `test/net/test_league.gd` asks for the league's board and has
@@ -151,7 +152,7 @@ however the run ends: `pvp_core --bots` and `pvp_attack --bots`, the same raids 
 `pair_attack_a pair_attack_b`, one game raiding the other; `revenge --bots` and `pair_revenge_a pair_revenge_b`, revenge
 on simulated players and between two games; `alliances --bots` and `pair_alliance_a
 pair_alliance_b`, alliances among simulated players and between two games; `chat --bots` and `pair_chat_a pair_chat_b`,
-an alliance's chat the same two ways; `pair_outage_a pair_outage_b`,
+an alliance's chat the same two ways, and `alliance_chat_screen --bots` and `pair_chat_screen_a pair_chat_screen_b` on the screen; `pair_outage_a pair_outage_b`,
 the same with the server killed at work on a request. It fails when a game does or the server logs an error.
 `test/net/test_loopback.gd` tests the server and its client in one process, on a port the system finds free,
 so the gate depends on no port in particular.

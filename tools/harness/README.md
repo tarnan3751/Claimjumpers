@@ -150,6 +150,7 @@ tools/harness/run_pair.sh defences --bots                     # raided while awa
 tools/harness/run_pair.sh revenge --bots                      # raids avenged, and the league's board
 tools/harness/run_pair.sh league --bots                       # the league's screen, by taps
 tools/harness/run_pair.sh alliance_screen --bots              # the alliance's
+tools/harness/run_pair.sh alliance_chat_screen --bots         # and its chat's
 tools/harness/run_pair.sh pair_attack_a pair_attack_b         # two games, which meet there
 tools/harness/run_pair.sh pair_revenge_a pair_revenge_b       # one attacks, the other avenges it
 tools/harness/run_pair.sh pvp_core --bots --backend-faults seed=7,latency=5-40,fail=20,lose=10
@@ -188,6 +189,9 @@ started again, and what the first one back says is there for the second; then th
 while the first says forty lines and one more as the second has joined and not got the lines yet; after each both hold
 the server's own lines, each once, and a line sent twice under one id is one line. Then the second is put out,
 hears nothing more, and can neither join, send nor list.
+
+`pair_chat_screen_a` and `pair_chat_screen_b`: the same on two screens, each with the alliance's panel open on Chat: what one types
+stands in the other's list, and the second, put out with a line half typed, loses the tab and is told why.
 
 `pair_attack_a` and `pair_attack_b`: with no simulated players the two are each other's only targets. One who has just
 been heard of is offered to nobody; silent for two minutes, each is offered the other; one is raided, its game
@@ -473,6 +477,14 @@ sends the line again, loses the server and finds what it missed, makes the clien
 says thirty lines under heavy faults (`--backend-faults` sets others), each said once, and leaves, after which the room
 is shut to it. The lines held are compared with the server's own; the log has the bytes of a line and a page and what
 one line costs the fake with a full room.
+
+`scenarios/alliance_chat_screen.gd` talks on the screen (`docs/reference/hud.md`, **Alliance**, **Chat**), by taps and typed text, on the fake or, with
+`run_pair.sh alliance_chat_screen --bots`, over a socket: into an open alliance and its room, a line dim and then said, a refused word as it is
+typed, a sixth line too fast and sent again, one that failed with the server gone and is removed, members heard, the badge and the panel opening
+on the chat, and out of the alliance while typing; then a dozen lines with an eighth of the requests and an eighth of the answers lost
+(`--backend-faults` sets another share), each said once. Then every state on a panel of its own, wide and at 1280×720, with a full
+room of the longest lines, whose build time, nodes and draw calls go to the log, and a finger's swipes through the list as lines come, before
+its rows are all built and as the oldest goes, each followed frame by frame, and what asks for the foot in the middle of a throw. Some twenty-five screenshots.
 
 `scenarios/expedition_flow.gd` drives the expedition flow in the game (`docs/reference/hud.md`,
 **System map**; `docs/reference/battle-view.md`, **Expeditions**) on the debug build's Template
