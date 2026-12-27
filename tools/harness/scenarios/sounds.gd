@@ -434,7 +434,7 @@ func _check_battle(main: MainScript, audio: Audio) -> void:
 	setup["defender"]["buildings"] = kept
 	setup["attacker"] = {"army": ARMY, "unit_levels": {}, "abilities": {}, "ability_levels": {}}
 	var heard := heard_counts(main)
-	var error := main.open_battle(setup, true)
+	var error := main.open_battle(setup, BattleView.Mode.PRACTICE)
 	check(error == "", "the practice battle opens: '%s'" % error)
 	check_heard(main, heard, &"ui_close", 0, "the battle opened over the training panel")
 	if error != "":

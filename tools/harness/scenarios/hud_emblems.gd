@@ -64,7 +64,7 @@ func run(main: MainScript) -> void:
 	for ability: String in catalog.ability_types():
 		stock[ability] = 1
 	setup["attacker"] = {"army": {"ranger": 4}, "unit_levels": {}, "abilities": stock, "ability_levels": {}}
-	check(main.open_battle(setup, true) == "", "the practice raid opens with every ability in stock")
+	check(main.open_battle(setup, BattleView.Mode.PRACTICE) == "", "the practice raid opens with every ability in stock")
 	await _drawn(main)
 	cards.clear()
 	for ability: String in catalog.ability_types():

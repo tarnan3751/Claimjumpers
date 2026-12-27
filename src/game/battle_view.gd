@@ -73,6 +73,11 @@ signal deploy_failed(error: String)
 ## A cast was refused (BattleSim's code: blocked, none_left, battle_over).
 signal cast_failed(error: String)
 
+## What a battle is, which says what main.gd does with its end: a practice's result is applied to
+## nothing, an expedition's to the base with its field's key; a player's, an attack on another
+## player's base, is treated as an expedition's until the online layer opens one.
+enum Mode { PRACTICE, EXPEDITION, PLAYER }
+
 ## Seconds of battle a tick is, and the most ticks one frame steps.
 const TICK_SECONDS := 1.0 / BattleSim.TICKS_PER_SECOND
 const MAX_STEPS_PER_FRAME := 4
@@ -234,6 +239,8 @@ var speed: int = 1
 var deploy_unit: String = ""
 ## The ability selected to cast (select_ability); "" for none. One of this and deploy_unit at most.
 var cast_ability: String = ""
+## Set before setup.
+var mode: Mode = Mode.PRACTICE
 ## Set before setup: the defender is a rival colony (an expedition), its buildings and walls
 ## tinted, its field in its planet's colours.
 var rival: bool = false

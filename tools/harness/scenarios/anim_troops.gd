@@ -416,7 +416,7 @@ func _deaths(main: MainScript, unit: String) -> void:
 		"defender": {"buildings": [target], "resources": {}},
 		"commands": [],
 	}
-	var error := main.open_battle(setup, true)
+	var error := main.open_battle(setup, BattleView.Mode.PRACTICE)
 	check(error == "", "the deaths' battle for %s opens: '%s'" % [unit, error])
 	if error != "":
 		return
@@ -516,7 +516,7 @@ func _troop_squad(main: MainScript) -> void:
 		"defender": {"buildings": buildings, "resources": {}},
 		"commands": [],
 	}
-	var error := main.open_battle(setup, true)
+	var error := main.open_battle(setup, BattleView.Mode.PRACTICE)
 	check(error == "", "the squad's battle opens: '%s'" % error)
 	if error != "":
 		return

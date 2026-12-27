@@ -124,7 +124,7 @@ func run(main: MainScript) -> void:
 	await main.get_tree().create_timer(MainScript.PRERENDER_AFTER + 0.2).timeout
 	check(main.hud.preview().is_processing() or main.hud.preview().is_done(),
 		"the base's idle frames are making the pictures as the battle opens")
-	var error := main.open_battle(setup, true)
+	var error := main.open_battle(setup, BattleView.Mode.PRACTICE)
 	check(error == "", "the battle opens: '%s'" % error)
 	if error != "":
 		return
@@ -353,7 +353,7 @@ func run(main: MainScript) -> void:
 		three[ability] = 1
 	wide["attacker"] = {"army": every, "unit_levels": {}, "abilities": three}
 	_finished = false
-	check(main.open_battle(wide, true) == "", "a battle with one of every type opens")
+	check(main.open_battle(wide, BattleView.Mode.PRACTICE) == "", "a battle with one of every type opens")
 	say("with a breacher in the army, the buildings' drawn outlines (BattleUnits.prepare_outlines) took %.2f ms as the battle opened, %.2f ms of it the walls' (paid again by every such battle; the views' are kept by model)"
 		% [main.battle.units.outlines_usec / 1000.0, main.battle.units.walls_usec / 1000.0])
 	await frames(4)
@@ -423,7 +423,8 @@ func _victory(main: MainScript) -> void:
 	setup["defender"]["buildings"] = kept
 	setup["attacker"] = {"army": VICTORY_ARMY, "unit_levels": {}, "abilities": {}}
 	_finished = false
-	check(kept.size() == 1 and main.open_battle(setup, true) == "", "a battle against the Command Center alone opens")
+	check(kept.size() == 1 and main.open_battle(setup, BattleView.Mode.PRACTICE) == "",
+		"a battle against the Command Center alone opens")
 	if main.battle == null:
 		return
 	var view: BattleView = main.battle

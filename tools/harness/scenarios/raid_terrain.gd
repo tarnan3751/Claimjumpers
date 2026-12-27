@@ -136,7 +136,7 @@ func run(main: MainScript) -> void:
 	var practice := main.practice_setup()
 	practice["attacker"] = {"army": ARMY, "unit_levels": levels, "abilities": {}, "ability_levels": {}}
 	practice["seed"] = int(field["seed"]) & SeededRng.MASK_32
-	error = main.open_battle(practice, true)
+	error = main.open_battle(practice, BattleView.Mode.PRACTICE)
 	check(error == "" and main.battle != null and main.battle.field.palette.home
 		and main.battle.field.terrain.mesh.surface_get_material(0) == MaterialKit.terrain(),
 		"a practice raid stands in the home's colours: '%s'" % error)
@@ -146,7 +146,7 @@ func run(main: MainScript) -> void:
 			"a practice raid stands on the home's land")
 		await _leave(main)
 		var rival := OutpostGenerator.battle_setup(field, ARMY, levels)
-		error = main.open_battle(rival, true, {"epoch": state.sector.epoch, "index": 0})
+		error = main.open_battle(rival, BattleView.Mode.PRACTICE, {"epoch": state.sector.epoch, "index": 0})
 		var view: BattleView = main.battle
 		check(error == "" and view != null and view.rival, "the outpost's battle opens as a rival colony: '%s'" % error)
 		if view != null:
@@ -218,7 +218,7 @@ func _check_opening(main: MainScript, field: Dictionary, levels: Dictionary, kin
 		var planet := k % 2 == 1
 		setup["seed"] = seeds[(k / 2) % seeds.size()] if planet else int(setup["seed"]) & SeededRng.MASK_32
 		var began := Time.get_ticks_usec()
-		var error := main.open_battle(setup, true, {"epoch": 0, "index": 0} if planet else {})
+		var error := main.open_battle(setup, BattleView.Mode.PRACTICE, {"epoch": 0, "index": 0} if planet else {})
 		var took := (Time.get_ticks_usec() - began) / 1000.0
 		if error != "" or main.battle == null:
 			continue
@@ -484,7 +484,7 @@ func _shoot(main: MainScript, catalog: Catalog, field: Dictionary, levels: Dicti
 	var seed_value: int = int(setup["seed"]) & SeededRng.MASK_32 if home else pick[0]
 	setup["seed"] = seed_value
 	var began := Time.get_ticks_usec()
-	var error := main.open_battle(setup, true, {} if home else {"epoch": 0, "index": 0})
+	var error := main.open_battle(setup, BattleView.Mode.PRACTICE, {} if home else {"epoch": 0, "index": 0})
 	var opened := (Time.get_ticks_usec() - began) / 1000.0
 	var view: BattleView = main.battle
 	if error != "" or view == null:

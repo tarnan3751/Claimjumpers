@@ -399,7 +399,7 @@ func run(main: MainScript) -> void:
 		await frames(2)
 
 	# A practice draws no tint.
-	var error := main.open_battle(main.practice_setup(), true)
+	var error := main.open_battle(main.practice_setup(), BattleView.Mode.PRACTICE)
 	check(error == "" and main.battle != null and not main.battle.rival and main.battle.field.palette.home,
 		"a practice raid opens untinted, in the home's colours")
 	if main.battle != null:

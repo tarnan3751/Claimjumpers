@@ -92,7 +92,7 @@ parts and puts the input back. The map never moves the base's camera. At the end
 calls `system_map.warm()`, which compiles the system screen's new shaders in the boot's slow frames
 (`SpaceBackdrop.warm`, the star map's).
 
-**A battle.** `open_battle(setup, practice, expedition = {})` runs a `BattleView` in the base's
+**A battle.** `open_battle(setup, mode, expedition = {})` runs a `BattleView` in the base's
 place: the base's `BaseView` and `WorldInput` leave the tree, the HUD is hidden, the camera is
 bounded to the battle's field; on the view's `finished` they come back (`battle-view.md`,
 **Entering and leaving**). `battle` is the view while one runs, else null. The debug row's

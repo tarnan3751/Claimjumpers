@@ -16,7 +16,7 @@ The attack HUD, `BattleHud`, is in `hud.md`, **Battle HUD**.
 
 ## Entering and leaving
 
-`main.gd` runs a battle in the base's place: `open_battle(setup, practice, expedition = {})` makes
+`main.gd` runs a battle in the base's place: `open_battle(setup, mode, expedition = {})` makes
 a `BattleView` from the setup (a refused setup returns `BattleSim.setup_error` and changes nothing), cancels any
 placement, takes the base's `BaseView` and `WorldInput` out of the tree, hides the HUD, adds the
 battle and its `BattleHud` (`main.battle`, `main.battle_hud`) and bounds the camera to its field.
@@ -29,6 +29,20 @@ event's sound and holds the battle's loops, from its bed at `setup` to `leave()`
 still scheduled when the battle ends (`audio.md`, **Battle**), and the result
 panel plays `victory` (a star or more) or `defeat` with its banner (`audio.md`, **Battle**). The base keeps running meanwhile:
 the game's tick advances it and saves it as ever.
+
+**The modes** (`BattleView.Mode`, the view's `mode`, set before its setup) say what a battle is and so
+what its end does (`main._on_battle_finished`):
+
+| Mode | Opened by | At its end |
+| --- | --- | --- |
+| `PRACTICE` | the debug build's Practice raid | nothing is applied; the base, with a toast |
+| `EXPEDITION` | the system map's Attack | the result is applied with its field's key; the system map again |
+| `PLAYER` | nothing yet: an attack on another player's base, for the online layer | as an expedition's |
+
+`expedition` is the field's key; given one, the view draws a rival colony whatever the mode. `EXPEDITION`
+and `PLAYER` need it: with an empty one the result is still sent, and refused with `bad_expedition` (before
+the modes, a battle that was no practice and had no key applied nothing and said nothing). A battle
+whose result is to go nowhere is a `PRACTICE`.
 
 A battle is an expedition's (**Expeditions**, below) or the debug build's **Practice raid** (the
 HUD's debug row, `hud.md`): `practice_setup()` is the template base (`TemplateBase`, as the
@@ -47,8 +61,8 @@ its layout;
 `OutpostGenerator.battle_setup(field, army, state.unit_levels, abilities, state.ability_levels)`,
 the army being the Hangars' units with a count above 0 (none: refused with "Train some units
 first", the map left open) and the abilities the stock's entries above 0, for the deploy tray's ability cards
-(`hud.md`, **Battle HUD**); it closes the map and opens the battle with
-`expedition` `{"epoch": state.sector.epoch, "index": index}`; a setup the sim refuses is toasted
+(`hud.md`, **Battle HUD**); it closes the map and opens the battle in
+mode `EXPEDITION` with `expedition` `{"epoch": state.sector.epoch, "index": index}`; a setup the sim refuses is toasted
 (`hud.show_error`) and the map opens again, straight into the system. The setup's seed is the field's, so
 the field stands in the landscape of its seed (`BaseView.setup(size, seed, palette)`), and the view is made
 with `rival` set, which draws the defender as a rival colony (**The faction tint**) and the field in

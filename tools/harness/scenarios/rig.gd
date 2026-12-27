@@ -345,7 +345,7 @@ func _battle(main: MainScript) -> void:
 		], "resources": {}},
 		"commands": [],
 	}
-	var error := main.open_battle(setup, true)
+	var error := main.open_battle(setup, BattleView.Mode.PRACTICE)
 	check(error == "", "the battle opens: '%s'" % error)
 	if error != "":
 		return

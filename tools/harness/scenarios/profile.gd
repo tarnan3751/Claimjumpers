@@ -191,7 +191,7 @@ func _profile(main: MainScript) -> void:
 		levels[unit] = catalog.unit_max_level(unit)
 	setup["seed"] = SEED
 	setup["attacker"] = {"army": ARMY, "unit_levels": levels, "abilities": {}, "ability_levels": {}}
-	var error := main.open_battle(setup, true)
+	var error := main.open_battle(setup, BattleView.Mode.PRACTICE)
 	check(error == "", "the battle opens: '%s'" % error)
 	if error != "":
 		return

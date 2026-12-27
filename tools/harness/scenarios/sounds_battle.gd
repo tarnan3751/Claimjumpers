@@ -155,7 +155,7 @@ func _check_battle(main: MainScript, audio: Audio) -> void:
 	var counts := {}
 	for key: String in Sounds.TABLE:
 		counts[StringName(key)] = audio.play_count(StringName(key))
-	var error := main.open_battle(setup, true)
+	var error := main.open_battle(setup, BattleView.Mode.PRACTICE)
 	check(error == "", "the practice battle opens: '%s'" % error)
 	if error != "":
 		return
@@ -343,7 +343,7 @@ func _check_dropped(main: MainScript, audio: Audio) -> void:
 	var setup := main.practice_setup()
 	setup["attacker"] = {"army": {"ranger": 5}, "unit_levels": {}, "abilities": {"orbital_strike": 1},
 		"ability_levels": {}}
-	var error := main.open_battle(setup, true)
+	var error := main.open_battle(setup, BattleView.Mode.PRACTICE)
 	check(error == "", "a second practice battle opens: '%s'" % error)
 	if error != "":
 		return

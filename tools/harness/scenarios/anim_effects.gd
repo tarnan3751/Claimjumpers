@@ -622,7 +622,7 @@ func _open(main: MainScript, buildings: Array, army: Dictionary, abilities: Dict
 		"defender": {"buildings": buildings, "resources": {}},
 		"commands": [],
 	}
-	var error := main.open_battle(setup, true)
+	var error := main.open_battle(setup, BattleView.Mode.PRACTICE)
 	check(error == "", "the battle opens: '%s'" % error)
 	if error != "":
 		return false

@@ -455,7 +455,7 @@ func _open(main: MainScript, buildings: Array, unit: String, level: int, deploye
 		"defender": {"buildings": buildings, "resources": {}},
 		"commands": [],
 	}
-	var error := main.open_battle(setup, true)
+	var error := main.open_battle(setup, BattleView.Mode.PRACTICE)
 	check(error == "", "the battle opens: '%s'" % error)
 	if error != "":
 		return false

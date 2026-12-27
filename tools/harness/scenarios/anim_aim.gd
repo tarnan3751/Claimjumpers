@@ -223,7 +223,7 @@ func _pitch(main: MainScript, type: String, level: int, unit: String = "") -> vo
 		], "resources": {}},
 		"commands": [],
 	}
-	var error := main.open_battle(setup, true)
+	var error := main.open_battle(setup, BattleView.Mode.PRACTICE)
 	check(error == "", "the battle opens for the %s %d's pitch: '%s'" % [type, level, error])
 	if error != "":
 		_pitch_unit = ""
@@ -379,7 +379,7 @@ func _open(main: MainScript, type: String, level: int, unit: String, air: bool, 
 		], "resources": {}},
 		"commands": [],
 	}
-	var error := main.open_battle(setup, true)
+	var error := main.open_battle(setup, BattleView.Mode.PRACTICE)
 	check(error == "", "the battle opens for the %s %d: '%s'" % [type, level, error])
 	if error != "":
 		return false

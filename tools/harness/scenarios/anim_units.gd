@@ -551,7 +551,7 @@ func _bunch(main: MainScript, steps: Array[float], named: String, asserted: bool
 		"defender": {"buildings": buildings, "resources": {}},
 		"commands": [],
 	}
-	var error := main.open_battle(setup, true)
+	var error := main.open_battle(setup, BattleView.Mode.PRACTICE)
 	check(error == "", "the breachers' battle opens: '%s'" % error)
 	if error != "":
 		return
@@ -867,7 +867,7 @@ func _squad(main: MainScript) -> void:
 		"defender": {"buildings": buildings, "resources": {}},
 		"commands": [],
 	}
-	var error := main.open_battle(setup, true)
+	var error := main.open_battle(setup, BattleView.Mode.PRACTICE)
 	check(error == "", "the squad's battle opens: '%s'" % error)
 	if error != "":
 		return
@@ -926,7 +926,7 @@ func _open(main: MainScript, buildings: Array, unit: String, level: int = LEVEL)
 		"defender": {"buildings": buildings, "resources": {}},
 		"commands": [],
 	}
-	var error := main.open_battle(setup, true)
+	var error := main.open_battle(setup, BattleView.Mode.PRACTICE)
 	check(error == "", "the battle for %s opens: '%s'" % [unit, error])
 	if error != "":
 		return false

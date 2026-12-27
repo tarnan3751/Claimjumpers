@@ -468,7 +468,7 @@ func _practice_raid() -> void:
 	if (setup["attacker"]["army"] as Dictionary).is_empty():
 		hud.show_message("Train some units first", Hud.ToastKind.REFUSAL)
 		return
-	var error := open_battle(setup, true)
+	var error := open_battle(setup, BattleView.Mode.PRACTICE)
 	if error != "":
 		push_warning("The practice raid was refused: " + error)
 
@@ -558,20 +558,22 @@ func _on_attack_pressed(index: int, field: Dictionary) -> void:
 			abilities[ability] = state.ability_stock[ability]
 	var setup := OutpostGenerator.battle_setup(field, army, state.unit_levels, abilities, state.ability_levels)
 	system_map.close()
-	var error := open_battle(setup, false, {"epoch": state.sector.epoch, "index": index})
+	var error := open_battle(setup, BattleView.Mode.EXPEDITION, {"epoch": state.sector.epoch, "index": index})
 	if error != "":
 		hud.show_error(error)
 		open_system_map(true)
 
 
-## Runs the battle of `setup` in the base's place: "" or why the setup was refused. `practice`:
-## its result is not applied. `expedition` ({"epoch", "index"} of its field, empty for none): the
-## defender is drawn as a rival colony, and the result is applied with the field's key.
-func open_battle(setup: Dictionary, practice: bool, expedition: Dictionary = {}) -> String:
+## Runs the battle of `setup` in the base's place: "" or why the setup was refused. `mode`: what is
+## done with its result (_on_battle_finished). `expedition` ({"epoch", "index"} of its field, empty
+## for none): the defender is drawn as a rival colony, and an expedition's result is applied with the
+## field's key.
+func open_battle(setup: Dictionary, mode: BattleView.Mode, expedition: Dictionary = {}) -> String:
 	if battle != null:
 		push_error("A battle is already open")
 		return "a battle is already open"
 	var view := BattleView.new()
+	view.mode = mode
 	view.rival = not expedition.is_empty()
 	view.audio = audio
 	var error := view.setup(catalog, setup, camera)
@@ -600,13 +602,14 @@ func open_battle(setup: Dictionary, practice: bool, expedition: Dictionary = {})
 	_base_focus = camera.focus
 	_base_zoom = camera.size
 	camera.setup(battle.area(), battle.scene_bottom())
-	battle.finished.connect(_on_battle_finished.bind(practice, expedition))
+	battle.finished.connect(_on_battle_finished.bind(expedition))
 	return ""
 
 
 ## The battle ended and was left: the base comes back. A practice applies nothing; an expedition's
 ## result is applied (_apply_expedition).
-func _on_battle_finished(setup: Dictionary, result: Dictionary, practice: bool, expedition: Dictionary) -> void:
+func _on_battle_finished(setup: Dictionary, result: Dictionary, expedition: Dictionary) -> void:
+	var mode := battle.mode
 	battle.queue_free()
 	battle = null
 	battle_hud.queue_free()
@@ -619,10 +622,11 @@ func _on_battle_finished(setup: Dictionary, result: Dictionary, practice: bool, 
 	hud.visible = true
 	audio.music(&"base", 2.0)
 	_refresh_hud()
-	if practice:
-		hud.show_message("Practice: nothing applied")
-	elif not expedition.is_empty():
-		_apply_expedition(setup, result, expedition)
+	match mode:
+		BattleView.Mode.PRACTICE:
+			hud.show_message("Practice: nothing applied")
+		BattleView.Mode.EXPEDITION, BattleView.Mode.PLAYER:
+			_apply_expedition(setup, result, expedition)
 
 
 ## An expedition's end applied with its field's key: a toast of the field cleared with its stars,

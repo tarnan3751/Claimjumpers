@@ -83,7 +83,7 @@ func _show(main: MainScript, seed_value: int, index: int, cc: int, name: String)
 		(field["rings"] as Array).size(), field["dropped"]])
 	check(int(field["dropped"]) == 0, "%s drops nothing" % name)
 	var setup := OutpostGenerator.battle_setup(field, {"ranger": 1}, {})
-	var error := main.open_battle(setup, true, {"epoch": 0, "index": index})
+	var error := main.open_battle(setup, BattleView.Mode.PRACTICE, {"epoch": 0, "index": index})
 	check(error == "", "%s opens: '%s'" % [name, error])
 	if error != "":
 		return
