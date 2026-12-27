@@ -9,6 +9,9 @@
 #                                                   every run uses the engine's Dummy audio driver,
 #                                                   so nothing reaches the speakers (the harness
 #                                                   observes plays through main.audio, not the device)
+#   tools/harness/run.sh <scenario> --backend-faults <plan>
+#                                                   what goes wrong on the fake backend
+#                                                   (FaultPlan.parse: seed=7,latency=80-250,fail=20,lose=10)
 #   tools/harness/run.sh <scenario> --rendered --show
 #                                                   keep the window open and on top, not minimised
 #   tools/harness/run.sh <scenario> --rendered --keep-focus
@@ -59,6 +62,7 @@ audio="--audio-driver"
 audio_driver="Dummy"
 out=""
 timeout=()
+faults=()
 keep_focus=0
 show=0
 while [ $# -gt 0 ]; do
@@ -68,6 +72,8 @@ while [ $# -gt 0 ]; do
     --out) out="$2"; shift ;;
     --timeout) timeout=("--timeout=$2"); shift ;;
     --audible) audio_driver="" ;;
+    --backend-faults) faults=("--backend-faults=$2"); shift ;;
+    --backend-faults=*) faults=("$1") ;;
     --keep-focus) keep_focus=1 ;;
     --show) show=1 ;;
     -*) echo "unknown option $1" >&2; exit 2 ;;
@@ -76,7 +82,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 if [ -z "$scenario" ]; then
-  echo "usage: tools/harness/run.sh <scenario> [--rendered] [--show] [--keep-focus] [--audible] [--out <dir>] [--timeout <s>]" >&2
+  echo "usage: tools/harness/run.sh <scenario> [--rendered] [--show] [--keep-focus] [--audible] [--backend-faults <plan>] [--out <dir>] [--timeout <s>]" >&2
   echo "scenarios:" >&2
   ls tools/harness/scenarios/*.gd 2>/dev/null | sed 's#.*/##; s#\.gd$##; s#^#  #' >&2
   exit 2
@@ -215,6 +221,7 @@ fi
 godot_output="$(mktemp "${TMPDIR:-/tmp}/space-game-harness.XXXXXX")"
 "$GODOT" $mode ${window[@]+"${window[@]}"} ${audio_args[@]+"${audio_args[@]}"} --path . -s res://tools/harness/driver.gd -- \
   "--scenario=$scenario" "--out=$out" "--save-path=$out/base.json" --no-cheats ${timeout[@]+"${timeout[@]}"} \
+  ${faults[@]+"${faults[@]}"} \
   ${hide[@]+"${hide[@]}"} \
   >"$godot_output" 2>&1 &
 godot_pid=$!

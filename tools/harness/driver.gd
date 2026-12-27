@@ -25,12 +25,14 @@ extends SceneTree
 ## backend's server run on it. Runs are therefore repeatable to the second whatever the machine's
 ## speed.
 ##
-## The fake backend runs with no latency and no faults; a scenario asks for them through
-## main.faults.
+## The fake backend runs with no latency and no faults; --backend-faults=<plan> (main.gd's argument)
+## or a scenario, through main.faults, asks for them. The device's id is one of the harness's own, so
+## the account it signs in to and the players simulated for it are the same in every run.
 
 const SCENARIO_DIR := "res://tools/harness/scenarios"
 const MAIN_SCENE := "res://scenes/main.tscn"
 const CLOCK_LEAD := 1_000_000
+const DEVICE_ID := "the-harness-device"
 const HARNESS_TIMEOUT_SECONDS := 300
 ## How long the driver waits after shutting the sounds down before it quits: the mixer releases a
 ## stopped playback at its next mix step (the Dummy driver mixes in large buffers, about 90 ms) and
@@ -52,6 +54,7 @@ var save_path: String = ""
 var headless: bool = false
 var timeout_seconds: int = HARNESS_TIMEOUT_SECONDS
 var hide_window: bool = false
+var faults_given: bool = false
 var failures: PackedStringArray = PackedStringArray()
 
 var _main: MainScript
@@ -76,6 +79,8 @@ func _initialize() -> void:
 			save_path = arg.trim_prefix("--save-path=")
 		elif arg.begins_with("--timeout="):
 			timeout_seconds = arg.trim_prefix("--timeout=").to_int()
+		elif arg.begins_with(MainScript.FAULTS_ARG):
+			faults_given = true
 		elif arg == "--hide-window":
 			hide_window = true
 	if scenario_name == "" or out_dir == "" or save_path == "" or timeout_seconds <= 0:
@@ -110,7 +115,12 @@ func _initialize() -> void:
 	var scene: PackedScene = load(MAIN_SCENE)
 	_main = scene.instantiate()
 	_main.time_source.override = now
-	_main.faults = FaultPlan.new()
+	if not faults_given:
+		_main.faults = FaultPlan.new()
+	var device := FileAccess.open(save_path.get_base_dir().path_join("device.json"), FileAccess.WRITE)
+	if device != null:
+		device.store_string(JSON.stringify({"device_id": DEVICE_ID}))
+		device.close()
 	root.add_child(_main)
 	_run(scenario_path)
 

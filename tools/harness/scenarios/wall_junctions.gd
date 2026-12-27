@@ -71,7 +71,7 @@ func run(main: MainScript) -> void:
 	_fund(state)
 	for level: int in range(2, WallModels.LEVELS + 1):
 		placement.select(cc_id)
-		placement.upgrade_selected()
+		_upgrade_paid(main)
 		advance(state.seconds_left(cc_id) + 1)
 		_fund(state)
 	check(state.cc_level() == WallModels.LEVELS, "the Command Center is at level %d" % state.cc_level())
@@ -173,7 +173,7 @@ func _upgrade(main: MainScript, stage: int) -> void:
 		while building.level < target:
 			var level := building.level
 			main.placement.select(id)
-			main.placement.upgrade_selected()
+			_upgrade_paid(main)
 			if building.is_busy():
 				advance(state.seconds_left(id) + 1)
 			if building.level == level:
@@ -364,9 +364,18 @@ static func _first_mesh(model: Node3D) -> Mesh:
 	return null
 
 
+## Upgrades the selected building whatever it costs, more than this base can store for the later levels,
+## and leaves the stores full and no fuller: a base over its storage is one no server takes.
+func _upgrade_paid(main: MainScript) -> void:
+	for res: String in main.state.catalog.resources:
+		main.state.resources[res] = 1_000_000_000
+	main.placement.upgrade_selected()
+	_fund(main.state)
+
+
 func _fund(state: BaseState) -> void:
 	for res: String in state.catalog.resources:
-		state.resources[res] = 1_000_000_000
+		state.resources[res] = state.capacity(res)
 
 
 func _screen_of(main: MainScript, cell: Vector2i) -> Vector2:
