@@ -17,6 +17,11 @@
     "attack_cost_seconds": 50,
     "new_player_seconds": 1000
   },
+  "raids": {
+    "per_absence": 3,
+    "wait_seconds": 300,
+    "spread_seconds": 50
+  },
   "league": {
     "start_points": 500,
     "win_points": 30,

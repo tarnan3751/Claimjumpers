@@ -678,6 +678,7 @@ func _read_online(rules: Dictionary) -> PackedStringArray:
 			"refresh_seconds": 0, "offer_seconds": 1, "seen_seconds": 0},
 		"attack": {"grace_seconds": 0},
 		"shield": {"attack_cost_seconds": 0, "new_player_seconds": 0},
+		"raids": {"per_absence": 0, "wait_seconds": 0, "spread_seconds": 0},
 		"league": {"start_points": 0, "win_points": 0, "loss_points": 0, "gap_per_point": 1, "max_shift": 0},
 	}
 	for section: String in minimums:
@@ -698,6 +699,8 @@ func _read_online(rules: Dictionary) -> PackedStringArray:
 		problems.append("online.matchmaking.offer_seconds must be more than refresh_seconds")
 	if not _is_per_star(rules["shield"].get("stars_seconds")):
 		problems.append("online.shield.stars_seconds must be four whole numbers, for 0 to 3 stars, none below the one before")
+	if int(rules["raids"]["wait_seconds"]) < int(rules["matchmaking"]["seen_seconds"]):
+		problems.append("online.raids.wait_seconds must be at least matchmaking.seen_seconds")
 	var league: Dictionary = rules["league"]
 	if int(league["max_shift"]) > mini(int(league["win_points"]), int(league["loss_points"])):
 		problems.append("online.league.max_shift must be at most win_points and loss_points")

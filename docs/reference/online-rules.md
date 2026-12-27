@@ -1,7 +1,8 @@
 # Online rules
 
 The server's rules for an attack on another player's base: who can be met, beginning an attack,
-settling it for both sides, shields and league points. They are core code (`src/core/online/`), so
+settling it for both sides, shields and league points, and the raids of simulated players on one who is
+away. They are core code (`src/core/online/`), so
 every host runs the same ones: the in-process stand-in for a server, a local server, the real one.
 A host stores objects, tells the time, draws the seeds and moves messages; it decides nothing.
 Every number is in `data/online.json` (`data-format.md`), untuned.
@@ -35,6 +36,7 @@ JSON, every number a float; what comes out holds ints.
 | `attacks` | the attack id, no user (`""`) | `attack_id`; `attacker` and `defender`, user ids; `setup`, the frozen battle (`battle.md`, **The setup and the commands**), its `commands` empty; `commands` and `result`, the battle fought (`[]` and `{}` until then); `battle_rules`, the stamp of the rules that play it; `begun_at`, `expires_at`; `state`, `open`, `settled` or `expired`; `answer`, what closing it gave. |
 | `offers` | the user, the user | The players this one may scout and attack: `user_id`; `targets`, the ids of the set they hold; `offered_at`, when it was offered; `attacked_at`, when an attack was begun from it, 0 for none yet; `fought`, whether that one was fought. The host keeps it; `check_offered`, `is_offer_over` and `refresh_seconds_left` read it. |
 | `inbox` | the user, the user | The host's own, no rule reads it: `user_id` and `events`, the events above that the player's client has not shown to have applied, oldest first; and `tied`, `{"at", "account", "seq"}`, while a `link` made by the host has not been shown either: its number, and what the base said of itself before it (`online.md`, **The base in step**). |
+| `away` | the user, the user | The time a player was away, while raids of it are still to be fought: `user_id`; `from`, when they were last seen; `to`, when they were seen again; `fought`, the raids fought so far; `ended_at`, when the last of them ended, 0 for none. `RaidRules.absence` makes it; it goes once the last raid is fought. |
 | `battle_log` | the attack id, the user | One row a side: `attack_id`, `side` (`attack` or `defence`), `opponent`, `opponent_name`, `stars`, `destruction`, `loot` (what the attacker took; what the defender lost), `bonus` (the attacker's), `points` (this side's change), `battle_rules` (the attack's stamp, so a player sees which battles today's rules can still replay), `at`. |
 
 A guard says who it belongs to, so a rule given two of them knows both players. A `lock` and an
@@ -232,6 +234,28 @@ for an attacker whose base has been replaced: nothing of the old base's battle c
 **A closed attack stays closed.** `settle`, `expire` and `abandon` keep their answer in the attack, and called
 again they return it with nothing to write, whatever they are given, so a client that lost the
 answer asks again safely.
+
+## Raids by simulated players (`raid_rules.gd`)
+
+Until there are enough players, simulated ones raid whoever is away. A raid is an attack like any other:
+the rules of an attack decide it. What is new is when one falls, over `raids` in `data/online.json`.
+
+**When.** Nothing runs by itself: the raids of a time away are worked out as the player comes back, each
+stamped with the time it fell at. `absence(catalog, guard, now)` gives the `away` object of a player seen
+again at `now`, `{}` when it was too short for a raid. `falls_at(catalog, away, guard, stands_at, seed)` is
+when its next one begins, or `NEVER`:
+
+- `wait_seconds` after the player was last seen, or after the last raid ended;
+- not before the shield is over, so the shield a lost defence earned protects, and not before
+  `stands_at`, the time the stored base is at, so nothing falls before an attack of another player's in
+  the same absence;
+- up to `spread_seconds` later, drawn from the seed, so nobody can say when to be back;
+- never more than `per_absence`, never one whose whole battle would not fit before the player is back,
+  and none at all while an attack on the player is open, whose battle was frozen from the base as it is.
+
+`wait_seconds` is at least `matchmaking.seen_seconds`, so a player who counts as online is not raided.
+One below `matchmaking.min_cc` is raided by nobody (`Matchmaking.raider`), by the Command Center as it
+is when the raid falls.
 
 ## Determinism
 

@@ -977,7 +977,7 @@ func test_shipped_online_rules() -> void:
 	var catalog := Catalog.load_default()
 	assert_eq(catalog.load_error, "")
 	# The shape only: the numbers are there to be tuned.
-	for section: String in ["matchmaking", "attack", "shield", "league"]:
+	for section: String in ["matchmaking", "attack", "shield", "raids", "league"]:
 		assert_eq(typeof(catalog.online.get(section)), TYPE_DICTIONARY, section)
 	assert_eq(typeof(catalog.online["matchmaking"]["min_cc"]), TYPE_INT, "an int, not JSON's float")
 	assert_false((catalog.online["league"]["tiers"] as Array).is_empty())
@@ -1008,6 +1008,10 @@ func test_validation_reports_bad_online_rules() -> void:
 			online["shield"]["new_player_seconds"] = -1,
 		"online.shield.stars_seconds must be": func(online: Dictionary) -> void:
 			online["shield"]["stars_seconds"] = [0, 100, 200],
+		"online.raids.wait_seconds must be at least": func(online: Dictionary) -> void:
+			online["raids"]["wait_seconds"] = 9,
+		"online.raids must be an object": func(online: Dictionary) -> void:
+			online.erase("raids"),
 		"online.league.max_shift must be": func(online: Dictionary) -> void:
 			online["league"]["max_shift"] = 21,
 		"online.league.stars_pct must be": func(online: Dictionary) -> void:

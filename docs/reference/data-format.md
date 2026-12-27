@@ -255,6 +255,7 @@ decision still open, and the file exists so that settling one is a data change.
   "attack": { "grace_seconds": 120 },
   "shield": { "stars_seconds": [0, 43200, 50400, 57600], "attack_cost_seconds": 10800,
               "new_player_seconds": 259200 },
+  "raids": { "per_absence": 3, "wait_seconds": 1800, "spread_seconds": 3600 },
   "league": { "start_points": 1000, "win_points": 30, "loss_points": 20, "gap_per_point": 20,
               "max_shift": 10, "stars_pct": [0, 34, 67, 100],
               "tiers": [ { "points": 0, "bonus_pct": 2 }, { "points": 1100, "bonus_pct": 3 }, "..." ] }
@@ -274,6 +275,9 @@ decision still open, and the file exists so that settling one is a data change.
 | `shield.stars_seconds` | The shield a defence earns, by the attacker's stars, 0 to 3: four numbers, none below the one before. |
 | `shield.attack_cost_seconds` | What beginning an attack takes off the attacker's own shield. |
 | `shield.new_player_seconds` | A new player's shield. |
+| `raids.per_absence` | The most raids by simulated players in one absence of a player's; 0 for none ever. |
+| `raids.wait_seconds` | How long after a player was last seen, or after the last raid ended, the next may fall, at the soonest and once no shield stands; at least `matchmaking.seen_seconds`. |
+| `raids.spread_seconds` | How much later than that it may fall, drawn. |
 | `league.start_points` | A new player's points. An attack only moves points between two players, so without a start above 0 there would be none to move. |
 | `league.win_points`, `loss_points` | What the attacker gains for a three-star win and loses for a defeat, between players of equal points. |
 | `league.gap_per_point`, `max_shift` | Each `gap_per_point` (at least 1) points the defender stands above the attacker adds one to a win and takes one off a loss, up to `max_shift`; below, the reverse. `max_shift` is at most `win_points` and `loss_points`. |
