@@ -62,6 +62,10 @@ const REASONS := {
 	"not_an_officer": "Make them an officer first",
 	"last_leader": "Pass the lead first",
 	"bad_role": "There is no such role",
+	"bad_line": "That cannot be written here",
+	"too_fast": "Too fast. Wait a little",
+	"already_sent": "That has been said",
+	"chat_not_open": "The room is not open yet",
 }
 
 ## What others have done to the player's alliance or to them in it, by the notice (AllianceRules.TOLD_*), with the
@@ -106,6 +110,24 @@ static func news(kind: String, name: String) -> String:
 static func asking(names: PackedStringArray) -> String:
 	var first := RaidTargets.one_line(names[0])
 	return "%s asks to join your alliance" % first if names.size() == 1 else "%s and %d more ask to join" % [first, names.size() - 1]
+
+
+## What the server says in an alliance's room, from its kind and the names in it; "" for a kind this version does not know.
+static func chat_line(line: Dictionary) -> String:
+	var who := RaidTargets.one_line(str(line.get("name", "")))
+	var by := RaidTargets.one_line(str(line.get("by_name", "")))
+	match line["kind"]:
+		ChatRules.JOINED:
+			return "%s joined" % who if by == "" else "%s was let in by %s" % [who, by]
+		ChatRules.LEFT:
+			return "%s left" % who
+		ChatRules.KICKED:
+			return "%s was put out by %s" % [who, by]
+		ChatRules.PROMOTED:
+			return "%s is an officer now" % who
+		ChatRules.LEADER:
+			return "%s leads the alliance now" % who
+	return ""
 
 
 ## Why nothing can be asked of the server now, as things stand with `client`; "" in a session.
