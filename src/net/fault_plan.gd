@@ -1,9 +1,9 @@
 class_name FaultPlan
 extends RefCounted
-## What goes wrong between a LocalBackend and its host (docs/reference/online.md, **Faults**): how
-## long each request takes, and which fail. Both are drawn from one SeededRng as a request is sent,
-## in the order they are sent, so a seed gives the same faults for the same requests however their
-## answers overlap. A new plan has none.
+## What goes wrong between a stand-in backend and its host, the in-process fake or the loopback server
+## (docs/reference/online.md, **Faults**): how long each request takes, and which fail. Both are drawn
+## from one SeededRng as a request is sent, in the order they are sent, so a seed gives the same faults
+## for the same requests however their answers overlap. A new plan has none.
 
 ## A request goes through; never reaches the server (`offline`); or takes effect there and its
 ## answer is lost (`timeout`).

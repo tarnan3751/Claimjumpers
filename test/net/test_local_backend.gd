@@ -446,7 +446,7 @@ func test_a_file_that_would_not_read_back_is_not_written() -> void:
 	# Past every check, as a later fault in the host might put it there.
 	backend._host._users[user]["username"] = "a\u000bb"
 	backend._host.changed = true
-	assert_false(LocalBackend.write_file(path, backend._host))
+	assert_false(HostWork.write_file(path, backend._host))
 	assert_eq(FileAccess.get_file_as_string(path), good)
 	backend.free()
 	DirAccess.remove_absolute(path)

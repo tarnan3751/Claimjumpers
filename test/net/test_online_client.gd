@@ -744,7 +744,7 @@ func test_a_kill_during_a_take_over_ends_in_step() -> void:
 			backend._host.storage.put("base", user, user, stored, 1, 0, "", net.at)
 			backend._host.storage.put("inbox", user, user, {"user_id": user, "events": events}, 0, 0, "", net.at)
 			backend._host.changed = true
-			LocalBackend.write_file(_path, backend._host)
+			HostWork.write_file(_path, backend._host)
 		else:
 			state.apply({"op": "link", "account": user, "seq": 6}, net.at)
 			_saved = state.to_dict()

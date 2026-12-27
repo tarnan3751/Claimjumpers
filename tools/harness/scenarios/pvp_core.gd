@@ -281,7 +281,7 @@ func _costs(main: MainScript) -> void:
 	check(took < PAUSE_MS, "a pause takes the main thread %.1f ms, the save and all" % took)
 	_fake(main)._host.changed = true
 	started = Time.get_ticks_usec()
-	LocalBackend.write_file(main.save_path.get_base_dir().path_join("costs.json"), _fake(main)._host)
+	HostWork.write_file(main.save_path.get_base_dir().path_join("costs.json"), _fake(main)._host)
 	say("the fake's file of %d players and %d battles, written with each change on the worker: %.1f ms" % [
 		_fake(main)._host.storage.all("player").size(), _fake(main)._host.storage.all("attacks").size(),
 		(Time.get_ticks_usec() - started) / 1000.0])

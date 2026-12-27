@@ -39,11 +39,10 @@ var _added: Dictionary[String, Callable] = {}
 
 
 ## One request on its way, or, with no `text`, the reading of the host's file.
-class Job:
+class Job extends HostWork:
 	signal done(result: BackendResult)
 
 	var token: String = ""
-	var text: String = ""
 	var opens_socket: bool = false
 	## The frame it was sent in, when it reaches the server (pump's clock, ms) and what becomes of it.
 	var sent_frame: int = 0
@@ -51,28 +50,9 @@ class Job:
 	var outcome: FaultPlan.Outcome = FaultPlan.Outcome.NONE
 	## Set for a request that does not reach the host.
 	var refused: BackendResult = null
-	## What it runs on: the host (null as its file is read), its file, the simulated world's upkeep and
-	## the server's time.
-	var host: OnlineHost = null
-	var path: String = ""
-	var tidy: Callable
-	var at: int = 0
-	## What the task alone writes: the answer, "" for one that must not be given; or the host read.
-	var answer: String = ""
-	var read: OnlineHost = null
 	## The task is over; the pushes the host queued as it ran.
 	var finished: bool = false
 	var pushes: Array[Dictionary] = []
-
-	func run() -> void:
-		if text == "":
-			read = OnlineHost.from_dict(Backend.read_json(FileAccess.get_file_as_string(path), Backend.MAX_HOST_DEPTH))
-			return
-		answer = host.answer(text, at)
-		if host.changed and tidy.is_valid():
-			tidy.call()
-		if not LocalBackend.write_file(path, host):
-			answer = ""
 
 
 ## A fake kept in the file `path` ("" for none), its server's time read from `clock` (unix
@@ -96,8 +76,7 @@ func _serve() -> void:
 	if _catalog != null:
 		_world = SimulatedWorld.new(_catalog)
 		_rpcs = OnlineRpcs.new(_host, _catalog)
-		_rpcs.newcomers = _world.newcomers
-		_rpcs.missing_base = _world.base_of
+		_world.fill(_rpcs)
 	for id: String in _added:
 		_host.add_rpc(id, _added[id])
 
@@ -159,7 +138,7 @@ func close() -> void:
 	_closed = true
 	if _running != null:
 		_finish()
-	write_file(_path, _host)
+	HostWork.write_file(_path, _host)
 	_close_socket("closed")
 	var waiting := _jobs
 	_jobs = []
@@ -174,7 +153,7 @@ func _notification(what: int) -> void:
 		NOTIFICATION_APPLICATION_PAUSED:
 			# Only what an earlier write failed at is left to write, unless a request is at work.
 			if not _closed and _running == null:
-				write_file(_path, _host)
+				HostWork.write_file(_path, _host)
 		NOTIFICATION_EXIT_TREE, NOTIFICATION_PREDELETE:
 			close()
 
@@ -234,19 +213,3 @@ func _close_socket(reason: String) -> void:
 	if _socket_user != "":
 		_socket_user = ""
 		socket_closed.emit(reason)
-
-
-## Writes what the host has changed since it was last written; whether the file holds everything now
-## (always for no file). Nothing is written that could not be read back (OnlineHost.to_text): the file as
-## it was loses only what changed since.
-static func write_file(path: String, host: OnlineHost) -> bool:
-	if path == "":
-		host.changed = false
-	if not host.changed:
-		return true
-	var text := host.to_text()
-	var error := AtomicFile.write(path, text) if text != "" else ERR_INVALID_DATA
-	if error != OK:
-		push_warning("Could not save the local server: %s" % error_string(error))
-	host.changed = error != OK
-	return error == OK

@@ -1,6 +1,6 @@
 class_name SimulatedWorld
 extends RefCounted
-## The players a fake server is filled with (docs/reference/online.md, **The simulated world**), so
+## The players a server is filled with (docs/reference/online.md, **The simulated world**), so
 ## there is somebody to attack before there is anybody else. Each account finds POPULATION of its own,
 ## made from its user id alone, so the same account always meets the same ones. To the server they are
 ## players like any other: a card, a guard and, once somebody looks, a base.
@@ -33,6 +33,12 @@ var _catalog: Catalog
 
 func _init(catalog: Catalog) -> void:
 	_catalog = catalog
+
+
+## Has a server's functions find its players here.
+func fill(rpcs: OnlineRpcs) -> void:
+	rpcs.newcomers = newcomers
+	rpcs.missing_base = base_of
 
 
 ## The simulated players a new account finds: [{"player": card, "guard": guard}, ...], spread evenly
