@@ -33,6 +33,7 @@ JSON, every number a float; what comes out holds ints.
 | `player` | the user, the user | The public card: `user_id`, `name`, `cc`, `points`, `tier`. `BaseSnapshot.card_of` builds it. |
 | `guard` | the user, the user | `user_id`; `shield_until`; `last_seen`; `device`, the active one; `lock`, the attack open on this player, `{"attacker", "attack_id", "until"}` or `{}`; `attacking`, the attack this player has open, `{"attack_id", "until"}` or `{}`. `AttackRules.new_guard` builds a new player's. |
 | `attacks` | the attack id, no user (`""`) | `attack_id`; `attacker` and `defender`, user ids; `setup`, the frozen battle (`battle.md`, **The setup and the commands**), its `commands` empty; `commands` and `result`, the battle fought (`[]` and `{}` until then); `battle_rules`, the stamp of the rules that play it; `begun_at`, `expires_at`; `state`, `open`, `settled` or `expired`; `answer`, what closing it gave. |
+| `offers` | the user, the user | The players this one may scout and attack: `user_id`; `targets`, the ids of the set they hold; `offered_at`, when it was offered; `attacked_at`, when an attack was begun from it, 0 for none yet; `fought`, whether that one was fought. The host keeps it; `check_offered`, `is_offer_over` and `refresh_seconds_left` read it. |
 | `battle_log` | the attack id, the user | One row a side: `attack_id`, `side` (`attack` or `defence`), `opponent`, `opponent_name`, `stars`, `destruction`, `loot` (what the attacker took; what the defender lost), `bonus` (the attacker's), `points` (this side's change), `at`. |
 
 A guard says who it belongs to, so a rule given two of them knows both players. A `lock` and an
@@ -138,9 +139,27 @@ The candidates are taken once each (of two cards of one player, the first as tex
 before the draw, and one `SeededRng` draws without putting back,
 seeded from the host's seed through `Sector.mix`, so seeds one apart draw unrelated sets.
 
-`refresh_seconds_left(catalog, offered_at, attacked_at, now)` is the wait for a new free set:
-`refresh_seconds` after the last, none once an attack has begun since. The host keeps the set and
-the two times.
+`check_offered(catalog, offers, target, now)` is whether a player may scout or attack somebody at all:
+`target_not_offered` unless the target is in the set they hold and the set still stands. Cards are public,
+so without it a player could look through everybody and pick the richest. `is_offer_over(catalog, offers,
+now)` is whether the set stands no more: an attack has begun from it, which uses all of it up, or it is
+`offer_seconds` old, or it holds nobody. Without that a player who never asked for another could keep a
+set for good and come back whenever a shield ends. `offer_seconds` is longer than `refresh_seconds`, so a
+player who leaves the list open is refused only when a new set is theirs for the asking; one code serves
+both refusals, since the answer to either is to ask. A host asks it before a scout and before `begin`,
+which itself does not know the set. Revenge will be another list in the same object.
+
+`refresh_seconds_left(catalog, offers, now)` is the wait for another set: none before the first, none once
+the player has fought an attack from this one (`fought`), else `refresh_seconds` after it was offered.
+`AttackRules.was_fought(attack)` says which attack that is: one settled with at least one unit deployed.
+One that expired, was refused, or was given up with nothing deployed leaves the set used up and the next
+where it was due. The host keeps the set and the two times, and marks it `fought`.
+
+**An open product rule.** Without `was_fought`, an attack surrendered at once brought a new set for a few
+points and no units, and a player could scout everybody in minutes. As it stands it costs a unit: on the
+fixture, among 60 players, an hour of asking alone shows 46 of them, attacks left to expire or surrendered
+with nothing deployed 42, and attacks of one unit each all 60 within 14 minutes, for 80 units. Whether one
+unit is price enough is the maintainer's to settle.
 
 ## An attack (`attack_rules.gd`)
 
@@ -201,7 +220,10 @@ commands. The points of a defeat move; no unit is spent, nothing is looted, no b
 event is sent. `settle` closes an attack the same way when the battle was refused, or when it comes
 at `expires_at` or later: the lock is over by then, and another raider may be inside.
 
-**A closed attack stays closed.** `settle` and `expire` keep their answer in the attack, and called
+**`abandon(...)`**, with the arguments of `expire`, closes an open attack before its time in the same way,
+for an attacker whose base has been replaced: nothing of the old base's battle comes to the new one.
+
+**A closed attack stays closed.** `settle`, `expire` and `abandon` keep their answer in the attack, and called
 again they return it with nothing to write, whatever they are given, so a client that lost the
 answer asks again safely.
 

@@ -83,6 +83,7 @@ const SCOUT_REASONS := {
 	"target_under_attack": "THIS PLAYER IS UNDER ATTACK",
 	"target_online": "THIS PLAYER IS ONLINE",
 	"target_out_of_range": "THIS PLAYER IS OUT OF RANGE",
+	"target_not_offered": "THIS OFFER IS OVER",
 	"needs_command_center_level": "YOUR COMMAND CENTER IS TOO LOW",
 	"no_army": "TRAIN SOME UNITS FIRST",
 	"attack_open": "YOU HAVE AN ATTACK UNDER WAY",

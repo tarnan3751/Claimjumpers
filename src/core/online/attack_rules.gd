@@ -177,6 +177,26 @@ static func expire(catalog: Catalog, attack: Dictionary, attacker_player: Dictio
 	return _close_unfought(catalog, attack, "", false, attacker_player, defender_player, attacker_guard, defender_guard, now)
 
 
+## Closes an open attack before its time, as `expire` would have at its end: for an attacker whose base has
+## been replaced, so that nothing of the old one's battle comes to the new.
+static func abandon(catalog: Catalog, attack: Dictionary, attacker_player: Dictionary, defender_player: Dictionary,
+		attacker_guard: Dictionary, defender_guard: Dictionary, now: int) -> Dictionary:
+	if attack["state"] != OPEN:
+		return _first_answer(attack)
+	if not _are_theirs(attack, attacker_player, defender_player, attacker_guard, defender_guard):
+		return _not_closed(ERR_WRONG_PLAYER)
+	return _close_unfought(catalog, attack, "", false, attacker_player, defender_player, attacker_guard, defender_guard, now)
+
+
+## Whether an attack was fought: settled, with at least one unit deployed. Only such a one earns the
+## attacker another set of targets (Matchmaking.refresh_seconds_left).
+static func was_fought(attack: Dictionary) -> bool:
+	if attack["state"] != SETTLED:
+		return false
+	var deployed: Dictionary = attack["result"]["deployed"]
+	return deployed.values().any(func(count: Variant) -> bool: return int(count) > 0)
+
+
 # --- Internals -----------------------------------------------------------------
 
 static func _check_begin(catalog: Catalog, attacker: BaseState, attacker_guard: Dictionary, defender: BaseState,

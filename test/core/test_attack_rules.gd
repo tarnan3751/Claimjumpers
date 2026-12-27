@@ -392,6 +392,38 @@ func test_an_attack_never_submitted_expires() -> void:
 	assert_eq(again["outcome"], answer["outcome"])
 
 
+func test_an_attack_is_abandoned_before_its_time() -> void:
+	var world := _world()
+	_commit(world, _begin(world))
+	var abandon := func(now: int) -> Dictionary:
+		return AttackRules.abandon(catalog, world["attacks"], world["ann"]["player"], world["bob"]["player"],
+			world["ann"]["guard"], world["bob"]["guard"], now)
+	var answer: Dictionary = abandon.call(NOW + 5)
+	assert_eq([answer["error"], answer["outcome"]["state"], answer["outcome"]["points"], answer["events"]],
+		["", AttackRules.EXPIRED, -20, []])
+	_commit(world, answer)
+	assert_eq([world["ann"]["guard"]["attacking"], world["bob"]["guard"]["lock"]], [{}, {}], "nobody is held up")
+	assert_eq(_settle(world, {"result": {}, "matches": false, "refused": ""}, NOW + 6)["outcome"], answer["outcome"], "nothing settles after it")
+	assert_eq(abandon.call(NOW + 9)["writes"], [], "nor again")
+	world["ann"]["guard"]["user_id"] = "cat"
+	world["attacks"]["state"] = AttackRules.OPEN
+	assert_eq(abandon.call(NOW + 9)["error"], AttackRules.ERR_WRONG_PLAYER)
+
+
+func test_an_attack_is_fought_once_a_unit_is_deployed() -> void:
+	var world := _world()
+	_commit(world, _begin(world))
+	assert_false(AttackRules.was_fought(world["attacks"]), "open")
+	var settled := _settle(world)
+	assert_true(AttackRules.was_fought(_value(settled, "attacks")))
+	for commands: Array in [[{"op": "surrender", "tick": 0}], [{"op": "ability", "tick": 0, "ability": "swarm", "cell": [6, 6]}, {"op": "surrender", "tick": 1}]]:
+		settled = _settle(world, _verified(world, commands))
+		assert_eq(settled["outcome"]["state"], AttackRules.SETTLED)
+		assert_false(AttackRules.was_fought(_value(settled, "attacks")), "nothing deployed")
+	assert_false(AttackRules.was_fought(_value(_expire(world, NOW + 900), "attacks")), "expired")
+	assert_false(AttackRules.was_fought(_value(_settle(world, {"result": {}, "matches": false, "refused": "bad_setup"}), "attacks")))
+
+
 func test_a_refused_or_late_battle_settles_as_an_expired_one() -> void:
 	var world := _world()
 	_commit(world, _begin(world))

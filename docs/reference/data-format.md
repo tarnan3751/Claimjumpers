@@ -251,7 +251,7 @@ decision still open, and the file exists so that settling one is a data change.
 ```json
 {
   "matchmaking": { "min_cc": 3, "cc_window": 1, "points_window": 200, "points_step": 100,
-                   "targets": 3, "refresh_seconds": 900, "seen_seconds": 120 },
+                   "targets": 3, "refresh_seconds": 900, "offer_seconds": 3600, "seen_seconds": 120 },
   "attack": { "grace_seconds": 120 },
   "shield": { "stars_seconds": [0, 43200, 50400, 57600], "attack_cost_seconds": 10800,
               "new_player_seconds": 259200 },
@@ -268,6 +268,7 @@ decision still open, and the file exists so that settling one is a data change.
 | `matchmaking.points_window`, `points_step` | How many league points a target may be above or below the attacker, and by how much the window widens at a time (at least 1) when it holds fewer than `targets`. |
 | `matchmaking.targets` | The targets offered at a time, at least 1. |
 | `matchmaking.refresh_seconds` | Seconds until a new set of targets is free. |
+| `matchmaking.offer_seconds` | How long a set of targets may be scouted and attacked from; more than `refresh_seconds`, so a set still held is good until a new one is free. |
 | `matchmaking.seen_seconds` | A player seen less than this long ago cannot be attacked. |
 | `attack.grace_seconds` | An attack expires at the battle's length (`rules.battle.seconds`) plus this after it begins. |
 | `shield.stars_seconds` | The shield a defence earns, by the attacker's stars, 0 to 3: four numbers, none below the one before. |

@@ -675,7 +675,7 @@ func _read_online(rules: Dictionary) -> PackedStringArray:
 		return problems
 	var minimums := {
 		"matchmaking": {"min_cc": 1, "cc_window": 0, "points_window": 0, "points_step": 1, "targets": 1,
-			"refresh_seconds": 0, "seen_seconds": 0},
+			"refresh_seconds": 0, "offer_seconds": 1, "seen_seconds": 0},
 		"attack": {"grace_seconds": 0},
 		"shield": {"attack_cost_seconds": 0, "new_player_seconds": 0},
 		"league": {"start_points": 0, "win_points": 0, "loss_points": 0, "gap_per_point": 1, "max_shift": 0},
@@ -694,6 +694,8 @@ func _read_online(rules: Dictionary) -> PackedStringArray:
 		return problems
 	if int(rules["matchmaking"]["min_cc"]) > max_cc_level():
 		problems.append("online.matchmaking.min_cc must be 1-%d" % max_cc_level())
+	if int(rules["matchmaking"]["offer_seconds"]) <= int(rules["matchmaking"]["refresh_seconds"]):
+		problems.append("online.matchmaking.offer_seconds must be more than refresh_seconds")
 	if not _is_per_star(rules["shield"].get("stars_seconds")):
 		problems.append("online.shield.stars_seconds must be four whole numbers, for 0 to 3 stars, none below the one before")
 	var league: Dictionary = rules["league"]

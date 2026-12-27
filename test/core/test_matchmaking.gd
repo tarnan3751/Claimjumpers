@@ -117,11 +117,16 @@ func test_the_draw_leans_to_nobody() -> void:
 
 func test_when_a_new_set_is_free() -> void:
 	var catalog := Fixtures.online_catalog()
-	assert_eq(Matchmaking.refresh_seconds_left(catalog, 0, 0, NOW), 0, "none offered yet")
-	assert_eq(Matchmaking.refresh_seconds_left(catalog, NOW, 0, NOW), 100)
-	assert_eq(Matchmaking.refresh_seconds_left(catalog, NOW, 0, NOW + 99), 1)
-	assert_eq(Matchmaking.refresh_seconds_left(catalog, NOW, 0, NOW + 500), 0)
-	assert_eq(Matchmaking.refresh_seconds_left(catalog, NOW, NOW + 20, NOW + 30), 0, "attacked since")
+	var left := func(change: Dictionary, now: int) -> int:
+		return Matchmaking.refresh_seconds_left(catalog, {"offered_at": NOW, "attacked_at": 0, "fought": false,
+			"targets": ["bob"]}.merged(change, true), now)
+	assert_eq(Matchmaking.refresh_seconds_left(catalog, {}, NOW), 0, "none offered yet")
+	assert_eq(left.call({"offered_at": 0}, NOW), 0)
+	assert_eq(left.call({}, NOW), 100)
+	assert_eq(left.call({}, NOW + 99), 1)
+	assert_eq(left.call({}, NOW + 500), 0)
+	assert_eq(left.call({"attacked_at": NOW + 20}, NOW + 30), 70, "an attack begun from it earns nothing yet")
+	assert_eq(left.call({"attacked_at": NOW + 20, "fought": true}, NOW + 30), 0, "one that was fought does")
 
 
 func _card(id: String, cc: int, points: int) -> Dictionary:
@@ -150,3 +155,37 @@ func _ids(cards: Array[Dictionary]) -> Array:
 	for card: Dictionary in cards:
 		ids.append(card["user_id"])
 	return ids
+
+
+## The fixture's set stands 400 s, and a free one comes after 100.
+func test_only_the_offered_can_be_scouted_or_attacked() -> void:
+	var catalog := Fixtures.online_catalog()
+	var offers := {"user_id": "ann", "offered_at": 1000, "attacked_at": 0, "targets": ["bob", "cat"]}
+	var check := func(target: String, now: int) -> String: return Matchmaking.check_offered(catalog, offers, target, now)
+	for target: String in ["bob", "cat"]:
+		assert_eq(check.call(target, 1000), "", target)
+		assert_eq(check.call(target, 1399), "", "to the end of its time, long after a free set is due")
+		assert_eq(check.call(target, 1400), Matchmaking.ERR_NOT_OFFERED, "lapsed")
+	for target: String in ["dan", "ann", ""]:
+		assert_eq(check.call(target, 1000), Matchmaking.ERR_NOT_OFFERED, target)
+	# An attack uses the whole set up: in the very second it was offered too, and from a time before it by a
+	# clock set back meanwhile.
+	for attacked_at: int in [1000, 1010, 500, 1]:
+		offers["attacked_at"] = attacked_at
+		for target: String in ["bob", "cat"]:
+			assert_eq(check.call(target, 1011), Matchmaking.ERR_NOT_OFFERED, "used up")
+	offers = {}
+	assert_eq(check.call("bob", 1000), Matchmaking.ERR_NOT_OFFERED, "nothing offered yet")
+	offers = {"user_id": "ann", "offered_at": 1000, "attacked_at": 0, "targets": [3, null]}
+	assert_eq(check.call("bob", 1000), Matchmaking.ERR_NOT_OFFERED)
+
+
+func test_a_set_is_over() -> void:
+	var catalog := Fixtures.online_catalog()
+	for case: Array in [[{}, true], [{"offered_at": 0, "attacked_at": 0, "targets": []}, true],
+			[{"offered_at": 1000, "attacked_at": 0, "targets": ["bob"]}, false],
+			[{"offered_at": 1000.0, "attacked_at": 1000.0, "targets": ["bob"]}, true],
+			[{"offered_at": 1000, "attacked_at": 400, "targets": ["bob"]}, true],
+			[{"offered_at": 601, "attacked_at": 0, "targets": ["bob"]}, false],
+			[{"offered_at": 600, "attacked_at": 0, "targets": ["bob"]}, true]]:
+		assert_eq(Matchmaking.is_offer_over(catalog, case[0], 1000), case[1], str(case[0]))

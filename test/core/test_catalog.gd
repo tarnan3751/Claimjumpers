@@ -998,6 +998,10 @@ func test_validation_reports_bad_online_rules() -> void:
 			online["matchmaking"]["points_step"] = 0,
 		"online.matchmaking.targets must be": func(online: Dictionary) -> void:
 			online["matchmaking"]["targets"] = 1.5,
+		"online.matchmaking.offer_seconds must be more than": func(online: Dictionary) -> void:
+			online["matchmaking"]["offer_seconds"] = online["matchmaking"]["refresh_seconds"],
+		"online.matchmaking.offer_seconds must be a whole": func(online: Dictionary) -> void:
+			online["matchmaking"].erase("offer_seconds"),
 		"online.matchmaking.min_cc must be 1-2": func(online: Dictionary) -> void:
 			online["matchmaking"]["min_cc"] = 3,
 		"online.shield.new_player_seconds must be": func(online: Dictionary) -> void:

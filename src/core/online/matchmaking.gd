@@ -8,9 +8,32 @@ const ERR_SHIELDED := "target_shielded"
 const ERR_LOCKED := "target_under_attack"
 const ERR_SEEN := "target_online"
 const ERR_LEVELS := "target_out_of_range"
+const ERR_NOT_OFFERED := "target_not_offered"
 
 ## Mixed with the host's seed, so seeds one apart draw unrelated sets.
 const PICK_SALT := 0x3A7C4E19
+
+
+## Whether a player may scout or attack `target` at all at `now`: only somebody in the set they hold, or
+## a list of every player would let them pick the richest, and only while the set stands, or one kept for
+## good would let them come back whenever a shield ends. `offers` is their `offers` object, {} for none,
+## whose `targets` are the set's ids; another way to a target is another list in it.
+static func check_offered(catalog: Catalog, offers: Dictionary, target: String, now: int) -> String:
+	if is_offer_over(catalog, offers, now):
+		return ERR_NOT_OFFERED
+	for id: Variant in offers["targets"]:
+		if typeof(id) == TYPE_STRING and id == target:
+			return ""
+	return ERR_NOT_OFFERED
+
+
+## Whether the set in `offers` offers nothing any more, or never did: an attack has begun from it
+## (`attacked_at`, 0 for none; whatever the two times say of each other, since a clock may have been set
+## back between them), or it is offer_seconds old.
+static func is_offer_over(catalog: Catalog, offers: Dictionary, now: int) -> bool:
+	return offers.is_empty() or (offers["targets"] as Array).is_empty() \
+		or int(offers["attacked_at"]) > 0 \
+		or now - int(offers["offered_at"]) >= int(catalog.online["matchmaking"]["offer_seconds"])
 
 
 ## Whether a player at Command Center `mine` may attack one at `theirs`: both at min_cc or above,
@@ -80,12 +103,14 @@ static func pick(catalog: Catalog, me: Dictionary, cards: Array, guards: Diction
 	return picked
 
 
-## Seconds until a new set is free: refresh_seconds after the last one was offered, none once an
-## attack has begun since, or before the first set (`offered_at` 0).
-static func refresh_seconds_left(catalog: Catalog, offered_at: int, attacked_at: int, now: int) -> int:
-	if offered_at == 0 or attacked_at >= offered_at:
+## Seconds until the player `offers` belongs to may have another set: none before the first, or once they
+## have fought an attack from this one (`fought`, AttackRules.was_fought), and else refresh_seconds
+## after it was offered. An attack begun and never fought earns nothing: a surrender at once costs next to
+## nothing, and a new set for each would show a player everybody's base within minutes.
+static func refresh_seconds_left(catalog: Catalog, offers: Dictionary, now: int) -> int:
+	if offers.is_empty() or int(offers["offered_at"]) == 0 or offers["fought"]:
 		return 0
-	return maxi(0, offered_at + int(catalog.online["matchmaking"]["refresh_seconds"]) - now)
+	return maxi(0, int(offers["offered_at"]) + int(catalog.online["matchmaking"]["refresh_seconds"]) - now)
 
 
 ## The narrowest window, points_window and whole points_steps, that holds `targets` of the gaps, or

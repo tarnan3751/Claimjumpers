@@ -132,7 +132,7 @@ static func roomy_catalog(designs: Dictionary) -> Catalog:
 
 ## The battle catalog with the online rules of online.json. `change` may edit the parsed rules
 ## first. Their numbers: Command Center 1 and up, one level either way; points within 100, by 50;
-## two targets, a new set after 100 s; a player seen under 10 s ago is safe; 10 s past the battle's
+## two targets, a new set after 100 s, the old good for 400; a player seen under 10 s ago is safe; 10 s past the battle's
 ## 60 to submit; a shield of 100, 200 and 300 s by stars, 50 s of it an attack's cost, 1000 s for a
 ## new player; 500 points to start, 30 a win and 20 a loss, shifted 1 per 10 points of gap up to
 ## 10; 40, 70 and 100% by stars; tier 1 from 0 points with a 10% bonus, tier 2 from 600 with 20%.

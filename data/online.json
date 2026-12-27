@@ -6,6 +6,7 @@
     "points_step": 100,
     "targets": 3,
     "refresh_seconds": 900,
+    "offer_seconds": 3600,
     "seen_seconds": 120
   },
   "attack": {
