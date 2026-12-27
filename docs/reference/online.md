@@ -437,7 +437,7 @@ until their client deletes it, and pushed to their socket. `subject` is the rule
 is in order. One with the same subject and content as one that waits takes its place, and a request that is over, taken
 back, answered or ended by joining another, takes the news of it back from every member (`withdraw`): so nobody pushes the
 news of others out by doing one thing over and over. On Nakama that is a matter of listing and deleting a user's own
-notifications from the function, to be checked (`docs/plans/online-seam.md`, §12).
+notifications from the function, to be checked (`docs/plans/online-seam.md`, §13).
 
 **The nudge.** Whoever an alliance's change is for but the one who made it is pushed that it changed
 (`OnlineApi.NOTICE_ALLIANCE`, subject `alliance_changed`, `content` `{"alliance_id"}` and no more), so that a game showing

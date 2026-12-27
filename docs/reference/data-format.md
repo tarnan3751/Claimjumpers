@@ -114,7 +114,7 @@ Per level:
 | `produces` | core | `{resource: int}` per hour while the building is at this level and idle. |
 | `storage` | core | `{resource: int}` added to the base's capacity while the building is at this level, busy or not. |
 | `builders` | core | Builders (drones) this level supplies. |
-| `capacity` | core | The army's housing on the Hangar (`rules.army.housing`), the ability stock's cap on the Nanite Foundry (`rules.army.foundry`), display-only on the Alliance Beacon; the HUD shows it as "Capacity". Unrelated to `BaseState.capacity(res)`, which is storage. Reserved for the army. |
+| `capacity` | core | The army's housing on the Hangar (`rules.army.housing`), the ability stock's cap on the Nanite Foundry (`rules.army.foundry`), and, on the Alliance Beacon, the room for the units other members give (`online-rules.md`, **Donations**); the HUD shows it as "Capacity". Unrelated to `BaseState.capacity(res)`, which is storage. Reserved for the army. |
 | `hp` | HUD, battle | Shown as "Hull". The building's hull in battle; every type but the traps has it at every level. |
 | `damage`, `range_cells` | HUD, battle | Shown as "Damage N   Range N", each part when the level has it. `range_cells` is the reach in cells from the building's centre, a trap's trigger and blast radius, or the Shield Generator's bubble radius. |
 | `fire_ms` | HUD, battle | Milliseconds between shots, shown as "Fires every N s". |

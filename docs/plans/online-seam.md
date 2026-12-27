@@ -56,7 +56,7 @@ notifications.
 | 6 | Revenge and the league: the rules, the host's functions and the client's calls; Revenge in the Battle log and the league's screen | Built 2026-12-27 |
 | 7 | Alliances: the rules, the host's functions, the client's calls and the simulated ones; and the alliance's screen | Built 2026-12-27 |
 | 8 | Chat: the rules, the host's channels and their guards, the client's room and the simulated members' talk; and its tab in the alliance's panel | Built 2026-12-27 |
-| 9 | Donations | Planned |
+| 9 | Donations: the rules, the save, the host's functions, the client's calls, the simulated members' and the deploy bar built 2026-12-27; the screen to come | In progress |
 
 Shields come with the simulated raids, which would drain a base without them; chat before donations,
 since a request for units is a message in the alliance's chat.
@@ -393,10 +393,69 @@ seconds; the words refused, none yet. And as choices:
 - **The list is the player's while they hold it.** Writing a scroll ends the engine's drag and its throw, so rows are built over the
   first frames and never on the way up, and whatever would move the list waits until it is let go.
 
-Left for later slices: who is in the room at the moment, muting and reporting; a request
-for units as a kind of line (slice 9).
+Left for later slices: who is in the room at the moment, muting and reporting.
 
-## 12. To check before the adapter
+## 12. Decisions of slice 9, units given between members
+
+- **Lent units live in the Beacon and count apart from the army**, so a gift never waits for room in the Hangars and
+  nothing about training changes. Its `capacity` by level was in the data already.
+- **Only events change them, and so they fight only against players.** An expedition is applied by the device alone; a raid
+  that spent lent units would leave the server unable to say what a base holds. As it is, an upload is held to it
+  (`BaseSnapshot.check_lent`), and nothing can be claimed.
+- **They are units of the army to the sim**, at the receiver's levels, spent first. As a group that drops at once they would
+  have needed a command of their own, and every battle kept until then would have been too old to replay.
+- **A request ends by what can be read**, its time, its room and the membership, so nothing is written as a member leaves.
+- **A member gives once a request**, which is what makes a gift safe to repeat for as long as the request stands, and bounds its size, its
+  lines in the room and the receiver's events.
+- **The room only tells; the request is what is so.** A line can be lost on the real server and leaves the newest hundred.
+- **A gift does not move the receiver's stored base on in time**, or a gift just before they come back would put off the raids of
+  their absence.
+- **A gift is counted in the giver's guard.** An attack beginning at the same moment reads the base and writes the guard; a
+  time written there would be the same value within a second, and so the same version.
+- **A tie leaves a base no lent units.** One that takes over may be tied at the number it had, so it is by still holding some
+  that the server knows its answer was lost, and tells it again.
+- **Units on their way are out**, like those on an attack, from the moment they are given until the base has the event. And
+  units in a battle fought here are not given, since the server does not know of an expedition.
+- **A gift names the stored base it is out of**, by its revision, so one held back on the network until its player has gone on
+  without it gives nothing.
+- **A take-over stands until the server has answered it**, in the device's file. A base in the place of one that held lent units
+  otherwise looks, to a server that has not heard, like one that lies about them. Any answer about
+  the base ends it, a refusal too; one that the game is too old does not.
+- **One the game was closed on is held to what the device knew**, or it would put a base from weeks ago in the place of what
+  was played elsewhere since, with nobody asked. The server compares how often a device has put a base there, which none of its own
+  events moves. A device whose last upload was stored and never answered is refused too, and the player asks again.
+- **A take-over asked again is not done again**, so a gift or a raid between the two is kept: the base is known by what it said of
+  itself before it was tied.
+- **Two bases made within the same second share a sector's seed**, by which the note tells them apart: a kill within
+  that second, before the second is saved, lets the note take the older base for the new one, and that one then loses what it was lent. Accepted.
+- **A write is held to the version a request read first.** Two servers were tried by running another's gift behind every read of
+  whatever writes a base; with the version of the last read a sync could store over a gift.
+- **Simulated members' units come from nowhere and go nowhere**, as a raider's army does.
+
+An army is at most 320 housing with them, 280 before; what that costs is in `docs/reference/battle.md`, **Determinism and
+performance**. After a month away from a simulated alliance the server's file holds 3.7 KB of requests.
+
+**Open, for the maintainer**, the numbers placeholders in `data/online.json`: 30 minutes between two requests, 8 hours a request is
+open, 25 housing a member may give for one, the largest unit's. And as choices:
+
+- A member gives once for a request, whatever they have.
+- Who gives gets nothing for it but their name in the room. A count of what somebody has given would start from none on
+  the day it is added.
+- Units the receiver has not unlocked can be given, and fight at level 1.
+- Lent units attack players only, never an outpost, and defend nothing.
+- They are lost when another base takes over, and when a server has lost its copy of the base.
+- **Another set of targets for a lent unit.** What earns one before it is due is an attack with one unit deployed (§5). A
+  lent one will do, and it cost the player nothing.
+- **What trusted uploads leave open on the giving side** (§5; `docs/reference/online.md`, **The base in step**). A forged upload after a
+  gift, or a `take_over()` with a base from before it, has the units again while the receiver keeps them; the second
+  needs only another device left behind. It is bounded by 25 housing a member for each request, and for one receiver by
+  their Beacon's room, 40 at most, every 30 minutes. Over all receivers it is not: whoever goes back each time can give anew
+  to each of the 29 others.
+
+Left for later slices: asking and giving on the chat's tab, which passes over the lines of units until it has words for them; what the Beacon holds in the base's own panels; units given to
+defend.
+
+## 13. To check before the adapter
 
 The entries marked † in `docs/reference/online.md`: the endpoints' names, that a storage batch is
 written whole or not at all, how a lost version is told from a refused permission, the lengths
@@ -404,4 +463,5 @@ allowed for device ids and names, and that a before-hook on storage writes can r
 collections. Also how a function finds and deletes a user's notification it sent before, for news taken back or said again; without
 it such news is only old. For the league: that a leaderboard's ranks are on (`enableRank`). For the chat: that a
 time is cut and not rounded to microseconds as it is stored; and every hook listed in
-`docs/reference/online-rules.md`, **Chat**, tried by taking it away.
+`docs/reference/online-rules.md`, **Chat**, tried by taking it away. For units given: the runtime's
+call that writes a server's line into a room, and how a function whose storage batch was refused for a version begins again.
