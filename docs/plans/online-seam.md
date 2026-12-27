@@ -54,7 +54,7 @@ notifications.
 | 4 | The loopback server, and two games run against it | Built 2026-12-27 |
 | 5 | Attacked while away: simulated raids, shields, the defence log and its replays | Built 2026-12-27 |
 | 6 | Revenge and the league: the rules, the host's functions and the client's calls; Revenge in the Battle log and the league's screen | Built 2026-12-27 |
-| 7 | Alliances: the rules, the host's functions, the client's calls and the simulated ones built 2026-12-27; the screens to come | In progress |
+| 7 | Alliances: the rules, the host's functions, the client's calls and the simulated ones; and the alliance's screen | Built 2026-12-27 |
 | 8 | Chat: the rules, the host's channels and their guards, the client's room and the simulated members' talk built 2026-12-27; the screen to come | In progress |
 | 9 | Donations | Planned |
 
@@ -247,6 +247,20 @@ needed; what becomes of an alliance whose leader never returns; whether members 
 each other to attack, as they are now; and whether a founding undone by a `take_over()` is charged again: now
 the alliance stays and the resources are back.
 
+**On the screen**, the slice's second half (`docs/reference/hud.md`, **Alliance**):
+
+- **The button stands above Expedition.** In the top right column it was the widest of five things, its burst on the league's
+  points; at the bottom left it stands with the other way out of the base, under the thumb, and that column stays as it is.
+- **The button is there without a session**, unlike the league's, which has points to show: an alliance is something to
+  look for, so the panel says why there is none.
+- **A role's rights are asked of the rules** for each row, so the screen cannot offer what the server refuses. What
+  founding needs of the base has no check of its own in the rules yet, only inside `found`: the link compares the Beacon and the cost
+  with `online.json` itself.
+- **The emblem is a plate, a mark and a colour drawn in code**, twelve marks and eight colours as the data has them.
+- **All who ask to join at once are one toast**, since fifty may ask; every other notice is its own.
+- **A request taken back is not heard of**: its notice goes with no push, so the badge may count one too many until the alliance
+  is next looked at.
+
 ## 10. Decisions of slice 6, revenge and the league without a screen
 
 **What a defence can gain is bounded, in data alone.** `league.max_shift` is 20, equal to `loss_points`: a failed attack
@@ -320,7 +334,7 @@ against somebody 400 points ahead it costs nothing at all.
   has room for; the one left out is there again once it closes.
 - **The league's button shows the points**, so they are seen without opening it, and stands under LOG where the
   corner is free; the shield's chip moved below it.
-- **The board shows no alliance**, though its rows have it: there is no emblem yet to show it by.
+- **The board shows no alliance**, though its rows have it.
 - **The map still says "Tier 3"** on a player's label and sheet; the leagues' names wait for the maintainer's word on them.
 
 ## 11. Decisions of slice 8, chat without a screen
