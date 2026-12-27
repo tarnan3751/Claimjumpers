@@ -97,6 +97,24 @@ static func check_save(catalog: Catalog, save: Dictionary) -> String:
 	return ""
 
 
+## The units a save or a stored base says others have given it, {unit: count}, without what the catalog does not
+## have and what is no count: as BaseState loads them, from whatever is there.
+static func lent(catalog: Catalog, base: Dictionary) -> Dictionary[String, int]:
+	var known: Dictionary[String, int] = {}
+	var held: Variant = base.get("reinforcements")
+	if typeof(held) == TYPE_DICTIONARY:
+		for unit: Variant in held:
+			if catalog.has_unit(str(unit)) and BaseState.bounded_whole(held[unit]) > 0:
+				known[str(unit)] = BaseState.bounded_whole(held[unit])
+	return known
+
+
+## "" for an upload that claims the reinforcements the `stored` base has, else why it is refused. Only for one at
+## the stored base's event number: events alone change them, so there the two agree, and nowhere else need they.
+static func check_lent(catalog: Catalog, save: Dictionary, stored: Dictionary) -> String:
+	return "" if lent(catalog, save) == lent(catalog, stored) else "reinforcements are not the ones it was given"
+
+
 ## Whether `written`, a value of BaseState.to_dict, is what the save held. It goes as deep as
 ## `written` does, a few levels, and no deeper into `saved`.
 static func _is_kept(saved: Variant, written: Variant) -> bool:

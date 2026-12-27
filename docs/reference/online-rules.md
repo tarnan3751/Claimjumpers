@@ -101,6 +101,7 @@ now)` is a new player's.
 | `stored_state(state, rev, device)` | The `base` object of a base. |
 | `stored(catalog, save, rev, device)` | The `base` object of an uploaded save `check_save` passed, written out anew by `BaseState`, so a key at the top that the game does not know never reaches the store. |
 | `check_save(catalog, save)` | `""`, or why an uploaded save cannot be a base (a sentence for a log, not a code). |
+| `check_lent(catalog, save, stored)` | `""` when an upload holds the reinforcements the stored base does, else why not. `lent(catalog, base)` is what a base says it holds, whatever is there. |
 
 `check_save` is the one rule that reads what a client wrote, so it checks the save's shape in full
 first and answers any junk with a refusal: a key missing or of the wrong type, a fraction, a
@@ -119,6 +120,12 @@ Last, what `BaseState` writes back must be what came in, so a save that `stored`
 of, clamp or mend is refused instead: an unknown unit, a queue on a building that is gone, a key the
 game does not know inside a building. Only the keys at the top are free, and an unknown one is not
 stored.
+
+**Reinforcements are held to what was given** (`check_lent`). Events alone change them, so at the same event number a
+base and its stored copy hold the same, and a claim of anything else was made up. It is asked only there: a base at an
+earlier number is behind, by a gift as by a raid, and gets its events first. `check_save` holds them to their shape alone,
+not to the Beacon's room, so making a Beacon smaller in the data refuses nobody's base. Defenders and scouts are given
+nothing of them.
 
 **What that asks of later changes:**
 

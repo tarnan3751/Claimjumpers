@@ -145,7 +145,9 @@ static func _check(body: Dictionary, id: String) -> String:
 ## account's base, or a base the stored one does not follow from, is a `conflict`; a device that is not
 ## the active one is `superseded`, unless its game is `starting`; a base behind the server's gets the
 ## `events` it lacks, and is sent again once they are in it; the rest is checked and stored, and is
-## `ok`.
+## `ok`. The reinforcements it says it holds are the stored base's, or it is refused (BaseSnapshot.check_lent): asked
+## only here, where both are at one number, so a device that has yet to hear of a gift, or of an attack that spent
+## some, is behind like any other and gets the events.
 ##
 ## One base with no event leading from it to the stored one is no conflict: the very one stored, from a game
 ## killed after it was tied to the account here and before it was saved with that `link` (_is_unheard).
@@ -181,7 +183,7 @@ func _base_sync(user_id: String, body: Dictionary, at: int) -> Dictionary:
 			return _status(OnlineApi.EVENTS, {"events": [], "more": true})
 		if not unheard:
 			return _store_upload(user_id, body, at, stored, guard, true)
-		var refusal := _refusal(user_id, body, at)
+		var refusal := _refusal(user_id, body, at, stored, true)
 		if not refusal.is_empty():
 			return refusal
 	elif stored.is_empty():
@@ -189,7 +191,9 @@ func _base_sync(user_id: String, body: Dictionary, at: int) -> Dictionary:
 			return _status(OnlineApi.CONFLICT)
 		if upload.is_empty():
 			return _rejected(OnlineApi.ERR_NO_BASE)
-		return _store_upload(user_id, body, at, stored, guard, account == "")
+		# One tied to this account by a server that has nothing of it any more is tied anew when it holds units others
+		# gave: who gave them is not known here, and a tie leaves none.
+		return _store_upload(user_id, body, at, stored, guard, account == "" or not BaseSnapshot.lent(_catalog, upload).is_empty())
 	if account != user_id and not unheard:
 		return _status(OnlineApi.CONFLICT)
 	if guard["device"] != device and not body["starting"] and not body["take_over"]:
@@ -219,12 +223,15 @@ func _heard(writes: Array, at: int, answer: Dictionary) -> Dictionary:
 	return answer if refused == "" else OnlineHost.failure(refused, "something of the player's changed meanwhile")
 
 
-## The answer to an uploaded base that is not taken, {} for one that is.
-func _refusal(user_id: String, body: Dictionary, at: int) -> Dictionary:
+## The answer to an uploaded base that is not taken in the place of `stored`, {} for one that is; `link` as for
+## _store_upload.
+func _refusal(user_id: String, body: Dictionary, at: int, stored: Dictionary, link: bool) -> Dictionary:
 	var upload: Dictionary = body["base"]
 	var problem := BaseSnapshot.check_save(_catalog, upload)
 	if problem == "" and (upload["online"]["account"] != body["account"] or upload["online"]["seq"] != body["seq"]):
 		problem = "its account or seq is not the one it was sent with"
+	if problem == "" and not link:
+		problem = BaseSnapshot.check_lent(_catalog, upload, stored)
 	if problem != "":
 		if not _refused.has(user_id):
 			_refused[user_id] = true
@@ -238,7 +245,7 @@ func _refusal(user_id: String, body: Dictionary, at: int) -> Dictionary:
 func _store_upload(user_id: String, body: Dictionary, at: int, stored: Dictionary, guard: Dictionary,
 		link: bool) -> Dictionary:
 	var rev: int = stored.get("rev", 0)
-	var refusal := _refusal(user_id, body, at)
+	var refusal := _refusal(user_id, body, at, stored, link)
 	if not refusal.is_empty():
 		return refusal
 	if link:
@@ -698,14 +705,16 @@ func _inbox(user_id: String) -> Dictionary:
 
 ## Whether what is synced is the stored base as it was before it was tied, its `link` never heard: the same
 ## base, from the same device, saying of itself just what it said then. The first sync that shows the
-## link clears the mark (_inbox_from), and from then on a base with those numbers is an old one put back,
+## link clears the mark (_inbox_from): by its number, or, tied where it already was, by holding no units that others
+## gave, which a tie leaves none of. From then on a base with those numbers is an old one put back,
 ## which must not undo what has happened since. A take-over is asked for until its answer is heard, so there the
 ## numbers alone say it.
 func _is_unheard(inbox: Dictionary, body: Dictionary, stored: Dictionary) -> bool:
 	if not inbox.has("tied") or stored["device"] != body["device"]:
 		return false
-	if not body["take_over"] and body["account"] == inbox["user_id"] and body["seq"] == inbox["tied"]["at"]:
-		# Tied where it already was it says the same as before, and has nothing to hear.
+	if not body["take_over"] and body["account"] == inbox["user_id"] and body["seq"] == inbox["tied"]["at"] \
+			and BaseSnapshot.lent(_catalog, body.get("base", {})).is_empty():
+		# A base that said the same before its tie as it does since: only one that holds units has not heard it.
 		return false
 	return body["account"] == inbox["tied"]["account"] and body["seq"] == inbox["tied"]["seq"] \
 		and _is_same_base(body.get("base", {}), stored)

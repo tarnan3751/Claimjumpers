@@ -488,17 +488,19 @@ it only by events (`core-economy.md`, **Events from a server**), each with the a
    page that moved the base on the client goes on asking, so thousands of events come in one sync and not
    over as many beats, twenty pages of them at most (`OnlineClient.PAGES`); any other sync ends after five
    exchanges.
-3. A base at the copy's number is checked (`BaseSnapshot.check_save`; `bad_base`, the sentence logged
-   and not sent), refused as `bad_clock` when its time is more than 30 s ahead of the server's, and
+3. A base at the copy's number is checked (`BaseSnapshot.check_save`, and `check_lent`, that the units it says others
+   gave it are those they gave; `bad_base`, the sentence logged and not sent), refused as `bad_clock` when its time is more than 30 s ahead of the server's, and
    stored as `BaseSnapshot.stored` with the next `rev`. What it shows is dropped from the inbox. A
-   player's refusals are logged once, until an upload of theirs is taken.
+   player's refusals are logged once, until an upload of theirs is taken. A base of this account that the server has
+   nothing of any more is stored as it is, or tied anew when it holds units others gave, which nothing here can vouch for.
 
 A player's first base is linked to the account (`link`) as it is stored, and the same `link` comes back
 as an event. If that answer is lost, or the game is killed before the base is saved with it, no event
 leads from the base to the copy. So the host keeps, with the inbox, what the base said of itself before
 it was tied (`tied`: its account and number). While that stands, the same base (its sector's seed says
 so) from the same device, still saying just that, is told its `link` again; the events since follow once
-it shows the link. The first sync that shows it ends this, for good. After that a base with old numbers is
+it shows the link. A tie leaves a base none of the units others gave it, so one that is tied at the number it had already,
+by a `take_over()`, shows that it has not heard by holding some still, and is told again too. The first sync that shows the link ends this, for good. After that a base with old numbers is
 an old base: a save put back from before a raid, as a phone's backup may do, is a `conflict`, and nothing
 the server did is undone by it.
 
@@ -517,8 +519,8 @@ while another sync is on its way, it stands whatever that one answers.
 
 **It stands until the server has answered it**, taken or refused, whatever becomes of the game: `device.json` keeps that it was asked for
 (`taking_over`), with the seed of the base's sector, which says for which base. A game closed first goes on taking over at its
-next start. An ordinary sync would not do: the new base stands at the last one's number, so the server
-would take it for the last one gone on, and an attack of that one's would go on too. When the base there is another by
+next start. An ordinary sync would not do: the new base stands at the last one's number and holds none of the units others gave
+that one, which reads as a claim (`bad_base`), and an attack of the last one's would go on. When the base there is another by
 then, the game having been closed before the new one was saved, the note is dropped and the last one goes on. (Two bases made
 within one second share a seed, so there the last one is taken for the new one.) An answer is one that speaks of the base: `conflict`,
 `bad_base`, `no_base`. A game that is too old (`update_required`) and a server without the online rules (`no_online_rules`) stop
@@ -551,7 +553,8 @@ one run). The screen that will offer the choice to a player has to say what is l
 only that the client knows the number, not that it applied the events: a forged upload made after a
 settlement can keep the army it spent, or undo a loss. Exactly once holds for an honest client. Uploads
 are trusted so until a server checks the economy command by command, which is open
-(`docs/project_overview.md` §3.2).
+(`docs/project_overview.md` §3.2). The units others gave are not trusted: only events change them, so no upload can add
+to them, bring back what an attack spent, or spend any outside one.
 
 **What that gains with alliances.** A forged upload can show a Beacon that was never built and stores that
 were never filled, so its player founds or joins without the days a Beacon takes. A `take_over()` with a

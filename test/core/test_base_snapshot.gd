@@ -298,6 +298,39 @@ func test_every_base_that_passes_is_a_defender_the_verifier_takes() -> void:
 	assert_true(passed > 100 and passed < 2900, "%d of 3000 passed" % passed)
 
 
+func test_only_the_reinforcements_given_pass() -> void:
+	var catalog := Fixtures.online_catalog()
+	var state := _base()
+	assert_eq(state.apply({"op": "reinforced", "seq": 1, "from": "x", "units": {"melee": 4, "walker": 1}}, 40), "")
+	var stored := BaseSnapshot.stored_state(state, 1, "")
+	var save: Dictionary = JSON.parse_string(JSON.stringify(state.to_dict()))
+	assert_eq([BaseSnapshot.check_save(catalog, save), BaseSnapshot.check_lent(catalog, save, stored)], ["", ""])
+	for claim: Variant in [{}, {"melee": 5, "walker": 1}, {"melee": 3, "walker": 1}, {"melee": 4}, {"melee": 4, "walker": 1, "grunt": 1},
+			{"grunt": 4, "walker": 1}, {"melee": 9007199254740991, "walker": 1}]:
+		save["reinforcements"] = claim
+		assert_eq(BaseSnapshot.check_save(catalog, save), "", "%s could be" % claim)
+		assert_true(BaseSnapshot.check_lent(catalog, save, stored) != "", "%s is not" % claim)
+	for junk: Variant in [null, [], 3, "x", {"melee": -4}, {"melee": 0}, {"melee": 1.5}, {"ghost": 1}, {"melee": 9007199254740992}, {"melee": {}}]:
+		save["reinforcements"] = junk
+		assert_true(BaseSnapshot.check_save(catalog, save) != "", "%s" % [junk])
+		assert_true(BaseSnapshot.check_lent(catalog, save, stored) != "", "%s is not" % [junk])
+	# A stored base of version 7, and a unit the data has no more, hold none.
+	save["reinforcements"] = {}
+	stored["reinforcements"] = {"ghost": 3}
+	assert_eq(BaseSnapshot.check_lent(catalog, save, stored), "")
+	stored.erase("reinforcements")
+	stored["version"] = 7
+	assert_eq(BaseSnapshot.check_lent(catalog, save, stored), "")
+
+
+## None of it is a defender's or for a scout to see.
+func test_reinforcements_are_no_part_of_a_defence() -> void:
+	var state := _base()
+	var before := JSON.stringify(BaseSnapshot.defender_of(state))
+	state.reinforcements["walker"] = 3
+	assert_eq(JSON.stringify(BaseSnapshot.defender_of(state)), before)
+
+
 func test_check_save_never_reads_the_raids() -> void:
 	var catalog := Fixtures.online_catalog()
 	var deep := {}
