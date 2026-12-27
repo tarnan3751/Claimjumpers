@@ -10,8 +10,11 @@
 #                                                   so nothing reaches the speakers (the harness
 #                                                   observes plays through main.audio, not the device)
 #   tools/harness/run.sh <scenario> --backend-faults <plan>
-#                                                   what goes wrong on the fake backend
+#                                                   what goes wrong on the backend
 #                                                   (FaultPlan.parse: seed=7,latency=80-250,fail=20,lose=10)
+#   tools/harness/run.sh <scenario> --server <dir> [--role a|b]
+#                                                   play on the loopback server whose folder this is:
+#                                                   run_pair.sh's, which starts it
 #   tools/harness/run.sh <scenario> --rendered --show
 #                                                   keep the window open and on top, not minimised
 #   tools/harness/run.sh <scenario> --rendered --keep-focus
@@ -63,6 +66,7 @@ audio_driver="Dummy"
 out=""
 timeout=()
 faults=()
+server=()
 keep_focus=0
 show=0
 while [ $# -gt 0 ]; do
@@ -74,6 +78,8 @@ while [ $# -gt 0 ]; do
     --audible) audio_driver="" ;;
     --backend-faults) faults=("--backend-faults=$2"); shift ;;
     --backend-faults=*) faults=("$1") ;;
+    --server) server+=("--server=$2" "--backend=$(cat "$2/url")"); shift ;;
+    --role) server+=("--role=$2"); shift ;;
     --keep-focus) keep_focus=1 ;;
     --show) show=1 ;;
     -*) echo "unknown option $1" >&2; exit 2 ;;
@@ -222,6 +228,7 @@ godot_output="$(mktemp "${TMPDIR:-/tmp}/space-game-harness.XXXXXX")"
 "$GODOT" $mode ${window[@]+"${window[@]}"} ${audio_args[@]+"${audio_args[@]}"} --path . -s res://tools/harness/driver.gd -- \
   "--scenario=$scenario" "--out=$out" "--save-path=$out/base.json" --no-cheats ${timeout[@]+"${timeout[@]}"} \
   ${faults[@]+"${faults[@]}"} \
+  ${server[@]+"${server[@]}"} \
   ${hide[@]+"${hide[@]}"} \
   >"$godot_output" 2>&1 &
 godot_pid=$!

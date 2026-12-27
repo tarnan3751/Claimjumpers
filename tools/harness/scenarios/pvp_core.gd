@@ -1,6 +1,7 @@
-extends HarnessScenario
+extends OnlineScenario
 ## An attack on another player's base with no screen (docs/reference/online.md, **An attack**),
-## headless, on the fake with its simulated players: the template base with an army is brought in step
+## headless, on the fake with its simulated players, or on the loopback server with the same
+## (run_pair.sh pvp_core --bots): the template base with an army is brought in step
 ## with the server (its new base tied to the account the last one had), players of its level are
 ## offered, one is scouted, attacked, fought on the setup the server froze by a scripted attack run
 ## through the sim, and submitted. The base gains the spoils and spends the units, its copy on the
@@ -11,20 +12,11 @@ extends HarnessScenario
 ## killed in mid-battle and made anew on the same files, which submits what had been fought. At the end
 ## the costs of the server's calls on two template bases, on a host of the scenario's own.
 
-const FRAMES := 3000
-const ARMY := {"ranger": 100, "brawler": 40, "jet_trooper": 20, "hover_tank": 5, "gunship": 2}
 ## The longest a pause may take the main thread, on the Mac: a tenth of what it may on a phone.
 const PAUSE_MS := 20.0
 ## When the raids begin, whatever the day of the run.
 const FROM := 2_000_000_000
 const HEAVY := "seed=11,latency=0-30,fail=150,lose=150"
-
-var _ticket: Dictionary
-var _scouted: Dictionary
-var _failed: String
-var _outcome: Dictionary
-var _settled: int = 0
-var _replay: Dictionary
 
 
 func run(main: MainScript) -> void:
@@ -42,12 +34,12 @@ func run(main: MainScript) -> void:
 	await _raid(main, true)
 
 	say("-- raids under heavy faults: %s" % HEAVY)
-	_fake(main).faults = FaultPlan.parse(HEAVY)
+	set_faults(main, FaultPlan.parse(HEAVY))
 	var settled := 0
 	for i: int in 3:
 		advance(1000)
 		settled += 1 if await _raid(main, false) else 0
-	_fake(main).faults = FaultPlan.new()
+	set_faults(main, FaultPlan.new())
 	main.online.wake()
 	await _in_step(main, "in step again once the faults are over (%d of 3 raids settled)" % settled)
 
@@ -62,12 +54,9 @@ func run(main: MainScript) -> void:
 		main.online.note_attack_command(command)
 	await wait_seconds(main, OnlineClient.JOURNAL_MSEC / 1000.0 + 0.1)
 	var before := main.state.army.duplicate()
-	main.placement.command_applied.disconnect(main.online.note_command)
-	main.remove_child(main.online)
-	main.online.free()
+	_kill_client(main)
 	_outcome = {}
-	main.start_online(main._make_backend())
-	_listen(main)
+	_start_client(main)
 	await _until(main, func() -> bool: return not _outcome.is_empty(), "the client made anew submits it")
 	check(_outcome.get("attack_id") == id and _outcome["cut_short"] and _outcome["state"] == AttackRules.SETTLED,
 		"the same attack, cut short and settled")
@@ -79,85 +68,6 @@ func run(main: MainScript) -> void:
 	check(main.online.stopped == "", "the sync never stopped")
 
 	_costs(main)
-
-
-## The scenario in the place of the game, which would open its own battle on the attack.
-func _listen(main: MainScript) -> void:
-	main.online.attack_ready.disconnect(main._on_attack_ready)
-	main.online.attack_failed.disconnect(main._on_attack_failed)
-	main.online.attack_settled.disconnect(main._on_attack_settled)
-	main.online.attack_ready.connect(func(ticket: Dictionary) -> void: _ticket = ticket)
-	main.online.attack_failed.connect(func(reason: String) -> void: _failed = reason)
-	main.online.attack_settled.connect(func(outcome: Dictionary) -> void:
-		_outcome = outcome
-		_settled += 1)
-	main.online.replay_ready.connect(func(replay: Dictionary) -> void: _replay = replay)
-	main.online.sync_stopped.connect(func(reason: String) -> void: check(false, "the sync stopped: " + reason))
-
-
-func _fake(main: MainScript) -> LocalBackend:
-	return main.online.backend()
-
-
-func _stored(main: MainScript, collection: String, key: String, user: String) -> Dictionary:
-	return _fake(main)._host.storage.find(collection, key, user).get("value", {})
-
-
-func _until(main: MainScript, done: Callable, what: String) -> void:
-	for i: int in FRAMES:
-		if done.call():
-			break
-		await frames(1)
-	check(done.call(), what)
-
-
-## Waits for the server's copy of the base to be the base there is.
-func _in_step(main: MainScript, what: String) -> void:
-	main.online.mark_changed()
-	main.online.wake()
-	await _until(main, func() -> bool:
-		if main.online._busy or main.online._dirty:
-			main.online.wake()
-			return false
-		return true, what)
-	var account := main.state.online_account
-	var copy := BaseState.from_dict(main.catalog, _stored(main, "base", account, account))
-	copy.advance_to(now())
-	var mine := main.state.to_dict()
-	mine["raids"] = []
-	check(JSON.stringify(copy.to_dict()) == JSON.stringify(mine), "the server's copy is the same base, at event %d" % copy.online_seq)
-
-
-## The army in the Hangars and room in the stores, then a target, looked at first when `scout`, and its
-## setup in _ticket ({} for none).
-func _begin(main: MainScript, scout: bool = false) -> void:
-	for unit: String in main.state.army:
-		main.state.army[unit] = ARMY.get(unit, 0)
-		main.state.unit_levels[unit] = main.catalog.unit_max_level(unit)
-	for res: String in main.catalog.resources:
-		main.state.resources[res] = main.state.capacity(res) / 2
-	main.online.mark_changed()
-	_ticket = {}
-	_failed = ""
-	main.online.find_targets()
-	await _until(main, func() -> bool: return not main.online._busy, "the server was asked for players")
-	if main.online.targets.is_empty():
-		_failed = "no targets"
-		return
-	_scouted = {}
-	if scout:
-		var target: String = main.online.targets[0]["user_id"]
-		main.online.scout(target)
-		await _until(main, func() -> bool: return not main.online.scouted_base(target).is_empty(), "one is scouted")
-		_scouted = main.online.scouted_base(target)
-	main.online.begin_attack(main.online.targets[0]["user_id"])
-	await _until(main, func() -> bool: return not _ticket.is_empty() or _failed != "", "an answer to the attack (%s)" % _failed)
-
-
-func _fight(main: MainScript) -> Dictionary:
-	var setup: Dictionary = _ticket["setup"].duplicate(true)
-	setup["commands"] = ScriptedAttack.commands(main.catalog, setup, "waves", 3)
-	return BattleSim.run(main.catalog, setup)
 
 
 ## A raid from the offer to its settlement; whether it settled. `sure`: nothing may go wrong.
@@ -182,7 +92,7 @@ func _raid(main: MainScript, sure: bool) -> bool:
 	var held := main.state.resources.duplicate()
 	var army := main.state.army.duplicate()
 	var seq := main.state.online_seq
-	var theirs: Dictionary = _stored(main, "base", target, target)
+	var theirs: Dictionary = stored(main, "base", target, target)
 	var settled := _settled
 	main.online.submit_attack(result)
 	var over := func() -> bool:
@@ -211,7 +121,7 @@ func _raid(main: MainScript, sure: bool) -> bool:
 	await _in_step(main, "the bases agree")
 	var robbed := BaseState.from_dict(main.catalog, theirs)
 	robbed.advance_to(now())
-	var left: Dictionary = _stored(main, "base", target, target)["resources"]
+	var left: Dictionary = stored(main, "base", target, target)["resources"]
 	var lost := true
 	for res: String in main.catalog.resources:
 		lost = lost and left[res] == robbed.resources[res] - int(result["loot"][res])
@@ -279,11 +189,14 @@ func _costs(main: MainScript) -> void:
 	var took := (Time.get_ticks_usec() - started) / 1000.0
 	main.propagate_notification(Node.NOTIFICATION_APPLICATION_RESUMED)
 	check(took < PAUSE_MS, "a pause takes the main thread %.1f ms, the save and all" % took)
-	_fake(main)._host.changed = true
+	var kept := server_host(main)
+	# Its texts made, as a server's at work are.
+	kept.to_text()
+	kept.changed = true
 	started = Time.get_ticks_usec()
-	HostWork.write_file(main.save_path.get_base_dir().path_join("costs.json"), _fake(main)._host)
-	say("the fake's file of %d players and %d battles, written with each change on the worker: %.1f ms" % [
-		_fake(main)._host.storage.all("player").size(), _fake(main)._host.storage.all("attacks").size(),
+	HostWork.write_file(main.save_path.get_base_dir().path_join("costs.json"), kept)
+	say("the server's file of %d players and %d battles, written with each change on the worker: %.1f ms" % [
+		kept.storage.all("player").size(), kept.storage.all("attacks").size(),
 		(Time.get_ticks_usec() - started) / 1000.0])
 	started = Time.get_ticks_usec()
 	var save := main.state.to_dict()

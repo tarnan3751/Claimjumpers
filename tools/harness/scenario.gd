@@ -187,3 +187,42 @@ func tap_screen(main: MainScript, point: Vector2) -> void:
 	for pressed: bool in [true, false]:
 		touch_screen(main, point, pressed)
 		await frames(2)
+
+
+# --- Online -------------------------------------------------------------------------
+
+## What goes wrong between the game and its server from here on, the fake or the loopback one.
+func set_faults(main: MainScript, plan: FaultPlan) -> void:
+	main.online.backend().set("faults", plan)
+
+
+## Takes the server away from the game, or brings it back, whichever it plays on.
+func set_server_down(main: MainScript, down: bool) -> void:
+	main.online.backend().call("set_down", down)
+
+
+## The server's side as its file has it, which holds whatever has been answered.
+func server_host(main: MainScript) -> OnlineHost:
+	var path := main.save_path.get_base_dir().path_join("backend.json")
+	return HostWork.read_file(path if harness.server == null else harness.server.dir.path_join(HarnessServer.STORE))
+
+
+## The value of an object the server keeps, {} for none.
+func stored(main: MainScript, collection: String, key: String, user: String) -> Dictionary:
+	return server_host(main).storage.find(collection, key, user).get("value", {})
+
+
+## Tells the other scenario of a pair that this one has come to `point`, with what it should know.
+func tell_other(point: String, what: Dictionary = {}) -> void:
+	say("-- %s tells: %s" % [harness.role, point])
+	AtomicFile.write(harness.server.dir.path_join("meet/%s.%s" % [point, harness.role]), JSON.stringify(what))
+
+
+## Waits until the other scenario of a pair has come to `point`, catches up with the clock it may have
+## moved, and gives what it told. The run's timeout is what ends the wait for one that failed.
+func hear_other(point: String) -> Dictionary:
+	var path := harness.server.dir.path_join("meet/%s.%s" % [point, "b" if harness.role == "a" else "a"])
+	while not FileAccess.file_exists(path):
+		await frames(1)
+	advance(0)
+	return Backend.read_json(FileAccess.get_file_as_string(path))

@@ -1,6 +1,7 @@
 extends HarnessScenario
 ## An attack on another player in the game (docs/reference/online.md, **In the game**), pressed by real
-## taps on the debug build's Template base with an army, on the fake backend with its simulated players.
+## taps on the debug build's Template base with an army, on the fake backend with its simulated players, or on
+## the loopback server with the same (run_pair.sh pvp_attack --bots).
 ##
 ## With the server gone the system map shows the outposts alone and says "Offline", and an outpost is raided
 ## as ever. The server back, three players join them and the chip goes. One is tapped, scouted and attacked:
@@ -100,7 +101,7 @@ func _hold_battle(_ticket: Dictionary) -> void:
 ## No server: the outposts, the chip, and an expedition as ever. Then the players come.
 func _offline() -> void:
 	say("-- offline")
-	_fake().set_down(true)
+	set_server_down(_main, true)
 	await _open_map()
 	_map.close()
 	await frames(2)
@@ -122,7 +123,7 @@ func _offline() -> void:
 	await _tap(_main.battle_hud.return_button())
 	check(_main.state.raids.size() == raids + 1 and _map.is_open(), "it is applied as an expedition's, and the map is back")
 	_fill()
-	_fake().set_down(false)
+	set_server_down(_main, false)
 	_main.online.wake()
 	await _until(func() -> bool: return _players().size() == 3, "the server back, three players join the outposts")
 	check(_map.status_text() == "" and not _map.status_chip().visible, "and the chip is gone")
@@ -143,7 +144,7 @@ func _attack() -> void:
 	if target == null:
 		return
 	var before := _snapshot()
-	_fake().faults = FaultPlan.parse(SLOW)
+	set_faults(_main, FaultPlan.parse(SLOW))
 	await _tap(_map.sheet().attack_button())
 	check(_map.sheet().attack_button().text == TargetSheet.SETTING_OFF and _map.sheet().attack_button().disabled,
 		"Attack says that it is '%s' and cannot be pressed" % _map.sheet().attack_button().text)
@@ -153,7 +154,7 @@ func _attack() -> void:
 	check(_main.battle == null and _main.hud.toast_text() == "Your army is setting off", "no other battle opens meanwhile: '%s'"
 		% _main.hud.toast_text())
 	await _until(func() -> bool: return _main.battle != null, "the server begins it")
-	_fake().faults = FaultPlan.new()
+	set_faults(_main, FaultPlan.new())
 	if _main.battle == null:
 		return
 	var view: BattleView = _main.battle
@@ -162,7 +163,7 @@ func _attack() -> void:
 		"the battle is on %s, a rival colony on their planet's colours" % target.name)
 	check(view.field.palette.terrain.is_equal_approx(GroundPalette.of_player(target.hue).terrain)
 		and Biome.PLAYER_KINDS.has(view.field.biome.kind), "its land is of a kind their planet shows (%s)" % view.field.biome.kind)
-	check(view.battle_setup["defender"] == _stored("attacks", _attack_id(), "")["setup"]["defender"],
+	check(view.battle_setup["defender"] == stored(_main, "attacks", _attack_id(), "")["setup"]["defender"],
 		"on the setup the server froze")
 	await wait_seconds(_main, 0.6)
 	await screenshot("battle-planet")
@@ -177,7 +178,7 @@ func _attack() -> void:
 	view.speed = 0
 	await screenshot("battle-fought")
 	view.speed = 2
-	_fake().faults = FaultPlan.parse(SLOW)
+	set_faults(_main, FaultPlan.parse(SLOW))
 	await _to_result()
 	var hud: BattleHud = _main.battle_hud
 	var result := view.sim.result()
@@ -194,7 +195,7 @@ func _attack() -> void:
 		"it shows the points and the loot with the bonus: %s, %s" % [hud.result_note_text(), " ".join(hud.result_lines())])
 	check(not _outcome["corrected"] and _outcome["stars"] == result["stars"], "the server's battle was the same")
 	await screenshot("result-settled")
-	_fake().faults = FaultPlan.new()
+	set_faults(_main, FaultPlan.new())
 	_check_base(before, result["deployed"], result["abilities_used"], _outcome)
 	await _tap(hud.return_button())
 	check(_main.battle == null and _map.is_open(), "Return leads back to the map")
@@ -222,17 +223,17 @@ func _log() -> void:
 	check(rows[0].stars == _outcome["stars"] and log.card_lines(0)[3] == "Player · %+d points" % _outcome["points"], "it reads as it was settled")
 	await wait_seconds(_main, 2.6)
 	await screenshot("log")
-	_fake().faults = FaultPlan.parse(SLOW)
+	set_faults(_main, FaultPlan.parse(SLOW))
 	await _tap(log.replay_button(0))
 	check(log.replay_button(0).text == BattleLog.LOADING and log.replay_button(0).disabled and _main.battle == null,
 		"Replay says '%s' while the battle is fetched" % log.replay_button(0).text)
 	await screenshot("log-loading")
 	await _until(func() -> bool: return _main.battle != null, "it comes")
-	_fake().faults = FaultPlan.new()
+	set_faults(_main, FaultPlan.new())
 	if _main.battle == null:
 		return
 	var view: BattleView = _main.battle
-	var fought: Dictionary = _stored("attacks", _outcome["attack_id"], "")["result"]
+	var fought: Dictionary = stored(_main, "attacks", _outcome["attack_id"], "")["result"]
 	check(view.mode == BattleView.Mode.REPLAY and view.rival and view.world_hue == RaidTargets.player_hue(_main.online.battle_log[0]["opponent"]),
 		"the replay stands on the same planet")
 	view.speed = 2
@@ -270,11 +271,11 @@ func _log() -> void:
 	_main.battle_rules = stamp
 	check(_main.battle == null and _main.hud.toast_text() == "That battle was fought under older rules",
 		"what is fetched is refused by its own stamp: '%s'" % _main.hud.toast_text())
-	_fake().set_down(true)
+	set_server_down(_main, true)
 	await _tap(log.replay_button(0))
 	check(_main.battle == null and _main.hud.toast_text() == "The server cannot be reached" and log.replay_button(0).text == BattleLog.REPLAY,
 		"with the server gone it says '%s'" % _main.hud.toast_text())
-	_fake().set_down(false)
+	set_server_down(_main, false)
 	await _tap(log.close_button())
 	await wait_seconds(_main, Hud.MENU_CLOSE_SECONDS)
 
@@ -299,7 +300,7 @@ func _ran_out() -> void:
 	await screenshot("moved-on")
 	# Scouted too late, the sheet has the line until the players who are there now come.
 	advance(int(_main.catalog.online["matchmaking"]["offer_seconds"]) + 60)
-	_fake().faults = FaultPlan.parse(SLOW)
+	set_faults(_main, FaultPlan.parse(SLOW))
 	_map.show_whole()
 	await frames(3)
 	await tap_screen(_main, _map.planet_centre(_players()[0] + 1))
@@ -307,7 +308,7 @@ func _ran_out() -> void:
 	check(_map.sheet().cleared_line().text == "THIS PLAYER HAS MOVED ON", "the sheet says '%s'" % _map.sheet().cleared_line().text)
 	await screenshot("sheet-moved-on")
 	await _until(func() -> bool: return not _map.is_sheet_open(), "and closes as others come")
-	_fake().faults = FaultPlan.new()
+	set_faults(_main, FaultPlan.new())
 	await _idle()
 	# As a request refused leaves it: nobody, and no time named.
 	_main.online.targets = []
@@ -361,7 +362,7 @@ func _corrected() -> void:
 	while _main.battle.sim.tick < 1200 and not _main.battle.sim.is_over():
 		await frames(1)
 	# Behind another request, the submission waits long enough to be spoilt.
-	_fake().faults = FaultPlan.parse("latency=600")
+	set_faults(_main, FaultPlan.parse("latency=600"))
 	_main.online.refresh_log()
 	_main.battle.surrender()
 	await _to_result()
@@ -372,7 +373,7 @@ func _corrected() -> void:
 	var button := _main.battle_hud.return_button().get_global_rect()
 	var settled := _settled
 	await _until(func() -> bool: return _settled > settled, "the server settles it")
-	_fake().faults = FaultPlan.new()
+	set_faults(_main, FaultPlan.new())
 	await frames(3)
 	var hud: BattleHud = _main.battle_hud
 	check(_outcome["corrected"] and hud.result_note_text() == "The server corrected this: %+d league points" % _outcome["points"],
@@ -403,7 +404,7 @@ func _gone_at_the_end() -> void:
 		return
 	var before := _snapshot()
 	await _deploy(FEW)
-	_fake().set_down(true)
+	set_server_down(_main, true)
 	await _end_battle()
 	check(_main.battle_hud.result_note_text() == BattleHud.CONFIRMING_TEXT, "the result waits")
 	await _tap(_main.battle_hud.return_button())
@@ -426,7 +427,7 @@ func _gone_at_the_end() -> void:
 			short = short and int(_main.battle.battle_setup["attacker"]["army"].get(unit, 0)) == before["army"][unit] - int(out.get(unit, 0))
 		check(short, "without them: %s" % _main.battle.battle_setup["attacker"]["army"])
 		var settled := _settled
-		_fake().set_down(false)
+		set_server_down(_main, false)
 		_main.online.wake()
 		await _until(func() -> bool: return _settled > settled and not _main.online._busy, "the server back, it settles during the expedition")
 		await _end_battle()
@@ -484,8 +485,12 @@ func _stopped() -> void:
 	var before := _snapshot()
 	await _deploy(FEW)
 	var user: String = _main.state.online_account
-	var guard := _stored("guard", user, user).merged({"device": "another"}, true)
-	_fake()._host.storage.put("guard", user, user, guard, 0, 0, "", now())
+	# Another device of the account's, its game starting with the base as the server has it.
+	var base := stored(_main, "base", user, user)
+	var other := await _main.online.backend().call_rpc("base_sync", {"request_id": "another", "device": "another",
+		"battle_rules": _main.battle_rules, "account": user, "seq": base["seq"], "rev": base["rev"], "starting": true,
+		"take_over": false})
+	check(other.ok and other.payload["status"] == OnlineApi.OK, "another device takes the account over")
 	_main.online.mark_changed()
 	_main.online.wake()
 	await _until(func() -> bool: return _main.battle_hud.is_result_open(), "the battle ends")
@@ -625,7 +630,7 @@ func _all_out() -> void:
 	if not await _begin():
 		return
 	await _deploy(1 << 20)
-	_fake().set_down(true)
+	set_server_down(_main, true)
 	await _end_battle()
 	await _tap(_main.battle_hud.return_button())
 	_map.select(_open_field())
@@ -635,7 +640,7 @@ func _all_out() -> void:
 		"an expedition is refused: '%s'" % _main.hud.toast_text().replace("\n", " / "))
 	await wait_seconds(_main, 0.5)
 	await screenshot("all-out")
-	_fake().set_down(false)
+	set_server_down(_main, false)
 	_main.online.wake()
 	await _until(func() -> bool: return _main.hud.toast_text().begins_with("Attack on "), "settled and told")
 	check(_main.state.housing_used() == 0 and _main.online.committed() == {"units": {}, "abilities": {}}, "the units are spent, and no longer out")
@@ -687,7 +692,7 @@ func _phone() -> void:
 	await _open_map()
 	if await _scout_one("") == null:
 		return
-	_fake().faults = FaultPlan.parse(SLOW)
+	set_faults(_main, FaultPlan.parse(SLOW))
 	await _tap(_map.sheet().attack_button())
 	var attack := _map.sheet().attack_button()
 	check(area.encloses(attack.get_global_rect()) and _text_fits(attack), "the sheet's '%s' lies inside the safe area" % attack.text)
@@ -708,10 +713,10 @@ func _phone() -> void:
 	check(area.encloses(panel) and panel.encloses(hud.return_button().get_global_rect()),
 		"the tallest result (y %.0f to %.0f) lies inside the safe area (to %.0f)" % [panel.position.y, panel.end.y, area.end.y])
 	await screenshot("phone-result")
-	_fake().faults = FaultPlan.new()
+	set_faults(_main, FaultPlan.new())
 	await _tap(hud.return_button())
 	await _idle()
-	_fake().set_down(true)
+	set_server_down(_main, true)
 	await wait_seconds(_main, 2.6)
 	check(_map.status_text() == "Offline" and area.encloses(_map.status_chip().get_global_rect())
 		and _map.status_chip().get_global_rect().end.x < _map.scan_button().get_global_rect().position.x, "the chip has its room in the header")
@@ -764,7 +769,7 @@ func _under_faults() -> void:
 		check(_main.battle == null and _settled <= settled + 1 and _main.state.raids.size() == raids, "raid %d is over, settled once at most" % i)
 		_map.close()
 		await frames(2)
-	_fake().faults = FaultPlan.new()
+	set_faults(_main, FaultPlan.new())
 	await _back_online()
 	await _until(func() -> bool: return not _main.online.is_attacking(), "nothing is left open once the faults are over")
 	say("%d raids begun, %d settled" % [begun, _settled])
@@ -773,14 +778,6 @@ func _under_faults() -> void:
 
 
 # --- Steps --------------------------------------------------------------------------
-
-func _fake() -> LocalBackend:
-	return _main.online.backend()
-
-
-func _stored(collection: String, key: String, user: String) -> Dictionary:
-	return _fake()._host.storage.find(collection, key, user).get("value", {})
-
 
 func _attack_id() -> String:
 	return _main.online._attack["attack_id"]
@@ -828,7 +825,7 @@ func _in_step(what: String) -> void:
 			return false
 		return true, "in step: " + what)
 	var account := _main.state.online_account
-	var copy := BaseState.from_dict(_main.catalog, _stored("base", account, account))
+	var copy := BaseState.from_dict(_main.catalog, stored(_main, "base", account, account))
 	copy.advance_to(now())
 	var mine := _main.state.to_dict()
 	mine["raids"] = []

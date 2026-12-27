@@ -6,7 +6,8 @@ extends SceneTree
 ## this directly; the README in this folder documents both.
 ##
 ##   $GODOT [--headless] --path . -s res://tools/harness/driver.gd -- \
-##       --scenario=<name> --out=<dir> --save-path=<file> --no-cheats [--timeout=<s>] [--hide-window]
+##       --scenario=<name> --out=<dir> --save-path=<file> --no-cheats [--timeout=<s>] [--hide-window] \
+##       [--server=<dir> --backend=ws://127.0.0.1:<port> [--role=<a|b>]]
 ##
 ## --save-path is required and is the same argument main.gd honours, so a run never
 ## touches user://base.json. --no-cheats is main.gd's too: without it a debug build makes
@@ -28,11 +29,18 @@ extends SceneTree
 ## The fake backend runs with no latency and no faults; --backend-faults=<plan> (main.gd's argument)
 ## or a scenario, through main.faults, asks for them. The device's id is one of the harness's own, so
 ## the account it signs in to and the players simulated for it are the same in every run.
+##
+## With --server (run_pair.sh, by way of run.sh) the game plays on a loopback server instead, whose
+## clock is then the harness's: it starts where the server's stands, advance() moves the server's, and a
+## driver whose partner has moved it catches up when it next hears from them (HarnessScenario.hear_other).
+## --role names which of a pair this is, with a device of its own.
 
 const SCENARIO_DIR := "res://tools/harness/scenarios"
 const MAIN_SCENE := "res://scenes/main.tscn"
 const CLOCK_LEAD := 1_000_000
 const DEVICE_ID := "the-harness-device"
+## What the scenarios are called that run two at once (run_pair.sh).
+const PAIR_PREFIX := "pair_"
 const HARNESS_TIMEOUT_SECONDS := 300
 ## How long the driver waits after shutting the sounds down before it quits: the mixer releases a
 ## stopped playback at its next mix step (the Dummy driver mixes in large buffers, about 90 ms) and
@@ -55,6 +63,9 @@ var headless: bool = false
 var timeout_seconds: int = HARNESS_TIMEOUT_SECONDS
 var hide_window: bool = false
 var faults_given: bool = false
+## The loopback server the run plays on, null on the fake; which of a pair this is, "" for a run alone.
+var server: HarnessServer
+var role: String = ""
 var failures: PackedStringArray = PackedStringArray()
 
 var _main: MainScript
@@ -81,6 +92,10 @@ func _initialize() -> void:
 			timeout_seconds = arg.trim_prefix("--timeout=").to_int()
 		elif arg.begins_with(MainScript.FAULTS_ARG):
 			faults_given = true
+		elif arg.begins_with("--server="):
+			server = HarnessServer.new(arg.trim_prefix("--server="))
+		elif arg.begins_with("--role="):
+			role = arg.trim_prefix("--role=")
 		elif arg == "--hide-window":
 			hide_window = true
 	if scenario_name == "" or out_dir == "" or save_path == "" or timeout_seconds <= 0:
@@ -89,6 +104,10 @@ func _initialize() -> void:
 		return
 	if save_path.begins_with("user://"):
 		printerr("harness: --save-path must not point into user:// (that is the real save)")
+		quit(2)
+		return
+	if scenario_name.begins_with(PAIR_PREFIX) and role == "":
+		printerr("harness: %s is one of a pair, run by tools/harness/run_pair.sh" % scenario_name)
 		quit(2)
 		return
 	var scenario_path := SCENARIO_DIR.path_join(scenario_name + ".gd")
@@ -100,7 +119,7 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	_log = FileAccess.open(out_dir.path_join("log.txt"), FileAccess.WRITE)
 	headless = DisplayServer.get_name() == "headless"
-	_clock = int(Time.get_unix_time_from_system()) + CLOCK_LEAD
+	_clock = int(Time.get_unix_time_from_system()) + CLOCK_LEAD if server == null else server.clock(0)
 	say("harness: scenario %s, %s, out %s" % [
 		scenario_name, "headless" if headless else "rendered", out_dir])
 	say("harness: save %s, clock starts at %d, timeout %d s" % [save_path, _clock, timeout_seconds])
@@ -119,7 +138,7 @@ func _initialize() -> void:
 		_main.faults = FaultPlan.new()
 	var device := FileAccess.open(save_path.get_base_dir().path_join("device.json"), FileAccess.WRITE)
 	if device != null:
-		device.store_string(JSON.stringify({"device_id": DEVICE_ID}))
+		device.store_string(JSON.stringify({"device_id": DEVICE_ID + ("-" + role if role != "" else "")}))
 		device.close()
 	root.add_child(_main)
 	_run(scenario_path)
@@ -277,7 +296,12 @@ func now() -> int:
 
 
 func advance(seconds: int) -> void:
-	_clock += maxi(seconds, 0)
+	if server == null:
+		_clock += maxi(seconds, 0)
+	else:
+		var at := server.clock(maxi(seconds, 0))
+		check(at >= _clock, "the server moved the clock on")
+		_clock = maxi(_clock, at)
 	_main.state.advance_to(_clock)
 	say("advance %d s -> t=%d" % [seconds, _clock])
 
