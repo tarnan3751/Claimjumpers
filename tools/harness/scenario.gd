@@ -19,6 +19,14 @@ func run(_main: MainScript) -> void:
 	push_error("scenario does not override run()")
 
 
+## Plays on without a backend, for a scenario about what the game shows without other players: the
+## online client gives way to one that is off, as a build with no backend has.
+func leave_online(main: MainScript) -> void:
+	main.remove_child(main.online)
+	main.online.free()
+	main.start_online(null)
+
+
 ## Appends a line to log.txt and prints it.
 func say(text: String) -> void:
 	harness.say(text)

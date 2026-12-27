@@ -55,6 +55,7 @@ const EPSILON := 0.0001
 
 
 func run(main: MainScript) -> void:
+	leave_online(main)
 	var catalog: Catalog = main.catalog
 	var state: BaseState = main.state
 	check(RaidTargets.STRETCH == 1.4, "the plane's stretch is 1.4 (%s): a change to it is deliberate" % RaidTargets.STRETCH)

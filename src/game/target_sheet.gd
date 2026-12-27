@@ -73,30 +73,10 @@ const WAITING := "?"
 ## Over the buttons while the target is cleared.
 const CLEARED_LINE := "CLEARED. A SCAN BRINGS NEW TARGETS"
 ## In the loot's place while a player's base is being scouted, and once a scout has failed; and why it
-## failed, over Back, by the reason's code (a rule's, docs/reference/online-rules.md, every one of
-## them, or a call's, docs/reference/online.md, **Errors**), any other SCOUT_FAILED.
+## failed, over Back, for a code with no words of its own (OnlineText, whose words show there in capitals).
 const SCOUTING := "SCOUTING THE BASE..."
 const NOT_SCOUTED := "Not scouted"
 const SCOUT_FAILED := "THIS BASE CANNOT BE SCOUTED NOW"
-const SCOUT_REASONS := {
-	"target_shielded": "THIS PLAYER IS SHIELDED",
-	"target_under_attack": "THIS PLAYER IS UNDER ATTACK",
-	"target_online": "THIS PLAYER IS ONLINE",
-	"target_out_of_range": "THIS PLAYER IS OUT OF RANGE",
-	"target_not_offered": "THIS OFFER IS OVER",
-	"needs_command_center_level": "YOUR COMMAND CENTER IS TOO LOW",
-	"no_army": "TRAIN SOME UNITS FIRST",
-	"attack_open": "YOU HAVE AN ATTACK UNDER WAY",
-	"own_base": "THIS IS YOUR OWN BASE",
-	"wrong_player": "THIS BASE IS ANOTHER PLAYER'S",
-	"no_online_rules": "ONLINE PLAY IS NOT AVAILABLE",
-	"bad_attack_id": "THE ATTACK WAS NOT ACCEPTED",
-	"bad_battle": "THE ATTACK WAS NOT ACCEPTED",
-	"not_expired": "THE ATTACK IS NOT OVER YET",
-	"not_found": "THIS PLAYER IS GONE",
-	"offline": "THE SERVER CANNOT BE REACHED",
-	"timeout": "THE SERVER CANNOT BE REACHED",
-}
 ## The cleared stamp (_stamp): its star, its turn, and the room kept
 ## between its turned box and the edge of the plate it lies on.
 const STAMP_STAR := 48.0
@@ -307,7 +287,7 @@ func show_failed(reason: String) -> void:
 	_failed = true
 	_no_loot.text = NOT_SCOUTED
 	_minimap.material = _greyed
-	_cleared_line.text = SCOUT_REASONS.get(reason, SCOUT_FAILED)
+	_cleared_line.text = OnlineText.reason(reason, SCOUT_FAILED).to_upper()
 	_cleared_line.visible = true
 	_attack_button.visible = false
 

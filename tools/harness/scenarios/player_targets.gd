@@ -60,6 +60,7 @@ var _fields_attacked: int = 0
 
 
 func run(main: MainScript) -> void:
+	leave_online(main)
 	main.hud.template_button().pressed.emit()
 	await frames(2)
 	_check_merge(main.catalog, main.state)
@@ -223,14 +224,14 @@ func _bad_defenders(good: Dictionary) -> Array:
 func _check_codes() -> void:
 	var without := PackedStringArray()
 	var codes := 1
-	for rules: GDScript in [AttackRules, Matchmaking]:
+	for rules: GDScript in [AttackRules, Matchmaking, OnlineApi]:
 		var constants := rules.get_script_constant_map()
 		for name: String in constants:
 			if name.begins_with("ERR_"):
 				codes += 1
-				if not TargetSheet.SCOUT_REASONS.has(constants[name]):
+				if not OnlineText.REASONS.has(constants[name]):
 					without.append(constants[name])
-	if not TargetSheet.SCOUT_REASONS.has(BaseState.ERR_CC_LEVEL):
+	if not OnlineText.REASONS.has(BaseState.ERR_CC_LEVEL):
 		without.append(BaseState.ERR_CC_LEVEL)
 	check(without.is_empty() and codes > 10, "each of the %d codes of the online rules has its line (%s have none)" % [codes, without])
 

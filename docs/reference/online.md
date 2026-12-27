@@ -9,7 +9,7 @@ server until there is one. The design and the slices still to come are in
 **Built so far**: the interface's sessions, storage, RPCs and socket; the host's side of the same;
 the fake with its latency, faults, limits and file; the client's session and status; the time
 source; and an attack on another player's base in the host and the client, among the fake's simulated
-players. Nothing shows in the game yet. Groups, chat, leaderboards and notification lists join the
+players, and that attack in the game (**In the game**). Groups, chat, leaderboards and notification lists join the
 interface and the host with the features that use them.
 
 ## The layers
@@ -349,6 +349,16 @@ defeat and no units; whether it should cost more is an open rule. So does a begi
 all lost: the attack is open and nobody fights it.
 
 `fetch_replay(attack_id)` → `replay_ready(replay)` or `replay_failed`; `refresh_log()`.
+
+### In the game
+
+`main.gd` is the one place the client meets the screens. It calls the client and hands what it keeps to
+them when a signal says so; no screen knows the client, and nothing waits.
+
+**The players on the system map** (`main._show_players`): the client's `targets`, while there is a
+session and the sync has not stopped; none otherwise, when none could be scouted or attacked, and the
+map then shows the outposts alone, as it does with no backend. The set is asked for as the map opens and
+handed over whenever `targets_changed`, `status_changed` or `sync_stopped` says it may differ.
 
 **Costs** on the development Mac with two maxed bases (363 buildings; the `pvp_core` scenario), the
 host's part on the fake's worker: `base_sync` 18 to 25 ms for 34 KB sent, `attack_begin` 14 to 22 ms for

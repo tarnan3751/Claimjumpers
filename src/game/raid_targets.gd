@@ -60,10 +60,12 @@ const OVERFLOW_STEP := 1.0
 const PLACE_SALT := 0x51A7E75
 ## Players: the most shown at once, what the rules offer at a time (online.json's matchmaking `targets`)
 ## and what the scene's budget covers; a planet's radius and the one it falls back to where that finds
-## no room; every player's owner line; and what is mixed with a user id's hash into its seed.
+## no room; every player's owner line; what a player's target's id starts with; and what is mixed with a
+## user id's hash into its seed.
 const MAX_PLAYERS := 3
 const PLAYER_RADII := Vector2(0.9, 0.6)
 const PLAYER_OWNER := "Player"
+const PLAYER_PREFIX := "p:"
 const PLAYER_SALT := 0x0B5E77
 ## A player's hue is drawn from the arc starting at x and y long, which leaves out the home planet's
 ## violet with room either side.
@@ -125,15 +127,15 @@ static func merge(catalog: Catalog, outposts: Array[RaidTarget], cards: Variant)
 	for card: Dictionary in whole_cards(catalog, cards):
 		var target := RaidTarget.new()
 		var user_id: String = card["user_id"]
-		target.id = "p:%s" % user_id
+		target.id = player_id(user_id)
 		target.kind = RaidTarget.PLAYER
 		target.name = card["name"]
 		target.owner = PLAYER_OWNER
 		target.cc = card["cc"]
 		target.points = card["points"]
 		target.tier = card["tier"]
-		target.seed = Sector.mix(PLAYER_SALT, user_id.hash())
-		target.hue = fposmod(HUE_ARC.x + _unit(SeededRng.new(Sector.mix(PLACE_SALT, target.seed))) * HUE_ARC.y, 1.0)
+		target.seed = _player_seed(user_id)
+		target.hue = player_hue(user_id)
 		target.radius = PLAYER_RADII.x
 		targets.append(target)
 		reaches.append(target.reach())
@@ -148,10 +150,28 @@ static func merge(catalog: Catalog, outposts: Array[RaidTarget], cards: Variant)
 	return targets
 
 
+## A player's target's id, and the user id in one.
+static func player_id(user_id: String) -> String:
+	return PLAYER_PREFIX + user_id
+
+
+static func user_of(target_id: String) -> String:
+	return target_id.trim_prefix(PLAYER_PREFIX)
+
+
+## The hue (0 to 1) of the ground of `user_id`'s planet, on the system map and in a battle on it.
+static func player_hue(user_id: String) -> float:
+	return fposmod(HUE_ARC.x + _unit(SeededRng.new(Sector.mix(PLACE_SALT, _player_seed(user_id)))) * HUE_ARC.y, 1.0)
+
+
+static func _player_seed(user_id: String) -> int:
+	return Sector.mix(PLAYER_SALT, user_id.hash())
+
+
 ## The players of `cards`, which may be anything a network sent: each whole card (BaseSnapshot.card_of's
 ## shape: a user id, a name, a Command Center level the catalog has, up to MOST_POINTS points and a tier
-## from 1 to MOST_TIER, whole numbers) copied with its numbers ints and its name on one line (_one_line), in user id order, a user id once, at most
-## MAX_PLAYERS of them, whatever order they came in. Anything else is skipped.
+## from 1 to MOST_TIER, whole numbers) copied with its numbers ints and its name on one line
+## (_one_line), in user id order, a user id once, at most MAX_PLAYERS of them, whatever order they came in. Anything else is skipped.
 static func whole_cards(catalog: Catalog, cards: Variant) -> Array[Dictionary]:
 	var whole: Array[Dictionary] = []
 	if typeof(cards) != TYPE_ARRAY:

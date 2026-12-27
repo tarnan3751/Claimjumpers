@@ -1272,11 +1272,12 @@ alone, drawn from the arc of the wheel that leaves out the home planet's violet 
 to 0.55), so a player has the same colour in every scan and beside anyone. It may be near an outpost's or
 another player's: the built ring, the colony and the label tell them apart.
 
-The map takes the players from outside and knows nothing of where they come from:
+The map takes the players from outside and knows nothing of where they come from (`main._show_players`
+gives it the online client's, `online.md`, **In the game**):
 
 | Member | What |
 | --- | --- |
-| `set_player_cards(cards)` | The players on offer, in place of any before, at any time: open, the outposts and their planets stay as they are and the players' planets that came, left or changed (a level, a place) change over; closed, they show from the next opening |
+| `set_player_cards(cards)` | The players on offer, in place of any before, at any time: open, the outposts and their planets stay as they are and the players' planets that came, left or changed (a level, a place) change over; on the way in they wait for its end, so nothing moves under the star map; closed, they show from the next opening |
 | `scout_requested(target_id)` (signal) | A player was selected and their sheet waits |
 | `set_scouted(target_id, defender)` | The answer, now or later: the sim's defender without its hidden types (`BaseSnapshot.scouted`). One that is not whole (`RaidTargets.whole_defender`: a building the catalog lacks, a level or a cell out of range, a store that is not a whole number, a key missing, nothing standing to fight but walls and traps) is a failed scout |
 | `set_scout_failed(target_id, reason)` | Or why not, a code; `""`, or anything but a string, for none known |
@@ -1295,6 +1296,11 @@ A player's label is lime (`TargetSheet.PLAYER_COLOR`, `NANITE_GREEN`, which no b
 their marker and the slim orbit round their planet. Far, the chip holds the name, cut with an ellipsis past 120 px (`FAR_NAME`), the
 league's mark (the gold chevron turned up) and the points; near, the name (220 px at most,
 `NEAR_NAME`), "CC 7 · Tier 3" and "1,385 points".
+
+**Online words.** `OnlineText.REASONS` (`online_text.gd`) is one line in plain words for every code the
+online game can give, a rule's, the server's or a call's; `reason(code, otherwise)` reads it. The sheet,
+the toasts and whatever else says why take their words from there, so one code reads the same everywhere
+(`player_targets` checks that each code of the rules has its line).
 
 **Target sheet.** `TargetSheet` (`target_sheet.gd`, a `Control`) is the detail's content and
 behaviour on its own, for any screen to show: `setup(catalog)`, then `show_target(target, field = {})`
@@ -1317,7 +1323,7 @@ counts it), set on the target before its field; and in the fourth tile their lea
 the unprotected storages. A building under its first construction (level 0) is neither counted nor
 drawn, as the battle leaves it out. Waiting, "SCOUTING THE BASE..." stands in the loot's place. `show_failed(reason)`
 shows a scout that failed: why, in words for every code of `online-rules.md` and
-`online.md`'s `not_found`, `offline` and `timeout` (`SCOUT_REASONS`; any other "THIS BASE CANNOT BE SCOUTED NOW"), on the cleared line's place over
+`online.md` (**Online words**, in capitals; for any other "THIS BASE CANNOT BE SCOUTED NOW"), on the cleared line's place over
 Back, the minimap greyed, "Not scouted" for the loot and no Attack. Its `audio` plays Back's and Attack's taps (the system map
 hands it its own; without one they are silent). `set_field` takes no index, so a host that hears
 `OutpostLayouts.field_ready(index)` checks that index against the shown target's before calling it.

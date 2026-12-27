@@ -261,6 +261,8 @@ var _field: Dictionary = {}
 ## The players on offer (RaidTargets.whole_cards), and whether the selected one could not be scouted
 ## and why (any code, or none).
 var _cards: Array[Dictionary] = []
+## The last players given, which wait here on the way in or out (set_player_cards).
+var _offered: Array[Dictionary] = []
 var _scout_failed: bool = false
 var _scout_reason: String = ""
 ## What the targets were made from (the sector's seed, epoch, Command Center, capacity and cleared
@@ -537,6 +539,7 @@ func open(state: BaseState, quick: bool = false) -> void:
 	_reset_labels(0)
 	# A selection's widened limits never outlive the screen (Attack's close() keeps the selection).
 	_view.camera.drop_allowance()
+	_cards = _offered
 	refresh(state)
 	# The base's last frame kept as the picture before the system takes its place.
 	if not instant and not quick:
@@ -659,6 +662,7 @@ func _set_phase(phase: Phase) -> void:
 			_switch = 1.0
 			_overlay.visible = false
 			_unfreeze()
+			_take_offered()
 		Phase.CLOSED:
 			_switch = 0.0
 			_leave_waiting = false
@@ -874,12 +878,17 @@ func refresh(state: BaseState) -> void:
 ## The players on offer, a list of up to RaidTargets.MAX_PLAYERS cards (BaseSnapshot.card_of's shape),
 ## in place of any there were, at any time; what is not a whole card is skipped
 ## (RaidTargets.whole_cards), whatever a network sent. Open, they change over among the outposts,
-## which stay as they are, and a selected player who is no longer there closes their sheet; closed,
-## they show from the next opening.
+## which stay as they are, and a selected player who is no longer there closes their sheet; on the way
+## in they wait for its end, so nothing moves under it; closed, they show from the next opening.
 func set_player_cards(cards: Variant) -> void:
-	_cards = RaidTargets.whole_cards(_catalog, cards)
-	if is_open():
-		refresh(_state)
+	_offered = RaidTargets.whole_cards(_catalog, cards)
+	if _phase == Phase.OPEN:
+		_take_offered()
+
+
+func _take_offered() -> void:
+	_cards = _offered
+	refresh(_state)
 
 
 ## Player `target_id`'s base as scouted, the sim's defender with its hidden types left out
@@ -901,7 +910,7 @@ func set_scouted(target_id: Variant, defender: Variant) -> void:
 	_fit_sheet()
 
 
-## Player `target_id` cannot be scouted, `reason` its code (TargetSheet.SCOUT_REASONS; "", or
+## Player `target_id` cannot be scouted, `reason` its code (OnlineText; "", or
 ## anything but a string, for none known): the sheet says why, with no Attack. Nothing unless that player is selected and their base
 ## not in.
 func set_scout_failed(target_id: Variant, reason: Variant) -> void:

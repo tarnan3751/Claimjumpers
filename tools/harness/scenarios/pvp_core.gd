@@ -66,7 +66,7 @@ func run(main: MainScript) -> void:
 	main.remove_child(main.online)
 	main.online.free()
 	_outcome = {}
-	main._start_online()
+	main.start_online(main._make_backend())
 	_listen(main)
 	await _until(main, func() -> bool: return not _outcome.is_empty(), "the client made anew submits it")
 	check(_outcome.get("attack_id") == id and _outcome["cut_short"] and _outcome["state"] == AttackRules.SETTLED,

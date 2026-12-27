@@ -220,6 +220,9 @@ Helpers on `HarnessScenario`:
   camera's own zoom range, unlike `frame_world`.
 - `await shot_at(main, name, at, size)` — `zoom_to` on `at`, then the screenshot `name` six
   frames later.
+- `leave_online(main)` — plays on without a backend, as a build with none does: the online client gives
+  way to one that is off, so no players join the system map. For a scenario about what the game shows
+  without them; `player_targets` gives the map players of its own.
 - `await wait_seconds(main, seconds)` — waits `seconds` and 50 ms more, then two frames: a timed
   HUD change (a panel sliding, a toast) has finished and drawn.
 - `tap_cell(main, cell)` — emits `WorldInput.tapped` at the screen position of a cell's

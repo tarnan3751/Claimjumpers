@@ -139,6 +139,7 @@ var _opening := SpaceBackdrop.OPENING_EYE
 
 
 func run(main: MainScript) -> void:
+	leave_online(main)
 	var hud: Hud = main.hud
 	var map: SystemMap = main.system_map
 	hud.template_button().pressed.emit()

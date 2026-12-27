@@ -21,6 +21,7 @@ const NEXT_FRAMES := 6
 
 
 func run(main: MainScript) -> void:
+	leave_online(main)
 	_main = main
 	_map = main.system_map
 	var expedition := main.catalog.expedition

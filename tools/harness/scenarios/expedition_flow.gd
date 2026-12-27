@@ -109,8 +109,8 @@ func run(main: MainScript) -> void:
 	check(map.hint_shown() == (state.sector.cc < state.cc_level()),
 		"the scan hint shows exactly while the snapshot (CC %d) is below the base (CC %d)" % [state.sector.cc, state.cc_level()])
 	await _settle(map)
-	check(map.view().home != null and not map.view().planets.has(null) and map.view().planets.size() == count,
-		"every planet is built (%d targets)" % map.view().planets.size())
+	check(map.view().home != null and not map.view().planets.has(null) and map.view().planets.size() == count + _players(map),
+		"every planet is built (%d fields)" % count)
 	await screenshot("map")
 	# A real touch that goes down on a planet and comes up off it (dragged there) selects nothing.
 	var over := map.planet_centre(1)
@@ -152,7 +152,7 @@ func run(main: MainScript) -> void:
 	await _settle(map)
 	# The scan's epoch has its own count.
 	count = state.sector.field_count(catalog)
-	check(map.view().planets.size() == count, "the new epoch's %d fields, a planet each" % count)
+	check(map.view().planets.size() == count + _players(map), "the new epoch's %d fields, a planet each" % count)
 	var fields := state.sector_fields()
 	var targets := RaidTargets.of(catalog, state)
 	var skulls := TargetSheet.band_skulls(catalog)
@@ -581,6 +581,11 @@ func _return(main: MainScript) -> void:
 	main.battle_hud.return_button().pressed.emit()
 	while not _finished:
 		await frames(1)
+
+
+## The players among the targets: the online client's, who come when the fake answers, before a check or after.
+func _players(map: SystemMap) -> int:
+	return map.view().targets.size() - SystemView.outpost_ids(map.view().targets).size()
 
 
 ## Waits until the system's planets are built and any change-over is done.

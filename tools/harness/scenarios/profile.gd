@@ -111,6 +111,7 @@ var _holo_faces: Dictionary[Mesh, PackedVector3Array] = {}
 ## The profile, then what it changed put back (Profile's flag, the window, vsync, the camera) on
 ## every way out of it, and the table.
 func run(main: MainScript) -> void:
+	leave_online(main)
 	var window := main.get_window().size
 	var vsync := DisplayServer.window_get_vsync_mode()
 	var zoom := main.camera.size

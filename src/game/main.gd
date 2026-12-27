@@ -5,6 +5,9 @@ extends Node3D
 ## Saving is local for now (user://base.json). When the server exists, the base comes
 ## from the server instead and commands are sent there; nothing below main.gd changes.
 ##
+## The players on the system map are the client's (_show_players): they are asked for as the map opens
+## and handed over whenever the client says they changed, so nothing here waits for an answer.
+##
 ## The time comes from one TimeSource, and everything online goes through one OnlineClient
 ## (docs/reference/online.md). A debug build runs its client on the in-process fake (LocalBackend);
 ## a release build has no backend until there is a server. A `--backend=local` or `--backend=off`
@@ -226,7 +229,7 @@ func _ready() -> void:
 		_save()
 	time_source.start_from(state.now)
 	time_source.rebase_needed.connect(_on_rebase_needed)
-	_start_online()
+	start_online(_make_backend())
 	audio.sting(&"offline_boot" if _caught_up else &"boot_sting")
 
 	var tick := Timer.new()
@@ -504,6 +507,7 @@ func _replace_base(new_state: BaseState) -> void:
 	if account != "":
 		placement.apply_online({"op": "link", "account": account, "seq": seq})
 	online.take_over()
+	_show_players()
 
 
 ## Debug builds only, like the reset: the base becomes the template, every type at its top
@@ -583,6 +587,7 @@ func open_system_map(quick: bool = false) -> void:
 	placement.select(0)
 	remove_child(world_input)
 	hud.show_base(false)
+	online.find_targets()
 	system_map.open(state, quick)
 
 
@@ -753,14 +758,24 @@ func _save() -> void:
 		push_warning("Could not save the base: %s" % error_string(error))
 
 
-## The online client, on the base there is.
-func _start_online() -> void:
+## The online client on `backend` (null for none), on the base there is.
+func start_online(backend: Backend) -> void:
 	online = OnlineClient.new()
-	online.setup(_make_backend(), time_source, _beside_save("device.json"))
+	online.setup(backend, time_source, _beside_save("device.json"))
 	online.keep_base(func() -> BaseState: return state, battle_rules)
 	online.base_events.connect(_on_base_events)
 	placement.command_applied.connect(online.note_command)
+	online.status_changed.connect(func(_status: OnlineClient.Status) -> void: _show_players())
+	online.sync_stopped.connect(func(_reason: String) -> void: _show_players())
+	online.targets_changed.connect(_show_players)
 	add_child(online)
+	_show_players()
+
+
+## The players the client was offered, on the system map while the base is in step with a server; none
+## out of a session or once the sync has stopped, when none could be scouted or attacked.
+func _show_players() -> void:
+	system_map.set_player_cards(online.targets if online.is_online() and online.stopped == "" else [])
 
 
 ## The backend this run is to use, null for none.
