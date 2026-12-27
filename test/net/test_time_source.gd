@@ -101,6 +101,13 @@ func test_a_phone_that_slept_wakes_at_the_right_time() -> void:
 		_run(source, 60)
 		source.heard(source.device)
 		assert_eq(source.now() - started, 60)
+	# Paused twice, the sleep between.
+	var twice := _in_session()
+	twice.paused()
+	twice.device += 8 * HOURS
+	twice.paused()
+	twice.resumed()
+	assert_eq(twice.now(), twice.device)
 	# Lost before the app hears that it has resumed.
 	var early := _in_session()
 	early.paused()
@@ -118,14 +125,13 @@ func test_a_sleep_is_counted_once() -> void:
 	source.device += 100
 	source.heard(source.device)
 	source.device += 100
-	source.paused()
 	source.resumed()
 	source.resumed()
 	_run(source, 10)
 	source.paused()
 	_run(source, 50)
 	source.resumed()
-	assert_eq(source.now(), source.device - 100, "a counter that ran on adds nothing, and a pause begins afresh")
+	assert_eq(source.now(), source.device, "a counter that ran on adds nothing, and a pause begins afresh")
 	# The clocks' rounding, a second either way, never adds up.
 	var rounded := _in_session()
 	for i: int in 100:

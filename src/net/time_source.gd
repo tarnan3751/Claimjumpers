@@ -66,8 +66,14 @@ func rebased(time: int) -> void:
 	_last = time
 
 
-## The app is paused: the phone may sleep from here on.
+## The app is paused: the phone may sleep from here on. Said again before it has resumed, it changes
+## nothing: what was slept since the first is still to be counted.
 func paused() -> void:
+	if not _paused:
+		_begin_pause()
+
+
+func _begin_pause() -> void:
 	_paused = true
 	_paused_msec = _counter()
 	_paused_device = device_now()
@@ -85,7 +91,7 @@ func heard(server_time: int) -> void:
 		return
 	_last = now()
 	if _paused:
-		paused()
+		_begin_pause()
 	_in_session = true
 	_server_time = server_time
 	_heard_msec = _counter()
