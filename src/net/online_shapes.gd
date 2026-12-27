@@ -45,6 +45,8 @@ const STANDING := {"alliance": [OR_NONE, OWN_ALLIANCE], "alliance_requests": [TY
 ## A page of the notices kept, from list_notifications.
 const NOTICES := {"notifications": [{"id": TYPE_STRING, "subject": TYPE_STRING, "code": TYPE_INT, "content": TYPE_DICTIONARY,
 	"sender_id": TYPE_STRING, "create_time": TYPE_INT}], "cursor": TYPE_STRING}
+## What is in the push that an alliance changed.
+const NUDGE := {"alliance_id": TYPE_STRING}
 ## What is in a notice about an alliance.
 const ALLIANCE_NEWS := {"alliance_id": TYPE_STRING, "name": TYPE_STRING,
 	"player?": {"user_id": TYPE_STRING, "name": TYPE_STRING}}

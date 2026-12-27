@@ -65,7 +65,11 @@ signal board_failed(reason: String)
 signal replay_ready(replay: Dictionary)
 signal replay_failed(attack_id: String, reason: String)
 ## The player's own alliance, their role in it or what they have asked to join is not what it was, whoever
-## changed it (`alliance`, `alliance_requests`).
+## changed it (`alliance`, `alliance_requests`); or somebody changed something of it that none of these shows, a
+## member's role or who asks to join. What was last seen of it (alliance_seen) is then behind: whoever is showing it
+## looks again (show_alliance), and whoever is not does nothing that costs. The changes of others are told LOOK_MSEC
+## at the least after it last came, whatever for. One that shows in `alliance` too is told once more when the next
+## beat brings that.
 signal alliance_changed
 ## A search has more to show (alliances_found), or an alliance asked for has come (alliance_seen).
 signal alliances_searched
@@ -105,6 +109,11 @@ const ROUNDS := 5
 const PAGES := 20
 ## How often one asking for the board waits for raids that it was refused for.
 const BOARD_WAITS := 3
+## The least time from one alliance_changed to the next that only says that others changed the alliance (ms): a burst
+## of changes is one look.
+const LOOK_MSEC := 2000
+## A time that never comes, by the engine's counter.
+const NEVER := 1 << 62
 ## The least time between two writes of a battle's commands to the device's file.
 const JOURNAL_MSEC := 1000
 
@@ -135,6 +144,10 @@ var _losses: Dictionary = {}
 ## they have asked to join.
 var alliance: Dictionary = {}
 var alliance_requests: Array = []
+## When it is next told that others have changed the alliance (the engine's counter, ms), NEVER with nothing to tell;
+## and when alliance_changed last came, whatever for.
+var _nudge_at: int = NEVER
+var _nudged_at: int = -LOOK_MSEC
 ## The last search: the alliances so far, by name, and whether there are more (search_more).
 var alliances_found: Array = []
 var _search: String = ""
@@ -208,6 +221,8 @@ func setup(backend: Backend, time: TimeSource, device_path: String) -> void:
 	add_child(backend)
 	backend.socket_closed.connect(_on_socket_closed)
 	backend.notification_received.connect(_on_notice)
+	# What was pushed while there was no socket is lost.
+	backend.socket_opened.connect(_nudge)
 	chat.listen(backend)
 
 
@@ -239,6 +254,8 @@ func _process(_delta: float) -> void:
 func tick(msec: int) -> void:
 	if _unwritten and msec >= _write_at:
 		_write_device()
+	if msec >= _nudge_at:
+		_tell_nudge()
 	if _busy or msec < _next_at or _backend == null:
 		return
 	_next_at = UNSET
@@ -325,7 +342,11 @@ func _connect_session() -> void:
 		return
 	offline_reason = ""
 	_set_status(Status.ONLINE)
+	var held := alliance
 	await _begin_session()
+	# The standing says nothing of what others did to it while there was no session; one that changed has been told.
+	if alliance == held:
+		_nudge()
 	# Only now: a server that takes every sign-in and answers nothing after it is one to ask less and less.
 	if status == Status.ONLINE:
 		_retry_seconds = RETRY_MIN_SECONDS
@@ -441,6 +462,7 @@ func _on_socket_closed(_reason: String) -> void:
 
 func _lose_session(reason: String = "") -> void:
 	offline_reason = reason
+	_nudge_at = NEVER
 	_time.session_lost()
 	_set_status(Status.OFFLINE)
 	_give_up_board(BackendResult.OFFLINE)
@@ -462,6 +484,32 @@ func _on_notice(notice: Dictionary) -> void:
 	if typeof(notice.get("code")) == TYPE_INT and notice["code"] == OnlineApi.NOTICE_ATTACKED:
 		_dirty = true
 		wake()
+	if typeof(notice.get("code")) == TYPE_INT and notice["code"] == OnlineApi.NOTICE_ALLIANCE \
+			and OnlineShapes.fits(notice.get("content"), OnlineShapes.NUDGE) \
+			and notice["content"]["alliance_id"] == alliance.get("alliance_id"):
+		_nudge()
+
+
+## Others have changed the player's alliance, or may have: told with the next frame, or LOOK_MSEC after
+## alliance_changed last came, however many changes there are until then.
+func _nudge() -> void:
+	if _nudge_at == NEVER and not alliance.is_empty() and _unready() == "":
+		_nudge_at = maxi(Time.get_ticks_msec(), _nudged_at + LOOK_MSEC)
+
+
+func _tell_nudge() -> void:
+	_nudge_at = NEVER
+	if not alliance.is_empty() and _unready() == "":
+		_tell_alliance()
+
+
+## A change that waits to be told waits on from here. It is not taken as told: whoever acts just now looks at
+## nothing, and the answer they wait for may be older than the change.
+func _tell_alliance() -> void:
+	_nudged_at = Time.get_ticks_msec()
+	if _nudge_at != NEVER:
+		_nudge_at = _nudged_at + LOOK_MSEC
+	alliance_changed.emit()
 
 
 # --- The base --------------------------------------------------------------------
@@ -1104,7 +1152,7 @@ func _take_standing(payload: Dictionary) -> void:
 	alliance = payload["alliance"]
 	alliance_requests = payload["alliance_requests"]
 	chat.belong(alliance.get("alliance_id", ""))
-	alliance_changed.emit()
+	_tell_alliance()
 
 
 func _see(view: Dictionary) -> void:
