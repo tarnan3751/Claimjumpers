@@ -32,7 +32,7 @@ extends RefCounted
 const RULES_VERSION: int = 1
 const TICKS_PER_SECOND := 20
 const TICK_MS := 50
-## The most units and abilities a setup may bring, far above any legal army (280 housing) or
+## The most units and abilities a setup may bring, far above any legal army (320 housing, 40 of them lent) or
 ## Foundry stock, so a setup from elsewhere (a server replaying a client's) cannot size the
 ## battle's arrays at will.
 const MAX_UNITS := 2000

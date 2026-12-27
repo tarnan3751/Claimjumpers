@@ -195,12 +195,16 @@ unit is price enough is the maintainer's to settle.
 
 **`begin(catalog, attacker_base, attacker_guard, defender_base, defender_guard, attack_id, seed, now,
 battle_rules = "", revenge = {})`** advances both stored bases to `now` and freezes the battle: the attacker's
-army, abilities and their levels, the defender's buildings and stores, and the seed (its low 32 bits,
+army with their reinforcements in it, abilities and their levels, the defender's buildings and stores, and the seed (its low 32 bits,
 all `SeededRng` reads and exact in JSON). It writes the `attacks` object, open until the battle's
 length plus `grace_seconds` from `now`, locks the defender and marks the attacker as attacking until
 then, and takes the attack's cost off the attacker's shield. Nothing is spent. `battle_rules` is the
 stamp of the rules the host verifies with (`BattleSim.rules_stamp`, `battle.md`), kept so that a replay
 knows them. The answer adds `attack`, the object. An empty `attack_id` is refused as `bad_attack_id`.
+
+**Reinforcements** (`core-economy.md`) are units of the army to the sim, at the attacker's levels and deployed one by one
+like the rest, so the sim, the verifier and the rules' stamp know nothing of them. How many of the army they are stands
+beside it as `setup.attacker.reinforcements`, a key there is only when there are any.
 
 `check_begin`, with the same arguments less the id, the seed and the stamp, gives the code alone.
 In order:
@@ -213,7 +217,7 @@ In order:
 | `attack_open` | The attacker has an attack open. |
 | `needs_command_center_level`, `target_out_of_range` | `check_levels`. |
 | `target_shielded`, `target_under_attack`, `target_online` | `check_guard`. |
-| `no_army` | The attacker has no unit housed. |
+| `no_army` | The attacker has no unit housed and no reinforcements. |
 
 **`settle(catalog, attack, verified, attacker_player, defender_player, attacker_base, defender_base,
 attacker_guard, defender_guard, now)`** closes the attack with the server's own run of the battle:
@@ -228,7 +232,9 @@ account (`core-economy.md`, the `link` op), and an unlinked one takes no part in
 can receive no event.
 
 - The attacker's event is `attack_settled`: the units deployed and the abilities used, and the loot
-  with the win bonus of the tier they attacked from. The defender's is `defence_loss`, the loot
+  with the win bonus of the tier they attacked from. Of the units deployed, `reinforcements` says how many of each type
+  were given by others: as many as the frozen setup had, so the player's own are spent last and units given during the
+  battle not at all. An attack closed without a battle spends none. The defender's is `defence_loss`, the loot
   (`core-economy.md`, **Events from a server**).
 - Each event is applied to the stored base there and then, by the op the client will apply, so the
   next raider meets the reduced stores. The numbers are the stored bases' next.

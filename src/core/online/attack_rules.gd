@@ -54,13 +54,16 @@ static func check_begin(catalog: Catalog, attacker_base: Dictionary, attacker_gu
 		_advanced(catalog, defender_base, now), defender_guard, now)
 
 
-## Begins an attack: freezes the battle's setup (the attacker's army, abilities and levels, the
-## defender's buildings and stores, both advanced to `now`, and the seed), locks the defender until
+## Begins an attack: freezes the battle's setup (the attacker's army with their reinforcements in it, abilities
+## and levels, the defender's buildings and stores, both advanced to `now`, and the seed), locks the defender until
 ## the attack expires and takes the attack's cost off the attacker's shield. Nothing is spent yet.
 ## `battle_rules` is the stamp of the rules that will play it (BattleSim.rules_stamp), kept as it
 ## comes. `revenge` is the row of the attacker's own log that the attack avenges (RevengeRules), {} for an attack
 ## that is none: it is written as taken with the rest, and the attack keeps its id as "revenge_of".
 ## The answer adds "attack", the object written, {} with an error.
+##
+## The sim knows one army. How many of it are reinforcements, when there are any, stands beside it in the setup as
+## `attacker.reinforcements`, which the sim does not read and settle does.
 static func begin(catalog: Catalog, attacker_base: Dictionary, attacker_guard: Dictionary,
 		defender_base: Dictionary, defender_guard: Dictionary, attack_id: String, seed_value: int, now: int,
 		battle_rules: String = "", revenge: Dictionary = {}) -> Dictionary:
@@ -79,6 +82,10 @@ static func begin(catalog: Catalog, attacker_base: Dictionary, attacker_guard: D
 	var theirs: Dictionary = Catalog.ints(defender_guard)
 	var expires_at := now + catalog.battle_seconds + int(catalog.online["attack"]["grace_seconds"])
 	var save := attacker.to_dict()
+	var lent: Dictionary = save["reinforcements"]
+	var army: Dictionary = save["army"]
+	for unit: String in lent:
+		army[unit] = int(army.get(unit, 0)) + int(lent[unit])
 	var attack := {
 		"attack_id": attack_id,
 		"attacker": mine["user_id"],
@@ -86,7 +93,7 @@ static func begin(catalog: Catalog, attacker_base: Dictionary, attacker_guard: D
 		"setup": {
 			# A number JSON's floats hold exactly, and all SeededRng reads of a seed.
 			"seed": seed_value & SeededRng.MASK_32,
-			"attacker": {"army": save["army"], "unit_levels": save["unit_levels"],
+			"attacker": {"army": army, "unit_levels": save["unit_levels"],
 				"abilities": save["abilities"]["stock"], "ability_levels": save["abilities"]["levels"]},
 			"defender": BaseSnapshot.defender_of(defender),
 			"commands": [],
@@ -99,6 +106,8 @@ static func begin(catalog: Catalog, attacker_base: Dictionary, attacker_guard: D
 		"state": OPEN,
 		"answer": {},
 	}
+	if not lent.is_empty():
+		attack["setup"]["attacker"]["reinforcements"] = lent
 	mine["shield_until"] = ShieldRules.after_attacking(catalog, int(mine["shield_until"]), now)
 	mine["attacking"] = {"attack_id": attack_id, "until": expires_at}
 	theirs["lock"] = {"attacker": mine["user_id"], "attack_id": attack_id, "until": expires_at}
@@ -111,8 +120,8 @@ static func begin(catalog: Catalog, attacker_base: Dictionary, attacker_guard: D
 
 ## Settles an attack with `verified`, what the server's own run of the battle gave (BattleVerify.run):
 ## {"result": BattleSim's result, "matches": whether the attacker's claim agreed, "refused": why the
-## battle could not be run, or ""}. The attacker's base gets `attack_settled` (the units and abilities spent, the
-## loot and the win bonus banked), the defender's `defence_loss`; the points move, the defender
+## battle could not be run, or ""}. The attacker's base gets `attack_settled` (the units and abilities spent, of
+## each type deployed the reinforcements that were frozen in the setup first, the loot and the win bonus banked), the defender's `defence_loss`; the points move, the defender
 ## earns a shield, the lock is released and each side gets a row in its log. A refused battle,
 ## or one that comes at or after the attack's expiry, closes as `expire` does.
 ##
@@ -151,6 +160,9 @@ static func settle(catalog: Catalog, attack: Dictionary, verified: Dictionary, a
 		taken[res] = mini(int(loot.get(res, 0)), defender.resources[res])
 	var settled := {"op": "attack_settled", "seq": attacker.online_seq + 1, "attack_id": id,
 		"deployed": result["deployed"], "abilities_used": result["abilities_used"], "loot": banked}
+	var lent := _lent_of(attack["setup"], result["deployed"])
+	if not lent.is_empty():
+		settled["reinforcements"] = lent
 	var loss := {"op": "defence_loss", "seq": defender.online_seq + 1, "attack_id": id, "loot": loot}
 	for error: String in [attacker.apply(settled, now), defender.apply(loss, now)]:
 		if error != "":
@@ -219,9 +231,21 @@ static func _check_begin(catalog: Catalog, attacker: BaseState, attacker_guard: 
 	var error := Matchmaking.check_levels(catalog, attacker.cc_level(), defender.cc_level())
 	if error == "":
 		error = Matchmaking.check_guard(catalog, defender_guard, now)
-	if error == "" and attacker.housing_used() == 0:
+	if error == "" and attacker.housing_used() == 0 and attacker.reinforcements_used() == 0:
 		error = ERR_NO_ARMY
 	return error
+
+
+## How many of the units `deployed` in a setup's battle were reinforcements: of each type those first. By the
+## setup and not by what the base holds now, so units given during the battle are not spent in it.
+static func _lent_of(setup: Dictionary, deployed: Dictionary) -> Dictionary:
+	var held: Dictionary = setup["attacker"].get("reinforcements", {})
+	var lent := {}
+	for unit: String in deployed:
+		var count := mini(int(deployed[unit]), int(held.get(unit, 0)))
+		if count > 0:
+			lent[unit] = count
+	return lent
 
 
 static func _are_theirs(attack: Dictionary, attacker_player: Dictionary, defender_player: Dictionary,

@@ -72,6 +72,8 @@ setup, so a tick allocates nothing in the steady state but the paths it searches
 - **Attacker levels** are clamped into each unit's levels, 1 when left out; so are the abilities'
   levels. `abilities` is how many of each the attacker brings (the base's stock), taken in sorted
   id order like the army.
+- An attack on a player may have `attacker.reinforcements` beside its `army`, how many of it others gave
+  (`online-rules.md`, **An attack**). The sim does not read it: the army has them in it already.
 - **Commands** in `setup.commands` are applied at the start of their tick, in list order; the
   view sends them live through `command(cmd)` at the current tick. A command naming a tick must
   name the current one. `command` returns `""` or a code, and accepted commands are logged

@@ -502,6 +502,87 @@ func test_the_rules_give_the_same_through_json() -> void:
 		_commit(stored, _json(b))
 
 
+# --- Reinforcements --------------------------------------------------------------
+
+func test_reinforcements_fight_in_the_army_and_are_spent_first() -> void:
+	var world := _world()
+	world["ann"]["base"]["reinforcements"] = {"melee": 4, "hunter": 1}
+	_commit(world, _begin(world))
+	var attacker: Dictionary = world["attacks"]["setup"]["attacker"]
+	assert_eq(attacker, {"army": {"hunter": 1, "melee": 16}, "unit_levels": {"melee": 2}, "abilities": {"swarm": 2},
+		"ability_levels": {"swarm": 2}, "reinforcements": {"hunter": 1, "melee": 4}}, "at the receiver's levels")
+	var answer := _settle(world)
+	var event: Dictionary = answer["events"][0]["event"]
+	assert_eq([event["deployed"], event["reinforcements"]], [{"melee": 10}, {"melee": 4}])
+	var mine := _value(answer, "base", "ann")
+	assert_eq([mine["army"], mine["reinforcements"]], [{"melee": 6}, {"hunter": 1}], "the one not deployed is kept")
+	# The device's own copy ends the same.
+	var client := BaseState.from_dict(catalog, world["ann"]["base"])
+	assert_eq(client.apply(event, NOW + 20), "")
+	assert_eq(JSON.stringify(client.to_dict()), JSON.stringify(BaseState.from_dict(catalog, mine).to_dict()))
+
+
+func test_fewer_deployed_than_lent_spends_none_of_the_army() -> void:
+	var world := _world()
+	world["ann"]["base"]["reinforcements"] = {"melee": 4}
+	_commit(world, _begin(world))
+	var answer := _settle(world, _verified(world, [Fixtures.deploy(0, "melee", 19, 19), Fixtures.deploy(0, "melee", 19, 19),
+		{"op": "surrender", "tick": 5}]))
+	var mine := _value(answer, "base", "ann")
+	assert_eq([mine["army"], mine["reinforcements"]], [{"melee": 12}, {"melee": 2}])
+
+
+func test_an_attack_with_reinforcements_alone() -> void:
+	var world := _world()
+	world["ann"]["base"]["army"] = {}
+	world["ann"]["base"]["reinforcements"] = {"melee": 11}
+	assert_eq(AttackRules.check_begin(catalog, world["ann"]["base"], world["ann"]["guard"], world["bob"]["base"],
+		world["bob"]["guard"], NOW), "")
+	_commit(world, _begin(world))
+	assert_eq(_value(_settle(world), "base", "ann")["reinforcements"], {"melee": 1})
+
+
+## Units given while the battle is on are none of it: the setup was frozen before them.
+func test_a_gift_in_mid_battle_is_not_spent() -> void:
+	var world := _world()
+	world["ann"]["base"]["reinforcements"] = {"melee": 1}
+	_commit(world, _begin(world))
+	var state := BaseState.from_dict(catalog, world["ann"]["base"])
+	assert_eq(state.apply({"op": "reinforced", "seq": 1, "from": "cat", "units": {"melee": 6}}, state.now), "")
+	world["ann"]["base"] = BaseSnapshot.stored_state(state, 4, "ann's")
+	var mine := _value(_settle(world), "base", "ann")
+	assert_eq([mine["army"], mine["reinforcements"], mine["seq"]], [{"melee": 3}, {"melee": 6}, 2])
+
+
+func test_an_attack_never_fought_spends_no_reinforcements() -> void:
+	var world := _world()
+	world["ann"]["base"]["reinforcements"] = {"melee": 4}
+	_commit(world, _begin(world))
+	for closed: Dictionary in [_expire(world, NOW + 70), _settle(world, {"result": {}, "matches": false, "refused": "bad_commands"}),
+			_settle(world, {}, NOW + 70), AttackRules.abandon(catalog, world["attacks"], world["ann"]["player"], world["bob"]["player"],
+				world["ann"]["guard"], world["bob"]["guard"], NOW + 5)]:
+		assert_eq([closed["error"], closed["events"], _value(closed, "base", "ann")], ["", [], {}])
+
+
+## The sim and the verifier see an army like any other: the same battle, to the tick, as with the units its own,
+## under the same stamp, before and after JSON.
+func test_a_battle_with_reinforcements_verifies_as_any() -> void:
+	var lent := _world()
+	lent["ann"]["base"]["army"] = {"melee": 7}
+	lent["ann"]["base"]["reinforcements"] = {"melee": 5}
+	var ends := []
+	for world: Dictionary in [_world(), lent]:
+		var setup: Dictionary = _begin(world)["attack"]["setup"]
+		setup["commands"] = ScriptedAttack.commands(catalog, setup, "edge", 3)
+		var fought := BattleSim.run(catalog, setup)
+		setup["commands"] = fought["commands"]
+		for sent: Dictionary in [setup, _json(setup)]:
+			var verified := BattleVerify.run(catalog, sent, fought)
+			assert_eq([verified["refused"], verified["matches"]], ["", true])
+		ends.append([fought["hash"], fought["ticks"], fought["deployed"]])
+	assert_eq(ends[0], ends[1])
+
+
 # --- Helpers -------------------------------------------------------------------
 
 ## The stored objects of two players, ann who attacks and bob who is attacked, both at 500 points:
