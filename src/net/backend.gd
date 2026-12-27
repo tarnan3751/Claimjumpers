@@ -41,6 +41,11 @@ const MAX_HOST_DEPTH := 2 * MAX_DEPTH
 ## The largest number a payload may hold, either way of zero: the last whole one a JSON number, a
 ## float, holds that no other whole number is read as.
 const MAX_NUMBER := (1 << 53) - 1
+## The longest run of digits in JSON text, the whole or the broken part of a number: the largest whole one
+## has 16, and a fraction written in full a few more. With an exponent of MAX_EXPONENT_DIGITS at most, no
+## number within it is past what the engine's parser can hold.
+const MAX_DIGITS := 24
+const MAX_EXPONENT_DIGITS := 2
 ## The longest name, id, version or token, and the shortest device id, in characters: Nakama refuses
 ## others.
 const TEXT_MAX := 128
@@ -107,10 +112,11 @@ func open_socket() -> BackendResult:
 ## off a wire or out of a file may be anything. The one way in for either, so everything after it
 ## may walk what it gives: text nested past `max_depth`, or with a number no payload may hold, is
 ## refused before anything recurses over it. (The engine's own parser stops by itself at 1,024.) Text
-## with a control character in a string is refused before the engine's parser sees it.
+## with a control character in a string or a number out of all proportion is refused before the
+## engine's parser sees it.
 static func read_json(text: String, max_depth: int = MAX_DEPTH) -> Dictionary:
 	var json := JSON.new()
-	if holds_controls(text) or json.parse(text) != OK or typeof(json.data) != TYPE_DICTIONARY \
+	if holds_controls(text) or holds_long_numbers(text) or json.parse(text) != OK or typeof(json.data) != TYPE_DICTIONARY \
 			or not _is_shallow(json.data, max_depth):
 		return {}
 	return Catalog.ints(json.data)
@@ -124,11 +130,63 @@ static func holds_controls(text: String) -> bool:
 	return _controls.search(text.replace("\\\\", " ")) != null
 
 
+## Whether JSON text holds, outside its strings, a number with an exponent of three digits or more, or
+## a longer run of digits than MAX_DIGITS. The engine's parser logs six lines for each it cannot hold, so
+## a request full of them wrote megabytes.
+##
+## One walk from end to end, a string stepped over whole and no byte come back to, so its time goes with
+## the length whatever the text: a pattern that has to find a string's end first can be made to look
+## for it again from every quote.
+static func holds_long_numbers(text: String) -> bool:
+	var bytes := text.to_utf8_buffer()
+	var size := bytes.size()
+	var digits := 0
+	# The most digits the number may go on for: fewer after an exponent's e.
+	var most := MAX_DIGITS
+	var i := 0
+	while i < size:
+		var byte := bytes[i]
+		i += 1
+		if byte >= 0x30 and byte <= 0x39:
+			digits += 1
+			if digits > most:
+				return true
+			continue
+		if byte == 0x22:
+			i = _string_end(bytes, i)
+		# The e, or a sign straight after it.
+		var in_exponent := byte == 0x65 or byte == 0x45 or most == MAX_EXPONENT_DIGITS and digits == 0 \
+			and (byte == 0x2B or byte == 0x2D)
+		most = MAX_EXPONENT_DIGITS if in_exponent else MAX_DIGITS
+		digits = 0
+	return false
+
+
+## The place past the end of the JSON string whose first byte is at `from`; past the last byte for one that
+## never ends.
+static func _string_end(bytes: PackedByteArray, from: int) -> int:
+	while true:
+		var quote := bytes.find(0x22, from)
+		if quote < 0:
+			return bytes.size()
+		var before := quote - 1
+		while before >= from and bytes[before] == 0x5C:
+			before -= 1
+		from = quote + 1
+		# It ends the string unless an odd number of backslashes stands before it.
+		if (quote - before) % 2 == 1:
+			break
+	return from
+
+
 ## Whether `value` can be kept and read back as it is: JSON's own types with texts for keys, at most
 ## `max_depth` deep, no number or character read_json refuses. What a host stores is asked this first,
 ## whoever it came from.
 static func is_plain(value: Variant, max_depth: int = MAX_DEPTH) -> bool:
-	return _is_shallow(value, max_depth) and not holds_controls(JSON.stringify(value))
+	if not _is_shallow(value, max_depth):
+		return false
+	var text := JSON.stringify(value)
+	return not holds_controls(text) and not holds_long_numbers(text)
 
 
 ## Whether `value` is a text of `least` to `most` characters.

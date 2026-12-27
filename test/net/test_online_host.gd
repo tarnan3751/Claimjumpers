@@ -3,6 +3,8 @@ extends TestCase
 
 const DEVICE := "device-number-one"
 const OTHER_DEVICE := "device-number-two"
+## The most a byte of any text may cost the checks before it is parsed (microseconds).
+const SLOWEST_USEC := 0.5
 
 var host: OnlineHost
 var me: String
@@ -109,6 +111,36 @@ func test_malformed_requests_are_refused() -> void:
 	assert_eq(_code(_ask(me, "rpc", {"id": "ping", "payload": 3})), BackendResult.INVALID)
 	assert_eq(_code(_ask(me, "read_objects", {})), BackendResult.INVALID)
 	assert_eq(_code(_ask(me, "write_objects", {"objects": [3]})), BackendResult.INVALID)
+
+
+## What the engine's parser would log a warning for is refused before it, outside strings alone.
+func test_numbers_out_of_all_proportion_are_refused() -> void:
+	var digits := "1".repeat(Backend.MAX_DIGITS)
+	for text: String in ["1e100", "1E+100", "1e-100", "-1e0001", digits + "1", "0." + digits + "1", '"\\\\",1e100', '"a\\"",1e100']:
+		assert_true(Backend.holds_long_numbers('{"a":[%s]}' % text), text.left(20))
+		assert_eq(Backend.read_json('{"a":[%s]}' % text), {}, text.left(20))
+	for text: String in ["1e99", "-1E-99", digits, "0." + digits, str(Backend.MAX_NUMBER), '"1e999"', '"\\"1e999"', '"%s"' % (digits + "1"),
+			'"%s"' % "\\\"".repeat(100_000), '"5e1000","e123"', "true,false,null"]:
+		assert_false(Backend.holds_long_numbers('{"a":[%s]}' % text), text.left(20))
+	assert_true(Backend.is_plain({"half": 0.5, "third": 1.0 / 3.0, "hash": "1e999" + digits + digits}))
+
+
+## The time a text takes goes with its length, whatever is in it: each at the 256 KB of a request and the 512 KB
+## of a server's frame, no number seen in any, and none slower a byte than SLOWEST_USEC allows.
+func test_no_text_makes_the_door_slow() -> void:
+	for size: int in [Backend.MAX_HTTP_BYTES, 512 * 1024]:
+		for part: String in ['\\"', "\\", '"', '"\\', '\\\\"', '"\\\\', "\\\n", "1", "1,", "[", "e+", "é", "x"]:
+			for open: String in ['{"a":"', '{"a":', ""]:
+				for end: String in ["", "\\", '"']:
+					var text := open + part.repeat((size - 10) / part.to_utf8_buffer().size()) + end
+					var started := Time.get_ticks_usec()
+					Backend.holds_long_numbers(text)
+					Backend.holds_controls(text)
+					var took := Time.get_ticks_usec() - started
+					assert_true(took < size * SLOWEST_USEC, "%d of %s%s%s: %.0f ms" % [size, open, part.c_escape(), end, took / 1000.0])
+	var hostile := '{"a":"' + '\\"'.repeat(Backend.MAX_HTTP_BYTES / 2 - 10)
+	assert_false(Backend.holds_long_numbers(hostile + "1e999"), "all of it one string")
+	assert_true(Backend.holds_long_numbers(hostile + '",1e999'), "ended, and a number after it")
 
 
 # --- Storage ---------------------------------------------------------------------
