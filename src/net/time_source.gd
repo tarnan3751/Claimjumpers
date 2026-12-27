@@ -53,6 +53,19 @@ func device_now() -> int:
 	return int(Time.get_unix_time_from_system())
 
 
+## The base as loaded has lived until `time`. When that is later than the device's clock, one of the two
+## was wrong, and only a server can say which: the clock stands there until it is caught up with, and
+## the next server heard measures from it, so a base left far ahead is reported (rebase_needed).
+func start_from(time: int) -> void:
+	_last = maxi(_last, time)
+
+
+## Every time of the base's has been moved back so that it stands at `time`: the clock goes on from
+## there. The one way it ever runs backwards.
+func rebased(time: int) -> void:
+	_last = time
+
+
 ## The app is paused: the phone may sleep from here on.
 func paused() -> void:
 	_paused = true

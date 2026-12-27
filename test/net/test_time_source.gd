@@ -158,6 +158,28 @@ func test_a_device_clock_set_across_a_pause() -> void:
 	assert_eq(forward.now(), 1_000_000 + 8 * HOURS, "held, never back")
 
 
+func test_a_base_ahead_of_the_clock_is_measured_from() -> void:
+	# Saved on a clock an hour ahead: it stands still, and the first server heard says how far to go back.
+	var source := SetDevice.new()
+	var needed: Array[int] = []
+	source.rebase_needed.connect(func(at: int) -> void:
+		needed.append(at)
+		source.rebased(at))
+	source.start_from(source.device + HOURS)
+	assert_eq(source.now(), 1_000_000 + HOURS)
+	source.heard(1_000_000)
+	assert_eq(needed, [1_000_000] as Array[int])
+	_run(source, 10)
+	assert_eq(source.now(), 1_000_010, "on from there")
+	# One a few seconds ahead waits, and one behind changes nothing.
+	source = SetDevice.new()
+	source.start_from(source.device + 10)
+	source.heard(source.device)
+	assert_eq(source.now(), 1_000_010)
+	source.start_from(5)
+	assert_eq(source.now(), 1_000_010)
+
+
 func test_the_override_is_the_clock_and_no_server_moves_it() -> void:
 	var source := TimeSource.new()
 	var at := [500]
