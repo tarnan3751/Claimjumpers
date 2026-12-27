@@ -1178,8 +1178,8 @@ selection ends. A field cleared rebuilds its planet (dark and smoking) and stamp
 its sheet turns cleared.
 
 **Raid targets.** The map draws a list of raid targets and does not know where they come from
-(`RaidTarget`, `raid_target.gd`; `RaidTargets.of(catalog, state)`, `raid_targets.gd`): today one
-provider makes them, an outpost (`RaidTarget.OUTPOST`) per field of the sector, in field-index order,
+(`RaidTarget`, `raid_target.gd`; `RaidTargets`, `raid_targets.gd`). `RaidTargets.of(catalog, state)`
+makes the sector's, an outpost (`RaidTarget.OUTPOST`) per field of the sector, in field-index order,
 from the field's summary (`OutpostGenerator.summary`, no layout). A target carries its `id`
 (`"o:<sector seed>:<epoch>:<index>"` for an outpost, stable within an epoch of one sector, so
 another base's sector at the same epoch never shares one and its planets are built anew), `kind`, `index` (the field's, -1 for
@@ -1211,7 +1211,7 @@ find room before the small fill in. Target i's own stream (`PLACE_SALT`, the see
 draws up to 40 tries (`TRIES`) of an angle anywhere round the home planet and a distance from its
 centre in a range its band pulls on only softly, before the stretch (`DISTANCES`: easy 3.0 to 6.0,
 even 3.4 to 6.8, hard 4.2 to 7.6, the far end held to what keeps the reach inside the bound; another
-band, a player's later, 3.0 to 7.6, `ANY_DISTANCE`): near hints at easy and far at hard, no more, so
+band, a player's, 3.0 to 7.6, `ANY_DISTANCE`): near hints at easy and far at hard, no more, so
 a system may be lopsided, pair planets or leave a wide gap, and no two scans share a silhouette. The
 plane is stretched 1.4 along x (`STRETCH`), the screen's width, and the angle is the one the
 stretched place shows. A try is kept when the planet's reach lies at least 0.25 (`GAP`) from the
@@ -1234,16 +1234,36 @@ on the development Mac (six summaries and the places) and keeps nothing: a scree
 as the system map does, keyed on the sector's seed, epoch, Command Center, capacity and cleared
 fields (and the base's Command Center level).
 
-**A Milestone 3 provider** (real players) adds targets to the same list and supplies, per target:
-a unique `id` stable between refreshes (not of the `"o:"` form), `kind` `RaidTarget.PLAYER`, `index`
--1, `name` (the colony's) and `owner` (the player's), `band` (one of `DISTANCES`' ids, or another that
-takes `ANY_DISTANCE` and the HUD's accent), `cc`, `loot` by resource, a `seed` for the planet's look,
-`cleared`, and its base's layout for the sheet in `OutpostGenerator.generate`'s shape (at least
-`defender.buildings`; `deposits` optional), which the screen hands to the sheet when it arrives. The
-places come from `place_all` over the whole list: the provider merges its targets into the list `of`
-gives and runs `place_all` over the merged list again, which places every target anew and the same
-for the same list. Attack's `index` is -1 for such a target, so
-`main.gd`'s attack path keys a player's raid on something else (its id) when that comes.
+**Players.** Other players join the list as `RaidTarget.PLAYER` targets, from their public cards
+(`BaseSnapshot.card_of`'s shape, `online-rules.md`: `user_id`, `name`, `cc`, `points`, `tier`).
+`RaidTargets.merge(catalog, outposts, cards)` gives `of`'s outposts, untouched, followed by a target a card in
+user id order: `id` `"p:<user id>"`, `index` -1, `name` the player's, `owner` "Player", `band` "", `cc`,
+`points` and `tier` the card's, `loot` empty (only a scout tells it), `seed` from the user id.
+
+The cards come from a network, so `RaidTargets.whole_cards(catalog, cards)` reads them first, whatever they are:
+every field by its type, a card that is not whole skipped (a user id and a name that say something, a
+Command Center level the catalog has, points from 0 to 999,999, `MOST_POINTS`, and a tier from 1 to 99,
+`MOST_TIER`, whole numbers; the bounds are far past what play gives and are still drawn whole on a label
+and the sheet) and the rest shown. A name loses its control
+characters, line breaks among them, so it is drawn on one line. The cards are sorted by user id, a
+player listed twice counts once, and only then is the list cut to `MAX_PLAYERS` (3), so the same cards
+in any order show the same players. Three is what the rules offer at a time (`online.json`'s
+matchmaking `targets`) and what the scene's budget covers (**Known cost**), and with more the labels
+crowd until a chip sits nearer another's planet than its own.
+
+The outposts are never placed again, so none moves when players come or go. A player takes a place in
+the room left by the same rules (`_place`: the draws, anywhere in `ANY_DISTANCE`, then the search, then
+the search at the smaller size; `PLAYER_RADII`, 0.9 and 0.6), its draws from the user id alone. The
+players are placed in user id order, each clear of those before it, so **a player's place may depend on
+who else is shown**: one who comes can move another whose place they take, whose planet then changes
+over to its new place. One that fits at neither size is left out, never put past the system's edge. Over
+1,000 systems with one player and 1,000 with three (the `player_targets` scenario) every player fits at
+the full size. `RaidTarget.reach()` is a target's reach, whichever its kind.
+
+A player's `hue`, their planet's ground (`art-style.md`, **Another player's planet**), is the user id's
+alone, drawn from the arc of the wheel that leaves out the home planet's violet (`HUE_ARC`, 0.87 round
+to 0.55), so a player has the same colour in every scan and beside anyone. It may be near an outpost's or
+another player's: the built ring, the colony and the label tell them apart.
 
 **Target sheet.** `TargetSheet` (`target_sheet.gd`, a `Control`) is the detail's content and
 behaviour on its own, for any screen to show: `setup(catalog)`, then `show_target(target, field = {})`
