@@ -61,6 +61,8 @@ var _fields_attacked: int = 0
 
 func run(main: MainScript) -> void:
 	leave_online(main)
+	# The scenario answers for the bases.
+	main.system_map.scout_requested.disconnect(main._on_scout_requested)
 	main.hud.template_button().pressed.emit()
 	await frames(2)
 	_check_merge(main.catalog, main.state)

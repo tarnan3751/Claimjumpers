@@ -362,6 +362,10 @@ handed over whenever `targets_changed`, `status_changed` or `sync_stopped` says 
 there are none, a chip on the map says why (`hud.md`, **System map**), and the next set is asked for when
 it is due if the map is open; a request that brought nobody and named no time is made again after 30 s.
 
+**Scouting.** `scout_requested` asks the client; `scouted` and `scout_failed` answer the map, which takes an
+answer for the player whose sheet waits and passes over any other. A base is scouted anew each time its
+sheet opens, since what it holds changes.
+
 **Costs** on the development Mac with two maxed bases (363 buildings; the `pvp_core` scenario), the
 host's part on the fake's worker: `base_sync` 18 to 25 ms for 34 KB sent, `attack_begin` 14 to 22 ms for
 22 KB back, `attack_submit` 20 to 45 ms over the battle's own run for 10 KB sent, against the 256 KB

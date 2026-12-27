@@ -222,6 +222,7 @@ func _ready() -> void:
 	system_map.world_swapped.connect(_show_system)
 	system_map.scan_pressed.connect(_on_scan_pressed)
 	system_map.attack_pressed.connect(_on_attack_pressed)
+	system_map.scout_requested.connect(_on_scout_requested)
 	placement.selection_changed.connect(_refresh_hud)
 	placement.placing_changed.connect(_on_placing_changed)
 	placement.command_failed.connect(hud.show_error)
@@ -774,8 +775,17 @@ func start_online(backend: Backend) -> void:
 	online.status_changed.connect(func(_status: OnlineClient.Status) -> void: _show_players())
 	online.sync_stopped.connect(func(_reason: String) -> void: _show_players())
 	online.targets_changed.connect(_show_players)
+	online.scouted.connect(func(user_id: String) -> void:
+		system_map.set_scouted(RaidTargets.player_id(user_id), online.scouted_base(user_id).get("defender")))
+	online.scout_failed.connect(func(user_id: String, reason: String) -> void:
+		system_map.set_scout_failed(RaidTargets.player_id(user_id), reason))
 	add_child(online)
 	_show_players()
+
+
+## A player selected on the system map: the client's answer is the sheet's (scouted, scout_failed).
+func _on_scout_requested(target_id: String) -> void:
+	online.scout(RaidTargets.user_of(target_id))
 
 
 ## The players the client was offered, on the system map while the base is in step with a server; none
