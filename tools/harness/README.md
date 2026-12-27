@@ -120,8 +120,10 @@ Godot logs it as a `SCRIPT ERROR`, which fails the run in `run.sh`.
   the fake backend's server run on it. A run is therefore repeatable to the second whatever the
   machine's speed.
 - **The backend.** A run plays on the in-process fake (`docs/reference/online.md`), its files
-  `<out>/backend.json` and `<out>/device.json` beside the save. The driver gives it no latency and no
-  faults (`main.faults`); a scenario asks for them. Requests are answered some frames later, so a
+  `<out>/backend.json` and `<out>/device.json` beside the save. The device's id is the harness's own, so
+  the account and the players simulated for it are the same in every run. The driver gives the fake no
+  latency and no faults; `--backend-faults <plan>` does (`FaultPlan.parse`), or a scenario
+  (`main.faults`). Requests are answered some frames later, so a
   scenario waits for the client's signals or status, never for a number of frames.
 - **The settings and the sounds.** `main.gd` keeps the volumes (`Audio.settings_path`) beside a
   `--save-path` save, `<out>/settings.cfg`, never in `user://settings.cfg`. Sounds play in every
@@ -320,6 +322,14 @@ warning and says so on its result, which fits the screen, and with every unit ty
 ability used, two rows of tiles, a safe area 34 px short of its bottom. Screenshots: the HUD, the log empty and with
 its three cards, the replay in mid-battle, its result, one that differs and the tallest of those, the log and the HUD on
 the wide phone.
+
+`scenarios/pvp_core.gd` (headless) carries an attack on another player's base from the offer to its
+settlement with no screen (`docs/reference/online.md`, **An attack, as the client carries it**): the
+template base in step with the fake server, a player scouted, attacked, fought with `ScriptedAttack`
+through the sim and submitted, both bases, the log and the replay checked; three raids more under
+heavy faults; the client killed in mid-battle and made anew on the same files; and what a pause and the
+server's calls on two maxed bases cost, in the log. Its raids begin at a fixed time, so but for the
+costs two runs are the same.
 
 `scenarios/expedition_flow.gd` drives the expedition flow in the game (`docs/reference/hud.md`,
 **System map**; `docs/reference/battle-view.md`, **Expeditions**) on the debug build's Template

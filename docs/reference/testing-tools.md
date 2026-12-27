@@ -130,7 +130,8 @@ flag only that scenario sets) times, with the triangles and draws by source and 
 alpha-blended fill; a table at the end of its log (`tools/harness/README.md`).
 `scenarios/online_session.gd` checks the session on the fake backend through an outage and back, and
 that no clock runs backwards (`online.md`); the tests of `test/net/` pump the backend themselves
-(`test/support/net.gd`), since the runner has no frames.
+(`test/support/net.gd`), since the runner has no frames. `scenarios/pvp_core.gd` raids simulated
+players through the client, under faults and through a killed client, and logs the server's costs.
 `scenarios/sounds.gd` checks the sounds (`audio.md`): every key's file, the buses, the cooldown,
 the voice cap, a loop, scheduled plays, the settings file, and the hooks (the boot's sting and the
 ambience, the HUD's taps and panels, the toasts and the refusal's buzz, the settings panel, a

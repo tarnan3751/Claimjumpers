@@ -48,8 +48,8 @@ notifications.
 
 | # | Slice | Status |
 | --- | --- | --- |
-| 1 | The foundation: the interface, the client's session, the time source, the host with accounts, storage and RPCs, the fake with its faults, limits and file. Beside it, in core: the battle check and the rules' version, and the rules and numbers of matchmaking, attacks, shields and the league | Built 2026-12-26; nothing calls the rules yet |
-| 2 | PvP underneath: the base's snapshot and its sync, attacks begun, submitted and settled, the simulated players | Planned |
+| 1 | The foundation: the interface, the client's session, the time source, the host with accounts, storage and RPCs, the fake with its faults, limits and file. Beside it, in core: the battle check and the rules' version, and the rules and numbers of matchmaking, attacks, shields and the league | Built 2026-12-26 |
+| 2 | PvP underneath: the base's snapshot and its sync, attacks begun, submitted and settled, the simulated players | Built 2026-12-26 |
 | 3 | PvP in the game: players' planets in the system, scouting, the attack and its result | Planned |
 | 4 | The loopback server, and two games run against it | Planned |
 | 5 | Attacked while away: simulated raids, shields, the defence log, the replay viewer | Planned |
@@ -85,10 +85,55 @@ since a request for units is a message in the alliance's chat.
   resetting a base does not make a new player.
 
 Left for the slices that use them: groups, channels, leaderboards, notification lists, changing a
-name, blocking; the client's journal of a battle under way; what listens to `rebase_needed`; what
-listens to `command_applied`.
+name, blocking.
 
-## 5. To check before the adapter
+## 5. Decisions of slice 2
+
+- **The host's functions are wrappers.** `OnlineRpcs` reads, asks a rule, and stores its answer in one
+  batch against the versions read, which is what two servers' worth of raiders need to share one lock.
+- **An attack's id counts down with time**, so the first page of a log in key order is the newest.
+- **A battle is seeded by the defender**, not drawn: the planet shown is the ground fought on. No rule of
+  the sim draws from the seed yet; one that does will make every raid on a player roll alike, and the
+  ground's seed will then have to part from the battle's.
+- **The first sync of a run takes the account over**, and no later one does, so two devices left on do not
+  pass it back and forth.
+- **A game killed in battle has fought it.** Its commands are noted as it goes, and the server runs the
+  battle on. One never submitted costs points and no units.
+- **The fake writes what a request changed before it answers.** A base may be behind its server, since
+  events bring it up; nothing brings a server up to a base, so a file written later, even a second later,
+  left a base in conflict for good when the game was killed in between.
+- **What the fake stores is proven as it is stored**, a piece at a time by the request that changed it:
+  proving a megabyte at once took a sixth of a second on the development Mac.
+- **There is always a way out of a sync that has stopped**: `take_over()` makes the base there is the
+  account's.
+- **A player may scout and attack only whom they were offered**, or a list of everybody would let a client
+  pick the richest; and from a set only once, and for an hour, or one kept for good would let it come back
+  whenever a shield ends.
+- **A base tied to the account is told so until it says so.** A game can be killed between the server tying
+  a base and the base being saved with it, so what the base said of itself before is kept until then, and
+  only that is recognised. Anything broader would take an old save, put back after a raid, for the base it
+  was, and undo the raid.
+- **Another base ends the attack of the last one**, on both sides.
+- **Another set of targets is earned by fighting**, or waited for.
+- **A lost request is made again** before the session is given up. Under a third of requests failing, a
+  session otherwise hardly ever outlives its first few calls.
+
+**Open, for the maintainer.** An attack never submitted costs the points of a defeat and no units, so a
+player who sees a raid go wrong can end the game and keep the army. And uploads are trusted: an upload's
+`seq` proves only that a client knows the number, so one forged after a settlement keeps the army it spent
+or undoes a loss. The second goes with validating the economy command by command
+(`docs/project_overview.md` §3.2). A third is what earns another set of targets before it is due: now an
+attack with one unit deployed, so somebody ready to spend a unit a set can look at every base in reach
+(`docs/reference/online-rules.md`, **Who can be attacked**).
+
+Left for later slices: a screen that offers `take_over()` after a `conflict` or on another device; attacks
+on the player by the simulated players; revenge, as another list beside the offered one.
+
+For the loopback server (slice 4): the host's door works on text, and a socket brings bytes. The engine
+logs a line for each byte that is not UTF-8 as it decodes them (a thousand bytes of `0xFF`, about a
+thousand lines), so the transport needs a check of its own before decoding.
+
+## 6. To check before the adapter
 
 The entries marked † in `docs/reference/online.md`: the endpoints' names, that a storage batch is
 written whole or not at all, how a lost version is told from a refused permission, the lengths

@@ -8,16 +8,17 @@ server until there is one. The design and the slices still to come are in
 
 **Built so far**: the interface's sessions, storage, RPCs and socket; the host's side of the same;
 the fake with its latency, faults, limits and file; the client's session and status; the time
-source. Nothing shows in the game yet. Groups, chat, leaderboards and notification lists join the
+source; and an attack on another player's base in the host and the client, among the fake's simulated
+players. Nothing shows in the game yet. Groups, chat, leaderboards and notification lists join the
 interface and the host with the features that use them.
 
 ## The layers
 
 | Folder | Holds | Depends on |
 | --- | --- | --- |
-| `src/net/` | `Backend` (the interface), `BackendResult`, `OnlineSession`, `OnlineClient`, `TimeSource` | core |
-| `src/net/host/` | `OnlineHost` and its stores (`HostStorage`): the server's side, plain logic | core, and the interface's constants and results |
-| `src/net/local/` | `LocalBackend`, the in-process fake, and `FaultPlan` | host |
+| `src/net/` | `Backend` (the interface), `BackendResult`, `OnlineSession`, `OnlineClient`, `TimeSource`, and `OnlineApi`, the words the client and the server's functions share | core |
+| `src/net/host/` | `OnlineHost` and its stores (`HostStorage`), and the online game's functions on it (`OnlineRpcs`): the server's side, plain logic | core, and the interface's constants and results |
+| `src/net/local/` | `LocalBackend`, the in-process fake, `FaultPlan`, and `SimulatedWorld`, the players it is filled with | host, core |
 
 - `src/net/` never reads `src/game/`, and `src/core/` never reads either.
 - **The game layer talks to `OnlineClient` only.** Nothing but the client calls a `Backend`, which is
@@ -25,9 +26,9 @@ interface and the host with the features that use them.
   coroutine resuming on a freed node is an engine error. The client awaits, keeps what it learned
   and emits signals.
 - **The client changes no base.** `PlacementController` stays the only caller of
-  `BaseState.apply()`: a command the server sends goes through `placement.apply_online(command)`,
-  and every command of the player's that applied is told by `placement.command_applied(command, at)`,
-  which is what a server will hear of.
+  `BaseState.apply()`: the server's commands go out through `online.base_events`, and `main` applies
+  each with `placement.apply_online(command)`. Every command of the player's that applied is told by
+  `placement.command_applied(command, at)`, which the client listens to (`note_command`).
 - **The host is pure**: `RefCounted`, no Node, socket, file or clock; the time comes in with each
   request. It holds no rules of the game. An RPC's handler reads stored objects, asks the rules in
   `src/core/online/`, and writes what they give ("stored objects in, writes out"), so the same rules
@@ -94,8 +95,8 @@ holds the game to them, so nothing comes to depend on more.
 
 | Limit | Value | Where |
 | --- | --- | --- |
-| A request over HTTP | 256 KB of JSON text | `Backend.MAX_HTTP_BYTES` |
-| A message on the socket | 4,096 bytes | `Backend.MAX_SOCKET_BYTES` |
+| A request over HTTP | 256 KB of JSON text | `Backend.MAX_HTTP_BYTES`, held by the host's door |
+| A message on the socket | 4,096 bytes | `Backend.MAX_SOCKET_BYTES`, the same |
 | A page of a list | 1 to 100 entries | `Backend.MAX_PAGE` |
 | A request's nesting; what a host wrote (an answer, its file) | 32 objects and lists deep; 64 | `Backend.MAX_DEPTH`, `MAX_HOST_DEPTH` |
 | A character in a string | no control character but tab, line feed and carriage return | `Backend.holds_controls` |
@@ -124,17 +125,23 @@ unreadable; and it logs a line for each `\u0000` it parses.
 
 - **Connecting**: it signs in with this device's id, asks for the server's time (`ping`), and opens
   the socket.
-- **The beat**: online, it pings every 45 s (`BEAT_SECONDS`), which keeps the time and finds a server
-  that has gone. A socket that closes says so at once.
+- **The beat**: online, it asks the server every 45 s (`BEAT_SECONDS`), which keeps the time, finds a
+  server that has gone and keeps the base in step (**The base in step**); a client with no base to
+  keep, or one stopped, only pings. A socket that closes says so at once.
 - **Offline**: the game plays on. It tries again after 2 s, then 4, 8, 16, 32 and every 60 s. `wake()`
   makes the next beat or attempt due now; so does the app being resumed.
+- **One request lost is not a server gone.** A call that may be repeated is made up to three times
+  (`TRIES`) before the session is given up, one that changes something always with its one
+  `request_id`.
+- **One request at a time**, in the order asked for. Every method returns at once; the answers are kept
+  (`targets`, `scouted_base`, `battle_log`, `player`) and told by signals.
 - **Tokens**: one within 10 s of its end is renewed before a call uses it; one the server no longer
   knows signs in afresh and the call is made once more. A sign-in refused, for whatever reason, ends
   the session.
 - **The device's id** is random, made on the first run and kept in `device.json`. Losing the file is a
   new account, and so is one that is unreadable or holds an id no server would take: it is replaced.
 - **Cost**: a frame costs one reading of the engine's counter and three comparisons, online or not
-  (about 0.15 µs on the development Mac), and allocates nothing. Without a backend, `_process` is off.
+  (about 0.2 µs on the development Mac), and allocates nothing. Without a backend, `_process` is off.
 
 ## Time: `TimeSource`
 
@@ -147,7 +154,8 @@ The game's one clock (`main.time_source`); `now()` is handed to everything that 
 | Out of one | On from where the session's clock stood as it was lost, by the device's clock; the device's own before any session. |
 | The server is ahead | Jumps forward; the base takes it as offline progress. |
 | The server is behind by 30 s or less (`HOLD_SECONDS`) | Stands still until the server catches up. |
-| Behind by more | Stands still too, and emits `rebase_needed(server_time)`: the base's times would have to move back by the difference. Nothing listens yet. |
+| Behind by more | Stands still too, and emits `rebase_needed(server_time)`: `main` sets the base's clock back with the `rebase_clock` op (`core-economy.md`), so every timer keeps what it had left, and tells the source (`rebased`), which goes on from there. |
+| The save was made on a clock ahead of this one | `main` starts the source from the save's `now` (`start_from`): it stands there, and the first server heard is measured against it by the rows above. |
 
 The correction is taken as the session is lost, not when the server was last heard, so a device's clock
 changed while the game runs in a session changes nothing after it either.
@@ -160,11 +168,11 @@ that slept wakes at the right time, with a network or without.
 **What a changed device clock can still do.** Set back, nothing: the pause adds nothing, and time never
 runs backwards. Set forward while the app is paused, it cannot be told from a sleep, so the game runs
 ahead by that much until the server is next heard, at the latest a beat after waking when there is a
-network; then it holds and asks for a rebase, and what was started or paid in between has had the time.
+network; then the base's clock is set back, and what was finished or paid in between stays.
 Offline the device's clock is trusted, so moving it forward does the same, as it does with no server at
 all. Set forward while the game runs in a session, nothing.
 
-It never runs backwards. The server's time comes only with an RPC's answer, since Nakama has no
+It never runs backwards but by `rebased`. The server's time comes only with an RPC's answer, since Nakama has no
 standard server clock. `override` replaces every clock with a callable: the harness's
 (`testing-tools.md`). `device_now()` is the device's own clock, or the override, and is what the fake
 runs its server on.
@@ -205,14 +213,139 @@ the file is, and becomes `internal` when it is not.
   unreadable objects are left out of a read alike. A list is in key order, its cursor the last
   address given, compared and never decoded. The server's side reads and writes anything (`find`,
   `put`).
-- **Reserved collections**: `base`, `player`, `guard`, `attacks` and `battle_log`, the online rules'
-  stored objects (`online-rules.md`, **The stored objects**; `HostStorage.RESERVED`, and
-  `storage.reserved` takes more). Only the server's side writes them; a
+- **Reserved collections**: `base`, `player`, `guard`, `attacks`, `battle_log` and `inbox`, the online
+  rules' stored objects (`online-rules.md`, **The stored objects**), and `offers`
+  (`HostStorage.RESERVED`, and `storage.reserved` takes more). Only the server's side writes them; a
   client's write is `denied`. Whatever the game trusts is kept in one, because permissions do not say
   who made an object: a client may store one of its own with write 0, here as in Nakama. The real
   server holds the rule with a before-hook on storage writes †.
-- **The file** (`to_dict`, `from_dict`): `from_dict` gives null for another version or for any part
-  that is not of the shape `to_dict` writes.
+- **The file** (`to_text`, `from_dict`): `to_text` is everything kept, as JSON text, `""` when something in
+  it could not be read back; `from_dict` takes that read back (`Backend.read_json`) and gives null for
+  another version or for any part that is not of the shape `to_text` writes.
+
+- **The server's own writes** go in one batch, all or none (`put_all`), each against the version it was
+  read at.
+
+## The RPCs
+
+`OnlineRpcs` adds the online game to a host. Each function reads stored objects, asks a rule in
+`src/core/online/`, and stores what it gives in one batch; it decides nothing a rule decides. A rule's
+refusal is `rejected` with the rule's code (`online-rules.md`), an argument of the wrong type
+`invalid`, and one a call does not take is not read. All but `target_scout` and `replay_get` take a `request_id`.
+
+| RPC | Takes | Gives |
+| --- | --- | --- |
+| `base_sync` | `battle_rules`, `device`, `account`, `seq`, `rev`, `starting`, `take_over`, `base` (when it changed) | `status`: `ok` with `rev`, `player` (the card), `shield_until`; `events` with `events`; `conflict`; `superseded` |
+| `targets_find` | `refresh` | `targets`, cards with a `seed` each; `refresh_at` |
+| `target_scout` | `user_id` | `card`, `defender` (the setup's shape, without hidden types) |
+| `attack_begin` | `battle_rules`, `user_id` | `attack_id`, `user_id`, `setup`, `expires_at`, `battle_rules` |
+| `attack_submit` | `attack_id`, `commands`, `claimed` | `outcome`, `corrected`, `events` |
+| `replay_get` | `attack_id` | `attack_id`, `attacker`, `defender`, `setup` with its commands, `result`, `battle_rules` |
+
+- **The rules' stamp.** `battle_rules` (`main.battle_rules`, `BattleSim.rules_stamp`) other than the host's is
+  `update_required`: the two would fight different battles.
+- **What is stored** is readable by: `base` and `battle_log` their owner, `player` everyone, `guard`,
+  `attacks`, `inbox` and `offers` nobody. No client writes any of them.
+- **Closing late attacks.** Nothing runs by itself. An attack past its `expires_at` is closed (`expire`)
+  when either player is next touched by any of these calls, before the call goes on, and so is every
+  late attack of whoever that touches in turn, the first to end first: closing one moves points.
+- **Only the offered.** `target_scout` and `attack_begin` ask `Matchmaking.check_offered` first: a target
+  outside the player's set is `target_not_offered`.
+- **A player's planet.** `OnlineRpcs.planet_seed(user_id)` is the `seed` of a card and of every battle
+  against that player, so the planet shown is the ground fought on.
+- **Offers.** A set stands until an attack begins from it, which uses all of it up, or until it is
+  `offer_seconds` old (`Matchmaking.is_offer_over`); then nothing in it can be scouted or attacked.
+  Another is due `refresh_seconds` after it was offered, or as soon as an attack from it was fought, one
+  unit deployed at least (`refresh_seconds_left`): an attack given up at once earns nothing. Asking gives
+  the set that stands; a new one when one is due and the old is over or `refresh` is asked; and nobody,
+  with the time in `refresh_at`, when the old is over and none is due. The last set is passed over in the
+  next while there is anybody else. An empty set uses nothing up. When a target is refused as
+  `target_not_offered`, the client tells the game (`scout_failed`, `attack_failed`) and asks for the set
+  that stands (`targets_changed`).
+- **What is the fake's way here.** `targets_find` reads every card, and every guard to close late attacks
+  before it picks. A real server asks an index for a few candidates instead, and closes late attacks with
+  a job of its own or for those candidates alone.
+- **The verification** runs in `attack_submit`, on the setup frozen at the beginning: a client sends the
+  accepted commands of its battle's result and its claim, and `corrected` says the claim did not stand.
+- **Battles kept**: the newest 20 a player (`LOG_KEPT`); one neither side keeps is forgotten. Attack ids
+  count down with time, so the log's first page is the newest.
+- **Its own refusals**: `update_required`, `bad_base`, `bad_clock`, `no_base` (nothing synced yet),
+  `no_battle` (a replay of an attack never fought).
+
+### The base in step
+
+The client's base is the one played on; the server keeps a copy that attacks are fought on, and changes
+it only by events (`core-economy.md`, **Events from a server**), each with the account's next number.
+
+1. The client sends the account and the number its base is at, with the base when it changed.
+2. A base behind the copy gets `events`, those in its `inbox` after that number. It applies them, is
+   saved at once, and sends itself again.
+3. A base at the copy's number is checked (`BaseSnapshot.check_save`; `bad_base`, the sentence logged
+   and not sent), refused as `bad_clock` when its time is more than 30 s ahead of the server's, and
+   stored as `BaseSnapshot.stored` with the next `rev`. What it shows is dropped from the inbox. A
+   player's refusals are logged once, until an upload of theirs is taken.
+
+A player's first base is linked to the account (`link`) as it is stored, and the same `link` comes back
+as an event. If that answer is lost, or the game is killed before the base is saved with it, no event
+leads from the base to the copy. So the host keeps, with the inbox, what the base said of itself before
+it was tied (`tied`: its account and number). While that stands, the same base (its sector's seed says
+so) from the same device, still saying just that, is told its `link` again; the events since follow once
+it shows the link. The first sync that shows it ends this, for good. After that a base with old numbers is
+an old base: a save put back from before a raid, as a phone's backup may do, is a `conflict`, and nothing
+the server did is undone by it.
+
+`conflict` is a base that does not lead to the copy: another account's, a new one in the place of a base
+stored, one from before events it had already shown, one ahead of the server, or another device's that has
+not the last `rev`. `superseded` is a
+device that is not the active one; the first sync of a run is `starting` and makes its device that.
+After either, and after a refusal, the client stops syncing and says so once (`sync_stopped`,
+`stopped`). An attack open then ends for it with `attack_failed`; at the server it expires. Nothing online
+can be asked for, and the base plays on.
+
+**The way out is `take_over()`**: the base there is becomes the account's in the place of whatever the
+server holds, tied to it at the number the server has reached (a `link` event), and this device the
+active one. The debug buttons' new bases take over at once, so no file ever has to be deleted. Asked for
+while another sync is on its way, it stands whatever that one answers.
+
+An attack this account has open ends with the other base: `attack_failed` (`taken_over`) on the device, and
+at the host closed as one never fought (`AttackRules.abandon`), so nothing of it comes to the new base and
+its target is held no longer. An attack on this account goes on, and what it takes, it takes from the new
+base.
+
+What the server did to the other base stays with that one, and events pending are dropped: a base that
+takes over while behind undoes them, a raid's loss as well as spoils (250 metal lost and back to 500, in
+one run). The screen that will offer the choice to a player has to say what is lost either way.
+
+**What an upload proves.** A base is checked for being possible, not for how it came to be. Its `seq` says
+only that the client knows the number, not that it applied the events: a forged upload made after a
+settlement can keep the army it spent, or undo a loss. Exactly once holds for an honest client. Uploads
+are trusted so until a server checks the economy command by command, which is open
+(`docs/project_overview.md` §3.2).
+
+### An attack, as the client carries it
+
+1. `find_targets(refresh)` → `targets_changed`; `scout(user_id)` → `scouted` or `scout_failed`.
+2. `begin_attack(user_id)` sends the base, then asks → `attack_ready(ticket)` or
+   `attack_failed(reason)`. `is_attacking()` is true from here until it is settled: the army is in it.
+3. The battle is fought on `ticket.setup`. `note_attack_command(command)` for each command it accepts,
+   which goes to `device.json` at most once a second and when the app is paused.
+4. `submit_attack(result)` with `BattleSim.result()` → `base_events` with the spoils, then
+   `attack_settled(outcome)`: the rule's outcome with `corrected`, and `cut_short`.
+5. `log_changed`, and a new set of targets.
+
+An attack with no session to submit it to waits for one. A game killed in mid-battle finds the attack in
+`device.json` at the next start and submits what was noted: the server fights it on to its end with the
+units deployed (`cut_short`). One never submitted, or after its `expires_at`, costs the points of a
+defeat and no units; whether it should cost more is an open rule. So does a beginning whose answers were
+all lost: the attack is open and nobody fights it.
+
+`fetch_replay(attack_id)` → `replay_ready(replay)` or `replay_failed`; `refresh_log()`.
+
+**Costs** on the development Mac with two maxed bases (363 buildings; the `pvp_core` scenario), the
+host's part on the fake's worker: `base_sync` 18 to 25 ms for 34 KB sent, `attack_begin` 14 to 22 ms for
+22 KB back, `attack_submit` 20 to 45 ms over the battle's own run for 10 KB sent, against the 256 KB
+limit. On the main thread, the client's part of a sync is about 1 ms and a pause 2.4 ms, the save
+included.
 
 ## The fake: `LocalBackend`
 
@@ -223,11 +356,34 @@ An `OnlineHost` in the game's own process, reached only as JSON text both ways.
   handler added with `add_rpc` runs on that thread, so it reads only what nothing else changes.
 - Answers come from `pump()`, which `_process` calls. Processing stops when nothing waits, so an idle
   fake costs nothing a frame.
-- Its file is written by a task 10 s after a change, and at once when the app is paused or the node
-  goes. A change counts as unsaved until a write has worked; one that fails is tried again every 10 s.
-  A file that is unreadable, of another version or of another shape gives a new server, with a
-  warning, and is written over. What is about to be written is first read as the next start will read
-  it; a text that could not be is not written, with an error, and the file stays as it was.
+- **What a request changed is in its file before the answer is given**, as with any server, so a game
+  killed at any moment finds the server at or ahead of its own base, never behind it. The request writes
+  the file itself, on the worker. When that fails no answer comes (`timeout`), nor any other while the
+  file is behind, and the next request or a pause tries again.
+- **A pause waits for nothing** and has nothing to write but after a failure. A request under way writes
+  what it did as it ends; its answer was not given yet, so asking again with the same `request_id`, or
+  a submission made anew from `device.json`, gives the one answer. Leaving the tree does wait.
+- **The file is read by a task** before the first request; the first frame does not wait for it. A file
+  that is unreadable, of another version or of another shape gives a new server, with a warning, and is
+  written over.
+- Nothing is written that could not be read back; with an error, the file stays as it was. Each object
+  and each answer is made into text and read back once, by the request that changed it
+  (`OnlineHost.answer`), so a write only puts the texts together.
+- **It stays small**: a real player keeps 20 battles, and the simulated ones are tidied after each
+  request (**The simulated world**). After 300 raids on maxed bases it is 0.9 MB, as after 20; reading it
+  takes 0.18 s on the development Mac and a write up to 12 ms, both on the worker.
+
+### The simulated world
+
+`SimulatedWorld` gives each account 60 players of its own, made from its user id alone: evenly over the
+Command Center levels that can be attacked, a new player's points give or take 300, a made-up name. They
+are stored as the account's first base is, a card and a guard each, and are players like any other to
+every rule. A base is laid out when one is first scouted or attacked (about 10 ms), from the expeditions'
+`even` outposts at its level, its Command Center at that level exactly, linked to its account, and
+holding 30 to 80% of what it can store. It produces from then on, as any stored base does. None of them
+ever attacks. Nobody plays them, so after a request that changed something `tidy` lets go of what only
+their own clients would ask for: all but the two newest rows of a log, a battle its attacker has let go
+of, and their inboxes. That is the fake's upkeep and no rule.
 
 ### Faults
 
@@ -264,6 +420,7 @@ a write leaves the file as it was. It is no guard against the power failing.
 ## Tests
 
 `test/net/`: `test_time_source.gd`, `test_online_host.gd`, `test_local_backend.gd` and
-`test_online_client.gd`. The runner has no frames, so `test/support/net.gd` pumps a backend's queue
+`test_online_client.gd`, with `test_online_rpcs.gd` (every function through the host's door, by the
+players of `test/support/online_world.gd`) and `test_simulated_world.gd`. The runner has no frames, so `test/support/net.gd` pumps a backend's queue
 to an answer. The `online_session` harness scenario runs the session in the game, through an outage
-and back.
+and back, and `pvp_core` an attack with no screen, under faults and through a killed client.

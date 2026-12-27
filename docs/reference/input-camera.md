@@ -21,8 +21,8 @@ material kit, `LowPolyMesh`, the shaders, the outlines, the view states, the wal
 3. `BaseView` (ground, scenery, building views), `IsoCamera` (made current), `WorldInput`,
    `Hud`, the `SystemMap` (`system_map`, hosted by the HUD through `hud.add_screen`, `hud.md`,
    **System map**, and given the base's camera, `base_camera`), then `PlacementController`, which is given the view, the camera and the clock
-   (`placement.clock = time_source.now`) and connected to the input signals. Then the `OnlineClient`
-   (`online`, `online.md`), on the backend this run uses.
+   (`placement.clock = time_source.now`) and connected to the input signals. The `OnlineClient`
+   (`online`, `online.md`), on the backend this run uses, is made once the state is installed (5).
 4. The HUD's signals are wired to the controller (`build_pressed` → `begin_place`,
    `confirm_pressed` → `confirm_place`, `cancel_pressed` → `cancel_place`, `upgrade_pressed` →
    `upgrade_selected`, `close_pressed` → `select(0)`, `reset_pressed` → `_reset_base`,
@@ -78,7 +78,8 @@ argument (after `--` on the command line, read from `OS.get_cmdline_user_args()`
 another file. The gate's headless boot and the harness pass one, so a tool run never opens
 the real save. Loading parses the JSON, calls `BaseState.from_dict`, then `advance_to(now)`
 for offline progress; an unreadable file starts a new base with a warning. `_reset_base`
-(the debug row's Reset base) creates a new base and saves at once.
+(the debug row's Reset base) creates a new base and saves at once; it and Template base tie the new
+base to the account the last one had (`_replace_base`).
 
 **The system map.** `open_system_map(quick = false)` (the HUD's Expedition button; `quick` from
 `_apply_expedition` and a refused battle, back from a battle) cancels any placement and selection,
