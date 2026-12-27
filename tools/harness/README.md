@@ -180,6 +180,12 @@ made an officer and put out, each learning of the other's doings from the server
 they are silent it is avenged, and the revenge cannot be. After each attack both read the league's board, the two of
 them alone on it with the server's points.
 
+`pair_chat_a` and `pair_chat_b`: two in one alliance talk, each hearing the other as it is said; the server is killed and
+started again, and what the first one back says is there for the second; then the second's connection alone is gone
+while the first says forty lines and one more as the second has joined and not got the lines yet; after each both hold
+the server's own lines, each once, and a line sent twice under one id is one line. Then the second is put out,
+hears nothing more, and can neither join, send nor list.
+
 `pair_attack_a` and `pair_attack_b`: with no simulated players the two are each other's only targets. One who has just
 been heard of is offered to nobody; silent for two minutes, each is offered the other; one is raided, its game
 closed, and while the attack is open a third player cannot attack it; it takes the loss as it starts again; both
@@ -448,6 +454,13 @@ template base, paid for once, searches and looks at others, joins an open one an
 asks to join a closed one and is answered, then leads: a simulated player asks, is accepted, promoted, demoted and
 put out, the settings change, the lead passes and the player leaves. Then all of it under heavy faults
 (`--backend-faults` sets others, for this part alone), a new start included, each thing asked for until it is so and done once. The server's file is measured in the log.
+
+`scenarios/chat.gd` (headless; `run_pair.sh chat --bots` on the loopback server) joins an open simulated alliance on
+the template base and reads what was said there, talks, hears its members as time goes on, says too much too fast and
+sends the line again, loses the server and finds what it missed, makes the client anew with nothing unread, then
+says thirty lines under heavy faults (`--backend-faults` sets others), each said once, and leaves, after which the room
+is shut to it. The lines held are compared with the server's own; the log has the bytes of a line and a page and what
+one line costs the fake with a full room.
 
 `scenarios/expedition_flow.gd` drives the expedition flow in the game (`docs/reference/hud.md`,
 **System map**; `docs/reference/battle-view.md`, **Expeditions**) on the debug build's Template
