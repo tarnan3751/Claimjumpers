@@ -303,8 +303,8 @@ refusal is `rejected` with the rule's code (`online-rules.md`), an argument of t
 - **The rules' stamp.** `battle_rules` (`main.battle_rules`, `BattleSim.rules_stamp`) other than the host's is
   `update_required`: the two would fight different battles.
 - **What is stored** is readable by: `base` and `battle_log` their owner, `player` everyone, `guard`,
-  `attacks`, `inbox`, `offers`, `away`, `alliance`, `alliance_name`, `member`, `notices` and `alliance_bots`
-  nobody. No client writes any of them.
+  `attacks`, `inbox`, `offers`, `away`, `alliance`, `alliance_name`, `member`, `notices`, `alliance_bots`
+  and `league_bots` nobody. No client writes any of them.
 - **One request's objects** (`OnlineObjects`): each is read with its version, and what a rule gives goes in one
   batch, every write against the version read, so of two requests that read the same object only one is stored
   and the other is a `conflict`. What was not read is only created (the version `*`, which Nakama takes for "if there
@@ -694,6 +694,18 @@ times in four, no when there is no room by then; and every 2 to 15 minutes one o
 comes to the one the account leads, or asks to when it is closed. Both are drawn from a seed with their time
 and done when the player's next sync or alliance call finds that time past, as if done then. They change
 nobody's role and put nobody out.
+
+**Their league** (`SimulatedLeague`). Two battles an hour among an account's own simulated players move the board while the
+player is away from it: no battle is run, but who meets whom and the stars are drawn, and the points move by
+`LeagueRules.points_for`, so none are made or lost, and the alliances' totals move with them. They are caught up with as
+the account asks for the board; a sync alone changes nothing: the first look notes the hour, and each hour since is drawn from its
+own seed, so it comes out the same looked at hour by hour or all at once. Of more than 72 hours the first are passed over,
+which bounds a call to 144 draws and a card for each of the sixty. The same calls at the same times give the same league,
+but looking at the board does change who raids later: raiders are picked by their points, which it has moved.
+
+**Two accounts on one server** (`--bots`) see one board, with each other and each other's simulated players on it; each
+moves only its own sixty. An answer is no longer for it. The time it takes goes with the players there are, since
+every card is sorted, which only the fake does (**The league's board**).
 
 ### Faults
 

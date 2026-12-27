@@ -7,6 +7,8 @@ extends RefCounted
 
 const BOARD := "league_board"
 
+## The simulated players' own battles, null where there are none.
+var bots: SimulatedLeague
 ## Whether raids of a player's time away are still to be fought: is_raided(user_id: String, at: int) -> bool.
 var is_raided: Callable
 ## Closes the attacks past their time that some players have a part in: close_late(user_ids: Array, at: int).
@@ -15,12 +17,14 @@ var close_late: Callable
 var _host: OnlineHost
 var _catalog: Catalog
 var _objects: OnlineObjects
+var _alliances: AllianceRpcs
 
 
-func _init(host: OnlineHost, catalog: Catalog, objects: OnlineObjects) -> void:
+func _init(host: OnlineHost, catalog: Catalog, objects: OnlineObjects, alliances: AllianceRpcs) -> void:
 	_host = host
 	_catalog = catalog
 	_objects = objects
+	_alliances = alliances
 	host.add_rpc(BOARD, _board)
 
 
@@ -36,5 +40,7 @@ func _board(user_id: String, _body: Dictionary, at: int) -> Dictionary:
 	close_late.call([user_id], at)
 	if is_raided.call(user_id, at):
 		return OnlineHost.failure(BackendResult.REJECTED, OnlineApi.ERR_RAIDED)
+	if bots != null:
+		bots.catch_up(_objects, _alliances, user_id, at)
 	var cards := _host.storage.all(AttackRules.PLAYER).map(func(object: Dictionary) -> Dictionary: return object["value"])
 	return OnlineHost.success(LeagueRules.board(_catalog, cards, user_id, OnlineApi.BOARD_TOP, OnlineApi.BOARD_AROUND))

@@ -41,6 +41,7 @@ func fill(rpcs: OnlineRpcs) -> void:
 	rpcs.missing_base = base_of
 	rpcs.is_raider = is_simulated
 	rpcs.alliances.bots = SimulatedAlliances.new(_catalog)
+	rpcs.league.bots = SimulatedLeague.new(_catalog)
 
 
 ## The id of an account's simulated player `index`, from 0.

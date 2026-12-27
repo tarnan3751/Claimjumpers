@@ -15,6 +15,8 @@ const OFFERS := "offers"
 const AWAY := "away"
 ## What each player's simulated alliances have done so far (SimulatedAlliances).
 const ALLIANCE_BOTS := "alliance_bots"
+## The hour each account's simulated players have fought their own battles up to (SimulatedLeague).
+const LEAGUE_BOTS := "league_bots"
 ## Who may read each collection (HostStorage.READ_*); no client writes any of them.
 const READ := {
 	AttackRules.BASE: HostStorage.READ_OWNER, AttackRules.PLAYER: HostStorage.READ_PUBLIC,
@@ -22,7 +24,7 @@ const READ := {
 	AttackRules.BATTLE_LOG: HostStorage.READ_OWNER, INBOX: HostStorage.READ_NONE, OFFERS: HostStorage.READ_NONE,
 	AWAY: HostStorage.READ_NONE, AllianceRules.ALLIANCE: HostStorage.READ_NONE,
 	AllianceRules.NAME: HostStorage.READ_NONE, AllianceRules.MEMBER: HostStorage.READ_NONE,
-	ALLIANCE_BOTS: HostStorage.READ_NONE,
+	ALLIANCE_BOTS: HostStorage.READ_NONE, LEAGUE_BOTS: HostStorage.READ_NONE,
 }
 
 var _storage: HostStorage

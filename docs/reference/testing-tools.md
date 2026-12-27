@@ -139,7 +139,8 @@ players through the client, under faults and through a killed client, and logs t
 shield, the game killed while they are fought, and what they cost.
 
 `test/net/test_revenge.gd` avenges attacks at the host's door: the right to it, what uses it up and what does not, two at
-once, late attacks and raids first, simulated raiders; `test/net/test_league.gd` asks for the league's board.
+once, late attacks and raids first, simulated raiders; `test/net/test_league.gd` asks for the league's board and has
+the simulated players move it, caught up with at once or hour by hour.
 
 `tools/harness/run_pair.sh` runs one scenario, or two at once, on the loopback server (`online.md`, **The
 loopback server**), which it starts on a free port with a store in the run's folder, waits for, and stops
