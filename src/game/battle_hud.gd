@@ -13,7 +13,8 @@ extends CanvasLayer
 ##   the attacker brought, then, after an ink divider, a card per ability, in one strip that scrolls
 ##   sideways and fades where it is cut (Hud.StripFade). A card shows its picture (ModelPreview, the
 ##   unit at the attacker's level's tier) or its emblem on its header block, its name on a slanted
-##   strip and how many are left on a yellow chip; a press selects it (BattleView.select_unit,
+##   strip and how many are left on a yellow chip, and, of units that other players lent, how many of those are
+##   left on a paper chip over its top edge until they are spent, the first of their type to go; a press selects it (BattleView.select_unit,
 ##   select_ability) or, pressed again, lets it go. The first type is selected at the start, raised
 ##   with a cyan border and a cyan name strip; a type run out is let go and its card turns grey.
 ## - When the battle ends, the result over the battle dimmed with ink: a banner, yellow for a
@@ -69,6 +70,11 @@ const COUNT_AT := Vector2(-4, -6)
 const CHIP_PAD := Vector2(7, 1)
 const CHIP_BORDER := 3.0
 const CHIP_SHADOW := Vector2(3, 3)
+## The chip of a type's units that others gave: its text's upper left corner from the card's, over its top edge so
+## that it stays clear of the picture's face (as far as the strip has room for with the card raised), and the room
+## round it.
+const LENT_AT := Vector2(7, -4)
+const LENT_PAD := Vector2(7, 2)
 ## The tray's cards: between two, the room round them in the strip (left, top, right, bottom: the
 ## raised card and the bursts above, the shadows and turns below), the divider between the units
 ## and the abilities.
@@ -217,6 +223,11 @@ class DeployCard:
 	var picture: Control
 	var title: Label
 	var count: Label
+	## How many are left of the units others gave, the first to be deployed; null for none, hidden once they are gone. `brought` and
+	## `lent` are how many there were of the type, and of those.
+	var lent_left: Label
+	var brought: int = 0
+	var lent: int = 0
 	## Its header's colour and which way it turns (0 or 1).
 	var tint: Color
 	var alternate: int = 0
@@ -225,13 +236,15 @@ class DeployCard:
 
 
 ## What a deploy card draws over its picture, as one triangle array (HudIcon.Pen): the name's
-## slanted strip (ink, cyan when selected, the dark strip when spent) and the count's yellow chip.
+## slanted strip (ink, cyan when selected, the dark strip when spent), the count's yellow chip and, while any is left
+## of the units others gave, a paper one.
 ## Redrawn when its labels are laid out or its state changes, never per frame.
 class DeployArt:
 	extends Control
 
 	var title: Label
 	var count: Label
+	var lent: Label
 	var strip: Color = Hud.INK
 
 	func _draw() -> void:
@@ -242,6 +255,10 @@ class DeployArt:
 		var chip := BattleHud.CHIP_PAD
 		InkBox.slab(pen, _place_of(count), Rect2(Vector2.ZERO, count.size).grow_individual(chip.x, chip.y, chip.x,
 			chip.y), Hud.SLANT, Hud.GOLD, BattleHud.CHIP_BORDER, BattleHud.CHIP_SHADOW)
+		if lent != null and lent.visible:
+			var room := BattleHud.LENT_PAD
+			InkBox.slab(pen, _place_of(lent), Rect2(Vector2.ZERO, lent.size).grow_individual(room.x, room.y, room.x, room.y),
+				Hud.SLANT, Hud.PAPER, BattleHud.CHIP_BORDER, BattleHud.CHIP_SHADOW)
 		pen.draw(self)
 
 	func _place_of(control: Control) -> Transform2D:
@@ -376,6 +393,12 @@ func ability_count(ability: String) -> String:
 ## A deploy card's count left, "×40".
 func card_count(unit: String) -> String:
 	return _cards[unit].count.text
+
+
+## What a deploy card says is left of the units others gave, "3 LENT"; "" with none.
+func card_lent(unit: String) -> String:
+	var lent := _cards[unit].lent_left
+	return lent.text if lent != null and lent.visible else ""
 
 
 ## A deploy card's picture, null until rendered (always, headless).
@@ -657,6 +680,7 @@ func _build_tray() -> void:
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		_cards[unit] = _card(row, i % 2, MaterialKit.ARMY, picture, PICTURE_SIZE, _catalog.unit_name(unit),
 			_on_card.bind(unit))
+		_add_lent(_cards[unit], unit)
 	_ability_bar = _row(row, CARD_GAP)
 	_ability_bar.alignment = BoxContainer.ALIGNMENT_BEGIN
 	var divider := ColorRect.new()
@@ -749,6 +773,21 @@ func _card(row: Control, alternate: int, tint: Color, picture: Control, picture_
 	card.count.resized.connect(card.art.queue_redraw)
 	card.art.count = card.count
 	return card
+
+
+## A deploy card's chip of the units others gave, when there are any of the type.
+func _add_lent(card: DeployCard, unit: String) -> void:
+	card.lent = _view.units_lent(unit)
+	if card.lent == 0:
+		return
+	card.brought = _view.sim.left_to_deploy(unit)
+	card.lent_left = Label.new()
+	card.lent_left.theme_type_variation = &"DeployLent"
+	card.lent_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.lent_left.position = LENT_AT
+	card.face.add_child(card.lent_left)
+	card.lent_left.resized.connect(card.art.queue_redraw)
+	card.art.lent = card.lent_left
 
 
 ## The width of `text` in the label variation `variation`, measured with the theme's fonts.
@@ -923,6 +962,12 @@ func _set_left(card: DeployCard, left: int) -> void:
 	var spent := left == 0 or card.left == 0
 	card.left = left
 	card.count.text = "×%d" % left
+	if card.lent_left != null and card.lent_left.visible:
+		var lent := maxi(0, card.lent - (card.brought - left))
+		card.lent_left.text = "%d LENT" % lent
+		if lent == 0:
+			card.lent_left.hide()
+			card.art.queue_redraw()
 	if spent:
 		_show_card(card)
 

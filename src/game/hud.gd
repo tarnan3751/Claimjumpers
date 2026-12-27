@@ -5516,6 +5516,7 @@ func _make_theme() -> Theme:
 	_label_variation(ui, &"DeployNameTight", 19, TEXT, 0, DISPLAY_FONT)
 	_label_variation(ui, &"DeployNameSmall", 17, TEXT, 0, DISPLAY_FONT)
 	_label_variation(ui, &"DeployCount", 20, INK, 0, DISPLAY_FONT)
+	_label_variation(ui, &"DeployLent", 17, INK, 0, DISPLAY_FONT)
 	# The End confirmation, on the floating panel (PanelContainer's): its title; Keep fighting takes
 	# ConfirmButton, End battle EndButton.
 	_label_variation(ui, &"BattleTitle", 30, TEXT, 0, DISPLAY_FONT)

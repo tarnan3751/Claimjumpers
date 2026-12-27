@@ -842,7 +842,7 @@ func _on_player_attack_pressed(target_id: String) -> void:
 	if online.is_attacking():
 		hud.show_message(OnlineText.reason(AttackRules.ERR_ATTACKING, ""), Hud.ToastKind.REFUSAL)
 		return
-	if state.housing_used() == 0:
+	if state.housing_used() == 0 and state.reinforcements_used() == 0:
 		hud.show_message("Train some units first", Hud.ToastKind.REFUSAL)
 		return
 	_set_setting_off(target_id)

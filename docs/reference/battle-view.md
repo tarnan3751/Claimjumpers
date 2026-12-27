@@ -87,6 +87,9 @@ command the sim takes by `commanded(command)`, the command with its tick, which 
 as it comes, so that a game killed in mid-battle has fought what it had; and `ended` gives the client the
 result to submit. The base then changes by the server's events alone, never by `raid_result`.
 
+Units other members of the alliance gave are in the army and deployed like the rest; the deploy cards say how many of a
+type are left of them (`hud.md`, **Battle HUD**). With them alone, and no unit in the Hangars, an attack can begin.
+
 The defender is drawn as a rival colony (**The faction tint**) on their own planet: `world_hue`, the hue of
 the planet the map shows (`RaidTargets.player_hue(user_id)`), set before `setup`, gives the field that
 planet's colours (`GroundPalette.of_player`) and one of the dry kinds of land (`Biome.of_player`, from the
@@ -765,7 +768,8 @@ two-finger pan zooms and pans the base's `IsoCamera`, bounded to the field.
 - **Queries** for the HUD and the harness: `building_type(id)`, `building_centre(id)` (on the
   ground), `is_revealed_defence(id)` (a drawn defence not hidden now), `is_shown_disabled(id)` (an
   EMP's grey on it), `cast_ability` and `deploy_unit` (what is selected), `cast(ability, cell)`,
-  `select_ability(ability)`, `select_unit(unit)`, `abilities_brought()`, `units_brought()`.
+  `select_ability(ability)`, `select_unit(unit)`, `abilities_brought()`, `units_brought()`, `units_lent(unit)` (how many of a
+  type others gave the attacker).
 
 - **Selecting.** `select_unit(unit)` (the deploy tray's unit cards) sets `deploy_unit`, the type a tap or
   a drag deploys; "" selects none. While one is selected the ground shows the deploy mask: a

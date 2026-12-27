@@ -426,6 +426,13 @@ counted, 250 walls, 21 traps), with the machine shared with other runs (load ave
 - The worst case found, 280 Rangers given a thousand times their hull so all of them walk and
   fight for the whole 180 s: 1.1 to 1.6 s.
 
+**With reinforcements** an attack on a player has up to 320 housing, the Hangars' 280 and the Beacon's 40. Measured on
+2026-12-27 on the template base, every unit at its top level, five seeds, each tick the fastest of three runs: the slowest
+tick is 1.26 to 1.28 ms with 40 Rangers more, against 1.19 to 1.29 ms with the 280 above, and a battle 181 to 189 ms against
+146 to 161. In the view, 200 ticks in at camera size 44 (the `profile` scenario): 540 draw calls and at most 1.64 million
+primitives against 546 and 1.54 million, 1.1 to 1.3 ms of render CPU against 1.5, and a frame of 6.3 to 6.6 ms against 6.5: all
+within the ceilings (`docs/vision.md` §6).
+
 Most of the worst case is the unit phase (walking, attack cooldowns and about 530 path searches),
 then the defences' nearest-unit searches.
 

@@ -1732,6 +1732,12 @@ func units_brought() -> PackedStringArray:
 	return names
 
 
+## How many of the units of a type brought others gave the attacker (attacker.reinforcements): of a type deployed
+## the first (AttackRules.settle).
+func units_lent(unit: String) -> int:
+	return BattleMath.whole((battle_setup["attacker"].get("reinforcements", {}) as Dictionary).get(unit, 0))
+
+
 ## Where a shot leaves building `id`: its next muzzle socket (its weapon record's sockets in turn, as
 ## many as its model has), kicking an aiming head back by the record's `recoil` (BuildingView.fired),
 ## or its centre MUZZLE_SHARE of its height up when it has none.
