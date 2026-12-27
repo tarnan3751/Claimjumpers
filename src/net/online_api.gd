@@ -17,6 +17,9 @@ const ERR_NO_BASE := "no_base"
 const ERR_NO_BATTLE := "no_battle"
 ## Why an attack ended on this device alone: another base has taken the place of the one that fought it.
 const TAKEN_OVER := "taken_over"
+## Why there is no session with a server that answers (OnlineClient.offline_reason): its clock and this
+## device's disagree by more than either could be right about (TimeSource.BELIEVED_SECONDS).
+const ERR_CLOCK := "clocks_disagree"
 ## A notification's code: this player's base was attacked.
 const NOTICE_ATTACKED := 1
 ## The battles kept a player, newest first.

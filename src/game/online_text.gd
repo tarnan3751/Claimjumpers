@@ -32,6 +32,7 @@ const REASONS := {
 	"no_base": "The server has no base of yours",
 	"bad_base": "The server did not take your base",
 	"bad_clock": "Your base is ahead of the server",
+	"clocks_disagree": "The server's clock and this device's disagree",
 }
 
 ## Why the sync has stopped, for the system map's chip: what happened, in STOPPED's words or STOPPED_ELSE, and
@@ -62,7 +63,7 @@ static func no_players(client: OnlineClient, needs_cc: int, now: int) -> String:
 		OnlineClient.Status.CONNECTING:
 			return "Connecting"
 		OnlineClient.Status.OFFLINE:
-			return "Offline"
+			return reason(client.offline_reason, "Offline")
 	if not client.targets.is_empty():
 		return ""
 	if needs_cc > 0:

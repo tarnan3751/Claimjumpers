@@ -200,3 +200,24 @@ func test_the_override_is_the_clock_and_no_server_moves_it() -> void:
 	assert_eq(source.now(), 700)
 	at[0] = 600
 	assert_eq(source.now(), 700, "never backwards")
+
+
+func test_a_servers_time_is_believed_within_two_days_of_the_devices() -> void:
+	var most := TimeSource.BELIEVED_SECONDS
+	for off: int in [0, 1, -1, 3600, most, -most]:
+		var source := SetDevice.new()
+		assert_true(source.heard(source.device + off), "%+d s" % off)
+		assert_eq(source.now(), source.device + maxi(off, 0))
+	for given: int in [1_000_000 + most + 1, 1_000_000 - most - 1, Backend.MAX_NUMBER, 0, -1, -Backend.MAX_NUMBER]:
+		for in_session: bool in [false, true]:
+			var source := _in_session() if in_session else SetDevice.new()
+			var asked := [0]
+			source.rebase_needed.connect(func(_at: int) -> void: asked[0] += 1)
+			assert_false(source.heard(given), str(given))
+			_run(source, 10)
+			assert_eq([source.now(), asked[0]], [1_000_010, 0], "%d: the clock goes on as it was" % given)
+	# It is the device's clock now that counts, not when the base was last played.
+	var away := SetDevice.new()
+	away.start_from(away.device - 300 * 24 * HOURS)
+	assert_true(away.heard(away.device + 5))
+	assert_eq(away.now(), 1_000_005)

@@ -1134,3 +1134,161 @@ func test_notices_of_any_shape_are_heard() -> void:
 	client._on_notice({"code": OnlineApi.NOTICE_ATTACKED})
 	assert_eq(client._next_at, 0)
 	_done()
+
+
+## A server whose time cannot be right moves nothing: there is no session with it, the client says why, and it
+## tries again by the back-off.
+func test_a_server_with_an_impossible_clock_is_not_played_on() -> void:
+	var device := int(Time.get_unix_time_from_system())
+	time.override = Callable()
+	for off: int in [TimeSource.BELIEVED_SECONDS + 100, -TimeSource.BELIEVED_SECONDS - 100, Backend.MAX_NUMBER - device - 4000]:
+		net.at = device + off
+		client._retry_seconds = OnlineClient.RETRY_MIN_SECONDS
+		var waits: Array[int] = []
+		for i: int in 3:
+			_beat()
+			assert_eq([client.status, client.offline_reason], [OnlineClient.Status.OFFLINE, OnlineApi.ERR_CLOCK], "%+d s" % off)
+			waits.append(roundi((client._next_at - Time.get_ticks_msec()) / 1000.0))
+		assert_eq(waits, [2, 4, 8] as Array[int])
+		assert_true(absi(time.now() - device) < 60, "the clock is the device's still")
+	assert_false(statuses.has(OnlineClient.Status.ONLINE))
+	net.at = device + 100
+	_beat()
+	assert_eq([client.status, client.offline_reason], [OnlineClient.Status.ONLINE, ""])
+	# One whose clock jumps in a session: the time goes on from where it was.
+	net.at = device + 40 * 24 * 3600
+	_beat()
+	assert_eq([client.status, client.offline_reason], [OnlineClient.Status.OFFLINE, OnlineApi.ERR_CLOCK])
+	assert_true(absi(time.now() - device - 100) < 60)
+	backend.set_down(true)
+	_beat()
+	assert_eq(client.offline_reason, "", "a server not found is only that")
+	_done()
+
+
+## The device's clock moved by hand, days off and back.
+class MovedDevice extends TimeSource:
+	var off: int = 0
+
+	func device_now() -> int:
+		return super() + off
+
+
+## Runs `ask` with the answer to `call_name` refused for its time `times` times, the device's clock or the
+## server's having jumped as it came and stood right again by the next: how often it was refused.
+func _refused_for_its_time(server: Bent, call_name: String, how: String, times: int, ask: Callable) -> int:
+	var refused := [0]
+	var moved := time as MovedDevice
+	server.target = call_name
+	server.bend = func(payload: Dictionary) -> Dictionary:
+		moved.off = 0
+		if refused[0] < times:
+			refused[0] += 1
+			if how == "device":
+				moved.off = 40 * 24 * 3600
+			else:
+				payload["server_time"] += 40 * 24 * 3600
+		return payload
+	ask.call()
+	_idle()
+	moved.off = 0
+	return refused[0]
+
+
+func _play_by_the_clock() -> Bent:
+	time = MovedDevice.new()
+	net.at = int(Time.get_unix_time_from_system())
+	_play()
+	client.free()
+	var server := Bent.new()
+	backend = server
+	backend.setup("", net.clock, FaultPlan.new(), catalog)
+	_client()
+	_beat()
+	heard.clear()
+	return server
+
+
+func test_an_attack_submitted_to_a_clock_not_believed_is_submitted_again() -> void:
+	for how: String in ["device", "server"]:
+		var server := _play_by_the_clock()
+		_raid()
+		var result := _fight(ticket)
+		heard.clear()
+		assert_eq(_refused_for_its_time(server, "attack_submit", how, 1, client.submit_attack.bind(result)), 1)
+		assert_eq([client.status, client.offline_reason], [OnlineClient.Status.OFFLINE, OnlineApi.ERR_CLOCK], how)
+		assert_true(client.is_attacking() and heard.is_empty(), "%s: kept, and nothing said of it: %s" % [how, heard])
+		assert_true(Backend.read_json(FileAccess.get_file_as_string(device_path)).has("attack"), "in the device's file too")
+		_beat()
+		assert_eq([heard.count("settled"), heard.has("failed " + BackendResult.INTERNAL), client.is_attacking()], [1, false, false], how)
+		assert_eq([outcome["corrected"], outcome["stars"], state.online_seq], [false, result["stars"], 1], "as it was fought, once")
+		assert_eq(outcome["deployed"], result["deployed"])
+	_done()
+
+
+## A beginning refused for its time has failed, there and then: nothing of it waits for a later session.
+func test_an_attack_begun_by_a_clock_not_believed_has_failed() -> void:
+	for how: String in ["device", "server"]:
+		var server := _play_by_the_clock()
+		var target: String = client.targets[0]["user_id"]
+		assert_eq(_refused_for_its_time(server, "attack_begin", how, 1, client.begin_attack.bind(target)), 1)
+		assert_eq(heard, ["failed " + BackendResult.TIMEOUT] as Array[String], how)
+		assert_eq([client.status, client.offline_reason], [OnlineClient.Status.OFFLINE, OnlineApi.ERR_CLOCK])
+		assert_eq([client.is_attacking(), client.committed()], [false, {"units": {}, "abilities": {}}], "no unit is out on it")
+		assert_false(Backend.read_json(FileAccess.get_file_as_string(device_path)).has("attack"))
+		# The clock right again, a first sync that fails or does not: the game hears no more of it.
+		server.target = "base_sync"
+		server.bend = func(_payload: Dictionary) -> Dictionary: return {}
+		_beat()
+		server.target = ""
+		for i: int in 3:
+			_beat()
+		assert_true(client.is_online())
+		assert_eq([heard.count("ready"), client.is_attacking()], [0, false], how)
+		# At the server it stands until its time is up, and costs a defeat.
+		client.begin_attack(target)
+		_idle()
+		assert_true(heard.has("failed " + Matchmaking.ERR_NOT_OFFERED), "its set is used up: %s" % str(heard))
+		var points: int = client.player["points"]
+		net.at += 2000
+		(time as MovedDevice).off = net.at - int(Time.get_unix_time_from_system())
+		_beat()
+		client.mark_changed()
+		_beat()
+		assert_true(client.player["points"] < points, "%d, then %d points" % [points, client.player["points"]])
+	_done()
+
+
+## A take-over asked for while the beginning is on its way, whose answer is then refused for its time.
+func test_a_take_over_during_a_beginning_refused_for_its_time() -> void:
+	var server := _play_by_the_clock()
+	server.target = "attack_begin"
+	server.bend = func(payload: Dictionary) -> Dictionary:
+		client.take_over()
+		payload["server_time"] += 40 * 24 * 3600
+		return payload
+	client.begin_attack(client.targets[0]["user_id"])
+	_idle()
+	server.target = ""
+	for i: int in 3:
+		_beat()
+	assert_eq([heard.count("ready"), heard.count("failed " + BackendResult.TIMEOUT), client.is_attacking()], [0, 1, false], str(heard))
+	assert_true(client.is_online() and client.stopped == "")
+	_done()
+
+
+## A ticket is a battle only while its time runs: one whose answer came after it is a failure.
+func test_a_ticket_past_its_end_is_no_battle() -> void:
+	for past: int in [-1, 0, 7130]:
+		var server := _play_by_the_clock()
+		server.target = "attack_begin"
+		server.bend = func(payload: Dictionary) -> Dictionary:
+			payload["expires_at"] = time.now() - past
+			return payload
+		client.begin_attack(client.targets[0]["user_id"])
+		_idle()
+		if past < 0:
+			assert_eq([heard, client.is_attacking()], [["ready"] as Array[String], true], "a second left")
+		else:
+			assert_eq([heard, client.is_attacking()], [["failed " + BackendResult.TIMEOUT] as Array[String], false], "%d s ago" % past)
+	_done()

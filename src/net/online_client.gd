@@ -76,6 +76,9 @@ const ROUNDS := 5
 const JOURNAL_MSEC := 1000
 
 var status: Status = Status.OFF
+## Why the client is OFFLINE when there is more to say than that no server was found: OnlineApi.ERR_CLOCK;
+## else "". Set before status_changed.
+var offline_reason: String = ""
 ## Who is signed in; kept while offline, null before the first sign-in.
 var session: OnlineSession
 ## Why the base is no longer kept in step; "" while it is.
@@ -231,6 +234,7 @@ func _notification(what: int) -> void:
 
 
 func _connect_session() -> void:
+	offline_reason = ""
 	_set_status(Status.CONNECTING)
 	var result := await _sign_in()
 	if result.ok:
@@ -239,8 +243,9 @@ func _connect_session() -> void:
 		result = await _tried(_backend.open_socket, TRIES)
 	_socket_lost = false
 	if not result.ok:
-		_lose_session()
+		_lose_session(offline_reason)
 		return
+	offline_reason = ""
 	_set_status(Status.ONLINE)
 	await _begin_session()
 	# Only now: a server that takes every sign-in and answers nothing after it is one to ask less and less.
@@ -287,7 +292,9 @@ func _open_socket_again() -> void:
 ## server does not know the token of made once more after signing in again, the server's time taken
 ## from the answer, and the session given up when the server was not reached, did not answer or
 ## would not sign this device in again. It is made `tries` times at most while no answer comes (_tried). An
-## answer that is not of its function's shape (OnlineShapes) is `internal`, and nothing of it is taken.
+## answer that is not of its function's shape (OnlineShapes) is `internal`, and nothing of it is taken. So is
+## one with a time not to be believed (TimeSource.heard), its `message` OnlineApi.ERR_CLOCK, and a server that
+## gives one is not played on.
 func _call_rpc(id: String, body: Dictionary = {}, tries: int = 1) -> BackendResult:
 	if session.expires_at - _time.now() <= RENEW_SECONDS:
 		var renewed := await _backend.refresh_session(session.refresh_token)
@@ -303,19 +310,23 @@ func _call_rpc(id: String, body: Dictionary = {}, tries: int = 1) -> BackendResu
 		result = await _tried(_backend.call_rpc.bind(id, body), tries - 1)
 	if result.ok and not OnlineShapes.is_answer(id, result.payload):
 		result = BackendResult.failure(BackendResult.INTERNAL, "that is no answer of '%s'" % id)
-	if result.ok:
-		_time.heard(result.server_time)
+	if result.ok and not _time.heard(result.server_time):
+		result = BackendResult.failure(BackendResult.INTERNAL, OnlineApi.ERR_CLOCK)
+		_lose_session(OnlineApi.ERR_CLOCK)
 	elif _is_unheard(result) or result.code == BackendResult.UNAUTHENTICATED:
 		_lose_session()
 	return result
 
 
 ## A call that changes something: made again, with the one request_id, while no answer comes, since the
-## one that never came may have been to a call that took effect.
+## one that never came may have been to a call that took effect. So may one whose answer is refused for its
+## time, which is a `timeout` too.
 func _change(id: String, body: Dictionary) -> BackendResult:
 	_requests += 1
 	body["request_id"] = "%s-%d" % [_run_id, _requests]
 	var result := await _call_rpc(id, body, TRIES)
+	if result.code == BackendResult.INTERNAL and result.message == OnlineApi.ERR_CLOCK:
+		return BackendResult.failure(BackendResult.TIMEOUT, OnlineApi.ERR_CLOCK)
 	return result
 
 
@@ -341,7 +352,8 @@ func _on_socket_closed(_reason: String) -> void:
 	_next_at = Time.get_ticks_msec() + _retry_seconds * 1000
 
 
-func _lose_session() -> void:
+func _lose_session(reason: String = "") -> void:
+	offline_reason = reason
 	_time.session_lost()
 	_set_status(Status.OFFLINE)
 	if _busy and _next_at > 0:
@@ -594,6 +606,9 @@ func _begin(user_id: String) -> void:
 			# Asked for meanwhile: the attack is the last base's, and closes with it.
 			attack_failed.emit(OnlineApi.TAKEN_OVER)
 			return
+		# One whose time is up is no battle any more, however its answer came to be so late.
+		if result.ok and int(result.payload["expires_at"]) <= _time.now():
+			result = BackendResult.failure(BackendResult.TIMEOUT, "the attack is over already")
 		if result.ok:
 			var ticket := result.payload
 			_attack = {"attack_id": ticket["attack_id"], "commands": [], "claimed": {}}

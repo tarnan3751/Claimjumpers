@@ -23,6 +23,11 @@ signal rebase_needed(server_time: int)
 ## The longest a base stands still while the server catches up: past what two honest clocks differ
 ## by, short enough to pass unseen.
 const HOLD_SECONDS := 30
+## The furthest a server's time may be from the device's clock and still be believed: two days, more than
+## a time zone or a date set wrong. A server is one more thing that can be broken or not what it seems, and
+## the base is advanced to the time it gives and saved so: one far ahead would finish every timer there
+## is and leave the base standing still for years.
+const BELIEVED_SECONDS := 2 * 24 * 3600
 
 ## Replaces the device's clock when set, and the server's with it: the harness's clock, which moves
 ## only when a scenario says.
@@ -84,11 +89,15 @@ func resumed() -> void:
 	_paused = false
 
 
-## The server's time, just heard. The answer's way back is not counted: it is well under a second,
-## and it can only make the clock late, never early.
-func heard(server_time: int) -> void:
-	if override.is_valid() or server_time <= 0:
-		return
+## The server's time, just heard; false, and nothing changed, when it is no time or further than
+## BELIEVED_SECONDS from the device's clock as it is now. How long the base has been left does not come into
+## it. The answer's way back is not counted: it is well under a second, and it can only make the clock late,
+## never early.
+func heard(server_time: int) -> bool:
+	if override.is_valid():
+		return true
+	if server_time <= 0 or absi(server_time - device_now()) > BELIEVED_SECONDS:
+		return false
 	_last = now()
 	if _paused:
 		_begin_pause()
@@ -97,6 +106,7 @@ func heard(server_time: int) -> void:
 	_heard_msec = _counter()
 	if _last - server_time > HOLD_SECONDS:
 		rebase_needed.emit(server_time)
+	return true
 
 
 ## The session is gone: the time goes on from where the session's clock stands, by the device's. How
