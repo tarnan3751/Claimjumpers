@@ -55,7 +55,7 @@ notifications.
 | 5 | Attacked while away: simulated raids, shields, the defence log and its replays | Built 2026-12-27 |
 | 6 | Revenge and the league: the rules, the host's functions and the client's calls; Revenge in the Battle log and the league's screen | Built 2026-12-27 |
 | 7 | Alliances: the rules, the host's functions, the client's calls and the simulated ones; and the alliance's screen | Built 2026-12-27 |
-| 8 | Chat: the rules, the host's channels and their guards, the client's room and the simulated members' talk built 2026-12-27; the screen to come | In progress |
+| 8 | Chat: the rules, the host's channels and their guards, the client's room and the simulated members' talk; and its tab in the alliance's panel | Built 2026-12-27 |
 | 9 | Donations | Planned |
 
 Shields come with the simulated raids, which would drain a base without them; chat before donations,
@@ -384,7 +384,16 @@ seconds; the words refused, none yet. And as choices:
   out of the newest hundred. A wait before joining again would belong to the rules of alliances.
 - A demotion is told to its player alone.
 
-Left for later slices: the screen with its badge, who is in the room at the moment, muting and reporting; a request
+**On the screen**, the slice's second half (`docs/reference/hud.md`, **Alliance**, **Chat**):
+
+- **A tab of the alliance's panel**, which opens on it when something is unread, and one badge for all that waits in the alliance.
+- **A list keeps its place** unless it is at its foot, so nobody loses the line they are reading to one that comes.
+- **A line can be sent with no session or no room yet**, since the client says on the line itself what became of it, and the player
+  has the text still.
+- **The list is the player's while they hold it.** Writing a scroll ends the engine's drag and its throw, so rows are built over the
+  first frames and never on the way up, and whatever would move the list waits until it is let go.
+
+Left for later slices: who is in the room at the moment, muting and reporting; a request
 for units as a kind of line (slice 9).
 
 ## 12. To check before the adapter
