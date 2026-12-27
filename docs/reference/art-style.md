@@ -2470,14 +2470,15 @@ raid's, the two opened in turn (medians 260 and 261 ms headless; the scenario ch
 The planetary system screen's planets (`docs/plans/planetary-system.md`, §3.2): `PlanetModels`
 (`src/game/planet_models.gd`) makes them as nodes, the builders in `src/game/models/planets.gd`
 make their parts; `SpaceBackdrop` (`src/game/space_backdrop.gd`) makes the space behind them, drawn
-by `backdrop.gdshader`. Three calls return a node at the
-origin, pole up (+Y; a target's tilted), its body and its ink outline set with their materials, and
-three say what a target planet will be without building it:
+by `backdrop.gdshader`. Its calls return a planet or the sky at the
+origin, pole up (+Y; a target's tilted), its body and its ink outline set with their materials, or
+say what a planet will be without building it:
 
 | Call | What |
 | --- | --- |
 | `home(cc_level)` | the home planet, radius `HOME_RADIUS` (1.2), at Command Center 1 to 10 (clamped) |
-| `target(seed, radius, band, kind, cleared)` | a raid target's planet of `radius` (the screen passes `target_radius(seed)`; clamped to `TARGET_RADII`, 0.4 to 1.3, the range the kit is drawn for, everything on it, the colony included, keeping its proportion to the radius across it), its look from `seed`, fortified by `band` (`"easy"`, `"even"`, `"hard"`), dark and smoking when `cleared`; `kind` (`"outpost"`, `"player"`) draws the same for now. What it holds is not drawn: its label and sheet say it |
+| `target(seed, radius, band, kind, cleared)` | a raid target's planet of `radius` (the screen passes `target_radius(seed)`; clamped to `TARGET_RADII`, 0.4 to 1.3, the range the kit is drawn for, everything on it, the colony included, keeping its proportion to the radius across it), its look from `seed`, fortified by `band` (`"easy"`, `"even"`, `"hard"`), dark and smoking when `cleared`; `kind` names the node. What it holds is not drawn: its label and sheet say it |
+| `player_data(seed, radius, cc, hue)` | another player's planet of `radius` at their Command Center (**Another player's planet**), as arrays for `node(data)`; any thread. `player_reach(radius)` is its reach |
 | `target_radius(seed)` | the radius the seed's planet is drawn at, world units, 0.45 to 1.25 (`TARGET_SIZES`) |
 | `target_reach(seed, radius)` | how far anything of that planet at `radius` reaches from its centre over its whole motion, world units (below) |
 | `ground_colours(seed)` | that planet's ground colours, [ground, second, glow], from its plan alone (`Builders.ground_colours`): its base colour; its second colour (an ice, molten or crystal world, which has no second ground, its feature colour); its feature colour. A raid on it draws its landscape from them (**A planet's ground**) |
@@ -2529,7 +2530,8 @@ and its arrays scaled to `HOME_RADIUS`.
 **The home planet.** Its ground is the base's: the shell in `TERRAIN` with patches of `FIELD_LIGHT`
 and `FIELD_DARK`, craters with `TERRAIN_DARK` floors pressed in and `TERRAIN_LIGHT` rims, mesas in
 `ROCK` and `ROCK_LIT` raised, and the base's three outcrops (crystal, metal and antimatter shards)
-out on the plains; it alone wears the violet as its body colour, and it alone has a built ring.
+out on the plains; it alone wears the violet as its body colour, and only it and another player's
+planet have a built ring.
 Round its pole the colony, in the tier of its Command Center level (`BuildingModels.tier_for_cc`),
 and round it what it has built; each level adds a step that reads when the planet is small:
 
@@ -2548,6 +2550,36 @@ and round it what it has built; each level adds a step that reads when the plane
 
 The colony stays bright on the violet ground at every tier (orange, chrome and gold domes, cyan,
 gold and light violet bands), as **Tiers** asks of the buildings.
+
+**Another player's planet** is the home planet's design at that player's Command Center level in a
+lighter build (`build_player`, on the home planet's own ground painter, places and ladder), so it reads
+as somebody's home: its domes and tower in the tier's own paint (orange, chrome or gold), the beacon,
+the dock at level 4 and from Gold the built ring with its modules and band of light, the satellites,
+the halo and the Crown's second ring, where an outpost's colony wears the rival faction's teal and has no
+built ring. Every one carries the players' mark, at every level, as a colony of the first levels is too
+small to say it alone: one slim orbit in the lime of the players' labels (`PLAYER_MARK`, lit), 88
+triangles, 1.51 to 1.59 of the radius out, outside the built ring, facing the system's camera
+(`MARK_NORMAL`), so it is a whole circle round the planet that hides nothing on it. Its shell has 320 faces (frequency 4), its round parts six to eight sides and the ring 18,
+and what does not show at a target's size is left out: the lamps, the sheds, the tubes, the mast and
+the cannon. Its ground is one hue (`Builders.player_ground`): bright and saturated (saturation 0.68 and
+value 0.96 before `_lit`), its light and dark tones a few hundredths of the wheel either way, its rock
+paler, all under the planets' two colour rules, so none is violet, grey or grim. The hue comes from the
+user id (`hud.md`, **Players**), and the seed, made from it too, lays out the craters, mesas, plains and
+outcrops, so two players' worlds differ in more than colour. It is drawn at a target's size (0.9,
+against the home planet's 1.2). Its reach is the home planet's in proportion and the halo's bob, 1.6
+times its radius and 0.08.
+
+Its own limit is 1,400 triangles before the outline (`PLAYER_TRIANGLES`, asserted by the builder). The
+system scene's budget (36,000 primitives with players, `hud.md`, **Known cost**, with the reason) asks for
+less on the heaviest scans, about 1,150 with three players, so its slim rings are ridges of two faces a
+side (`_ridge`), a satellite's wings are one panel, and at Crown one wide gold ring stands for the ring
+and its band. It takes two
+draws, the body's one surface and the outline, which has as many triangles again. At most, over 40
+seeds a level (the `player_targets` scenario):
+
+| Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Triangles | 590 | 636 | 696 | 746 | 854 | 946 | 1,026 | 1,058 | 1,064 | 1,086 |
 
 **Target planets.** A target's seed, mixed (`Sector.mix` with `PLAN_SALT`) and run on four draws so
 neighbouring seeds part at once, gives its **plan** first (`Builders.plan`): its body, its size, its

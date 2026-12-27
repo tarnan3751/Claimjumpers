@@ -83,6 +83,18 @@ const TARGET_TRIANGLES := 2200
 ## The most body triangles the home planet may have, at its fullest.
 const HOME_TRIANGLES := 3000
 const HOME_REACH := 1.6
+## The most body triangles another player's planet may have, at any level, and its shell's frequency:
+## what three of them, with their outlines, may add to the system scene (docs/reference/hud.md, **Known
+## cost**).
+const PLAYER_TRIANGLES := 1400
+const PLAYER_FREQUENCY := 4
+## The players' mark's inner and outer edge, clear of the built ring and within HOME_REACH.
+const MARK_RADII := Vector2(1.51, 1.59)
+## The home planet's domes, [colat, lon, size, the level each comes at], and the axes of its
+## satellites' orbits.
+const DOMES: Array[Vector4] = [Vector4(12.0, 215.0, 0.15, 1), Vector4(13.0, 75.0, 0.13, 2), Vector4(15.0, 320.0, 0.12, 3),
+	Vector4(25.0, 150.0, 0.12, 7), Vector4(27.0, 15.0, 0.11, 7)]
+const SATELLITE_AXES: Array[Vector3] = [Vector3(0.5, 1.0, -0.2), Vector3(-0.3, 1.0, 0.6), Vector3(0.1, 1.0, 0.9)]
 ## The home planet's orbital ring (its inner and outer edge and its modules' circle) and its
 ## satellites' orbit, within HOME_REACH with everything on them.
 const RING_INNER := 1.32
@@ -225,6 +237,11 @@ static var HOME_FIELD_LIGHT := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.FIE
 static var HOME_FIELD_DARK := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.FIELD_DARK)
 static var HOME_ROCK := Surf.make(MaterialKit.Layer.ROCK, MaterialKit.ROCK, 3.0)
 static var HOME_ROCK_LIT := Surf.make(MaterialKit.Layer.ROCK, MaterialKit.ROCK_LIT, 3.0)
+## The ground build_home paints with, in Ground's order: the home planet's; player_ground() makes
+## another player's.
+enum Ground { DUST, LIGHT, DARK, PLAIN_LIGHT, PLAIN_DARK, ROCK, ROCK_LIT }
+static var HOME_GROUND: Array[Surf] = [HOME_DUST, HOME_LIGHT, HOME_DARK, HOME_FIELD_LIGHT, HOME_FIELD_DARK, HOME_ROCK,
+	HOME_ROCK_LIT]
 ## The base's outcrops on the home planet, in the resources' kit colours (as BaseView's).
 static var OUTCROPS: Array[Surf] = [
 	Surf.make(MaterialKit.Layer.CRYSTAL, MaterialKit.CRYSTAL, 2.0, Surf.GLOSSY),
@@ -238,6 +255,14 @@ static var HALO := Surf.make(MaterialKit.Layer.GLOW, Parts.CORE_GLOW_TINT, 1.0, 
 static var BEACON_BEAM := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.UNLIT | Surf.PULSE, true)
 static var BEACON_GOLD := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.CORE_GOLD, 1.0, Surf.UNLIT | Surf.PULSE, true)
 static var BRIGHT_CORE := Surf.make(MaterialKit.Layer.GLOW, Color("c9a2ff"), 1.0, Surf.UNLIT | Surf.PULSE, true)
+
+## The home planet's landing pad's place, its ring's axis and its Crown's second ring's.
+static var PAD_AT := _dir(24.0, 255.0)
+static var RING_NORMAL := Vector3(0.28, 1.0, 0.12).normalized()
+static var CROWN_NORMAL := Vector3(-0.55, 1.0, -0.3).normalized()
+## The players' mark: its axis, towards the system's camera, and its colour, their labels'.
+static var MARK_NORMAL := Vector3(0.0, 0.866, 0.5)
+static var PLAYER_MARK := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.NANITE_GREEN, 1.0, Surf.UNLIT, true)
 
 static var _spin := Motion.spin(Vector3.UP, TAU / SPIN_SECONDS)
 
@@ -267,45 +292,7 @@ static func build_home(cc: int, style: Style) -> Built:
 	var built := Built.new()
 	var m := built.world
 	var tier := BuildingModels.tier_for_cc(cc)
-	var rng := SeededRng.new(HOME_SEED)
-	var land := Waves.of(rng, 5, 1.6, 3.6)
-	var craters: Array[Vector4] = _spots(rng, 7, 0.2, 0.36, PLATEAU_DEGREES + 4.0, 150.0, 0.4)
-	var mesas: Array[Vector4] = _spots(rng, 3, 0.16, 0.22, PLATEAU_DEGREES + 8.0, 150.0, 0.5)
-	m.set_motion(Vector3.ZERO, _spin)
-	m.ink = style.ink
-	var paint := func(d: Vector3) -> Surf:
-		var colat := rad_to_deg(acos(clampf(d.y, -1.0, 1.0)))
-		if colat < PLATEAU_DEGREES - 6.0:
-			return HOME_DUST
-		for c: Vector4 in craters:
-			var share := _share(d, c)
-			if share < 0.72:
-				return HOME_DARK
-			if share < 1.0:
-				return HOME_LIGHT
-		for s: Vector4 in mesas:
-			var share := _share(d, s)
-			if share < 0.6:
-				return HOME_ROCK_LIT
-			if share < 1.0:
-				return HOME_ROCK
-		var w := land.at(d)
-		if w > 0.42:
-			return HOME_FIELD_LIGHT
-		if w < -0.42:
-			return HOME_FIELD_DARK
-		return HOME_DUST
-	var bump := func(d: Vector3) -> float:
-		var lift := 0.0
-		for c: Vector4 in craters:
-			lift -= 0.035 * (1.0 - smoothstep(0.55, 0.95, _share(d, c)))
-		for s: Vector4 in mesas:
-			lift += 0.05 * (1.0 - smoothstep(0.75, 1.0, _share(d, s)))
-		return lift * _off_plateau(d)
-	_shell(m, 1.0, style.home_frequency, style.smooth, paint, bump)
-	# The base's outcrops: a cluster of shards of each resource out on the plains.
-	for k: int in OUTCROPS.size():
-		_shards(m, _dir(44.0 + 8.0 * k, 35.0 + 120.0 * k), 1.0, 2, 0.07, 0.13, OUTCROPS[k], rng)
+	_home_ground(m, style, style.home_frequency, HOME_SEED, HOME_GROUND, 2)
 	m.ink = style.colony_ink
 	_home_colony(built, cc, tier)
 	m.set_motion(Vector3.ZERO, null)
@@ -314,6 +301,167 @@ static func build_home(cc: int, style: Style) -> Built:
 	m.ink = 1.0
 	assert(m.triangle_count() <= HOME_TRIANGLES, "the home planet is over %d triangles" % HOME_TRIANGLES)
 	return built
+
+
+## Another player's planet at Command Center `cc`, drawn in `style`, built at radius 1: the home
+## planet's design in a lighter build, on `ground` laid out by `seed`, within PLAYER_TRIANGLES at every
+## level, inside the players' own mark, a slim lime orbit (_player_mark). It keeps what reads as a home from afar: the domes and the tower, the beacon, the dock and
+## then the built ring with its band of light and modules, the satellites, the halo, the crown's
+## second ring. It leaves out what does not show at a target's size: the lamps, the sheds, the tubes,
+## the mast and the cannon.
+static func build_player(cc: int, style: Style, seed: int, ground: Array[Surf]) -> Built:
+	var built := Built.new()
+	var m := built.world
+	var tier := BuildingModels.tier_for_cc(cc)
+	_home_ground(m, style, PLAYER_FREQUENCY, seed, ground, 1)
+	m.ink = style.colony_ink
+	_player_colony(m, cc, tier)
+	m.ink = style.ink
+	_player_orbit(m, cc, tier)
+	m.set_motion(Vector3.ZERO, null)
+	_player_mark(m)
+	m.ink = 1.0
+	assert(m.triangle_count() <= PLAYER_TRIANGLES, "a player's planet is over %d triangles" % PLAYER_TRIANGLES)
+	return built
+
+
+## A player's colony round the pole, where the home planet's stands (_home_colony), of fewer sides.
+static func _player_colony(m: LowPolyMesh, cc: int, tier: int) -> void:
+	var look := _tier_surfaces(tier)
+	for dome: Vector4 in DOMES:
+		if cc < int(dome.w):
+			continue
+		var d := _dir(dome.x, dome.y)
+		var size := dome.z * 1.1
+		# The drum has no lid: the dome covers it.
+		var foot := d * (1.0 - size * 0.12)
+		m.lathe(PackedVector2Array([Vector2(size, 0), Vector2(size, size * 0.4)]), 8, foot, look[1], Parts.facing(d))
+		m.dome(size * 0.94, size * 0.78, 8, 2, foot + d * size * 0.4, look[0], Parts.facing(d))
+	m.prism(0.085, 0.085, 0.02, 8, PAD_AT * 0.998, PAD_RING, Parts.facing(PAD_AT))
+	if cc >= 2:
+		m.cone(0.045, 0.3, 6, PAD_AT * 1.01, BEACON_BEAM if tier < Parts.Tier.GOLD else BEACON_GOLD, Parts.facing(PAD_AT))
+	var height := 0.13 if cc < 4 else (0.2 if tier < Parts.Tier.CHROME else 0.27)
+	m.lathe(PackedVector2Array([Vector2(0.09, 0), Vector2(0.072, height)]), 8, Vector3(0, 0.99, 0), look[0])
+	m.dome(0.08, 0.065, 8, 2, Vector3(0, 0.99 + height, 0), look[1])
+	_ridge(m, 0.07, 0.104, 0.025, 6, Vector3(0, 0.99 + height, 0), Parts.GOLD_ROUND)
+	if tier >= Parts.Tier.CROWN:
+		m.orb(0.06, 6, 3, Vector3(0, 1.12 + height, 0), Parts.CORE_GLOW)
+	elif cc >= 9:
+		m.cone(0.035, 0.22, 6, Vector3(0, 1.03 + height, 0), Parts.GOLD_ROUND)
+	if tier >= Parts.Tier.OBSIDIAN:
+		_ridge(m, 0.235, 0.295, 0.03, 8, Vector3(0, 1.42, 0), HALO)
+
+
+## The mark every player's planet carries, at every level: one slim lit orbit in the colour of the
+## players' labels, outside the built ring and facing the system's camera, so it is a whole circle round
+## the planet that crosses nothing on it. Open underneath, which that camera never sees.
+static func _player_mark(m: LowPolyMesh) -> void:
+	_ridge(m, MARK_RADII.x, MARK_RADII.y, 0.03, 22, Vector3.ZERO, PLAYER_MARK, Parts.facing(MARK_NORMAL))
+
+
+## A slim ring `inner` to `outer` across, a ridge `height` tall, open underneath: two faces a side where
+## a ring has three.
+static func _ridge(m: LowPolyMesh, inner: float, outer: float, height: float, sides: int, pos: Vector3, surface: Surf,
+		rot: Vector3 = Vector3.ZERO) -> void:
+	m.lathe(PackedVector2Array([Vector2(outer, 0), Vector2((inner + outer) * 0.5, height), Vector2(inner, 0)]), sides, pos,
+		surface, rot)
+
+
+## A band of a player's ring, `inner` to `outer`, open underneath as the camera looks down on it.
+static func _player_band(m: LowPolyMesh, normal: Vector3, inner: float, outer: float, thickness: float, surface: Surf,
+		sides: int, to_deg: float = 360.0) -> void:
+	m.ring(inner, outer, thickness, sides, -normal * thickness * 0.5, surface, Parts.facing(normal), 0.0, to_deg)
+
+
+## What orbits a player's planet, as the home planet's (_home_orbit), of fewer sides.
+static func _player_orbit(m: LowPolyMesh, cc: int, tier: int) -> void:
+	m.set_motion(Vector3.ZERO, Motion.spin(RING_NORMAL, TAU / RING_SECONDS))
+	if cc == 4:
+		_player_band(m, RING_NORMAL, RING_INNER, RING_OUTER, 0.05, ORANGE, 18, 110.0)
+		_player_module(m, 55.0, Parts.HULL_LIGHT)
+	if tier >= Parts.Tier.GOLD:
+		# At Crown the ring and its band are both gold, so one wide ring stands for them.
+		var crown := tier >= Parts.Tier.CROWN
+		_player_band(m, RING_NORMAL, RING_INNER, RING_OUTER + (0.05 if crown else 0.0), 0.05, _ring_surface(tier), 18)
+		if tier >= Parts.Tier.CHROME and not crown:
+			_ridge(m, RING_OUTER + 0.01, RING_OUTER + (0.05 if tier != Parts.Tier.OBSIDIAN else 0.09), 0.03, 18,
+				-RING_NORMAL * 0.015, _ring_trim(tier), Parts.facing(RING_NORMAL))
+		for degrees: float in MODULES:
+			_player_module(m, degrees, Parts.CHROME if tier >= Parts.Tier.CHROME else Parts.HULL_LIGHT)
+	if tier >= Parts.Tier.CROWN:
+		m.set_motion(Vector3.ZERO, Motion.spin(CROWN_NORMAL, -TAU / RING_SECONDS))
+		_ridge(m, 1.17, 1.25, 0.045, 14, -CROWN_NORMAL * 0.022, Parts.FILIGREE, Parts.facing(CROWN_NORMAL))
+	for k: int in _satellites(cc, tier):
+		var axis := SATELLITE_AXES[k].normalized()
+		m.set_motion(Vector3.ZERO, Motion.spin(axis, TAU / ORBIT_SECONDS[k + 1] * (1.0 if k % 2 == 0 else -1.0)))
+		var at := _on_ring(axis, SATELLITE_ORBIT, 40.0 + 120.0 * k)
+		var along := axis.cross(at).normalized()
+		m.box(Vector3(0.09, 0.08, 0.09), at - axis * 0.04, Parts.CHROME if tier < Parts.Tier.CROWN else Parts.GOLD_TRIM,
+			Parts.facing(axis))
+		# Both wings in one panel through the hull.
+		m.box(Vector3(0.1, 0.38, 0.014), at - along * 0.19, SOLAR, Parts.facing(along))
+
+
+## A station module on a player's ring, `degrees` round it.
+static func _player_module(m: LowPolyMesh, degrees: float, surface: Surf) -> void:
+	m.box(Vector3(0.13, 0.09, 0.1), _on_ring(RING_NORMAL, RING_MIDDLE, degrees) - RING_NORMAL * 0.045, surface,
+		Parts.facing(RING_NORMAL))
+
+
+## The ground of the home planet, or of a player's: the shell of `frequency` painted with `ground`, its
+## craters, mesas and plains laid out by `seed`, and the base's outcrops, `shards` a cluster, turning
+## with it.
+static func _home_ground(m: LowPolyMesh, style: Style, frequency: int, seed: int, ground: Array[Surf], shards: int) -> void:
+	var rng := SeededRng.new(seed)
+	var land := Waves.of(rng, 5, 1.6, 3.6)
+	var craters: Array[Vector4] = _spots(rng, 7, 0.2, 0.36, PLATEAU_DEGREES + 4.0, 150.0, 0.4)
+	var mesas: Array[Vector4] = _spots(rng, 3, 0.16, 0.22, PLATEAU_DEGREES + 8.0, 150.0, 0.5)
+	m.set_motion(Vector3.ZERO, _spin)
+	m.ink = style.ink
+	var paint := func(d: Vector3) -> Surf:
+		var colat := rad_to_deg(acos(clampf(d.y, -1.0, 1.0)))
+		if colat < PLATEAU_DEGREES - 6.0:
+			return ground[Ground.DUST]
+		for c: Vector4 in craters:
+			var share := _share(d, c)
+			if share < 0.72:
+				return ground[Ground.DARK]
+			if share < 1.0:
+				return ground[Ground.LIGHT]
+		for s: Vector4 in mesas:
+			var share := _share(d, s)
+			if share < 0.6:
+				return ground[Ground.ROCK_LIT]
+			if share < 1.0:
+				return ground[Ground.ROCK]
+		var w := land.at(d)
+		if w > 0.42:
+			return ground[Ground.PLAIN_LIGHT]
+		if w < -0.42:
+			return ground[Ground.PLAIN_DARK]
+		return ground[Ground.DUST]
+	var bump := func(d: Vector3) -> float:
+		var lift := 0.0
+		for c: Vector4 in craters:
+			lift -= 0.035 * (1.0 - smoothstep(0.55, 0.95, _share(d, c)))
+		for s: Vector4 in mesas:
+			lift += 0.05 * (1.0 - smoothstep(0.75, 1.0, _share(d, s)))
+		return lift * _off_plateau(d)
+	_shell(m, 1.0, frequency, style.smooth, paint, bump)
+	# The base's outcrops: a cluster of shards of each resource out on the plains.
+	for k: int in OUTCROPS.size():
+		_shards(m, _dir(44.0 + 8.0 * k, 35.0 + 120.0 * k), 1.0, shards, 0.07, 0.13, OUTCROPS[k], rng)
+
+
+## Another player's ground of `hue`, in HOME_GROUND's roles: the hue bright and saturated, its light
+## and dark tones leaning a little either way round the wheel, its rock paler, all kept to the
+## planets' rules (_tone, _lit).
+static func player_ground(hue: float) -> Array[Surf]:
+	var flat := MaterialKit.Layer.FLAT
+	return [Surf.make(flat, _lit(_tone(hue, 0.68, 0.96))), Surf.make(flat, _tone(hue + 0.02, 0.4, 1.0)),
+		Surf.make(flat, _tone(hue - 0.03, 0.8, 0.68)), Surf.make(flat, _lit(_tone(hue + 0.03, 0.5, 1.0))),
+		Surf.make(flat, _tone(hue - 0.02, 0.78, 0.82)), Surf.make(MaterialKit.Layer.ROCK, _tone(hue - 0.05, 0.5, 0.74), 3.0),
+		Surf.make(MaterialKit.Layer.ROCK, _tone(hue - 0.04, 0.4, 0.92), 3.0)]
 
 
 ## The colony round the home planet's pole at Command Center `cc`, in `tier`'s paint: from the first
@@ -330,15 +478,10 @@ static func _home_colony(built: Built, cc: int, tier: int) -> void:
 	var shell: Surf = look[0]
 	var band: Surf = look[1]
 	var lamp: Surf = look[2]
-	# [colat, lon, size, the level it comes at] of each dome.
-	var domes: Array[Vector4] = [
-		Vector4(12.0, 215.0, 0.15, 1), Vector4(13.0, 75.0, 0.13, 2), Vector4(15.0, 320.0, 0.12, 3),
-		Vector4(25.0, 150.0, 0.12, 7), Vector4(27.0, 15.0, 0.11, 7),
-	]
-	for dome: Vector4 in domes:
+	for dome: Vector4 in DOMES:
 		if cc >= int(dome.w):
 			_dome(m, _dir(dome.x, dome.y), 1.0, dome.z, shell, band, lamp)
-	var pad_at := _dir(24.0, 255.0)
+	var pad_at := PAD_AT
 	_pad(m, pad_at, 1.0, 0.085, lamp)
 	# Sheds by the domes: one at the second level, two more at the fourth, two more at Chrome.
 	var sheds: Array[Vector3] = [Vector3(19.0, 180.0, 2), Vector3(18.0, 30.0, 4), Vector3(20.0, 290.0, 4),
@@ -376,7 +519,7 @@ static func _home_colony(built: Built, cc: int, tier: int) -> void:
 ## first and crossing it.
 static func _home_orbit(built: Built, cc: int, tier: int) -> void:
 	var m := built.world
-	var normal := Vector3(0.28, 1.0, 0.12).normalized()
+	var normal := RING_NORMAL
 	if cc == 4:
 		m.set_motion(Vector3.ZERO, Motion.spin(normal, TAU / RING_SECONDS))
 		_band(m, normal, RING_INNER, RING_OUTER, 0.05, ORANGE, 20, 0.0, 110.0)
@@ -402,22 +545,14 @@ static func _home_orbit(built: Built, cc: int, tier: int) -> void:
 		if cc >= 9:
 			_cannon(m, normal, RING_MIDDLE, 60.0, tier)
 	if tier >= Parts.Tier.CROWN:
-		var crown := Vector3(-0.55, 1.0, -0.3).normalized()
+		var crown := CROWN_NORMAL
 		m.set_motion(Vector3.ZERO, Motion.spin(crown, -TAU / RING_SECONDS))
 		_band(m, crown, 1.18, 1.24, 0.045, Parts.FILIGREE, 14)
 		for k: int in 3:
 			var at := _on_ring(crown, 1.21, Parts.SPIN_MARKS[k])
 			m.box(Vector3(0.06, 0.05, 0.06), at - crown * 0.025, BRIGHT_CORE, Parts.facing(crown))
-	var satellites := 0
-	if cc >= 3:
-		satellites = 1
-	if tier >= Parts.Tier.CHROME:
-		satellites = 2
-	if tier >= Parts.Tier.CROWN:
-		satellites = 3
-	var orbits: Array[Vector3] = [Vector3(0.5, 1.0, -0.2), Vector3(-0.3, 1.0, 0.6), Vector3(0.1, 1.0, 0.9)]
-	for k: int in satellites:
-		var axis := orbits[k].normalized()
+	for k: int in _satellites(cc, tier):
+		var axis := SATELLITE_AXES[k].normalized()
 		m.set_motion(Vector3.ZERO, Motion.spin(axis, TAU / ORBIT_SECONDS[k + 1] * (1.0 if k % 2 == 0 else -1.0)))
 		_satellite(m, _on_ring(axis, SATELLITE_ORBIT, 40.0 + 120.0 * k), axis, tier)
 	m.set_motion(Vector3.ZERO, null)
@@ -455,6 +590,16 @@ class Plan:
 	var caps := false
 	## How far anything of the planet reaches, as a share of its radius (MAX_TARGET_REACH at most).
 	var reach := 1.0
+
+
+## The satellites round a home planet at Command Center `cc`: one from the third level, two from
+## Chrome, three at Crown.
+static func _satellites(cc: int, tier: int) -> int:
+	if tier >= Parts.Tier.CROWN:
+		return 3
+	if tier >= Parts.Tier.CHROME:
+		return 2
+	return 1 if cc >= 3 else 0
 
 
 ## A target planet of `radius` from `seed`: its plan (plan()), then its rival colony fortified by

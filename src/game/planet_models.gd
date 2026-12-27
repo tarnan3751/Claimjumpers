@@ -2,7 +2,8 @@ class_name PlanetModels
 extends RefCounted
 ## The planets of the system screen (docs/reference/art-style.md, **Planets**; the space behind them
 ## is SpaceBackdrop's): the home planet, whose colony grows with the Command Center; and a target
-## planet, its look, its size and its reach its seed's. Each comes back as a node at the
+## planet, its look, its size and its reach its seed's; and another player's, the home planet's design
+## in a lighter build and a hue of its own (player_data). Each comes back as a node at the
 ## origin, pole up (+Y), the size asked, its body and its ink outline set with their materials.
 ## Everything on it that moves (the slow spin, a ring's drift, a moon's or satellite's orbit, a
 ## lamp's blink, a glow's pulse) moves in the vertex shader on the animation clock: no script runs
@@ -51,6 +52,8 @@ const TARGET_SIZES := Vector2(0.45, 1.25)
 ## HOME_REACH for the home planet, which placement spaces planets by.
 const REACH_META := "reach"
 const MAX_TARGET_REACH := Builders.MAX_TARGET_REACH
+## How far out the lime orbit round a player's planet goes, as a share of its radius.
+const PLAYER_ORBIT := Builders.MARK_RADII.y
 ## The home planet's radius, and how far its ring and satellites reach from its centre, world units:
 ## it is built at radius 1 (Builders.HOME_REACH 1.6 at that scale) and scaled up.
 const HOME_RADIUS := 1.2
@@ -98,7 +101,7 @@ static func home(cc_level: int, look: Look = LOOK) -> Node3D:
 ## A target planet of `radius` (target_radius(seed) as the screen draws it) from `seed`: its body,
 ## palette, tilt, rings, moons and the rest from the seed (art-style.md, **Planets**), a rival colony
 ## round its pole fortified by `band` ("easy", "even", "hard") and dark and smoking when `cleared`.
-## `kind` (RaidTarget's "outpost" or "player") draws the same for now. What a target holds is not
+## `kind` names the node; a player's planet is player_data()'s. What a target holds is not
 ## drawn: its label and sheet say it. `radius` is clamped to TARGET_RADII. Main thread.
 static func target(seed: int, radius: float, band: String, kind: String, cleared: bool,
 		look: Look = LOOK) -> Node3D:
@@ -125,6 +128,19 @@ static func target_data(seed: int, radius: float, band: String, kind: String, cl
 		look: Look = LOOK) -> PlanetData:
 	var r := clampf(radius, TARGET_RADII.x, TARGET_RADII.y)
 	return _data("Target %s" % kind, Builders.build_target(seed, r, band, cleared, style(look)))
+
+
+## Another player's planet of `radius`: the home planet's design at that player's Command Center
+## `cc` (clamped to 1 to 10) in a lighter build (Builders.build_player), its colony in the home
+## planet's own paint, not the rival faction's, on ground of `hue` laid out by `seed`. Any thread.
+static func player_data(seed: int, radius: float, cc: int, hue: float) -> PlanetData:
+	return _data("Player", Builders.build_player(clampi(cc, 1, 10), style(), seed, Builders.player_ground(hue)), radius)
+
+
+## How far from its centre anything of a player's planet of `radius` reaches, world units: the home
+## planet's reach in proportion, and the halo's bob, which does not shrink with the planet.
+static func player_reach(radius: float) -> float:
+	return Builders.HOME_REACH * radius + BOB_HEIGHT
 
 
 ## `seed`'s target planet at `radius` without its colony: its plan's body, palette, rings, moons and
