@@ -402,6 +402,10 @@ the stores really gained, which a full one keeps below the loot, measured as the
 (`main._on_base_events`); for an event applied in an earlier run that is not known, and the toast gives
 the points alone. The battle is not opened again.
 
+**The Battle log** shows the attacks of `battle_log` among the base's own raids (`hud.md`, **Battle log**).
+A row says by its `battle_rules` whether the battle can still be replayed. A replay is fetched as it is
+asked for, and its own stamp decides.
+
 **Costs** on the development Mac with two maxed bases (363 buildings; the `pvp_core` scenario), the
 host's part on the fake's worker: `base_sync` 18 to 25 ms for 34 KB sent, `attack_begin` 14 to 22 ms for
 22 KB back, `attack_submit` 20 to 45 ms over the battle's own run for 10 KB sent, against the 256 KB

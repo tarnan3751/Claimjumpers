@@ -1,14 +1,17 @@
 class_name BattleLogRow
 extends RefCounted
 ## One battle as the Battle log shows it (docs/reference/hud.md, **Battle log**): plain values, so
-## the panel (BattleLog) does not know where its rows come from. Today every row is a raid the base
-## kept (of_raids). It is presentation: nothing here is saved, and nothing changes through it.
+## the panel (BattleLog) does not know where its rows come from: a raid the base kept (of_raids), or an
+## attack on another player, from the server's log (of_attacks). It is presentation: nothing here is
+## saved, and nothing changes through it.
 
 ## Why a battle fought under rules that have changed since cannot be replayed.
 const OLDER_RULES := "Fought under\nolder rules"
 
-## The battle's place in BaseState.raids, which its replay is opened by (BaseState.raid_setup).
+## The battle's place in BaseState.raids, which its replay is opened by (BaseState.raid_setup), -1 for one
+## on another player; and that one's id, which the server gives its replay for, "" for a raid of the base's.
 var index: int = -1
+var attack_id: String = ""
 ## What was attacked, and who or what it is.
 var title: String
 var subtitle: String
@@ -30,6 +33,43 @@ var reason: String
 ## rules' stamp**). A raid kept before the game stamped them so was fought under older rules.
 static func is_current(raid: Dictionary, battle_rules: String, expedition_rules: String) -> bool:
 	return str(raid.get("battle_rules", "")) == (expedition_rules if raid.has("expedition") else battle_rules)
+
+
+## A row per attack of this player's in `battles` (OnlineClient.battle_log, the server's rows of both sides'
+## battles, newest first), in its order: whom it was on, the league points it moved, and what came home,
+## the league's bonus in it; replayable when it was fought by today's `battle_rules`, which a row kept
+## before the server stamped them does not say.
+static func of_attacks(catalog: Catalog, battles: Array, battle_rules: String) -> Array[BattleLogRow]:
+	var rows: Array[BattleLogRow] = []
+	for battle: Dictionary in battles:
+		if battle["side"] != "attack":
+			continue
+		var row := BattleLogRow.new()
+		row.attack_id = battle["attack_id"]
+		row.title = RaidTargets.one_line(battle["opponent_name"])
+		row.subtitle = "Player · %+d points" % int(battle["points"])
+		row.stars = battle["stars"]
+		row.destruction = battle["destruction"]
+		row.loot = OnlineText.banked(catalog, battle)
+		row.at = battle["at"]
+		row.replayable = battle.get("battle_rules") == battle_rules
+		if not row.replayable:
+			row.reason = OLDER_RULES
+		rows.append(row)
+	return rows
+
+
+## `a` and `b`, each newest first, as one list, newest first.
+static func merged(a: Array[BattleLogRow], b: Array[BattleLogRow]) -> Array[BattleLogRow]:
+	var rows: Array[BattleLogRow] = []
+	var i := 0
+	for row: BattleLogRow in a:
+		while i < b.size() and b[i].at > row.at:
+			rows.append(b[i])
+			i += 1
+		rows.append(row)
+	rows.append_array(b.slice(i))
+	return rows
 
 
 ## A row per raid of `raids` (BaseState.raids), the newest first, replayable when it is current. A

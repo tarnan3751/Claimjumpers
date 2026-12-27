@@ -97,7 +97,7 @@ space every other text, the building view's timer label included, wider.
 | Stat green `STAT_FILL` | `6FE06A` | the one fill of the info panel's stats' bars (the mock-up's green) |
 | Yellow `GOLD` and its band `GOLD_BAND` | `FFE135`, `FFF48F` | commit and spend: Build, Place, the upgrade button, Attack, the battle's Return; the toast, the bursts, the lock strips, the deploy cards' and the result tiles' count chips, a full meter's digits and line, the cleared stamp, won stars, a victory's banner, the result's destruction; the info panel's name, a next level's value and its gain's stripes |
 | Select cyan `ACCENT` and its band `ACCENT_BAND` | `3EDCFF`, `A8F3FF` | the selected and the safe only: the selected tab, Done, Train, Make and Research, the Train button, the Train panel's chosen chip, Scan, Keep fighting, the Battle log's Replay, free drones |
-| Raid orange `RAID` and its band `RAID_BAND` | `FF4A2E`, `FF9166` | the Expedition button, a Battle log card's header block |
+| Raid orange `RAID` and its band `RAID_BAND` | `FF4A2E`, `FF9166` | the Expedition button, a Battle log card's header block (an attack on another player's is the players' green) |
 | Alert red `ALERT` | `FF3B5C` | the close buttons, a shortfall's strip and every other reason a build card gives, a refused Replay's reason, a refusal's toast mark; in battle End and End battle, a replay's Exit, a defeat's banner and the slab behind a victory's |
 | Shortfall `SHORT` | `E3183D` | a cost number the base cannot pay |
 | Text `TEXT`, dim `TEXT_DIM` | `FFFDF3`, `D5CDFA` | text on the dark panel |
@@ -934,7 +934,8 @@ edge), a card per battle, 288×224 (`CARD_SIZE`: four fit whole across 1,280), p
 border and a 7 px shadow, turned one way or the other with its content as the build cards are
 (`LogCard0`, `LogCard1`). From the top:
 
-- a header block 72 tall in the raid orange with its band and halftone: the three stars at 46 px, won
+- a header block 72 tall in the raid orange with its band and halftone, or in the players' green
+  (`TargetSheet.PLAYER_COLOR`, `PlayerLogCard0` and `1`) for an attack on another player: the three stars at 46 px, won
   in their yellow, the rest in the result's dim violet (`BattleHud.UNWON`), and at the right the
   destruction, "63%", over "destroyed";
 - the name of what was attacked on an ink strip across the block's foot (`InkCardName`, cut with an
@@ -952,12 +953,22 @@ gives way to "NO BATTLES YET" and a line that says where they come from.
 
 **Rows.** The panel shows `BattleLogRow`s (`battle_log_row.gd`) and does not know what made them:
 plain values, `title`, `subtitle`, `stars`, `destruction`, `loot` by resource, `at` (unix seconds),
-`replayable` and the `reason` when it is not, and `index`, the raid's place in `BaseState.raids`.
+`replayable` and the `reason` when it is not, and `index`, the raid's place in `BaseState.raids`, or
+`attack_id`, an attack on another player's.
 `show_rows(rows, now)` builds the cards and `tick(now)` moves the "ago" words; a Replay emits
-`replay_pressed(row)` with the row it was given, so another provider (the online layer's attacks and
-defences) adds what it needs to find its battle to the row and gives the panel its list.
+`replay_pressed(row)` with the row it was given. Two providers make rows, and `BattleLogRow.merged` puts
+them in one list, newest first.
 
-Today's one provider is `BattleLogRow.of_raids(catalog, raids, battle_rules, expedition_rules)`, the base's kept raids:
+`BattleLogRow.of_attacks(catalog, battles, battle_rules)` gives this player's attacks on others, from the server's log
+(`OnlineClient.battle_log`, handed over by `Hud.set_online_battles` when `log_changed`): the opponent's
+name, "Player · +30 points", and what came home, the league's bonus in the loot. The defences' rows are
+passed over until defences are shown. Its Replay asks the server for the battle and reads "LOADING",
+disabled, until it comes (`set_fetching(attack_id)`); then the replay opens on the player's planet, if
+the log is still open and no battle is on, and a failure is toasted. A row carries the stamp of the rules
+its battle was fought by, so one of older rules, or with no stamp, has its Replay refused on the card as
+an old raid's is; `main` compares the stamps again on what it fetched.
+
+`BattleLogRow.of_raids(catalog, raids, battle_rules, expedition_rules)` gives the base's kept raids:
 an expedition's is titled with its colony's name (`RaidTargets.colony_name` of the battle's seed; a
 name the map had stepped on, because two colonies of one scan drew the same, shows unstepped) and
 its outpost's Command Center, worked out from the inputs the raid kept; a raid with no field reads
@@ -967,7 +978,7 @@ is the one today's rules give for a raid of its kind (`Hud.battle_rules` and `ex
 rules", a raid with no stamp included.
 
 The rows are built when the log opens and again only when the raids changed (`_refresh_log`: another
-base, another count, another newest raid or time), never per frame; the second's tick only sets an
+base, another count, another newest raid or time, another list from the server), never per frame; the second's tick only sets an
 "ago" that reads differently. `main.gd` connects `Hud.replay_pressed` to `_on_replay_pressed`, which
 decides again from the kept raid itself, not from its card: it must be current, its setup one the sim
 takes (`BaseState.raid_setup`) and its record whole, as raids load unchecked. It opens in the battle

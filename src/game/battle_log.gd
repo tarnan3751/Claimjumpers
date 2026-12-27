@@ -10,6 +10,8 @@ extends PanelContainer
 ##   three stars and the destruction; the name of what was attacked on an ink strip across the
 ##   block's foot; who it is and how long ago; the loot; and Replay, or, for a battle that cannot be
 ##   replayed, a greyed Replay beside the reason on an alert red strip.
+##   An attack on another player has its header in the players' green, as their planets' labels are, and
+##   its Replay reads LOADING while the battle is fetched (set_fetching).
 ## - With no battle, a line that says so.
 ##
 ## The cards are built when the rows change (show_rows), never per frame; tick() only moves the "ago"
@@ -40,6 +42,8 @@ const LOOT_HEIGHT := 26.0
 const BUTTON_TOP := 156.0
 const LOOT_ICON := Vector2(24, 24)
 const REPLAY_HEIGHT := 56.0
+const REPLAY := "Replay"
+const LOADING := "Loading"
 ## A refused Replay: its width beside its reason.
 const REFUSED_WIDTH := 124.0
 const EMPTY_TITLE := "No battles yet"
@@ -58,6 +62,8 @@ var _cards: HBoxContainer
 var _scroll: ScrollContainer
 var _empty: Control
 var _rows: Array[BattleLogRow] = []
+## The attack whose battle is being fetched (BattleLogRow.attack_id), "" for none.
+var _fetching: String = ""
 ## Per row: its card, its Replay and its "ago" words.
 var _card_list: Array[Control] = []
 var _replays: Array[Button] = []
@@ -135,6 +141,20 @@ func show_rows(rows: Array[BattleLogRow], now: int) -> void:
 	tick(now)
 
 
+## The battle of the attack `attack_id` is being fetched, "" for none: its card's Replay says so and cannot be
+## pressed.
+func set_fetching(attack_id: String) -> void:
+	_fetching = attack_id
+	for i: int in _rows.size():
+		_show_replay(i)
+
+
+func _show_replay(i: int) -> void:
+	var fetching := _fetching != "" and _rows[i].attack_id == _fetching
+	_replays[i].text = LOADING if fetching else REPLAY
+	_replays[i].disabled = fetching or not _rows[i].replayable
+
+
 ## The time moved to `now`: each card's "ago" words, set when they read differently.
 func tick(now: int) -> void:
 	for i: int in _rows.size():
@@ -194,7 +214,7 @@ func _add_card(row: BattleLogRow, alternate: int) -> void:
 	_cards.add_child(card)
 	_card_list.append(card)
 	var shape := Panel.new()
-	shape.theme_type_variation = card_variation(alternate)
+	shape.theme_type_variation = card_variation(alternate, row.attack_id != "")
 	shape.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(shape)
 	shape.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -246,17 +266,16 @@ func _add_card(row: BattleLogRow, alternate: int) -> void:
 
 	var width := CARD_SIZE.x - 2.0 * SIDE - Hud.SHADOW_SMALL.x
 	var replay := Button.new()
-	replay.text = "Replay"
 	replay.theme_type_variation = &"ReplayButton"
 	replay.focus_mode = Control.FOCUS_NONE
 	replay.mouse_filter = Control.MOUSE_FILTER_PASS
-	replay.disabled = not row.replayable
 	replay.pressed.connect(func() -> void: replay_pressed.emit(row))
 	replay.gui_input.connect(heard.bind(replay))
 	face.add_child(replay)
 	replay.position = Vector2(SIDE, BUTTON_TOP)
 	replay.size = Vector2(width if row.replayable else REFUSED_WIDTH, REPLAY_HEIGHT)
 	_replays.append(replay)
+	_show_replay(_replays.size() - 1)
 	if not row.replayable:
 		var why := _label(face, row.reason, &"LogReason")
 		why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -286,9 +305,10 @@ func _add_name(face: Control, art: TargetSheet.Art, text: String) -> void:
 	art.add_slab(name_label, Hud.INK, 0.0, Vector2.ZERO, Vector2(Hud.NAME_PAD[0], Hud.NAME_PAD[1]))
 
 
-## A card's variation in the theme (Hud._make_theme), turned one way or, `alternate` 1, the other.
-static func card_variation(alternate: int) -> StringName:
-	return StringName("LogCard%d" % alternate)
+## A card's variation in the theme (Hud._make_theme), turned one way or, `alternate` 1, the other; `player`
+## for an attack on another player.
+static func card_variation(alternate: int, player: bool = false) -> StringName:
+	return StringName("%s%d" % ["PlayerLogCard" if player else "LogCard", alternate])
 
 
 ## A centred row of `separation` over `rect` of `parent`.

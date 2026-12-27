@@ -701,6 +701,8 @@ var _log: BattleLog
 var _log_open: bool = false
 var _log_tween: Tween
 var _log_state: BaseState
+var _online_battles: Array = []
+var _log_online: Array = []
 var _log_count: int = -1
 var _log_newest: Dictionary = {}
 var _log_at: Variant = null
@@ -3951,20 +3953,30 @@ func _slide_log(open: bool) -> void:
 	_show_expedition()
 
 
-## The log's rows from the base's raids (BattleLogRow.of_raids), built again only when the raids
-## changed: another base, another raid kept, or the newest's time moved (a clock set back moves them
-## all); else its words for how long ago.
+## The player's battles on the server (OnlineClient.battle_log), for the log, in place of any before.
+func set_online_battles(battles: Array) -> void:
+	_online_battles = battles
+	if _log_open and _state != null:
+		_refresh_log(_state)
+
+
+## The log's rows from the base's raids (BattleLogRow.of_raids) and the attacks on players (of_attacks),
+## built again only when either changed: another list from the server, another base, another raid kept, or
+## the newest's time moved (a clock set back moves them all); else its words for how long ago.
 func _refresh_log(state: BaseState) -> void:
 	var count := state.raids.size()
 	var newest: Dictionary = state.raids[count - 1] if count > 0 else _NO_COST
-	if state == _log_state and count == _log_count and is_same(newest, _log_newest) and newest.get("at") == _log_at:
+	if state == _log_state and is_same(_online_battles, _log_online) and count == _log_count \
+			and is_same(newest, _log_newest) and newest.get("at") == _log_at:
 		_log.tick(state.now)
 		return
 	_log_state = state
+	_log_online = _online_battles
 	_log_count = count
 	_log_newest = newest
 	_log_at = newest.get("at")
-	_log.show_rows(BattleLogRow.of_raids(_catalog, state.raids, battle_rules, expedition_rules), state.now)
+	_log.show_rows(BattleLogRow.merged(BattleLogRow.of_raids(_catalog, state.raids, battle_rules, expedition_rules),
+		BattleLogRow.of_attacks(_catalog, _online_battles, battle_rules)), state.now)
 
 
 ## The army panel (docs/reference/hud.md, **Army panel**): docked as the build panel is, the screen's
@@ -5021,7 +5033,8 @@ func _make_theme() -> Theme:
 	_label_variation(ui, &"ProgressText", 20, TEXT, 2.5)
 
 	# The Battle log (BattleLog): its cards, paper as the build cards, turned as they are, the header
-	# block in the raid orange with its band; the destruction and its word in paper outlined in ink over
+	# block in the raid orange with its band, or in the players' green;
+	# the destruction and its word in paper outlined in ink over
 	# the block; Replay, cyan, the safe choice, in the tabs' type; a refused one's reason in paper on its
 	# red strip, its two lines close together.
 	for alternate: int in 2:
@@ -5033,6 +5046,11 @@ func _make_theme() -> Theme:
 		log_card.header_band = RAID_BAND
 		ui.set_type_variation(BattleLog.card_variation(alternate), &"Panel")
 		ui.set_stylebox("panel", BattleLog.card_variation(alternate), log_card)
+		var player_card := log_card.copy()
+		player_card.header_fill = TargetSheet.PLAYER_COLOR
+		player_card.header_band = TargetSheet.PLAYER_COLOR.lerp(Color.WHITE, HEADER_BAND_WHITE)
+		ui.set_type_variation(BattleLog.card_variation(alternate, true), &"Panel")
+		ui.set_stylebox("panel", BattleLog.card_variation(alternate, true), player_card)
 	_label_variation(ui, &"LogFigure", 34, TEXT, 5, spaced)
 	_label_variation(ui, &"LogFigureWord", 17, TEXT, 2.5)
 	_label_variation(ui, &"LogReason", 17, TEXT, 0)

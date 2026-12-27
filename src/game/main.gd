@@ -127,6 +127,8 @@ var _players_due: int = 0
 var _setting_off: String = ""
 ## What the last attack to be settled added to the stores, as far as they had room: {"attack_id", "loot"}.
 var _gained: Dictionary = {}
+## The attack whose battle is being fetched to be shown again, its id, "" for none.
+var _fetching: String = ""
 ## The attacks settled with nobody looking at the result, oldest first, until the log names whom each was on
 ## (_tell_outcome): {"outcome", "gained"} each.
 var _untold: Array[Dictionary] = []
@@ -583,11 +585,15 @@ func practice_setup() -> Dictionary:
 	}
 
 
-## The Battle log's Replay: the raid played again, or a toast that it cannot be.
+## The Battle log's Replay: the raid played again, or a toast that it cannot be. A battle on another player is
+## the server's to give (_on_replay_ready).
 func _on_replay_pressed(row: BattleLogRow) -> void:
 	if _is_setting_off():
 		return
-	if not _open_replay(row.index):
+	if row.attack_id != "":
+		_fetch_replay(row.attack_id)
+		online.fetch_replay(row.attack_id)
+	elif not _open_replay(row.index):
 		hud.show_message("That battle can't be replayed", Hud.ToastKind.REFUSAL)
 
 
@@ -873,6 +879,32 @@ func _tell_outcome() -> void:
 				break
 
 
+func _fetch_replay(attack_id: String) -> void:
+	_fetching = attack_id
+	hud.battle_log().set_fetching(attack_id)
+
+
+## The battle asked for last, on the planet it was fought on, unless the player has left the log since. One
+## fought by other rules than today's is refused, whatever its card showed.
+func _on_replay_ready(replay: Dictionary) -> void:
+	if replay["attack_id"] != _fetching:
+		return
+	_fetch_replay("")
+	if battle != null or not hud.is_log_open():
+		return
+	if replay["battle_rules"] != battle_rules:
+		hud.show_message("That battle was fought under older rules", Hud.ToastKind.REFUSAL)
+	elif open_battle(replay["setup"], BattleView.Mode.REPLAY, {}, replay["result"]["hash"],
+			RaidTargets.player_hue(replay["defender"])) != "":
+		hud.show_message("That battle can't be replayed", Hud.ToastKind.REFUSAL)
+
+
+func _on_replay_failed(attack_id: String, reason: String) -> void:
+	if attack_id == _fetching:
+		_fetch_replay("")
+		hud.show_message(OnlineText.reason(reason, "That battle can't be replayed"), Hud.ToastKind.REFUSAL)
+
+
 func _load_or_create() -> BaseState:
 	if FileAccess.file_exists(save_path):
 		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path))
@@ -911,7 +943,11 @@ func start_online(backend: Backend) -> void:
 	online.attack_ready.connect(_on_attack_ready)
 	online.attack_failed.connect(_on_attack_failed)
 	online.attack_settled.connect(_on_attack_settled)
-	online.log_changed.connect(_tell_outcome)
+	online.log_changed.connect(func() -> void:
+		hud.set_online_battles(online.battle_log)
+		_tell_outcome())
+	online.replay_ready.connect(_on_replay_ready)
+	online.replay_failed.connect(_on_replay_failed)
 	online.scout_failed.connect(func(user_id: String, reason: String) -> void:
 		system_map.set_scout_failed(RaidTargets.player_id(user_id), reason))
 	add_child(online)
