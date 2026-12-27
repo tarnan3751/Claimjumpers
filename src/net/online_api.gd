@@ -15,6 +15,8 @@ const ERR_UPDATE := "update_required"
 const ERR_BAD_BASE := "bad_base"
 const ERR_NO_BASE := "no_base"
 const ERR_NO_BATTLE := "no_battle"
+## Raids of the time this player was away are still being fought, so their base is not in step yet.
+const ERR_RAIDED := "base_under_attack"
 ## Why an attack ended on this device alone: another base has taken the place of the one that fought it.
 const TAKEN_OVER := "taken_over"
 ## Why there is no session with a server that answers (OnlineClient.offline_reason): its clock and this

@@ -9,15 +9,24 @@ extends RefCounted
 ## Nothing here runs by itself. An attack nobody submitted is closed when either of its players is next
 ## touched by any of these calls, before the call goes on (_close_late).
 ##
+## The first call after an absence finds the raids of simulated players that fell in it (RaidRules), whichever
+## call it is: every one that counts the player as back, or would move their stored base on, asks first, and
+## goes no further while there are any (_has_raids_due). It answers at once, and whatever runs the host
+## works them out one at a time between requests (has_raids, work_raid), each stored whole as it ends. Until
+## the last is, a sync takes no base and says that there is more, and the others are refused.
+##
 ## Like the host it is plain logic, and runs wherever the host does: on the fake's worker.
 
 const INBOX := "inbox"
 const OFFERS := "offers"
+## The time a player was away while raids of it are still to be fought (RaidRules).
+const AWAY := "away"
 ## Who may read each collection (HostStorage.READ_*); no client writes any of them.
 const READ := {
 	AttackRules.BASE: HostStorage.READ_OWNER, AttackRules.PLAYER: HostStorage.READ_PUBLIC,
 	AttackRules.GUARD: HostStorage.READ_NONE, AttackRules.ATTACKS: HostStorage.READ_NONE,
 	AttackRules.BATTLE_LOG: HostStorage.READ_OWNER, INBOX: HostStorage.READ_NONE, OFFERS: HostStorage.READ_NONE,
+	AWAY: HostStorage.READ_NONE,
 }
 ## Attack ids count down from here by the second, so a list in key order gives the newest first.
 const ID_FROM := 9_999_999_999
@@ -30,6 +39,8 @@ var newcomers: Callable
 ## The base of a player who has a card and none stored: called with the card and the time, it gives a
 ## BaseState linked to them, or null.
 var missing_base: Callable
+## Whether a player raids those who are away: called with their card. Without it nobody does.
+var is_raider: Callable
 
 var _host: OnlineHost
 var _catalog: Catalog
@@ -39,6 +50,8 @@ var _stamp: String
 var _versions: Dictionary[String, String] = {}
 ## The users whose last upload was refused: a refusal is logged once until one of theirs is taken.
 var _refused: Dictionary[String, bool] = {}
+## Who has raids still to be fought, as their calls found; not kept, since the next call finds them again.
+var _raided: Array[String] = []
 
 
 func _init(host: OnlineHost, catalog: Catalog) -> void:
@@ -66,6 +79,8 @@ func _call(user_id: String, body: Dictionary, at: int, id: String) -> Dictionary
 	if id in ["base_sync", "attack_begin"] and body["battle_rules"] != _stamp:
 		return _rejected(OnlineApi.ERR_UPDATE)
 	_close_late([user_id], at)
+	if id in ["targets_find", "target_scout", "attack_begin"] and _has_raids_due(user_id, at):
+		return _rejected(OnlineApi.ERR_RAIDED)
 	match id:
 		"base_sync":
 			return _base_sync(user_id, body, at)
@@ -124,9 +139,13 @@ static func _check(body: Dictionary, id: String) -> String:
 ## killed after it was tied to the account here and before it was saved with that `link` (_is_unheard).
 ## It is told the `link` again.
 ##
+## While raids of the time the player was away are still to be fought (_has_raids_due), no base is taken, as
+## they are fought on the stored one: the answer is `events` with those there are, none perhaps, and `more`.
+##
 ## `take_over` is the way out of the first two, asked for by the player: the base sent is the account's
 ## from now on, whatever it was, tied to it at the number the server has reached. What the server did to
-## the one before stays with that one, and an attack it had open is over.
+## the one before stays with that one, raids still due on it included, which come first; and an attack it
+## had open is over.
 func _base_sync(user_id: String, body: Dictionary, at: int) -> Dictionary:
 	var account: String = body["account"]
 	var device: String = body["device"]
@@ -137,6 +156,8 @@ func _base_sync(user_id: String, body: Dictionary, at: int) -> Dictionary:
 	if body["take_over"]:
 		if upload.is_empty():
 			return _rejected(OnlineApi.ERR_NO_BASE)
+		if _has_raids_due(user_id, at):
+			return _status(OnlineApi.EVENTS, {"events": [], "more": true})
 		return _store_upload(user_id, body, at, stored, guard, true)
 	if stored.is_empty():
 		if account != "" and account != user_id:
@@ -151,15 +172,17 @@ func _base_sync(user_id: String, body: Dictionary, at: int) -> Dictionary:
 	if guard["device"] != device and not body["starting"]:
 		return _status(OnlineApi.SUPERSEDED)
 	if unheard:
+		var due := _has_raids_due(user_id, at)
 		_commit([_own(AttackRules.GUARD, _seen(guard, device, at))], [], at)
-		return _status(OnlineApi.EVENTS, {"events": [_link(user_id, inbox["tied"]["at"])]})
+		return _status(OnlineApi.EVENTS, {"events": [_link(user_id, inbox["tied"]["at"])], "more": due})
 	if stored["device"] != device and body["rev"] != stored["rev"]:
 		return _status(OnlineApi.CONFLICT)
 	if seq > stored["seq"] or seq < int(stored["seq"]) - (inbox["events"] as Array).size():
 		return _status(OnlineApi.CONFLICT)
-	if seq < stored["seq"]:
+	var more := _has_raids_due(user_id, at)
+	if more or seq < stored["seq"]:
 		_commit([_own(AttackRules.GUARD, _seen(guard, device, at)), _inbox_from(user_id, seq)], [], at)
-		return _status(OnlineApi.EVENTS, {"events": _events_after(user_id, seq)})
+		return _status(OnlineApi.EVENTS, {"events": _events_after(user_id, seq), "more": more})
 	if upload.is_empty():
 		_commit([_own(AttackRules.GUARD, _seen(guard, device, at)), _inbox_from(user_id, seq)], [], at)
 		return _status(OnlineApi.OK, _standing(user_id, stored["rev"]))
@@ -209,7 +232,7 @@ func _store_upload(user_id: String, body: Dictionary, at: int, stored: Dictionar
 		return OnlineHost.failure(refused, "the base changed meanwhile")
 	_refused.erase(user_id)
 	if link:
-		return _status(OnlineApi.EVENTS, {"events": [tie]})
+		return _status(OnlineApi.EVENTS, {"events": [tie], "more": false})
 	return _status(OnlineApi.OK, _standing(user_id, rev + 1))
 
 
@@ -310,6 +333,9 @@ func _attack_submit(user_id: String, body: Dictionary, at: int) -> Dictionary:
 	# before it, as their time was up before now.
 	_close_late([attack["defender"]], at)
 	attack = _read(AttackRules.ATTACKS, id, "")
+	# One that is closed only gives its first answer again.
+	if attack["state"] == AttackRules.OPEN and _has_raids_due(user_id, at):
+		return _rejected(OnlineApi.ERR_RAIDED)
 	var verified := {"result": {}, "matches": false, "refused": ""}
 	if attack["state"] == AttackRules.OPEN:
 		var setup: Dictionary = (attack["setup"] as Dictionary).duplicate()
@@ -349,6 +375,116 @@ func _replay_get(user_id: String, body: Dictionary, at: int) -> Dictionary:
 	setup["commands"] = attack["commands"]
 	return OnlineHost.success({"attack_id": attack["attack_id"], "attacker": attack["attacker"],
 		"defender": attack["defender"], "setup": setup, "result": attack["result"], "battle_rules": attack["battle_rules"]})
+
+
+# --- Raids by simulated players --------------------------------------------------
+
+## Whether a raid that a call found due waits to be fought.
+func has_raids() -> bool:
+	return not _raided.is_empty()
+
+
+## Fights the next raid due, and stores all of it at once: the attack closed, both bases, the shield, the
+## points, the logs and the event, and how far the player's time away has got. So a host stopped at any
+## moment has the raid or has none of it, and works out the same one again. A host's own work
+## (OnlineHost.run_own).
+func work_raid(_at: int) -> Dictionary:
+	var user_id: String = _raided.pop_front()
+	_versions.clear()
+	var away := _read(AWAY, user_id, user_id)
+	if away.is_empty():
+		return OnlineHost.success()
+	var target := _side(user_id)
+	var seed_value := _raid_seed(away)
+	var at := RaidRules.falls_at(_catalog, away, target["guard"], target["base"]["now"], seed_value)
+	var answer := {"error": RaidRules.ERR_NOBODY}
+	if at != RaidRules.NEVER:
+		var raider := _raider_of(target, at, seed_value)
+		if not raider.is_empty():
+			answer = RaidRules.raid(_catalog, raider, target, away, "%010d-%s" % [ID_FROM - at,
+				("raid:%s:%d" % [user_id, seed_value]).md5_text().left(16)], planet_seed(user_id), seed_value, at, _stamp)
+	if answer["error"] != "":
+		_host.storage.remove(AWAY, user_id, user_id)
+		return OnlineHost.success()
+	away["fought"] += 1
+	away["ended_at"] = answer["ended_at"]
+	var stored := {}
+	for write: Dictionary in answer["writes"]:
+		stored["%s/%s" % [write["collection"], write["user_id"]]] = write["value"]
+	var is_over := RaidRules.falls_at(_catalog, away, stored["guard/" + user_id], stored["base/" + user_id]["now"],
+		_raid_seed(away)) == RaidRules.NEVER
+	answer["writes"].append(_own(AWAY, away))
+	var refused := _close(stored["attacks/"], answer, answer["ended_at"])
+	if refused != "":
+		return OnlineHost.failure(refused, "the raid could not be stored")
+	if is_over:
+		_host.storage.remove(AWAY, user_id, user_id)
+	else:
+		_raided.append(user_id)
+	return OnlineHost.success()
+
+
+## Whether raids of the time a player was away are still to be fought, heard from again at `at`; they are then
+## up for fighting. The rule is asked each time (RaidRules.falls_at), of the time away kept while there are
+## any, or of the one that ends now: that one is kept from here on, and the player counts as seen, so that the
+## same time never brings raids twice.
+func _has_raids_due(user_id: String, at: int) -> bool:
+	var base := _read(AttackRules.BASE, user_id, user_id)
+	if not is_raider.is_valid() or base.is_empty():
+		return false
+	var guard := _read(AttackRules.GUARD, user_id, user_id)
+	var away := _read(AWAY, user_id, user_id)
+	var is_new := away.is_empty()
+	if is_new:
+		away = RaidRules.absence(_catalog, guard, at)
+	var falls_at := RaidRules.NEVER if away.is_empty() \
+		else RaidRules.falls_at(_catalog, away, guard, base["now"], _raid_seed(away))
+	if falls_at == RaidRules.NEVER or not _is_in_reach(base, falls_at):
+		if not is_new:
+			_host.storage.remove(AWAY, user_id, user_id)
+		return false
+	if is_new:
+		guard["last_seen"] = at
+		_commit([_own(AWAY, away), _own(AttackRules.GUARD, guard)], [], at)
+	if not _raided.has(user_id):
+		_raided.append(user_id)
+	return true
+
+
+## Whether a base's Command Center is at `at` one that players of its own level may attack.
+func _is_in_reach(base: Dictionary, at: int) -> bool:
+	var cc := _advanced(base, at).cc_level()
+	return Matchmaking.check_levels(_catalog, cc, cc) == ""
+
+
+func _advanced(base: Dictionary, at: int) -> BaseState:
+	var state := BaseState.from_dict(_catalog, base)
+	state.advance_to(at)
+	return state
+
+
+## Who raids `target` at `at`, as RaidRules.raid takes them, their base made first when nobody has met them
+## yet; {} for nobody.
+func _raider_of(target: Dictionary, at: int, seed_value: int) -> Dictionary:
+	var cards := []
+	for object: Dictionary in _host.storage.all(AttackRules.PLAYER):
+		if is_raider.is_valid() and is_raider.call(object["value"]):
+			cards.append(object["value"])
+	var card := Matchmaking.raider(_catalog, target["player"], _advanced(target["base"], at).cc_level(), cards, seed_value)
+	if card.is_empty() or _base_of(card["user_id"], at).is_empty():
+		return {}
+	return _side(card["user_id"])
+
+
+## A player's stored objects, as RaidRules.raid takes a side.
+func _side(user_id: String) -> Dictionary:
+	return {"player": _read(AttackRules.PLAYER, user_id, user_id), "guard": _read(AttackRules.GUARD, user_id, user_id),
+		"base": _read(AttackRules.BASE, user_id, user_id)}
+
+
+## The seed of the next raid of a time away: its own for each player, absence and raid of it.
+static func _raid_seed(away: Dictionary) -> int:
+	return ("%s:%d:%d" % [away["user_id"], away["from"], away["fought"]]).md5_text().left(8).hex_to_int()
 
 
 # --- Closing an attack -----------------------------------------------------------

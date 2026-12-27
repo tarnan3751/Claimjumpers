@@ -41,7 +41,7 @@ const LOG := {"objects": [{"value": ROW}]}
 ## What base_sync adds to its status, by status.
 const SYNCS := {
 	OnlineApi.OK: {"rev": TYPE_INT, "player": CARD, "shield_until": TYPE_INT},
-	OnlineApi.EVENTS: {"events": [EVENT]},
+	OnlineApi.EVENTS: {"events": [EVENT], "more": TYPE_BOOL},
 	OnlineApi.CONFLICT: {},
 	OnlineApi.SUPERSEDED: {},
 }

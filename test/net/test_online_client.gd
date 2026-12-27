@@ -1107,7 +1107,7 @@ func test_events_and_rows_have_what_is_read_of_them() -> void:
 	var loss := {"op": "defence_loss", "seq": 1, "attack_id": "a", "loot": {"metal": 1}}
 	var link := {"op": "link", "seq": 1, "account": "ann"}
 	for event: Dictionary in [settled, loss, link]:
-		assert_true(OnlineShapes.is_answer("base_sync", {"status": OnlineApi.EVENTS, "events": [link, event]}), event["op"])
+		assert_true(OnlineShapes.is_answer("base_sync", {"status": OnlineApi.EVENTS, "events": [link, event], "more": false}), event["op"])
 		for part: String in event:
 			for wrong: Variant in WRONG:
 				if part == "op" or typeof(wrong) == typeof(event[part]) and typeof(wrong) != TYPE_DICTIONARY or typeof(wrong) == TYPE_DICTIONARY \
@@ -1115,8 +1115,9 @@ func test_events_and_rows_have_what_is_read_of_them() -> void:
 					continue
 				var bent := event.duplicate()
 				bent[part] = wrong
-				assert_false(OnlineShapes.is_answer("base_sync", {"status": OnlineApi.EVENTS, "events": [link, bent]}),
+				assert_false(OnlineShapes.is_answer("base_sync", {"status": OnlineApi.EVENTS, "events": [link, bent], "more": false}),
 					"%s: %s as %s" % [event["op"], part, str(wrong)])
+	assert_false(OnlineShapes.is_answer("base_sync", {"status": OnlineApi.EVENTS, "events": [link]}), "whether there is more")
 	var row := {"attack_id": "a", "side": "attack", "opponent": "bob", "opponent_name": "Bob", "stars": 1, "destruction": 50,
 		"loot": {}, "bonus": {}, "points": 5, "at": 9}
 	assert_true(OnlineShapes.fits(row, OnlineShapes.ROW))
@@ -1344,7 +1345,7 @@ func test_a_page_given_again_and_again_ends_the_sync() -> void:
 		page.append({"op": "defence_loss", "seq": 0, "attack_id": "a", "loot": {}})
 	server.target = "base_sync"
 	server.bend = func(payload: Dictionary) -> Dictionary:
-		return {"status": OnlineApi.EVENTS, "events": page, "server_time": payload["server_time"]}
+		return {"status": OnlineApi.EVENTS, "events": page, "more": false, "server_time": payload["server_time"]}
 	server.bent = 0
 	_beat()
 	assert_eq(server.bent, OnlineClient.ROUNDS)

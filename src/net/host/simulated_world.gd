@@ -41,6 +41,11 @@ func fill(rpcs: OnlineRpcs) -> void:
 	rpcs.missing_base = base_of
 
 
+## Whether the player whose card this is is one of these: only they raid a player who is away.
+static func is_simulated(card: Dictionary) -> bool:
+	return (card["user_id"] as String).begins_with(PREFIX)
+
+
 ## The simulated players a new account finds: [{"player": card, "guard": guard}, ...], spread evenly
 ## over the Command Center levels that can be attacked, nobody shielded or about.
 func newcomers(user_id: String, at: int) -> Array[Dictionary]:

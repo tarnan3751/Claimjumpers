@@ -261,7 +261,7 @@ the file is, and becomes `internal` when it is not.
   address given, compared and never decoded. The server's side reads and writes anything (`find`,
   `put`).
 - **Reserved collections**: `base`, `player`, `guard`, `attacks`, `battle_log` and `inbox`, the online
-  rules' stored objects (`online-rules.md`, **The stored objects**), and `offers`
+  rules' stored objects (`online-rules.md`, **The stored objects**), `offers` and `away`
   (`HostStorage.RESERVED`, and `storage.reserved` takes more). Only the server's side writes them; a
   client's write is `denied`. Whatever the game trusts is kept in one, because permissions do not say
   who made an object: a client may store one of its own with write 0, here as in Nakama. The real
@@ -282,7 +282,7 @@ refusal is `rejected` with the rule's code (`online-rules.md`), an argument of t
 
 | RPC | Takes | Gives |
 | --- | --- | --- |
-| `base_sync` | `battle_rules`, `device`, `account`, `seq`, `rev`, `starting`, `take_over`, `base` (when it changed) | `status`: `ok` with `rev`, `player` (the card), `shield_until`; `events` with `events`; `conflict`; `superseded` |
+| `base_sync` | `battle_rules`, `device`, `account`, `seq`, `rev`, `starting`, `take_over`, `base` (when it changed) | `status`: `ok` with `rev`, `player` (the card), `shield_until`; `events` with `events` and `more`; `conflict`; `superseded` |
 | `targets_find` | `refresh` | `targets`, cards with a `seed` each; `refresh_at` |
 | `target_scout` | `user_id` | `card`, `defender` (the setup's shape, without hidden types) |
 | `attack_begin` | `battle_rules`, `user_id` | `attack_id`, `user_id`, `setup`, `expires_at`, `battle_rules` |
@@ -292,7 +292,7 @@ refusal is `rejected` with the rule's code (`online-rules.md`), an argument of t
 - **The rules' stamp.** `battle_rules` (`main.battle_rules`, `BattleSim.rules_stamp`) other than the host's is
   `update_required`: the two would fight different battles.
 - **What is stored** is readable by: `base` and `battle_log` their owner, `player` everyone, `guard`,
-  `attacks`, `inbox` and `offers` nobody. No client writes any of them.
+  `attacks`, `inbox`, `offers` and `away` nobody. No client writes any of them.
 - **Closing late attacks.** Nothing runs by itself. An attack past its `expires_at` is closed (`expire`)
   when either player is next touched by any of these calls, before the call goes on, and so is every
   late attack of whoever that touches in turn, the first to end first: closing one moves points.
@@ -370,6 +370,14 @@ only that the client knows the number, not that it applied the events: a forged 
 settlement can keep the army it spent, or undo a loss. Exactly once holds for an honest client. Uploads
 are trusted so until a server checks the economy command by command, which is open
 (`docs/project_overview.md` §3.2).
+
+### Raids while a player is away
+
+With simulated players about (`OnlineRpcs.is_raider`), the first call after an absence, a sync or any that would
+move the player's base on, finds the raids that fell in it (`online-rules.md`, **Raids by simulated players**). A
+sync answers at once, `events` with `more`, and takes no base, and the others are refused (`base_under_attack`); the
+host's owner has them fought one at a time between requests (`has_raids`, `work_raid`, through
+`OnlineHost.run_own`), each stored in one batch; and the syncs after bring them, until there is no more.
 
 ### An attack, as the client carries it
 
@@ -613,7 +621,8 @@ a write leaves the file as it was. It is no guard against the power failing.
 
 `test/net/`: `test_time_source.gd`, `test_online_host.gd`, `test_local_backend.gd` and
 `test_online_client.gd`, with `test_online_rpcs.gd` (every function through the host's door, by the
-players of `test/support/online_world.gd`) and `test_simulated_world.gd`. The runner has no frames,
+players of `test/support/online_world.gd`), `test_raids.gd` (raids while away, at the same door, the host
+stopped between any two steps) and `test_simulated_world.gd`. The runner has no frames,
 so `test/support/net.gd` pumps a backend's queue to an answer. `test_loopback.gd` runs a
 `LoopbackServer` and its clients behind a real socket in the test's own process
 (`test/support/loopback.gd`), on a port the system finds free. The `online_session` harness scenario

@@ -123,6 +123,17 @@ func handle(user_id: String, request: Dictionary, at: int) -> Dictionary:
 	return result
 
 
+## Runs something of the server's own that no request asked for, as one is run: work(at: int) -> Dictionary, a
+## success() or a failure(), given back as text.
+func run_own(work: Callable, at: int) -> String:
+	var writes := storage.writes
+	var result := JSON.stringify(work.call(at))
+	changed = changed or storage.writes != writes
+	if changed:
+		_prove()
+	return result
+
+
 ## A user's name; "" for no user of this host's.
 func username_of(user_id: String) -> String:
 	return _users[user_id]["username"] if _users.has(user_id) else ""

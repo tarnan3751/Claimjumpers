@@ -15,12 +15,41 @@ var at: int = START
 var tokens: Dictionary[String, String] = {}
 var bases: Dictionary[String, BaseState] = {}
 var _asked: int = 0
+## Held here: a Callable keeps nothing.
+var _simulated: SimulatedWorld
 
 
 func _init(change: Callable = Callable()) -> void:
 	catalog = online_catalog(change)
 	host = OnlineHost.new("the test's secret")
 	rpcs = OnlineRpcs.new(host, catalog)
+
+
+## Fills the world with simulated players, who raid whoever is away: for each player from now on.
+func fill() -> void:
+	_simulated = SimulatedWorld.new(catalog)
+	_simulated.fill(rpcs)
+	rpcs.is_raider = SimulatedWorld.is_simulated
+
+
+## Fights `count` of the raids due, as whatever runs the host does between requests; how many there were.
+func work(count: int = 1 << 20) -> int:
+	var fought := 0
+	while rpcs.has_raids() and fought < count:
+		assert(BackendResult.parse(host.run_own(rpcs.work_raid, at)).ok)
+		fought += 1
+	return fought
+
+
+## The host stopped and started again from its file, its players signed in anew.
+func restart() -> void:
+	host = OnlineHost.from_dict(Backend.read_json(host.to_text(), Backend.MAX_HOST_DEPTH))
+	var was := rpcs
+	rpcs = OnlineRpcs.new(host, catalog)
+	if was.is_raider.is_valid():
+		fill()
+	for device: String in host._devices:
+		sign_in(device)
 
 
 ## The expedition fixture with the online fixture's rules, edited first by `change`.
