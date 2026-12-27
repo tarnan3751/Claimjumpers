@@ -29,7 +29,8 @@ enum Kind { HTTP, SOCKET }
 ## socket.max_message_size_bytes and socket.max_request_size_bytes.
 const MAX_SOCKET_BYTES := 4096
 const MAX_HTTP_BYTES := 256 * 1024
-## The most entries a list call may ask for (Nakama refuses a limit outside 1 to 100).
+## The most entries a list call may ask for (Nakama refuses a limit outside 1 to 100), and the most objects
+## a read may name.
 const MAX_PAGE := 100
 ## How many objects and lists deep a request may be, itself included. A battle's setup, the deepest
 ## thing sent, takes eight; a script that walks a payload by calling itself (Catalog.ints) ends the
@@ -66,8 +67,8 @@ func refresh_session(refresh_token: String) -> BackendResult:
 	return await _send(Kind.HTTP, "refresh_session", {"refresh_token": refresh_token})
 
 
-## The objects of `ids` ([{"collection", "key", "user_id"}]) that exist and the caller may read,
-## the others left out: {"objects": [{"collection", "key", "user_id", "value", "version", "read",
+## The objects of `ids` ([{"collection", "key", "user_id"}], MAX_PAGE at most) that exist and the caller
+## may read, the others left out: {"objects": [{"collection", "key", "user_id", "value", "version", "read",
 ## "write", "create_time", "update_time"}]}.
 func read_objects(ids: Array) -> BackendResult:
 	return await _send(Kind.HTTP, "read_objects", {"ids": ids})

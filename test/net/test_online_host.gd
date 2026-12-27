@@ -113,6 +113,16 @@ func test_malformed_requests_are_refused() -> void:
 
 # --- Storage ---------------------------------------------------------------------
 
+func test_a_read_names_so_many_objects_at_most() -> void:
+	_write(me, {})
+	var ids := []
+	for i: int in Backend.MAX_PAGE:
+		ids.append({"collection": "notes", "key": "one", "user_id": me})
+	assert_eq(_ask(me, "read_objects", {"ids": ids})["payload"]["objects"].size(), Backend.MAX_PAGE)
+	ids.append(ids[0])
+	assert_eq(_code(_ask(me, "read_objects", {"ids": ids})), BackendResult.INVALID)
+
+
 func test_a_write_is_read_back() -> void:
 	var written := _write(me, {})
 	assert_eq(written["ok"], true)

@@ -45,6 +45,9 @@ var _texts: Dictionary[String, String] = {}
 func read(caller: String, ids: Variant) -> Dictionary:
 	if typeof(ids) != TYPE_ARRAY:
 		return OnlineHost.failure(BackendResult.INVALID, "ids must be a list")
+	# A short id may stand for a large object: without a bound one request could ask for a gigabyte.
+	if (ids as Array).size() > Backend.MAX_PAGE:
+		return OnlineHost.failure(BackendResult.INVALID, "over %d ids" % Backend.MAX_PAGE)
 	var found := []
 	for entry: Variant in ids:
 		if typeof(entry) != TYPE_DICTIONARY or not _is_name(entry.get("collection")) \
