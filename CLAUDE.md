@@ -127,6 +127,7 @@ Run `tools/dump_api.sh` once, then look up exact signatures in `.godot-api/`
 | Run some tests | `tools/run_tests.sh production` (matches `file::method`) |
 | Compile-check one script (read the output; exit code is 0 either way) | `$GODOT --headless --path . --check-only -s res://src/core/base_state.gd` |
 | Behaviour check through the harness | `tools/harness/run.sh place_and_build [--rendered]` |
+| The same on the loopback server, one game or two that meet there | `tools/harness/run_pair.sh pair_attack_a pair_attack_b`, `tools/harness/run_pair.sh pvp_core --bots` |
 | Land a delivered series | `tools/land_series.sh <patch-dir> <base-commit> <tree-hash>` |
 | Run the game (the maintainer only: it opens the real save) | `$GODOT --path .` (debug build: free one-second builds; `-- --no-cheats` for the real numbers) |
 | Dump engine API | `tools/dump_api.sh` |
@@ -229,9 +230,11 @@ src/core/        catalog, base_state, building_state, training_queue, base_grid,
                  battle/, the battle sim; expedition/, the sector, the outpost generator and its designs;
                  online/, the server's rules for an attack on a player
 src/             atomic_file: a file written whole or not at all, for the save and src/net's files
-src/net/         backend, backend_result, online_api, online_session, online_client, time_source; host/, the server's
-                 side (online_host, host_storage, online_rpcs); local/, the in-process fake (local_backend,
-                 fault_plan, simulated_world)
+src/net/         backend, backend_result, online_api, online_session, online_client, online_shapes, time_source,
+                 fault_plan, host_work (runs the host on a worker and writes its file); host/,
+                 the server's side (online_host, host_storage, online_rpcs, simulated_world); local/,
+                 the in-process fake (local_backend); loopback/, the same host behind a socket for games on one
+                 machine (loopback_server, loopback_backend, loopback_wire)
 src/game/        main, template_base, iso_camera, world_input, placement_controller, base_view,
                  building_view, construction_drone, building_models, unit_models, wall_mesh, low_poly_mesh, surf,
                  battle_view, battle_units, battle_effects, weapons, battle_hud,
@@ -255,10 +258,12 @@ src/game/models/ parts (the model being built, shared helpers and surfaces), the
 test/core/       test_*.gd (one file per core area)
 test/net/        test_*.gd for src/net; test/test_atomic_file.gd beside it
 test/support/    TestCase base class, fixtures and fixture JSON, net.gd (drives a backend from a test),
-                 online_world.gd (players on a host)
+                 online_world.gd (players on a host), loopback.gd (a loopback server and its clients)
 tools/           run_tests.sh, test_runner.gd, gates.sh, land_series.sh, dump_api.sh,
-                 gen_textures.gd, gen_comets.gd, gen_sounds.gd, gen_outposts.gd, sim_battles.gd, sim_matrix.sh
-tools/harness/   driver.gd, scenario.gd, scenarios/, run.sh, README.md (output in out/, gitignored)
+                 gen_textures.gd, gen_comets.gd, gen_sounds.gd, gen_outposts.gd, sim_battles.gd, sim_matrix.sh,
+                 online_server.gd (the loopback server's process, never a server for players)
+tools/harness/   driver.gd, scenario.gd, online_scenario.gd, server_link.gd, scenarios/, run.sh, run_pair.sh, README.md
+                 (output in out/, gitignored)
 .claude/agents/  scout, researcher, developer, reviewer
 assets/          textures/kit/ (the material kit, generated); textures/field.png and
                  terrain_rock.png (the ground's and the terrain's, generated), ground_grit.png,

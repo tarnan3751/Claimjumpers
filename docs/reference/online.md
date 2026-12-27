@@ -8,17 +8,19 @@ server until there is one. The design and the slices still to come are in
 
 **Built so far**: the interface's sessions, storage, RPCs and socket; the host's side of the same;
 the fake with its latency, faults, limits and file; the client's session and status; the time
-source; and an attack on another player's base in the host and the client, among the fake's simulated
-players, and that attack in the game (**In the game**). Groups, chat, leaderboards and notification lists join the
+source; an attack on another player's base in the host and the client, among the fake's simulated
+players; the loopback server, the same host in a process of its own, on which two games meet;
+and that attack in the game (**In the game**). Groups, chat, leaderboards and notification lists join the
 interface and the host with the features that use them.
 
 ## The layers
 
 | Folder | Holds | Depends on |
 | --- | --- | --- |
-| `src/net/` | `Backend` (the interface), `BackendResult`, `OnlineSession`, `OnlineClient`, `TimeSource`, and `OnlineApi`, the words the client and the server's functions share | core |
-| `src/net/host/` | `OnlineHost` and its stores (`HostStorage`), and the online game's functions on it (`OnlineRpcs`): the server's side, plain logic | core, and the interface's constants and results |
-| `src/net/local/` | `LocalBackend`, the in-process fake, `FaultPlan`, and `SimulatedWorld`, the players it is filled with | host, core |
+| `src/net/` | `Backend` (the interface), `BackendResult`, `OnlineSession`, `OnlineClient`, `TimeSource`, `OnlineApi`, the words the client and the server's functions share, `OnlineShapes`, the shape of every answer the client reads, and what the fake and the loopback server share: `FaultPlan`, what goes wrong, and `HostWork`, one request run on a worker and written to the host's file, the one thing here that knows that file | core; `HostWork` the host |
+| `src/net/host/` | `OnlineHost` and its stores (`HostStorage`), and the online game's functions on it (`OnlineRpcs`): the server's side, plain logic; and `SimulatedWorld`, the players a stand-in may be filled with | core, and the interface's constants and results |
+| `src/net/local/` | `LocalBackend`, the in-process fake | host, core |
+| `src/net/loopback/` | `LoopbackServer`, the host behind a socket; `LoopbackBackend`, its client; `LoopbackWire`, what the two agree on | host, core |
 
 - `src/net/` never reads `src/game/`, and `src/core/` never reads either.
 - **The game layer talks to `OnlineClient` only.** Nothing but the client calls a `Backend`, which is
@@ -97,12 +99,19 @@ holds the game to them, so nothing comes to depend on more.
 | --- | --- | --- |
 | A request over HTTP | 256 KB of JSON text | `Backend.MAX_HTTP_BYTES`, held by the host's door |
 | A message on the socket | 4,096 bytes | `Backend.MAX_SOCKET_BYTES`, the same |
-| A page of a list | 1 to 100 entries | `Backend.MAX_PAGE` |
+| An answer | 511 KB of JSON text; a longer one is `internal` in its place | `Backend.MAX_ANSWER_BYTES`, held by the host |
+| A page of a list, the ids of a read | 1 to 100 entries, 100 at most | `Backend.MAX_PAGE` |
 | A request's nesting; what a host wrote (an answer, its file) | 32 objects and lists deep; 64 | `Backend.MAX_DEPTH`, `MAX_HOST_DEPTH` |
 | A character in a string | no control character but tab, line feed and carriage return | `Backend.holds_controls` |
+| A number's text | an exponent of two digits at most, 24 digits in a row | `Backend.holds_long_numbers` |
 | A number in either | finite, at most 2^53 − 1 either way of zero: past it two whole numbers read as one | `Backend.MAX_NUMBER` |
 | A token, a refresh token | 60 s, 3,600 s | `OnlineHost.TOKEN_SECONDS`, `REFRESH_SECONDS` |
 | A device id; any other name, id, version or `request_id` | 10 to 128 characters †; 1 to 128 † | `Backend.DEVICE_ID_MIN`, `TEXT_MAX` |
+
+**An answer's limit is ours**, not Nakama's: a client reads answers on its main thread, where the worst text of
+that length, all tiny values, takes about 0.2 s on the development Mac. The largest the game asks for, between two
+maxed bases on the shipped data: a replay 37 KB (273 commands), a beginning 22 KB, a scouted base 20 KB, a page
+of the log 11 KB. An event is 0.1 to 0.2 KB, so a sync's page of 500 (`OnlineApi.EVENTS_SENT`) is about 100 KB.
 
 **Text becomes an object in one place**, `Backend.read_json`, for every transport and the files. It
 refuses text nested too deep or with a number out of range before anything walks it, level by level
@@ -118,6 +127,16 @@ line feed and carriage return, and U+007F, in a key or a value, raw or as an esc
 a vertical tab as `\v`, which its own parser does not take, so one in a name made the host's whole file
 unreadable; and it logs a line for each `\u0000` it parses.
 
+And it refuses, unread too, a number outside a string with an exponent of three digits or more, or a run of
+digits longer than 24 (`Backend.MAX_DIGITS`; 2^53 − 1 has 16). The parser logs six lines for every number it
+cannot hold, so a request of 258 KB full of `1e999` wrote 26 MB of log and held everybody up for more than a
+second. Refused, it costs another client well under the 100 ms its test allows.
+
+Both looks take a time that goes with the text's length, whatever is in it: the one at numbers is one walk
+from end to end that steps over each string whole, at most 0.1 µs a byte on the development Mac (26 ms for a
+request of 256 KB, 52 ms for a server's frame of 512 KB). Nothing in `src/net/` matches untrusted text with a
+pattern that can look again at what it has seen.
+
 ## The client: `OnlineClient`
 
 `status` is `OFF` (no backend, for good), `CONNECTING`, `ONLINE` or `OFFLINE`, told by
@@ -127,12 +146,23 @@ unreadable; and it logs a line for each `\u0000` it parses.
   the socket.
 - **The beat**: online, it asks the server every 45 s (`BEAT_SECONDS`), which keeps the time, finds a
   server that has gone and keeps the base in step (**The base in step**); a client with no base to
-  keep, or one stopped, only pings. A socket that closes says so at once.
+  keep, or one stopped, only pings. A socket that closes between requests ends the session at once.
 - **Offline**: the game plays on. It tries again after 2 s, then 4, 8, 16, 32 and every 60 s. `wake()`
   makes the next beat or attempt due now; so does the app being resumed.
-- **One request lost is not a server gone.** A call that may be repeated is made up to three times
-  (`TRIES`) before the session is given up, one that changes something always with its one
-  `request_id`.
+- **One request lost is not a server gone.** A call that may be repeated is made up to three
+  times (`TRIES`) before the session is given up, one that changes something always with its one
+  `request_id`; only a client with no base to keep gives up at one lost beat. When the socket closes under a request, as it does where one connection carries
+  everything, the session stands while that request is made again, and the socket is opened again once it
+  is through; the game is told `OFFLINE` only when that fails.
+- **Whatever finds the server gone, the next attempt is the back-off's**, 2 s away, never the next beat's.
+  It starts at 2 s again only once a session has begun whole, its first sync answered, so a server that signs
+  in and answers nothing after it is asked less and less.
+- **A server that takes requests and never answers** is waited for longest: 30 s a try on the loopback server's
+  client, so 90 s before the game is told `OFFLINE`.
+- **No answer is believed.** Each is held to the shape its function gives (`OnlineShapes`) before anything
+  of it is read; one that lacks a part, or has one of another type, is that call failing with `internal`,
+  and nothing of it is taken. What the values mean is refused where they are applied: `BaseState` an event,
+  `BattleSim` a setup.
 - **One request at a time**, in the order asked for. Every method returns at once; the answers are kept
   (`targets`, `scouted_base`, `battle_log`, `player`) and told by signals.
 - **Tokens**: one within 10 s of its end is renewed before a call uses it; one the server no longer
@@ -155,7 +185,23 @@ The game's one clock (`main.time_source`); `now()` is handed to everything that 
 | The server is ahead | Jumps forward; the base takes it as offline progress. |
 | The server is behind by 30 s or less (`HOLD_SECONDS`) | Stands still until the server catches up. |
 | Behind by more | Stands still too, and emits `rebase_needed(server_time)`: `main` sets the base's clock back with the `rebase_clock` op (`core-economy.md`), so every timer keeps what it had left, and tells the source (`rebased`), which goes on from there. |
+| The server's time is over two days from the device's clock (`BELIEVED_SECONDS`), or none | Goes on as it was: the server is not believed (below). |
 | The save was made on a clock ahead of this one | `main` starts the source from the save's `now` (`start_from`): it stands there, and the first server heard is measured against it by the rows above. |
+
+**A server's time is believed within two days of the device's clock**, either way. The base is advanced to the
+time and saved so, and one far ahead, from a server that is broken or not what it seems, would finish every
+timer there is and leave the base standing still for years. Honest clocks differ by a time zone or a date
+set wrong. The comparison is with the device's clock as it is now, so how long a player was away does not come
+into it. Past the bound `heard` refuses the time and changes nothing; the call fails, the
+client is `OFFLINE` with `offline_reason` `clocks_disagree` (`OnlineApi.ERR_CLOCK`) for the game to show, and it
+tries again by its back-off. A device whose own clock is further off than that plays offline until it is
+set right. The harness's `override` is not held to it.
+
+The call fails with `internal`, but one that changes something with `timeout`: the server has answered it, and
+may well have done it. An attack submitted so is kept and submitted again by the next session. One begun so has
+failed, as when every answer was lost: `attack_failed` with `timeout` at once, and nothing waits for a later
+session. What the server began stands there until its time is up, no other attack of this player's can begin
+meanwhile, and it costs the points of a defeat.
 
 The correction is taken as the session is lost, not when the server was last heard, so a device's clock
 changed while the game runs in a session changes nothing after it either.
@@ -170,7 +216,8 @@ runs backwards. Set forward while the app is paused, it cannot be told from a sl
 ahead by that much until the server is next heard, at the latest a beat after waking when there is a
 network; then the base's clock is set back, and what was finished or paid in between stays.
 Offline the device's clock is trusted, so moving it forward does the same, as it does with no server at
-all. Set forward while the game runs in a session, nothing.
+all. Set forward while the game runs in a session, nothing, but that the session ends at the next answer when
+it is moved more than two days.
 
 It never runs backwards but by `rebased`. The server's time comes only with an RPC's answer, since Nakama has no
 standard server clock. `override` replaces every clock with a callable: the harness's
@@ -278,8 +325,10 @@ The client's base is the one played on; the server keeps a copy that attacks are
 it only by events (`core-economy.md`, **Events from a server**), each with the account's next number.
 
 1. The client sends the account and the number its base is at, with the base when it changed.
-2. A base behind the copy gets `events`, those in its `inbox` after that number. It applies them, is
-   saved at once, and sends itself again.
+2. A base behind the copy gets `events`, those in its `inbox` after that number, the oldest first and 500
+   at most (`OnlineApi.EVENTS_SENT`). It applies them, is saved at once, and sends itself again. After a full
+   page that moved the base on the client goes on asking, so thousands of events come in one sync and not
+   over as many beats; any other sync ends after five exchanges.
 3. A base at the copy's number is checked (`BaseSnapshot.check_save`; `bad_base`, the sentence logged
    and not sent), refused as `bad_clock` when its time is more than 30 s ahead of the server's, and
    stored as `BaseSnapshot.stored` with the next `rev`. What it shows is dropped from the inbox. A
@@ -347,6 +396,9 @@ open, which would refuse every later attack. A game killed in mid-battle finds t
 units deployed (`cut_short`). One never submitted, or after its `expires_at`, costs the points of a
 defeat and no units; whether it should cost more is an open rule. So does a beginning whose answers were
 all lost: the attack is open and nobody fights it.
+
+A ticket is checked against the clock before the game hears of it: one whose `expires_at` has passed is
+`attack_failed` with `timeout`, never a battle that could not count.
 
 `fetch_replay(attack_id)` → `replay_ready(replay)` or `replay_failed`; `refresh_log()`.
 
@@ -467,6 +519,80 @@ Played, the fake takes 80 to 250 ms and fails nothing (`FaultPlan.played`);
 `--backend-faults=seed=7,latency=80-250,fail=20,lose=10` sets another plan. The harness gives it no
 latency and no faults.
 
+## The loopback server
+
+The same host, rules and stores in a process of their own, for games on the same machine: what the game
+does on it, it does across a real socket, with nothing shared but the wire. **It is a tool for building and
+testing, not a server for players**: it listens on 127.0.0.1 alone, keeps everything in one file it writes
+whole, does one request at a time, and knows a player by a device id. Its process is the pattern of the
+headless rules service a real server will call.
+
+`tools/online_server.gd` is the process (its header has the arguments), a thin loop over
+`LoopbackServer`; `tools/harness/run_pair.sh` runs it, on a free port with a store of its own, and stops
+it. It opens no window and no scene of the game's, and keeps nothing under `user://`. `--bots` fills the world with
+`SimulatedWorld`'s players; without it the clients are the only ones.
+
+- **A request is run by a worker** (`HostWork`), one at a time over all the connections, and what it changed
+  is in the file before its answer leaves, as in the fake. When the file cannot be written the connection is
+  ended with no answer. Every connection is polled meanwhile. Whose turn it is goes round the connections; a
+  connection's next request waits until its last answer has left, so its answers are in order.
+- **The time** is the machine's clock, given to the host with each request. With `--harness` it is a clock of
+  the server's own that only an admin call moves (`{"id", "admin": <secret>, "call": "clock" or "stop",
+  "args"}`); there are no admin calls without `--harness`, and none without the `--secret` it was started
+  with.
+- **However it ends, the file is whole.** An admin `stop` finishes the request at work and answers it. A signal
+  ends the process where it stands, which loses at most a request nobody was answered.
+- **A store no server wrote is refused**, not written over, unlike the fake's.
+
+### The wire
+
+One JSON text frame each way on a WebSocket:
+
+| | Frame |
+| --- | --- |
+| A request | `{"id", "call", "args", "token"}` |
+| Its answer | `{"id", "ok", "code", "message", "payload", "server_time"}`, as the host gives it; `id` null when the request could not be read |
+| A push | `{"notice"}`, no id; to every connection whose `open_socket` its user made |
+
+A request's text goes through the one door every request does (`OnlineHost.answer`). Before it:
+
+| What comes | What happens |
+| --- | --- |
+| Up to 256 KB | the host's limits hold (**Limits**) |
+| Up to 512 KB, one frame | read, and answered `too_large` |
+| More; a binary frame; one that breaks the protocol; text that is not UTF-8 | that connection ends |
+| Bytes that are UTF-8 with a NUL | `invalid`: `LoopbackWire.is_text` looks before the engine makes text of them |
+| An opening that is none, or not over in 5 s | the connection ends |
+| More than 100 connections | turned away |
+| An answer over 511 KB | `internal` in its place, by the host itself; a frame from a server over 512 KB ends the client's connection |
+| Answers left unread | the connection's next request is not begun; it ends after 30 s, or with 1 MB waiting |
+
+Nothing a connection sends writes an error to the log. The engine's own WebSocket logs one for every opening
+it cannot make out, and for an endless one an error a poll, so its errors are silenced for the instant a
+connection that is still opening is polled; an error of a request at work in that instant is lost with them.
+
+### The client: `LoopbackBackend`
+
+`--backend=ws://127.0.0.1:<port>`, exactly so, a port of plain digits and nothing after it, puts it
+behind the `OnlineClient`, which does not know the difference. The first call that needs a connection
+makes one, so the client's back-off paces the attempts. When a connection ends, the calls sent and not
+answered are `timeout`, those not sent `offline`, and `socket_closed` is told; one that takes 5 s to open
+or 30 s to answer is given up. Everything travels on the one connection, so a lost request closes the
+socket too, which the client opens again (**The client**).
+
+A server's word is not taken for anything: a frame that is neither the answer to the oldest call nor a push,
+every part of it of its type, ends the connection, and that call is a `timeout`.
+
+A `FaultPlan` breaks the connection itself: before the request is sent (`offline`), or as its answer comes
+(`timeout`).
+
+### Costs
+
+On the development Mac: a `ping` 14 ms there and back against the fake's 7, a `base_sync` of 34 KB 42 ms against 35 to
+41 (both wait for frames on the way). The process holds 178 MB, nearly all of it the engine, and 7 MB more with 50
+connections; idle it takes 0.3% of a core, 0.9% with 50 connections. Fifty new connections signed in at once
+take 0.28 s, and fifty pings at once 62 ms.
+
 ## Which backend
 
 | Run | Backend |
@@ -474,7 +600,8 @@ latency and no faults.
 | A debug build | the fake |
 | A release build | none, until there is a server: no player ever meets the fake as one |
 | `--backend=local`, `--backend=off` | what it says, in either |
-| `--backend=ws://...` | reserved for the loopback server; a warning, and none |
+| `--backend=ws://127.0.0.1:<port>` | in a debug build, the loopback server there; none in a release build. Nothing fails or waits unless `--backend-faults` says so |
+| Any other `--backend` | none, with a warning |
 
 The fake's file is `backend.json` and the device's `device.json`, both beside the save as
 `settings.cfg` is, so a run with `--save-path` has its own. They are not part of the save. Both, and
@@ -486,7 +613,12 @@ a write leaves the file as it was. It is no guard against the power failing.
 
 `test/net/`: `test_time_source.gd`, `test_online_host.gd`, `test_local_backend.gd` and
 `test_online_client.gd`, with `test_online_rpcs.gd` (every function through the host's door, by the
-players of `test/support/online_world.gd`) and `test_simulated_world.gd`. The runner has no frames, so `test/support/net.gd` pumps a backend's queue
-to an answer. The `online_session` harness scenario runs the session in the game, through an outage
-and back, `pvp_core` an attack with no screen, under faults and through a killed client, and
-`pvp_attack` one in the game, by taps.
+players of `test/support/online_world.gd`) and `test_simulated_world.gd`. The runner has no frames,
+so `test/support/net.gd` pumps a backend's queue to an answer. `test_loopback.gd` runs a
+`LoopbackServer` and its clients behind a real socket in the test's own process
+(`test/support/loopback.gd`), on a port the system finds free. The `online_session` harness scenario
+runs the session in the game, through an outage and back, `pvp_core` an attack with no screen, under
+faults and through a killed client, and `pvp_attack` one in the game, by taps. On the loopback
+server (`run_pair.sh`), `pvp_core` and `pvp_attack` run as they are, `pair_attack_a` and `_b` are
+two games of which one raids the other, and `pair_outage_a` and `_b` the same with the server killed
+at work and a game killed in mid-battle.

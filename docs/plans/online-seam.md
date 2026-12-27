@@ -51,7 +51,7 @@ notifications.
 | 1 | The foundation: the interface, the client's session, the time source, the host with accounts, storage and RPCs, the fake with its faults, limits and file. Beside it, in core: the battle check and the rules' version, and the rules and numbers of matchmaking, attacks, shields and the league | Built 2026-12-26 |
 | 2 | PvP underneath: the base's snapshot and its sync, attacks begun, submitted and settled, the simulated players | Built 2026-12-26 |
 | 3 | PvP in the game: players' planets in the system, scouting, the attack and its result, its row in the Battle log and its replay | Built 2026-12-26 |
-| 4 | The loopback server, and two games run against it | Planned |
+| 4 | The loopback server, and two games run against it | Built 2026-12-27 |
 | 5 | Attacked while away: simulated raids, shields, the defence log, the replay viewer | Planned |
 | 6 | Revenge and the league | Planned |
 | 7 | Alliances | Planned |
@@ -129,10 +129,6 @@ attack with one unit deployed, so somebody ready to spend a unit a set can look 
 Left for later slices: a screen that offers `take_over()` after a `conflict` or on another device; attacks
 on the player by the simulated players; revenge, as another list beside the offered one.
 
-For the loopback server (slice 4): the host's door works on text, and a socket brings bytes. The engine
-logs a line for each byte that is not UTF-8 as it decodes them (a thousand bytes of `0xFF`, about a
-thousand lines), so the transport needs a check of its own before decoding.
-
 ## 6. Decisions of slice 3
 
 - **`main` is the one place the client meets the screens.** It hears the client's signals and hands on
@@ -156,7 +152,40 @@ thousand lines), so the transport needs a check of its own before decoding.
 - **The log's rows carry the rules' stamp**, so a card says that its battle is too old to replay before
   anybody asks for it. A row stored before has none and counts as old.
 
-## 7. To check before the adapter
+## 7. Decisions of slice 4
+
+The loopback server is there to find out what leaned on being in one process. The rules and the host's calls
+did not and are as they were. The client did, in how it lost a session, and it believed what it was sent.
+
+- **One connection carries everything**, calls and pushes, where a real server has HTTP beside its socket. It
+  is simpler, and harder on the client: any lost request ends the session.
+- **The engine's WebSocket is used**, not one of our own. Its frames were tried with everything that should
+  break them and closed quietly; its opening handshake logs errors, which are silenced for that poll. A
+  handshake of our own would have meant the framing too.
+- **A connection is served one request at a time, by turns**, so a client that floods or never reads costs the
+  others one request's wait at most.
+- **The shared clock is the server's under the harness.** A driver moves it with a call it waits for, so two
+  drivers and the server never disagree about an order that matters; the drivers tell each other what
+  they have done by files in the run's folder, not through the server.
+- **Scenarios read the server's side from its file**, on the fake and on the loopback server alike, which also
+  proves each time that the file has what was answered.
+- **A read names at most 100 objects.** One request could otherwise ask for the same large object thousands of
+  times, a gigabyte of answer to build while everybody waits.
+- **A closed socket is not a lost session while a request is being made again.** One lost request closes the one
+  connection, so the client went offline where the fake, which loses only the request, did not; and after any
+  failed request but a beat it waited for the next beat, up to 45 s, before it tried again.
+- **Nothing sent is believed, on either side.** Every part of a request, an answer and a push is read by its
+  type, and a payload is held to a shape before any of it is used, so a bad one is a failed call and never half
+  an answer taken.
+- **Numbers no game uses are refused before they are parsed**, as control characters are, since the engine logs
+  what it cannot hold. The look at them is one walk over the text and no pattern: a pattern that skipped the
+  strings looked for the end of one that never ends from every quote in it, 100 s for a request of 256 KB.
+- **A server's time is believed within two days of the device's.** The base is advanced to it and saved, which
+  no broken server should be able to do to a base. The price is that a device whose clock is further off has to
+  be set right before it can go online.
+- **A release build has no way to a loopback server**, and a debug build's leads to this machine alone.
+
+## 8. To check before the adapter
 
 The entries marked † in `docs/reference/online.md`: the endpoints' names, that a storage batch is
 written whole or not at all, how a lost version is told from a refused permission, the lengths

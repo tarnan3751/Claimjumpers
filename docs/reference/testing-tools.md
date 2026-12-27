@@ -133,6 +133,15 @@ that no clock runs backwards (`online.md`); the tests of `test/net/` pump the ba
 (`test/support/net.gd`), since the runner has no frames. `scenarios/pvp_core.gd` raids simulated
 players through the client, under faults and through a killed client, and logs the server's costs;
 `scenarios/pvp_attack.gd` plays such an attack in the game by taps, with all that can go wrong with it.
+
+`tools/harness/run_pair.sh` runs one scenario, or two at once, on the loopback server (`online.md`, **The
+loopback server**), which it starts on a free port with a store in the run's folder, waits for, and stops
+however the run ends: `pvp_core --bots` and `pvp_attack --bots`, the
+same raids across a socket; `pair_attack_a pair_attack_b`, one game
+raiding the other; `pair_outage_a pair_outage_b`, the same with the server killed at work on a request. It
+fails when a game does or the server logs an error. `test/net/test_loopback.gd` tests the server and its client in one
+process, on a port the system finds free, so the gate depends on no port in particular.
+
 `scenarios/sounds.gd` checks the sounds (`audio.md`): every key's file, the buses, the cooldown,
 the voice cap, a loop, scheduled plays, the settings file, and the hooks (the boot's sting and the
 ambience, the HUD's taps and panels, the toasts and the refusal's buzz, the settings panel, a

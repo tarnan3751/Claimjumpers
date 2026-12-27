@@ -14,6 +14,11 @@ between `src/core`, `src/game` and the scene.
   the helpers below.
 - `scenarios/*.gd` — one scenario per file, named by its file: `place_and_build.gd` is the
   worked example.
+- `online_scenario.gd` — `OnlineScenario`, the base of the scenarios that raid other players: the client's
+  news, waiting for it, the two bases brought in step, a raid begun and fought, and what a pair shares.
+- `server_link.gd` — `HarnessServer`, a driver's line to the loopback server: the shared clock, and
+  killing the server.
+- `run_pair.sh` — runs one or two scenarios on the loopback server (**On the loopback server**).
 - `run.sh` — the wrapper that imports the project, picks the output directory and the save
   file, runs the driver and fails on any script error.
 
@@ -119,7 +124,7 @@ Godot logs it as a `SCRIPT ERROR`, which fails the run in `run.sh`.
   harness time, and every command, the game's own one-second tick, the debug buttons' new bases and
   the fake backend's server run on it. A run is therefore repeatable to the second whatever the
   machine's speed.
-- **The backend.** A run plays on the in-process fake (`docs/reference/online.md`), its files
+- **The backend.** A run of `run.sh` plays on the in-process fake (`docs/reference/online.md`), its files
   `<out>/backend.json` and `<out>/device.json` beside the save. The device's id is the harness's own, so
   the account and the players simulated for it are the same in every run. The driver gives the fake no
   latency and no faults; `--backend-faults <plan>` does (`FaultPlan.parse`), or a scenario
@@ -135,6 +140,41 @@ Godot logs it as a `SCRIPT ERROR`, which fails the run in `run.sh`.
   and any missing `*.uid` files in the tree it runs in. That is why the harness, like the
   gates, is run in a lane's own clone and never in the main tree by anyone but the
   coordinator.
+
+## On the loopback server
+
+```
+tools/harness/run_pair.sh pvp_core --bots                     # one game on a server of its own
+tools/harness/run_pair.sh pvp_attack --bots                   # the attack in the game, by taps
+tools/harness/run_pair.sh pair_attack_a pair_attack_b         # two games, which meet there
+tools/harness/run_pair.sh pvp_core --bots --backend-faults seed=7,latency=5-40,fail=20,lose=10
+```
+
+`run_pair.sh` starts `tools/online_server.gd` (`docs/reference/online.md`, **The loopback server**) on a port the
+system finds free, waits for its listening line, and runs each scenario through `run.sh --server <dir>
+[--role a|b]` in a process of its own, with its own save and device. `--timeout`, `--rendered` and
+`--backend-faults` go to the games; `--bots` gives the server simulated players. Output goes to
+`tools/harness/out/<scenario_a>+<scenario_b>+server/`: `a/` and `b/` as from `run.sh`, and `server/` with the
+store and the server's logs. A game that fails or dies ends the run at once, the other game and the server with
+it. It fails when a game fails, or the server ends by itself, will not stop or logs an
+error. The server is stopped on any exit, and ends by itself after an hour if the script was killed outright.
+
+- **The clock is the server's**, one for all: a driver starts at it, `advance()` moves it and waits until it has
+  moved, and the other of a pair catches up as it next hears from its partner. Nothing else moves it.
+- **The two of a pair take turns by telling each other**: `tell_other(point, what)` and `await
+  hear_other(point)`, files in `server/meet/`. Each waits for the other's word before a step whose order
+  matters. `harness.role` is `a` or `b`; `a`'s header tells the story of both.
+- **The server's side is read from its file**: `stored(main, collection, key, user)`, on the fake too, so a scenario runs on
+  either. `set_faults(main, plan)` sets either's faults; on the loopback server a fault breaks the connection.
+- `harness.server.kill(now())` kills the server where it stands (SIGKILL); the runner starts it again on its file, its
+  port and that time.
+
+`pair_attack_a` and `pair_attack_b`: with no simulated players the two are each other's only targets. One who has just
+been heard of is offered to nobody; silent for two minutes, each is offered the other; one is raided, its game
+closed, and while the attack is open a third player cannot attack it; it takes the loss as it starts again; both
+fetch the battle and get one hash. `pair_outage_a` and `pair_outage_b`: the server is killed as it works on a raid's
+submission and started again, the raid settling once; then the raider's client is killed in mid-battle and made anew
+on its files, as in `pvp_core`. Both end with both bases the server's.
 
 ## Writing a scenario
 
