@@ -44,6 +44,8 @@ extends Node3D
 ## ambience (_set_bed).
 
 const DEFAULT_SAVE_PATH := "user://base.json"
+## Between the two stamps of expedition_rules; neither holds one.
+const RULES_SEPARATOR := "+"
 const SAVE_PATH_ARG := "--save-path="
 const NO_CHEATS_ARG := "--no-cheats"
 const QUIT_FRAMES_ARG := "--quit-frames="
@@ -83,6 +85,13 @@ var faults: FaultPlan
 var online: OnlineClient
 
 var catalog: Catalog
+## The stamp of the rules this run's battles are played by (BattleSim.rules_stamp), worked out once,
+## as the catalog never changes: what a server is sent, and what a raid kept with its defender carries.
+var battle_rules: String = ""
+## An expedition raid's: battle_rules, RULES_SEPARATOR and the stamp of the rules its field is laid out
+## by (OutpostGenerator.rules_stamp), as the raid is kept without its defender. A raid kept under
+## another string than today's for its kind cannot be replayed.
+var expedition_rules: String = ""
 var state: BaseState
 var base_view: BaseView
 var camera: IsoCamera
@@ -141,6 +150,8 @@ func _ready() -> void:
 	cheats = OS.is_debug_build() and not OS.get_cmdline_user_args().has(NO_CHEATS_ARG)
 	if cheats:
 		catalog.apply_dev_cheats()
+	battle_rules = BattleSim.rules_stamp(catalog)
+	expedition_rules = battle_rules + RULES_SEPARATOR + OutpostGenerator.rules_stamp(catalog)
 
 	_build_environment()
 
@@ -175,6 +186,7 @@ func _ready() -> void:
 	placement.base_view = base_view
 	placement.camera = camera
 	placement.clock = time_source.now
+	placement.expedition_rules = expedition_rules
 	add_child(placement)
 	placement.connect_input(world_input)
 

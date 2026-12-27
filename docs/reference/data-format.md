@@ -613,8 +613,9 @@ dropped or clamped on load (`core-economy.md`).
 setup with its accepted commands, and its result (`battle.md`, `core-economy.md`, **Raids**). An
 expedition's raid has no `battle.defender` and carries `"expedition": {"seed", "epoch", "index",
 "cc", "capacity"}`, the inputs that lay its field out again (`expeditions.md`). From version 7 an
-entry may carry `battle_rules`, the stamp of the rules that played its battle, an opaque string;
-older entries have none. A version 1, 2 or 3 save has no raids.
+entry may carry `battle_rules`, an opaque string: the stamp of the rules that played its battle, and
+for an expedition's the stamp of the generator that laid its field out after a `+` (`battle.md`, **The
+rules' stamp**); older entries have none. A version 1, 2 or 3 save has no raids.
 
 `sector` (from version 5) is the expedition sector (`expeditions.md`): its seed, the epoch (the
 scans so far), the field indices cleared this epoch, the last scan's unix time, and the Command

@@ -345,7 +345,8 @@ can replay the inputs later. An expedition's raid is kept without its `battle.de
 the field's inputs lay out again, and with `"expedition": {"seed", "epoch", "index", "cc",
 "capacity"}`, the sector's seed, epoch and snapshot and the field's index (a Command Center 10
 outpost is about 18 KB of compact JSON, 38 KB as the save prints it; its inputs about 150 bytes).
-A command may carry `battle_rules`, a stamp naming the rules that played the battle; the base keeps
+A command may carry `battle_rules`, a string naming the rules that laid the battle out and played it
+(`battle.md`, **The rules' stamp**); the base keeps
 it on the raid as it came and reads nothing from it (`bad_raid` unless it is a string). `apply` runs `_resume_training()` after it, as after every
 command, so a trained unit waiting for room is housed in the room the raid freed, and a made
 ability waiting for room in the stock is stocked.

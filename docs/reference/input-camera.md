@@ -392,7 +392,8 @@ result: `main.gd` connects the HUD's training and research panels to them and to
 **The expedition's commands.** `scan()` applies `{"op": "scan"}` (the system map's Scan) and
 `raid_result(setup, result, expedition)` an expedition battle's end: `{"op": "raid_result",
 "battle"`: the setup with the sim's accepted commands, `"result"`: the rest of `BattleSim.result()`,
-`"expedition"`: `{"epoch", "index"}`}, applied once rather than checked first, since the check lays
+`"expedition"`: `{"epoch", "index"}`, `"battle_rules"`: the battle's and the generator's stamps main.gd worked out at boot
+(`PlacementController.expedition_rules`; `battle.md`, **The rules' stamp**)}, applied once rather than checked first, since the check lays
 the field out again (`expeditions.md`). Both at `clock.call()`, and both return the error code for
 `main.gd` to toast (`battle-view.md`, **Expeditions**).
 

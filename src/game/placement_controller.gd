@@ -46,6 +46,9 @@ var camera: IsoCamera
 var sound: Callable
 ## Returns the current unix time in seconds. Injected so a server clock can replace it.
 var clock: Callable
+## The stamps of the rules this run's expeditions are laid out and fought by (main.expedition_rules),
+## which raid_result carries.
+var expedition_rules: String = ""
 
 var selected_id: int = 0
 var placing_type: String = ""
@@ -287,13 +290,15 @@ func scan() -> String:
 ## Applies an expedition battle's end: `setup` the battle it was made from, `result` the sim's
 ## (BattleSim.result()), `expedition` {"epoch", "index"} of its field. The accepted commands go
 ## with the battle and the rest of the result beside it. Applied once, not checked first: the
-## check lays the field out again (docs/reference/expeditions.md). Returns the error code.
+## check lays the field out again (docs/reference/expeditions.md). It carries the stamps of the
+## rules it was laid out and fought by, so its replay can be refused once they change. Returns the error code.
 func raid_result(setup: Dictionary, result: Dictionary, expedition: Dictionary) -> String:
 	var battle := setup.duplicate(true)
 	battle["commands"] = result.get("commands", [])
 	var carried := result.duplicate(true)
 	carried.erase("commands")
-	return _apply({"op": "raid_result", "battle": battle, "result": carried, "expedition": expedition})
+	return _apply({"op": "raid_result", "battle": battle, "result": carried, "expedition": expedition,
+		"battle_rules": expedition_rules})
 
 
 ## Applies a command the server sent, what it did to this base while the player was elsewhere or in

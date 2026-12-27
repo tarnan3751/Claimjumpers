@@ -313,7 +313,22 @@ thread beside another battle.
 
 A replay reproduces only under the rules it was recorded with. `BattleSim.rules_stamp(catalog)`
 names them, `"<version>-<hash>"` (`1-` and sixteen hex digits), so that a stored replay can carry
-the stamp of its battle and be refused when the stamp has changed.
+the stamp of its battle and be refused when the stamp has changed. The game works it out once at
+boot (`main.battle_rules`; about 1.5 ms); it is what a server is sent.
+
+What it does not cover is where the defender came from. An expedition's raid is kept without its
+layout (`core-economy.md`, **Raids**), so it plays again only if the same field is laid out again too,
+which the generator's stamp names (`expeditions.md`, **The generator's stamp**). So the `battle_rules`
+a kept raid carries, an opaque string to the base, depends on its kind:
+
+| Raid | `battle_rules` |
+| --- | --- |
+| an expedition's | the battle's stamp, `+`, the generator's: `1-0123456789abcdef+1-0123456789abcdef` (`main.expedition_rules`, worked out once at boot; `PlacementController.raid_result` sends it) |
+| any other, kept with its defender | the battle's stamp alone |
+
+A raid is replayable when its string is the one today's rules give for its kind. One with none, or an
+expedition's with the battle's stamp alone, was kept before the game stamped it so, and is taken for
+older rules.
 
 - **The version** is `BattleSim.RULES_VERSION`, for the rules written in code. **It is bumped
   whenever a pinned sim hash in the tests changes** (`test_the_hash_at_every_tick_is_pinned` and

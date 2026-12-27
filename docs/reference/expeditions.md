@@ -82,9 +82,9 @@ queries. `OutpostGenerator.generate(catalog, state, index)` lays out a field of 
    `BattleSim` (the view, step 5).
 3. When the battle ends, `PlacementController` applies `{"op": "raid_result", "battle": the
    setup with the accepted commands, "result": the rest of the result, "expedition": {"epoch":
-   state.sector.epoch, "index": index}}`. The check lays the field out again and refuses
-   (`bad_expedition`) a battle that is not that field's, a field of another epoch, one out of
-   range or one already cleared. Applied, the deployed units are spent and the loot comes home
+   state.sector.epoch, "index": index}, "battle_rules": the battle's and the
+   generator's stamps}`. The check lays the field out again and refuses (`bad_expedition`) a battle
+   that is not that field's, a field of another epoch, one out of range or one already cleared. Applied, the deployed units are spent and the loot comes home
    as for any raid; with a star the field is cleared for the epoch. The raid is logged without
    its defender, with the field's inputs instead (`core-economy.md`, **Raids**): `seed`,
    `epoch`, `index`, `cc` and `capacity`, from which `generate_field` lays the field out again

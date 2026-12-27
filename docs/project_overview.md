@@ -755,9 +755,5 @@ open to revision for the milestone, and any of them can be reversed as a data or
 - **Economy validation on the server.** Either port the small economy rules to TypeScript,
   checked against shared golden test cases, or run headless Godot for that too. Decide in step 5.
 - **The name.** "Space Game" is a placeholder.
-- **Storing the battle rules' stamp** (Milestone 3): `BattleSim.rules_stamp` names the rules a
-  battle is played by (`docs/reference/battle.md`, **The rules' stamp**), and a stored raid can carry
-  it (`raid_result`'s `battle_rules`), but nothing sends it yet; the server will need it there
-  before it replays a raid.
 - **The phone measurement** itself: the target and the procedure are recorded
   (`docs/reference/testing-tools.md`, **Measuring on a phone**); it needs a device in hand.
