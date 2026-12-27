@@ -191,8 +191,10 @@ func tap_screen(main: MainScript, point: Vector2) -> void:
 
 # --- Online -------------------------------------------------------------------------
 
-## What goes wrong between the game and its server from here on, the fake or the loopback one.
+## What goes wrong between the game and its server from here on, the fake or the loopback one, and still does
+## for a client made anew.
 func set_faults(main: MainScript, plan: FaultPlan) -> void:
+	main.faults = plan
 	main.online.backend().set("faults", plan)
 
 

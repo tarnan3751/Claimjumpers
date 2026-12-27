@@ -14,6 +14,9 @@ var _failed: String
 var _outcome: Dictionary
 var _settled: int = 0
 var _replay: Dictionary
+## The last thing refused of what was asked of an alliance, and all the client was told of others' doings.
+var _refused: String = ""
+var _news: Array = []
 
 
 ## The scenario in the place of the game, which would open its own battle on the attack.
@@ -26,6 +29,9 @@ func _listen(main: MainScript) -> void:
 	main.online.attack_settled.connect(func(outcome: Dictionary) -> void:
 		_outcome = outcome
 		_settled += 1)
+	main.online.alliance_failed.connect(func(action: String, reason: String) -> void: _refused = "%s: %s" % [action, reason])
+	main.online.noticed.connect(func(notices: Array) -> void:
+		_news.append_array(notices.map(func(notice: Dictionary) -> String: return notice["subject"])))
 	main.online.replay_ready.connect(func(replay: Dictionary) -> void: _replay = replay)
 	main.online.sync_stopped.connect(func(reason: String) -> void: check(false, "the sync stopped: " + reason))
 

@@ -20,6 +20,8 @@ const HEAVY := "seed=11,latency=0-30,fail=150,lose=150"
 
 
 func run(main: MainScript) -> void:
+	# --backend-faults' for all but the raids that have their own, or none.
+	var given := main.faults
 	_listen(main)
 	await _until(main, func() -> bool: return main.online.is_online() and main.state.online_account != "", "signed in and linked")
 	var account := main.state.online_account
@@ -56,7 +58,10 @@ func run(main: MainScript) -> void:
 	var before := main.state.army.duplicate()
 	_kill_client(main)
 	_outcome = {}
+	main.faults = given
 	_start_client(main)
+	var live: FaultPlan = main.online.backend().get("faults")
+	check(live == given, "with the run's faults: %d and %d of 1000" % [live.fail_per_mille, live.lose_per_mille])
 	await _until(main, func() -> bool: return not _outcome.is_empty(), "the client made anew submits it")
 	check(_outcome.get("attack_id") == id and _outcome["cut_short"] and _outcome["state"] == AttackRules.SETTLED,
 		"the same attack, cut short and settled")
