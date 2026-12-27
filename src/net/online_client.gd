@@ -8,7 +8,9 @@ extends Node
 ## It signs in with this device's id, takes the server's time (TimeSource), opens the socket, and
 ## then asks for the time again every BEAT_SECONDS, which also says whether the server is still
 ## there. When it is not, the game plays on offline, and the client tries again after
-## RETRY_MIN_SECONDS, twice as long each time up to RETRY_MAX_SECONDS. The token is renewed when it
+## RETRY_MIN_SECONDS, twice as long each time up to RETRY_MAX_SECONDS, whatever it was that found the
+## server gone. One lost request is not that: it is made TRIES times first, and a socket that closed under
+## it is opened again once it is through. The token is renewed when it
 ## is about to expire, as a call is made, and an unknown one signs in afresh.
 ##
 ## Without a backend (setup with null: a release build, until there is a server) it is OFF for
@@ -95,6 +97,8 @@ var _next_at: int = 0
 var _retry_seconds: int = RETRY_MIN_SECONDS
 ## A request, an attempt or a beat is under way.
 var _busy: bool = false
+## The socket closed under what is under way, which may still find the server there.
+var _socket_lost: bool = false
 ## Requests waiting for the one under way, oldest first; each a coroutine.
 var _waiting: Array[Callable] = []
 var _device_path: String = ""
@@ -182,7 +186,10 @@ func _run(request: Callable) -> void:
 		return
 	_busy = true
 	await request.call()
-	while not _waiting.is_empty():
+	while _socket_lost or not _waiting.is_empty():
+		if _socket_lost:
+			await _open_socket_again()
+			continue
 		var next: Callable = _waiting.pop_front()
 		await next.call()
 	_busy = false
@@ -229,12 +236,20 @@ func _connect_session() -> void:
 	if result.ok:
 		result = await _call_rpc("ping", {}, TRIES)
 	if result.ok:
-		result = await _backend.open_socket()
+		result = await _tried(_backend.open_socket, TRIES)
+	_socket_lost = false
 	if not result.ok:
 		_lose_session()
 		return
-	_retry_seconds = RETRY_MIN_SECONDS
 	_set_status(Status.ONLINE)
+	await _begin_session()
+	# Only now: a server that takes every sign-in and answers nothing after it is one to ask less and less.
+	if status == Status.ONLINE:
+		_retry_seconds = RETRY_MIN_SECONDS
+
+
+## What a session starts with: the base in step, an attack left over, the players to attack and the log.
+func _begin_session() -> void:
 	if not _base.is_valid() or stopped != "" or await _sync() != "":
 		return
 	if _is_left_over():
@@ -244,15 +259,35 @@ func _connect_session() -> void:
 
 
 func _sign_in() -> BackendResult:
-	return _take_session(await _backend.authenticate(_device_id))
+	return _take_session(await _tried(_backend.authenticate.bind(_device_id), TRIES))
+
+
+## What `call` gives, made `tries` times at most while no answer comes: for a call that may safely be
+## repeated. One request lost on a phone's network is not a server gone.
+func _tried(call: Callable, tries: int) -> BackendResult:
+	var result: BackendResult = await call.call()
+	while tries > 1 and _is_unheard(result):
+		tries -= 1
+		result = await call.call()
+	return result
+
+
+static func _is_unheard(result: BackendResult) -> bool:
+	return result.code == BackendResult.OFFLINE or result.code == BackendResult.TIMEOUT
+
+
+## The socket has closed while the session goes on: opened again, or the session is over.
+func _open_socket_again() -> void:
+	_socket_lost = false
+	if status == Status.ONLINE and not (await _tried(_backend.open_socket, TRIES)).ok:
+		_lose_session()
 
 
 ## Every RPC goes through here: the token renewed first when it is about to expire, a call the
 ## server does not know the token of made once more after signing in again, the server's time taken
 ## from the answer, and the session given up when the server was not reached, did not answer or
-## would not sign this device in again. It is made `tries` times at most while no answer comes, for a call
-## that may safely be repeated: one request lost on a phone's network is not a server gone. An answer that
-## is not of its function's shape (OnlineShapes) is `internal`, and nothing of it is taken.
+## would not sign this device in again. It is made `tries` times at most while no answer comes (_tried). An
+## answer that is not of its function's shape (OnlineShapes) is `internal`, and nothing of it is taken.
 func _call_rpc(id: String, body: Dictionary = {}, tries: int = 1) -> BackendResult:
 	if session.expires_at - _time.now() <= RENEW_SECONDS:
 		var renewed := await _backend.refresh_session(session.refresh_token)
@@ -264,14 +299,13 @@ func _call_rpc(id: String, body: Dictionary = {}, tries: int = 1) -> BackendResu
 			_lose_session()
 			return result
 		result = await _backend.call_rpc(id, body)
-	while tries > 1 and [BackendResult.OFFLINE, BackendResult.TIMEOUT].has(result.code):
-		tries -= 1
-		result = await _backend.call_rpc(id, body)
+	if tries > 1 and _is_unheard(result):
+		result = await _tried(_backend.call_rpc.bind(id, body), tries - 1)
 	if result.ok and not OnlineShapes.is_answer(id, result.payload):
 		result = BackendResult.failure(BackendResult.INTERNAL, "that is no answer of '%s'" % id)
 	if result.ok:
 		_time.heard(result.server_time)
-	elif [BackendResult.OFFLINE, BackendResult.TIMEOUT, BackendResult.UNAUTHENTICATED].has(result.code):
+	elif _is_unheard(result) or result.code == BackendResult.UNAUTHENTICATED:
 		_lose_session()
 	return result
 
@@ -299,14 +333,20 @@ func _take_session(result: BackendResult) -> BackendResult:
 func _on_socket_closed(_reason: String) -> void:
 	if status != Status.ONLINE:
 		return
+	if _busy:
+		# What is under way may be made again and get through, and then the session goes on.
+		_socket_lost = true
+		return
 	_lose_session()
-	if not _busy:
-		_next_at = Time.get_ticks_msec() + _retry_seconds * 1000
+	_next_at = Time.get_ticks_msec() + _retry_seconds * 1000
 
 
 func _lose_session() -> void:
 	_time.session_lost()
 	_set_status(Status.OFFLINE)
+	if _busy and _next_at > 0:
+		# The next attempt comes with the back-off, not when the next beat was due.
+		_next_at = UNSET
 
 
 func _set_status(new_status: Status) -> void:
@@ -645,7 +685,8 @@ func refresh_log() -> void:
 func _read_log() -> void:
 	if _unready() != "":
 		return
-	var result := await _backend.list_objects(AttackRules.BATTLE_LOG, session.user_id, OnlineApi.LOG_KEPT)
+	var result := await _tried(
+		_backend.list_objects.bind(AttackRules.BATTLE_LOG, session.user_id, OnlineApi.LOG_KEPT), TRIES)
 	if not result.ok or not OnlineShapes.fits(result.payload, OnlineShapes.LOG):
 		return
 	var rows: Array = result.payload["objects"].map(func(object: Dictionary) -> Dictionary: return object["value"])

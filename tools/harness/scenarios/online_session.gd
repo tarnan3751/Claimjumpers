@@ -46,7 +46,7 @@ func run(main: MainScript) -> void:
 
 	say("-- an outage")
 	fake.set_down(true)
-	check(online.status == OnlineClient.Status.OFFLINE, "the socket's end ends the session")
+	await _until(online, OnlineClient.Status.OFFLINE, "the socket's end ends the session")
 	online.wake()
 	await frames(20)
 	check(online.status == OnlineClient.Status.OFFLINE, "and there is no server to find")

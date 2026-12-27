@@ -828,6 +828,119 @@ func test_raids_under_heavy_faults() -> void:
 	_done()
 
 
+# --- Requests lost -------------------------------------------------------------------
+
+## A backend whose socket closes with any request that is lost, as one connection for everything does.
+class OneConnection extends LocalBackend:
+	func _send(kind: Kind, call_name: String, args: Dictionary) -> BackendResult:
+		var result := await super(kind, call_name, args)
+		if result.code in [BackendResult.OFFLINE, BackendResult.TIMEOUT]:
+			_close_socket("the connection broke")
+		return result
+
+
+func _play_on_one_connection() -> void:
+	_play()
+	client.free()
+	backend = OneConnection.new()
+	backend.setup("", net.clock, FaultPlan.new(), catalog)
+	_client()
+	client.status_changed.connect(func(status: OnlineClient.Status) -> void: statuses.append(status))
+	_beat()
+	statuses.clear()
+
+
+func _next_attempt() -> int:
+	return client._next_at - Time.get_ticks_msec()
+
+
+func test_a_request_that_gets_through_in_three_keeps_the_session() -> void:
+	_play_on_one_connection()
+	var opened := [0]
+	backend.socket_opened.connect(func() -> void: opened[0] += 1)
+	for lost: int in OnlineClient.TRIES:
+		for outcome: FaultPlan.Outcome in [FaultPlan.Outcome.FAIL, FaultPlan.Outcome.LOSE]:
+			opened[0] = 0
+			backend.faults.next.clear()
+			for i: int in lost:
+				backend.faults.next.append(outcome)
+			client.scout(client.targets[0]["user_id"])
+			_idle()
+			assert_eq([heard[-1], client.is_online(), opened[0]], ["scouted", true, 1 if lost > 0 else 0], "%d lost" % lost)
+			assert_true(_next_attempt() > 30_000, "the next beat is as far off as it was")
+	assert_eq(statuses.size(), 0, "the game never hears that it is offline")
+	# The socket opened again takes pushes.
+	client._next_at = 1 << 50
+	backend._host.push(client.session.user_id, {"id": "n", "code": OnlineApi.NOTICE_ATTACKED})
+	client.refresh_log()
+	_idle()
+	assert_eq(client._next_at, 0, "told, it asks at once")
+	_done()
+
+
+func test_a_lost_request_of_any_kind_is_followed_by_an_attempt_soon() -> void:
+	for how: String in ["find", "scout", "attack", "socket"]:
+		_play_on_one_connection()
+		backend.faults.down = true
+		match how:
+			"find":
+				client.find_targets()
+			"scout":
+				client.scout(client.targets[0]["user_id"])
+			"attack":
+				client.begin_attack(client.targets[0]["user_id"])
+			"socket":
+				# Through at last, and then no socket to be had.
+				backend.faults.down = false
+				backend.faults.next = [FaultPlan.Outcome.LOSE, FaultPlan.Outcome.NONE, FaultPlan.Outcome.FAIL,
+					FaultPlan.Outcome.FAIL, FaultPlan.Outcome.FAIL]
+				client.scout(client.targets[0]["user_id"])
+		_idle()
+		assert_eq(client.status, OnlineClient.Status.OFFLINE, how)
+		assert_true(_next_attempt() > 0 and _next_attempt() <= OnlineClient.RETRY_MIN_SECONDS * 1000, "%s: in %d ms" % [how, _next_attempt()])
+		backend.faults.down = false
+		_beat()
+		assert_true(client.is_online(), how)
+	_done()
+
+
+## A server that signs everybody in and never gets through a sync is asked less and less.
+func test_a_server_that_fails_every_sync_is_asked_by_the_back_off() -> void:
+	_play()
+	client.free()
+	var server := NoSync.new()
+	backend = server
+	backend.setup("", net.clock, FaultPlan.new(), catalog)
+	_client()
+	var waits: Array[int] = []
+	for i: int in 7:
+		_beat()
+		assert_eq(client.status, OnlineClient.Status.OFFLINE)
+		waits.append(roundi(_next_attempt() / 1000.0))
+	assert_eq(waits, [2, 4, 8, 16, 32, 60, 60] as Array[int])
+	assert_eq(server.asked, 7 * OnlineClient.TRIES)
+	server.failing = false
+	_beat()
+	assert_true(client.is_online())
+	server.failing = true
+	client.mark_changed()
+	_beat()
+	assert_eq(client.status, OnlineClient.Status.OFFLINE)
+	assert_true(_next_attempt() <= OnlineClient.RETRY_MIN_SECONDS * 1000, "from the start again after a session that worked")
+	_done()
+
+
+class NoSync extends LocalBackend:
+	var failing: bool = true
+	var asked: int = 0
+
+	func _send(kind: Kind, call_name: String, args: Dictionary) -> BackendResult:
+		if failing and args.get("id") == "base_sync":
+			asked += 1
+			faults.next = [FaultPlan.Outcome.LOSE]
+		return await super(kind, call_name, args)
+
+
 # --- A server that is not believed ----------------------------------------------------
 
 const WRONG := [null, true, 7, -3, 1.5, "a text", [], [1], [[]], {}, {"a": "b"}]
