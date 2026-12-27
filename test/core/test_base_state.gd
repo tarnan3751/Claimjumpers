@@ -195,7 +195,7 @@ func test_save_from_before_the_third_resource_loads() -> void:
 	var saved := state.to_dict()
 	assert_eq(saved["resources"], {"metal": 400, "crystal": 300, "antimatter": 0})
 	assert_eq(saved["remainders"], {"metal": 0, "crystal": 1800, "antimatter": 0})
-	assert_eq(saved["version"], 7)
+	assert_eq(saved["version"], 8)
 
 
 func test_version_1_save_is_centred_on_a_grown_field() -> void:
@@ -212,7 +212,7 @@ func test_version_1_save_is_centred_on_a_grown_field() -> void:
 	assert_eq(state.grid.occupant_at(Vector2i(43, 40)), 4)
 	assert_eq(state.grid.occupant_at(Vector2i(39, 36)), 0, "the wall's old cell is free")
 	var saved := state.to_dict()
-	assert_eq(saved["version"], 7)
+	assert_eq(saved["version"], 8)
 	assert_eq(saved["grid"], {"width": 48, "height": 48})
 	assert_eq(saved["now"], 100)
 	assert_eq(saved["next_id"], 5)
@@ -382,7 +382,7 @@ func test_saves_before_the_army_load_with_none() -> void:
 		assert_eq(state.training.size(), 0)
 		assert_eq(state.research_unit, "")
 		var saved := state.to_dict()
-		assert_eq(saved["version"], 7)
+		assert_eq(saved["version"], 8)
 		assert_eq(saved["army"], {})
 		assert_eq(saved["unit_levels"], {})
 		assert_eq(saved["research"], {})
@@ -451,7 +451,7 @@ func test_a_version_5_save_loads_with_no_abilities() -> void:
 	assert_eq(state.research_ability, "")
 	assert_eq(state.buildings.size(), 5, "the foundry is kept")
 	var saved := state.to_dict()
-	assert_eq(saved["version"], 7)
+	assert_eq(saved["version"], 8)
 	assert_eq(saved["abilities"], {"stock": {}, "levels": {}, "making": []})
 	assert_eq(state.apply({"op": "make", "id": 5, "ability": "swarm"}, 30), "")
 
@@ -466,11 +466,46 @@ func test_a_version_6_save_loads_unlinked_and_otherwise_unchanged() -> void:
 	assert_eq(state.online_seq, 0)
 	assert_eq(state.raids.size(), 1)
 	var saved := state.to_dict()
-	assert_eq(saved["version"], 7)
+	assert_eq(saved["version"], 8)
 	assert_eq(saved["online"], {"account": "", "seq": 0})
+	assert_eq(saved["reinforcements"], {})
 	saved.erase("online")
+	saved.erase("reinforcements")
 	saved["version"] = 6
 	assert_eq(JSON.stringify(saved), JSON.stringify(Catalog.ints(data)), "nothing else moved")
+
+
+func test_a_version_7_save_loads_with_no_reinforcements_and_otherwise_unchanged() -> void:
+	# Written by the version 7 code: the version 6 save above, linked and raided since.
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://test/support/fixtures/save_version_7.json"))
+	assert_eq(int(data["version"]), 7)
+	var state := BaseState.from_dict(Fixtures.battle_catalog(), data)
+	assert_eq([state.online_account, state.online_seq, state.reinforcements_used()], ["player-1", 12, 0])
+	var saved := state.to_dict()
+	assert_eq([saved["version"], saved["reinforcements"]], [8, {}])
+	saved.erase("reinforcements")
+	saved["version"] = 7
+	assert_eq(JSON.stringify(saved), JSON.stringify(Catalog.ints(data)), "nothing else moved")
+
+
+func test_reinforcements_round_trip_and_junk_is_none() -> void:
+	var state := Fixtures.army_base()
+	state.reinforcements["walker"] = 2
+	state.reinforcements["flyer"] = 1
+	assert_eq(state.reinforcements_used(), 12)
+	assert_eq(state.housing_used(), 0, "they take none of the army's housing")
+	var json := JSON.stringify(state.to_dict())
+	var data: Dictionary = JSON.parse_string(json)
+	assert_eq(data["reinforcements"], {"flyer": 1.0, "walker": 2.0})
+	assert_eq(JSON.stringify(BaseState.from_dict(Fixtures.catalog(), data).to_dict()), json)
+	data["reinforcements"]["ghost"] = 3
+	assert_eq(JSON.stringify(BaseState.from_dict(Fixtures.catalog(), data).to_dict()), json, "a unit there is no more")
+	for junk: Variant in [null, 3, "x", [], [3], true]:
+		data["reinforcements"] = junk
+		assert_eq(BaseState.from_dict(Fixtures.catalog(), data).reinforcements_used(), 0, "%s" % [junk])
+	for junk: Variant in [null, -1, 1.5, "x", [], {}, 1e300, INF, NAN]:
+		data["reinforcements"] = {"flyer": junk}
+		assert_eq(BaseState.from_dict(Fixtures.catalog(), data).reinforcements_used(), 0, "%s flyers" % [junk])
 
 
 func test_the_account_and_sequence_round_trip() -> void:

@@ -101,6 +101,22 @@ func test_a_waiting_unit_is_housed_in_the_room_a_raid_frees() -> void:
 	assert_eq(state.training_status(4), BaseState.TRAINING_IDLE)
 
 
+## The units others gave fight players alone: a raid neither spends them nor counts them, however few of its own
+## there are, and what is kept of it says nothing of them.
+func test_a_raid_leaves_the_reinforcements() -> void:
+	var state := _base()
+	state.reinforcements["melee"] = 5
+	var commands := []
+	for i: int in 6:
+		commands.append(Fixtures.deploy(0, "melee", 0, 0))
+	assert_eq(state.apply(_raid({"melee": 6}, {}, commands), 30), "")
+	assert_eq([state.army_count("melee"), state.reinforcements["melee"]], [0, 5])
+	assert_eq(state.apply(_raid({"melee": 1}, {}, [commands[0]]), 30), BaseState.ERR_NOT_ENOUGH_UNITS, "none to raid with")
+	assert_eq(state.reinforcements["melee"], 5)
+	assert_false(JSON.stringify(state.raids).contains("reinforcements"))
+	assert_false(JSON.stringify(state.raid_setup(0)).contains("reinforcements"))
+
+
 func test_the_abilities_used_are_spent() -> void:
 	var state := _base()
 	state.ability_stock["strike"] = 2
@@ -175,7 +191,7 @@ func test_a_version_3_save_loads_with_no_raids() -> void:
 	var state := BaseState.from_dict(Fixtures.battle_catalog(), data)
 	assert_eq(state.raids, [] as Array[Dictionary])
 	var saved := state.to_dict()
-	assert_eq(saved["version"], 7)
+	assert_eq(saved["version"], 8)
 	assert_eq(saved["raids"], [])
 	assert_eq((saved["sector"] as Dictionary)["seed"], Sector.seed_from_time(30))
 

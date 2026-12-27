@@ -283,3 +283,80 @@ func test_founding_an_alliance_takes_its_cost() -> void:
 	assert_eq([state.resources["metal"], state.online_seq], [metal - 10, 5])
 	assert_eq(state.apply({"op": "alliance_founded", "seq": 6, "alliance_id": "x", "cost": {"metal": 1 << 40}}, 0), "")
 	assert_eq([state.resources["metal"], state.online_seq], [0, 6], "never refused for a shortage")
+
+
+func test_units_given_leave_the_army() -> void:
+	var state := _army()
+	var event := _gift("units_given", 1, {"melee": 4})
+	assert_eq(state.check_units_given(event), "")
+	assert_eq(state.apply(event, 30), "")
+	assert_eq([state.army_count("melee"), state.online_seq], [2, 1])
+	assert_eq(state.apply(_gift("units_given", 2, {"melee": 50, "ghost": 3, "grunt": 1}), 30), "")
+	assert_eq([state.army_count("melee"), state.army_count("grunt"), state.army.has("ghost")], [0, 0, false], "no more than there are")
+	assert_eq(state.reinforcements_used(), 0)
+
+
+func test_a_waiting_unit_is_housed_in_the_room_a_gift_frees() -> void:
+	var state := _army()
+	state.army["melee"] = 19
+	assert_eq(state.apply({"op": "train", "id": 4, "unit": "grunt"}, 30), "")
+	state.army["melee"] = 20
+	state.advance_to(50)
+	assert_eq(state.apply(_gift("units_given", 1, {"melee": 1}), 50), "")
+	assert_eq(state.army_count("grunt"), 1)
+
+
+func test_reinforcements_are_held_apart() -> void:
+	var state := _army()
+	state.army["melee"] = 20
+	var event := _gift("reinforced", 1, {"melee": 4.0, "walker": 1, "ghost": 2})
+	assert_eq(state.check_reinforced(event), "")
+	assert_eq(state.apply(event, 30), "")
+	assert_eq([state.reinforcements["melee"], state.reinforcements["walker"], state.reinforcements.has("ghost")], [4, 1, false])
+	assert_eq([state.army_count("melee"), state.housing_used(), state.online_seq], [20, 20, 1], "a full Hangar holds nobody up")
+	assert_eq(state.apply(_gift("reinforced", 2, {"melee": 9007199254740991}), 30), "")
+	assert_eq(state.apply(_gift("reinforced", 3, {"melee": 9007199254740991}), 30), "")
+	assert_eq(state.reinforcements["melee"], BaseState.MAX_WHOLE, "nothing overflows")
+
+
+func test_an_attack_settled_spends_the_reinforcements_it_names() -> void:
+	var state := _army()
+	state.reinforcements["melee"] = 5
+	state.reinforcements["gunner"] = 2
+	var event := _settled(1, {"melee": 7, "gunner": 1}, {}, {}).merged({"reinforcements": {"melee": 5, "gunner": 1}})
+	assert_eq(state.apply(event, 30), "")
+	assert_eq([state.army_count("melee"), state.reinforcements["melee"], state.reinforcements["gunner"]], [4, 0, 1])
+	assert_eq(state.apply(_settled(2, {"melee": 1}, {}, {}), 30), "", "an event with none named")
+	assert_eq([state.army_count("melee"), state.reinforcements["gunner"]], [3, 1])
+	# More named than were deployed, or than are held, takes no more than either.
+	assert_eq(state.apply(_settled(3, {"gunner": 3}, {}, {}).merged({"reinforcements": {"gunner": 90, "ghost": 4, "melee": 2}}), 30), "")
+	assert_eq([state.army_count("gunner"), state.reinforcements["gunner"], state.army_count("melee")], [0, 0, 3])
+
+
+func test_a_tie_leaves_no_reinforcements() -> void:
+	var state := _army()
+	state.apply(_gift("reinforced", 1, {"melee": 4}), 30)
+	assert_eq(state.apply({"op": "link", "account": "a", "seq": 8}, 30), "")
+	assert_eq(state.reinforcements_used(), 0)
+	assert_eq(state.army_count("melee"), 6)
+
+
+func test_a_malformed_gift_is_refused() -> void:
+	var state := _army()
+	for op: String in ["units_given", "reinforced"]:
+		var check := func(event: Dictionary) -> String:
+			return state.check_units_given(event) if op == "units_given" else state.check_reinforced(event)
+		for change: Dictionary in [{"to": "", "from": ""}, {"to": 3, "from": 3}, {"units": null}, {"units": []}, {"units": {"melee": -1}},
+				{"units": {"melee": 0.5}}, {"units": {"melee": "1"}}, {"units": {"melee": 1e300}}, {"units": {"melee": 9007199254740992}}]:
+			var event := _gift(op, 1, {"melee": 1}).merged(change, true)
+			_refused(state, event, check.call(event), BaseState.ERR_BAD_EVENT)
+		for seq: Variant in [0, 2, null, "1"]:
+			var event := _gift(op, 1, {"melee": 1}).merged({"seq": seq}, true)
+			_refused(state, event, check.call(event), BaseState.ERR_BAD_SEQ)
+	for junk: Variant in [null, [], 3, {"melee": -1}, {"melee": 0.5}]:
+		var event := _settled(1, {}, {}, {}).merged({"reinforcements": junk})
+		_refused(state, event, state.check_attack_settled(event), BaseState.ERR_BAD_EVENT)
+
+
+func _gift(op: String, seq: int, units: Dictionary) -> Dictionary:
+	return {"op": op, "seq": seq, "to" if op == "units_given" else "from": "bob", "units": units}

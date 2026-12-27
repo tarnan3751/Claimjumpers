@@ -187,7 +187,8 @@ func test_a_save_from_before_the_designs_still_loads_and_plays() -> void:
 	assert_true(state.sector.is_cleared(0))
 	assert_true(state.sector_fields()[0]["cleared"])
 	var expected: Dictionary = Catalog.ints(data)
-	expected["version"] = 7
+	expected["version"] = 8
+	expected["reinforcements"] = {}
 	expected["online"] = {"account": "", "seq": 0}
 	assert_eq(JSON.stringify(state.to_dict()), JSON.stringify(expected), "it saves as it loaded, in today's version")
 	state.army["melee"] = 40

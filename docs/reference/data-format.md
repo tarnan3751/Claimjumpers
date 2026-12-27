@@ -587,7 +587,7 @@ takes its name (`AtomicFile`), so a write cut short leaves the last save whole:
 
 ```json
 {
-  "version": 7,
+  "version": 8,
   "grid": { "width": 48, "height": 48 },
   "now": 1760400000,
   "next_id": 4,
@@ -597,6 +597,7 @@ takes its name (`AtomicFile`), so a write cut short leaves the last save whole:
     { "id": 1, "type": "command_center", "cell": [22, 22], "level": 1, "target_level": 1, "finish_at": 0 }
   ],
   "army": { "ranger": 12 },
+  "reinforcements": { "brawler": 3 },
   "unit_levels": { "ranger": 2 },
   "research": { "unit": "brawler", "done_at": 1760400300 },
   "training": [
@@ -659,5 +660,8 @@ version 6 loads with nothing made, every ability at level 1.
 `online` (from version 7) ties the base to an account: its id, `""` while the base is unlinked, and
 the sequence number of the last event a server did to it (`core-economy.md`, **Events from a
 server**). The shield, the league points and the alliance are the server's and never in the save. A
-save from before version 7 loads unlinked. The next save is version 7. A change to this shape keeps old saves loading or bumps `version` with a migration
+save from before version 7 loads unlinked.
+
+`reinforcements` (from version 8) counts the units other members of the alliance gave (`core-economy.md`,
+**Reinforcements**), only the types there are any of. An older save has none. The next save is version 8. A change to this shape keeps old saves loading or bumps `version` with a migration
 (`CLAUDE.md`, **Agent workflow**, tier A).

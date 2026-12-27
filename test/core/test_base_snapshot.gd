@@ -243,6 +243,7 @@ func test_check_save_refuses_what_would_not_be_kept() -> void:
 	var catalog := Fixtures.online_catalog()
 	var cases := {
 		"army": func(save: Dictionary) -> void: save["army"]["ghost"] = 1,
+		"reinforcements": func(save: Dictionary) -> void: save["reinforcements"]["ghost"] = 1,
 		"unit_levels": func(save: Dictionary) -> void: save["unit_levels"]["grunt"] = 9,
 		"training": func(save: Dictionary) -> void: save["training"][0]["units"] = ["ghost"],
 		"research": func(save: Dictionary) -> void: save["research"] = {"unit": "ghost", "done_at": 90},
@@ -373,7 +374,7 @@ static func _may_pass(path: Array, original: Variant, junk: Variant) -> bool:
 	match typeof(original):
 		TYPE_DICTIONARY, TYPE_ARRAY:
 			return typeof(junk) == typeof(original) and junk.is_empty() \
-				and path[-1] in ["army", "unit_levels", "research", "training", "stock", "levels", "making", "cleared"]
+				and path[-1] in ["army", "reinforcements", "unit_levels", "research", "training", "stock", "levels", "making", "cleared"]
 		TYPE_STRING:
 			return path == ["online", "account"] and typeof(junk) == TYPE_STRING
 	if path == ["sector", "last_scan"] and typeof(junk) == TYPE_INT and junk == -1:

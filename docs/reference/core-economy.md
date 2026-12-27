@@ -68,6 +68,7 @@ The authoritative model of one player's base. One per player; `main.gd` holds on
 | `_remainders: Dictionary[String, int]` | Unpaid production per resource in resource-seconds (amount × 3600). Saved. |
 | `_next_id: int` | The next id to hand out. Saved. |
 | `army: Dictionary[String, int]` | Units housed, per unit type; every catalog unit has an entry, 0 by default. |
+| `reinforcements: Dictionary[String, int]` | Units other members of the alliance gave, per type, apart from the army (**Reinforcements**). |
 | `unit_levels: Dictionary[String, int]` | Each unit type's level, for the whole type; every catalog unit has an entry, 1 by default. |
 | `training: Dictionary[int, TrainingQueue]` | Training queues by producer building id (**The army**). A queue stays when it empties. |
 | `research_unit: String`, `research_ability: String`, `research_done_at: int` | The unit type or the ability being researched to its next level (`""` when none; at most one of the two is set) and the unix second it completes. |
@@ -107,9 +108,11 @@ emits `changed`. A failed command changes nothing and charges nothing. The ops, 
 | `{"op": "scan"}` | `check_scan()` | Starts the sector's next epoch: new fields, none cleared, the snapshot retaken (**Expeditions**). |
 | `{"op": "link", "account": String, "seq": int}` | `check_link(command)` | Ties the base to an account and sets its sequence number (**Events from a server**). |
 | `{"op": "rebase_clock", "to": int}` | `check_rebase_clock(to)` | Sets `now` back to `to` and every stored time back by as much, so the time left on every timer is unchanged. |
-| `{"op": "attack_settled", "seq": int, "attack_id": String, "deployed": {unit: int}, "abilities_used": {ability: int}, "loot": {res: int}}` | `check_attack_settled(command)` | Event: spends the units and the abilities, as many as there are, and banks the loot up to storage. |
+| `{"op": "attack_settled", "seq": int, "attack_id": String, "deployed": {unit: int}, "abilities_used": {ability: int}, "loot": {res: int}}` | `check_attack_settled(command)` | Event: spends the units and the abilities, as many as there are, and banks the loot up to storage. `"reinforcements": {unit: int}`, when it is there, says how many of `deployed` were reinforcements, which are spent from those held. |
 | `{"op": "defence_loss", "seq": int, "attack_id": String, "loot": {res: int}}` | `check_defence_loss(command)` | Event: takes the loot, no more of a resource than is stored. |
 | `{"op": "alliance_founded", "seq": int, "alliance_id": String, "cost": {res: int}}` | `check_alliance_founded(command)` | Event: takes what founding an alliance costs, no more of a resource than is stored. |
+| `{"op": "units_given", "seq": int, "to": String, "units": {unit: int}}` | `check_units_given(command)` | Event: the units leave the army, no more than there are. |
+| `{"op": "reinforced", "seq": int, "from": String, "units": {unit: int}}` | `check_reinforced(command)` | Event: the units are held as reinforcements, whatever the room. |
 
 `"cell"` may also be a `Vector2i`; anything else becomes `(-1, -1)` and fails as `blocked`.
 
@@ -168,8 +171,9 @@ Checks, in the order they are made:
 - `check_link(command)`: `bad_account` unless `account` is a string that is not empty; `bad_seq`
   unless `seq` is whole, from 0 to `MAX_WHOLE` (2^53 − 1).
 - `check_rebase_clock(to)`: `bad_clock` unless `to` is after 0 and before `now`.
-- `check_attack_settled(command)`, `check_defence_loss(command)`, `check_alliance_founded(command)`:
-  `bad_event` unless `attack_id` (`alliance_id` for the last) is a string that is not empty and each amount
+- `check_attack_settled(command)`, `check_defence_loss(command)`, `check_alliance_founded(command)`,
+  `check_units_given(command)`, `check_reinforced(command)`:
+  `bad_event` unless `attack_id` (`alliance_id`, `to` and `from` for the last three) is a string that is not empty and each amount
   object is there with whole amounts from 0 to `MAX_WHOLE`; `bad_seq` unless `seq` is `online_seq + 1`.
   Nothing else refuses an event.
 - Level requirements (`_check_level_requirements(stats)`): `needs_command_center_level` when
@@ -287,6 +291,21 @@ PackedStringArray`, `training_status(id)` (`TRAINING_IDLE`, `TRAINING_RUNNING`,
 for a head that has trained and waits for room, busy producer or not),
 `training_seconds_left(id)` (0 while waiting), and the three housing sums. `can_afford(cost,
 times = 1)` answers for `times` of a price.
+
+### Reinforcements
+
+Units another member of the player's alliance gave them (`online-rules.md`, **Donations**), counted in
+`reinforcements` apart from the army: they take no housing, so a full Hangar never holds a gift up, and
+`reinforcements_used()` is what they take of a room of their own, the Beacon's. They fight at this base's
+levels, a type it cannot train yet at level 1, and only in an attack on another player: a raid (`raid_result`)
+neither takes nor spends any.
+
+**Events alone change them**: `reinforced` adds, `attack_settled` takes those it names, and `link` leaves none,
+since they were given to the base as the server knew it. So a base that leads to the server's copy holds what that one
+does once both are at one event number. One tied anew since does not, though it may stand at the same number: until
+the server has heard of the tie it says that the base holds more. Such a base is not to be sent as the one the server knows, but
+taking over (`online.md`, **The base in step**). An upload that says otherwise is refused (`online-rules.md`, **Snapshots of
+a base**).
 
 ### The army: research
 
@@ -445,14 +464,14 @@ floored at 0.
 
 ### Save and load
 
-`to_dict()` returns the save, version 7 (`SAVE_VERSION`), with the field it was laid out on, the
-army, the raids, the sector, the abilities and the account:
+`to_dict()` returns the save, version 8 (`SAVE_VERSION`), with the field it was laid out on, the
+army, the reinforcements, the raids, the sector, the abilities and the account:
 
 ```
-{"version": 7, "grid": {"width": int, "height": int}, "now": int, "next_id": int,
+{"version": 8, "grid": {"width": int, "height": int}, "now": int, "next_id": int,
  "resources": {res: int}, "remainders": {res: int},
  "buildings": [{"id", "type", "cell": [x, y], "level", "target_level", "finish_at"}, ...],
- "army": {unit: int}, "unit_levels": {unit: int},
+ "army": {unit: int}, "reinforcements": {unit: int}, "unit_levels": {unit: int},
  "research": {"unit", "done_at"} or {"ability", "done_at"} or {},
  "training": [{"building", "units": [unit, ...], "paid_levels": [int, ...], "done_at", "left"}, ...],
  "raids": [{"at", "battle", "result", "battle_rules" (optional)}, ...],
@@ -462,7 +481,7 @@ army, the raids, the sector, the abilities and the account:
  "online": {"account": String, "seq": int}}
 ```
 
-Buildings, training queues and making queues are listed in id order, and `army`, `unit_levels`
+Buildings, training queues and making queues are listed in id order, and `army`, `reinforcements`, `unit_levels`
 and the abilities' `stock` and `levels` in sorted id order with only what differs from a new base
 (a count above 0, a level above 1); an empty queue is left out. So the output is canonical and two states with the same
 contents serialise to the same text (the tests compare `JSON.stringify` of two states).
@@ -488,7 +507,8 @@ it loads with nothing made, every ability at level 1, no making queue and no abi
 save from before version 7 loads unlinked, with no account and sequence number 0, and so does one
 whose `account` is not a string or whose `seq` is not a whole number from 0 to 2^53 − 1
 (`MAX_WHOLE`, the largest JSON's floats count to): the base itself always loads.
-The next save is version 7.
+A save from before version 8 has no reinforcements; a count that is not whole, or of a unit the catalog does not
+have, is none. The next save is version 8.
 Saved raids are loaded as they were, their whole numbers made ints again (`Catalog.ints`) so
 the save stays canonical, the newest `RAID_LOG_SIZE` kept; nothing checks them, since no
 rule of the base reads them, and `raid_setup` gives `{}` for one that is not whole.

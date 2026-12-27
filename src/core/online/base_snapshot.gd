@@ -126,7 +126,7 @@ static func _check_shape(save: Dictionary) -> String:
 	for key: String in ["now", "next_id"]:
 		if BaseState.bounded_whole(save.get(key)) < 0:
 			return "%s must be a whole number" % key
-	for key: String in ["resources", "remainders", "army", "unit_levels"]:
+	for key: String in ["resources", "remainders", "army", "reinforcements", "unit_levels"]:
 		if not _is_amounts(save.get(key)):
 			return "%s must be an object of whole numbers" % key
 	# What is left of a unit once the whole ones are paid out (BaseState._accumulate).

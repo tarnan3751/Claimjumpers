@@ -18,6 +18,10 @@ extends RefCounted
 ## whose total its `capacity` caps; a finished ability waits for room as a unit waits for
 ## housing. The research building raises an ability's level from the same research slot.
 ##
+## Reinforcements: `reinforcements` counts the units other members of the player's alliance have given
+## them, apart from the army: they take no housing and fight only in an attack on another player.
+## Events from a server alone change them, so the server knows them as well as the base does.
+##
 ## Raids: a battle (BattleSim, src/core/battle) is applied through raid_result: the units deployed
 ## and the abilities used are spent and the loot comes home, up to storage. The base trusts the
 ## result and keeps the battle's inputs with it in `raids`, the last RAID_LOG_SIZE of them, so a
@@ -31,7 +35,8 @@ extends RefCounted
 ##
 ## Events from a server (docs/reference/online-rules.md): `attack_settled` and `defence_loss` are what
 ## an attack does to the attacker's and to the defender's base, `alliance_founded` what an alliance costs
-## its founder's. Each carries the account's next
+## its founder's, `units_given` and `reinforced` what units given to another member do to the giver's and the
+## receiver's. Each carries the account's next
 ## sequence number (`online_seq` + 1), so every copy of the base applies it once and in order. An
 ## event clamps to what the base has and is never refused for a shortage or for an id the catalog
 ## does not know: one that could not be applied would block every event after it.
@@ -46,8 +51,9 @@ const SECONDS_PER_HOUR := 3600
 ## save loads with none. Version 5 adds the sector; an older save loads with one seeded from its
 ## `now`, at epoch 0, nothing cleared, its snapshot the loaded base. Version 6 adds the abilities;
 ## an older save loads with nothing made and every ability at level 1. Version 7 adds the account
-## and the sequence number of the online game; an older save loads unlinked.
-const SAVE_VERSION := 7
+## and the sequence number of the online game; an older save loads unlinked. Version 8 adds the
+## reinforcements; an older save loads with none.
+const SAVE_VERSION := 8
 ## The raids kept, newest last.
 const RAID_LOG_SIZE := 5
 const V1_FIELD := Vector2i(40, 40)
@@ -107,6 +113,9 @@ var buildings: Dictionary[int, BuildingState] = {}
 var last_added_id: int = 0
 ## Units housed, per unit type; every catalog unit has an entry, 0 by default.
 var army: Dictionary[String, int] = {}
+## Units given by other members of the alliance and held for an attack, per unit type; every catalog unit
+## has an entry, 0 by default. They fight at this base's levels.
+var reinforcements: Dictionary[String, int] = {}
 ## Each unit type's level, for the whole type; every catalog unit has an entry, 1 by default.
 var unit_levels: Dictionary[String, int] = {}
 ## Training queues by producer building id. A queue stays when it empties.
@@ -154,6 +163,7 @@ func _init(base_catalog: Catalog) -> void:
 		_remainders[res] = 0
 	for unit: String in catalog.unit_types():
 		army[unit] = 0
+		reinforcements[unit] = 0
 		unit_levels[unit] = 1
 	for ability: String in catalog.ability_types():
 		ability_stock[ability] = 0
@@ -199,9 +209,12 @@ static func create_new(base_catalog: Catalog, start_time: int) -> BaseState:
 ##   {"op": "link", "account": String, "seq": int}
 ##   {"op": "rebase_clock", "to": int}
 ##   {"op": "attack_settled", "seq": int, "attack_id": String, "deployed": {unit: int},
-##    "abilities_used": {ability: int}, "loot": {resource: int}}
+##    "abilities_used": {ability: int}, "loot": {resource: int}, "reinforcements": {unit: int}}
+##    (the last optional: how many of `deployed` were reinforcements)
 ##   {"op": "defence_loss", "seq": int, "attack_id": String, "loot": {resource: int}}
 ##   {"op": "alliance_founded", "seq": int, "alliance_id": String, "cost": {resource: int}}
+##   {"op": "units_given", "seq": int, "to": String, "units": {unit: int}}
+##   {"op": "reinforced", "seq": int, "from": String, "units": {unit: int}}
 func apply(command: Dictionary, at_time: int) -> String:
 	advance_to(at_time)
 	var result := ""
@@ -241,6 +254,10 @@ func apply(command: Dictionary, at_time: int) -> String:
 			result = _defence_loss(command)
 		"alliance_founded":
 			result = _alliance_founded(command)
+		"units_given":
+			result = _units_given(command)
+		"reinforced":
+			result = _reinforced(command)
 		_:
 			result = ERR_UNKNOWN_OP
 	if result == "":
@@ -497,7 +514,10 @@ func check_rebase_clock(to: int) -> String:
 
 
 func check_attack_settled(command: Dictionary) -> String:
-	return _check_event(command, ["deployed", "abilities_used", "loot"])
+	var fields: Array[String] = ["deployed", "abilities_used", "loot"]
+	if command.has("reinforcements"):
+		fields.append("reinforcements")
+	return _check_event(command, fields)
 
 
 func check_defence_loss(command: Dictionary) -> String:
@@ -506,6 +526,14 @@ func check_defence_loss(command: Dictionary) -> String:
 
 func check_alliance_founded(command: Dictionary) -> String:
 	return _check_event(command, ["cost"], "alliance_id")
+
+
+func check_units_given(command: Dictionary) -> String:
+	return _check_event(command, ["units"], "to")
+
+
+func check_reinforced(command: Dictionary) -> String:
+	return _check_event(command, ["units"], "from")
 
 
 # --- Time ----------------------------------------------------------------------
@@ -647,6 +675,14 @@ func housing_used() -> int:
 	var total := 0
 	for unit: String in army:
 		total += army[unit] * catalog.unit_housing(unit)
+	return total
+
+
+## Housing the reinforcements would take: what their own room (DonationRules.capacity) is counted in.
+func reinforcements_used() -> int:
+	var total := 0
+	for unit: String in reinforcements:
+		total += reinforcements[unit] * catalog.unit_housing(unit)
 	return total
 
 
@@ -923,10 +959,13 @@ func to_dict() -> Dictionary:
 	var unit_types := catalog.unit_types().duplicate()
 	unit_types.sort()
 	var army_data := {}
+	var held_data := {}
 	var level_data := {}
 	for unit: String in unit_types:
 		if army[unit] > 0:
 			army_data[unit] = army[unit]
+		if reinforcements[unit] > 0:
+			held_data[unit] = reinforcements[unit]
 		if unit_levels[unit] > 1:
 			level_data[unit] = unit_levels[unit]
 	var research_data := {}
@@ -964,6 +1003,7 @@ func to_dict() -> Dictionary:
 		"remainders": remainder_data,
 		"buildings": building_list,
 		"army": army_data,
+		"reinforcements": held_data,
 		"unit_levels": level_data,
 		"research": research_data,
 		"training": training_list,
@@ -982,7 +1022,7 @@ func to_dict() -> Dictionary:
 ## the saved `now` (0 when absent), at epoch 0, with the loaded base as its snapshot. One from
 ## before version 6 has no abilities: nothing made, every ability at level 1. One from before
 ## version 7 is unlinked, and so is one whose `online` is not an account's name and a whole number: a
-## base always loads.
+## base always loads. One from before version 8 has no reinforcements.
 static func from_dict(base_catalog: Catalog, data: Dictionary) -> BaseState:
 	var state := BaseState.new(base_catalog)
 	var shift := Vector2i.ZERO
@@ -1053,6 +1093,11 @@ func _load_army(data: Dictionary) -> void:
 	for unit: Variant in army_data:
 		if catalog.has_unit(str(unit)):
 			army[str(unit)] = maxi(0, int(army_data[unit]))
+	var held_data: Variant = data.get("reinforcements")
+	if typeof(held_data) == TYPE_DICTIONARY:
+		for unit: Variant in held_data:
+			if catalog.has_unit(str(unit)):
+				reinforcements[str(unit)] = maxi(0, bounded_whole(held_data[unit]))
 	var level_data: Dictionary = data.get("unit_levels", {})
 	for unit: Variant in level_data:
 		if catalog.has_unit(str(unit)):
@@ -1311,12 +1356,15 @@ func _scan() -> String:
 	return ""
 
 
+## Units held for the base's last tie stay with that one: the server gave them to the base it knew.
 func _link(command: Dictionary) -> String:
 	var error := check_link(command)
 	if error != "":
 		return error
 	online_account = str(command["account"])
 	online_seq = bounded_whole(command["seq"])
+	for unit: String in reinforcements:
+		reinforcements[unit] = 0
 	return ""
 
 
@@ -1353,15 +1401,17 @@ func _rebase_clock(to: int) -> String:
 
 
 ## The attacker's side of an attack: the units deployed and the abilities used are spent, as many as
-## there are, and the loot comes home up to storage.
+## there are, the reinforcements among them from those held, and the loot comes home up to storage.
 func _attack_settled(command: Dictionary) -> String:
 	var error := check_attack_settled(command)
 	if error != "":
 		return error
-	var deployed: Dictionary = command["deployed"]
-	for unit: Variant in deployed:
-		if catalog.has_unit(str(unit)):
-			army[str(unit)] = maxi(0, army[str(unit)] - BattleMath.whole(deployed[unit]))
+	var deployed := _known_units(command["deployed"])
+	var lent := _known_units(command.get("reinforcements", _EMPTY))
+	for unit: String in deployed:
+		var borrowed := mini(lent.get(unit, 0), deployed[unit])
+		reinforcements[unit] = maxi(0, reinforcements[unit] - borrowed)
+		army[unit] = maxi(0, army[unit] - (deployed[unit] - borrowed))
 	var used: Dictionary = command["abilities_used"]
 	for ability: Variant in used:
 		if catalog.has_ability(str(ability)):
@@ -1387,6 +1437,30 @@ func _alliance_founded(command: Dictionary) -> String:
 	if error != "":
 		return error
 	_lose(_known_amounts(command["cost"]))
+	online_seq += 1
+	return ""
+
+
+## The giver's side of a gift: the units leave the army, no more than there are.
+func _units_given(command: Dictionary) -> String:
+	var error := check_units_given(command)
+	if error != "":
+		return error
+	var units := _known_units(command["units"])
+	for unit: String in units:
+		army[unit] = maxi(0, army[unit] - units[unit])
+	online_seq += 1
+	return ""
+
+
+## The receiver's side: they are held, whatever the room for them is.
+func _reinforced(command: Dictionary) -> String:
+	var error := check_reinforced(command)
+	if error != "":
+		return error
+	var units := _known_units(command["units"])
+	for unit: String in units:
+		reinforcements[unit] = mini(MAX_WHOLE, reinforcements[unit] + units[unit])
 	online_seq += 1
 	return ""
 
@@ -1419,6 +1493,15 @@ func _known_amounts(amounts: Dictionary) -> Dictionary[String, int]:
 	for res: Variant in amounts:
 		if catalog.resources.has(str(res)):
 			known[str(res)] = BattleMath.whole(amounts[res])
+	return known
+
+
+## An event's counts of the units the catalog has, as ints.
+func _known_units(counts: Dictionary) -> Dictionary[String, int]:
+	var known: Dictionary[String, int] = {}
+	for unit: Variant in counts:
+		if catalog.has_unit(str(unit)):
+			known[str(unit)] = BattleMath.whole(counts[unit])
 	return known
 
 
