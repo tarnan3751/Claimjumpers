@@ -53,7 +53,7 @@ notifications.
 | 3 | PvP in the game: players' planets in the system, scouting, the attack and its result, its row in the Battle log and its replay | Built 2026-12-26 |
 | 4 | The loopback server, and two games run against it | Built 2026-12-27 |
 | 5 | Attacked while away: simulated raids, shields, the defence log and its replays | Built 2026-12-27 |
-| 6 | Revenge and the league: the rules, the host's functions and the client's calls built 2026-12-27; the Battle log's button and the league's screen to come | In progress |
+| 6 | Revenge and the league: the rules, the host's functions and the client's calls; Revenge in the Battle log and the league's screen | Built 2026-12-27 |
 | 7 | Alliances: the rules, the host's functions, the client's calls and the simulated ones built 2026-12-27; the screens to come | In progress |
 | 8 | Chat | Planned |
 | 9 | Donations | Planned |
@@ -312,7 +312,16 @@ three stars, so climbing by playing has no end.
 **An attack never submitted** (§5) stays as it was, with two things more: begun as a revenge it uses the revenge up, and
 against somebody 400 points ahead it costs nothing at all.
 
-Left for this slice's second half: Revenge on a defence's card in the Battle log, the league's screen and the button to it.
+**On the screen**, the slice's second half:
+
+- **Revenge goes by the map.** The raider is scouted from the log first, so a refusal is told there; then their planet and
+  sheet are the ones of any player, and nothing of scouting, the shield's warning or the attack is there twice.
+- **The raider stands among the players offered**, in the place of one of them when there are three, as many as the map
+  has room for; the one left out is there again once it closes.
+- **The league's button shows the points**, so they are seen without opening it, and stands under LOG where the
+  corner is free; the shield's chip moved below it.
+- **The board shows no alliance**, though its rows have it: there is no emblem yet to show it by.
+- **The map still says "Tier 3"** on a player's label and sheet; the leagues' names wait for the maintainer's word on them.
 
 ## 11. To check before the adapter
 
