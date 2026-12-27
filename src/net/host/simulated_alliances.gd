@@ -119,7 +119,7 @@ func _answer_one(rpcs: AllianceRpcs, user_id: String, at: int) -> bool:
 			rpcs.asked_by(member), first["due"])
 	if answer["error"] != "":
 		answer = AllianceRules.decline(first["leader"], first["alliance"], member, rpcs.card_of(user_id))
-	return rpcs.store(answer, at) == ""
+	return rpcs.store(answer, at, first["leader"]) == ""
 
 
 ## One of the account's simulated players who are in no alliance comes to the player's, or asks to.
@@ -137,7 +137,7 @@ func _ask(rpcs: AllianceRpcs, user_id: String, alliance_id: String, number: int,
 	var member := rpcs.member_of(id)
 	var answer := AllianceRules.enter(_catalog, rpcs.alliance_of(alliance_id), member, rpcs.card_of(id), rpcs.asked_by(member), at)
 	if answer["error"] == "":
-		rpcs.store(answer, at)
+		rpcs.store(answer, at, id)
 
 
 static func _ask_wait(alliance: Dictionary, number: int) -> int:

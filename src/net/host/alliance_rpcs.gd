@@ -14,6 +14,9 @@ const LOOKS := ["alliance_search", "alliance_get"]
 var bots: SimulatedAlliances
 ## Whether raids of a player's time away are still to be fought: is_raided(user_id: String, at: int) -> bool.
 var is_raided: Callable
+## Told of every alliance there was that has been stored anew: changed(before: Dictionary, after: Dictionary ({} for
+## one that is gone), by: String (who changed it), at: int).
+var changed: Callable
 
 var _host: OnlineHost
 var _catalog: Catalog
@@ -162,7 +165,7 @@ func _search(body: Dictionary) -> Dictionary:
 func _answer(user_id: String, answer: Dictionary, at: int) -> Dictionary:
 	if answer["error"] != "":
 		return _rejected(answer["error"])
-	var refused := store(answer, at)
+	var refused := store(answer, at, user_id)
 	if refused != "":
 		return OnlineHost.failure(refused, "the alliance changed meanwhile")
 	var after := standing(user_id)
@@ -170,11 +173,19 @@ func _answer(user_id: String, answer: Dictionary, at: int) -> Dictionary:
 	return OnlineHost.success(after)
 
 
-## Stores a rule's answer and tells whom it says, but for simulated players; "" or why it was not stored.
-func store(answer: Dictionary, at: int) -> String:
+## Stores a rule's answer to something `by` did and tells whom it says, but for simulated players; "" or why it was
+## not stored.
+func store(answer: Dictionary, at: int, by: String = "") -> String:
+	var changes := []
+	for write: Dictionary in answer["writes"]:
+		if write["collection"] == AllianceRules.ALLIANCE:
+			changes.append([_host.storage.find(AllianceRules.ALLIANCE, write["key"], "").get("value", {}), write["value"]])
 	var refused := _objects.commit(answer["writes"], answer["events"], at)
 	if refused != "":
 		return refused
+	for change: Array in changes:
+		if changed.is_valid() and not (change[0] as Dictionary).is_empty():
+			changed.call(change[0], change[1], by, at)
 	for notice: Dictionary in answer["notices"]:
 		if bots != null and SimulatedWorld.is_simulated(notice):
 			continue

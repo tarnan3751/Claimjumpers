@@ -258,6 +258,9 @@ func test_a_channels_lines_reach_who_joined() -> void:
 		# The first two are one user's.
 		net.sign_in(clients[i], "device-number-%d" % maxi(i, 1))
 		clients[i].message_received.connect(func(line: Dictionary) -> void: heard.append("%d %s" % [i, line["content"]["n"]]))
+	# The channels themselves, which anybody may join: the alliances' guards are test_chat.gd's.
+	net.server._host._before.clear()
+	net.server._host._after.clear()
 	assert_eq(net.run(backend.join_channel.bind("r")).code, BackendResult.OFFLINE, "with no socket open")
 	for each: LoopbackBackend in clients:
 		assert_true(net.run(each.open_socket).ok)

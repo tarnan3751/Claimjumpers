@@ -38,6 +38,8 @@ var is_raider: Callable
 var alliances: AllianceRpcs
 ## The league's board, on the same objects.
 var league: LeagueRpcs
+## The alliances' rooms.
+var chat: AllianceChat
 
 var _host: OnlineHost
 var _catalog: Catalog
@@ -59,6 +61,7 @@ func _init(host: OnlineHost, catalog: Catalog) -> void:
 	league = LeagueRpcs.new(host, catalog, _objects, alliances)
 	league.is_raided = _has_raids_due
 	league.close_late = _close_late
+	chat = AllianceChat.new(host, catalog, alliances)
 	for id: String in ["base_sync", "targets_find", "target_scout", "attack_begin", "attack_submit", "replay_get"]:
 		host.add_rpc(id, _call.bind(id))
 
