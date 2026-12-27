@@ -88,10 +88,12 @@ queries. `OutpostGenerator.generate(catalog, state, index)` lays out a field of 
    as for any raid; with a star the field is cleared for the epoch. The raid is logged without
    its defender, with the field's inputs instead (`core-economy.md`, **Raids**): `seed`,
    `epoch`, `index`, `cc` and `capacity`, from which `generate_field` lays the field out again
-   with the band the rule gives that index. A record is tied to the catalog and the generator it
-   was made under: a change to the bands (their counts as much as their offsets) or to the layout
-   (the designs of 2026-12-23 among them) lays an old record's field out differently, and nothing
-   in the game reads the log, so a replay must know that catalog and generator.
+   with the band the rule gives that index; `BaseState.raid_setup(i)` does it, for a replay. A
+   record is tied to the catalog and the generator it was made under: a change to the bands (their
+   counts as much as their offsets) or to the layout (the designs of 2026-12-23 among them) lays an
+   old record's field out differently, and its commands then play another battle. The battle rules'
+   stamp (`battle.md`, **The rules' stamp**) covers the data the sim reads, not
+   `rules.expedition` or the generator's code, so it does not tell such a record apart.
 4. `{"op": "scan"}` starts the next epoch once the cooldown allows.
 
 In the game: the HUD's Expedition button opens the system map in the base's place, a planet a field

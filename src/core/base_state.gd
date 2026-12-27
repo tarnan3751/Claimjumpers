@@ -784,6 +784,44 @@ func sector_fields() -> Array[Dictionary]:
 	return fields
 
 
+## The whole setup of the kept raid `index` (its place in `raids`), commands and all, for BattleSim to
+## play again; {} for an index that is no raid, an expedition's whose field cannot be laid out from
+## what was kept, or any the sim refuses (BattleSim.setup_error), as raids load unchecked. An
+## expedition's raid is kept without its defender, which is laid out here from the field's inputs, as
+## check_raid_result lays it out; one recorded under other rules (its `battle_rules`) need not play as
+## it did. It builds a new Dictionary and a battle, and may lay a field out, so it is for the moment a
+## replay opens.
+func raid_setup(index: int) -> Dictionary:
+	if index < 0 or index >= raids.size():
+		return {}
+	var battle: Variant = raids[index].get("battle")
+	if typeof(battle) != TYPE_DICTIONARY:
+		return {}
+	var setup: Dictionary = (battle as Dictionary).duplicate(true)
+	if not setup.has("defender"):
+		setup["defender"] = _raid_defender(raids[index].get("expedition"), BattleMath.whole(setup.get("seed")))
+	return setup if BattleSim.create(catalog, setup).setup_error == "" else {}
+
+
+## The defender of the field an expedition's raid kept the `inputs` of, laid out again; null when they
+## are not whole, name no field, or name one whose seed is not `field_seed`, the battle's.
+func _raid_defender(inputs: Variant, field_seed: int) -> Variant:
+	if typeof(inputs) != TYPE_DICTIONARY:
+		return null
+	var expedition: Dictionary = inputs
+	var kept: Variant = expedition.get("capacity")
+	var held: Dictionary = kept if typeof(kept) == TYPE_DICTIONARY else _EMPTY
+	var room: Dictionary[String, int] = {}
+	for res: String in catalog.resources:
+		room[res] = maxi(0, BattleMath.whole(held.get(res, 0)))
+	var field := OutpostGenerator.generate_field(catalog, BattleMath.whole(expedition.get("seed")),
+		BattleMath.whole(expedition.get("epoch")), BattleMath.whole(expedition.get("index")),
+		BattleMath.whole(expedition.get("cc")), room)
+	if field.is_empty() or int(field["seed"]) != field_seed:
+		return null
+	return field["defender"]
+
+
 func army_count(unit: String) -> int:
 	var count: int = army.get(unit, 0)
 	return count
@@ -970,7 +1008,7 @@ static func from_dict(base_catalog: Catalog, data: Dictionary) -> BaseState:
 	state._load_army(data)
 	state._load_abilities(data)
 	# The raids are kept as they were saved, numbers made ints again, never checked: nothing in
-	# the base reads them.
+	# the base's rules reads them, and raid_setup gives nothing for one that is not whole.
 	var raid_data: Variant = data.get("raids", [])
 	if typeof(raid_data) == TYPE_ARRAY:
 		for raid: Variant in raid_data:

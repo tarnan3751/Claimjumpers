@@ -350,6 +350,16 @@ it on the raid as it came and reads nothing from it (`bad_raid` unless it is a s
 command, so a trained unit waiting for room is housed in the room the raid freed, and a made
 ability waiting for room in the stock is stocked.
 
+`raid_setup(index)` gives a kept raid's whole setup back, commands and all, for `BattleSim` to play
+again (the battle view's replay, `battle-view.md`, **Replays**): the battle as kept, or, for an
+expedition's, with its defender laid out again from the field's inputs as the check lays it out. It is
+`{}` for an index that is no raid, one whose field cannot be laid out (an index that is no field now, or
+a field whose seed is not the battle's), and one whose setup the sim refuses (`BattleSim.setup_error`:
+raids load unchecked, so a battle may hold anything); what it returns, `BattleSim` accepts. It changes
+nothing and builds a new Dictionary and a battle; a field takes up to 25 ms to lay out, so it is for the moment a replay opens. It does
+not read `battle_rules`: whoever plays the setup compares the stamp first (`battle.md`, **The rules'
+stamp**).
+
 ### Events from a server
 
 Everything a server does to a base is an event: a command carrying `seq`, the account's next number.
@@ -477,8 +487,8 @@ whose `account` is not a string or whose `seq` is not a whole number from 0 to 2
 (`MAX_WHOLE`, the largest JSON's floats count to): the base itself always loads.
 The next save is version 7.
 Saved raids are loaded as they were, their whole numbers made ints again (`Catalog.ints`) so
-the save stays canonical, the newest `RAID_LOG_SIZE` kept; nothing checks them, since nothing
-in the base reads them.
+the save stays canonical, the newest `RAID_LOG_SIZE` kept; nothing checks them, since no
+rule of the base reads them, and `raid_setup` gives `{}` for one that is not whole.
 
 The army loads after the buildings (`_load_army`), and what a data change has made wrong is
 dropped or clamped: an army count or level of a unit the catalog no longer has is dropped, a

@@ -26,6 +26,17 @@ func test_a_battle_result_applies() -> void:
 	assert_eq(state.raids[0]["result"]["hash"], result["hash"])
 
 
+func test_a_kept_battle_plays_again() -> void:
+	var state := _base()
+	var setup := Fixtures.battle_setup([["command_center", 10, 10], ["silo", 15, 15]], {"melee": 6}, [
+		Fixtures.deploy(0, "melee", 0, 0), Fixtures.deploy(3, "melee", 19, 19)], {"metal": 2000, "crystal": 400})
+	var command := _command_from(setup, BattleSim.run(state.catalog, setup))
+	assert_eq(state.apply(command, 40), "")
+	var again := state.raid_setup(0)
+	assert_eq(JSON.stringify(again), JSON.stringify(command["battle"]), "a raid with its defender is given as it is")
+	assert_eq(BattleSim.run(state.catalog, again)["hash"], state.raids[0]["result"]["hash"])
+
+
 func test_loot_is_capped_by_storage() -> void:
 	var state := _base()
 	state.resources["metal"] = 900

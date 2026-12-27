@@ -128,9 +128,56 @@ func test_a_raid_without_the_key_keeps_its_defender() -> void:
 	assert_eq(state.sector.cleared, PackedInt32Array())
 
 
+func test_a_kept_raid_gives_its_whole_setup_back() -> void:
+	var state := _base()
+	var command := _fight(state, EASY, _swarm())
+	assert_eq(state.apply(command, 1000), "")
+	# The sector moves on: the raid's field is laid out from what the raid kept, not from it.
+	assert_eq(state.apply({"op": "scan"}, 1000), "")
+	var loaded := BaseState.from_dict(state.catalog, JSON.parse_string(JSON.stringify(state.to_dict())))
+	for base: BaseState in [state, loaded]:
+		var before := JSON.stringify(base.to_dict())
+		var setup := base.raid_setup(0)
+		assert_eq(JSON.stringify(setup, "", true), JSON.stringify(command["battle"], "", true), "the setup as it was fought")
+		var again := BattleSim.run(base.catalog, setup)
+		assert_eq(again["hash"], base.raids[0]["result"]["hash"], "played again, it ends as it did")
+		(setup["commands"] as Array).clear()
+		assert_eq(JSON.stringify(base.to_dict()), before, "asking changes nothing, nor does changing the answer")
+
+
+func test_no_setup_for_a_raid_that_is_not_whole() -> void:
+	var state := _base()
+	assert_eq(state.raid_setup(0), {}, "no raid kept")
+	assert_eq(state.apply(_fight(state, EASY, [{"op": "surrender", "tick": 0}]), 1000), "")
+	assert_false(state.raid_setup(0).is_empty())
+	assert_eq(state.raid_setup(-1), {})
+	assert_eq(state.raid_setup(1), {})
+	var whole := state.raids[0].duplicate(true)
+	var cases := {
+		"an index that is no field": func(raid: Dictionary) -> void: raid["expedition"]["index"] = 6,
+		"another field's index": func(raid: Dictionary) -> void: raid["expedition"]["index"] = 1,
+		"no inputs": func(raid: Dictionary) -> void: raid.erase("expedition"),
+		"inputs that are not an object": func(raid: Dictionary) -> void: raid["expedition"] = 3,
+		"inputs with nothing in them": func(raid: Dictionary) -> void: raid["expedition"] = {},
+		"a defender that is not an object": func(raid: Dictionary) -> void: raid["battle"]["defender"] = 3,
+		"a defender with an unknown building": func(raid: Dictionary) -> void:
+			raid["battle"]["defender"] = {"buildings": [{"id": 1, "type": "castle", "level": 1, "cell": [9, 9]}]},
+		"an attacker that is not an object": func(raid: Dictionary) -> void: raid["battle"]["attacker"] = "x",
+		"an army that is not an object": func(raid: Dictionary) -> void: raid["battle"]["attacker"]["army"] = 7,
+		"commands that are not a list": func(raid: Dictionary) -> void: raid["battle"]["commands"] = {},
+		"a seed that is not a number": func(raid: Dictionary) -> void: raid["battle"]["seed"] = "x",
+		"no battle": func(raid: Dictionary) -> void: raid.erase("battle"),
+	}
+	for name: String in cases:
+		var raid := whole.duplicate(true)
+		(cases[name] as Callable).call(raid)
+		state.raids[0] = raid
+		assert_eq(state.raid_setup(0), {}, name)
+
+
 func test_a_save_from_before_the_designs_still_loads_and_plays() -> void:
 	# Saved by the generator before the outpost designs (2026-12-23): field 0 raided with a star,
-	# cleared, its record in the log. Nothing reads a record again, so it loads as it was, the
+	# cleared, its record in the log. Loading checks no record, so it loads as it was, the
 	# cleared field stays cleared, and the epoch's other fields, laid out anew, are fought.
 	var text := FileAccess.get_file_as_string("res://test/support/fixtures/save_before_designs.json")
 	var data: Dictionary = JSON.parse_string(text)
