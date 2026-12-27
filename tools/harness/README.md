@@ -147,7 +147,9 @@ Godot logs it as a `SCRIPT ERROR`, which fails the run in `run.sh`.
 tools/harness/run_pair.sh pvp_core --bots                     # one game on a server of its own
 tools/harness/run_pair.sh pvp_attack --bots                   # the attack in the game, by taps
 tools/harness/run_pair.sh defences --bots                     # raided while away
+tools/harness/run_pair.sh revenge --bots                      # raids avenged, and the league's board
 tools/harness/run_pair.sh pair_attack_a pair_attack_b         # two games, which meet there
+tools/harness/run_pair.sh pair_revenge_a pair_revenge_b       # one attacks, the other avenges it
 tools/harness/run_pair.sh pvp_core --bots --backend-faults seed=7,latency=5-40,fail=20,lose=10
 ```
 
@@ -172,6 +174,10 @@ error. The server is stopped on any exit, and ends by itself after an hour if th
 
 `pair_alliance_a` and `pair_alliance_b`: one founds a closed alliance, the other finds it by its name, asks, is let in,
 made an officer and put out, each learning of the other's doings from the server's push.
+
+`pair_revenge_a` and `pair_revenge_b`: one attacks the other, who may avenge it, but not while the raider is about; once
+they are silent it is avenged, and the revenge cannot be. After each attack both read the league's board, the two of
+them alone on it with the server's points.
 
 `pair_attack_a` and `pair_attack_b`: with no simulated players the two are each other's only targets. One who has just
 been heard of is offered to nobody; silent for two minutes, each is offered the other; one is raided, its game
@@ -377,6 +383,13 @@ through the sim and submitted, both bases, the log and the replay checked; three
 heavy faults; the client killed in mid-battle and made anew on the same files; and what a pause and the
 server's calls on two maxed bases cost, in the log. Its raids begin at a fixed time, so but for the
 costs two runs are the same.
+
+`scenarios/revenge.gd` (headless) avenges the raids of a day away with no screen (`docs/reference/online.md`, **Revenge, as
+the client carries it**, **The league, as the client carries it**): the league's board, asked for as the first thing
+on the return, comes by itself once the raids are fought; each raider is scouted, attacked and settled, the log saying at once
+that the defence is used up, a second try refused, and the player's row on the board the server's after each; hours
+later simulated players who fought nobody of the player's have moved. Then four days more under heavy faults, no defence avenged twice. In the log, what a
+board costs with one account and with ten. It begins at a fixed time, as `pvp_core` does.
 
 `scenarios/pvp_attack.gd` plays an attack on another player as a player does (`docs/reference/online.md`,
 **In the game**; `docs/reference/battle-view.md`, **Attacks on players**), by real taps on the Template

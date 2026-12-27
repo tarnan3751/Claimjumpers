@@ -93,6 +93,33 @@ func _fight(main: MainScript) -> Dictionary:
 	return BattleSim.run(main.catalog, setup)
 
 
+## Fights the battle of _ticket by the script and submits it: its outcome in _outcome.
+func _fight_out(main: MainScript) -> void:
+	var result := _fight(main)
+	for command: Dictionary in result["commands"]:
+		main.online.note_attack_command(command)
+	advance(result["ticks"] / BattleSim.TICKS_PER_SECOND)
+	_outcome = {}
+	main.online.submit_attack(result)
+	await _until(main, func() -> bool: return not _outcome.is_empty(), "the attack settles")
+	say("%d stars, loot %s, %+d points" % [_outcome.get("stars", 0), _outcome.get("loot", {}), _outcome.get("points", 0)])
+
+
+## Reads the league's board, on which this player and `other` are alone, each with the points the server has for them.
+func _on_the_board(main: MainScript, other: String) -> void:
+	var heard := [false]
+	var hear := func() -> void: heard[0] = true
+	main.online.board_changed.connect(hear)
+	main.online.refresh_board()
+	await _until(main, func() -> bool: return heard[0], "the league's board is read")
+	main.online.board_changed.disconnect(hear)
+	var top: Array = main.online.board["top"]
+	check(top.size() == 2 and top.all(func(place: Dictionary) -> bool:
+		return place["points"] == stored(main, "player", place["user_id"], place["user_id"])["points"]), "both as the server has them: %s" % [
+			top.map(func(place: Dictionary) -> String: return "%d. %s %d" % [place["rank"], place["name"], place["points"]])])
+	check(top.any(func(place: Dictionary) -> bool: return place["user_id"] == other) and top.has(main.online.board["me"]), "the other and this one")
+
+
 ## The client gone with nothing said, as when the game is killed; its files stay.
 func _kill_client(main: MainScript) -> void:
 	main.placement.command_applied.disconnect(main.online.note_command)

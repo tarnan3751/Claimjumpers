@@ -136,7 +136,8 @@ that no clock runs backwards (`online.md`); the tests of `test/net/` pump the ba
 players through the client, under faults and through a killed client, and logs the server's costs;
 `scenarios/pvp_attack.gd` plays such an attack in the game by taps, with all that can go wrong with it.
 `scenarios/defences.gd` has the base raided while its player is away: the raids, the report, the log, the
-shield, the game killed while they are fought, and what they cost.
+shield, the game killed while they are fought, and what they cost. `scenarios/revenge.gd` avenges such raids and
+reads the league's board, with no screen, under faults too.
 
 `test/net/test_revenge.gd` avenges attacks at the host's door: the right to it, what uses it up and what does not, two at
 once, late attacks and raids first, simulated raiders; `test/net/test_league.gd` asks for the league's board and has
@@ -145,7 +146,8 @@ the simulated players move it, caught up with at once or hour by hour.
 `tools/harness/run_pair.sh` runs one scenario, or two at once, on the loopback server (`online.md`, **The
 loopback server**), which it starts on a free port with a store in the run's folder, waits for, and stops
 however the run ends: `pvp_core --bots` and `pvp_attack --bots`, the same raids across a socket;
-`pair_attack_a pair_attack_b`, one game raiding the other; `alliances --bots` and `pair_alliance_a
+`pair_attack_a pair_attack_b`, one game raiding the other; `revenge --bots` and `pair_revenge_a pair_revenge_b`, revenge
+on simulated players and between two games; `alliances --bots` and `pair_alliance_a
 pair_alliance_b`, alliances among simulated players and between two games; `pair_outage_a pair_outage_b`,
 the same with the server killed at work on a request. It fails when a game does or the server logs an error.
 `test/net/test_loopback.gd` tests the server and its client in one process, on a port the system finds free,

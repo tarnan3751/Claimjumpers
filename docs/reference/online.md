@@ -348,7 +348,7 @@ refusal is `rejected` with the rule's code (`online-rules.md`), an argument of t
 `league_board` (`LeagueRpcs`) gives `LeagueRules.board` (`online-rules.md`, **League points**): `top`, the first 50
 (`OnlineApi.BOARD_TOP`); `around`, up to 10 before the player and 10 after (`BOARD_AROUND`); `me`, their own row, `{}` below the
 Command Center players meet from. A row is a public card with its `rank`. It takes no argument, no page and no cursor,
-so an answer has 71 rows and its own at most: 6 KB, and up to 18 KB with every one of them in an alliance.
+so an answer has 71 rows and its own at most: 6 KB, 9 KB with half of them in an alliance.
 
 - **The player's own row is right** the moment an attack is settled, since the cards are the board and a settlement
   writes both cards in its batch. The attacks of theirs past their time are closed first.
@@ -726,7 +726,9 @@ but looking at the board does change who raids later: raiders are picked by thei
 
 **Two accounts on one server** (`--bots`) see one board, with each other and each other's simulated players on it; each
 moves only its own sixty. An answer is no longer for it. The time it takes goes with the players there are, since
-every card is sorted, which only the fake does (**The league's board**).
+every card is sorted, which only the fake does (**The league's board**): on the development Mac 1.3 ms with one account
+(61 cards) and 2.2 ms with ten (610), and with 72 hours to catch up with 20 to 22 ms, whichever it is, with
+nothing else running, 30 to 38 ms on a busy machine.
 
 ### Faults
 
