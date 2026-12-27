@@ -36,6 +36,8 @@ extends HarnessScenario
 const SECTOR_SEED := 20261024
 ## Seeds scanned for the extremes and checked against the rule.
 const SCAN := 3000
+## Players' planets checked against the rule after them (GroundPalette.of_player).
+const PLAYER_HUES := 500
 const ARMY := {"ranger": 14, "brawler": 6, "hover_tank": 2}
 const LEVEL := 5
 ## The deploy cells the units go down on, near the field's lower edges, and the ticks the battle
@@ -260,7 +262,7 @@ func _check_build_time(catalog: Catalog, seed_value: int, kinds: Dictionary) -> 
 		% [_median(planets), _median(homes), planets, homes])
 
 
-## The rule over SCAN seeds' palettes (GroundPalette.of_planet): each checked as the header says,
+## The rule over SCAN seeds' palettes (GroundPalette.of_planet) and PLAYER_HUES players' (of_player): each checked as the header says,
 ## the failures counted and the worst logged.
 func _check_rule() -> void:
 	var home := GroundPalette.new()
@@ -271,8 +273,10 @@ func _check_rule() -> void:
 	var high := 0.0
 	var worst_mask := 1.0
 	var bad := PackedStringArray()
-	for seed_value: int in range(1, SCAN + 1):
-		var palette := GroundPalette.of_planet(seed_value)
+	for seed_value: int in range(1, SCAN + PLAYER_HUES + 1):
+		var player := seed_value > SCAN
+		var palette := GroundPalette.of_player(RaidTargets.player_hue("user-%d" % seed_value)) if player \
+			else GroundPalette.of_planet(seed_value)
 		var ground: Array[Color] = [palette.field, palette.field_light, palette.field_dark, palette.field_plate,
 			palette.terrain, palette.terrain_light, palette.terrain_dark, palette.rock, palette.rock_lit]
 		var lightest := 0.0
@@ -286,8 +290,8 @@ func _check_rule() -> void:
 		worst_mask = minf(worst_mask, share)
 		if lightest > hull or darkest < ink or share < MASK_SHARE:
 			bad.append("%d (L %.2f to %.2f, mask %.2f)" % [seed_value, darkest, lightest, share])
-	say("raid_terrain: over %d planets the ground roles run L %.3f to %.3f (hulls %.3f, ink %.3f); the mask keeps %.2f of the home's contrast at worst"
-		% [SCAN, low, high, MaterialKit.HULL_LIGHT.ok_hsl_l, MaterialKit.INK.ok_hsl_l, worst_mask])
+	say("raid_terrain: over %d planets and %d players' the ground roles run L %.3f to %.3f (hulls %.3f, ink %.3f); the mask keeps %.2f of the home's contrast at worst"
+		% [SCAN, PLAYER_HUES, low, high, MaterialKit.HULL_LIGHT.ok_hsl_l, MaterialKit.INK.ok_hsl_l, worst_mask])
 	check(bad.is_empty(), "every planet's ground reads under the hulls, over the ink and under the mask (%d fail: %s)"
 		% [bad.size(), ", ".join(bad.slice(0, 6))])
 	# A grey planet colour (none today) keeps the home's hues, not one of float noise.

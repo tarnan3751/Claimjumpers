@@ -943,6 +943,18 @@ func set_scout_failed(target_id: Variant, reason: Variant) -> void:
 	_fit_sheet()
 
 
+## The attack on player `target_id` is being begun, "" for none any more: their sheet's Attack says so and
+## cannot be pressed (TargetSheet.set_setting_off). Whoever is selected meanwhile keeps their own.
+func set_setting_off(target_id: String) -> void:
+	_sheet.set_setting_off(target_id)
+
+
+## Closes the sheet of `target_id`, if it is the one selected.
+func close_sheet_of(target_id: String) -> void:
+	if _selected >= 0 and _view.targets[_selected].id == target_id:
+		deselect()
+
+
 ## Whether `target_id`, which may be anything, is the player selected, their base not in.
 func _is_unscouted(target_id: Variant) -> bool:
 	return typeof(target_id) == TYPE_STRING and _selected >= 0 and _view.targets[_selected].id == target_id \

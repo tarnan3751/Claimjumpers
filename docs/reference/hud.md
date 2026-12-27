@@ -1286,7 +1286,9 @@ gives it the online client's, `online.md`, **In the game**):
 
 An answer for a player who is not selected, or whose base is in, or for anything that is no player's id,
 does nothing; a base that comes after
-a failure is taken. Tapping the selected
+a failure is taken. While the attack on a player is being begun (`set_setting_off(target_id)`) their
+sheet's Attack reads "SETTING OFF" and cannot be pressed; should it fail, `close_sheet_of(target_id)`
+closes the sheet if it is still theirs. Tapping the selected
 player again asks nothing new unless the scout failed; selecting them after another target asks
 again, as a base changes. When the players change while the map is open, a view on the whole system
 eases to the new whole one, any other stays where it is; a selected player who is still there keeps
@@ -1316,7 +1318,9 @@ locked cards' shader under the cards' CLEARED stamp (the `star` and "CLEARED" on
 6 px inside the minimap), "CLEARED. A SCAN BRINGS NEW TARGETS" (`CLEARED_LINE`, `SectorHeading`,
 wrapping) over the buttons, and Attack disabled. It emits `back_pressed` and `attack_pressed(index,
 field)`, the target's index (-1 for a target that is not an outpost) and the field shown; Attack does
-nothing while waiting. A **player** shows the same way, their scouted base as `{"defender": ...}` in
+nothing while waiting. Units out on an attack the server has still to settle are not sent to an outpost, and
+with no other Attack is refused, "Every unit is out on an attack until the server settles it" (the limit
+and its reason: `online.md`, **In the game**). A **player** shows the same way, their scouted base as `{"defender": ...}` in
 the field's place: the name (always cut to the room it has), the tier ("TIER 3", lime) where a band
 stands, on the minimap's strip or its tag; the loot, `RaidTargets.loot_of(catalog, defender)` (each
 resource's `loot_pct` of what is stored, where a building standing holds or makes it, as the sim
@@ -1716,7 +1720,10 @@ Battle log: `log_button()`, `is_log_open()` (open or opening) and `battle_log()`
 ## Messages
 
 `show_message(text, kind, sound)` shows the toast, `kind` a `Hud.ToastKind` (`INFO` when none is
-given), with its sound (**Sounds**). The toast is a yellow caption box (`ToastPanel`: a 4 px ink
+given), with its sound (**Sounds**). `queue_message(text, kind)` shows one once no other is up and the
+HUD shows, for news nobody asked for: an attack settled as an expedition ends is told after the
+expedition's own toast. Cut short, by a `show_message` or a battle that hides the HUD, it waits again and is
+shown anew, so it is not lost. The toast is a yellow caption box (`ToastPanel`: a 4 px ink
 border, a 6 px shadow, slanted -8 degrees) turned -1.5 degrees (`TOAST_TURN`), its words in Bangers 25
 in ink (`ToastText`) after a 30 px mark for its kind (`TOAST_MARKS`, in the set's own colours): the
 red disc with a paper "!" (`alert`) for a `REFUSAL`, the indigo disc with a paper "i" (`info`) for

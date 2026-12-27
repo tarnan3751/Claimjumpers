@@ -591,6 +591,10 @@ var _toast_kind: ToastKind = ToastKind.INFO
 ## the system map's way in and out, whose still picture of the screen carries it).
 var _toast_up: bool = false
 var _toast_held: bool = false
+## The toasts waiting (queue_message), [text, kind] each, oldest first; and the one of them up now, [] for
+## none.
+var _toast_queue: Array[Array] = []
+var _news: Array = []
 ## Where the toast shows while a screen gives it a place (place_toast), in the root's space; no area
 ## while none does.
 var _toast_zone: Rect2 = Rect2()
@@ -1071,6 +1075,8 @@ class Fill:
 func setup(catalog: Catalog) -> void:
 	_catalog = catalog
 	_theme = _make_theme()
+	# After whatever the same frame shows, as a battle that ends does.
+	visibility_changed.connect(_on_visibility_changed, CONNECT_DEFERRED)
 	for type: String in catalog.types():
 		if not catalog.units_of_producer(type).is_empty():
 			_producers[type] = true
@@ -1277,6 +1283,7 @@ func fit_safe_area() -> void:
 ## Shows the toast: `text`, after `kind`'s mark (TOAST_MARKS), with `kind`'s sound
 ## (TOAST_SOUNDS; a refusal's is ui_denied, once a frame) unless `sound` names another.
 func show_message(text: String, kind: ToastKind = ToastKind.INFO, sound: StringName = &"") -> void:
+	_put_back_news()
 	if sound != &"":
 		audio.play(sound, Audio.TAP_JITTER)
 	elif kind == ToastKind.REFUSAL:
@@ -1296,7 +1303,42 @@ func show_message(text: String, kind: ToastKind = ToastKind.INFO, sound: StringN
 	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.6).set_delay(1.8)
 	_toast_tween.tween_callback(func() -> void:
 		_toast_up = false
-		_toast.hide())
+		_toast.hide()
+		_news = []
+		_next_toast())
+
+
+## Shows `text` as show_message does, once no other toast is up and the HUD shows (a battle hides it): for
+## news that nobody asked for. It covers no other toast, and when show_message or a battle cuts it short it
+## waits again and is shown anew, so it goes only once it has been up for its whole time.
+func queue_message(text: String, kind: ToastKind = ToastKind.INFO) -> void:
+	_toast_queue.append([text, kind])
+	_next_toast()
+
+
+func _next_toast() -> void:
+	if visible and not _toast_up and not _toast_queue.is_empty():
+		var next: Array = _toast_queue.pop_front()
+		show_message(next[0], next[1])
+		_news = next
+
+
+## The news up now, if any is, first in the queue again.
+func _put_back_news() -> void:
+	if not _news.is_empty():
+		_toast_queue.push_front(_news)
+		_news = []
+
+
+## The HUD hidden with news up: that goes back to wait, and the toast ends. Shown, what waits is shown.
+func _on_visibility_changed() -> void:
+	if visible:
+		_next_toast()
+	elif not _news.is_empty():
+		_put_back_news()
+		_toast_tween.kill()
+		_toast_up = false
+		_toast.hide()
 
 
 ## Holds the toast hidden (true) while a screen shows a still picture of the screen that carries it

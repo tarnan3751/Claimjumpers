@@ -58,6 +58,10 @@ extends Node3D
 ## but the bed and drops the plays still scheduled, and leave() and leaving the tree stop the bed
 ## and drop the plays the result scheduled.
 ##
+## An attack on another player (Mode.PLAYER) is a rival colony's battle on that player's planet
+## (`world_hue`), its land and ground theirs (Biome.of_player, GroundPalette.of_player); every command
+## the sim takes, in any mode, is told by `commanded`.
+##
 ## A replay (Mode.REPLAY) is the same scene with nobody commanding: the sim plays the setup's own
 ## commands (BattleSim.step), its HUD selects nothing, so a tap does nothing and a drag pans, and it
 ## may be left before its end.
@@ -67,6 +71,8 @@ extends Node3D
 ## `ended` tells the HUD the battle is over.
 
 signal finished(setup: Dictionary, result: Dictionary)
+## The sim took a command: as it was sent, with its tick.
+signal commanded(command: Dictionary)
 ## The sim stepped (one or more ticks this frame): the attack HUD (series B's BattleHud) refreshes
 ## on it.
 signal stepped
@@ -79,7 +85,7 @@ signal cast_failed(error: String)
 
 ## What a battle is, which says what main.gd does with its end: a practice's result is applied to
 ## nothing, an expedition's to the base with its field's key; a player's, an attack on another
-## player's base, is treated as an expedition's until the online layer opens one; a replay's to
+## player's base, goes to the server, which decides what the base gets of it; a replay's to
 ## nothing. A replay's setup holds the commands of a battle already fought, which the sim plays
 ## itself, so the view takes none: nothing is ever selected, and it may be left before its end.
 enum Mode { PRACTICE, EXPEDITION, PLAYER, REPLAY }
@@ -250,9 +256,12 @@ var mode: Mode = Mode.PRACTICE
 ## Set before setup, a replay's: the state hash its battle ended on when it was fought
 ## (BattleSim.result()'s `hash`), -1 for none to hold it to.
 var fought_hash: int = -1
-## Set before setup: the defender is a rival colony (an expedition), its buildings and walls
-## tinted, its field in its planet's colours.
+## Set before setup: the defender is a rival colony (an expedition, another player), its buildings and
+## walls tinted, its field in its planet's colours.
 var rival: bool = false
+## Set before setup, with `rival`: the hue of the ground of the player's planet it stands on
+## (RaidTargets.player_hue), -1 for a target planet, whose colours are its seed's.
+var world_hue: float = -1.0
 var camera: IsoCamera
 ## The defender's field: ground, scenery, the merged walls.
 var field: BaseView
@@ -412,7 +421,9 @@ func setup(battle_catalog: Catalog, setup_data: Dictionary, iso_camera: IsoCamer
 	field = BaseView.new()
 	add_child(field)
 	var field_seed := BattleMath.whole(setup_data.get("seed", 0)) & SeededRng.MASK_32
-	if rival:
+	if rival and world_hue >= 0.0:
+		field.setup(grid, field_seed, GroundPalette.of_player(world_hue), Biome.of_player(field_seed))
+	elif rival:
 		field.setup(grid, field_seed, GroundPalette.of_planet(field_seed), Biome.of_planet(field_seed))
 	else:
 		field.setup(grid, field_seed)
@@ -533,7 +544,14 @@ func scene_bottom() -> float:
 func command(cmd: Dictionary) -> String:
 	var sent := cmd.duplicate()
 	sent["tick"] = sim.tick
-	return sim.command(sent)
+	return _send(sent)
+
+
+func _send(cmd: Dictionary) -> String:
+	var refused := sim.command(cmd)
+	if refused == "":
+		commanded.emit(cmd)
+	return refused
 
 
 ## Deploys one `unit` on `cell` now: "" or the refusal's code.
@@ -737,7 +755,7 @@ func _step() -> void:
 		var scripted := _script[_next_script]
 		_next_script += 1
 		if int(scripted["tick"]) == sim.tick:
-			sim.command(scripted)
+			_send(scripted)
 	_deploy_smear()
 	var started := Time.get_ticks_usec()
 	sim.step()

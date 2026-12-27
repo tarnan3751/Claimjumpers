@@ -366,6 +366,36 @@ it is due if the map is open; a request that brought nobody and named no time is
 answer for the player whose sheet waits and passes over any other. A base is scouted anew each time its
 sheet opens, since what it holds changes.
 
+**Beginning.** Attack on a player's sheet with no unit in the Hangars is refused at once, as an
+expedition's is. Else the client is asked (`begin_attack`), and until it answers the sheet's Attack reads
+"SETTING OFF" and no other battle opens (`_is_setting_off`: the server may freeze the army any moment);
+the player may close the sheet or the map meanwhile. `attack_ready` opens the battle wherever they are, on
+the ticket's setup (`battle-view.md`, **Attacks on players**). `attack_failed` closes the sheet, says why in
+a toast and asks for the players again, since something about them has changed.
+
+**The battle.** Every command the sim takes is noted (`BattleView.commanded` → `note_attack_command`) and
+the result submitted as the battle ends (`ended` → `submit_attack`), so leaving before the answer loses
+nothing. The base changes by the events alone, before `attack_settled` comes. A setup the sim refuses is given up
+(`give_up_attack`), and a toast says so.
+
+**The units out on it.** Until its event comes the base still shows the units the attack deployed, so an
+expedition takes the army without them (`committed()`, `main._left`): only those deployed and the
+abilities used, never the rest of the army brought, which raids outposts in every state. They are out
+until the server answers, however long that takes. A time limit would not be safe: a submission whose
+answer was lost may have been settled, and the units it spent would fight again before the base heard of
+it. They keep their room in the Hangars too, so new units are trained meanwhile only into what room is left.
+A player who sent in every unit and then lost the server can therefore raid only with units trained since,
+and with the Hangars full before the attack trains none until it is back; the outpost's Attack says so
+("Every unit is out on an attack until the server settles it").
+
+**An attack nobody was looking at** when it was settled, its result left early or the game closed in
+mid-battle and the attack submitted at the next start, is told in a toast that names the player and says
+what came of it (`_tell_outcome`, `OnlineText.outcome`), once the log has its row, no battle is on and no other toast is up (`Hud.queue_message`). Several are
+told in their order, each when its row has come. It gives what
+the stores really gained, which a full one keeps below the loot, measured as the event is applied
+(`main._on_base_events`); for an event applied in an earlier run that is not known, and the toast gives
+the points alone. The battle is not opened again.
+
 **Costs** on the development Mac with two maxed bases (363 buildings; the `pvp_core` scenario), the
 host's part on the fake's worker: `base_sync` 18 to 25 ms for 34 KB sent, `attack_begin` 14 to 22 ms for
 22 KB back, `attack_submit` 20 to 45 ms over the battle's own run for 10 KB sent, against the 256 KB

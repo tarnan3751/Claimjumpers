@@ -35,7 +35,9 @@ extends Node3D
 ## base's place while it is open, the world's input out of the tree and the HUD's base parts
 ## hidden): the chosen target's outpost (OutpostGenerator) raided by the army in the Hangars, drawn
 ## as a rival colony; its result is applied through PlacementController.raid_result, and the map
-## opens again, straight into the system. The debug build's Practice raid (practice_setup) raids the
+## opens again, straight into the system. An attack on another player begins there too, asked of the
+## online client, is fought on the setup the server froze, and applies nothing itself (**An attack on
+## another player**, below). The debug build's Practice raid (practice_setup) raids the
 ## template base instead, and its result is never applied, so the save and the real base are
 ## untouched by it. The HUD's Battle log plays a kept raid again (_on_replay_pressed) in the battle
 ## view's replay mode, which applies nothing either; the log is still open when it is left.
@@ -121,6 +123,13 @@ var _dirty: bool = false
 var _sector_dirty: bool = false
 ## When players are asked for next while none are offered (unix; _wait_for_players).
 var _players_due: int = 0
+## The player an attack on is being begun, their target's id, "" for none: no other battle opens meanwhile.
+var _setting_off: String = ""
+## What the last attack to be settled added to the stores, as far as they had room: {"attack_id", "loot"}.
+var _gained: Dictionary = {}
+## The attacks settled with nobody looking at the result, oldest first, until the log names whom each was on
+## (_tell_outcome): {"outcome", "gained"} each.
+var _untold: Array[Dictionary] = []
 ## Seconds since boot, counted up to PRERENDER_AFTER; and whether the HUD's pictures are rendering
 ## in the base's idle frames (Hud.prerender).
 var _booted: float = 0.0
@@ -222,6 +231,7 @@ func _ready() -> void:
 	system_map.world_swapped.connect(_show_system)
 	system_map.scan_pressed.connect(_on_scan_pressed)
 	system_map.attack_pressed.connect(_on_attack_pressed)
+	system_map.player_attack_pressed.connect(_on_player_attack_pressed)
 	system_map.scout_requested.connect(_on_scout_requested)
 	placement.selection_changed.connect(_refresh_hud)
 	placement.placing_changed.connect(_on_placing_changed)
@@ -352,8 +362,16 @@ func _quit() -> void:
 ## What the server did to the base, applied in its order and saved at once: the server lets go of an event
 ## the base has shown, and a new base that lost its tie to the account would be another one to it.
 func _on_base_events(events: Array) -> void:
+	# To now first, so that what an attack brings is told apart from what the base made meanwhile.
+	state.advance_to(time_source.now())
 	for event: Dictionary in events:
+		var before := state.resources.duplicate()
 		var error := placement.apply_online(event)
+		if event["op"] == "attack_settled":
+			var gained := {}
+			for res: String in before:
+				gained[res] = state.resources[res] - before[res]
+			_gained = {"attack_id": event["attack_id"], "loot": gained}
 		if error != "":
 			push_warning("The base did not take the server's %s: %s" % [event["op"], error])
 			break
@@ -528,6 +546,8 @@ func _template_base() -> void:
 ## Debug builds only: raids the template base (TemplateBase, as the battle scenario builds it) with
 ## the army in the Hangars at its researched levels; nothing is applied when it ends.
 func _practice_raid() -> void:
+	if _is_setting_off():
+		return
 	var setup := practice_setup()
 	if (setup["attacker"]["army"] as Dictionary).is_empty():
 		hud.show_message("Train some units first", Hud.ToastKind.REFUSAL)
@@ -565,6 +585,8 @@ func practice_setup() -> Dictionary:
 
 ## The Battle log's Replay: the raid played again, or a toast that it cannot be.
 func _on_replay_pressed(row: BattleLogRow) -> void:
+	if _is_setting_off():
+		return
 	if not _open_replay(row.index):
 		hud.show_message("That battle can't be replayed", Hud.ToastKind.REFUSAL)
 
@@ -627,21 +649,31 @@ func _on_scan_pressed() -> void:
 		audio.play(&"scan", 0.0)
 
 
+## What is left of `counts` (units or abilities) without those `out`, what an attack still to be settled has
+## spent; only the types there are any of.
+static func _left(counts: Dictionary[String, int], out: Dictionary) -> Dictionary:
+	var left := {}
+	for type: String in counts:
+		if counts[type] > int(out.get(type, 0)):
+			left[type] = counts[type] - int(out.get(type, 0))
+	return left
+
+
 ## The detail's Attack on field `index` (laid out as `field`): the army in the Hangars and the
-## abilities in stock, at their levels, against the outpost, its field's seed the landscape's, the
-## map closed for the battle. With no units it is refused with a toast.
+## abilities in stock, less those deployed and used in an attack on a player still to be settled (_left:
+## whether they are spent is the server's to say, so no time that passes here brings them back), at their
+## levels, against the outpost, its field's seed the landscape's, the map closed for the battle. With no
+## units it is refused with a toast.
 func _on_attack_pressed(index: int, field: Dictionary) -> void:
-	var army := {}
-	for unit: String in catalog.unit_types():
-		if state.army_count(unit) > 0:
-			army[unit] = state.army_count(unit)
-	if army.is_empty():
-		hud.show_message("Train some units first", Hud.ToastKind.REFUSAL)
+	if _is_setting_off():
 		return
-	var abilities := {}
-	for ability: String in state.ability_stock:
-		if state.ability_stock[ability] > 0:
-			abilities[ability] = state.ability_stock[ability]
+	var out := online.committed()
+	var army := _left(state.army, out["units"])
+	if army.is_empty():
+		hud.show_message("Train some units first" if state.housing_used() == 0
+			else "Every unit is out on an attack\nuntil the server settles it", Hud.ToastKind.REFUSAL)
+		return
+	var abilities := _left(state.ability_stock, out["abilities"])
 	var setup := OutpostGenerator.battle_setup(field, army, state.unit_levels, abilities, state.ability_levels)
 	system_map.close()
 	var error := open_battle(setup, BattleView.Mode.EXPEDITION, {"epoch": state.sector.epoch, "index": index})
@@ -653,15 +685,18 @@ func _on_attack_pressed(index: int, field: Dictionary) -> void:
 ## Runs the battle of `setup` in the base's place: "" or why the setup was refused. `mode`: what is
 ## done with its result (_on_battle_finished). `expedition` ({"epoch", "index"} of its field, empty
 ## for none): the defender is drawn as a rival colony, and an expedition's result is applied with the
-## field's key. `fought_hash`: a replay's stored result's `hash`, which it should end on.
-func open_battle(setup: Dictionary, mode: BattleView.Mode, expedition: Dictionary = {}, fought_hash: int = -1) -> String:
+## field's key. `fought_hash`: a replay's stored result's `hash`, which it should end on. `world_hue`: the
+## defender is a player, drawn as a rival colony on their planet of that hue (RaidTargets.player_hue).
+func open_battle(setup: Dictionary, mode: BattleView.Mode, expedition: Dictionary = {}, fought_hash: int = -1,
+		world_hue: float = -1.0) -> String:
 	if battle != null:
 		push_error("A battle is already open")
 		return "a battle is already open"
 	var view := BattleView.new()
 	view.mode = mode
 	view.fought_hash = fought_hash
-	view.rival = not expedition.is_empty()
+	view.rival = not expedition.is_empty() or world_hue >= 0.0
+	view.world_hue = world_hue
 	view.audio = audio
 	var error := view.setup(catalog, setup, camera)
 	if error != "":
@@ -694,8 +729,9 @@ func open_battle(setup: Dictionary, mode: BattleView.Mode, expedition: Dictionar
 
 
 ## The battle ended and was left: the base comes back as it was left. A practice applies nothing; an
-## expedition's result is applied (_apply_expedition); a replay, which may be left before its end,
-## has nothing to apply and nothing to say.
+## expedition's result is applied (_apply_expedition); an attack on a player went to the server as it
+## ended (_on_attack_ready), and what comes of it comes as events; a replay, which may be left before its
+## end, has nothing to apply and nothing to say.
 func _on_battle_finished(setup: Dictionary, result: Dictionary, expedition: Dictionary) -> void:
 	var mode := battle.mode
 	battle.queue_free()
@@ -713,8 +749,11 @@ func _on_battle_finished(setup: Dictionary, result: Dictionary, expedition: Dict
 	match mode:
 		BattleView.Mode.PRACTICE:
 			hud.show_message("Practice: nothing applied")
-		BattleView.Mode.EXPEDITION, BattleView.Mode.PLAYER:
+		BattleView.Mode.EXPEDITION:
 			_apply_expedition(setup, result, expedition)
+		BattleView.Mode.PLAYER:
+			open_system_map(true)
+	_tell_outcome()
 
 
 ## An expedition's end applied with its field's key: a toast of the field cleared with its stars,
@@ -740,6 +779,91 @@ func _apply_expedition(setup: Dictionary, result: Dictionary, expedition: Dictio
 		# A field cleared, or anything brought home, is a reward.
 		hud.show_message(text, Hud.ToastKind.REWARD if stars >= 1 or not gains.is_empty() else Hud.ToastKind.INFO)
 	open_system_map(true)
+
+
+# --- An attack on another player (docs/reference/online.md, **In the game**) --------------
+
+## Whether an attack on a player is being begun, said in a toast: the server may freeze the army any
+## moment, so no other battle begins with it.
+func _is_setting_off() -> bool:
+	if _setting_off != "":
+		hud.show_message("Your army is setting off", Hud.ToastKind.REFUSAL)
+	return _setting_off != ""
+
+
+## The sheet's Attack on player `target_id`: the client is asked to begin it, and _on_attack_ready or
+## _on_attack_failed follows. With no units it is refused at once, and so it is while another attack is
+## still to be settled: the client makes its requests in turn and one attack at a time, so with none open as
+## this one is asked for, a failure that comes before its answer can only be its own.
+func _on_player_attack_pressed(target_id: String) -> void:
+	if _is_setting_off():
+		return
+	if online.is_attacking():
+		hud.show_message(OnlineText.reason(AttackRules.ERR_ATTACKING, ""), Hud.ToastKind.REFUSAL)
+		return
+	if state.housing_used() == 0:
+		hud.show_message("Train some units first", Hud.ToastKind.REFUSAL)
+		return
+	_set_setting_off(target_id)
+	online.begin_attack(RaidTargets.user_of(target_id))
+
+
+func _set_setting_off(target_id: String) -> void:
+	_setting_off = target_id
+	system_map.set_setting_off(target_id)
+
+
+## The attack has begun, wherever the player has gone meanwhile: the battle opens on the setup the server
+## froze. The client notes each command as it is given and has the result as it ends; nothing of it is
+## applied here. A setup the sim refuses is given up, so that the attack does not stay open.
+func _on_attack_ready(ticket: Dictionary) -> void:
+	_set_setting_off("")
+	system_map.close()
+	var error := open_battle(ticket["setup"], BattleView.Mode.PLAYER, {}, -1, RaidTargets.player_hue(ticket["user_id"]))
+	if error != "":
+		push_warning("The battle against another player was refused: " + error)
+		online.give_up_attack()
+		hud.show_message("The battle could not be opened", Hud.ToastKind.REFUSAL)
+		open_system_map(true)
+		return
+	battle.commanded.connect(online.note_attack_command)
+	battle.ended.connect(online.submit_attack)
+
+
+## No attack, for `reason`: one never begun closes its sheet, and the players are asked for again, as
+## something about them has changed; one in battle or waiting to be settled is over and counts for nothing.
+func _on_attack_failed(reason: String) -> void:
+	if _setting_off != "":
+		system_map.close_sheet_of(_setting_off)
+		_set_setting_off("")
+		hud.show_message(OnlineText.reason(reason, "The attack could not begin"), Hud.ToastKind.REFUSAL)
+		if reason != Matchmaking.ERR_NOT_OFFERED:
+			# After that one the client asks by itself.
+			online.find_targets()
+		return
+	hud.queue_message(OnlineText.not_counted(reason), Hud.ToastKind.REFUSAL)
+
+
+## What the server made of an attack: its events are in the base already.
+func _on_attack_settled(outcome: Dictionary) -> void:
+	var gained: Dictionary = _gained["loot"] if _gained.get("attack_id") == outcome["attack_id"] else {}
+	_untold.append({"outcome": outcome, "gained": gained})
+
+
+## The attacks settled with their result no longer in view, or fought before the game was last closed, told
+## in their order, a toast each after any other, once the log has their rows, which name the players, and no
+## battle is on. One whose row has not come yet waits for it.
+func _tell_outcome() -> void:
+	if battle != null:
+		return
+	for told: Dictionary in _untold.duplicate():
+		var outcome: Dictionary = told["outcome"]
+		for entry: Dictionary in online.battle_log:
+			if entry["attack_id"] == outcome["attack_id"]:
+				hud.queue_message(OnlineText.outcome(catalog, str(entry["opponent_name"]), outcome, told["gained"]),
+					Hud.ToastKind.REWARD if int(outcome["stars"]) > 0 else Hud.ToastKind.INFO)
+				_untold.erase(told)
+				break
 
 
 func _load_or_create() -> BaseState:
@@ -777,6 +901,10 @@ func start_online(backend: Backend) -> void:
 	online.targets_changed.connect(_show_players)
 	online.scouted.connect(func(user_id: String) -> void:
 		system_map.set_scouted(RaidTargets.player_id(user_id), online.scouted_base(user_id).get("defender")))
+	online.attack_ready.connect(_on_attack_ready)
+	online.attack_failed.connect(_on_attack_failed)
+	online.attack_settled.connect(_on_attack_settled)
+	online.log_changed.connect(_tell_outcome)
 	online.scout_failed.connect(func(user_id: String, reason: String) -> void:
 		system_map.set_scout_failed(RaidTargets.player_id(user_id), reason))
 	add_child(online)

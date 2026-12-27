@@ -4,7 +4,7 @@ extends RefCounted
 ## the field's dust, light, dark and plate, the terrain's dust, light and dark, the rocks' sides
 ## and tops, and the crystal outcrops' three shards. new() gives the home base's, MaterialKit's
 ## roles, which the base, the practice raid and any battle with no planet keep; of_planet() gives
-## a target planet's, for a battle fought on it.
+## a target planet's, of_player() another player's planet's, for a battle fought on it.
 ##
 ## A planet's palette is derived from its colours by rule, not copied (derive): every role keeps
 ## its place relative to the home's, moved in OKLCh (Oklab's perceptual lightness, chroma and hue)
@@ -152,6 +152,16 @@ static func of_planet(seed: int) -> GroundPalette:
 					made.liquid_deep = tone
 				else:
 					made.liquid_band = tone
+	return made
+
+
+## The palette of a battle on another player's planet of `hue` (RaidTargets.player_hue): derive() from
+## its ground's colours, with the outcrops in the resources' three as on the home's, which the planet
+## shows from space.
+static func of_player(hue: float) -> GroundPalette:
+	var colours := PlanetModels.player_colours(hue)
+	var made := derive(colours[0], colours[1], MaterialKit.CRYSTAL)
+	made.shards = GroundPalette.new().shards
 	return made
 
 

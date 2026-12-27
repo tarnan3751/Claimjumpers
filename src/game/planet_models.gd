@@ -166,6 +166,13 @@ static func ground_colours(seed: int) -> PackedColorArray:
 	return Builders.ground_colours(Builders.plan(seed))
 
 
+## The colours of another player's planet's ground of `hue` (player_data), [ground, second], for the
+## landscape of a battle on it (GroundPalette.of_player). Builds nothing: any thread.
+static func player_colours(hue: float) -> PackedColorArray:
+	var ground := Builders.player_ground(hue)
+	return PackedColorArray([ground[Builders.Ground.DUST].tint, ground[Builders.Ground.ROCK].tint])
+
+
 ## The name of `seed`'s target planet's body (Builders.BODY_NAMES: "rock", "desert", ... "fungal"):
 ## the kind of land a battle on it stands in (SceneryModels). Replays the seed's plan, builds
 ## nothing: any thread.

@@ -17,7 +17,7 @@ The attack HUD, `BattleHud`, is in `hud.md`, **Battle HUD**.
 ## Entering and leaving
 
 `main.gd` runs a battle in the base's place: `open_battle(setup, mode, expedition = {},
-fought_hash = -1)` makes a `BattleView` from the setup (a refused setup returns `BattleSim.setup_error` and changes nothing), cancels any
+fought_hash = -1, world_hue = -1.0)` makes a `BattleView` from the setup (a refused setup returns `BattleSim.setup_error` and changes nothing), cancels any
 placement, takes the base's `BaseView` and `WorldInput` out of the tree, hides the HUD, adds the
 battle and its `BattleHud` (`main.battle`, `main.battle_hud`) and bounds the camera to its field.
 When the battle ends the view emits `ended(result)` and the HUD shows its result panel; its Return
@@ -37,11 +37,12 @@ what its end does (`main._on_battle_finished`):
 | --- | --- | --- |
 | `PRACTICE` | the debug build's Practice raid | nothing is applied; the base, with a toast |
 | `EXPEDITION` | the system map's Attack | the result is applied with its field's key; the system map again |
-| `PLAYER` | nothing yet: an attack on another player's base, for the online layer | as an expedition's |
+| `PLAYER` | the target sheet's Attack on another player, once the server has begun it (**Attacks on players**) | nothing is applied here: the server decides, and its events change the base; the system map again |
 | `REPLAY` | the Battle log's Replay (`hud.md`, **Battle log**): a battle already fought, its setup holding its commands (**Replays**) | nothing is applied and nothing said; the screen it was opened from |
 
-`expedition` is the field's key; given one, the view draws a rival colony whatever the mode. `EXPEDITION`
-and `PLAYER` need it: with an empty one the result is still sent, and refused with `bad_expedition` (before
+`expedition` is the field's key; given one, the view draws a rival colony whatever the mode, as it does
+given a `world_hue`, a player's. `EXPEDITION`
+needs the key: with an empty one the result is still sent, and refused with `bad_expedition` (before
 the modes, a battle that was no practice and had no key applied nothing and said nothing). A battle
 whose result is to go nowhere is a `PRACTICE`.
 
@@ -61,7 +62,7 @@ its layout;
 `main._on_attack_pressed` takes the field the map laid out and builds the battle with
 `OutpostGenerator.battle_setup(field, army, state.unit_levels, abilities, state.ability_levels)`,
 the army being the Hangars' units with a count above 0 (none: refused with "Train some units
-first", the map left open) and the abilities the stock's entries above 0, for the deploy tray's ability cards
+first", or that every unit is out on an attack on a player, the map left open) and the abilities the stock's entries above 0, for the deploy tray's ability cards
 (`hud.md`, **Battle HUD**); it closes the map and opens the battle in
 mode `EXPEDITION` with `expedition` `{"epoch": state.sector.epoch, "index": index}`; a setup the sim refuses is toasted
 (`hud.show_error`) and the map opens again, straight into the system. The setup's seed is the field's, so
@@ -77,6 +78,19 @@ or "Field still open", with a second line of what came home, each resource's ris
 for `bad_expedition`). Then the system map opens again, straight into the system under a short fade from ink, without
 the star map's switching on (`open_system_map(true)`), the field's planet stamped once cleared. A battle's
 `expedition` is kept from its start, so the result names the epoch it was fought in.
+
+## Attacks on players
+
+A battle in mode `PLAYER` is fought on the setup the server froze as the attack began, not on one made
+here, and nothing of its result is applied here (`online.md`, **In the game**). The view tells every
+command the sim takes by `commanded(command)`, the command with its tick, which the online client notes
+as it comes, so that a game killed in mid-battle has fought what it had; and `ended` gives the client the
+result to submit. The base then changes by the server's events alone, never by `raid_result`.
+
+The defender is drawn as a rival colony (**The faction tint**) on their own planet: `world_hue`, the hue of
+the planet the map shows (`RaidTargets.player_hue(user_id)`), set before `setup`, gives the field that
+planet's colours (`GroundPalette.of_player`) and one of the dry kinds of land (`Biome.of_player`, from the
+setup's seed, which is the player's own; `art-style.md`, **A planet's ground**, **A planet's land**).
 
 ## Replays
 

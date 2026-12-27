@@ -70,6 +70,9 @@ const LEGEND := [["Command Center", HQ_COLOR], ["Defences", DEFENCE_COLOR], ["St
 	["Walls", WALL_COLOR], ["Other", OTHER_COLOR]]
 ## What each tile's figure says while the field is not laid out yet.
 const WAITING := "?"
+## Attack's word, and while the attack on the target shown is being begun.
+const ATTACK := "ATTACK"
+const SETTING_OFF := "SETTING OFF"
 ## Over the buttons while the target is cleared.
 const CLEARED_LINE := "CLEARED. A SCAN BRINGS NEW TARGETS"
 ## In the loot's place while a player's base is being scouted, and once a scout has failed; and why it
@@ -93,6 +96,8 @@ var _target: RaidTarget
 var _field: Dictionary = {}
 ## Whether the player shown could not be scouted.
 var _failed: bool = false
+## The target an attack on is being begun, "" for none.
+var _setting_off: String = ""
 var _minimap: Minimap
 var _name: Label
 var _cc: Label
@@ -253,7 +258,7 @@ func setup(catalog: Catalog) -> void:
 	_back_button = _button("BACK", BACK_SIZE, &"BarButton", &"ui_tap_soft")
 	_back_button.pressed.connect(func() -> void: back_pressed.emit())
 	buttons.add_child(_back_button)
-	_attack_button = _button("ATTACK", ATTACK_SIZE, &"CommitButton")
+	_attack_button = _button(ATTACK, ATTACK_SIZE, &"CommitButton")
 	_attack_button.pressed.connect(func() -> void:
 		if _target != null and not _target.cleared and not _field.is_empty():
 			attack_pressed.emit(_target.index, _field))
@@ -303,7 +308,20 @@ func set_field(field: Dictionary) -> void:
 	for i: int in _figures.size():
 		_figures[i].text = holds[2 * i]
 		_words[i].text = holds[2 * i + 1]
-	_attack_button.disabled = field.is_empty() or _target == null or _target.cleared
+	_show_attack()
+
+
+## The attack on the target `target_id` is being begun, "" for none: while it is the one shown, Attack says
+## so and cannot be pressed.
+func set_setting_off(target_id: String) -> void:
+	_setting_off = target_id
+	_show_attack()
+
+
+func _show_attack() -> void:
+	var begun := _target != null and _target.id == _setting_off
+	_attack_button.text = SETTING_OFF if begun else ATTACK
+	_attack_button.disabled = begun or _field.is_empty() or _target == null or _target.cleared
 
 
 ## The loot's chips, or the words in their place: SCOUTING while a player's base is not in.

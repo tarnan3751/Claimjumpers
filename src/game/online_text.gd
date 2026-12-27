@@ -70,3 +70,37 @@ static func no_players(client: OnlineClient, needs_cc: int, now: int) -> String:
 	if client.targets_refresh_at > now:
 		return "New players in %s" % Format.duration(client.targets_refresh_at - now)
 	return "Looking for players"
+
+
+## An attack that came to nothing, for the code `code`.
+static func not_counted(code: String) -> String:
+	return "Your attack did not count\n" + reason(code, "The server did not take it")
+
+
+## What the server made of an attack on `opponent` (AttackRules' outcome), in two lines: the battle; the
+## league points and `gained`, what it really added to the stores by resource ({} when that is not known:
+## the base had it before the game was last closed). `opponent` is their name as they gave it.
+static func outcome(catalog: Catalog, opponent: String, settled: Dictionary, gained: Dictionary) -> String:
+	opponent = RaidTargets.one_line(opponent)
+	var points := "%+d league points" % int(settled["points"])
+	if settled["state"] != AttackRules.SETTLED:
+		return "Attack on %s did not count\n%s" % [opponent, points]
+	var stars: int = settled["stars"]
+	var parts := PackedStringArray([points])
+	for res: String in catalog.resources:
+		if int(gained.get(res, 0)) > 0:
+			parts.append("+%s %s" % [Format.amount(gained[res]), catalog.resource_name(res).to_lower()])
+	return "Attack on %s: %d %s, %d%%\n%s" % [opponent, stars, "star" if stars == 1 else "stars",
+		int(settled["destruction"]), ", ".join(parts)]
+
+
+## What the server gave for an attack by resource, its loot and the league's bonus, whether or not the stores
+## had room: `settled` an outcome or a row of
+## the log, neither of which has either for one never fought.
+static func banked(catalog: Catalog, settled: Dictionary) -> Dictionary[String, int]:
+	var loot: Dictionary = settled["loot"]
+	var bonus: Dictionary = settled["bonus"]
+	var home: Dictionary[String, int] = {}
+	for res: String in catalog.resources:
+		home[res] = int(loot.get(res, 0)) + int(bonus.get(res, 0))
+	return home

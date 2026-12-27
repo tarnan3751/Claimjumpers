@@ -2203,6 +2203,11 @@ L 0.28 to 0.80 in OK-HSL (the hulls 0.91, the ink 0.13), and the mask keeps at l
 contrast at home.
 The sky's haze beyond the ring stays the home's violet.
 
+Another player's planet has no target's plan, only its hue, so a battle on it takes
+`GroundPalette.of_player(hue)`: the same rule from the planet's own dust and rock
+(`PlanetModels.player_colours(hue)`, `Builders.player_ground`'s), with the outcrops in the three
+resource colours, as they stand on the planet and on the home's land.
+
 **A planet's land.** The land of a raid on a target planet follows the planet's kind
 (`PlanetModels.body_kind(seed)`, the ten bodies of **Planets**) in its shape, its ground's pattern
 and its scenery: a `Biome` (`src/game/biome.gd`) describes it, `Biome.of_planet(seed)` from the kind's
@@ -2212,6 +2217,12 @@ gives the same land. `Biome.new()` is the home's: the numbers the base's landsca
 drawn with, its draws from `SCENERY_SEED` unchanged, so the base and the practice raid are what they
 were (the `raid_terrain` scenario logs their landscapes' hashes, the same as before). `BaseView.setup`
 takes it beside the palette; `BattleView` gives a rival colony's field both.
+
+Another player's planet is the home planet's design, dust and rock with outcrops, so
+`Biome.of_player(seed)` takes one of the three dry kinds whose land looks so (`PLAYER_KINDS`: rock,
+desert, shattered) and keeps the home's crystal outcrops on it; a sea, lava, ice or cloud would be a land
+its planet does not show. The kind is drawn from the battle's seed, which the server makes from the user
+id alone, so a player's land is the same in every battle and in every replay of one.
 
 Every kind keeps the field flat and the ground flat out to `TERRAIN_FLAT` round it, the relief blended
 in from a wandering distance (`blend_end`) as at home, the mesh's lattice, its normals, tint by slope

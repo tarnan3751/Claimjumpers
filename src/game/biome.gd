@@ -46,6 +46,11 @@ const LITTER := "res://assets/textures/ground_litter.png"
 const FRACTURES := "res://assets/textures/ground_fractures.png"
 ## Mixed with a planet's seed for the stream its numbers are drawn from, apart from the landscape's.
 const SALT := 0x0B10E5
+## The kinds of land another player's planet may have: the dry ones whose ground is dust and rock, as every
+## player's planet looks from space (the home planet's design, a hue of its own). No sea, lava, ice or
+## cloud, which it does not show. And what is mixed with the seed that picks one.
+const PLAYER_KINDS: Array[String] = ["rock", "desert", "shattered"]
+const PLAYER_SALT := 0x0B1A4D
 
 ## "home", or the planet's kind.
 var kind := "home"
@@ -111,8 +116,21 @@ var faceted := false
 
 ## The land of a battle on `seed`'s target planet: its kind's rule, its numbers from the seed.
 static func of_planet(seed: int) -> Biome:
+	return _of_kind(PlanetModels.body_kind(seed), seed)
+
+
+## The land of a battle on another player's planet, one of PLAYER_KINDS drawn from the battle's `seed`,
+## which is that player's alone: the same land every time, and with the crystal outcrops of a home world.
+static func of_player(seed: int) -> Biome:
+	var pick := SeededRng.new(Sector.mix(PLAYER_SALT, seed)).range_int(0, PLAYER_KINDS.size() - 1)
+	var made := _of_kind(PLAYER_KINDS[pick], seed)
+	made.outcrops = Biome.new().outcrops
+	return made
+
+
+static func _of_kind(land: String, seed: int) -> Biome:
 	var made := Biome.new()
-	made.kind = PlanetModels.body_kind(seed)
+	made.kind = land
 	var rng := SeededRng.new(Sector.mix(SALT, seed))
 	var turn := TAU * rng.range_int(0, 359) / 360.0
 	made.wind = Vector2(cos(turn), sin(turn))

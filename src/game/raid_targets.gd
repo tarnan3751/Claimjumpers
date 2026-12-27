@@ -170,8 +170,9 @@ static func _player_seed(user_id: String) -> int:
 
 ## The players of `cards`, which may be anything a network sent: each whole card (BaseSnapshot.card_of's
 ## shape: a user id, a name, a Command Center level the catalog has, up to MOST_POINTS points and a tier
-## from 1 to MOST_TIER, whole numbers) copied with its numbers ints and its name on one line
-## (_one_line), in user id order, a user id once, at most MAX_PLAYERS of them, whatever order they came in. Anything else is skipped.
+## from 1 to MOST_TIER, whole numbers) copied with its numbers ints and its name on one line (one_line),
+## in user id order, a user id once, at most MAX_PLAYERS of them, whatever order they came in. Anything
+## else is skipped.
 static func whole_cards(catalog: Catalog, cards: Variant) -> Array[Dictionary]:
 	var whole: Array[Dictionary] = []
 	if typeof(cards) != TYPE_ARRAY:
@@ -182,7 +183,7 @@ static func whole_cards(catalog: Catalog, cards: Variant) -> Array[Dictionary]:
 		var card: Dictionary = entry
 		if typeof(card.get("user_id")) != TYPE_STRING or typeof(card.get("name")) != TYPE_STRING:
 			continue
-		var kept := {"user_id": card["user_id"], "name": _one_line(card["name"]), "cc": _whole(card.get("cc")),
+		var kept := {"user_id": card["user_id"], "name": one_line(card["name"]), "cc": _whole(card.get("cc")),
 			"points": _whole(card.get("points")), "tier": _whole(card.get("tier"))}
 		if kept["user_id"] != "" and kept["name"] != "" and kept["cc"] >= 1 and kept["cc"] <= catalog.max_cc_level() \
 				and kept["points"] >= 0 and kept["points"] <= MOST_POINTS and kept["tier"] >= 1 and kept["tier"] <= MOST_TIER:
@@ -265,7 +266,7 @@ static func _whole(value: Variant) -> int:
 
 ## `text` on one line: without its control characters (line breaks and tabs among them), the line and
 ## paragraph separators and the marks that turn the writing's direction, nor space at its ends.
-static func _one_line(text: String) -> String:
+static func one_line(text: String) -> String:
 	var line := ""
 	for i: int in text.length():
 		var code := text.unicode_at(i)

@@ -93,7 +93,7 @@ parts and puts the input back. The map never moves the base's camera. At the end
 calls `system_map.warm()`, which compiles the system screen's new shaders in the boot's slow frames
 (`SpaceBackdrop.warm`, the star map's).
 
-**A battle.** `open_battle(setup, mode, expedition = {})` runs a `BattleView` in the base's
+**A battle.** `open_battle(setup, mode, expedition = {}, fought_hash = -1, world_hue = -1.0)` runs a `BattleView` in the base's
 place: the base's `BaseView` and `WorldInput` leave the tree, the HUD is hidden, the camera is
 bounded to the battle's field; on the view's `finished` they come back (`battle-view.md`,
 **Entering and leaving**). `battle` is the view while one runs, else null. The debug row's
@@ -101,7 +101,8 @@ Practice raid (`_practice_raid`) opens `practice_setup()`, the template base rai
 Hangars' army, and applies nothing. An expedition's (`_on_attack_pressed`) passes its key
 `{"epoch", "index"}`: the view is made with `rival` set, so the defender is drawn as a rival
 colony, and on `finished` the result is applied with that key (`_apply_expedition`;
-`battle-view.md`, **Expeditions**). The Battle log's Replay (`_on_replay_pressed`) opens a kept raid's
+`battle-view.md`, **Expeditions**). An attack on another player (`_on_attack_ready`) passes the
+`world_hue` of their planet and applies nothing (**Attacks on players** there). The Battle log's Replay (`_on_replay_pressed`) opens a kept raid's
 setup (`BaseState.raid_setup`) in the replay mode, and applies nothing (`battle-view.md`, **Replays**).
 
 **The template base.** `_template_base` (the debug row's Template base, `hud.md`) installs a

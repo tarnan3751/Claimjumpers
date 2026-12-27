@@ -81,7 +81,11 @@ func run(main: MainScript) -> void:
 	_costs(main)
 
 
+## The scenario in the place of the game, which would open its own battle on the attack.
 func _listen(main: MainScript) -> void:
+	main.online.attack_ready.disconnect(main._on_attack_ready)
+	main.online.attack_failed.disconnect(main._on_attack_failed)
+	main.online.attack_settled.disconnect(main._on_attack_settled)
 	main.online.attack_ready.connect(func(ticket: Dictionary) -> void: _ticket = ticket)
 	main.online.attack_failed.connect(func(reason: String) -> void: _failed = reason)
 	main.online.attack_settled.connect(func(outcome: Dictionary) -> void:
