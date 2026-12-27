@@ -34,6 +34,8 @@ var newcomers: Callable
 var missing_base: Callable
 ## Whether a player raids those who are away: called with their card. Without it nobody does.
 var is_raider: Callable
+## The functions for alliances, on the same objects.
+var alliances: AllianceRpcs
 
 var _host: OnlineHost
 var _catalog: Catalog
@@ -50,6 +52,8 @@ func _init(host: OnlineHost, catalog: Catalog) -> void:
 	_catalog = catalog
 	_stamp = BattleSim.rules_stamp(catalog)
 	_objects = OnlineObjects.new(host.storage)
+	alliances = AllianceRpcs.new(host, catalog, _objects)
+	alliances.is_raided = _has_raids_due
 	for id: String in ["base_sync", "targets_find", "target_scout", "attack_begin", "attack_submit", "replay_get"]:
 		host.add_rpc(id, _call.bind(id))
 
@@ -217,7 +221,8 @@ func _store_upload(user_id: String, body: Dictionary, at: int, stored: Dictionar
 			for other: Dictionary in newcomers.call(user_id, at):
 				writes.append(_own(AttackRules.PLAYER, other["player"]))
 				writes.append(_own(AttackRules.GUARD, other["guard"]))
-	writes.append(_own(AttackRules.PLAYER, BaseSnapshot.card_of(state, user_id, _host.username_of(user_id), points)))
+	writes.append(_own(AttackRules.PLAYER, BaseSnapshot.card_of(state, user_id, _host.username_of(user_id), points,
+		card.get("alliance", {}))))
 	writes.append(_own(AttackRules.GUARD, _seen(guard, body["device"], at)))
 	var refused := _commit(writes, [], at)
 	if refused != "":
@@ -554,7 +559,7 @@ func _close_with(rule: Callable, attack: Dictionary, at: int) -> void:
 func _close(attack: Dictionary, answer: Dictionary, at: int) -> String:
 	if (answer["writes"] as Array).is_empty():
 		return ""
-	var refused := _commit(answer["writes"], answer["events"], at)
+	var refused := _commit(answer["writes"] + alliances.points_writes(answer["writes"]), answer["events"], at)
 	if refused != "":
 		return refused
 	_host.push(attack["defender"], {"id": attack["attack_id"], "subject": "attacked", "code": OnlineApi.NOTICE_ATTACKED,
@@ -669,10 +674,10 @@ func _card(user_id: String) -> Dictionary:
 	return card
 
 
-## Where a player stands, for their own client.
+## Where a player stands, for their own client: their alliance and whether notices wait for them with it.
 func _standing(user_id: String, rev: int) -> Dictionary:
-	return {"rev": rev, "player": _card(user_id),
-		"shield_until": _read(AttackRules.GUARD, user_id, user_id)["shield_until"]}
+	return alliances.standing(user_id).merged({"notices": _host.has_notices(user_id), "rev": rev, "player": _card(user_id),
+		"shield_until": _read(AttackRules.GUARD, user_id, user_id)["shield_until"]})
 
 
 static func _status(status: String, more: Dictionary = {}) -> Dictionary:

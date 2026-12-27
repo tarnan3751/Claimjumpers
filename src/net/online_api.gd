@@ -26,5 +26,11 @@ const ERR_CLOCK := "clocks_disagree"
 const NOTICE_ATTACKED := 1
 ## The most events one answer brings, the oldest first: a base left for long has the rest with the next.
 const EVENTS_SENT := 500
+## What a player is told of what others did to their alliance (AllianceRules.TOLD_*, a notice's subject), and
+## the code of each.
+const ALLIANCE_NOTICES := {"accepted": 10, "declined": 11, "kicked": 12, "promoted": 13, "demoted": 14, "leader": 15,
+	"dissolved": 16, "asked": 17}
+## The most alliances a page of a search holds.
+const ALLIANCES_SENT := 20
 ## The battles kept a player, newest first.
 const LOG_KEPT := 20

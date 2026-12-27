@@ -18,7 +18,8 @@ const READ := {
 	AttackRules.BASE: HostStorage.READ_OWNER, AttackRules.PLAYER: HostStorage.READ_PUBLIC,
 	AttackRules.GUARD: HostStorage.READ_NONE, AttackRules.ATTACKS: HostStorage.READ_NONE,
 	AttackRules.BATTLE_LOG: HostStorage.READ_OWNER, INBOX: HostStorage.READ_NONE, OFFERS: HostStorage.READ_NONE,
-	AWAY: HostStorage.READ_NONE,
+	AWAY: HostStorage.READ_NONE, AllianceRules.ALLIANCE: HostStorage.READ_NONE,
+	AllianceRules.NAME: HostStorage.READ_NONE, AllianceRules.MEMBER: HostStorage.READ_NONE,
 }
 
 var _storage: HostStorage
@@ -73,6 +74,7 @@ func commit(writes: Array, events: Array, at: int) -> String:
 	if not result["ok"]:
 		return result["code"]
 	for i: int in entries.size():
+		var version: String = result["payload"]["versions"][i]
 		_versions["%s/%s/%s" % [entries[i]["collection"], entries[i]["key"], entries[i]["user_id"]]] = \
-			result["payload"]["versions"][i]
+			version if version != "" else HostStorage.CREATE_ONLY
 	return ""
