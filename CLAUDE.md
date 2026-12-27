@@ -213,7 +213,7 @@ makes server-side validation and replayable PvP possible later, so treat these a
   requires_lab, hp, damage, fire_ms, range_units) and `abilities.json` (per ability: effect,
   make_seconds, requires_foundry, radius_units; per level: make_cost, the effect's numbers, and
   the research fields as for units) and `online.json` (the online rules' numbers: matchmaking,
-  attack, shield, raids, league; placeholders until they are tuned).
+  attack, shield, revenge, raids, league; placeholders until they are tuned).
 - The server will load the same files. Change numbers here, not in code.
 - `Catalog` converts JSON numbers to ints on load (Godot parses all JSON numbers as float).
   `test_shipped_data_is_valid` checks the real files.
@@ -232,8 +232,8 @@ src/core/        catalog, base_state, building_state, training_queue, base_grid,
 src/             atomic_file: a file written whole or not at all, for the save and src/net's files
 src/net/         backend, backend_result, online_api, online_session, online_client, online_shapes, time_source,
                  fault_plan, host_work (runs the host on a worker and writes its file); host/,
-                 the server's side (online_host, host_storage, online_objects, online_rpcs, alliance_rpcs, simulated_world,
-                 simulated_alliances); local/,
+                 the server's side (online_host, host_storage, online_objects, online_rpcs, alliance_rpcs, league_rpcs,
+                 simulated_world, simulated_alliances, simulated_league); local/,
                  the in-process fake (local_backend); loopback/, the same host behind a socket for games on one
                  machine (loopback_server, loopback_backend, loopback_wire)
 src/game/        main, template_base, iso_camera, world_input, placement_controller, base_view,

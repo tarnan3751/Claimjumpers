@@ -53,7 +53,7 @@ notifications.
 | 3 | PvP in the game: players' planets in the system, scouting, the attack and its result, its row in the Battle log and its replay | Built 2026-12-26 |
 | 4 | The loopback server, and two games run against it | Built 2026-12-27 |
 | 5 | Attacked while away: simulated raids, shields, the defence log and its replays | Built 2026-12-27 |
-| 6 | Revenge and the league | Planned |
+| 6 | Revenge and the league: the rules, the host's functions and the client's calls built 2026-12-27; the Battle log's button and the league's screen to come | In progress |
 | 7 | Alliances: the rules, the host's functions, the client's calls and the simulated ones built 2026-12-27; the screens to come | In progress |
 | 8 | Chat | Planned |
 | 9 | Donations | Planned |
@@ -210,12 +210,12 @@ did not and are as they were. The client did, in how it lost a session, and it b
   Center 3 to 10 between 39 and 75 in a hundred win a star; on the template base none does.
 - What a failed raid is worth. The player raided gains `league.loss_points` less the shift of up to `max_shift`,
   at least 10 points, and nothing limits how often. The template base, away in stretches of 95 minutes for 7.9
-  days, took 135 raids and went from 1,000 points to 2,483, and was still gaining about 160 a day. The league's
-  slice has to settle it.
+  days, took 135 raids and went from 1,000 points to 2,483, and was still gaining about 160 a day. Settled in
+  slice 6 (§10).
 - Raiders bring no abilities, and any simulated player in reach may raid, one the player has just
   beaten included.
 
-Left for later slices: revenge on a raider; a push notification of a raid, which needs a phone's own service.
+Left for later slices: a push notification of a raid, which needs a phone's own service.
 
 ## 9. Decisions of slice 7, alliances without a screen
 
@@ -247,10 +247,78 @@ needed; what becomes of an alliance whose leader never returns; whether members 
 each other to attack, as they are now; and whether a founding undone by a `take_over()` is charged again: now
 the alliance stays and the resources are back.
 
-## 10. To check before the adapter
+## 10. Decisions of slice 6, revenge and the league without a screen
+
+**What a defence can gain is bounded, in data alone.** `league.max_shift` is 20, equal to `loss_points`: a failed attack
+moves nothing once the defender is 400 points ahead, so a raider with `r` points never lifts them above `r` + 400
+(`docs/reference/online-rules.md`, **League points**). With 10, as before, each failed attack paid at least 10 points
+however far ahead the defender was, and there is always a raider, as the search for one widens until it finds three.
+Measured on the shipped data through the host: the points after 7 days from 1,000, of a player who comes back every
+95 minutes / every day / once, the mean of three accounts, of one for the maxed base:
+
+| Option | CC 3 | CC 6 | CC 10, simulated | The template base |
+| --- | --- | --- | --- | --- |
+| `max_shift` 10, as before | 759 / 785 / 941 | 1017 / 1026 / 996 | 1183 / 1259 / 1058 | 2386 / 1377 / 1056 |
+| **`max_shift` 20, chosen** | the same | the same | the same | 1563 / 1377 / 1056 |
+| and `gap_per_point` 10 | 785 / 811 / 946 | 1096 / 993 / 993 | 1151 / 1246 / 1045 | 1407 / 1273 / 1018 |
+| at most 40 points a day in defence | 759 / 784 / 941 | 969 / 1004 / 996 | 1058 / 1220 / 1040 | 1290 / 1276 / 1040, still rising |
+| raiders with full Hangars | | | | 2283, every 95 minutes |
+
+After 30 days of short absences the chosen rule stands at 1,565 and has since the eighth, for a player who never opens the
+league. With the board read at each return the same base reached 1,583 by day 9 and 1,632 by day 24, since the battles
+drawn among the simulated players spread them out slowly, and the `r` of the bound rises with the highest of them: they
+lie between 451 and 1,535 after 150 days, the highest reaches 1,893 near day 900, and from there to day 1,500 it rises no
+further. The bound holds throughout. Giving no points for simulated
+raids would hold them still, but not a league of people: in a model of 400 players over 60 days, illustrative only,
+its stars drawn from an invented skill, a base nobody beats and nobody plays ended between 49,000 and 75,000 points with
+everybody else's median between 213 and 385 under the old rule, and at 2,360 to 2,640 with a median near 995 under this one.
+
+It has side effects: a win pays 10 to 50 points at three stars, not 20 to 40; a defeat costs 0 to 40, not 10 to
+30; and failing against somebody 400 points ahead is free. What an active player wins never falls below 10 points at
+three stars, so climbing by playing has no end.
+
+- **The defence's row is the right to a revenge.** It is written by the server, once for each defence, with a version of its
+  own, so nothing else has to be kept, and of two revenges at once one is stored.
+- **A revenge is an attack.** One more argument to the scout and the beginning; everything after that is the path there is.
+- **A scout for a revenge is refused for whatever the attack would be**, but an army that is missing: the shield, the
+  guard, the Command Center range, an attack of the player's own. One of an offered player is not. The player has
+  chosen this one already, and should learn it before choosing an army; the revenge is left.
+- **The league is what the tiers already do**: a win bonus of 2 to 8% of the attacker's own storage, paid since
+  slice 2. They have names now. Nothing new is paid.
+- **The cards are the board.** Nothing is kept beside them, so a player's row is right the moment an attack is settled.
+  One answer has the top and the player's part, with no page to ask for.
+- **The board waits for raids that are due**, and the client does the waiting: fought inside the call, up to three of
+  them would hold every other player up for a second and more.
+- **The simulated players fight each other by the hour**, drawn as the board is asked for. A sync alone changes nothing,
+  and the same calls at the same times give the same league. Looking at the board does influence who raids later, since it
+  moves the simulated players' points and raiders are picked by them; that is accepted, for simulated players.
+  Catching up with 72 hours, the most there is, takes 20 to 22 ms on the development Mac with nothing else running and 30 to 38
+  ms with it busy, on the worker.
+- **A revenge outlives the base it was for.** After a `take_over()` the new base may still avenge what was done to the one
+  before it, once: the log is the account's.
+
+**Open, for the maintainer**, as product defaults, all of revenge's:
+
+- It is open for 3 days (`revenge.open_seconds`) from the battle, and while its row is among the 20 of the log. The time runs
+  while the player is away: raids fall in the first hours of an absence, so whoever is gone for much longer than that
+  comes back to none left to avenge.
+- Every defence can be avenged, whatever its stars; a revenge cannot.
+- The target's shield, their being online and an attack on them are respected, and the revenge waits; the Command Center
+  range is kept, so a target who has left it cannot be avenged on.
+- It is used up as it begins, fought or not. It shortens the player's own shield like any attack.
+- It leaves the set of players offered as it is and earns no other. Members of one alliance may avenge each other.
+- The names of the leagues, Drifter, Prospector, Raider, Marshal, Warlord and Sovereign, are placeholders.
+
+**An attack never submitted** (§5) stays as it was, with two things more: begun as a revenge it uses the revenge up, and
+against somebody 400 points ahead it costs nothing at all.
+
+Left for this slice's second half: Revenge on a defence's card in the Battle log, the league's screen and the button to it.
+
+## 11. To check before the adapter
 
 The entries marked † in `docs/reference/online.md`: the endpoints' names, that a storage batch is
 written whole or not at all, how a lost version is told from a refused permission, the lengths
 allowed for device ids and names, and that a before-hook on storage writes can refuse the reserved
 collections. Also how a function finds and deletes a user's notification it sent before, for news taken back or said again; without
-it such news is only old. Before the chat: that a room channel can be guarded by a check of alliance membership.
+it such news is only old. For the league: that a leaderboard's ranks are on (`enableRank`). Before the chat: that a
+room channel can be guarded by a check of alliance membership.

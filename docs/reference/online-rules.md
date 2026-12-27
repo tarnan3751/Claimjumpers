@@ -2,7 +2,7 @@
 
 The server's rules for an attack on another player's base: who can be met, beginning an attack,
 settling it for both sides, shields and league points, the raids of simulated players on one who is
-away, and alliances. They are core code (`src/core/online/`), so
+away, revenge, and alliances. They are core code (`src/core/online/`), so
 every host runs the same ones: the in-process stand-in for a server, a local server, the real one.
 A host stores objects, tells the time, draws the seeds and moves messages; it decides nothing.
 Every number is in `data/online.json` (`data-format.md`), untuned.
