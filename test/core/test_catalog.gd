@@ -1010,6 +1010,10 @@ func test_validation_reports_bad_online_rules() -> void:
 			online["shield"]["stars_seconds"] = [0, 100, 200],
 		"online.raids.wait_seconds must be at least": func(online: Dictionary) -> void:
 			online["raids"]["wait_seconds"] = 9,
+		"online.raids.kinds must be": func(online: Dictionary) -> void:
+			online["raids"]["kinds"] = 0,
+		"online.raids.housing_pct must be": func(online: Dictionary) -> void:
+			online["raids"]["housing_pct"] = [60, 50],
 		"online.raids must be an object": func(online: Dictionary) -> void:
 			online.erase("raids"),
 		"online.league.max_shift must be": func(online: Dictionary) -> void:
@@ -1024,6 +1028,8 @@ func test_validation_reports_bad_online_rules() -> void:
 			online["league"]["tiers"][0]["points"] = 5,
 		"online.league.win_points must be": func(online: Dictionary) -> void:
 			online["league"]["win_points"] = 1e300,
+		"online.attack.grace_seconds must be a whole number of at least 1": func(online: Dictionary) -> void:
+			online["attack"]["grace_seconds"] = 0,
 		"online.attack.grace_seconds must be": func(online: Dictionary) -> void:
 			online["attack"]["grace_seconds"] = 1000000001,
 		"online.shield.stars_seconds must be four whole": func(online: Dictionary) -> void:

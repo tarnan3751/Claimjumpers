@@ -20,7 +20,9 @@
   "raids": {
     "per_absence": 3,
     "wait_seconds": 1800,
-    "spread_seconds": 3600
+    "spread_seconds": 3600,
+    "housing_pct": [60, 100],
+    "kinds": 3
   },
   "league": {
     "start_points": 1000,

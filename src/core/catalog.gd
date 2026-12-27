@@ -676,9 +676,9 @@ func _read_online(rules: Dictionary) -> PackedStringArray:
 	var minimums := {
 		"matchmaking": {"min_cc": 1, "cc_window": 0, "points_window": 0, "points_step": 1, "targets": 1,
 			"refresh_seconds": 0, "offer_seconds": 1, "seen_seconds": 0},
-		"attack": {"grace_seconds": 0},
+		"attack": {"grace_seconds": 1},
 		"shield": {"attack_cost_seconds": 0, "new_player_seconds": 0},
-		"raids": {"per_absence": 0, "wait_seconds": 0, "spread_seconds": 0},
+		"raids": {"per_absence": 0, "wait_seconds": 0, "spread_seconds": 0, "kinds": 1},
 		"league": {"start_points": 0, "win_points": 0, "loss_points": 0, "gap_per_point": 1, "max_shift": 0},
 	}
 	for section: String in minimums:
@@ -701,6 +701,10 @@ func _read_online(rules: Dictionary) -> PackedStringArray:
 		problems.append("online.shield.stars_seconds must be four whole numbers, for 0 to 3 stars, none below the one before")
 	if int(rules["raids"]["wait_seconds"]) < int(rules["matchmaking"]["seen_seconds"]):
 		problems.append("online.raids.wait_seconds must be at least matchmaking.seen_seconds")
+	var housing: Variant = rules["raids"].get("housing_pct")
+	if typeof(housing) != TYPE_ARRAY or (housing as Array).size() != 2 or not _is_whole(housing[0]) \
+			or not _is_whole(housing[1]) or int(housing[0]) > int(housing[1]) or int(housing[1]) > 100:
+		problems.append("online.raids.housing_pct must be two whole percents, the least and the most, up to 100")
 	var league: Dictionary = rules["league"]
 	if int(league["max_shift"]) > mini(int(league["win_points"]), int(league["loss_points"])):
 		problems.append("online.league.max_shift must be at most win_points and loss_points")

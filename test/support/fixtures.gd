@@ -135,7 +135,7 @@ static func roomy_catalog(designs: Dictionary) -> Catalog:
 ## two targets, a new set after 100 s, the old good for 400; a player seen under 10 s ago is safe; 10 s past the battle's
 ## 60 to submit; a shield of 100, 200 and 300 s by stars, 50 s of it an attack's cost, 1000 s for a
 ## new player; at most three raids an absence, each 300 s after the player was seen or the last one ended and
-## up to 50 s later; 500 points to start, 30 a win and 20 a loss, shifted 1 per 10 points of gap up to
+## up to 50 s later, by two kinds of unit filling 50 to 100% of the housing; 500 points to start, 30 a win and 20 a loss, shifted 1 per 10 points of gap up to
 ## 10; 40, 70 and 100% by stars; tier 1 from 0 points with a 10% bonus, tier 2 from 600 with 20%.
 static func online_catalog(change: Callable = Callable()) -> Catalog:
 	var online: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ONLINE))

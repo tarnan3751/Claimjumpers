@@ -238,7 +238,9 @@ answer asks again safely.
 ## Raids by simulated players (`raid_rules.gd`)
 
 Until there are enough players, simulated ones raid whoever is away. A raid is an attack like any other:
-the rules of an attack decide it. What is new is when one falls, over `raids` in `data/online.json`.
+`AttackRules.begin`, a battle, `BattleVerify` and `AttackRules.settle` decide it, and the player gets the
+loss, the shield, the points, the log's row and the replay they would from anybody. What is new is when
+one falls and what it brings, over `raids` in `data/online.json`.
 
 **When.** Nothing runs by itself: the raids of a time away are worked out as the player comes back, each
 stamped with the time it fell at. `absence(catalog, guard, now)` gives the `away` object of a player seen
@@ -256,6 +258,30 @@ when its next one begins, or `NEVER`:
 `wait_seconds` is at least `matchmaking.seen_seconds`, so a player who counts as online is not raided.
 One below `matchmaking.min_cc` is raided by nobody (`Matchmaking.raider`), by the Command Center as it
 is when the raid falls.
+
+**What it brings.** `army_of(catalog, cc, seed)` is an army a base of Command Center `cc` could have: a
+share of the housing of its best Hangars drawn between the two of `housing_pct`, up to `kinds` types
+drawn among those it can train, each an equal part of the room and the rest to whichever still fits, at
+the highest level its best Research Lab allows. No abilities.
+
+**The raid.** `raid(catalog, raider, target, away, attack_id, ground_seed, seed, at, battle_rules)` is the
+whole of it, from the two players' stored objects (`{"player", "guard", "base"}` each) to `settle`'s
+answer, with `attack_id` and `ended_at` more: the raider's base with that army, begun at `at`, fought by
+`ScriptedAttack` with a strategy drawn from the seed, run once for the commands a battle takes and once
+by `BattleVerify`, and settled as many seconds later as the battle lasted. One that `settle` closes as never fought
+does not count: it comes back as `raid_unfought` with nothing to write. The writes of `settle` hold
+all that `begin` wrote, so a host stores a raid whole or not at all and none is ever left open. The
+player is met as last seen `from`, though they are back by the time it is worked out, and their guard
+keeps when they were really seen.
+
+`raid_now(...)` is one raid at once for whoever is building the game: begun and over at `now`, whatever
+shield stands and however lately the player was seen. A longer shield is not shortened by it. Every other
+rule holds.
+
+Over a hundred seeds each on the shipped data, armies one Command Center level either way of the base,
+the stars 0/1/2/3 are 25/16/22/37 on the simulated bases of Command Center 3, 60/16/17/7 at 5,
+49/21/14/16 at 7 and 61/24/10/5 at 10. The template base, everything at its top level, lost no star
+to any of them, nor more than three in a hundred to a full housing.
 
 ## Determinism
 

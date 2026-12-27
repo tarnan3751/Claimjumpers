@@ -1,7 +1,7 @@
 extends TestCase
 ## The raids of simulated players on one who is away (docs/reference/online-rules.md, **Raids by simulated
 ## players**), on the fixture's online rules: a battle of 60 s, a raid 300 s after the player was seen or
-## the last raid ended and up to 50 s later, three an absence.
+## the last raid ended and up to 50 s later, three an absence, a shield of 100 to 300 s by stars.
 
 const World := preload("res://test/support/online_world.gd")
 const Fixtures := preload("res://test/support/fixtures.gd")
@@ -64,3 +64,91 @@ func test_json_changes_no_time() -> void:
 
 static func _json(value: Dictionary) -> Dictionary:
 	return JSON.parse_string(JSON.stringify(value))
+
+
+func test_an_army_fits_its_command_center() -> void:
+	var drawn := {}
+	for cc: int in range(1, catalog.max_cc_level() + 1):
+		# The fixture's housing: one Hangar, two from Command Center 4, 10 more a level from 20.
+		var room := (1 if cc < 4 else 2) * (10 + 10 * cc)
+		for seed_value: int in 60:
+			var made := RaidRules.army_of(catalog, cc, seed_value)
+			assert_eq(JSON.stringify(RaidRules.army_of(catalog, cc, seed_value)), JSON.stringify(made), "the same again")
+			var housed := 0
+			for unit: String in made["army"]:
+				housed += made["army"][unit] * catalog.unit_housing(unit)
+				drawn[unit] = true
+				if cc == 1:
+					assert_eq(made["unit_levels"][unit], 1, "no Research Lab")
+			assert_eq(made["army"].size(), 2)
+			assert_eq(made["unit_levels"].size(), 2)
+			assert_true(housed >= room / 2 - 4 and housed <= room, "%d housed of %d" % [housed, room])
+			assert_true(cc > 1 or not made["army"].has("walker"), "needs an academy of level 2")
+			if made["unit_levels"].has("flyer"):
+				assert_eq(made["unit_levels"]["flyer"], 1 if cc < 3 else 2, "the lab's level 2 comes at Command Center 3")
+	assert_eq(drawn.size(), catalog.unit_types().size(), "every type is brought by somebody")
+
+
+## Two bases of Command Center 1, ann's with loot in it.
+func _players() -> Array[Dictionary]:
+	var players: Array[Dictionary] = []
+	for user: String in ["sim", "ann"]:
+		var state := World.base(catalog, FROM - 100_000)
+		state.army["melee"] = 0 if user == "sim" else 10
+		state.apply({"op": "link", "account": user, "seq": 4}, state.now)
+		players.append({"base": BaseSnapshot.stored_state(state, 3, "device"), "player": BaseSnapshot.card_of(state, user, user, 500),
+			"guard": _guard({"user_id": user, "last_seen": FROM + 50_000})})
+	return players
+
+
+func test_a_raid_is_an_attack_from_beginning_to_settled() -> void:
+	for seed_value: int in 12:
+		var players := _players()
+		var before := JSON.stringify(players)
+		var at := FROM + 200
+		var answer := RaidRules.raid(catalog, players[0], players[1], _away(), "x1", 77, seed_value, at, "rules-1")
+		assert_eq(answer["error"], "")
+		assert_eq(JSON.stringify(players), before, "the stored objects are not changed")
+		var again := _players()
+		assert_eq(JSON.stringify(RaidRules.raid(catalog, _json(again[0]), _json(again[1]), _json(_away()), "x1", 77, seed_value, at,
+			"rules-1")), JSON.stringify(answer), "the same after JSON")
+		var writes := {}
+		for write: Dictionary in answer["writes"]:
+			writes["%s/%s" % [write["collection"], write["user_id"]]] = write["value"]
+		var attack: Dictionary = writes["attacks/"]
+		assert_eq([attack["attacker"], attack["defender"], attack["state"], attack["battle_rules"], attack["begun_at"]],
+			["sim", "ann", AttackRules.SETTLED, "rules-1", at])
+		assert_eq(attack["setup"]["seed"], 77)
+		assert_true(answer["ended_at"] > at and answer["ended_at"] <= at + 60, "over with its battle")
+		var setup: Dictionary = attack["setup"].merged({"commands": attack["commands"]}, true)
+		assert_true(BattleVerify.run(catalog, setup, attack["result"])["matches"], "the battle kept is the one fought")
+		var guard: Dictionary = writes["guard/ann"]
+		assert_eq([guard["lock"], guard["last_seen"]], [{}, FROM + 50_000], "nothing left open, and last seen when they were")
+		assert_eq(writes["guard/sim"]["attacking"], {})
+		assert_eq(guard["shield_until"], 0 if answer["outcome"]["stars"] == 0
+			else answer["ended_at"] + ShieldRules.shield_after(catalog, answer["outcome"]["stars"]))
+		assert_eq(writes["player/ann"]["points"] + writes["player/sim"]["points"], 1000)
+		assert_eq(writes["base/ann"]["online"]["seq"], 5)
+		var loss: Dictionary = answer["events"][1]
+		assert_eq([loss["user_id"], loss["event"]["op"], loss["event"]["seq"]], ["ann", "defence_loss", 5])
+		assert_eq(writes["battle_log/ann"]["side"], "defence")
+
+
+func test_a_raid_the_rules_refuse_changes_nothing() -> void:
+	var players := _players()
+	players[1]["guard"]["shield_until"] = FROM + 300
+	var refused := RaidRules.raid(catalog, players[0], players[1], _away(), "x1", 77, 1, FROM + 200, "")
+	assert_eq([refused["error"], refused["writes"], refused["events"]], [Matchmaking.ERR_SHIELDED, [], []])
+
+
+func test_a_raid_at_once_minds_no_shield_and_shortens_none() -> void:
+	var players := _players()
+	var now := FROM + 50_000
+	players[1]["guard"]["shield_until"] = now + 5000
+	var answer := RaidRules.raid_now(catalog, players[0], players[1], "x1", 77, 1, now, "")
+	assert_eq([answer["error"], answer["ended_at"]], ["", now])
+	for write: Dictionary in answer["writes"]:
+		if write["collection"] == "guard" and write["user_id"] == "ann":
+			assert_eq([write["value"]["shield_until"], write["value"]["last_seen"]], [now + 5000, now])
+	players[1]["guard"]["lock"] = {"attacker": "bob", "attack_id": "x", "until": now + 1}
+	assert_eq(RaidRules.raid_now(catalog, players[0], players[1], "x1", 77, 1, now, "")["error"], Matchmaking.ERR_LOCKED)
