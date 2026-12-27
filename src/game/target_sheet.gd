@@ -148,7 +148,7 @@ func setup(catalog: Catalog) -> void:
 	for entry: Array in LEGEND:
 		var chip := _chip(_legend, 6.0)
 		var row := _row(chip, 4)
-		var swatch := Hud._spacer(row, Vector2.ONE * SWATCH)
+		var swatch := Hud.spacer(row, Vector2.ONE * SWATCH)
 		_label(row, str(entry[0]), &"SectorLegend")
 		art.add_slab(chip, Hud.TROUGH, Hud.CHIP_RING, Vector2(3, 3), Vector2.ZERO)
 		art.add_slab(swatch, entry[1], Hud.CHIP_RING, Vector2.ZERO, Vector2.ZERO, 0.0)
@@ -207,7 +207,7 @@ func setup(catalog: Catalog) -> void:
 		_loot[res] = _label(row, "", &"BattleLoot")
 		_loot[res].size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_no_loot = _label(loot, "No loot", &"SectorHeading")
-	Hud._spacer(side, Vector2(0, 6))
+	Hud.spacer(side, Vector2(0, 6))
 	var tiles := GridContainer.new()
 	tiles.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tiles.columns = 2
@@ -447,9 +447,9 @@ static func _stamp(body: Control) -> Control:
 	stamp.add_child(art)
 	var row := _row(stamp, 6)
 	art.add_slab(row, Hud.GOLD, Hud.BORDER, Hud.SHADOW_SMALL, Vector2(16, -2))
-	art.add_icon(Hud._spacer(row, Vector2.ONE * STAMP_STAR), "star")
+	art.add_icon(Hud.spacer(row, Vector2.ONE * STAMP_STAR), "star")
 	_label(row, "CLEARED", &"SectorStamp")
-	Hud._spacer(row, Vector2(4, 0))
+	Hud.spacer(row, Vector2(4, 0))
 	return stamp
 
 

@@ -3666,11 +3666,6 @@ static func spacer(parent: Control, size: Vector2) -> Control:
 	return room
 
 
-## spacer() under the name target_sheet.gd still calls it by.
-static func _spacer(parent: Control, size: Vector2) -> Control:
-	return spacer(parent, size)
-
-
 ## Top right: the gear, which opens the settings panel under it, the HUD's panel shape at
 ## SETTINGS_WIDTH: its title and close button, a slider for the music and one for every other
 ## sound (0 to 100, the SFX and UI buses together), and the Mute button, all on Audio. A slider
