@@ -16,8 +16,8 @@ The attack HUD, `BattleHud`, is in `hud.md`, **Battle HUD**.
 
 ## Entering and leaving
 
-`main.gd` runs a battle in the base's place: `open_battle(setup, mode, expedition = {})` makes
-a `BattleView` from the setup (a refused setup returns `BattleSim.setup_error` and changes nothing), cancels any
+`main.gd` runs a battle in the base's place: `open_battle(setup, mode, expedition = {},
+fought_hash = -1)` makes a `BattleView` from the setup (a refused setup returns `BattleSim.setup_error` and changes nothing), cancels any
 placement, takes the base's `BaseView` and `WorldInput` out of the tree, hides the HUD, adds the
 battle and its `BattleHud` (`main.battle`, `main.battle_hud`) and bounds the camera to its field.
 When the battle ends the view emits `ended(result)` and the HUD shows its result panel; its Return
@@ -38,6 +38,7 @@ what its end does (`main._on_battle_finished`):
 | `PRACTICE` | the debug build's Practice raid | nothing is applied; the base, with a toast |
 | `EXPEDITION` | the system map's Attack | the result is applied with its field's key; the system map again |
 | `PLAYER` | nothing yet: an attack on another player's base, for the online layer | as an expedition's |
+| `REPLAY` | a battle already fought, its setup holding its commands (**Replays**) | nothing is applied and nothing said; the screen it was opened from |
 
 `expedition` is the field's key; given one, the view draws a rival colony whatever the mode. `EXPEDITION`
 and `PLAYER` need it: with an empty one the result is still sent, and refused with `bad_expedition` (before
@@ -76,6 +77,30 @@ or "Field still open", with a second line of what came home, each resource's ris
 for `bad_expedition`). Then the system map opens again, straight into the system under a short fade from ink, without
 the star map's switching on (`open_system_map(true)`), the field's planet stamped once cleared. A battle's
 `expedition` is kept from its start, so the result names the epoch it was fought in.
+
+## Replays
+
+A battle's setup with its accepted commands is its replay (`battle.md`, **The setup and the
+commands**), and `BattleSim.step` applies the setup's own commands at their ticks. So a battle opened
+in mode `REPLAY` is the same scene with nobody commanding: the view drives the ticks and draws, and
+the battle ends on the hash it ended on when it was fought (the `replay_view` scenario checks it).
+
+- **Input.** Nothing is ever selected, so a tap on the field does nothing, a drag pans, a pinch zooms
+  and no red zone shows. Speed (1x, 2x) works as in any battle.
+- **Leaving.** `leave()` works at any time, not only once the battle is over; `finished` then carries
+  the result of the battle so far, which `main.gd` ignores.
+- **Its end.** No `raid_result` is applied: the army, the resources, the sector and the raids stay as
+  they were. The base comes back as it was left, an open panel still open.
+- **An end that differs.** `open_battle`'s `fought_hash` is the stored result's `hash`. A replay that ends
+  on another (`BattleView.ended_as_fought()`) was played by other rules than its battle, whatever the
+  stamps said: a warning is logged and the result says so (`hud.md`, **Battle HUD**).
+- **Sounds and music** play as in a battle.
+- `expedition`, for a raid on a field, draws the defender as a rival colony again; the setup's seed
+  gives it the same land and rubble.
+
+The attack HUD's replay form is in `hud.md`, **Battle HUD**. A setup plays as it was fought only
+under the rules it was fought under (`battle.md`, **The rules' stamp**), so whoever opens a replay
+compares the stamps first.
 
 ## The faction tint
 

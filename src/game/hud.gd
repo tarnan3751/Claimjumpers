@@ -4911,6 +4911,19 @@ func _make_theme() -> Theme:
 		32, 0, INK)
 	_ink_button(ui, &"EndButton", _ink(ALERT, Color.TRANSPARENT, SLANT, BORDER_BIG, SHADOW_BIG, big), wide, 32, 5,
 		TEXT)
+	# A replay's plate: a paper caption box, its word in ink after the clock.
+	ui.set_type_variation(&"ReplayPlate", &"PanelContainer")
+	var replay := _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER, SHADOW_TOAST, Vector2(18, 3))
+	replay.turn = BattleHud.BANNER_TURN
+	ui.set_stylebox("panel", &"ReplayPlate", replay)
+	_label_variation(ui, &"ReplayText", 30, INK, 0, wide)
+	# A replay's result's caption when it differs: a yellow strip with room under its line's descenders.
+	ui.set_type_variation(&"ReplayNote", &"PanelContainer")
+	var note := _ink(GOLD, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL, Vector2(16, 3))
+	note.content_margin_top = 4
+	note.content_margin_bottom = 7
+	note.turn = SystemMap.HINT_TURN
+	ui.set_stylebox("panel", &"ReplayNote", note)
 	# The deploy tray, docked on the screen's bottom edge as the build panel is: the panel's fill, a
 	# 6 px ink line along its top, the halftone; its strip reaches its sides.
 	var tray := _ink(PANEL, Color.TRANSPARENT, 0.0, PANEL_LINE, Vector2.ZERO, Vector2.ZERO)

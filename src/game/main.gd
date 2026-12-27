@@ -567,13 +567,14 @@ func _on_attack_pressed(index: int, field: Dictionary) -> void:
 ## Runs the battle of `setup` in the base's place: "" or why the setup was refused. `mode`: what is
 ## done with its result (_on_battle_finished). `expedition` ({"epoch", "index"} of its field, empty
 ## for none): the defender is drawn as a rival colony, and an expedition's result is applied with the
-## field's key.
-func open_battle(setup: Dictionary, mode: BattleView.Mode, expedition: Dictionary = {}) -> String:
+## field's key. `fought_hash`: a replay's stored result's `hash`, which it should end on.
+func open_battle(setup: Dictionary, mode: BattleView.Mode, expedition: Dictionary = {}, fought_hash: int = -1) -> String:
 	if battle != null:
 		push_error("A battle is already open")
 		return "a battle is already open"
 	var view := BattleView.new()
 	view.mode = mode
+	view.fought_hash = fought_hash
 	view.rival = not expedition.is_empty()
 	view.audio = audio
 	var error := view.setup(catalog, setup, camera)
@@ -606,8 +607,9 @@ func open_battle(setup: Dictionary, mode: BattleView.Mode, expedition: Dictionar
 	return ""
 
 
-## The battle ended and was left: the base comes back. A practice applies nothing; an expedition's
-## result is applied (_apply_expedition).
+## The battle ended and was left: the base comes back as it was left. A practice applies nothing; an
+## expedition's result is applied (_apply_expedition); a replay, which may be left before its end,
+## has nothing to apply and nothing to say.
 func _on_battle_finished(setup: Dictionary, result: Dictionary, expedition: Dictionary) -> void:
 	var mode := battle.mode
 	battle.queue_free()

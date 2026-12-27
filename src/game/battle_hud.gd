@@ -23,6 +23,11 @@ extends CanvasLayer
 ## - A toast for a refused deploy or cast, the base's caption box with the refusal's mark
 ##   (ToastKind).
 ##
+## A replay's HUD (BattleView.Mode.REPLAY) has no tray and asks nothing: Exit in End's place leaves at
+## once, a paper plate at the bottom centre says REPLAY, the result carries the same plate on its
+## banner's corner, and its one button reads Back; one that did not end as its battle did says so
+## under the stars (DIFFERS_TEXT).
+##
 ## Its sounds (docs/reference/audio.md, **Battle**), through the view's Audio: a star won, the loot
 ## rising, each of the last ten seconds, the speed toggled, End asking, a refusal's toast, and the
 ## result's sting with its banner.
@@ -94,7 +99,20 @@ const TILE_TURNS: Array[float] = [-2.0, 1.5]
 const TILE_GAP := 14
 const ABILITY_GAP := 12
 const TILE_CHIP_REACH := Vector2(8, 8)
+## The room between the banner, the lines and Return, and between two lines.
+const RESULT_GAP := 10
+const LINES_GAP := 8
 const RETURN_SIZE := Vector2(300, 72)
+## A replay's plate: its mark, how far up it stands from the safe area's bottom, and where its centre
+## lies from the result banner's top left corner.
+const REPLAY_MARK := Vector2(30, 30)
+const REPLAY_BOTTOM := 20.0
+const REPLAY_ON_BANNER := Vector2(26, 8)
+## What a replay that did not end as its battle did says under the stars, and the room between the
+## result's lines then: a little less than the usual (RESULT_GAP, LINES_GAP), so that its tallest card,
+## two rows of tiles, still fits a phone's safe area.
+const DIFFERS_GAP := 4
+const DIFFERS_TEXT := "Not how the battle ended when it was fought"
 ## The dim behind the End confirmation and the result, which takes every touch while it shows: the
 ## ink at 55 %, so the field does not compete with the question.
 const BACKDROP := Color(Hud.INK, 0.55)
@@ -138,6 +156,8 @@ var _fade: Hud.StripFade
 var _cards: Dictionary[String, DeployCard] = {}
 ## Each type's picture key (ModelPreview.unit_key).
 var _keys: Dictionary[String, String] = {}
+## A replay's plate at the bottom centre; null in any other battle.
+var _replay_plate: Control
 ## The abilities' part of the tray: the divider and their cards.
 var _ability_bar: HBoxContainer
 var _ability_cards: Dictionary[String, DeployCard] = {}
@@ -280,8 +300,12 @@ func setup(catalog: Catalog, theme: Theme, preview: ModelPreview, view: BattleVi
 	_root.theme = theme
 	add_child(_root)
 	_build_top()
+	_find_pictures()
 	_build_toast()
-	_build_tray()
+	if _is_replay():
+		_build_replay_plate()
+	else:
+		_build_tray()
 	_build_confirm()
 	_build_result()
 	view.stepped.connect(_refresh)
@@ -294,11 +318,16 @@ func setup(catalog: Catalog, theme: Theme, preview: ModelPreview, view: BattleVi
 		keys.append(_keys[unit])
 	preview.request(keys)
 	preview.run(true)
-	for unit: String in _keys:
+	for unit: String in _cards:
 		(_cards[unit].picture as TextureRect).texture = preview.texture_of(_keys[unit])
-	var first := view.units_brought()
-	_select(first[0] if not first.is_empty() else "")
+	if not _is_replay():
+		var first := view.units_brought()
+		_select(first[0] if not first.is_empty() else "")
 	_refresh()
+
+
+func _is_replay() -> bool:
+	return _view.mode == BattleView.Mode.REPLAY
 
 
 func _ready() -> void:
@@ -417,7 +446,12 @@ func return_button() -> Button:
 	return _return_button
 
 
-## The deploy tray, across the screen's bottom.
+## A replay's plate at the bottom centre, null in any other battle.
+func replay_plate() -> Control:
+	return _replay_plate
+
+
+## The deploy tray, across the screen's bottom; null in a replay, which has none.
 func deploy_bar() -> Control:
 	return _bar
 
@@ -497,9 +531,46 @@ func _build_top() -> void:
 	_speed_button = _button("1x", SPEED_SIZE, &"BattleBarButton")
 	_speed_button.pressed.connect(_on_speed)
 	buttons.add_child(_speed_button)
-	_end_button = _button("End", END_SIZE, &"EndButton")
-	_end_button.pressed.connect(_on_end)
+	# A replay costs nothing to leave, so its Exit asks nothing.
+	_end_button = _button("Exit" if _is_replay() else "End", END_SIZE, &"EndButton")
+	_end_button.pressed.connect(_view.leave if _is_replay() else _on_end)
 	buttons.add_child(_end_button)
+
+
+## Each unit type brought's picture (_keys), at the attacker's level's tier: the tray's and the
+## result's.
+func _find_pictures() -> void:
+	var levels: Dictionary = (_view.battle_setup.get("attacker", {}) as Dictionary).get("unit_levels", {})
+	for unit: String in _view.units_brought():
+		var level := clampi(BattleMath.whole(levels.get(unit, 1)), 1, _catalog.unit_max_level(unit))
+		_keys[unit] = ModelPreview.unit_key(unit, UnitModels.tier_of(_catalog, unit, level))
+
+
+## A replay's plate where the tray would be, so its absence is explained: it takes no touch.
+func _build_replay_plate() -> void:
+	_replay_plate = _plate(_root)
+	_replay_plate.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_replay_plate.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_replay_plate.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_replay_plate.offset_top = -REPLAY_BOTTOM
+	_replay_plate.offset_bottom = -REPLAY_BOTTOM
+
+
+## A paper plate in `parent` reading REPLAY after the clock (ReplayPlate).
+func _plate(parent: Control) -> PanelContainer:
+	var plate := PanelContainer.new()
+	plate.theme_type_variation = &"ReplayPlate"
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(plate)
+	var row := _row(plate, 8)
+	var mark := HudIcon.new()
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.custom_minimum_size = REPLAY_MARK
+	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mark.show_icon("clock")
+	row.add_child(mark)
+	_label(row, "Replay", &"ReplayText")
+	return plate
 
 
 ## The deploy tray, docked across the screen's bottom edge: a card per unit type brought, in sorted
@@ -546,12 +617,9 @@ func _build_tray() -> void:
 	var bar := _scroll.get_h_scroll_bar()
 	bar.value_changed.connect(func(_value: float) -> void: _fade.check())
 	bar.changed.connect(_fade.check)
-	var levels: Dictionary = (_view.battle_setup.get("attacker", {}) as Dictionary).get("unit_levels", {})
 	var units := _view.units_brought()
 	for i: int in units.size():
 		var unit := units[i]
-		var level := clampi(BattleMath.whole(levels.get(unit, 1)), 1, _catalog.unit_max_level(unit))
-		_keys[unit] = ModelPreview.unit_key(unit, UnitModels.tier_of(_catalog, unit, level))
 		var picture := TextureRect.new()
 		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -711,7 +779,7 @@ func _build_result() -> void:
 	_result.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_theme_constant_override("separation", 10)
+	column.add_theme_constant_override("separation", RESULT_GAP)
 	_result.add_child(column)
 	_banner = Banner.new()
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -726,9 +794,17 @@ func _build_result() -> void:
 	_result_title.pivot_offset_ratio = Vector2(0.5, 0.5)
 	_result_lines = VBoxContainer.new()
 	_result_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_result_lines.add_theme_constant_override("separation", 8)
+	_result_lines.add_theme_constant_override("separation", LINES_GAP)
 	column.add_child(_result_lines)
-	_return_button = _button("Return to base", RETURN_SIZE, &"CommitButton")
+	if _is_replay():
+		var plate := _plate(_banner)
+		plate.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		plate.grow_vertical = Control.GROW_DIRECTION_BOTH
+		plate.offset_left = REPLAY_ON_BANNER.x
+		plate.offset_right = REPLAY_ON_BANNER.x
+		plate.offset_top = REPLAY_ON_BANNER.y
+		plate.offset_bottom = REPLAY_ON_BANNER.y
+	_return_button = _button("Back" if _is_replay() else "Return to base", RETURN_SIZE, &"CommitButton")
 	_return_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_return_button.pressed.connect(func() -> void: _view.leave())
 	column.add_child(_return_button)
@@ -836,7 +912,10 @@ func _show_card(card: DeployCard) -> void:
 func _show_result(result: Dictionary) -> void:
 	_refresh()
 	_confirm_backdrop.hide()
-	_bar.hide()
+	if _is_replay():
+		_replay_plate.hide()
+	else:
+		_bar.hide()
 	_end_button.disabled = true
 	_speed_button.disabled = true
 	var stars := int(result.get("stars", 0))
@@ -853,6 +932,14 @@ func _show_result(result: Dictionary) -> void:
 		RESULT_STAR * STAR_SCALE + STAR_RISE)
 	star_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_result_lines.add_child(star_row)
+	if not _view.ended_as_fought():
+		(_result_lines.get_parent() as Control).add_theme_constant_override("separation", DIFFERS_GAP)
+		_result_lines.add_theme_constant_override("separation", DIFFERS_GAP)
+		var caption := PanelContainer.new()
+		caption.theme_type_variation = &"ReplayNote"
+		caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_row(_result_lines, 0).add_child(caption)
+		_label(caption, DIFFERS_TEXT, &"InkCardCostSmall")
 	var destruction := _row(_result_lines, 8)
 	_label(destruction, "%d%%" % int(result.get("destruction", 0)), &"BattleResultFigure")
 	_label(destruction, "destruction", &"BattleResultDim").size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1050,12 +1137,12 @@ func _show_toast(text: String, kind: ToastKind = ToastKind.INFO) -> void:
 
 
 func _on_rendered(key: String, texture: Texture2D) -> void:
-	for unit: String in _keys:
+	for unit: String in _cards:
 		if _keys[unit] == key:
 			(_cards[unit].picture as TextureRect).texture = texture
 
 
-## Lays the HUD inside the safe area; the tray's strip and the result's panel are padded into it.
+## Fits the HUD to the device's safe area when that changed, so an inset the harness applied stays.
 func _fit() -> void:
 	if not is_inside_tree():
 		return
@@ -1063,14 +1150,21 @@ func _fit() -> void:
 	if area == _fitted:
 		return
 	_fitted = area
+	apply_safe_area(area)
+
+
+## Lays the HUD inside `area`, a rect in the HUD's coordinates; the tray's strip and the result's panel
+## are padded into it. The harness calls it to try a notch-like inset.
+func apply_safe_area(area: Rect2) -> void:
 	var full := get_viewport().get_visible_rect().size
 	_root.offset_left = area.position.x
 	_root.offset_top = area.position.y
 	_root.offset_right = area.end.x - full.x
 	_root.offset_bottom = area.end.y - full.y
-	_tray_inset.add_theme_constant_override("margin_left", int(area.position.x))
-	_tray_inset.add_theme_constant_override("margin_right", int(full.x - area.end.x))
-	_tray_inset.add_theme_constant_override("margin_bottom", int(full.y - area.end.y))
+	if not _is_replay():
+		_tray_inset.add_theme_constant_override("margin_left", int(area.position.x))
+		_tray_inset.add_theme_constant_override("margin_right", int(full.x - area.end.x))
+		_tray_inset.add_theme_constant_override("margin_bottom", int(full.y - area.end.y))
 	_result_area.position = area.position
 	_result_area.size = area.size
 	_fit_result()

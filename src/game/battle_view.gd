@@ -58,6 +58,10 @@ extends Node3D
 ## but the bed and drops the plays still scheduled, and leave() and leaving the tree stop the bed
 ## and drop the plays the result scheduled.
 ##
+## A replay (Mode.REPLAY) is the same scene with nobody commanding: the sim plays the setup's own
+## commands (BattleSim.step), its HUD selects nothing, so a tap does nothing and a drag pans, and it
+## may be left before its end.
+##
 ## main.gd makes it, adds it in place of the base's view with its BattleHud, and frees both on
 ## `finished`, which leave() emits (the result panel's Return) with the setup and the sim's result;
 ## `ended` tells the HUD the battle is over.
@@ -75,8 +79,10 @@ signal cast_failed(error: String)
 
 ## What a battle is, which says what main.gd does with its end: a practice's result is applied to
 ## nothing, an expedition's to the base with its field's key; a player's, an attack on another
-## player's base, is treated as an expedition's until the online layer opens one.
-enum Mode { PRACTICE, EXPEDITION, PLAYER }
+## player's base, is treated as an expedition's until the online layer opens one; a replay's to
+## nothing. A replay's setup holds the commands of a battle already fought, which the sim plays
+## itself, so the view takes none: nothing is ever selected, and it may be left before its end.
+enum Mode { PRACTICE, EXPEDITION, PLAYER, REPLAY }
 
 ## Seconds of battle a tick is, and the most ticks one frame steps.
 const TICK_SECONDS := 1.0 / BattleSim.TICKS_PER_SECOND
@@ -241,6 +247,9 @@ var deploy_unit: String = ""
 var cast_ability: String = ""
 ## Set before setup.
 var mode: Mode = Mode.PRACTICE
+## Set before setup, a replay's: the state hash its battle ended on when it was fought
+## (BattleSim.result()'s `hash`), -1 for none to hold it to.
+var fought_hash: int = -1
 ## Set before setup: the defender is a rival colony (an expedition), its buildings and walls
 ## tinted, its field in its planet's colours.
 var rival: bool = false
@@ -598,6 +607,8 @@ func _process(delta: float) -> void:
 		select_unit("")
 		select_ability("")
 		_stop_loops(true)
+		if not ended_as_fought():
+			push_warning("The replay ended on hash %d, the battle on %d" % [sim.state_hash(), fought_hash])
 		ended.emit(sim.result())
 	_time_loops()
 	if profiled:
@@ -704,9 +715,16 @@ func is_masked(cell: Vector2i) -> bool:
 	return _mask_image.get_pixel(cell.x, cell.y).r > 0.5
 
 
-## Leaves the battle once it is over (the result panel's Return): `finished`, once.
+## Once it is over: whether a replay ended as its battle did when it was fought (fought_hash); true for
+## any other battle.
+func ended_as_fought() -> bool:
+	return fought_hash < 0 or sim.state_hash() == fought_hash
+
+
+## Leaves the battle once it is over (the result panel's Return), or a replay at any time (its Exit):
+## `finished`, once.
 func leave() -> void:
-	if _finished or not sim.is_over():
+	if _finished or not (sim.is_over() or mode == Mode.REPLAY):
 		return
 	_finished = true
 	_stop_loops(false)
