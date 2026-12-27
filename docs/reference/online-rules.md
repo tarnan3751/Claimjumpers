@@ -349,6 +349,26 @@ what they need not be told any more, and `alliance`, the alliance as it is after
 
 Nobody does any of it to themselves (`not_yourself`). A Beacon lost later ends no membership.
 
+**Asked beforehand.** What a player needs is said in one place, for the server's functions and for whoever shows it:
+
+| Check | Over what | Refuses, the first that holds |
+| --- | --- | --- |
+| `check_found(catalog, state, alliance_id, wanted, named)` | the base as it is, the player's own alliance (`""` for none), and once they are known what is to be founded and the server's `alliance_name` object for its name | `in_alliance`, `needs_beacon`, the words and the emblem, `name_taken`, `cannot_afford` |
+| `check_join(catalog, state, seen, alliance_id, requests)` | the same, the alliance's `summary` (`{}` for none) and the ids the player has asked | `needs_beacon`, then as `check_enter` |
+| `check_enter(catalog, seen, alliance_id, requests)` | without the base | `in_alliance`, `no_such_alliance`, `alliance_full`; for a closed one `already_asked`, `too_many_requests` |
+| `check_beacon(catalog, state)`; `short_of(catalog, state)` | the base | `needs_beacon`; the resources the cost is short of |
+
+`wanted` is as much as is known yet: what it has is checked and what is left out is not, so a form can be asked about with
+a name alone. Nothing malformed is let through: a field of the wrong type is refused as that field is, anything that is
+no summary is `no_such_alliance`, and a list of requests that cannot be read is `already_asked`.
+
+Only the server can refuse with `base_moved_on` and `alliance_exists`, told right after `in_alliance`, and with
+`alliance_has_too_many_requests`, told last.
+
+**Who is told that it changed.** `nudged(before, after, by)`: the members as they are after a change of who is in it, a
+role or the settings; the leader and the officers alone when only the requests changed, since no other member sees any;
+nobody when only points did. Never `by`, who changed it, nor whoever is out.
+
 **Names.** `check_name`: `name_min` to `name_max` characters once spaces at the ends and doubled ones are gone, each an
 ASCII letter or digit, a space or one of `name_symbols`, one letter or digit at least; compared whatever the
 case. `check_description`: at most `description_max` characters on one line, any script, no control character

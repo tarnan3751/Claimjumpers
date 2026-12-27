@@ -427,6 +427,17 @@ back, answered or ended by joining another, takes the news of it back from every
 news of others out by doing one thing over and over. On Nakama that is a matter of listing and deleting a user's own
 notifications from the function, to be checked (`docs/plans/online-seam.md`, §12).
 
+**The nudge.** Whoever an alliance's change is for but the one who made it is pushed that it changed
+(`OnlineApi.NOTICE_ALLIANCE`, subject `alliance_changed`, `content` `{"alliance_id"}` and no more), so that a game showing
+it looks again. Whom is the rule's (`AllianceRules.nudged`); the host leaves out simulated players. It is never kept,
+goes out once the file has the change like every push, and is not queued while one of the same alliance waits for the
+player (`OnlineHost.push_once`). One is 0.2 KB on the wire. A change nudges the alliance's other members at the most, 29
+of them; one that lets a player in who had asked elsewhere too changes those alliances as well, and nudges the leader
+and the officers of each: of the four others a player may have asked, or of five when the one joined is open or is founded. The rule
+is asked of each alliance by itself, so nobody else hears anything. On Nakama it is one
+`notificationsSend` that is not persistent: nothing is written, and only those connected are sent anything
+(`core_notification.go:57`).
+
 **What the kept answers weigh.** An answer with a full view, 30 members and 50 who ask, is 9.8 KB, so a leader who has
 just made 32 changes there has 313 KB of them in the host's file, which the fake writes whole at each change. They could
 be kept as their code and events alone, the standing and the view made again from the stored objects when one is
@@ -630,6 +641,17 @@ An answer that is no board is no answer: at most 50 and 21 rows, each number who
 
 `alliance`, the player's own with their `role` (`{}` for none), and `alliance_requests` are kept, brought by every sync
 and by every call that changes them, and `alliance_changed` says when they are not what they were, whoever did it.
+
+**`alliance_changed` also means that somebody else changed something of it** that neither shows: a member's role, who
+asks to join. The view last seen is then behind. **A listener does nothing that costs unless it is showing the
+alliance**, or a count of those who ask; then it calls `show_alliance` again. The client cannot tell which it is, as it
+hears when a view is asked for and never when it is closed. It is told with the next frame, but
+no sooner than 2 s after it last came for whatever reason (`LOOK_MSEC`), with all that has come meanwhile: twenty
+changes in a row are two looks. A change that shows in the standing too, the settings, somebody joining or leaving, is told once more when
+the next beat brings that, since `alliance` itself is another then. The wait ends with the
+session. A session that comes back tells of one, unless its standing did already, and so does a socket opened again
+under a session that goes on, since a push that found no socket is lost. The standing itself, with its count of
+members, follows at the next beat as before. A push of another alliance, or that is none, is passed over.
 
 | Asked for | Told by |
 | --- | --- |
@@ -883,12 +905,12 @@ it. It opens no window and no scene of the game's, and keeps nothing under `user
 - **A request is run by a worker** (`HostWork`), one at a time over all the connections, and what it changed
   is in the file before its answer leaves, as in the fake. When the file cannot be written the connection is
   ended with no answer, and what there is to push waits until a write has it, the newest 64 notices and 64 lines at
-  most (`OnlineApi.PUSHES_WAITING`). Of the notices let go of, an alliance's news is in its player's list, and that of
-  an attack was only to hurry the next sync, which brings the attack all the same. A connection that lost a line is
-  ended, as Nakama ends one with too much waiting, so that its client comes in again and lists the room. What waits
-  for a connection goes with it, and with its place in the room, so it reaches nobody else. Every connection is polled
-  meanwhile. Whose turn it is goes round the connections; a connection's next request waits until its last answer has
-  left, so its answers are in order.
+  most (`OnlineApi.PUSHES_WAITING`). Of the notices let go of, an alliance's news is in its player's list; that of an
+  attack was only to hurry the next sync, which brings the attack all the same; and that an alliance changed is seen
+  at the next look at it. A connection that lost a line is ended, as Nakama ends one with too much waiting, so that its
+  client comes in again and lists the room. What waits for a connection goes with it, and with its place in the room,
+  so it reaches nobody else. Every connection is polled meanwhile. Whose turn it is goes round the connections; a
+  connection's next request waits until its last answer has left, so its answers are in order.
 - **Raids** a sync found due are fought when no request waits, a task each, as in the fake (**Raids while a player
   is away**); with `--bots` only, since nobody else raids by itself. Nobody can ask for one.
 - **The time** is the machine's clock, given to the host with each request. With `--harness` it is a clock of
@@ -970,7 +992,8 @@ a write leaves the file as it was. It is no guard against the power failing.
 `test/net/`: `test_time_source.gd`, `test_online_host.gd`, `test_local_backend.gd` and
 `test_online_client.gd`, with `test_online_rpcs.gd` (every function through the host's door, by the players
 of `test/support/online_world.gd`), `test_raids.gd` (raids while away, at the same door, the host stopped
-between any two steps), `test_simulated_world.gd` and `test_alliances.gd` (alliances through the door, among
+between any two steps), `test_alliance_nudge.gd` (what a game shows of an alliance following what others do),
+`test_simulated_world.gd` and `test_alliances.gd` (alliances through the door, among
 simulated players and in the client), `test_channels.gd` (the channels with nothing in front of them), `test_chat.gd`
 (their guards, each one taken away as well) and `test_online_chat.gd` (the client's chat, two games on real
 sockets). The runner has no frames, so `test/support/net.gd` pumps a backend's

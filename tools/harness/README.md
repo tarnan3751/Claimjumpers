@@ -175,7 +175,9 @@ error. The server is stopped on any exit, and ends by itself after an hour if th
   port and that time.
 
 `pair_alliance_a` and `pair_alliance_b`: one founds a closed alliance, the other finds it by its name, asks, is let in,
-made an officer and put out, each learning of the other's doings from the server's push. Both have the alliance's panel open all along, and it follows.
+made an officer and put out, each learning of the other's doings from the server's push. In between a third player, a
+bare connection of the second game's, asks, takes it back, asks again, is let in, made an officer and leaves. Both games
+have the alliance's panel open all along, and it follows every step.
 
 `pair_revenge_a` and `pair_revenge_b`: one attacks the other, who may avenge it, but not while the raider is about; once
 they are silent it is avenged, and the revenge cannot be. After each attack both read the league's board, the two of

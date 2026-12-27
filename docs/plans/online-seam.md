@@ -235,6 +235,11 @@ Left for later slices: a push notification of a raid, which needs a phone's own 
 - **News comes twice, by a push and by the next sync**, and is told once. The client's own state never depends on
   a notice: a sync says how the player stands, and news is told after a sync later than it. A request that is over takes the
   news of it back.
+- **What founding and joining need is asked in one place**, by the server's functions and by whoever shows it
+  beforehand, so a need added later cannot be told by the one and not the other.
+- **Members are nudged when their alliance changes**, by a push that names it and is never kept. The game decides
+  whether to look again, since only it knows whether the alliance is on the screen, and a push that is lost costs a
+  view that is behind until the next look. A request taken back is told so too, to those who could answer it.
 - **Name and emblem are fixed**, so nothing has to rewrite the cards of thirty members.
 - **Simulated leaders answer lazily**, like raids fall: the answer and its time are drawn, and done when the player
   next asks.
