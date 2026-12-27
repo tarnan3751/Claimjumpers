@@ -1278,12 +1278,20 @@ locked cards' shader under the cards' CLEARED stamp (the `star` and "CLEARED" on
 6 px inside the minimap), "CLEARED. A SCAN BRINGS NEW TARGETS" (`CLEARED_LINE`, `SectorHeading`,
 wrapping) over the buttons, and Attack disabled. It emits `back_pressed` and `attack_pressed(index,
 field)`, the target's index (-1 for a target that is not an outpost) and the field shown; Attack does
-nothing while waiting. It never assumes an outpost: a field is read as a battle's defender, its
-`deposits` counted only when it has them. Its `audio` plays Back's and Attack's taps (the system map
+nothing while waiting. A **player** shows the same way, their scouted base as `{"defender": ...}` in
+the field's place: the name (always cut to the room it has), the tier ("TIER 3", lime) where a band
+stands, on the minimap's strip or its tag; the loot, `RaidTargets.loot_of(catalog, defender)` (each
+resource's `loot_pct` of what is stored, where a building standing holds or makes it, as the sim
+counts it), set on the target before its field; and in the fourth tile their league points instead of
+the unprotected storages. A building under its first construction (level 0) is neither counted nor
+drawn, as the battle leaves it out. Waiting, "SCOUTING THE BASE..." stands in the loot's place. `show_failed(reason)`
+shows a scout that failed: why, in words for every code of `online-rules.md` and
+`online.md`'s `not_found`, `offline` and `timeout` (`SCOUT_REASONS`; any other "THIS BASE CANNOT BE SCOUTED NOW"), on the cleared line's place over
+Back, the minimap greyed, "Not scouted" for the loot and no Attack. Its `audio` plays Back's and Attack's taps (the system map
 hands it its own; without one they are silent). `set_field` takes no index, so a host that hears
 `OutpostLayouts.field_ready(index)` checks that index against the shown target's before calling it.
 Queries: `target()`, `field()`, `is_waiting()`, `minimap()`, `stamp()`, `cleared_line()`,
-`attack_button()`, `back_button()`; `TargetSheet.band_skulls(catalog)` gives each band's skulls, and
+`attack_button()`, `back_button()`, `has_failed()`, `name_label()`, `loot_line()`, `tile_texts()`; `TargetSheet.color_of(target)` gives a target's colour, `TargetSheet.band_skulls(catalog)` gives each band's skulls, and
 `BAND_COLORS` each band's colour. The sheet is `MOUSE_FILTER_STOP` over its own
 rect, so no touch on it reaches what lies under it, and its containers are IGNORE; it plays its own
 buttons' taps in any host, and its host the sound of its opening (the system map's `field_open`).

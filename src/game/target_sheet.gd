@@ -17,20 +17,28 @@ extends Control
 ## A target is shown with its field (show_target), or before the field has been laid out, waiting:
 ## the minimap's ground alone, the tiles' figures WAITING and Attack disabled, until set_field
 ## brings it. A cleared target shows cleared: its minimap greyed under the CLEARED stamp, Attack
-## disabled and CLEARED_LINE over the buttons. Nothing here assumes an outpost: a target of another kind shows the same way, its
-## field read as a battle's defender (its "deposits" counted when it has any).
+## disabled and CLEARED_LINE over the buttons.
+##
+## A player shows the same way, their base as scouted ({"defender": ...}) in the field's place: their
+## name, their league tier where an outpost's band stands, in PLAYER_COLOR, and their league points on
+## the fourth tile, where an outpost counts its unprotected storages (a player's are inside or
+## outside their walls as they stand). Until the scout answers it waits (SCOUTING in the loot's place,
+## Attack disabled); a scout that fails (show_failed) shows why over Back, the minimap greyed and
+## Attack gone.
 ##
 ## Touch: the sheet is MOUSE_FILTER_STOP over its own rect, so no touch on it reaches what lies
 ## under it (the world, the planets); its layout containers are IGNORE. It plays its own buttons'
 ## taps (audio), whichever screen holds it.
 
 ## Attack on the target shown: its index (the field's, -1 for a target that is not an outpost) and
-## its field (OutpostGenerator.generate's shape).
+## its field (OutpostGenerator.generate's shape, or a player's scouted base).
 signal attack_pressed(index: int, field: Dictionary)
 signal back_pressed
 
 ## Each band's colour; a band not listed takes the HUD's accent.
 const BAND_COLORS := {"easy": MaterialKit.ENERGY, "even": MaterialKit.ARMY, "hard": MaterialKit.DEFENCE}
+## A player's colour, on their sheet, their label and their marker: a green no band wears.
+const PLAYER_COLOR := MaterialKit.NANITE_GREEN
 ## The room between the columns, the minimap's side (at least BOLD's, so it keeps its chunky
 ## drawing; at most MINIMAP_MAX), the loot chips' icons, the legend's swatches, Back and Attack.
 const DETAIL_GAP := 28
@@ -64,6 +72,30 @@ const LEGEND := [["Command Center", HQ_COLOR], ["Defences", DEFENCE_COLOR], ["St
 const WAITING := "?"
 ## Over the buttons while the target is cleared.
 const CLEARED_LINE := "CLEARED. A SCAN BRINGS NEW TARGETS"
+## In the loot's place while a player's base is being scouted, and once a scout has failed; and why it
+## failed, over Back, by the reason's code (a rule's, docs/reference/online-rules.md, every one of
+## them, or a call's, docs/reference/online.md, **Errors**), any other SCOUT_FAILED.
+const SCOUTING := "SCOUTING THE BASE..."
+const NOT_SCOUTED := "Not scouted"
+const SCOUT_FAILED := "THIS BASE CANNOT BE SCOUTED NOW"
+const SCOUT_REASONS := {
+	"target_shielded": "THIS PLAYER IS SHIELDED",
+	"target_under_attack": "THIS PLAYER IS UNDER ATTACK",
+	"target_online": "THIS PLAYER IS ONLINE",
+	"target_out_of_range": "THIS PLAYER IS OUT OF RANGE",
+	"needs_command_center_level": "YOUR COMMAND CENTER IS TOO LOW",
+	"no_army": "TRAIN SOME UNITS FIRST",
+	"attack_open": "YOU HAVE AN ATTACK UNDER WAY",
+	"own_base": "THIS IS YOUR OWN BASE",
+	"wrong_player": "THIS BASE IS ANOTHER PLAYER'S",
+	"no_online_rules": "ONLINE PLAY IS NOT AVAILABLE",
+	"bad_attack_id": "THE ATTACK WAS NOT ACCEPTED",
+	"bad_battle": "THE ATTACK WAS NOT ACCEPTED",
+	"not_expired": "THE ATTACK IS NOT OVER YET",
+	"not_found": "THIS PLAYER IS GONE",
+	"offline": "THE SERVER CANNOT BE REACHED",
+	"timeout": "THE SERVER CANNOT BE REACHED",
+}
 ## The cleared stamp (_stamp): its star, its turn, and the room kept
 ## between its turned box and the edge of the plate it lies on.
 const STAMP_STAR := 48.0
@@ -78,6 +110,8 @@ var _band_skulls: Dictionary[String, int] = {}
 ## The target shown (null before the first) and its field ({} while waiting).
 var _target: RaidTarget
 var _field: Dictionary = {}
+## Whether the player shown could not be scouted.
+var _failed: bool = false
 var _minimap: Minimap
 var _name: Label
 var _cc: Label
@@ -256,29 +290,62 @@ func show_target(target: RaidTarget, field: Dictionary = {}) -> void:
 	_show_band()
 	_name.text = target.name
 	_cc.text = "CC %d" % target.cc
-	var any := false
-	for res: String in _loot:
-		var amount: int = target.loot.get(res, 0)
-		_chips[res].visible = amount > 0
-		_loot[res].text = Format.amount(amount)
-		any = any or amount > 0
-	_no_loot.visible = not any
+	_show_loot(field.is_empty())
+	_cleared_line.text = CLEARED_LINE
 	_stamp_shown.visible = target.cleared
 	_minimap.material = _greyed if target.cleared else null
 	_cleared_line.visible = target.cleared
+	_failed = false
+	_attack_button.visible = true
+	_cut_name()
 	set_field(field)
 
 
+## The player shown could not be scouted: why, by its `reason`'s code, and no Attack.
+func show_failed(reason: String) -> void:
+	_failed = true
+	_no_loot.text = NOT_SCOUTED
+	_minimap.material = _greyed
+	_cleared_line.text = SCOUT_REASONS.get(reason, SCOUT_FAILED)
+	_cleared_line.visible = true
+	_attack_button.visible = false
+
+
 ## The target's field, laid out (OutpostGenerator.generate's shape): the minimap and the tiles
-## drawn from it and Attack enabled; {} shows the waiting state.
+## drawn from it and Attack enabled; {} shows the waiting state. A player's base comes with its
+## loot, set on the target before this.
 func set_field(field: Dictionary) -> void:
 	_field = field
+	_show_loot(field.is_empty())
 	_minimap.show_field(_catalog, field)
 	var holds := _holds(field)
 	for i: int in _figures.size():
 		_figures[i].text = holds[2 * i]
 		_words[i].text = holds[2 * i + 1]
 	_attack_button.disabled = field.is_empty() or _target == null or _target.cleared
+
+
+## The loot's chips, or the words in their place: SCOUTING while a player's base is not in.
+func _show_loot(waiting: bool) -> void:
+	if _target == null:
+		return
+	var any := false
+	for res: String in _loot:
+		var amount: int = _target.loot.get(res, 0)
+		_chips[res].visible = amount > 0
+		_loot[res].text = Format.amount(amount)
+		any = any or amount > 0
+	_no_loot.visible = not any
+	_no_loot.text = SCOUTING if waiting and _is_player() else "No loot"
+
+
+func _is_player() -> bool:
+	return _target != null and _target.kind == RaidTarget.PLAYER
+
+
+## The colour `target` is shown in: its band's, a player's PLAYER_COLOR.
+static func color_of(target: RaidTarget) -> Color:
+	return PLAYER_COLOR if target.kind == RaidTarget.PLAYER else BAND_COLORS.get(target.band, Hud.ACCENT)
 
 
 ## The target shown (null before the first), and its field ({} while waiting).
@@ -292,7 +359,29 @@ func field() -> Dictionary:
 
 ## Whether a target shows without its field yet.
 func is_waiting() -> bool:
-	return _target != null and _field.is_empty()
+	return _target != null and _field.is_empty() and not _failed
+
+
+## Whether the player shown could not be scouted (show_failed).
+func has_failed() -> bool:
+	return _failed
+
+
+## The colony's or the player's name, and the words in the loot's place while no chip shows.
+func name_label() -> Label:
+	return _name
+
+
+func loot_line() -> Label:
+	return _no_loot
+
+
+## The tiles' figures and words, as shown: figure, word, figure, word...
+func tile_texts() -> PackedStringArray:
+	var texts := PackedStringArray()
+	for i: int in _figures.size():
+		texts.append_array([_figures[i].text, _words[i].text])
+	return texts
 
 
 ## The band's tag in the name's row (shown, stacked, while the minimap is under RIBBON_MIN).
@@ -351,18 +440,19 @@ func _fit() -> void:
 		_show_band()
 
 
-## The target's band: on the minimap's strip, or, stacked with the minimap under RIBBON_MIN, on the
+## The target's band, or a player's tier: on the minimap's strip, or, stacked with the minimap under RIBBON_MIN, on the
 ## tag in the name's row (the minimap keeping the band's colour for its frame alone).
 func _show_band() -> void:
 	if _target == null:
 		return
-	var color: Color = BAND_COLORS.get(_target.band, Hud.ACCENT)
+	var color := color_of(_target)
+	var word := "TIER %d" % _target.tier if _is_player() else _target.band.to_upper()
 	var skulls := int(_band_skulls.get(_target.band, 0))
 	var tagged := _narrow and _minimap.custom_minimum_size.x < RIBBON_MIN
-	_minimap.show_band("" if tagged else _target.band.to_upper(), color, skulls)
+	_minimap.show_band("" if tagged else word, color, skulls)
 	_band_tag.visible = tagged
 	if tagged:
-		_band_word.text = _target.band.to_upper()
+		_band_word.text = word
 		for k: int in _band_skull_icons.size():
 			_band_skull_icons[k].visible = k < skulls
 		if not _band_boxes.has(_target.band):
@@ -388,25 +478,36 @@ func _arrange(narrow: bool) -> void:
 	_page.add_theme_constant_override("separation", NARROW_GAP if narrow else DETAIL_GAP)
 	_left.vertical = not narrow
 	_legend.size_flags_horizontal = Control.SIZE_EXPAND_FILL if narrow else Control.SIZE_FILL
-	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if narrow else TextServer.OVERRUN_NO_TRIMMING
-	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL if narrow else Control.SIZE_FILL
+	_cut_name()
 	_attack_button.custom_minimum_size = Vector2(0, ATTACK_SIZE.y) if narrow else ATTACK_SIZE
 	_attack_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL if narrow else Control.SIZE_FILL
 	_show_band()
 
 
-## What a field holds, for the tiles, a figure and its word each: its defences, walls, storages
+## The name cut short with an ellipsis where it would widen the sheet: stacked, and a player's, which
+## may be of any length, always.
+func _cut_name() -> void:
+	var cut := _narrow or _is_player()
+	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if cut else TextServer.OVERRUN_NO_TRIMMING
+	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL if cut else Control.SIZE_FILL
+
+
+## What a field holds, for the tiles (a building under its first construction, level 0, left out, as
+## the battle leaves it out), a figure and its word each: its defences, walls, storages
 ## and how many of the storages are unprotected (deposits, outside the walls; traps hidden); the
-## figures WAITING for no field.
+## figures WAITING for no field. A player's last is their league points, known from their card.
 func _holds(field: Dictionary) -> PackedStringArray:
+	var last := PackedStringArray([Format.amount(_target.points), "League points"]) if _is_player() \
+		else PackedStringArray([WAITING, "Unprotected Storages"])
 	if field.is_empty():
-		return PackedStringArray([WAITING, "Defences", WAITING, "Walls", WAITING, "Storages", WAITING,
-			"Unprotected Storages"])
+		return PackedStringArray([WAITING, "Defences", WAITING, "Walls", WAITING, "Storages"]) + last
 	var defences := 0
 	var storages := 0
 	var walls := 0
 	for entry: Variant in (field["defender"] as Dictionary)["buildings"]:
 		var building: Dictionary = entry
+		if int(building["level"]) < 1:
+			continue
 		var type := str(building["type"])
 		match _catalog.battle_class(type):
 			Catalog.CLASS_DEFENSE:
@@ -417,11 +518,12 @@ func _holds(field: Dictionary) -> PackedStringArray:
 				var storage: Dictionary = _catalog.level_stats(type, int(building["level"])).get("storage", {})
 				if not storage.is_empty():
 					storages += 1
-	var deposits := (field.get("deposits", []) as Array).size()
+	if not _is_player():
+		var deposits := (field.get("deposits", []) as Array).size()
+		last = PackedStringArray([str(deposits), "Unprotected Storage" if deposits == 1 else "Unprotected Storages"])
 	return PackedStringArray([str(defences), "Defence" if defences == 1 else "Defences",
 		str(walls), "Wall" if walls == 1 else "Walls",
-		str(storages), "Storage" if storages == 1 else "Storages",
-		str(deposits), "Unprotected Storage" if deposits == 1 else "Unprotected Storages"])
+		str(storages), "Storage" if storages == 1 else "Storages"]) + last
 
 
 ## The cleared stamp, hidden until the field is cleared: "CLEARED" in ink on a yellow strip led by
@@ -676,7 +778,8 @@ class Minimap:
 		_ribbon.resized.connect(_rebuild)
 		add_child(_ribbon)
 
-	## Lays out `field` (OutpostGenerator.generate) for drawing; nothing for the field already shown.
+	## Lays out `field` (OutpostGenerator.generate) for drawing, what is under its first construction
+	## (level 0, not in the battle) left out; nothing for the field already shown.
 	func show_field(catalog: Catalog, field: Dictionary) -> void:
 		if is_same(field, _shown):
 			return
@@ -689,6 +792,8 @@ class Minimap:
 		var defender: Dictionary = field.get("defender", {})
 		for entry: Variant in defender.get("buildings", []):
 			var building: Dictionary = entry
+			if int(building["level"]) < 1:
+				continue
 			var type := str(building["type"])
 			var cell: Array = building["cell"]
 			var size := catalog.size_of(type)
