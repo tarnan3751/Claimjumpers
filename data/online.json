@@ -42,6 +42,12 @@
     "requests_player": 5,
     "requests_alliance": 50
   },
+  "chat": {
+    "line_max": 160,
+    "lines": 5,
+    "seconds": 15,
+    "symbols": "ıŁłŒœŠšŸŽžƒ–—‘’‚“”„†‡•…‰‹›€™−"
+  },
   "league": {
     "start_points": 1000,
     "win_points": 30,

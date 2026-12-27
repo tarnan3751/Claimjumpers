@@ -67,6 +67,9 @@ const MAX_DESIGN_WEIGHT := 100
 ## The largest number in online.json: over thirty years in seconds, and small enough that the online
 ## rules' sums and products of a few of them stay far inside 64 bits.
 const MAX_ONLINE_NUMBER := 1000000000
+## The longest line of chat online.json may allow, in characters: whatever is in it, one message of a server's
+## socket carries it, 4,096 bytes with what goes around it.
+const MAX_CHAT_LINE := 400
 ## Shared, read-only defaults for lookups, so a lookup builds no new {} or [] per call
 ## (BaseState's checks run every frame while a ghost is dragged).
 const _NONE := {}
@@ -682,6 +685,7 @@ func _read_online(rules: Dictionary) -> PackedStringArray:
 		"raids": {"per_absence": 0, "wait_seconds": 0, "spread_seconds": 0, "kinds": 1},
 		"alliance": {"building_level": 1, "members": 1, "name_min": 1, "name_max": 1, "description_max": 0,
 			"emblem_shapes": 1, "emblem_colours": 1, "requests_player": 1, "requests_alliance": 1},
+		"chat": {"line_max": 1, "lines": 1, "seconds": 1},
 		"league": {"start_points": 0, "win_points": 0, "loss_points": 0, "gap_per_point": 1, "max_shift": 0},
 	}
 	for section: String in minimums:
@@ -711,6 +715,8 @@ func _read_online(rules: Dictionary) -> PackedStringArray:
 			or not _is_whole(housing[1]) or int(housing[0]) > int(housing[1]) or int(housing[1]) > 100:
 		problems.append("online.raids.housing_pct must be two whole percents, the least and the most, up to 100")
 	problems.append_array(_check_alliance(rules["alliance"]))
+	if int(rules["chat"]["line_max"]) > MAX_CHAT_LINE or typeof(rules["chat"].get("symbols")) != TYPE_STRING:
+		problems.append("online.chat.line_max must be at most %d and symbols a text" % MAX_CHAT_LINE)
 	var league: Dictionary = rules["league"]
 	if int(league["max_shift"]) > mini(int(league["win_points"]), int(league["loss_points"])):
 		problems.append("online.league.max_shift must be at most win_points and loss_points")
