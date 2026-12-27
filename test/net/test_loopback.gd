@@ -41,10 +41,10 @@ class ErrorCount extends Logger:
 		_lock.unlock()
 
 
-func _open(path: String = "") -> void:
+func _open(path: String = "", bots: bool = false) -> void:
 	errors = ErrorCount.new()
 	OS.add_logger(errors)
-	net = Loopback.new(path)
+	net = Loopback.new(path, bots)
 	backend = net.client()
 
 
@@ -669,4 +669,69 @@ func test_an_idle_client_keeps_its_connection_and_one_without_stops() -> void:
 	net.sign_in(backend)
 	net.pump()
 	assert_true(backend.is_processing(), "pushes may come")
+	_close()
+
+
+## Raids of a time away, fought between requests among simulated players: the client is told of the end by a
+## push, and what it says is in the file.
+func test_raids_while_a_player_is_away() -> void:
+	var path := _file("raids")
+	_open(path, true)
+	var user := net.sign_in(backend)
+	var catalog: Catalog = Loopback.World.online_catalog()
+	var state: BaseState = Loopback.World.base(catalog, net.at - 100_000)
+	var asked := [0]
+	var sync := func() -> Dictionary:
+		asked[0] += 1
+		if backend.token == "" or asked[0] == 3:
+			net.sign_in(backend)
+		var answer := net.run(backend.call_rpc.bind("base_sync", {"request_id": "s%d" % asked[0],
+			"battle_rules": BattleSim.rules_stamp(catalog), "device": "a device", "account": state.online_account,
+			"seq": state.online_seq, "rev": -1, "starting": true, "take_over": false, "base": state.to_dict()})).payload
+		assert_true(OnlineShapes.is_answer("base_sync", answer))
+		for event: Dictionary in answer.get("events", []):
+			if event["op"] == "link" or event["seq"] > state.online_seq:
+				state.apply(event, net.at)
+		return answer
+	sync.call()
+	assert_eq(sync.call()["status"], OnlineApi.OK)
+	# Past the new player's shield, and three raids on.
+	net.at += 6000
+	assert_true(sync.call()["more"])
+	assert_true(net.run(backend.open_socket).ok)
+	var told: Array[Dictionary] = []
+	backend.notification_received.connect(func(notice: Dictionary) -> void: told.append(notice))
+	assert_true(net.settle(func() -> bool: return not told.is_empty()), "a push as one ends")
+	var kept := HostWork.read_file(path).storage
+	assert_false(kept.find("battle_log", told[0]["content"]["attack_id"], user).is_empty(), "which the file has")
+	var status := ""
+	for i: int in 12:
+		status = sync.call()["status"]
+		if status == OnlineApi.OK:
+			break
+	assert_eq([status, state.online_seq], [OnlineApi.OK, 3])
+	_close()
+	DirAccess.remove_absolute(path)
+
+
+## Connections that ask without rest do not keep a raid that is due from being fought.
+func test_a_raid_gets_its_turn() -> void:
+	_open("", true)
+	var asked: Array[String] = []
+	net.server.add_rpc("busy", func(_user: String, _body: Dictionary, _at: int) -> Dictionary:
+		asked.append("")
+		OS.delay_msec(5)
+		return OnlineHost.success())
+	var clients: Array[LoopbackBackend] = [backend, net.client(), net.client()]
+	for i: int in clients.size():
+		net.sign_in(clients[i], "device-number-%d" % (i + 10))
+	var box: Array[BackendResult] = []
+	for k: int in 20:
+		for client: LoopbackBackend in clients:
+			Loopback.begin(client.call_rpc.bind("busy"), box)
+	net.settle(func() -> bool: return asked.size() > 3)
+	net.server._rpcs._raided.append("somebody else")
+	var before := asked.size()
+	assert_true(net.settle(func() -> bool: return not net.server._rpcs.has_raids()))
+	assert_true(asked.size() - before <= 10, "after %d requests" % (asked.size() - before))
 	_close()

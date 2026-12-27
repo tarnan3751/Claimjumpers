@@ -289,7 +289,7 @@ func _ran_out() -> void:
 	var target := await _scout_one("")
 	if target == null:
 		return
-	advance(int(_main.catalog.online["matchmaking"]["offer_seconds"]) + 60)
+	await _outlast_offer()
 	var before := _snapshot()
 	await _tap(_map.sheet().attack_button())
 	await _until(func() -> bool: return _main.hud.toast_text() == "This player has moved on", "the attack cannot begin")
@@ -299,7 +299,7 @@ func _ran_out() -> void:
 	check(_main.state.army == before["army"], "nothing was spent")
 	await screenshot("moved-on")
 	# Scouted too late, the sheet has the line until the players who are there now come.
-	advance(int(_main.catalog.online["matchmaking"]["offer_seconds"]) + 60)
+	await _outlast_offer()
 	set_faults(_main, FaultPlan.parse(SLOW))
 	_map.show_whole()
 	await frames(3)
@@ -324,7 +324,7 @@ func _ran_out() -> void:
 func _used_up() -> void:
 	say("-- a set used up")
 	# A set offered now, so that the next is a while away.
-	advance(int(_main.catalog.online["matchmaking"]["offer_seconds"]) + 60)
+	await _outlast_offer()
 	_fill()
 	if not await _begin():
 		return
@@ -793,6 +793,16 @@ func _wait(done: Callable, most: int) -> void:
 		if done.call():
 			return
 		await frames(1)
+
+
+## The time a set of players is offered for passes, the server hearing from the game as it does: away for as
+## long, the base would be raided (the defences scenario's).
+func _outlast_offer() -> void:
+	for i: int in 4:
+		advance(int(_main.catalog.online["matchmaking"]["offer_seconds"]) / 4 + 15)
+		_main.online.wake()
+		await frames(2)
+		await _idle()
 
 
 func _idle() -> void:

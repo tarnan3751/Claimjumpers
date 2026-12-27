@@ -15,6 +15,9 @@ extends Backend
 ## nothing: a request under way is written as it ends, and one whose answer was never heard is asked
 ## again. When a write fails no answer comes (`timeout`), and the next request tries again.
 ##
+## Between requests, with the host at rest, a task fights the raids that a sync found due
+## (OnlineRpcs.work_raid), one each, written as a request's changes are.
+##
 ## Processing stops while there is nothing to wait for, so an idle fake costs nothing a frame.
 
 var faults: FaultPlan = FaultPlan.new()
@@ -31,6 +34,8 @@ var _jobs: Array[Job] = []
 ## The task under way and what it runs, the first of _jobs or the reading of the file; -1 and null.
 var _task: int = -1
 var _running: Job
+## The requests run since a raid became due, or since the last one (HostWork.REQUESTS_BEFORE_RAID).
+var _passed: int = 0
 ## Whose socket is open, "" for none.
 var _socket_user: String = ""
 var _closed: bool = false
@@ -38,7 +43,8 @@ var _closed: bool = false
 var _added: Dictionary[String, Callable] = {}
 
 
-## One request on its way, or, with no `text`, the reading of the host's file.
+## One request on its way; with `work`, something of the server's own; with no `host`, the reading of the
+## host's file.
 class Job extends HostWork:
 	signal done(result: BackendResult)
 
@@ -117,19 +123,35 @@ func pump(msec: int, frame: int) -> void:
 		if not job.finished and job.refused == null and (faults.down or job.outcome == FaultPlan.Outcome.FAIL):
 			job.refused = BackendResult.failure(BackendResult.OFFLINE, "the server was not reached")
 		if not job.finished and job.refused == null:
-			job.host = _host
-			job.path = _path
-			if _world != null:
-				job.tidy = _world.tidy.bind(_host.storage, _rpcs)
-			job.at = _clock.call()
-			_start(job)
+			if _has_raids() and _passed >= HostWork.REQUESTS_BEFORE_RAID:
+				break
+			_put_to_work(job)
 		elif frame > job.sent_frame:
 			_jobs.pop_front()
 			_deliver(job)
 		else:
 			break
+	if _running == null and not faults.down and _has_raids():
+		var raid := Job.new()
+		raid.work = _rpcs.work_raid
+		_put_to_work(raid)
 	if _jobs.is_empty() and _running == null:
 		set_process(false)
+
+
+func _has_raids() -> bool:
+	return _rpcs != null and _rpcs.has_raids()
+
+
+## Runs a job on the host as it is now.
+func _put_to_work(job: Job) -> void:
+	_passed = _passed + 1 if _jobs.has(job) and _has_raids() else 0
+	job.host = _host
+	job.path = _path
+	if _world != null:
+		job.tidy = _world.tidy.bind(_host.storage, _rpcs)
+	job.at = _clock.call()
+	_start(job)
 
 
 func close() -> void:
@@ -184,9 +206,12 @@ func _finish() -> void:
 	var job := _running
 	_task = -1
 	_running = null
-	if job.text != "":
+	if job.host != null:
 		job.finished = true
 		job.pushes = _host.take_pushes()
+		if not _jobs.has(job) and job.answer != "" and not _closed:
+			# A raid: nobody waits for an answer, and its player is told by the push.
+			_push(job)
 	elif job.read != null:
 		_host = job.read
 		_serve()
@@ -204,6 +229,11 @@ func _deliver(job: Job) -> void:
 		_socket_user = _host.user_of(job.token, job.at)
 		socket_opened.emit()
 	job.done.emit(result)
+	_push(job)
+
+
+## Gives the socket's user what a job had for them.
+func _push(job: Job) -> void:
 	for push: Dictionary in job.pushes:
 		if push["user_id"] == _socket_user:
 			notification_received.emit(push["notice"])

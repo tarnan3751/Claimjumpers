@@ -10,7 +10,7 @@ server until there is one. The design and the slices still to come are in
 the fake with its latency, faults, limits and file; the client's session and status; the time
 source; an attack on another player's base in the host and the client, among the fake's simulated
 players; the loopback server, the same host in a process of its own, on which two games meet;
-and that attack in the game (**In the game**). Groups, chat, leaderboards and notification lists join the
+that attack in the game (**In the game**); and the simulated players' raids on a player who is away. Groups, chat, leaderboards and notification lists join the
 interface and the host with the features that use them.
 
 ## The layers
@@ -373,11 +373,50 @@ are trusted so until a server checks the economy command by command, which is op
 
 ### Raids while a player is away
 
-With simulated players about (`OnlineRpcs.is_raider`), the first call after an absence, a sync or any that would
-move the player's base on, finds the raids that fell in it (`online-rules.md`, **Raids by simulated players**). A
-sync answers at once, `events` with `more`, and takes no base, and the others are refused (`base_under_attack`); the
-host's owner has them fought one at a time between requests (`has_raids`, `work_raid`, through
-`OnlineHost.run_own`), each stored in one batch; and the syncs after bring them, until there is no more.
+Simulated players raid whoever is away, by the rules of any attack (`online-rules.md`, **Raids by
+simulated players**). A host has them when it is told who they are (`OnlineRpcs.is_raider`); without, as
+on a real server, there are none.
+
+1. **The first call after an absence finds them**, whichever it is. Every call that counts the player as back,
+   or would move their stored base on (a sync, players asked for, a scout, an attack begun or submitted), first
+   asks the rules whether a raid fell since they were last seen (`_has_raids_due`). The time away is then
+   kept as an `away` object while any is still to be fought, and the player counts as seen. Every such call
+   asks, so a host started anew finds them again, and none goes past raids that are due.
+2. **It answers at once**: a sync `events` with those there are, none at first, and `more`; the others are
+   refused (`base_under_attack`), but for a submission of an attack that is closed, which only gives its first
+   answer again. While there is more a sync takes no base, one that takes over included, since the raids are
+   fought on the stored one, as it stood while the player was away.
+3. **The host works them out between requests**, one at a time (`has_raids`, `work_raid`), on whatever
+   thread requests run on. Each is stored in one batch as it ends: the attack closed, both bases, the
+   shield, the points, the log's rows, the event, and the `away` object moved on or gone. Requests go before
+   a raid, but no more than four (`HostWork.REQUESTS_BEFORE_RAID`), so nobody's asking keeps one waiting.
+   A raid that the rules refuse, or that closes as one never fought, does not count and ends the time away.
+4. **The client asks again** every 0.5 s (`RAIDS_MSEC`), or as soon as the push of a settled attack
+   comes, without its base; the events come in order, and once there is no more the base goes up and is in step.
+   A full page of events (`EVENTS_SENT`) has the next asked for at once, `more` or not.
+   `is_raided()` is true from the first answer to the last. The log is read again after a defence, and once
+   the last raid is over, since a base that takes the raided one's place gets no event of them.
+
+**Exactly once.** A raid's id, time, raider, army and battle follow from the player, when they left and how
+many came before it. A host stopped before a raid is stored has none of it and works out the same one; stopped
+after, it has all of it. A lost answer is given again, and the events by their numbers.
+
+**What is given up.** The base is not taken for as long as the raids last; it plays on meanwhile. A
+request waits for the raid under way. The base there applies a loss as it stands when it hears of it,
+and what the raider took was reckoned on the stored one. So a store that filled up meanwhile ends lower than
+if the loss had come at its time; and what was spent offline before the return cannot be taken any more. While
+uploads are trusted (**The base in step**), that is a way to dodge a loss.
+
+**When to be back.** The draw of a raid's time uses only what a client could know: the player's id, when they left
+and the raids before it. So nobody can time their return, as far as clients are honest; a real server would mix in
+its secret.
+
+**What a player has been told of.** `untold_defences()` gives the log's defences not told of yet, each with `lost`,
+what this base lost to it; `told_defences(rows)` keeps in `device.json` that those shown are told, and no other,
+since the log may hold more by then. `main` measures the loss as it applies the event, the stores before and
+after, and the client keeps it in `device.json` until it is told (`note_losses`), before the base is saved, so a game
+killed in between measures again. A base that never had the event, another in the place of the one raided,
+lost nothing.
 
 ### An attack, as the client carries it
 
@@ -481,6 +520,8 @@ An `OnlineHost` in the game's own process, reached only as JSON text both ways.
   handler added with `add_rpc` runs on that thread, so it reads only what nothing else changes.
 - Answers come from `pump()`, which `_process` calls. Processing stops when nothing waits, so an idle
   fake costs nothing a frame.
+- **Raids** a sync found due are fought when no request is at work (**Raids while a player is away**), a task each,
+  written to the file as a request's changes are; none while the server is down.
 - **What a request changed is in its file before the answer is given**, as with any server, so a game
   killed at any moment finds the server at or ahead of its own base, never behind it. The request writes
   the file itself, on the worker. When that fails no answer comes (`timeout`), nor any other while the
@@ -505,8 +546,9 @@ Command Center levels that can be attacked, a new player's points give or take 3
 are stored as the account's first base is, a card and a guard each, and are players like any other to
 every rule. A base is laid out when one is first scouted or attacked (about 10 ms), from the expeditions'
 `even` outposts at its level, its Command Center at that level exactly, linked to its account, and
-holding 30 to 80% of what it can store. It produces from then on, as any stored base does. None of them
-ever attacks. Nobody plays them, so after a request that changed something `tidy` lets go of what only
+holding 30 to 80% of what it can store. It produces from then on, as any stored base does. They raid a
+player who is away (**Raids while a player is away**), with an army given for the raid, and nobody else.
+Nobody plays them, so after a request that changed something `tidy` lets go of what only
 their own clients would ask for: all but the two newest rows of a log, a battle its attacker has let go
 of, and their inboxes. That is the fake's upkeep and no rule.
 
@@ -544,6 +586,8 @@ it. It opens no window and no scene of the game's, and keeps nothing under `user
   is in the file before its answer leaves, as in the fake. When the file cannot be written the connection is
   ended with no answer. Every connection is polled meanwhile. Whose turn it is goes round the connections; a
   connection's next request waits until its last answer has left, so its answers are in order.
+- **Raids** a sync found due are fought when no request waits, a task each, as in the fake (**Raids while a player
+  is away**); with `--bots` only, since nobody else raids by itself. Nobody can ask for one.
 - **The time** is the machine's clock, given to the host with each request. With `--harness` it is a clock of
   the server's own that only an admin call moves (`{"id", "admin": <secret>, "call": "clock" or "stop",
   "args"}`); there are no admin calls without `--harness`, and none without the `--secret` it was started

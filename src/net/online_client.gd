@@ -22,7 +22,9 @@ extends Node
 ## the session starts, DIRTY_SECONDS after a command, before an attack and when the app is paused, and
 ## every beat says how far it has got. What the server did to its copy meanwhile comes back as events,
 ## which go out through base_events to be applied, in order and once each, and the base is sent again
-## with them in it. When the server will not go on from this base, or another device has taken over
+## with them in it. After a time away the server may still be fighting the raids that fell in it: it says so,
+## and the client asks again every RAIDS_MSEC, or as soon as it is told of one, until it has them all
+## (is_raided). When the server will not go on from this base, or another device has taken over
 ## (sync_stopped, `stopped`), nothing more is sent and the base plays on alone, until take_over() makes
 ## this base the account's.
 ##
@@ -67,6 +69,8 @@ const RENEW_SECONDS := 10
 const UNSET := -1
 ## How long a command waits for others before the base is sent.
 const DIRTY_SECONDS := 10
+## How long until the raids of a time away are asked for again while the server is at them (ms).
+const RAIDS_MSEC := 500
 ## How often a call is made before its answers are given up on; one that changes something always with
 ## the one request_id.
 const TRIES := 3
@@ -92,6 +96,10 @@ var targets: Array = []
 var targets_refresh_at: int = 0
 ## The rows of the player's battles, newest first.
 var battle_log: Array = []
+## The defences the player has been told of (told_defences), by attack id, as far as the log still has them; and
+## what the base lost to each they have not (note_losses), by attack id, oldest first. In the device's file.
+var _told: Array = []
+var _losses: Dictionary = {}
 
 var _backend: Backend
 var _time: TimeSource
@@ -116,6 +124,10 @@ var _dirty: bool = true
 var _rev: int = -1
 var _first_sync: bool = true
 var _taking_over: bool = false
+## Raids of the time away are still being fought at the server (_set_raided); and there may be defences that the
+## log here has not.
+var _raided: bool = false
+var _log_behind: bool = false
 var _scouted: Dictionary[String, Dictionary] = {}
 var _requests: int = 0
 ## Unique to this run, so no request_id of an earlier one is met again.
@@ -199,7 +211,7 @@ func _run(request: Callable) -> void:
 	_busy = false
 	# Set meanwhile by wake() or by a command, that stands.
 	if _next_at == UNSET:
-		_next_at = Time.get_ticks_msec() + _wait() * 1000
+		_next_at = Time.get_ticks_msec() + (RAIDS_MSEC if _raided and status == Status.ONLINE else _wait() * 1000)
 
 
 ## Seconds until the next beat or attempt.
@@ -215,8 +227,13 @@ func _beat() -> void:
 	if status != Status.ONLINE:
 		await _connect_session()
 	elif stopped == "" and _base.is_valid():
-		if await _sync() == "" and _is_left_over():
-			await _submit()
+		var was_raided := _raided
+		if await _sync() == "":
+			if _is_left_over():
+				await _submit()
+			elif was_raided:
+				# Refused while the raids were being fought.
+				await _find_targets(false)
 	else:
 		await _call_rpc("ping")
 
@@ -256,11 +273,15 @@ func _connect_session() -> void:
 
 ## What a session starts with: the base in step, an attack left over, the players to attack and the log.
 func _begin_session() -> void:
-	if not _base.is_valid() or stopped != "" or await _sync() != "":
+	if not _base.is_valid() or stopped != "":
+		return
+	var reason := await _sync()
+	if reason != "" and reason != OnlineApi.ERR_RAIDED:
 		return
 	if _is_left_over():
 		await _submit()
-	await _find_targets(false)
+	if reason == "":
+		await _find_targets(false)
 	await _read_log()
 
 
@@ -410,7 +431,8 @@ func _sync() -> String:
 		var claiming := _taking_over
 		var body := {"battle_rules": _stamp, "device": _device_id.sha256_text().left(16), "account": state.online_account,
 			"seq": state.online_seq, "rev": _rev, "starting": _first_sync, "take_over": claiming}
-		if _dirty:
+		# None is taken while raids are still being fought.
+		if _dirty and (claiming or not _raided):
 			var save := state.to_dict()
 			save.erase("raids")
 			body["base"] = save
@@ -432,9 +454,13 @@ func _sync() -> String:
 				_rev = result.payload["rev"]
 				player = result.payload["player"]
 				shield_until = result.payload["shield_until"]
+				_set_raided(false)
+				if _log_behind:
+					await _read_log()
 				return ""
 			OnlineApi.EVENTS:
-				if claiming:
+				_set_raided(result.payload["more"])
+				if claiming and not _raided:
 					_taking_over = false
 				if not _apply(result.payload["events"]):
 					return "events_not_applied"
@@ -442,10 +468,20 @@ func _sync() -> String:
 				if (result.payload["events"] as Array).size() >= OnlineApi.EVENTS_SENT \
 						and (_base.call() as BaseState).online_seq > int(body["seq"]):
 					left = ROUNDS
+				elif _raided:
+					_dirty = true
+					return OnlineApi.ERR_RAIDED
 			var status_name:
 				_stop(status_name)
 				return status_name
 	return "not_in_step"
+
+
+## Whether raids are still being fought. As the last is over the log is behind, whatever came of them here: a base
+## that takes another's place gets no event of the raids on that one.
+func _set_raided(raided_still: bool) -> void:
+	_log_behind = _log_behind or _raided and not raided_still
+	_raided = raided_still
 
 
 ## Hands the base the events it has not had, and says whether it took them all.
@@ -458,6 +494,7 @@ func _apply(events: Array) -> bool:
 	if fresh.is_empty():
 		return true
 	_dirty = true
+	_log_behind = _log_behind or fresh.any(func(event: Dictionary) -> bool: return event["op"] == "defence_loss")
 	_note_charge(fresh)
 	base_events.emit(fresh)
 	# Another base may have taken its place in between.
@@ -480,6 +517,7 @@ func _note_charge(events: Array) -> void:
 func _stop(reason: String) -> void:
 	stopped = reason
 	_taking_over = false
+	_raided = false
 	push_warning("The base is no longer kept in step with the server: " + reason)
 	# Nothing more can be sent of an attack that is open.
 	_end_attack(reason)
@@ -675,7 +713,8 @@ func _submit() -> void:
 	if not is_same(_attack, sent):
 		# Another base took over meanwhile, and what this says is of the last one.
 		return
-	if [BackendResult.OFFLINE, BackendResult.TIMEOUT, BackendResult.UNAUTHENTICATED].has(result.code):
+	if [BackendResult.OFFLINE, BackendResult.TIMEOUT, BackendResult.UNAUTHENTICATED].has(result.code) \
+			or _reason(result) == OnlineApi.ERR_RAIDED:
 		return
 	var cut_short: bool = sent["claimed"].is_empty()
 	if result.ok:
@@ -714,9 +753,46 @@ func _read_log() -> void:
 	var rows: Array = result.payload["objects"].map(func(object: Dictionary) -> Dictionary: return object["value"])
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a["at"] > b["at"] or a["at"] == b["at"] and a["attack_id"] < b["attack_id"])
-	if rows != battle_log:
+	# A defence is told of even when the log had it before the base did.
+	if rows != battle_log or _log_behind:
+		_log_behind = false
 		battle_log = rows
 		log_changed.emit()
+
+
+## Whether the server is still fighting raids that fell while the player was away, so more may come.
+func is_raided() -> bool:
+	return _raided
+
+
+## The log's rows of attacks on this player that they have not been told of (told_defences), newest first, each
+## with "lost": what this base lost to it (note_losses), {} when it never had the event, another having taken
+## its place. The row's own "loot" is what the raider took, by the server's reckoning.
+func untold_defences() -> Array:
+	return battle_log.filter(func(row: Dictionary) -> bool:
+		return row["side"] == "defence" and not _told.has(row["attack_id"])).map(
+		func(row: Dictionary) -> Dictionary: return row.merged({"lost": _losses.get(row["attack_id"], {})}, true))
+
+
+## What the base lost to each defence it has just been given the event of, {attack id: {resource: amount}}, as it
+## was measured: kept in the device's file until the player is told. Before the base is saved with the
+## events: a game killed in between finds the base without them and measures again.
+func note_losses(losses: Dictionary) -> void:
+	_losses.merge(losses, true)
+	for id: String in _losses.keys().slice(0, maxi(0, _losses.size() - OnlineApi.LOG_KEPT)):
+		_losses.erase(id)
+	_write_device()
+
+
+## The player has been told of `rows` (untold_defences gave them) and of no other, however many more the log
+## has by now: kept in the device's file, so that no later start tells of one again.
+func told_defences(rows: Array) -> void:
+	var ids := rows.map(func(row: Dictionary) -> String: return row["attack_id"])
+	for id: String in ids:
+		_losses.erase(id)
+	var logged := battle_log.map(func(row: Dictionary) -> String: return row["attack_id"])
+	_told = _told.filter(func(id: Variant) -> bool: return logged.has(id) and not ids.has(id)) + ids
+	_write_device()
 
 
 ## Asks for a battle to be shown again (replay_ready, replay_failed).
@@ -738,7 +814,7 @@ func _fetch_replay(attack_id: String) -> void:
 # --- The device's file ---------------------------------------------------------------
 
 ## This device's id, random and kept, since the operating system's own is missing or shared on some
-## devices, and the attack it has open. A file that cannot be read, or holds an id no server would
+## devices, the attack it has open and the defences it has told of. A file that cannot be read, or holds an id no server would
 ## take, gets a new one, which is a new account; an attack that is not one is dropped.
 func _load_device() -> void:
 	var data := {}
@@ -756,12 +832,21 @@ func _load_device() -> void:
 	if typeof(attack) == TYPE_DICTIONARY and Backend.is_text(attack.get("attack_id")) \
 			and typeof(attack.get("commands")) == TYPE_ARRAY and typeof(attack.get("claimed")) == TYPE_DICTIONARY:
 		_attack = attack
+	if typeof(data.get("told")) == TYPE_ARRAY:
+		_told = data["told"]
+	if typeof(data.get("losses")) == TYPE_DICTIONARY \
+			and (data["losses"] as Dictionary).values().all(OnlineShapes.fits.bind(OnlineShapes.AMOUNTS)):
+		_losses = data["losses"]
 
 
 func _write_device() -> void:
 	var data := {"device_id": _device_id}
 	if not _attack.is_empty():
 		data["attack"] = _attack
+	if not _told.is_empty():
+		data["told"] = _told
+	if not _losses.is_empty():
+		data["losses"] = _losses
 	var error := AtomicFile.write(_device_path, JSON.stringify(data))
 	if error != OK:
 		push_warning("Could not save the device's file: %s" % error_string(error))

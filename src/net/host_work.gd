@@ -2,13 +2,19 @@ class_name HostWork
 extends RefCounted
 ## One piece of a server's work, run on a WorkerThreadPool task because it would stall whatever
 ## called for it (a battle run again to verify it takes hundreds of milliseconds): the reading of the
-## host's file, or a request, its text in and its answer's out, with what it changed written to the file
-## before there is an answer to give. The host itself is pure and knows no file or thread; this does.
+## host's file, a request, its text in and its answer's out, with what it changed written to the file
+## before there is an answer to give, or something of the server's own, like a raid that is due. The host itself is pure and knows no file or thread; this does.
 ## Used by whatever stands in front of an OnlineHost, the in-process
 ## fake and the loopback server; one runs at a time, and nothing else touches the host meanwhile.
 
-## The request as text (OnlineHost.answer), "" when it reads the file.
+## With a raid due (OnlineRpcs.has_raids), how many requests go before it at most: raids give way to whoever
+## waits, but not for ever.
+const REQUESTS_BEFORE_RAID := 4
+
+## The request as text (OnlineHost.answer), and something of the server's own in a request's place
+## (OnlineHost.run_own).
 var text: String = ""
+var work: Callable
 ## What it runs on: the host (null to read the file), its file ("" for none), the simulated world's
 ## upkeep and the server's time.
 var host: OnlineHost = null
@@ -24,6 +30,9 @@ var read: OnlineHost = null
 func run() -> void:
 	if host == null:
 		read = read_file(path)
+	elif work.is_valid():
+		answer = host.run_own(work, at)
+		_keep()
 	else:
 		serve(OnlineHost.read_request(text))
 
@@ -31,6 +40,11 @@ func run() -> void:
 ## Answers a request read (OnlineHost.read_request), and writes what it changed.
 func serve(given: Dictionary) -> void:
 	answer = host.answer_read(given, at)
+	_keep()
+
+
+## Writes what the host has changed, the simulated world tidied first; no answer when it cannot be.
+func _keep() -> void:
 	if host.changed and tidy.is_valid():
 		tidy.call()
 	if not write_file(path, host):

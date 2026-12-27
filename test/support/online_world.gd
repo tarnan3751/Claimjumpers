@@ -29,7 +29,6 @@ func _init(change: Callable = Callable()) -> void:
 func fill() -> void:
 	_simulated = SimulatedWorld.new(catalog)
 	_simulated.fill(rpcs)
-	rpcs.is_raider = SimulatedWorld.is_simulated
 
 
 ## Fights `count` of the raids due, as whatever runs the host does between requests; how many there were.

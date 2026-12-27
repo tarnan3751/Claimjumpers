@@ -39,6 +39,7 @@ func _init(catalog: Catalog) -> void:
 func fill(rpcs: OnlineRpcs) -> void:
 	rpcs.newcomers = newcomers
 	rpcs.missing_base = base_of
+	rpcs.is_raider = is_simulated
 
 
 ## Whether the player whose card this is is one of these: only they raid a player who is away.

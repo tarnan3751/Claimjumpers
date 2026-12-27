@@ -166,6 +166,24 @@ var outcome: Dictionary
 var replay: Dictionary
 
 
+## Beats until the server has no more raids to tell of.
+func _beat_through_raids() -> void:
+	for i: int in 10:
+		if not client.is_raided():
+			return
+		_beat()
+	assert_false(client.is_raided(), "every raid is told of in the end")
+
+
+## The player's new shield gone, and then a time away with room for three raids.
+func _go_away() -> void:
+	var user := client.session.user_id
+	var guard: Dictionary = backend._host.storage.find("guard", user, user)["value"].merged({"shield_until": 0}, true)
+	backend._host.storage.put("guard", user, user, guard, 0, 0, "", net.at)
+	backend._host.changed = true
+	net.at += 5000
+
+
 ## A client on a fake that serves the online game, with a base to keep in step.
 func _play() -> void:
 	client.free()
@@ -687,6 +705,7 @@ func _restart_at_every_moment(check: Callable, from: int = -1, first: Callable =
 		first.call(moment["moment"])
 		_beat()
 		_beat()
+		_beat_through_raids()
 		if client.stopped == OnlineApi.CONFLICT and backend._host.storage.find("base", state.online_account, state.online_account)["value"]["rev"] == from:
 			# The server had not stored the take-over yet, and it was a conflict that was taken over from.
 			client.take_over()
@@ -1164,6 +1183,87 @@ func test_a_server_with_an_impossible_clock_is_not_played_on() -> void:
 	backend.set_down(true)
 	_beat()
 	assert_eq(client.offline_reason, "", "a server not found is only that")
+
+
+## Away for a while: the first sync answers before any raid is fought, and what comes is told of once.
+func test_raids_while_away() -> void:
+	_play()
+	_beat()
+	_go_away()
+	heard.clear()
+	client.wake()
+	client.tick(Time.get_ticks_msec())
+	Net.settle(backend, func() -> bool: return client.is_raided())
+	assert_true(client.is_raided() and not heard.has("defence_loss"), "more are being fought")
+	_idle()
+	_beat_through_raids()
+	_beat()
+	assert_eq(heard.count("defence_loss"), 3)
+	assert_true(heard.rfind("log") > heard.rfind("defence_loss"), "the log follows the last of them")
+	assert_true(heard.rfind("targets") > heard.rfind("defence_loss"), "and the players offered")
+	assert_eq(client.untold_defences().size(), 3)
+	assert_true(client.shield_until > 0)
+	var stored := BaseState.from_dict(catalog, backend._host.storage.find("base", state.online_account, state.online_account)["value"])
+	assert_eq(stored.resources, state.resources)
+	client.told_defences(client.untold_defences())
+	assert_eq(client.untold_defences(), [])
+	_kill()
+	_beat()
+	assert_eq([client.battle_log.size(), client.untold_defences()], [3, []], "nor by the next start")
+	_done()
+
+
+## The game killed at any moment of coming back to raids: the same raids, each once.
+func test_a_kill_at_any_moment_of_the_raids_ends_in_step() -> void:
+	_play_on_files()
+	_go_away()
+	_saved = state.to_dict()
+	HostWork.write_file(_path, backend._host)
+	_snap("away")
+	for i: int in 10:
+		client.wake()
+		client.tick(Time.get_ticks_msec())
+		_snap_to_the_end()
+		if not client.is_raided():
+			break
+	var ids := func() -> Array:
+		var keys := backend._host.storage.all("attacks").map(func(object: Dictionary) -> Array:
+			return [object["key"], object["value"]["result"]["hash"]])
+		keys.sort()
+		return keys
+	var raids: Array = ids.call()
+	assert_eq(raids.size(), 3)
+	var moments := _restart_at_every_moment(func(moment: String) -> void:
+		assert_eq(state.online_seq, 3, moment)
+		assert_eq(ids.call(), raids, moment)
+		assert_eq(client.untold_defences().size(), 3, moment))
+	assert_true(moments >= 6, "%d different moments" % moments)
+	_done()
+
+
+func test_raids_while_away_under_heavy_faults() -> void:
+	_play()
+	_beat()
+	var fell := 0
+	for i: int in 6:
+		_go_away()
+		backend.faults.fail_per_mille = 200
+		backend.faults.lose_per_mille = 200
+		for beat: int in 4:
+			_beat()
+		backend.faults.fail_per_mille = 0
+		backend.faults.lose_per_mille = 0
+		_beat()
+		_beat_through_raids()
+		_beat()
+		fell = backend._host.storage.all("attacks").size()
+		assert_eq([client.stopped, state.online_seq], ["", fell])
+		assert_eq(client.untold_defences().size(), fell)
+	assert_true(fell >= 12, "%d raids" % fell)
+	var stored := BaseState.from_dict(catalog, backend._host.storage.find("base", state.online_account, state.online_account)["value"])
+	stored.advance_to(net.at)
+	state.advance_to(net.at)
+	assert_eq(JSON.stringify(stored.to_dict()), JSON.stringify(state.to_dict()))
 	_done()
 
 
@@ -1204,6 +1304,8 @@ func _play_by_the_clock() -> Bent:
 	var server := Bent.new()
 	backend = server
 	backend.setup("", net.clock, FaultPlan.new(), catalog)
+	# Nobody raids: hours pass in these tests, and what they count is the attack's.
+	server._rpcs.is_raider = Callable()
 	_client()
 	_beat()
 	heard.clear()
@@ -1349,4 +1451,83 @@ func test_a_page_given_again_and_again_ends_the_sync() -> void:
 	server.bent = 0
 	_beat()
 	assert_eq(server.bent, OnlineClient.ROUNDS)
+	_done()
+
+
+## A backlog of events and raids still to be fought: the pages come at once, all of them in the first beat, and the
+## raids after them as they are fought.
+func test_a_backlog_and_raids_drain_together() -> void:
+	const EVENTS := 1200
+	_play()
+	_beat()
+	var user := client.session.user_id
+	var stored: Dictionary = backend._host.storage.find("base", user, user)["value"]
+	var copy := BaseState.from_dict(catalog, stored)
+	var events := []
+	for i: int in EVENTS:
+		events.append({"op": "defence_loss", "seq": copy.online_seq + 1, "attack_id": "a%d" % i, "loot": {}})
+		assert_eq(copy.apply(events[-1], net.at), "")
+	backend._host.storage.put("base", user, user, BaseSnapshot.stored_state(copy, stored["rev"] + 1, stored["device"]), 1, 0, "", net.at)
+	backend._host.storage.put("inbox", user, user, {"user_id": user, "events": events}, 0, 0, "", net.at)
+	_go_away()
+	var pages: Array[int] = []
+	var seqs: Array[int] = []
+	client.base_events.connect(func(page: Array) -> void:
+		pages.append(page.size())
+		for event: Dictionary in page:
+			seqs.append(event["seq"]))
+	_beat()
+	assert_true(client.is_raided(), "raids are still to come")
+	assert_eq(pages.slice(0, 2), [OnlineApi.EVENTS_SENT, OnlineApi.EVENTS_SENT] as Array[int])
+	assert_true(state.online_seq >= EVENTS, "the backlog is in by the first beat")
+	_beat_through_raids()
+	_beat()
+	assert_eq(seqs, range(1, EVENTS + 4) as Array[int], "each once and in order")
+	var there := BaseState.from_dict(catalog, backend._host.storage.find("base", user, user)["value"])
+	there.advance_to(net.at)
+	state.advance_to(net.at)
+	assert_eq(JSON.stringify(there.to_dict()), JSON.stringify(state.to_dict()))
+	assert_eq(backend._host.storage.find("inbox", user, user)["value"]["events"], [])
+	_done()
+
+
+## The log has every raid of a time away in the session it ended in, on the base that comes back and on another
+## in its place, which has no event of them.
+func test_the_log_is_read_once_the_raids_are_over() -> void:
+	for how: String in ["return", "take-over"]:
+		_play()
+		_beat()
+		_go_away()
+		if how == "take-over":
+			var account := state.online_account
+			state = World.base(catalog, net.at - 100_000)
+			state.apply({"op": "link", "account": account, "seq": 0}, net.at)
+			client.take_over()
+		heard.clear()
+		_beat()
+		assert_true(client.is_raided(), how)
+		_beat_through_raids()
+		assert_eq([client.battle_log.size(), client.untold_defences().size()], [3, 3], how)
+		assert_eq(heard.count("defence_loss"), 3 if how == "return" else 0, how)
+		assert_true(heard.rfind("log") > maxi(heard.rfind("defence_loss"), heard.rfind("link")), "told of last: %s" % str(heard))
+		assert_eq([client.stopped, client._taking_over], ["", false])
+	_done()
+
+
+## Requests that never stop coming do not keep a raid that is due from being fought.
+func test_a_raid_gets_its_turn() -> void:
+	_play()
+	_beat()
+	_go_away()
+	var box: Array[BackendResult] = []
+	client.wake()
+	client.tick(Time.get_ticks_msec())
+	for i: int in 5000:
+		if backend._host.storage.all("attacks").size() > 0:
+			break
+		while backend._jobs.size() < 8:
+			Net.start(backend.call_rpc.bind("ping"), box)
+		backend.pump(Time.get_ticks_msec() + Net.LATER, Net.NEXT_FRAME)
+		OS.delay_msec(1)
+	assert_true(backend._host.storage.all("attacks").size() > 0, "after %d pings" % box.size())
 	_done()

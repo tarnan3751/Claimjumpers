@@ -16,19 +16,22 @@ var at: int = 1_000_000
 var clients: Array[LoopbackBackend] = []
 ## Added to the engine's counter for the server, to run its deadlines out.
 var later: int = 0
+## Whether the server starts among simulated players.
+var bots: bool = false
 var _path: String
 var _port: int = 0
 
 
-func _init(path: String = "") -> void:
+func _init(path: String = "", with_bots: bool = false) -> void:
 	_path = path
+	bots = with_bots
 	start()
 
 
 ## Starts the server, on the port it had if it was stopped.
 func start() -> void:
 	server = LoopbackServer.new()
-	var problem := server.open(_path, func() -> int: return at, World.online_catalog(), false)
+	var problem := server.open(_path, func() -> int: return at, World.online_catalog(), bots)
 	assert(problem == "", problem)
 	server.add_rpc("echo", func(_user: String, body: Dictionary, _at: int) -> Dictionary: return OnlineHost.success(body))
 	var error := server.listen(_port)

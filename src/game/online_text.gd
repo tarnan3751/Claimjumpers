@@ -14,6 +14,7 @@ const REASONS := {
 	"needs_command_center_level": "Your Command Center is too low",
 	"no_army": "Train some units first",
 	"attack_open": "You have an attack under way",
+	"base_under_attack": "Your base is under attack",
 	"own_base": "This is your own base",
 	"wrong_player": "This base is another player's",
 	"no_online_rules": "Online play is not available",

@@ -39,6 +39,8 @@ var _turn: int = 0
 ## The request at work and its task; null and -1.
 var _running: Request
 var _task: int = -1
+## The requests run since a raid became due, or since the last one (HostWork.REQUESTS_BEFORE_RAID).
+var _passed: int = 0
 
 
 ## One client's connection.
@@ -50,7 +52,8 @@ class Link:
 	var user: String = ""
 
 
-## A request as it came off a socket, and its answer as it goes back.
+## A request as it came off a socket, and its answer as it goes back; or, with no `link`, a raid that is due
+## (OnlineRpcs.work_raid), which nobody asked for.
 class Request extends HostWork:
 	var link: Link
 	var bytes: PackedByteArray
@@ -63,6 +66,9 @@ class Request extends HostWork:
 
 
 	func run() -> void:
+		if work.is_valid():
+			super.run()
+			return
 		# What is no text is "", which the host's door refuses.
 		var given := OnlineHost.read_request(bytes.get_string_from_utf8() if LoopbackWire.is_text(bytes) else "")
 		var request: Dictionary = given["request"]
@@ -125,8 +131,12 @@ func pump(msec: int) -> bool:
 	for link: Link in _links.duplicate():
 		if not _poll(link, msec):
 			_links.erase(link)
-	if _running == null:
+	if _running == null and not (_rpcs.has_raids() and _passed >= HostWork.REQUESTS_BEFORE_RAID):
 		_begin_next()
+	if _running == null and _rpcs.has_raids():
+		var raid := Request.new()
+		raid.work = _rpcs.work_raid
+		_put_to_work(raid)
 	return _running != null
 
 
@@ -194,17 +204,23 @@ func _begin_next() -> void:
 			link.socket.close(1003, "text frames only")
 			continue
 		_turn = place + 1
-		_running = Request.new()
-		_running.link = link
-		_running.bytes = bytes
-		_running.secret = secret
-		_running.host = _host
-		_running.path = _path
-		if _world != null:
-			_running.tidy = _world.tidy.bind(_host.storage, _rpcs)
-		_running.at = _clock.call()
-		_task = WorkerThreadPool.add_task(_running.run, false, "The loopback server's work")
+		var request := Request.new()
+		request.link = link
+		request.bytes = bytes
+		request.secret = secret
+		_put_to_work(request)
 		return
+
+
+func _put_to_work(request: Request) -> void:
+	_passed = _passed + 1 if request.link != null and _rpcs.has_raids() else 0
+	_running = request
+	_running.host = _host
+	_running.path = _path
+	if _world != null:
+		_running.tidy = _world.tidy.bind(_host.storage, _rpcs)
+	_running.at = _clock.call()
+	_task = WorkerThreadPool.add_task(_running.run, false, "The loopback server's work")
 
 
 ## Waits for the request at work, over already unless the server is stopping, and sends its answer and
@@ -217,7 +233,11 @@ func _finish() -> void:
 	if not request.admin.is_empty():
 		var args: Variant = request.admin.get("args")
 		request.answer = JSON.stringify(admin.call(str(request.admin.get("call")), args if typeof(args) == TYPE_DICTIONARY else {}))
-	if request.answer == "":
+	if request.link == null:
+		if request.answer == "":
+			# A raid the file has not: nobody is told of it before it has.
+			_host.take_pushes()
+	elif request.answer == "":
 		# What it changed could not be written, so nobody may be told: no answer is one that may have worked.
 		request.link.socket.close(-1)
 	else:
