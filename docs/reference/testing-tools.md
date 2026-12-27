@@ -138,8 +138,8 @@ players through the client, under faults and through a killed client, and logs t
 `scenarios/defences.gd` has the base raided while its player is away: the raids, the report, the log, the
 shield, the game killed while they are fought, and what they cost. `scenarios/revenge.gd` avenges such raids and
 reads the league's board, by taps and with no screen, under faults too; `scenarios/league.gd` opens the league's screen in each
-of its states. `scenarios/chat.gd` talks in a simulated alliance's room, under faults and through an outage, and logs
-what a line costs.
+of its states, and `scenarios/alliance_screen.gd` the alliance's, after doing all of it by taps. `scenarios/chat.gd` talks in
+a simulated alliance's room, under faults and through an outage, and logs what a line costs.
 
 `test/net/test_revenge.gd` avenges attacks at the host's door: the right to it, what uses it up and what does not, two at
 once, late attacks and raids first, simulated raiders; `test/net/test_league.gd` asks for the league's board and has

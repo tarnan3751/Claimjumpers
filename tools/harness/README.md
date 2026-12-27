@@ -149,6 +149,7 @@ tools/harness/run_pair.sh pvp_attack --bots                   # the attack in th
 tools/harness/run_pair.sh defences --bots                     # raided while away
 tools/harness/run_pair.sh revenge --bots                      # raids avenged, and the league's board
 tools/harness/run_pair.sh league --bots                       # the league's screen, by taps
+tools/harness/run_pair.sh alliance_screen --bots              # the alliance's
 tools/harness/run_pair.sh pair_attack_a pair_attack_b         # two games, which meet there
 tools/harness/run_pair.sh pair_revenge_a pair_revenge_b       # one attacks, the other avenges it
 tools/harness/run_pair.sh pvp_core --bots --backend-faults seed=7,latency=5-40,fail=20,lose=10
@@ -174,7 +175,7 @@ error. The server is stopped on any exit, and ends by itself after an hour if th
   port and that time.
 
 `pair_alliance_a` and `pair_alliance_b`: one founds a closed alliance, the other finds it by its name, asks, is let in,
-made an officer and put out, each learning of the other's doings from the server's push.
+made an officer and put out, each learning of the other's doings from the server's push. Both have the alliance's panel open all along, and it follows.
 
 `pair_revenge_a` and `pair_revenge_b`: one attacks the other, who may avenge it, but not while the raider is about; once
 they are silent it is avenged, and the revenge cannot be. After each attack both read the league's board, the two of
@@ -398,6 +399,15 @@ view, chosen before the first board has come too; a newer board leaving a scroll
 away, with no failure on the way and the report waiting behind it; the ends of what it can show, on boards of the
 scenario's own; the same at 1280×720 with the notch, and the system map's status chip beside its header; and a new base, too
 low for a place. Screenshots of each.
+
+`scenarios/alliance_screen.gd` does all there is to an alliance by taps and typed text on a phone's screen with a notch
+(`docs/reference/hud.md`, **Alliance**), on the fake or, with `run_pair.sh alliance_screen --bots`, over a socket: the button in the
+base's corner with every chip showing; one found by its name, joined and left; a closed one asked, the request taken back
+and made again until its leader says yes; one created, which the meters pay for once, and led, down to passing the lead; the
+server gone and back; and all of it again with an eighth of the requests and an eighth of the answers lost (`--backend-faults` sets another
+share). Then every state on a panel of its own that nobody answers, wide and at 1280×720: each list, form, role and
+question, a keyboard's room, and fifty members, whose nodes, draw calls and time go to the log; and a toast for every notice. About
+seventy screenshots, a minute and a half rendered.
 
 `scenarios/revenge.gd` avenges the raids of a day away, first by taps on a phone's screen with a notch
 (`docs/reference/hud.md`, **Battle log**): from the report to the log, whose cards have Revenge beside Replay; refused with
