@@ -38,7 +38,7 @@ what its end does (`main._on_battle_finished`):
 | `PRACTICE` | the debug build's Practice raid | nothing is applied; the base, with a toast |
 | `EXPEDITION` | the system map's Attack | the result is applied with its field's key; the system map again |
 | `PLAYER` | nothing yet: an attack on another player's base, for the online layer | as an expedition's |
-| `REPLAY` | a battle already fought, its setup holding its commands (**Replays**) | nothing is applied and nothing said; the screen it was opened from |
+| `REPLAY` | the Battle log's Replay (`hud.md`, **Battle log**): a battle already fought, its setup holding its commands (**Replays**) | nothing is applied and nothing said; the screen it was opened from |
 
 `expedition` is the field's key; given one, the view draws a rival colony whatever the mode. `EXPEDITION`
 and `PLAYER` need it: with an empty one the result is still sent, and refused with `bad_expedition` (before
@@ -100,7 +100,8 @@ the battle ends on the hash it ended on when it was fought (the `replay_view` sc
 
 The attack HUD's replay form is in `hud.md`, **Battle HUD**. A setup plays as it was fought only
 under the rules it was fought under (`battle.md`, **The rules' stamp**), so whoever opens a replay
-compares the stamps first.
+compares the stamps first: `main._on_replay_pressed` does, whatever the card shows, and takes the kept
+raid's setup from `BaseState.raid_setup`.
 
 ## The faction tint
 

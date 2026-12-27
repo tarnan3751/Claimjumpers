@@ -12,6 +12,8 @@ own in the same theme (**Battle HUD**).
 `SystemMap` (`system_map.gd`), the raid selection screen, is a screen the HUD hosts over a 3D scene
 of its own (**System map**), built on three parts a second screen can reuse: the raid targets (`raid_target.gd`,
 `raid_targets.gd`), the target sheet (`target_sheet.gd`) and the outpost layouts (`outpost_layouts.gd`).
+`BattleLog` (`battle_log.gd`), the battles kept and their replays, is a docked panel of its own that shows
+plain rows (`BattleLogRow`, `battle_log_row.gd`; **Battle log**).
 
 ## The touch rule
 
@@ -38,7 +40,8 @@ their rows) is IGNORE, so the button itself is what a touch lands on, and so is 
 the cards' row (`StripFade`). The army
 panel's cards are the same build cards, on a `STOP` panel. Its queue column's entries are paper
 cards that take no touch, so a drag on one reaches the column's `ScrollContainer`; only their cancel
-buttons (`STOP`) take a tap.
+buttons (`STOP`) take a tap. The Battle log is a `STOP` panel too: its cards take no touch, so a drag
+scrolls their strip, and its Replay buttons are `PASS`, as the build cards are.
 
 ## Theme
 
@@ -68,7 +71,9 @@ meters' digits 26 (`MeterText`), the toast 25 (`ToastText`), the Expedition burs
 (`UpgradeWord`), its "MAX LEVEL" 30 (`MaxLevelText`) and its level's chip 22 (`LevelText`). Lilita One:
 a build card's cost 22 (`InkCardCost`), its time and strips 17 (`InkCardTime`, `InkCardStrip`); the
 info panel's stats 19 (`InfoDetail`, `InfoNext`), its upgrade's cost 24, or 20 where it must
-(`UpgradeCost`, `UpgradeCostSmall`), a busy building's meter's words 20 (`ProgressText`); the surfaces
+(`UpgradeCost`, `UpgradeCostSmall`), a busy building's meter's words 20 (`ProgressText`); the Battle
+log's destruction, Bangers 34 (`LogFigure`), its word and a refusal's reason 17 (`LogFigureWord`,
+`LogReason`), its Replay the tabs' 27 (`ReplayButton`), as the Log button's word (`LogButton`); the surfaces
 the later lanes restyle keep their lines at 19 (`CardCount` and `CardReason`, `HousingText`), and the
 close buttons' (unused) text 28; the system map's sizes are under **System map**. The army panel: the queue's heading and count, Bangers 27
 (`QueueHeading`, `QueueCount`), the head's name, Bangers 24 (`QueueHeadName`), a waiting entry's
@@ -87,13 +92,13 @@ space every other text, the building view's timer label included, wider.
 | --- | --- | --- |
 | Ink `INK` | `0D0A1A` | every outline and every hard shadow, at full strength (`SHADOW` is the same), text outlines, text on paper and on the bright fills, the information toast's mark |
 | Panel `PANEL` | `2B2080`, opaque | the build panel, the army panel, the info panel, the place bar, the settings; busy drone slots |
-| Paper `PAPER` | `FFFDF3` | the build cards, unselected tabs, secondary buttons (Cancel, the info panel's Move), the gear, the close buttons' cross, the info panel's level and "MAX LEVEL" chips |
+| Paper `PAPER` | `FFFDF3` | the build cards, unselected tabs, secondary buttons (Cancel, the info panel's Move, the Log button), the gear, the Battle log's cards, a replay's plate, the close buttons' cross, the info panel's level and "MAX LEVEL" chips |
 | Trough `TROUGH` | `1A124F` | the meters' troughs, the info panel's stats' bars, a refused upgrade button |
 | Stat green `STAT_FILL` | `6FE06A` | the one fill of the info panel's stats' bars (the mock-up's green) |
 | Yellow `GOLD` and its band `GOLD_BAND` | `FFE135`, `FFF48F` | commit and spend: Build, Place, the upgrade button, Attack, the battle's Return; the toast, the bursts, the lock strips, the deploy cards' and the result tiles' count chips, a full meter's digits and line, the cleared stamp, won stars, a victory's banner, the result's destruction; the info panel's name, a next level's value and its gain's stripes |
-| Select cyan `ACCENT` and its band `ACCENT_BAND` | `3EDCFF`, `A8F3FF` | the selected and the safe only: the selected tab, Done, Train, Make and Research, the Train button, the Train panel's chosen chip, Scan, Keep fighting, free drones |
-| Raid orange `RAID` and its band `RAID_BAND` | `FF4A2E`, `FF9166` | the Expedition button |
-| Alert red `ALERT` | `FF3B5C` | the close buttons, a shortfall's strip and every other reason a build card gives, a refusal's toast mark; in battle End and End battle, a defeat's banner and the slab behind a victory's |
+| Select cyan `ACCENT` and its band `ACCENT_BAND` | `3EDCFF`, `A8F3FF` | the selected and the safe only: the selected tab, Done, Train, Make and Research, the Train button, the Train panel's chosen chip, Scan, Keep fighting, the Battle log's Replay, free drones |
+| Raid orange `RAID` and its band `RAID_BAND` | `FF4A2E`, `FF9166` | the Expedition button, a Battle log card's header block |
+| Alert red `ALERT` | `FF3B5C` | the close buttons, a shortfall's strip and every other reason a build card gives, a refused Replay's reason, a refusal's toast mark; in battle End and End battle, a replay's Exit, a defeat's banner and the slab behind a victory's |
 | Shortfall `SHORT` | `E3183D` | a cost number the base cannot pay |
 | Text `TEXT`, dim `TEXT_DIM` | `FFFDF3`, `D5CDFA` | text on the dark panel |
 | Ink dim `INK_DIM` | `57506B` | dim text on paper (a build card's time) |
@@ -141,14 +146,14 @@ is cyan (**Battle HUD**).
 
 **The outline rule.** Paper or yellow text takes an ink outline only over a bright fill or over the
 world: the meters' digits and Expedition's label (5 px), the housing meter's digits and a busy
-building's meter's words (2.5 px), the queue head's words (2 px), the debug row's "DEV" (2 px). Text on the dark panel,
+building's meter's words (2.5 px), the Battle log's destruction on its orange block (5 px, its word 2.5), the queue head's words (2 px), the debug row's "DEV" (2 px). Text on the dark panel,
 on paper or on an ink strip takes none, and ink text on a bright fill (Build, Place, the selected
 tab, the toast, the bursts) needs none. A label's `outline_size` is four times the outline's width in
 pixels (`OUTLINE_PER_PX`), since the font's stroke reaches a quarter of `outline_size` out from each
 glyph.
 
 **Scroll bars.** No scroll bar shows in the base's HUD: every scroll hides its bar where a fade at
-its cut edge already says there is more (`StripFade`): the build panel's and the army panel's card
+its cut edge already says there is more (`StripFade`): the build panel's, the army panel's and the Battle log's card
 strips at their left and right, the army panel's queue column at its top and bottom (`vertical`),
 the battle's tray too; the system map's sheet hides its own. The theme still draws `HScrollBar` and
 `VScrollBar` in the style, as the safe fallback for one that shows: a trough's fill in a 2 px ink
@@ -162,7 +167,8 @@ place bar's
 Cancel and Place 170×72; the build cards 204×224; the settings panel's sliders, Mute and close 56
 tall, the info panel's Upgrade 72 tall, its Train, Make or Research 150×72 at least (`ACTION_SIZE`)
 and its Move 120×72 (`MOVE_SIZE`); the army panel's cards the build cards' 204×224 and its queue's
-cancels 56×56 (`CANCEL_SIZE`, round a 40 px square); the system map's Scan 56 tall and at least 200
+cancels 56×56 (`CANCEL_SIZE`, round a 40 px square); the Log button 124×56 (`LOG_SIZE`), the Battle log's Replay 56 tall and
+255 wide, or 124 beside its reason when refused; the system map's Scan 56 tall and at least 200
 wide, a planet's tap target 72 across at least, its sheet's Back 170×72 and Attack 300×72 (narrow,
 Attack takes the row's width beside Back). In battle (**Battle HUD**): speed 96×64 and End 140×64, Keep
 fighting 220×72 and End battle 200×72, Return 300×72, the deploy cards 112×132. A button grows past its size when its words
@@ -187,13 +193,15 @@ area**), every other part. The root comes after the panel, so its parts draw ove
 | Build panel | bottom, the screen's full width | Slides up over the bottom of the screen (**Build panel**). |
 | Place bar | bottom centre | The floating panel holding `Cancel` (paper) and `Place` (170×72); `Place`, yellow, is disabled unless the ghost is valid. While walls are painted it reads `Done`, cyan, and is always enabled: there is nothing to confirm. |
 | Info panel | bottom, 716 wide, between Expedition and Build | The building's picture on its tile, its name, its level's chip and the close button; a row per stat with its mark and bar; Upgrade (or its progress while busy, or "MAX LEVEL"), Train, Make or Research, and Move (**Info panel**). |
+| Battle log button | top right, under the gear, 16 px below it (`LOG_GAP`), 124×56 (`LOG_SIZE`) | "LOG" in Bangers 27 in ink on paper (`LogButton`, slanted, a 5 px shadow), a secondary button, after the `damage` mark, a blast, 34 across, sinking with it. Opens the Battle log (**Battle log**). It stands there because the bottom corners are full at a phone's measure (on a 16:9 screen Build and Train are already compact beside the info panel) and the top left is the meters' and the debug row's, while the column under the gear is empty, inside the thumb's reach and clear of every panel but the settings, which open over it. Hidden while Expedition is. |
+| Battle log | bottom, the screen's full width | Slides up in the build panel's place: the battles kept, a card each, with Replay (**Battle log**). |
 | Army panel | bottom, the screen's full width | Slides up in the build panel's place: a producer's training, the Foundry's making or the lab's research, its cards beside a queue column (**Army panel**); opened by Train, the Train panel, a tab per training building type (**Train panel**). |
 | Toast | top centre, 96 down (`TOAST_TOP`), clear of the top bar; while the system map is open, in its header (**Messages**) | A yellow caption box with its kind's mark and a line (**Messages**), that fades out after 1.8 s over 0.6 s, then hides. |
 | Settings gear | top right, `MARGIN` from the safe area's corner, 56×56 | The gear (`HudIcon`'s `gear` mark, 36 px, in ink) on paper (`GearButton`, slanted, a 5 px shadow); toggles the settings panel under it (**Settings**). |
 | Debug row | debug builds only (`OS.is_debug_build()`): under the top bar's row, at the left | A "DEV" label (Lilita One 14, dim, outlined over the world) over three grey chips, 132×40 (`DEBUG_SIZE`; `CARD_DISABLED`, a 2 px ink border, dim Lilita One 16), 10 apart: Practice raid, which emits `practice_pressed`, Template base, which emits `template_pressed`, then Reset base, which emits `reset_pressed`. Demoted so a tester never takes them for the game's; the only text under 17 px. |
 
 The army panel is built after the build panel and before the root, outside it like the build
-panel. `add_screen(control)` adds a full screen (the sector
+panel, and so is the Battle log. `add_screen(control)` adds a full screen (the sector
 map) under the root, so it sits on the safe area and takes the theme, and moves the toast after
 it, so a toast shows over it, and connects the map's `toast_zone_changed` to `place_toast` and its
 `toast_held` to `hold_toast`, which keeps the toast hidden while the map's way in or out shows a
@@ -439,12 +447,13 @@ less the sector's cleared fields) and the Train button's (the units and abilitie
 with the capacities, once per `buildings_revision`, which every command and every unit trained or
 ability made moves), each text set only when what it shows changed, then:
 
-- **placing** (painting included) → the build panel closes, Build hides and the place bar shows;
-- **a building selected** (`selected_id` in `state.buildings`) → the build panel closes and the
+- **placing** (painting included) → the build panel closes, as does the Battle log, Build hides and the place bar shows;
+- **a building selected** (`selected_id` in `state.buildings`) → the build panel or the Battle log closes and the
   info panel shows, unless the army panel is open on that building;
 - **otherwise** → neither bar nor panel shows; Build and Train do, unless the build panel is open.
 
-Build and Train hide together (`_show_buttons`): while placing and while a bottom panel is open.
+Build and Train hide together (`_show_buttons`), and Expedition and Log (`_show_expedition`): while
+placing and while a bottom panel is open (`_bottom_free`).
 
 The army panel belongs to the building it opened on: placing, a deselection or the selection of
 another building closes it (the Train panel selects the building it acts on, so the same rule holds
@@ -809,7 +818,7 @@ trough and the digits in yellow (its shader and digits are kept with the meters'
 so `_set_full` sets it as theirs). With no Hangar (capacity 0) the meter hides and the line reads
 "No Hangar: build one to house units" (`NO_HANGAR`) in the dim style (`CardCount`).
 
-**Body**: on the left the page's cards, in a strip that scrolls sideways (`_card_strip`, the build
+**Body**: on the left the page's cards, in a strip that scrolls sideways (`card_strip`, the build
 panel's: no scroll bar, the cards 18 apart, the fade into the panel at a cut edge, `StripFade`); on
 the right, behind a 4 px ink line (`QUEUE_DIVIDER`), the **queue column**, 400 px wide
 (`QUEUE_WIDTH`). One strip per page (`_train_strip`, `_make_strip`, `_research_strip`), the one shown
@@ -907,6 +916,63 @@ as its large entry, without a cancel (there is nothing to cancel): its picture o
 left (`research_seconds_left`); "Nothing researching" with none. `research_line()` reads it in words,
 "Researching Ranger to Lv 2: 30s left" (`research_unit`, `research_ability`; a unit's and an
 ability's share the one slot).
+
+## Battle log
+
+`BattleLog` (`battle_log.gd`, a `PanelContainer`): the battles kept, newest first, and their replays.
+It is **docked as the build panel is** and in its place: the same shape (`BuildPanel`), slide, height
+and safe area padding, the bottom edge its own while it is open. The Log button opens it, letting a
+selected building go first (`close_pressed`, as Build does); its close button, a building selected in
+the world and placing close it (`_slide_log`). Nothing closes it as a replay starts: the battle hides
+the whole HUD, so leaving the replay comes back to the log as it was.
+
+**Header.** "BATTLE LOG" in the info panel's name's style (`InfoName`, Bangers 36, yellow, turned -2
+degrees) and the close button.
+
+**Cards.** A strip that scrolls sideways (`Hud.card_strip`: no scroll bar, 18 apart, the fade at a cut
+edge), a card per battle, 288×224 (`CARD_SIZE`: four fit whole across 1,280), paper with a 4 px ink
+border and a 7 px shadow, turned one way or the other with its content as the build cards are
+(`LogCard0`, `LogCard1`). From the top:
+
+- a header block 72 tall in the raid orange with its band and halftone: the three stars at 46 px, won
+  in their yellow, the rest in the result's dim violet (`BattleHud.UNWON`), and at the right the
+  destruction, "63%", over "destroyed";
+- the name of what was attacked on an ink strip across the block's foot (`InkCardName`, cut with an
+  ellipsis past 228 px);
+- who that is, "Rival colony · CC 9", at the left and how long ago at the right (`InkCardTime`):
+  `Format.ago`, "Just now", "5m ago", "3h ago", "2d ago";
+- the loot, each resource taken after its emblem at 24 px, compact (`Format.compact`,
+  `InkCardCostSmall`), or "No loot";
+- **Replay**, cyan, 56 tall and the card's width. A battle that cannot be replayed keeps the button,
+  disabled and 124 wide, with the reason beside it in two lines on an alert red strip; a tap on it
+  buzzes, as on a refused build card.
+
+The marks and strips of a card are one triangle array (`TargetSheet.Art`). With no battle the strip
+gives way to "NO BATTLES YET" and a line that says where they come from.
+
+**Rows.** The panel shows `BattleLogRow`s (`battle_log_row.gd`) and does not know what made them:
+plain values, `title`, `subtitle`, `stars`, `destruction`, `loot` by resource, `at` (unix seconds),
+`replayable` and the `reason` when it is not, and `index`, the raid's place in `BaseState.raids`.
+`show_rows(rows, now)` builds the cards and `tick(now)` moves the "ago" words; a Replay emits
+`replay_pressed(row)` with the row it was given, so another provider (the online layer's attacks and
+defences) adds what it needs to find its battle to the row and gives the panel its list.
+
+Today's one provider is `BattleLogRow.of_raids(catalog, raids, battle_rules, expedition_rules)`, the base's kept raids:
+an expedition's is titled with its colony's name (`RaidTargets.colony_name` of the battle's seed; a
+name the map had stepped on, because two colonies of one scan drew the same, shows unstepped) and
+its outpost's Command Center, worked out from the inputs the raid kept; a raid with no field reads
+"Enemy base". A raid is replayable when it is current (`BattleLogRow.is_current`): the string it carries
+is the one today's rules give for a raid of its kind (`Hud.battle_rules` and `expedition_rules`, which
+`main.gd` works out once; `battle.md`, **The rules' stamp**). Else its reason is "Fought under older
+rules", a raid with no stamp included.
+
+The rows are built when the log opens and again only when the raids changed (`_refresh_log`: another
+base, another count, another newest raid or time), never per frame; the second's tick only sets an
+"ago" that reads differently. `main.gd` connects `Hud.replay_pressed` to `_on_replay_pressed`, which
+decides again from the kept raid itself, not from its card: it must be current, its setup one the sim
+takes (`BaseState.raid_setup`) and its record whole, as raids load unchecked. It opens in the battle
+view's replay mode (`battle-view.md`, **Replays**); one that cannot is toasted, "That battle can't be
+replayed".
 
 ## Train panel
 
@@ -1341,9 +1407,9 @@ system map hides it with the other base parts (`show_base`).
 
 The HUD plays its own sounds on `audio` (main's `Audio`, `audio.md`, **Hooks**). `_button(text,
 size, variation, tap)` connects its `pressed` to the tap it names: `ui_tap` (the default: Build,
-the Train button, Expedition, Place, Train, the upgrade), `ui_tap_soft` (the close buttons, Close,
-the debug chips, the gear, Mute), `ui_tab` (the tabs, the Train panel's and its chooser's chips), `card_press` (the build and army cards), `cancel` (Cancel), or none
-(a queue entry's cancel, whose refund or refusal sounds). The build and army panels play `ui_open` and
+the Train button, Expedition, Log, a Replay, Place, Train, the upgrade), `ui_tap_soft` (the close buttons, Close,
+the debug chips, the gear, Mute, the Battle log's close), `ui_tab` (the tabs, the Train panel's and its chooser's chips), `card_press` (the build and army cards), `cancel` (Cancel), or none
+(a queue entry's cancel, whose refund or refusal sounds). The build and army panels and the Battle log play `ui_open` and
 `ui_close` whenever they slide, by any path, while the HUD shows. A disabled card (locked, or refused for now) takes no
 press, so its `gui_input` is read: a finger lifted within 16 px of where it came down
 (`DENY_SLOP`) plays `ui_denied`, a drag that scrolls the strip nothing. `show_message(text, kind,
@@ -1354,17 +1420,17 @@ together). A resource's meter filling plays `meter_full` (`_set_full`), not on t
 which only records the amounts. The sounds a refresh makes rather than a tap (`meter_full`, the
 panels sliding) play only while the HUD shows: in a battle it is hidden, and the base still ticks
 behind it (`main.open_battle` hides it before deselecting, so a panel that closes then is not
-heard). `is_panel_open()` (the build, army or settings panel, open or opening) is what `main.gd`
+heard). `is_panel_open()` (the build, army or settings panel or the Battle log, open or opening) is what `main.gd`
 ducks the base's ambience under.
 
 ## Safe area
 
-The root holds every part but the build panel and the army panel, so their anchors and margins are relative to the
+The root holds every part but the build panel, the army panel and the Battle log, so their anchors and margins are relative to the
 safe area, the part of the screen clear of notches and the home indicator.
 
 `apply_safe_area(inset: Rect2)` lays the root out inside `inset`, a rect in the HUD's own
 coordinates (the viewport's visible rect: 1280×720 on a 16:9 screen under the `canvas_items`
-stretch), by setting its offsets. It pads the build panel's content, and the army panel's, by
+stretch), by setting its offsets. It pads the build panel's content, the army panel's and the Battle log's, by
 the same inset on the left, the right and the bottom, and sets their height for the screen's.
 `fit_safe_area`
 fits it to the device (the rect is `Hud.safe_area(viewport)`, static, which `BattleHud` uses too) in `setup`, on `get_viewport().size_changed`, and once a second from `main.gd`'s
@@ -1513,6 +1579,7 @@ shows at that edge), `toast_text()`.
 | `research_ability_pressed(ability)` | an ability's research card | `main._on_research_ability_pressed`: `placement.research_ability`, an error toasted in `research_error_text` |
 | `expedition_pressed` | the Expedition button | `main.open_system_map` (**System map**) |
 | `select_pressed(id)` | the Train panel: opening, a tab, a chip (0 on a locked tab) | `placement.select` |
+| `replay_pressed(row)` | a Battle log card's Replay | `main._on_replay_pressed` (**Battle log**) |
 
 ## Queries for the harness
 
@@ -1566,7 +1633,10 @@ and `train_tab_locked(type)`, `train_notice()` a locked tab's words ("" while no
 chooser's buildings in its order, `train_choice(index)` a chip's button and `train_choice_text(index)`
 its words, "Lv 10, 2 queued". The system map's own queries are under **System map**.
 `MENU_OPEN_SECONDS` and `MENU_CLOSE_SECONDS` say how long to wait for a slide.
-`is_panel_open()` whether the build, army or settings panel is open or opening. The settings:
+`is_panel_open()` whether the build, army or settings panel or the Battle log is open or opening. The
+Battle log: `log_button()`, `is_log_open()` (open or opening) and `battle_log()`, the panel, whose own are
+`rows()`, `card(index)`, `replay_button(index)`, `card_lines(index)` (every text on a card, in order),
+`close_button()`, `is_empty()` and `strip()`. The settings:
 `gear_button()`, `settings_open()`, `settings_values()` (`{"music", "sound"}`, 0 to 100, and
 `"mute"`, as its controls show them), `music_slider()`, `sound_slider()`, `mute_button()` and
 `settings_close_button()`.

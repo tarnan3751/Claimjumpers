@@ -1,0 +1,311 @@
+class_name BattleLog
+extends PanelContainer
+## The Battle log (docs/reference/hud.md, **Battle log**): the battles kept, newest first, a paper
+## card each in a strip that scrolls sideways, each with a Replay button. It is docked on the
+## screen's bottom edge in the build panel's shape and place; the HUD builds it, slides it and gives
+## it its rows. It shows plain values (BattleLogRow) and knows nothing of where they come from.
+##
+## - Across the top, "BATTLE LOG" and the close button.
+## - A card, turned one way or the other as the build cards are: on its raid orange header block the
+##   three stars and the destruction; the name of what was attacked on an ink strip across the
+##   block's foot; who it is and how long ago; the loot; and Replay, or, for a battle that cannot be
+##   replayed, a greyed Replay beside the reason on an alert red strip.
+## - With no battle, a line that says so.
+##
+## The cards are built when the rows change (show_rows), never per frame; tick() only moves the "ago"
+## words, each set when it reads differently.
+##
+## The panel stops every touch on it. Its layout containers and its cards take none, so a drag on a
+## card scrolls the strip; a Replay button PASSes, so a drag that starts on one does too.
+
+## Replay pressed on the card of `row`.
+signal replay_pressed(row: BattleLogRow)
+signal closed
+
+const CARD_SIZE := Vector2(288, 224)
+## The card's header block, inside its border, and the room at the card's sides.
+const HEADER := 72.0
+const SIDE := 14.0
+## A star, and between two; the destruction's column at the block's right.
+const STAR := 46.0
+const STAR_GAP := 3
+const FIGURE_WIDTH := 112.0
+## Where the name's strip, the line under it, the loot and the button lie, down from the card's top;
+## the widest a name may be before it is cut.
+const NAME_TOP := 67.0
+const NAME_MAX := 228.0
+const LINE_TOP := 101.0
+const LOOT_TOP := 125.0
+const LOOT_HEIGHT := 26.0
+const BUTTON_TOP := 156.0
+const LOOT_ICON := Vector2(24, 24)
+const REPLAY_HEIGHT := 56.0
+## A refused Replay: its width beside its reason.
+const REFUSED_WIDTH := 124.0
+const EMPTY_TITLE := "No battles yet"
+const EMPTY_TEXT := "Raid a colony from Expedition and the battle is kept here."
+
+## Hears a Replay button's touches, given before the first rows: the HUD buzzes when a disabled one
+## is tapped, as it does for a build card.
+var heard: Callable
+
+var _catalog: Catalog
+var _inset: MarginContainer
+var _close: Button
+## The cards' row and its scroll, and what shows in their place with no battle.
+var _strip: Control
+var _cards: HBoxContainer
+var _scroll: ScrollContainer
+var _empty: Control
+var _rows: Array[BattleLogRow] = []
+## Per row: its card, its Replay and its "ago" words.
+var _card_list: Array[Control] = []
+var _replays: Array[Button] = []
+var _agos: Array[Label] = []
+
+
+## Call once, before the first rows: the log of `catalog`'s battles in the HUD's `ui`.
+func setup(catalog: Catalog, ui: Theme) -> void:
+	_catalog = catalog
+	theme = ui
+	theme_type_variation = &"BuildPanel"
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_inset = MarginContainer.new()
+	_inset.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_inset)
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_theme_constant_override("separation", 0)
+	_inset.add_child(column)
+
+	var head := MarginContainer.new()
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_theme_constant_override("margin_left", Hud.STRIP_ROOM[0])
+	head.add_theme_constant_override("margin_right", Hud.STRIP_ROOM[0] - 2)
+	column.add_child(head)
+	var header := HBoxContainer.new()
+	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(header)
+	var title := _label(header, "Battle log", &"InfoName")
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	title.rotation_degrees = Hud.NAME_TURN
+	_close = Button.new()
+	_close.theme_type_variation = &"CloseButton"
+	_close.custom_minimum_size = Hud.CLOSE_SIZE
+	_close.focus_mode = Control.FOCUS_NONE
+	Hud.add_cross(_close)
+	_close.pressed.connect(func() -> void: closed.emit())
+	header.add_child(_close)
+
+	_cards = Hud.card_strip(column, self)
+	_scroll = _cards.get_parent().get_parent() as ScrollContainer
+	_strip = _scroll.get_parent() as Control
+	var none := VBoxContainer.new()
+	none.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	none.alignment = BoxContainer.ALIGNMENT_CENTER
+	none.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(none)
+	_label(none, EMPTY_TITLE, &"InfoTitle").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_label(none, EMPTY_TEXT, &"CardCount").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_empty = none
+	show_rows([], 0)
+
+
+## The panel's content's padding, which keeps it in the safe area.
+func inset() -> MarginContainer:
+	return _inset
+
+
+## Shows `rows` in their order, a card each, their times as of `now` (unix seconds); the strip goes
+## back to its start.
+func show_rows(rows: Array[BattleLogRow], now: int) -> void:
+	_rows = rows
+	for card: Control in _card_list:
+		_cards.remove_child(card)
+		card.queue_free()
+	_card_list.clear()
+	_replays.clear()
+	_agos.clear()
+	for i: int in rows.size():
+		_add_card(rows[i], i % 2)
+	_strip.visible = not rows.is_empty()
+	_empty.visible = rows.is_empty()
+	_scroll.scroll_horizontal = 0
+	tick(now)
+
+
+## The time moved to `now`: each card's "ago" words, set when they read differently.
+func tick(now: int) -> void:
+	for i: int in _rows.size():
+		var text := Format.ago(now - _rows[i].at)
+		if _agos[i].text != text:
+			_agos[i].text = text
+
+
+# --- Queries for the harness ------------------------------------------------------
+
+func close_button() -> Button:
+	return _close
+
+
+func rows() -> Array[BattleLogRow]:
+	return _rows
+
+
+## The card of row `index`, its Replay, and every text on it in order (the destruction, the name, who
+## it is, how long ago, the loot, the button's word and the reason when it is refused).
+func card(index: int) -> Control:
+	return _card_list[index]
+
+
+func replay_button(index: int) -> Button:
+	return _replays[index]
+
+
+func card_lines(index: int) -> PackedStringArray:
+	var lines := PackedStringArray()
+	for node: Node in _card_list[index].find_children("*", "", true, false):
+		if node is Label:
+			lines.append((node as Label).text)
+		elif node is Button:
+			lines.append((node as Button).text)
+	return lines
+
+
+## Whether the panel says there is no battle; the cards' strip.
+func is_empty() -> bool:
+	return _empty.visible
+
+
+func strip() -> ScrollContainer:
+	return _scroll
+
+
+# --- Building -----------------------------------------------------------------------
+
+## The card of `row` at the strip's end, turned one way or, `alternate` 1, the other: its shape a
+## theme's box (card_variation), its content turned with it, and what it draws under its words one drawing
+## (TargetSheet.Art).
+func _add_card(row: BattleLogRow, alternate: int) -> void:
+	var card := Control.new()
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.custom_minimum_size = CARD_SIZE
+	_cards.add_child(card)
+	_card_list.append(card)
+	var shape := Panel.new()
+	shape.theme_type_variation = card_variation(alternate)
+	shape.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(shape)
+	shape.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var face := Control.new()
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(face)
+	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	face.offset_top = Hud.CARD_DROP * alternate
+	face.offset_bottom = Hud.CARD_DROP * alternate
+	face.rotation_degrees = Hud.CARD_TURNS[alternate]
+	face.pivot_offset_ratio = Vector2(0.5, 0.5)
+	var art := TargetSheet.Art.new()
+	face.add_child(art)
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var stars := _row(face, Rect2(SIDE, Hud.BORDER, CARD_SIZE.x - 2.0 * SIDE - FIGURE_WIDTH, HEADER - 6.0), STAR_GAP)
+	for k: int in 3:
+		art.add_icon(Hud.spacer(stars, Vector2.ONE * STAR), "star", Color.TRANSPARENT if k < row.stars else BattleHud.UNWON)
+	var figure := VBoxContainer.new()
+	figure.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	figure.alignment = BoxContainer.ALIGNMENT_CENTER
+	figure.add_theme_constant_override("separation", -6)
+	face.add_child(figure)
+	figure.position = Vector2(CARD_SIZE.x - SIDE - FIGURE_WIDTH, Hud.BORDER)
+	figure.size = Vector2(FIGURE_WIDTH, HEADER - 10.0)
+	_label(figure, "%d%%" % row.destruction, &"LogFigure").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_label(figure, "destroyed", &"LogFigureWord").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	_add_name(face, art, row.title)
+	var line := _row(face, Rect2(SIDE, LINE_TOP, CARD_SIZE.x - 2.0 * SIDE, 20), 8)
+	var who := _label(line, row.subtitle, &"InkCardTime")
+	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	who.clip_text = true
+	who.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_agos.append(_label(line, "", &"InkCardTime"))
+
+	var loot := _row(face, Rect2(SIDE, LOOT_TOP, CARD_SIZE.x - 2.0 * SIDE, LOOT_HEIGHT), 4)
+	var total := 0
+	for res: String in row.loot:
+		if row.loot[res] == 0:
+			continue
+		if total > 0:
+			Hud.spacer(loot, Vector2(2, 0))
+		total += row.loot[res]
+		art.add_icon(Hud.spacer(loot, LOOT_ICON), res)
+		_label(loot, Format.compact(row.loot[res]), &"InkCardCostSmall")
+	if total == 0:
+		_label(loot, "No loot", &"InkCardTime")
+
+	var width := CARD_SIZE.x - 2.0 * SIDE - Hud.SHADOW_SMALL.x
+	var replay := Button.new()
+	replay.text = "Replay"
+	replay.theme_type_variation = &"ReplayButton"
+	replay.focus_mode = Control.FOCUS_NONE
+	replay.mouse_filter = Control.MOUSE_FILTER_PASS
+	replay.disabled = not row.replayable
+	replay.pressed.connect(func() -> void: replay_pressed.emit(row))
+	replay.gui_input.connect(heard.bind(replay))
+	face.add_child(replay)
+	replay.position = Vector2(SIDE, BUTTON_TOP)
+	replay.size = Vector2(width if row.replayable else REFUSED_WIDTH, REPLAY_HEIGHT)
+	_replays.append(replay)
+	if not row.replayable:
+		var why := _label(face, row.reason, &"LogReason")
+		why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		why.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		why.position = Vector2(SIDE + REFUSED_WIDTH + 22.0, BUTTON_TOP + 4.0)
+		why.size = Vector2(width - REFUSED_WIDTH - 32.0, REPLAY_HEIGHT - 8.0)
+		art.add_slab(why, Hud.ALERT, Hud.STRIP_BORDER, Vector2.ZERO, Vector2(8, 2))
+
+
+## What was attacked, on its ink strip across the header block's foot, turned as a build card's name
+## is; one wider than NAME_MAX is cut with an ellipsis.
+func _add_name(face: Control, art: TargetSheet.Art, text: String) -> void:
+	var name_label := _label(face, text, &"InkCardName")
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var width := theme.get_font("font", &"InkCardName").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+		theme.get_font_size("font_size", &"InkCardName")).x
+	if width > NAME_MAX:
+		width = NAME_MAX
+		name_label.clip_text = true
+		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	name_label.offset_left = -ceilf(width / 2.0)
+	name_label.offset_right = ceilf(width / 2.0)
+	name_label.offset_top = NAME_TOP
+	name_label.rotation_degrees = Hud.NAME_TURN
+	name_label.pivot_offset_ratio = Vector2(0.5, 0.5)
+	art.add_slab(name_label, Hud.INK, 0.0, Vector2.ZERO, Vector2(Hud.NAME_PAD[0], Hud.NAME_PAD[1]))
+
+
+## A card's variation in the theme (Hud._make_theme), turned one way or, `alternate` 1, the other.
+static func card_variation(alternate: int) -> StringName:
+	return StringName("LogCard%d" % alternate)
+
+
+## A centred row of `separation` over `rect` of `parent`.
+func _row(parent: Control, rect: Rect2, separation: int) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", separation)
+	parent.add_child(row)
+	row.position = rect.position
+	row.size = rect.size
+	return row
+
+
+func _label(parent: Control, text: String, variation: StringName) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.theme_type_variation = variation
+	parent.add_child(label)
+	return label

@@ -34,7 +34,8 @@ extends Node3D
 ## as a rival colony; its result is applied through PlacementController.raid_result, and the map
 ## opens again, straight into the system. The debug build's Practice raid (practice_setup) raids the
 ## template base instead, and its result is never applied, so the save and the real base are
-## untouched by it.
+## untouched by it. The HUD's Battle log plays a kept raid again (_on_replay_pressed) in the battle
+## view's replay mode, which applies nothing either; the log is still open when it is left.
 ##
 ## The sounds (Audio, main.audio) are wired in _wire_audio: the base's events through their
 ## signals, the HUD and the system map by handing them the node, which their buttons play their
@@ -175,6 +176,8 @@ func _ready() -> void:
 
 	hud = Hud.new()
 	hud.cheats = cheats
+	hud.battle_rules = battle_rules
+	hud.expedition_rules = expedition_rules
 	add_child(hud)
 	hud.setup(catalog)
 	system_map = SystemMap.new()
@@ -206,6 +209,7 @@ func _ready() -> void:
 	hud.research_ability_pressed.connect(_on_research_ability_pressed)
 	hud.expedition_pressed.connect(open_system_map)
 	hud.select_pressed.connect(placement.select)
+	hud.replay_pressed.connect(_on_replay_pressed)
 	system_map.closed.connect(_on_system_map_closed)
 	system_map.world_swapped.connect(_show_system)
 	system_map.scan_pressed.connect(_on_scan_pressed)
@@ -509,6 +513,27 @@ func practice_setup() -> Dictionary:
 		"defender": {"buildings": template["buildings"], "resources": template["resources"]},
 		"commands": [],
 	}
+
+
+## The Battle log's Replay: the raid played again, or a toast that it cannot be.
+func _on_replay_pressed(row: BattleLogRow) -> void:
+	if not _open_replay(row.index):
+		hud.show_message("That battle can't be replayed", Hud.ToastKind.REFUSAL)
+
+
+## Plays kept raid `index` again from its setup (BaseState.raid_setup), an expedition's drawn as the
+## rival colony it was; false when it cannot be. The raid itself decides, whatever its card shows: it
+## must be current (BattleLogRow.is_current) and, as raids load unchecked, whole.
+func _open_replay(index: int) -> bool:
+	var setup := state.raid_setup(index)
+	if setup.is_empty() or not BattleLogRow.is_current(state.raids[index], battle_rules, expedition_rules):
+		return false
+	var expedition: Variant = state.raids[index].get("expedition", {})
+	var result: Variant = state.raids[index].get("result")
+	if typeof(expedition) != TYPE_DICTIONARY or typeof(result) != TYPE_DICTIONARY:
+		return false
+	var fought_hash := BattleMath.whole((result as Dictionary).get("hash"))
+	return fought_hash >= 0 and open_battle(setup, BattleView.Mode.REPLAY, expedition, fought_hash) == ""
 
 
 ## Opens the system map: the world's input out of the tree and the HUD's base parts hidden while it

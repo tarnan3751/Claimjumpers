@@ -27,7 +27,7 @@ material kit, `LowPolyMesh`, the shaders, the outlines, the view states, the wal
    `confirm_pressed` → `confirm_place`, `cancel_pressed` → `cancel_place`, `upgrade_pressed` →
    `upgrade_selected`, `close_pressed` → `select(0)`, `reset_pressed` → `_reset_base`,
    `template_pressed` → `_template_base`, `practice_pressed` → `_practice_raid`,
-   `expedition_pressed` → `open_system_map`), and the map's: `scan_pressed` → `_on_scan_pressed`
+   `expedition_pressed` → `open_system_map`, `replay_pressed` → `_on_replay_pressed`), and the map's: `scan_pressed` → `_on_scan_pressed`
    (`placement.scan`, an error toasted), `attack_pressed` → `_on_attack_pressed` (the battle,
    **A battle**), `world_swapped` → `_show_system` (**The system map**), `closed` →
    `_on_system_map_closed` (the HUD's base parts and the `WorldInput` back); the
@@ -100,7 +100,8 @@ Practice raid (`_practice_raid`) opens `practice_setup()`, the template base rai
 Hangars' army, and applies nothing. An expedition's (`_on_attack_pressed`) passes its key
 `{"epoch", "index"}`: the view is made with `rival` set, so the defender is drawn as a rival
 colony, and on `finished` the result is applied with that key (`_apply_expedition`;
-`battle-view.md`, **Expeditions**).
+`battle-view.md`, **Expeditions**). The Battle log's Replay (`_on_replay_pressed`) opens a kept raid's
+setup (`BaseState.raid_setup`) in the replay mode, and applies nothing (`battle-view.md`, **Replays**).
 
 **The template base.** `_template_base` (the debug row's Template base, `hud.md`) installs a
 showcase base the same way and saves at once: `TemplateBase.build(catalog, grid, now)`
@@ -589,5 +590,6 @@ thousands, millions and thousand millions with one decimal like `short`, but rou
 tenth, so a cost never reads cheaper than it is: `compact(250)` → `"250"`, `compact(1050)` →
 `"1.1K"`, `compact(2500)` → `"2.5K"`, `compact(10000)` → `"10K"`, `compact(999999)` → `"1M"`;
 `duration(75)` → `"1m 15s"`, `duration(4000)` → `"1h 06m"`, `duration(66600)` → `"18h 30m"`,
-`duration(237600)` → `"2d 18h"` (days from 24 hours, the hours under them cut); `cost({"metal": 150}, catalog)` →
+`duration(237600)` → `"2d 18h"` (days from 24 hours, the hours under them cut); `ago(300)` →
+`"5m ago"`, how long ago in its largest unit alone (`"Just now"` under a minute); `cost({"metal": 150}, catalog)` →
 `"150 Metal"`, each resource named by `catalog.resource_name`, an empty cost → `"Free"`.

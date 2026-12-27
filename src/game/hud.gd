@@ -44,6 +44,8 @@ signal research_ability_pressed(ability: String)
 signal expedition_pressed
 ## The Train panel: select building `id` in the world (0 for none), the one its tab acts on.
 signal select_pressed(id: int)
+## The Battle log's Replay on the card of `row`.
+signal replay_pressed(row: BattleLogRow)
 
 ## What the army panel shows: nothing (closed or closing), a producer's training, the lab's
 ## research, or the Foundry's making.
@@ -259,6 +261,13 @@ const EXPEDITION_SIZE := Vector2(220, 72)
 const BADGE_SIZE := Vector2(54, 54)
 const BADGE_AT := Vector2(-1, -1)
 const BADGE_TURN := 8.0
+## The Battle log button, under the gear, LOG_GAP below it: its mark LOG_MARK across, LOG_MARK_LEFT in
+## from its left and LOG_MARK_GAP before its word.
+const LOG_SIZE := Vector2(124, 56)
+const LOG_GAP := 16.0
+const LOG_MARK := 34.0
+const LOG_MARK_LEFT := 14.0
+const LOG_MARK_GAP := 6.0
 ## The close buttons' cross, in paper.
 const CROSS_ICON := Vector2(28, 28)
 ## The toast's mark at its left, and the room after it; it turns TOAST_TURN degrees, TOAST_TOP down
@@ -436,6 +445,9 @@ const MUTE_MARK := Vector2(34, 34)
 
 ## The dev cheats are on (main.gd): every meter shows, full, reading "∞" instead of amount / cap.
 var cheats: bool = false
+## The stamps of today's rules (main.gd): the log's raids kept under others cannot be replayed.
+var battle_rules: String = ""
+var expedition_rules: String = ""
 ## Plays the HUD's sounds (main.gd sets it): each button's tap by its kind (_button), the panels
 ## sliding, a refused press.
 var audio: Audio
@@ -611,7 +623,7 @@ var _housing_fill: Fill
 var _no_hangar: Label
 ## The progress fills' stripe tile (Fill), made with the first.
 var _fill_stripe: Texture2D
-## The three pages' strips of cards (_card_strip's), one shown at a time: the training page's (one card
+## The three pages' strips of cards (card_strip's), one shown at a time: the training page's (one card
 ## per unit type, in units.json order; it shows its producer's), the making page's and the research
 ## page's (a card per unit, shown while it is unlocked, then one per ability).
 var _train_strip: Control
@@ -678,6 +690,16 @@ var _chooser_list: VBoxContainer
 var _choices: Array[Choice] = []
 var _train_notice: Control
 var _train_notice_text: Label
+## The Battle log's button and its panel, whether it is open or opening, and its slide. The raids its
+## cards were built from: the base, how many it kept, and the newest with its time (_refresh_log).
+var _log_button: Button
+var _log: BattleLog
+var _log_open: bool = false
+var _log_tween: Tween
+var _log_state: BaseState
+var _log_count: int = -1
+var _log_newest: Dictionary = {}
+var _log_at: Variant = null
 var _gear_button: Button
 var _settings: PanelContainer
 var _settings_close: Button
@@ -1063,6 +1085,7 @@ func setup(catalog: Catalog) -> void:
 	add_child(_base_panels)
 	_build_menu()
 	_build_army_panel()
+	_build_battle_log()
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1080,6 +1103,7 @@ func setup(catalog: Catalog) -> void:
 	_build_build_button()
 	_build_train_button()
 	_build_expedition_button()
+	_build_log_button()
 	_build_settings()
 	_build_place_bar()
 	_build_info_panel()
@@ -1123,9 +1147,10 @@ func refresh(state: BaseState, selected_id: int, placing: bool, ghost_ok: bool, 
 
 	var has_selection := selected_id != 0 and state.buildings.has(selected_id)
 	_selected_id = selected_id if has_selection else 0
-	# Placing, painting or selecting a building in the world closes the build panel.
+	# Placing, painting or selecting a building in the world closes the build panel, and the log.
 	if placing or has_selection:
 		_slide_menu(false)
+		_slide_log(false)
 	# The army panel belongs to the building it opened on: placing, a deselection or another
 	# selection closes it.
 	if _army_page != ArmyPage.NONE and (placing or _selected_id != _army_id):
@@ -1154,6 +1179,8 @@ func refresh(state: BaseState, selected_id: int, placing: bool, ghost_ok: bool, 
 	_show_expedition()
 	if _menu_open:
 		_refresh_entries(state)
+	if _log_open:
+		_refresh_log(state)
 	if _info_panel.visible:
 		_refresh_info(state, state.buildings[selected_id])
 	# The preview runs for the info panel's picture only while the panel shows.
@@ -1189,8 +1216,8 @@ func apply_safe_area(inset: Rect2) -> void:
 	_root.offset_bottom = inset.end.y - full.y
 	# The build panel spans the screen's width and reaches its bottom edge, with its content
 	# padded into the safe area.
-	# The army panel likewise.
-	for padding: MarginContainer in [_menu_inset, _army_inset]:
+	# The army panel and the Battle log likewise.
+	for padding: MarginContainer in [_menu_inset, _army_inset, _log.inset()]:
 		padding.add_theme_constant_override("margin_left", roundi(inset.position.x))
 		padding.add_theme_constant_override("margin_right", roundi(full.x - inset.end.x))
 		padding.add_theme_constant_override("margin_bottom", roundi(full.y - inset.end.y))
@@ -1203,6 +1230,7 @@ func apply_safe_area(inset: Rect2) -> void:
 	_set_compact((inset.size.x - _info_panel.custom_minimum_size.x) / 2.0 < INFO_CLEAR_RIGHT)
 	_info_key = []
 	_army.custom_minimum_size.y = _menu.custom_minimum_size.y
+	_log.custom_minimum_size.y = _menu.custom_minimum_size.y
 	if _menu_open:
 		# Open, or opening: on the bottom edge at its own height, which the panel grows upward
 		# to. A slide under way was aimed at the old screen's bottom edge, so it stops here.
@@ -1213,6 +1241,10 @@ func apply_safe_area(inset: Rect2) -> void:
 		_army_tween.kill()
 		_army.offset_top = 0.0
 		_army.offset_bottom = 0.0
+	if _log_open:
+		_log_tween.kill()
+		_log.offset_top = 0.0
+		_log.offset_bottom = 0.0
 
 
 ## The device's safe area in `viewport`'s visible rect, as fit_safe_area fits it: the battle's HUD
@@ -1436,10 +1468,23 @@ func is_menu_open() -> bool:
 	return _menu_open
 
 
-## Whether a panel is open or sliding open: the build panel, the army panel or the settings panel
-## (main.gd ducks the base's ambience under it).
+## Whether a panel is open or sliding open: the build panel, the army panel, the Battle log or the
+## settings panel (main.gd ducks the base's ambience under it).
 func is_panel_open() -> bool:
-	return _menu_open or _army_page != ArmyPage.NONE or _settings.visible
+	return _menu_open or _army_page != ArmyPage.NONE or _log_open or _settings.visible
+
+
+## The Battle log's button, its panel, and whether it is open or opening.
+func log_button() -> Button:
+	return _log_button
+
+
+func battle_log() -> BattleLog:
+	return _log
+
+
+func is_log_open() -> bool:
+	return _log_open
 
 
 ## The gear, the settings panel's close button, and the panel's controls.
@@ -2128,6 +2173,8 @@ func _watch(state: BaseState) -> void:
 	# building, is not closed by the deselection).
 	_counted = null
 	_info_key = []
+	_log_state = null
+	_log_newest = {}
 	_close_army()
 
 
@@ -2993,7 +3040,7 @@ func _build_stat_row() -> void:
 	row.root.custom_minimum_size = Vector2(0, STAT_HEIGHT)
 	row.root.add_theme_constant_override("separation", 10)
 	_info_rows.add_child(row.root)
-	row.mark = _spacer(row.root, Vector2.ONE * STAT_MARK)
+	row.mark = spacer(row.root, Vector2.ONE * STAT_MARK)
 	row.mark_index = _stat_art.add_icon(row.mark, "")
 	row.label = Label.new()
 	row.label.theme_type_variation = &"InfoDetail"
@@ -3013,7 +3060,7 @@ func _build_stat_row() -> void:
 	row.value = Label.new()
 	row.value.theme_type_variation = &"InfoDetail"
 	value.add_child(row.value)
-	row.chevron = _spacer(value, Vector2.ONE * CHEVRON_SIZE)
+	row.chevron = spacer(value, Vector2.ONE * CHEVRON_SIZE)
 	_stat_art.add_icon(row.chevron, "chevron")
 	row.next = Label.new()
 	row.next.theme_type_variation = &"InfoNext"
@@ -3234,9 +3281,15 @@ func _set_compact(compact: bool) -> void:
 	_build_button.offset_left = _build_button.offset_right - build.x
 
 
+## Whether nothing owns the screen's bottom edge: no placing, and no bottom panel (the build panel,
+## the army panel, the Battle log) open.
+func _bottom_free() -> bool:
+	return not _place_bar.visible and not _menu_open and _army_page == ArmyPage.NONE and not _log_open
+
+
 ## Build and Train show together: not while placing, nor while a bottom panel owns the bottom edge.
 func _show_buttons() -> void:
-	var shown := not _place_bar.visible and not _menu_open and _army_page == ArmyPage.NONE
+	var shown := _bottom_free()
 	_build_button.visible = shown
 	_train_button.visible = shown
 
@@ -3292,7 +3345,7 @@ func _build_menu() -> void:
 	_close_button.pressed.connect(func() -> void: _slide_menu(false))
 	tabs.add_child(_close_button)
 
-	var cards := _card_strip(column, _menu)
+	var cards := card_strip(column, _menu)
 	_entry_scroll = cards.get_parent().get_parent() as ScrollContainer
 	_strip_fade = _entry_scroll.get_parent().get_child(1) as StripFade
 	_locked_material = ShaderMaterial.new()
@@ -3313,7 +3366,7 @@ func _build_menu() -> void:
 ## (STRIP_ROOM); and over it its fade (StripFade), which carries on the halftone of `panel`, the
 ## docked panel it lies on. The scroll is the row's parent's parent, the fade the scroll's next
 ## sibling.
-func _card_strip(parent: Control, panel: Control) -> HBoxContainer:
+static func card_strip(parent: Control, panel: Control) -> HBoxContainer:
 	var strip := MarginContainer.new()
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	strip.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -3445,7 +3498,7 @@ func _build_card(tint: String, alternate: int, title: String) -> BuildCard:
 	lock.offset_top = LOCK_TOP
 	lock.rotation_degrees = LOCK_TURN
 	lock.pivot_offset_ratio = Vector2(0.5, 0.5)
-	card.art.add_icon(_spacer(lock, Vector2.ONE * LOCK_STRIP_ICON), "lock", PAPER)
+	card.art.add_icon(spacer(lock, Vector2.ONE * LOCK_STRIP_ICON), "lock", PAPER)
 	card.lock_text = Label.new()
 	card.lock_text.theme_type_variation = &"InkLockText"
 	lock.add_child(card.lock_text)
@@ -3470,8 +3523,8 @@ func _build_card(tint: String, alternate: int, title: String) -> BuildCard:
 	# A slot per resource, in catalog order: the room before it (but the first shown), its icon's
 	# room and its amount; _show_cost shows a cost's.
 	for res: String in _catalog.resources:
-		card.cost_gaps[res] = _spacer(cost_row, Vector2.ZERO)
-		card.cost_icons[res] = _spacer(cost_row, COST_ICON)
+		card.cost_gaps[res] = spacer(cost_row, Vector2.ZERO)
+		card.cost_icons[res] = spacer(cost_row, COST_ICON)
 		card.art.add_icon(card.cost_icons[res], res)
 		card.costs[res] = _card_label(cost_row, "", &"InkCardCost")
 		card.amounts[res] = 0
@@ -3482,11 +3535,11 @@ func _build_card(tint: String, alternate: int, title: String) -> BuildCard:
 	last_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	last_row.add_theme_constant_override("separation", 4)
 	lines.add_child(last_row)
-	card.clock = _spacer(last_row, Vector2.ONE * CLOCK_SIZE)
+	card.clock = spacer(last_row, Vector2.ONE * CLOCK_SIZE)
 	card.art.add_icon(card.clock, "clock")
 	card.line = _card_label(last_row, "", &"InkCardTime")
 	card.art.line = card.line
-	card.extra_icon = _spacer(last_row, Vector2.ONE * CLOCK_SIZE)
+	card.extra_icon = spacer(last_row, Vector2.ONE * CLOCK_SIZE)
 	card.extra_icon.visible = false
 	card.art.add_icon(card.extra_icon, "army")
 	card.extra = _card_label(last_row, "", &"InkCardTime")
@@ -3604,13 +3657,18 @@ static func framed(texture: Texture2D, crop: Rect2) -> AtlasTexture:
 
 
 ## An empty control `size` big in `parent`: room in a row for something the card draws there.
+static func spacer(parent: Control, size: Vector2) -> Control:
+	var room := Control.new()
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	room.custom_minimum_size = size
+	room.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	parent.add_child(room)
+	return room
+
+
+## spacer() under the name target_sheet.gd still calls it by.
 static func _spacer(parent: Control, size: Vector2) -> Control:
-	var spacer := Control.new()
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	spacer.custom_minimum_size = size
-	spacer.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	parent.add_child(spacer)
-	return spacer
+	return spacer(parent, size)
 
 
 ## Top right: the gear, which opens the settings panel under it, the HUD's panel shape at
@@ -3788,10 +3846,88 @@ func _add_badge(button: Button, at: Vector2) -> Label:
 	return count
 
 
-## The Expedition button shows but while placing and while a bottom panel (the build panel or the
-## army panel) is open across its corner.
+## The Expedition button and the Battle log's show but while placing and while a bottom panel (the
+## build panel, the army panel or the Battle log) is open: it lies across Expedition's corner, and
+## the panels take each other's place, so none opens over another.
 func _show_expedition() -> void:
-	_expedition_button.visible = not _place_bar.visible and not _menu_open and _army_page == ArmyPage.NONE
+	_expedition_button.visible = _bottom_free()
+	_log_button.visible = _expedition_button.visible
+
+
+## Top right, under the gear, away from the bottom corners' buttons: opens the Battle log. Paper, a
+## secondary button, with the damage mark, a blast, at its left, sinking with it.
+func _build_log_button() -> void:
+	_log_button = _button("LOG", LOG_SIZE, &"LogButton")
+	_log_button.pressed.connect(func() -> void: _slide_log(true))
+	_base.add_child(_log_button)
+	_log_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_log_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_log_button.offset_left = -MARGIN - LOG_SIZE.x
+	_log_button.offset_right = -MARGIN
+	_log_button.offset_top = MARGIN + CLOSE_SIZE.y + LOG_GAP
+	_log_button.offset_bottom = _log_button.offset_top + LOG_SIZE.y
+	var mark := HudIcon.new()
+	mark.kind = "damage"
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.position = Vector2(LOG_MARK_LEFT, (LOG_SIZE.y - LOG_MARK) / 2.0)
+	mark.size = Vector2.ONE * LOG_MARK
+	_card_body(_log_button).add_child(mark)
+
+
+## The Battle log (BattleLog), docked as the build panel is and in its place. Built hidden;
+## _slide_log shows it.
+func _build_battle_log() -> void:
+	_log = BattleLog.new()
+	_log.heard = _on_card_input
+	_log.setup(_catalog, _theme)
+	_log.visible = false
+	_base_panels.add_child(_log)
+	_log.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_log.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_log.offset_left = 0.0
+	_log.offset_right = 0.0
+	_log.offset_top = 0.0
+	_log.offset_bottom = 0.0
+	_log.closed.connect(func() -> void:
+		_tap(&"ui_tap_soft")
+		_slide_log(false))
+	_log.replay_pressed.connect(func(row: BattleLogRow) -> void:
+		_tap(&"ui_tap")
+		replay_pressed.emit(row))
+
+
+## Slides the Battle log up or down as _slide_menu does the build panel, a selected building let go
+## first. It stays open behind a replay, whose battle hides the whole HUD, so leaving the replay
+## comes back to it.
+func _slide_log(open: bool) -> void:
+	if open == _log_open:
+		return
+	if open and _selected_id != 0:
+		close_pressed.emit()
+	_log_open = open
+	_show_buttons()
+	if visible:
+		audio.play(&"ui_open" if open else &"ui_close")
+	if open and _state != null:
+		_refresh_log(_state)
+	_log_tween = _slide(_log, open, _log_tween)
+	_show_expedition()
+
+
+## The log's rows from the base's raids (BattleLogRow.of_raids), built again only when the raids
+## changed: another base, another raid kept, or the newest's time moved (a clock set back moves them
+## all); else its words for how long ago.
+func _refresh_log(state: BaseState) -> void:
+	var count := state.raids.size()
+	var newest: Dictionary = state.raids[count - 1] if count > 0 else _NO_COST
+	if state == _log_state and count == _log_count and is_same(newest, _log_newest) and newest.get("at") == _log_at:
+		_log.tick(state.now)
+		return
+	_log_state = state
+	_log_count = count
+	_log_newest = newest
+	_log_at = newest.get("at")
+	_log.show_rows(BattleLogRow.of_raids(_catalog, state.raids, battle_rules, expedition_rules), state.now)
 
 
 ## The army panel (docs/reference/hud.md, **Army panel**): docked as the build panel is, the screen's
@@ -3902,7 +4038,7 @@ func _build_army_body(parent: Control) -> void:
 	_chooser_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_chooser_list.add_theme_constant_override("separation", CHOICE_GAP)
 	chooser.add_child(_chooser_list)
-	var train_row := _card_strip(body, _army)
+	var train_row := card_strip(body, _army)
 	_train_strip = train_row.get_parent().get_parent().get_parent() as Control
 	for unit: String in _catalog.unit_types():
 		var units := _catalog.units_of_producer(_catalog.unit_producer(unit))
@@ -3910,7 +4046,7 @@ func _build_army_body(parent: Control) -> void:
 		card.card.button.pressed.connect(_on_train_card.bind(unit))
 		train_row.add_child(card.card.button)
 		_train_cards[unit] = card
-	var make_row := _card_strip(body, _army)
+	var make_row := card_strip(body, _army)
 	_make_strip = make_row.get_parent().get_parent().get_parent() as Control
 	var abilities := _catalog.ability_types()
 	for k: int in abilities.size():
@@ -3918,7 +4054,7 @@ func _build_army_body(parent: Control) -> void:
 		card.card.button.pressed.connect(_on_make_card.bind(abilities[k]))
 		make_row.add_child(card.card.button)
 		_make_cards[abilities[k]] = card
-	var research_row := _card_strip(body, _army)
+	var research_row := card_strip(body, _army)
 	_research_strip = research_row.get_parent().get_parent().get_parent() as Control
 	var units := _catalog.unit_types()
 	for k: int in units.size():
@@ -4443,12 +4579,12 @@ func _build_upgrade_button(parent: Control) -> void:
 	_upgrade_details.add_theme_constant_override("separation", int(UPGRADE_SEPARATION))
 	_upgrade_lines.add_child(_upgrade_details)
 	for res: String in _catalog.resources:
-		_upgrade_gaps[res] = _spacer(_upgrade_details, Vector2(UPGRADE_GAP, 0))
-		_upgrade_icons[res] = _spacer(_upgrade_details, COST_ICON)
+		_upgrade_gaps[res] = spacer(_upgrade_details, Vector2(UPGRADE_GAP, 0))
+		_upgrade_icons[res] = spacer(_upgrade_details, COST_ICON)
 		_upgrade_art.add_icon(_upgrade_icons[res], res)
 		_upgrade_costs[res] = _card_label(_upgrade_details, "", &"UpgradeCost")
-	_spacer(_upgrade_details, Vector2(UPGRADE_GAP, 0))
-	_upgrade_clock = _spacer(_upgrade_details, Vector2.ONE * CLOCK_SIZE)
+	spacer(_upgrade_details, Vector2(UPGRADE_GAP, 0))
+	_upgrade_clock = spacer(_upgrade_details, Vector2.ONE * CLOCK_SIZE)
 	_upgrade_art.add_icon(_upgrade_clock, "clock")
 	_upgrade_time = _card_label(_upgrade_details, "", &"UpgradeCost")
 	_upgrade_reason = _card_label(_upgrade_details, "", &"InkCardStrip")
@@ -4751,6 +4887,10 @@ func _make_theme() -> Theme:
 	notice.turn = LOCK_TURN
 	ui.set_type_variation(&"LockNotice", &"PanelContainer")
 	ui.set_stylebox("panel", &"LockNotice", notice)
+	# The Battle log's button: paper, room at its left for its mark.
+	var log_box := _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL, Vector2.ONE * BUTTON_MARGIN)
+	log_box.content_margin_left = LOG_MARK_LEFT + LOG_MARK + LOG_MARK_GAP
+	_ink_button(ui, &"LogButton", log_box, spaced, TAB_TEXT, 0, INK)
 	_ink_button(ui, &"GearButton", _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL,
 		Vector2.ONE * BUTTON_MARGIN), DISPLAY_FONT, 28, 0, INK)
 	# The cards (InkCard...), the build panel's and the army panel's: paper with the category's header
@@ -4842,6 +4982,26 @@ func _make_theme() -> Theme:
 	# words, outlined over its fill.
 	_label_variation(ui, &"InfoNext", 19, GOLD, 0)
 	_label_variation(ui, &"ProgressText", 20, TEXT, 2.5)
+
+	# The Battle log (BattleLog): its cards, paper as the build cards, turned as they are, the header
+	# block in the raid orange with its band; the destruction and its word in paper outlined in ink over
+	# the block; Replay, cyan, the safe choice, in the tabs' type; a refused one's reason in paper on its
+	# red strip, its two lines close together.
+	for alternate: int in 2:
+		var log_card := _ink(PAPER, Color.TRANSPARENT, 0.0, BORDER, SHADOW_CARD, Vector2.ZERO)
+		log_card.turn = CARD_TURNS[alternate]
+		log_card.offset = Vector2(0, CARD_DROP * alternate)
+		log_card.header = BattleLog.HEADER
+		log_card.header_fill = RAID
+		log_card.header_band = RAID_BAND
+		ui.set_type_variation(BattleLog.card_variation(alternate), &"Panel")
+		ui.set_stylebox("panel", BattleLog.card_variation(alternate), log_card)
+	_label_variation(ui, &"LogFigure", 34, TEXT, 5, spaced)
+	_label_variation(ui, &"LogFigureWord", 17, TEXT, 2.5)
+	_label_variation(ui, &"LogReason", 17, TEXT, 0)
+	ui.set_constant("line_spacing", &"LogReason", -1)
+	_ink_button(ui, &"ReplayButton", _ink(ACCENT, ACCENT_BAND, SLANT, BORDER, SHADOW_SMALL,
+		Vector2.ONE * BUTTON_MARGIN), spaced, TAB_TEXT, 0, INK)
 
 	# Settings: the rows' names; the volume sliders, a thick slanted trough as the meters' that a yellow
 	# fill fills up to a square paper knob; Mute, a button that says its state: paper with ink words

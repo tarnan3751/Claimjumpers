@@ -62,6 +62,18 @@ static func duration(seconds: int) -> String:
 	return "%ds" % total
 
 
+## How long ago, in its largest unit alone, so it is rarely set again:
+## 40 -> "Just now", 300 -> "5m ago", 9000 -> "2h ago", 200000 -> "2d ago"
+static func ago(seconds: int) -> String:
+	if seconds < 60:
+		return "Just now"
+	if seconds < 3600:
+		return "%dm ago" % (seconds / 60)
+	if seconds < 86400:
+		return "%dh ago" % (seconds / 3600)
+	return "%dd ago" % (seconds / 86400)
+
+
 ## {"metal": 150, "crystal": 20} -> "150 Metal  20 Crystal", named from the catalog.
 static func cost(costs: Dictionary, catalog: Catalog) -> String:
 	if costs.is_empty():

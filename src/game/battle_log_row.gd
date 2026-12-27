@@ -1,0 +1,69 @@
+class_name BattleLogRow
+extends RefCounted
+## One battle as the Battle log shows it (docs/reference/hud.md, **Battle log**): plain values, so
+## the panel (BattleLog) does not know where its rows come from. Today every row is a raid the base
+## kept (of_raids). It is presentation: nothing here is saved, and nothing changes through it.
+
+## Why a battle fought under rules that have changed since cannot be replayed.
+const OLDER_RULES := "Fought under\nolder rules"
+
+## The battle's place in BaseState.raids, which its replay is opened by (BaseState.raid_setup).
+var index: int = -1
+## What was attacked, and who or what it is.
+var title: String
+var subtitle: String
+var stars: int
+## Percent.
+var destruction: int
+## What the raid took, by resource.
+var loot: Dictionary[String, int] = {}
+## When it was fought, in unix seconds.
+var at: int
+## Whether it can be replayed, and why not when it cannot: two short lines.
+var replayable: bool = true
+var reason: String
+
+
+## Whether `raid`, one of BaseState.raids, was laid out and fought under today's rules: the string it
+## carries is the one they give for a raid of its kind, `expedition_rules` for an expedition's, kept
+## without its defender, and `battle_rules` for any other (main.gd's, docs/reference/battle.md, **The
+## rules' stamp**). A raid kept before the game stamped them so was fought under older rules.
+static func is_current(raid: Dictionary, battle_rules: String, expedition_rules: String) -> bool:
+	return str(raid.get("battle_rules", "")) == (expedition_rules if raid.has("expedition") else battle_rules)
+
+
+## A row per raid of `raids` (BaseState.raids), the newest first, replayable when it is current. A
+## saved raid is loaded unchecked (BaseState.from_dict), so one with no battle or no result is passed
+## over.
+static func of_raids(catalog: Catalog, raids: Array[Dictionary], battle_rules: String,
+		expedition_rules: String) -> Array[BattleLogRow]:
+	var rows: Array[BattleLogRow] = []
+	for i: int in range(raids.size() - 1, -1, -1):
+		var raid := raids[i]
+		if typeof(raid.get("battle")) != TYPE_DICTIONARY or typeof(raid.get("result")) != TYPE_DICTIONARY:
+			continue
+		var battle: Dictionary = raid["battle"]
+		var result: Dictionary = raid["result"]
+		var row := BattleLogRow.new()
+		row.index = i
+		row.title = "Enemy base"
+		if typeof(raid.get("expedition")) == TYPE_DICTIONARY:
+			var field: Dictionary = raid["expedition"]
+			row.title = RaidTargets.colony_name(maxi(0, BattleMath.whole(battle.get("seed"))))
+			row.subtitle = RaidTargets.OUTPOST_OWNER
+			var band := Sector.band_of(catalog, BattleMath.whole(field.get("seed")),
+				BattleMath.whole(field.get("epoch")), BattleMath.whole(field.get("index")))
+			if not band.is_empty():
+				row.subtitle += " · CC %d" % OutpostGenerator.outpost_cc(catalog, band, BattleMath.whole(field.get("cc")))
+		row.stars = clampi(BattleMath.whole(result.get("stars")), 0, 3)
+		row.destruction = clampi(BattleMath.whole(result.get("destruction")), 0, 100)
+		if typeof(result.get("loot")) == TYPE_DICTIONARY:
+			var taken: Dictionary = result["loot"]
+			for res: String in catalog.resources:
+				row.loot[res] = maxi(0, BattleMath.whole(taken.get(res, 0)))
+		row.at = maxi(0, BattleMath.whole(raid.get("at")))
+		row.replayable = is_current(raid, battle_rules, expedition_rules)
+		if not row.replayable:
+			row.reason = OLDER_RULES
+		rows.append(row)
+	return rows
