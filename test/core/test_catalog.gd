@@ -977,7 +977,7 @@ func test_shipped_online_rules() -> void:
 	var catalog := Catalog.load_default()
 	assert_eq(catalog.load_error, "")
 	# The shape only: the numbers are there to be tuned.
-	for section: String in ["matchmaking", "attack", "shield", "raids", "alliance", "chat", "league"]:
+	for section: String in ["matchmaking", "attack", "shield", "raids", "alliance", "chat", "donations", "league"]:
 		assert_eq(typeof(catalog.online.get(section)), TYPE_DICTIONARY, section)
 	assert_eq(typeof(catalog.online["matchmaking"]["min_cc"]), TYPE_INT, "an int, not JSON's float")
 	assert_false((catalog.online["league"]["tiers"] as Array).is_empty())
@@ -989,6 +989,8 @@ func test_shipped_online_rules() -> void:
 	for res: String in rules["cost"]:
 		var room := int((catalog.level_stats(Catalog.HQ_TYPE, cc)["storage"] as Dictionary).get(res, 0))
 		assert_true(int(rules["cost"][res]) <= room, "%d %s in %d" % [rules["cost"][res], res, room])
+	for unit: String in catalog.unit_types():
+		assert_true(catalog.unit_housing(unit) <= int(catalog.online["donations"]["giver_housing"]), "a %s can be given" % unit)
 
 
 func test_a_catalog_without_online_rules_has_none() -> void:
@@ -1050,6 +1052,14 @@ func test_validation_reports_bad_online_rules() -> void:
 			online["chat"]["line_max"] = 401,
 		"at most 400 and symbols a text": func(online: Dictionary) -> void:
 			online["chat"]["symbols"] = [],
+		"online.alliance.building needs a capacity": func(online: Dictionary) -> void:
+			online["alliance"]["building"] = "silo",
+		"online.donations must be an object": func(online: Dictionary) -> void:
+			online.erase("donations"),
+		"online.donations.giver_housing must be": func(online: Dictionary) -> void:
+			online["donations"]["giver_housing"] = 0,
+		"online.donations.open_seconds must be at least": func(online: Dictionary) -> void:
+			online["donations"]["open_seconds"] = 99,
 		"online.league.max_shift must be": func(online: Dictionary) -> void:
 			online["league"]["max_shift"] = 21,
 		"online.league.stars_pct must be": func(online: Dictionary) -> void:

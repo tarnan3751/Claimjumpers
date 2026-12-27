@@ -263,6 +263,7 @@ decision still open, and the file exists so that settling one is a data change.
                 "refused_words": [], "emblem_shapes": 12, "emblem_colours": 8,
                 "requests_player": 5, "requests_alliance": 50 },
   "chat": { "line_max": 160, "lines": 5, "seconds": 15, "symbols": "ıŁłŒœŠšŸŽž…" },
+  "donations": { "wait_seconds": 1800, "open_seconds": 28800, "giver_housing": 25 },
   "league": { "start_points": 1000, "win_points": 30, "loss_points": 20, "gap_per_point": 20,
               "max_shift": 20, "stars_pct": [0, 34, 67, 100],
               "tiers": [ { "name": "Drifter", "points": 0, "bonus_pct": 2 },
@@ -289,7 +290,7 @@ decision still open, and the file exists so that settling one is a data change.
 | `raids.spread_seconds` | How much later than that it may fall, drawn. |
 | `raids.housing_pct` | The least and the most a raider's army fills of the housing a base of its level has: two whole percents, up to 100. |
 | `raids.kinds` | How many types of unit such an army has at most, at least 1. |
-| `alliance.building`, `building_level` | What a base needs to found an alliance or join one: a building type and the level it must have reached. |
+| `alliance.building`, `building_level` | What a base needs to found an alliance or join one: a building type and the level it must have reached. Its `capacity` at each level, at least 1, is the housing it has for units other members give. |
 | `alliance.cost` | What founding takes, by resource; no more than a Command Center of the level that building asks for stores, so whoever has it can hold the cost. |
 | `alliance.members` | The most members, the leader included. |
 | `alliance.name_min`, `name_max`, `name_symbols` | A name's length in characters (`name_max` at most 100), and what it may hold beside ASCII letters, digits and spaces. |
@@ -300,6 +301,9 @@ decision still open, and the file exists so that settling one is a data change.
 | `chat.line_max` | The longest line of an alliance's chat, in characters, 400 at most (`Catalog.MAX_CHAT_LINE`), so one message of a server's socket holds it whatever is in it. |
 | `chat.lines`, `seconds` | How many lines a player may say in how long. |
 | `chat.symbols` | What a line may hold beside ASCII and Latin-1: the other characters the HUD's body font draws. |
+| `donations.wait_seconds` | How long after asking for units a player may ask again. |
+| `donations.open_seconds` | How long units can be given for a request; at least `wait_seconds`. |
+| `donations.giver_housing` | The most housing one member gives for one request; the shipped value is the largest unit's, so every unit can be given. |
 | `league.start_points` | A new player's points. An attack only moves points between two players, so without a start above 0 there would be none to move. |
 | `league.win_points`, `loss_points` | What the attacker gains for a three-star win and loses for a defeat, between players of equal points. |
 | `league.gap_per_point`, `max_shift` | Each `gap_per_point` (at least 1) points the defender stands above the attacker adds one to a win and takes one off a loss, up to `max_shift`; below, the reverse. `max_shift` is at most `win_points` and `loss_points`; in the shipped file it is `loss_points` (`test_catalog.gd` holds it to that), so that a defence's gain dies out with the gap (`online-rules.md`, **League points**). |

@@ -2,12 +2,12 @@
 
 The server's rules for an attack on another player's base: who can be met, beginning an attack,
 settling it for both sides, shields and league points, the raids of simulated players on one who is
-away, revenge, and alliances and their chat. They are core code (`src/core/online/`), so
+away, revenge, and alliances, their chat and the units their members give each other. They are core code (`src/core/online/`), so
 every host runs the same ones: the in-process stand-in for a server, a local server, the real one.
 A host stores objects, tells the time, draws the seeds and moves messages; it decides nothing.
 Every number is in `data/online.json` (`data-format.md`), untuned.
 
-Not here: donations. The economy of an uploaded base is trusted;
+The economy of an uploaded base is trusted;
 whether a server checks it command by command is open (`docs/project_overview.md` §3.2), and
 `BaseSnapshot.check_save` below catches impossible bases only.
 
@@ -32,7 +32,7 @@ JSON, every number a float; what comes out holds ints.
 | --- | --- | --- |
 | `base` | the user, the user | The save (`BaseState.to_dict`) without `raids`, with `rev` (one up at each write), `seq` (the number of the last event in it, always its `online.seq`) and `device` (the one that wrote it). `BaseSnapshot.stored` and `stored_state` build it and `BaseState.from_dict` loads it as it is. |
 | `player` | the user, the user | The public card: `user_id`, `name`, `cc`, `points`, `tier`. `BaseSnapshot.card_of` builds it. |
-| `guard` | the user, the user | `user_id`; `shield_until`; `last_seen`; `device`, the active one; `lock`, the attack open on this player, `{"attacker", "attack_id", "until"}` or `{}`; `attacking`, the attack this player has open, `{"attack_id", "until"}` or `{}`. `AttackRules.new_guard` builds a new player's. |
+| `guard` | the user, the user | `user_id`; `shield_until`; `last_seen`; `device`, the active one; `lock`, the attack open on this player, `{"attacker", "attack_id", "until"}` or `{}`; `attacking`, the attack this player has open, `{"attack_id", "until"}` or `{}`. `AttackRules.new_guard` builds a new player's. Once they have given units, `gifts`, how often. |
 | `attacks` | the attack id, no user (`""`) | `attack_id`; `attacker` and `defender`, user ids; `setup`, the frozen battle (`battle.md`, **The setup and the commands**), its `commands` empty; `commands` and `result`, the battle fought (`[]` and `{}` until then); `battle_rules`, the stamp of the rules that play it; `begun_at`, `expires_at`; `state`, `open`, `settled` or `expired`; `answer`, what closing it gave. A revenge has `revenge_of` more, the id of the attack it avenges. |
 | `offers` | the user, the user | The players this one may scout and attack: `user_id`; `targets`, the ids of the set they hold; `offered_at`, when it was offered; `attacked_at`, when an attack was begun from it, 0 for none yet; `fought`, whether that one was fought. The host keeps it; `check_offered`, `is_offer_over` and `refresh_seconds_left` read it. |
 | `inbox` | the user, the user | The host's own, no rule reads it: `user_id` and `events`, the events above that the player's client has not shown to have applied, oldest first; and `tied`, `{"at", "account", "seq"}`, while a `link` made by the host has not been shown either: its number, and what the base said of itself before it (`online.md`, **The base in step**). |
@@ -42,6 +42,7 @@ JSON, every number a float; what comes out holds ints.
 | `alliance` | the alliance's id, no user | `alliance_id`, `name`, `description`, `open`, `emblem` (`shape`, `colour`), `creator_id`, `created_at`; `points`, the members' added up; `members`, in the order they came, each `user_id`, `role`, `joined_at`, `points`; `requests`, oldest first, each `user_id`, `at`. |
 | `alliance_name` | the name in lower case, no user | `alliance_id`. There is one for a name, which is what makes the name one alliance's. |
 | `member` | the user, the user | `user_id`; `alliance_id`, `""` for none; `requests`, the ids of the alliances they have asked to join. |
+| `unit_request` | the user, the user | The player's last request for units (`DonationRules`): `user_id`; `alliance_id`, where it was made; `asked_at`; `room`, the housing it is for; `gifts`, in the order they came, each `user_id`, `at`, `units`. |
 
 A card has `alliance` (`id`, `name`, `emblem`) while the player is in one, and no such key else.
 
@@ -466,6 +467,62 @@ identity to an account, `registerBeforeImportFacebookFriends` and `…SteamFrien
 `registerBeforeEvent`. What each could show to another player is to be read before the adapter.
 
 Direct messages need no hook of their own: they are a type of `ChannelJoin`, which lets in the alliance's room alone.
+
+## Donations (`donation_rules.gd`)
+
+A member asks their alliance for units, others give some out of their army, and the receiver holds them apart
+(`core-economy.md`, **Reinforcements**) until an attack on a player, over `donations` in `data/online.json`. The answers
+have one key more, `request`, the request as it is afterwards.
+
+**Room.** `capacity(state)` is the `capacity` of the finished Beacon (`alliance.building`) at its level. The Hangars have no
+part in it.
+
+**Asking.** `ask` makes the player's request, whatever unit it may be answered with, for as much as the Beacon has room for at that
+moment; the room asked for stays that. There is one a player: the next, `wait_seconds` later at the soonest, takes its
+place, and `asked_at` tells one from the other. The wait is the player's, whatever alliance they asked in.
+
+**A request is open** (`is_open`) for `open_seconds`, while its room is not given and while its player is in the alliance
+it was made in without having left since: `asked_at` is not before they last came in. So nothing has to be written when
+somebody leaves or is put out. What they were given stays with them.
+
+**Giving.** `give` takes what the client sent, which member, the `asked_at` of the request meant, and the `rev` of the stored base the giver's device knows it is giving out of. A member gives once a
+request, any mix, up to `giver_housing` of housing and what there is room for, all of it or none. Room is the
+request's and the Beacon's, whichever is less, since another base may have taken the place of the one that asked. A type
+the receiver has not unlocked can be given; it fights at level 1. The giver gets nothing for it but their name on
+the gift.
+
+| Code | When |
+| --- | --- |
+| `not_in_alliance` | The player asking, or giving, is no member. |
+| `asked_lately` | `wait_seconds` have not passed (`ask_at`). |
+| `needs_beacon`, `reinforcements_full` | The stored base has no Beacon, or no room in it. |
+| `own_request`, `no_such_request` | A gift to oneself; for a request there is not, that is over, or another took the place of. |
+| `already_gave` | This member has given for this request, which is also what a repeated gift meets. |
+| `request_full` | Nothing more fits. |
+| `bad_gift`, `gift_too_large` | Not whole counts above 0 of known units; more housing than a member gives, or than is left. |
+| `attack_open` | The giver has an attack open. |
+| `not_enough_units` | They are not in the giver's army now; units in training are not. |
+| `base_moved_on` | The giver's stored base is not at that `rev`. |
+
+**Exactly once.** The writes are both bases, the request and the giver's guard, and the events `units_given` and
+`reinforced`, each its base's next. A repeat is `already_gave` for as long as the request stands and `no_such_request` after it.
+
+- **A gift that comes late**, held back on its way until its device has given up on it, brought its base in step without it and
+  gone on with the units, is of a stored base that has moved on: every upload raises `rev`. It gives nothing.
+
+- **An attack that is open** was frozen with the giver's whole army in it, so a unit given meanwhile would fight and be
+  given both. Beginning one reads the base and writes the guard, and a gift the other way round: two servers could let each
+  past the other. So a gift counts itself in the guard, `gifts`, and one of the two is a conflict, as long as the version a write expects is
+  the one its request read first (`online.md`, **The RPCs**), and the guard is read before the base. The count is there
+  because a version is made of the value: `last_seen` alone, set again in the same second, would be the same.
+- **The receiver's base is written at the time it stands at**, and not moved on to now. A raid of a time away
+  falls no earlier than the stored base's time (**Raids by simulated players**), so moving it would put raids off: in 200
+  absences of 8 hours, with a gift half an hour before the end, every first raid shifted and 105 never fell. A gift and a
+  raid's loss touch nothing in common and leave the same base in either order.
+- **Any other two at once** meet on a base or on the request, or are the same as one after the other.
+
+**Simulated players** have no base in this: `give` takes `{}` for theirs, their units are made up as they are given and gone as
+they are taken, and `asked` makes their request.
 
 ## Determinism
 

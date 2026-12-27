@@ -686,6 +686,7 @@ func _read_online(rules: Dictionary) -> PackedStringArray:
 		"alliance": {"building_level": 1, "members": 1, "name_min": 1, "name_max": 1, "description_max": 0,
 			"emblem_shapes": 1, "emblem_colours": 1, "requests_player": 1, "requests_alliance": 1},
 		"chat": {"line_max": 1, "lines": 1, "seconds": 1},
+		"donations": {"wait_seconds": 1, "open_seconds": 1, "giver_housing": 1},
 		"league": {"start_points": 0, "win_points": 0, "loss_points": 0, "gap_per_point": 1, "max_shift": 0},
 	}
 	for section: String in minimums:
@@ -717,6 +718,8 @@ func _read_online(rules: Dictionary) -> PackedStringArray:
 	problems.append_array(_check_alliance(rules["alliance"]))
 	if int(rules["chat"]["line_max"]) > MAX_CHAT_LINE or typeof(rules["chat"].get("symbols")) != TYPE_STRING:
 		problems.append("online.chat.line_max must be at most %d and symbols a text" % MAX_CHAT_LINE)
+	if int(rules["donations"]["open_seconds"]) < int(rules["donations"]["wait_seconds"]):
+		problems.append("online.donations.open_seconds must be at least wait_seconds")
 	var league: Dictionary = rules["league"]
 	if int(league["max_shift"]) > mini(int(league["win_points"]), int(league["loss_points"])):
 		problems.append("online.league.max_shift must be at most win_points and loss_points")
@@ -748,6 +751,12 @@ func _check_alliance(rules: Dictionary) -> PackedStringArray:
 	var building: Variant = rules.get("building")
 	if typeof(building) != TYPE_STRING or not has_type(building) or int(rules["building_level"]) > max_level(building):
 		problems.append("online.alliance.building must be a building type with that building_level")
+	else:
+		for level: int in range(1, max_level(building) + 1):
+			var room: Variant = level_stats(building, level).get("capacity")
+			if not _is_whole(room) or int(room) < 1:
+				problems.append("online.alliance.building needs a capacity at every level")
+				break
 	if int(rules["name_max"]) < int(rules["name_min"]) or int(rules["name_max"]) > 100:
 		problems.append("online.alliance.name_max must be from name_min to 100")
 	if typeof(rules.get("name_symbols")) != TYPE_STRING:

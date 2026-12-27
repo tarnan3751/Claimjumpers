@@ -136,7 +136,8 @@ static func roomy_catalog(designs: Dictionary) -> Catalog:
 ## 60 to submit; a shield of 100, 200 and 300 s by stars, 50 s of it an attack's cost, 1000 s for a
 ## new player; at most three raids an absence, each 300 s after the player was seen or the last one ended and
 ## up to 50 s later, by two kinds of unit filling 50 to 100% of the housing; 500 points to start, 30 a win and 20 a loss, shifted 1 per 10 points of gap up to
-## 10; 40, 70 and 100% by stars; tier 1 from 0 points with a 10% bonus, tier 2 from 600 with 20%.
+## 10; 40, 70 and 100% by stars; units asked for every 100 s, given for 500 s, 6 housing a giver, held in the
+## Hangar's capacity, which stands for the Beacon; tier 1 from 0 points with a 10% bonus, tier 2 from 600 with 20%.
 static func online_catalog(change: Callable = Callable()) -> Catalog:
 	var online: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ONLINE))
 	if change.is_valid():

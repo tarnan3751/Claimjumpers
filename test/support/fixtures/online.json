@@ -48,6 +48,11 @@
     "seconds": 10,
     "symbols": "’–"
   },
+  "donations": {
+    "wait_seconds": 100,
+    "open_seconds": 500,
+    "giver_housing": 6
+  },
   "league": {
     "start_points": 500,
     "win_points": 30,
