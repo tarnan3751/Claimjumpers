@@ -199,7 +199,7 @@ area**), every other part. The root comes after the panel, so its parts draw ove
 | League button | top right, under the Log button, 14 px below it (`LEAGUE_GAP`), the same size and look | The league's mark (the gold chevron turned up, 28 across) and the player's points in Bangers 27, "1,000", compact from 100,000 on ("101K"). Opens the league (**League**). Hidden with Log, and while there is no card of the player's from a server: with no backend, before the first sync, and once the sync has stopped. |
 | Shield chip | top right, under the League button, or the Log button while there is none, 14 px below it (`SHIELD_GAP`) | While the player's shield stands: the `shield` mark at 30 px and its time left (`Format.duration`) in Bangers 24 in ink on a paper chip (`ShieldChip`, slanted, a 5 px shadow), set by `set_shield(until)` and counted down by the refresh the second's tick makes, never per frame; it goes as the shield ends. It stands there because the top row has no room for it on a phone (the meters and the drones reach nearly to the gear) and the bottom corners are full, while under the Log button the screen's edge is free above every bottom panel. It stops a touch on it, as the meters do. |
 | League | the middle of the screen, over the dimmed base | The player's league and the board (**League**). |
-| Alliance button | bottom left, above Expedition, 20 px over it (`ALLIANCE_GAP`), 190×56 | "ALLIANCE" on paper as Log is, an emblem's plate at its left, and a starburst counting those who ask to join for a leader or officer to answer. Opens the alliance (**Alliance**). There with Expedition, but hidden while online play is off; with no session it opens all the same, and the panel says why. It stands here because the top right column, with the league and the shield, would have had it wider than all the rest and its burst on the league's points. |
+| Alliance button | bottom left, above Expedition, 20 px over it (`ALLIANCE_GAP`), 190×56 | "ALLIANCE" on paper as Log is, an emblem's plate at its left, and a starburst counting those who ask to join for a leader or officer to answer, and the chat's unread lines. Opens the alliance (**Alliance**). There with Expedition, but hidden while online play is off; with no session it opens all the same, and the panel says why. It stands here because the top right column, with the league and the shield, would have had it wider than all the rest and its burst on the league's points. |
 | Alliance | the middle of the screen, over the dimmed base | The player's alliance, or how to come into one (**Alliance**). |
 | Defence report | the middle of the screen, over the dimmed base | What happened while the player was away (**Defence report**). |
 | Battle log | bottom, the screen's full width | Slides up in the build panel's place: the battles kept, a card each, with Replay (**Battle log**). |
@@ -1072,11 +1072,10 @@ two lines that say so, and that a Beacon is needed while there is none. At its r
 | Asked | in none | Those the player has asked to join, their number on the tab. |
 | Create | in none | The form: name, description, emblem (a button each for its mark and its colour), who may join, the cost, and Create. |
 | Members | a member | The roster: role, name, Command Center, points; the player's own row in yellow. A row with something to be done to it has a chevron and opens it under itself: Promote, Demote, Pass the lead, Put out. |
+| Chat | a member | The alliance's room (**Chat**, below), its unread lines' number on the tab. The panel opens here when there are any. |
 | Requests | an officer, the leader | Those who ask, their number on the tab, each with Refuse and Accept. |
 | Settings | the leader | The description and who may join, and Save. |
 | (a row's alliance) | in none | Its members, with Back in the tabs' place; at the left Join, Ask to join, or Take it back, or why it cannot be. |
-
-The chat will be a tab after Members; there is none until it is built.
 
 - **What may be done to whom** is asked of the rules themselves on the alliance as shown (`AllianceRules.set_role`, `kick`:
   `_may`), so the panel has no rule of its own. Pass the lead, Put out and Leave ask first; Leave says when it ends the
@@ -1102,16 +1101,39 @@ name is checked as it is typed by `AllianceRules.check_name` and the description
 length of the most; a line break becomes a space. Create and Save are disabled with the reason beside them, and while something is being done. The fields are in the panel's upper half, and
 while one is typed in on a device with a virtual keyboard the panel reads its height each frame and moves up as far as the field needs (`lift`); a touch beside the fields ends the typing.
 
+**Chat** (`ChatPage`, `chat_page.gd`): the room as the client holds it (`online.md`, **The chat, as the client carries it**), oldest at
+the top, over a field and Send.
+
+- **A line** is a card 560 wide: who, how long ago (`Format.ago`) and what they said; the player's own at the right on yellow. On its
+  way it is dim; one that failed has the reason and Remove and Send again. What the server says is one quiet sentence in the middle,
+  made of its kind and the names (`OnlineText.chat_line`); a kind without words there is left out. `_build_row` is where a kind becomes a row.
+- **Rows** are built for lines that come and for one whose state changes, and no other is touched. A room opens with its newest 15
+  (`CHUNK`), and 15 older ones are built in each frame after, under the list's top, until all are there; none is ever built for a scroll.
+- **Its place.** The list opens at its foot and stays there as lines come. Scrolled up, the row at its top stays where it is, and "NEW LINES" at
+  the right, once somebody else's line has come, leads down. While a finger is on the list, or its throw still moves it (`_is_held`), nothing
+  here writes the scroll, which would end the drag: a line that comes is added at the foot, which moves nothing, and older rows to be built and the oldest to go
+  wait until the list rests. The chip, Send and opening the tab take the list back, its throw ended (`_take_back`), and stay at the foot. `_process` runs while there are rows to build and for the four frames a change is laid out in; at any other time nothing does.
+- **Read.** At its foot and in view, the lines are read (`OnlineChat.mark_read`), those that come meanwhile too.
+- **Typing.** `ChatRules.check_text` as it is typed, its reason over the field and Send disabled; within 40 letters of the most, their count. Return and Send
+  say the line, and the field stays typed in. With no room or no session a line can be sent all the same: it waits, or fails and says why. With a
+  phone's keyboard up the panel moves so far that the field stands over it, with the newest lines over the field.
+- **In the lines' place**: "COMING INTO THE ROOM", "NOBODY HAS SAID ANYTHING YET", or why there is no session, with Retry. With lines there, the
+  same stands over the field instead. Out of the alliance the tab goes, with what was typed.
+
+With a hundred lines waiting unsaid no more is taken, and a toast says so. A count above 99 reads "99+", on the button and the tab (`Format.badge`).
+
+A full room of the longest lines opens in 5 to 6 ms; the frames after, until all hundred rows are there, take 16 at most, on the development Mac. They are 600 nodes and 8 draw calls.
+
 **The emblem** (`AllianceEmblem`): a plate in one of eight colours with one of twelve marks in paper, drawn by the icons' `Pen`
 in one draw call.
 
 **The link** (`AllianceLink`, a child of the client): hands the panel `alliance`, `alliance_requests`, the views and the search as the client's
-signals come, calls the client for what the panel asks, sets the badge, and words the news (**Online words**): a toast for each notice
+signals come, calls the client for what the panel asks, sets the badge, hands over the chat's lines and what is said, and words the news (**Online words**): a toast for each notice
 (`Hud.queue_message`), one for all who ask to join at once. The player's alliance is looked at again at each notice and, for an officer, the leader or an
 open panel, at each change of how they stand, which is how the badge knows who asks; one who takes a request back tells nobody, so the count can be behind until the next look.
 
 Fifty members with the longest names add about 500 nodes and 73 draw calls, built in 17 to 34 ms on the development Mac; shown the same again, 0.1 ms.
-Queries: `Hud.alliance_button()`, `alliance_badge()` and `alliance()`, whose own are `card()`, `page()`, `tab_button(page)`, `list(page)`, `form(page)`,
+Queries: `Hud.alliance_button()`, `alliance_badge()` and `alliance()`, whose own are `card()`, `page()`, `tab_button(page)`, `list(page)`, `form(page)`, `chat()`,
 `search_field()`, `search_button()`, `back_button()`, `close_button()`, `join_button()`, `leave_button()`, `note()`,
 `confirm_words()`, `confirm_button()`, `decline_button()`, `waiting()` and `is_working()`.
 

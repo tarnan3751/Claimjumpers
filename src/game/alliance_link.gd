@@ -37,6 +37,15 @@ func setup(client: OnlineClient, hud: Hud, catalog: Catalog) -> void:
 	client.alliance_done.connect(_on_done)
 	client.alliance_failed.connect(_on_failed)
 	client.noticed.connect(_on_noticed)
+	client.chat.changed.connect(_on_chat)
+	_panel.said.connect(func(text: String) -> void:
+		if _client.chat.send(text) != "":
+			_panel.line_taken()
+		else:
+			_hud.show_message("Too many lines wait to be sent", Hud.ToastKind.REFUSAL))
+	_panel.said_again.connect(client.chat.send_again)
+	_panel.line_dropped.connect(client.chat.drop)
+	_panel.chat_read.connect(client.chat.mark_read)
 	_panel.asked.connect(_on_asked)
 	_panel.wanted_view.connect(client.show_alliance)
 	_panel.wanted_search.connect(func(name: String) -> void:
@@ -55,11 +64,13 @@ func setup(client: OnlineClient, hud: Hud, catalog: Catalog) -> void:
 	client.sync_stopped.connect(func(_reason: String) -> void: _refresh_open())
 	_panel.finish()
 	_on_changed()
+	_on_chat()
 
 
 ## With each second and each change of `state`: whether there is a session, and what the base has to found one with.
 func refresh(state: BaseState) -> void:
 	_state = state
+	_panel.tick(state.now)
 	_count()
 	_refresh_open()
 
@@ -93,7 +104,13 @@ func _look() -> void:
 
 
 func _count() -> void:
-	_hud.set_alliance(_client.status != OnlineClient.Status.OFF, _panel.waiting())
+	_hud.set_alliance(_client.status != OnlineClient.Status.OFF, _panel.waiting() + _client.chat.unread())
+
+
+## The room is not what it was: a line, how many are unread, or whether it is open.
+func _on_chat() -> void:
+	_panel.show_chat(_client.chat.lines(), _client.chat.unread(), _client.chat.is_open())
+	_count()
 
 
 func _on_asked(action: String, arguments: Array) -> void:

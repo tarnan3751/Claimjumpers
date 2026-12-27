@@ -11,7 +11,7 @@ with its latency, faults, limits and file; the client's session and status; the 
 another player's base in the host and the client, among the fake's simulated players; the loopback server,
 the same host in a process of its own, on which two games meet; that attack in the game (**In the game**);
 the simulated players' raids on a player who is away; and alliances and their chat, revenge and the league's board in the
-host, the client and the game, but for the screen of the chat.
+host, the client and the game.
 
 ## The layers
 

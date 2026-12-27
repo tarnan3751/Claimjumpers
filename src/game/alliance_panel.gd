@@ -20,13 +20,18 @@ signal asked(action: String, arguments: Array)
 signal wanted_view(alliance_id: String)
 signal wanted_search(name: String)
 signal wanted_more
+## In the chat: a line to be said, one that failed to be tried again or let go of, and that every line has been in view.
+signal said(text: String)
+signal said_again(key: String)
+signal line_dropped(key: String)
+signal chat_read
 ## Retry with no session.
 signal wanted_session
 signal closed
 ## Any of its buttons, for its sound; `is_tab`, one that only turns to something else.
 signal pressed(is_tab: bool)
 
-enum Page { FIND, ASKED, FOUND, VIEW, MEMBERS, REQUESTS, SETTINGS }
+enum Page { FIND, ASKED, FOUND, VIEW, MEMBERS, REQUESTS, SETTINGS, CHAT }
 
 ## Reaches past the safe area it is laid out in, to the screen's edges.
 const OVERSCAN := 400.0
@@ -48,7 +53,7 @@ const CONFIRM_WIDTH := 620.0
 const CONFIRM_BUTTON := Vector2(240, 72)
 ## The room kept between a field and a phone's keyboard under it.
 const KEYBOARD_GAP := 24.0
-const TABS := {Page.FIND: "Find", Page.ASKED: "Asked", Page.FOUND: "Create", Page.MEMBERS: "Members", Page.REQUESTS: "Requests",
+const TABS := {Page.FIND: "Find", Page.ASKED: "Asked", Page.FOUND: "Create", Page.MEMBERS: "Members", Page.CHAT: "Chat", Page.REQUESTS: "Requests",
 	Page.SETTINGS: "Settings"}
 const ROLES: Array[String] = ["Leader", "Officer", "Member"]
 const LOADING := "Reading the alliances"
@@ -119,6 +124,12 @@ var _search_field: LineEdit
 var _search_button: Button
 var _lists: Dictionary[Page, AllianceList] = {}
 var _forms: Dictionary[Page, AllianceForm] = {}
+var _chat: ChatPage
+## The room as the client has it (OnlineChat): its lines, how many are unread and whether it is open.
+var _lines: Array[Dictionary] = []
+var _unread: int = 0
+var _is_room_open: bool = false
+var _now: int = 0
 var _confirm: ColorRect
 var _confirm_title: Label
 var _confirm_words: Label
@@ -160,11 +171,13 @@ func setup(catalog: Catalog) -> void:
 
 ## Opens on the player's alliance, or on those there are for a player in none, asked for anew.
 func open() -> void:
+	# Before the chat shows, and what is unread there is read.
+	var page_first := Page.CHAT if not _own.is_empty() and _unread > 0 else _home()
 	visible = true
 	_managed = ""
 	for rows: AllianceList in _lists.values():
 		rows.scroll_to_top()
-	_go(_home())
+	_go(page_first)
 
 
 func close() -> void:
@@ -184,6 +197,7 @@ func set_standing(me: String, own: Dictionary, requests: Array) -> void:
 		# In one, out of it or in another: whatever was open was about how it stood before.
 		_managed = ""
 		_forms[Page.FOUND].fill()
+		_chat.leave()
 		_page = _home()
 		if visible:
 			_go(_page)
@@ -221,6 +235,34 @@ func show_failed(what: String, why: String) -> void:
 	else:
 		_view_failure = _failed(FAILED if _page == Page.ASKED else FAILED_ONE, why)
 	_render()
+
+
+## The chat of the player's alliance as it is now: OnlineChat's lines, unread and is_open.
+func show_chat(lines: Array[Dictionary], unread: int, is_open: bool) -> void:
+	_lines = lines
+	_unread = unread
+	_is_room_open = is_open
+	if visible:
+		_render_tabs()
+		_render_chat()
+
+
+## The line typed is on its way: the field is empty for the next.
+func line_taken() -> void:
+	_chat.clear_field()
+
+
+## Each second, at `now`, for how long ago a line was said.
+func tick(now: int) -> void:
+	_now = now
+	if _chat.is_visible_in_tree():
+		_chat.tick(now)
+
+
+func _render_chat() -> void:
+	_chat.visible = _page == Page.CHAT and not _is_stopped
+	if _chat.visible:
+		_chat.show_room(_lines, _is_room_open, _no_session, _now)
 
 
 ## There is no session, for `why` ("" when there is one); `stopped`, and what is known here is not this base's.
@@ -332,6 +374,7 @@ func _render() -> void:
 		_lists[page].visible = page == _page and not _is_stopped
 	for page: Page in _forms:
 		_forms[page].visible = page == _page and not _is_stopped
+	_render_chat()
 	_search_row.visible = _page == Page.FIND and not _is_stopped
 	if _is_stopped:
 		# Nothing known here is this base's: only why.
@@ -388,7 +431,7 @@ func _render_tabs() -> void:
 		match page:
 			Page.FIND, Page.FOUND, Page.ASKED:
 				tab.visible = not is_in
-			Page.MEMBERS:
+			Page.MEMBERS, Page.CHAT:
 				tab.visible = is_in
 			Page.REQUESTS:
 				tab.visible = is_in and _role() <= AllianceRules.OFFICER
@@ -396,8 +439,8 @@ func _render_tabs() -> void:
 				tab.visible = is_in and _role() == AllianceRules.LEADER
 		tab.visible = tab.visible and _page != Page.VIEW and not _is_stopped
 		tab.theme_type_variation = &"TabSelected" if page == _page else &"TabButton"
-		var count := asking if page == Page.REQUESTS else _requests.size() if page == Page.ASKED else 0
-		tab.text = TABS[page] + (" %d" % count if count > 0 else "")
+		var count := asking if page == Page.REQUESTS else _requests.size() if page == Page.ASKED else _unread if page == Page.CHAT else 0
+		tab.text = TABS[page] + (" " + Format.badge(count) if count > 0 else "")
 	_back_button.visible = _page == Page.VIEW and not _is_stopped
 
 
@@ -766,6 +809,10 @@ func form(of: Page) -> AllianceForm:
 	return _forms[of]
 
 
+func chat() -> ChatPage:
+	return _chat
+
+
 func search_field() -> LineEdit:
 	return _search_field
 
@@ -900,7 +947,21 @@ func _build_right(parent: Control) -> void:
 	_forms[Page.SETTINGS].submitted.connect(func(wanted: Dictionary) -> void:
 		_let_go_of_field()
 		_do(_forms[Page.SETTINGS].submit_button(), "settings", "settings", [wanted["description"], wanted["open"]]))
-	for field: Control in [_search_field, _forms[Page.FOUND].name_field(), _forms[Page.FOUND].text_field(), _forms[Page.SETTINGS].text_field()]:
+	_chat = ChatPage.new(_catalog)
+	_chat.visible = false
+	column.add_child(_chat)
+	_chat.said.connect(func(text: String) -> void: said.emit(text))
+	_chat.again.connect(func(key: String) -> void:
+		pressed.emit(false)
+		said_again.emit(key))
+	_chat.dropped.connect(func(key: String) -> void:
+		pressed.emit(false)
+		line_dropped.emit(key))
+	_chat.read.connect(func() -> void:
+		if _unread > 0:
+			chat_read.emit())
+	_chat.retry_pressed.connect(func() -> void: wanted_session.emit())
+	for field: Control in [_chat.field(), _search_field, _forms[Page.FOUND].name_field(), _forms[Page.FOUND].text_field(), _forms[Page.SETTINGS].text_field()]:
 		field.focus_entered.connect(_on_field_focus.bind(true))
 		field.focus_exited.connect(_on_field_focus.bind(false))
 

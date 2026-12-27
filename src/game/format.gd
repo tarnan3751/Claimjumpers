@@ -62,6 +62,11 @@ static func duration(seconds: int) -> String:
 	return "%ds" % total
 
 
+## A count on a burst or a tab, where three digits have no room: 7 -> "7", 100 -> "99+"
+static func badge(count: int) -> String:
+	return str(count) if count < 100 else "99+"
+
+
 ## How long ago, in its largest unit alone, so it is rarely set again:
 ## 40 -> "Just now", 300 -> "5m ago", 9000 -> "2h ago", 200000 -> "2d ago"
 static func ago(seconds: int) -> String:

@@ -4127,7 +4127,7 @@ func set_alliance(is_there: bool, waits: int) -> void:
 	if not is_there and _alliance.visible:
 		_alliance.close()
 	_alliance_badge.visible = waits > 0
-	var text := str(waits)
+	var text := Format.badge(waits)
 	if _alliance_count.text != text:
 		_alliance_count.text = text
 
@@ -5388,6 +5388,11 @@ func _make_theme() -> Theme:
 		ui.set_color("selection_color", kind, ACCENT)
 		ui.set_color("font_selected_color", kind, INK)
 		ui.set_color("font_placeholder_color", kind, INK_DIM)
+
+	# The chat's lines (ChatPage): the same two, with room over the name.
+	for look: Array in [[&"ChatRow", TROUGH, 0.0], [&"ChatOwnRow", GOLD, STRIP_BORDER]]:
+		ui.set_type_variation(look[0], &"PanelContainer")
+		ui.set_stylebox("panel", look[0], _ink(look[1], Color.TRANSPARENT, 0.0, look[2], Vector2.ZERO, Vector2(12, 6)))
 
 	# The player's shield: its chip under the Log button, and its strip on the report (DefenceReport).
 	for look: Array in [[&"ShieldChip", Vector2(8, 3)], [&"ShieldNote", Vector2(14, 3)]]:
