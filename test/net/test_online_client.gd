@@ -1582,3 +1582,26 @@ func test_a_raid_gets_its_turn() -> void:
 		OS.delay_msec(1)
 	assert_true(fought, "after %d pings" % box.size())
 	_done()
+
+
+## A server with always another full page, each of them good, does not keep one sync going for ever.
+func test_a_server_that_never_runs_out_of_events_is_left() -> void:
+	_play()
+	client.free()
+	var server := Bent.new()
+	backend = server
+	backend.setup("", net.clock, FaultPlan.new(), catalog)
+	_client()
+	_beat()
+	server.target = "base_sync"
+	server.bend = func(payload: Dictionary) -> Dictionary:
+		var page := []
+		for i: int in OnlineApi.EVENTS_SENT:
+			page.append({"op": "defence_loss", "seq": state.online_seq + 1 + i, "attack_id": "a", "loot": {}})
+		return {"status": OnlineApi.EVENTS, "events": page, "more": false, "server_time": payload["server_time"]}
+	server.bent = 0
+	_beat()
+	assert_eq([server.bent, state.online_seq], [OnlineClient.PAGES, OnlineClient.PAGES * OnlineApi.EVENTS_SENT])
+	assert_true(_next_attempt() > 0, "the next beat takes up the rest")
+	server.target = ""
+	_done()

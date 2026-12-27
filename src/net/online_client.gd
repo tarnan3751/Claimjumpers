@@ -79,6 +79,8 @@ const TRIES := 3
 ## A sync that has not ended after so many exchanges is left for the next beat, those that brought a full page
 ## of events not counted.
 const ROUNDS := 5
+## The most full pages of events one sync takes: ten thousand events are more than any base is behind by.
+const PAGES := 20
 ## The least time between two writes of a battle's commands to the device's file.
 const JOURNAL_MSEC := 1000
 
@@ -427,6 +429,7 @@ func take_over() -> void:
 ## Brings the server's copy in step with the base; "" once it is, else why not.
 func _sync() -> String:
 	var left := ROUNDS
+	var pages := 0
 	while left > 0:
 		left -= 1
 		var state: BaseState = _base.call()
@@ -469,7 +472,9 @@ func _sync() -> String:
 				# A full page, and the base further on for it: the rest is asked for now and not at the beat.
 				if (result.payload["events"] as Array).size() >= OnlineApi.EVENTS_SENT \
 						and (_base.call() as BaseState).online_seq > int(body["seq"]):
-					left = ROUNDS
+					pages += 1
+					# One that never runs out of them is no reason to do nothing else.
+					left = ROUNDS if pages < PAGES else 0
 				elif _raided:
 					_dirty = true
 					return OnlineApi.ERR_RAIDED
