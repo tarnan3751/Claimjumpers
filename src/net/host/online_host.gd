@@ -23,8 +23,9 @@ const REFRESH_SECONDS := 3600
 ## The answers kept a user, so a call repeated with its request_id does not run twice. Far more than
 ## a client has in the air at once.
 const ANSWERS_KEPT := 32
-## The calls that need no session.
+## The calls that need no session, and those that travel on the socket, whose messages are shorter.
 const OPEN_CALLS: Array[String] = ["authenticate", "refresh_session"]
+const SOCKET_CALLS: Array[String] = ["open_socket"]
 
 var storage: HostStorage = HostStorage.new()
 ## Set by every request that changed what to_text() holds; the transport clears it when it saves.
@@ -68,7 +69,12 @@ func add_rpc(id: String, handler: Callable) -> void:
 func answer(text: String, at: int) -> String:
 	if _secret == "":
 		return JSON.stringify(failure(BackendResult.INTERNAL, "the host has no secret"))
+	var size := text.to_utf8_buffer().size()
+	if size > Backend.MAX_HTTP_BYTES:
+		return JSON.stringify(failure(BackendResult.TOO_LARGE, "%d bytes, over %d" % [size, Backend.MAX_HTTP_BYTES]))
 	var request := Backend.read_json(text)
+	if size > Backend.MAX_SOCKET_BYTES and str(request.get("call")) in SOCKET_CALLS:
+		return JSON.stringify(failure(BackendResult.TOO_LARGE, "%d bytes, over %d" % [size, Backend.MAX_SOCKET_BYTES]))
 	if request.is_empty():
 		return JSON.stringify(failure(BackendResult.INVALID,
 			"the request is not a JSON object, or is too deep, or holds a number too large or a control character"))

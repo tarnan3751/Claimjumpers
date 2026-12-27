@@ -287,26 +287,6 @@ func test_closing_answers_what_waits() -> void:
 			assert_eq(result.code, BackendResult.OFFLINE, how)
 
 
-func test_the_file_brings_the_server_back() -> void:
-	var path := OS.get_cache_dir().path_join("space-game-test-backend-%d.json" % OS.get_process_id())
-	_make(path)
-	var user := Net.sign_in(backend)
-	assert_false(FileAccess.file_exists(path), "not at once")
-	for i: int in 200:
-		backend.pump(Time.get_ticks_msec() + Net.LATER + LocalBackend.SAVE_AFTER_MSEC + 1000, Net.NEXT_FRAME)
-		OS.delay_msec(1)
-	assert_true(FileAccess.file_exists(path), "written a while after a change")
-	Net.run(backend, backend.write_objects.bind([{"collection": "c", "key": "k", "value": {"n": 5}}]))
-	backend.free()
-	_make(path)
-	assert_eq(Net.sign_in(backend), user, "the same device, the same user")
-	var ids := [{"collection": "c", "key": "k", "user_id": user}]
-	assert_eq(Net.run(backend, backend.read_objects.bind(ids)).payload["objects"][0]["value"], {"n": 5},
-		"what was not written yet is written as it closes")
-	backend.free()
-	DirAccess.remove_absolute(path)
-
-
 # --- The file --------------------------------------------------------------------
 
 func _file(name: String) -> String:
@@ -315,47 +295,96 @@ func _file(name: String) -> String:
 	return path
 
 
-## Signs in and pumps, the writes held off, until the change is known and unsaved.
-func _with_a_change(path: String) -> void:
+func _read(path: String) -> OnlineHost:
+	return OnlineHost.from_dict(Backend.read_json(FileAccess.get_file_as_string(path), Backend.MAX_HOST_DEPTH))
+
+
+## An answer that has been given is one a new server on the file knows of.
+func test_no_answer_is_ahead_of_the_file() -> void:
+	var path := _file("ahead")
 	_make(path)
-	Net.sign_in(backend)
-	assert_true(backend._unsaved and not FileAccess.file_exists(path), "changed, not written yet")
-
-
-func test_a_write_due_is_never_lost() -> void:
-	var path := _file("due")
-	for when: String in ["before", "running"]:
-		for how: String in ["pause", "free"]:
-			_with_a_change(path)
-			if when == "running":
-				backend._save_at = 0
-				backend.pump(1, 0)
-				assert_true(backend._running != null, "the write is under way")
-			if how == "pause":
-				backend.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
-				assert_true(FileAccess.file_exists(path), "%s, %s" % [when, how])
-				assert_false(backend._unsaved)
-			backend.free()
-			assert_true(FileAccess.file_exists(path), "%s, %s" % [when, how])
-			DirAccess.remove_absolute(path)
-
-
-func test_a_write_that_fails_is_tried_again() -> void:
-	var path := _file("full")
-	_with_a_change(path)
-	# A directory where the temporary file goes: no write can work.
-	DirAccess.make_dir_absolute(path + AtomicFile.TEMPORARY)
-	backend.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
-	assert_true(backend._unsaved, "a pause")
-	var due := backend._save_at
-	Net.settle(backend, func() -> bool: return backend._save_at > due, 2 * Net.LATER)
-	assert_true(backend._unsaved and backend._save_at > due, "a write that was due, and is again")
-	assert_false(FileAccess.file_exists(path))
-	DirAccess.remove_absolute(path + AtomicFile.TEMPORARY)
-	Net.settle(backend, func() -> bool: return not backend._unsaved, 4 * Net.LATER)
-	assert_true(FileAccess.file_exists(path))
+	var user := Net.sign_in(backend)
+	assert_true(_read(path)._users.has(user), "the account before its session")
+	for n: int in 5:
+		assert_true(Net.run(backend, backend.write_objects.bind([{"collection": "c", "key": "k", "value": {"n": n}}])).ok)
+		assert_eq(_read(path).storage.find("c", "k", user)["value"], {"n": n})
+	backend.free()
+	_make(path)
+	assert_eq(Net.sign_in(backend), user, "the same device, the same user")
+	var ids := [{"collection": "c", "key": "k", "user_id": user}]
+	assert_eq(Net.run(backend, backend.read_objects.bind(ids)).payload["objects"][0]["value"], {"n": 4})
 	backend.free()
 	DirAccess.remove_absolute(path)
+
+
+func test_only_a_change_is_written() -> void:
+	var path := _file("idle")
+	_make(path)
+	Net.sign_in(backend)
+	DirAccess.remove_absolute(path)
+	Net.run(backend, backend.call_rpc.bind("ping"))
+	assert_false(FileAccess.file_exists(path))
+	backend.free()
+	assert_false(FileAccess.file_exists(path), "nor at the end")
+
+
+## A disk that is full: what could not be written is not answered, and is written once it can be.
+func test_a_write_that_fails_gives_no_answer() -> void:
+	var path := _file("full")
+	_make(path)
+	var user := Net.sign_in(backend)
+	# A directory where the temporary file goes: no write can work.
+	DirAccess.make_dir_absolute(path + AtomicFile.TEMPORARY)
+	var write := backend.write_objects.bind([{"collection": "c", "key": "k", "value": {"n": 1}}])
+	assert_eq(Net.run(backend, write).code, BackendResult.TIMEOUT)
+	assert_eq(Net.run(backend, backend.call_rpc.bind("ping")).code, BackendResult.TIMEOUT, "nor anything while the file is behind")
+	backend.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	assert_true(_read(path).storage.find("c", "k", user).is_empty())
+	DirAccess.remove_absolute(path + AtomicFile.TEMPORARY)
+	backend.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	assert_false(_read(path).storage.find("c", "k", user).is_empty(), "a pause tries again")
+	assert_true(Net.run(backend, backend.call_rpc.bind("ping")).ok)
+	backend.free()
+	DirAccess.remove_absolute(path)
+
+
+## A pause does not wait for a request at work. The request writes what it did as it ends, and when the
+## app is gone before its answer, asking again gives the one answer.
+func test_a_pause_does_not_wait_for_a_request() -> void:
+	var path := _file("busy")
+	_make(path)
+	var go := Semaphore.new()
+	var runs := [0]
+	backend.add_rpc("slow", func(_user: String, _body: Dictionary, _at: int) -> Dictionary:
+		go.wait()
+		runs[0] += 1
+		return OnlineHost.success({"n": runs[0]}))
+	Net.sign_in(backend)
+	var before := FileAccess.get_file_as_string(path)
+	var slow := {"request_id": "once"}
+	var box: Array[BackendResult] = []
+	Net.start(backend.call_rpc.bind("slow", slow), box)
+	backend.pump(Time.get_ticks_msec() + Net.LATER, 0)
+	assert_true(backend._running != null)
+	backend.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	assert_true(backend._running != null, "still at work: a pause that waited would never have come back")
+	assert_eq(FileAccess.get_file_as_string(path), before)
+	go.post()
+	Net.settle(backend, func() -> bool: return backend._running == null, Net.LATER, 0)
+	assert_true(box.is_empty(), "not answered yet")
+	var copy := _file("killed-then")
+	DirAccess.copy_absolute(path, copy)
+	backend.free()
+	_make(copy)
+	backend.add_rpc("slow", func(_user: String, _body: Dictionary, _at: int) -> Dictionary:
+		runs[0] += 1
+		return OnlineHost.success({"n": runs[0]}))
+	Net.sign_in(backend)
+	assert_eq(Net.run(backend, backend.call_rpc.bind("slow", slow)).payload["n"], 1)
+	assert_eq(runs[0], 1)
+	backend.free()
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(copy)
 
 
 func test_a_file_no_host_wrote_is_written_over() -> void:
@@ -370,10 +399,42 @@ func test_a_file_no_host_wrote_is_written_over() -> void:
 		Net.start(backend.authenticate.bind("device-number-one"), box)
 		backend.free()
 		assert_eq(box.size(), 1, "what waits is answered: %s" % text)
+		assert_true(_read(path) != null, "healed: %s" % text)
 		_make(path)
-		assert_false(backend._unsaved, "healed: %s" % text)
 		assert_true(Net.sign_in(backend) != "", "and the server works: %s" % text)
 		backend.free()
+	DirAccess.remove_absolute(path)
+
+
+## The file is read by a task: a request made at once waits for it, and nothing else does.
+func test_a_start_does_not_wait_for_the_file() -> void:
+	var path := _file("start")
+	_make(path)
+	var user := Net.sign_in(backend)
+	backend.free()
+	_make(path)
+	assert_true(backend._running != null and backend._running.text == "", "being read")
+	assert_eq(Net.sign_in(backend), user, "and waited for")
+	assert_true(Net.run(backend, backend.call_rpc.bind("echo", {})).ok, "with the functions added before")
+	backend.free()
+	DirAccess.remove_absolute(path)
+
+
+## What a request changes is made into text and proven once, so a write only puts the texts together.
+func test_a_write_finds_the_texts_made() -> void:
+	var path := _file("texts")
+	_make(path)
+	var user := Net.sign_in(backend)
+	for key: String in ["a", "b", "a"]:
+		assert_true(Net.run(backend, backend.write_objects.bind([{"collection": "c", "key": key, "value": {"k": key}}])).ok)
+	Net.run(backend, backend.call_rpc.bind("echo", {"request_id": "kept"}))
+	var storage := backend._host.storage
+	assert_eq([storage._objects.size(), storage._texts.size()], [2, 2])
+	assert_false((backend._host._answer_texts[user] as Array).has(""))
+	var read := _read(path)
+	assert_eq(read.storage.find("c", "a", user)["value"], {"k": "a"})
+	assert_eq(read.to_text(), backend._host.to_text())
+	backend.free()
 	DirAccess.remove_absolute(path)
 
 
@@ -381,11 +442,11 @@ func test_a_file_that_would_not_read_back_is_not_written() -> void:
 	var path := _file("proof")
 	_make(path)
 	var user := Net.sign_in(backend)
-	backend.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 	var good := FileAccess.get_file_as_string(path)
 	# Past every check, as a later fault in the host might put it there.
 	backend._host._users[user]["username"] = "a\u000bb"
-	assert_eq(LocalBackend.write_file(path, backend._host), ERR_INVALID_DATA)
+	backend._host.changed = true
+	assert_false(LocalBackend.write_file(path, backend._host))
 	assert_eq(FileAccess.get_file_as_string(path), good)
 	backend.free()
 	DirAccess.remove_absolute(path)
@@ -415,6 +476,7 @@ func test_the_secret_is_random_and_kept() -> void:
 	assert_eq(secret.length(), 64)
 	backend.free()
 	_make(path)
+	Net.settle(backend, func() -> bool: return backend._running == null)
 	assert_eq(backend._host._secret, secret, "kept in the file")
 	backend.free()
 	DirAccess.remove_absolute(path)
