@@ -422,6 +422,11 @@ after, and the client keeps it in `device.json` until it is told (`note_losses`)
 killed in between measures again. A base that never had the event, another in the place of the one raided,
 lost nothing.
 
+**Costs** on the development Mac (the `defences` scenario), on the template base: a raid takes the worker
+0.2 to 0.4 s, its battle run twice, so three about 0.9 s; the sync that finds them 3 ms. The main thread's
+slowest frame while they come and are told is 30 ms against 6 with nothing going on, rendered. After a week of
+daily absences and 21 raids the server's file is 0.8 MB, holding the 20 battles the log keeps.
+
 ### An attack, as the client carries it
 
 1. `find_targets(refresh)` → `targets_changed`; `scout(user_id)` → `scouted` or `scout_failed`.
@@ -682,7 +687,9 @@ so `test/support/net.gd` pumps a backend's queue to an answer. `test_loopback.gd
 `LoopbackServer` and its clients behind a real socket in the test's own process
 (`test/support/loopback.gd`), on a port the system finds free. The `online_session` harness scenario
 runs the session in the game, through an outage and back, `pvp_core` an attack with no screen, under
-faults and through a killed client, and `pvp_attack` one in the game, by taps. On the loopback
-server (`run_pair.sh`), `pvp_core` and `pvp_attack` run as they are, `pair_attack_a` and `_b` are
+faults and through a killed client, `pvp_attack` one in the game, by taps, and `defences` a base raided
+while its player is away. On the loopback
+server (`run_pair.sh`), `pvp_core` and `pvp_attack` run as they are, `defences` its parts that need no
+more than the client, `pair_attack_a` and `_b` are
 two games of which one raids the other, and `pair_outage_a` and `_b` the same with the server killed
 at work and a game killed in mid-battle.

@@ -146,6 +146,7 @@ Godot logs it as a `SCRIPT ERROR`, which fails the run in `run.sh`.
 ```
 tools/harness/run_pair.sh pvp_core --bots                     # one game on a server of its own
 tools/harness/run_pair.sh pvp_attack --bots                   # the attack in the game, by taps
+tools/harness/run_pair.sh defences --bots                     # raided while away
 tools/harness/run_pair.sh pair_attack_a pair_attack_b         # two games, which meet there
 tools/harness/run_pair.sh pvp_core --bots --backend-faults seed=7,latency=5-40,fail=20,lose=10
 ```
@@ -398,6 +399,20 @@ them and it begins at a fixed time, so two headless runs make the same checks. E
 It logs the main thread's time to open the map with and without players. About two minutes. With `--backend-faults
 seed=11,latency=0-30,fail=150,lose=150` it tries six raids under those faults instead, each settling once
 at most, and the base ends as the server's copy.
+
+`scenarios/defences.gd` has the base raided while its player is away (`docs/reference/online.md`, **Raids
+while a player is away**), on a simulated player's base of Command Center 6. After a day the first sync answers before
+any raid is fought; they come once and in order, and the base is the server's copy; the report shows, adds up
+to the log's defences and gives way to the log, where one is played again to its hash. The shield's chip
+counts down and goes with the shield, and the target sheet says what attacking takes off it. An attack
+and an outpost's raid stand beside the defences in the log. A later start tells of nothing again; "Raid me" brings
+one raid; a report waits behind the log, the map and a battle; one that waits as another
+day's raids come tells of its own alone; and one after the stores were spent offline says that nothing was lost. The game is then killed at eight moments of
+the raids being fought, its three files copied as they lie, and each start on them ends with the same
+raids, each once, in step. Last the phone's screen, and the costs, in the log. With `--backend-faults` it
+is five days away under those faults instead. On the loopback server it ends before Raid me, which only the fake has. Its times are fixed, so but for the costs two runs are the same.
+Screenshots: the report, a defence's replay, the chip, the sheet's warning, the log with a card of each
+kind, and the report, the chip, the warning and the log on the phone.
 
 `scenarios/expedition_flow.gd` drives the expedition flow in the game (`docs/reference/hud.md`,
 **System map**; `docs/reference/battle-view.md`, **Expeditions**) on the debug build's Template

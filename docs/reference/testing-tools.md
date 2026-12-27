@@ -134,6 +134,8 @@ that no clock runs backwards (`online.md`); the tests of `test/net/` pump the ba
 (`test/support/net.gd`), since the runner has no frames. `scenarios/pvp_core.gd` raids simulated
 players through the client, under faults and through a killed client, and logs the server's costs;
 `scenarios/pvp_attack.gd` plays such an attack in the game by taps, with all that can go wrong with it.
+`scenarios/defences.gd` has the base raided while its player is away: the raids, the report, the log, the
+shield, the game killed while they are fought, and what they cost.
 
 `tools/harness/run_pair.sh` runs one scenario, or two at once, on the loopback server (`online.md`, **The
 loopback server**), which it starts on a free port with a store in the run's folder, waits for, and stops
