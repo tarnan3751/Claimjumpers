@@ -109,7 +109,8 @@ func put(collection: String, key: String, user_id: String, value: Dictionary, re
 
 
 ## Several of the server's own writes, each as put takes them, all or none: {"versions": [...]} in
-## their order. Each is checked against what the ones before it leave.
+## their order. Each is checked against what the ones before it leave. One with "delete" true takes the object
+## away instead, at the version it names, and its own version is "".
 func put_all(entries: Array, at: int) -> Dictionary:
 	var staged: Dictionary[String, Dictionary] = {}
 	var versions := []
@@ -124,6 +125,10 @@ func put_all(entries: Array, at: int) -> Dictionary:
 		var before: Dictionary = staged.get(address, _objects.get(address, {}))
 		if not _version_holds(before, entry.get("version", "")):
 			return OnlineHost.failure(BackendResult.CONFLICT, "'%s' is at another version" % entry["key"])
+		if entry.get("delete", false):
+			staged[address] = {}
+			versions.append("")
+			continue
 		staged[address] = _object(before, entry["collection"], entry["key"], entry["user_id"],
 			Catalog.ints(entry["value"]), entry["read"], entry["write"], at)
 		versions.append(staged[address]["version"])
@@ -226,8 +231,11 @@ static func from_list(objects: Variant) -> HostStorage:
 
 
 func _take(staged: Dictionary[String, Dictionary]) -> void:
-	_objects.merge(staged, true)
 	for address: String in staged:
+		if staged[address].is_empty():
+			_objects.erase(address)
+		else:
+			_objects[address] = staged[address]
 		_texts.erase(address)
 	writes += 1
 

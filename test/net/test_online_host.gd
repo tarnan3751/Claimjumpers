@@ -145,6 +145,20 @@ func test_no_text_makes_the_door_slow() -> void:
 
 # --- Storage ---------------------------------------------------------------------
 
+func test_a_batch_takes_objects_away_with_the_rest() -> void:
+	var storage := host.storage
+	var version: String = storage.put("base", "a", "", {"n": 1}, 0, 0, "", 5)["payload"]["version"]
+	var gone := {"collection": "base", "key": "a", "user_id": "", "value": {}, "read": 0, "write": 0, "version": version, "delete": true}
+	var made := {"collection": "base", "key": "b", "user_id": "", "value": {"n": 2}, "read": 0, "write": 0, "version": "*"}
+	assert_eq(storage.put_all([made, gone.merged({"version": "another"}, true)], 6)["code"], BackendResult.CONFLICT)
+	assert_eq([storage.find("base", "a", "")["value"], storage.find("base", "b", "")], [{"n": 1}, {}], "all or none")
+	assert_true(storage.put_all([gone, made], 6)["ok"])
+	assert_eq([storage.find("base", "a", ""), storage.find("base", "b", "")["value"]], [{}, {"n": 2}])
+	assert_eq(storage.put_all([gone], 7)["code"], BackendResult.CONFLICT, "gone already")
+	assert_true(storage.put_all([made.merged({"key": "a"}, true)], 7)["ok"], "and may be made again")
+	assert_eq(HostStorage.from_list(Catalog.ints(JSON.parse_string(storage.to_text())))._objects.size(), 2)
+
+
 func test_a_read_names_so_many_objects_at_most() -> void:
 	_write(me, {})
 	var ids := []
