@@ -23,9 +23,11 @@ const ACCEPTED_PCT := 75
 const ASK_SECONDS := [120, 900]
 const ASKS_AT_ONCE := 5
 const SALT := 0x3D8E61C7
-const NAME_FIRST := ["Ash", "Blue", "Deep", "Far", "Gold", "Iron", "Lost", "Mad", "Nova", "Old", "Red", "Star"]
-const NAME_SECOND := ["Axis", "Bears", "Crew", "Dawn", "Foxes", "Guard", "Kings", "Owls", "Pack", "Reach", "Union", "Wolves"]
-const DESCRIPTIONS := ["Everybody helps everybody.", "Raid daily, donate often.", "Quiet, friendly, no drama.", "Officers answer requests."]
+const NAME_FIRST := ["Blue", "Dark", "Elite", "Gold", "Iron", "Lost", "Mad", "Nova", "Red", "Royal", "Space", "Star"]
+const NAME_SECOND := ["Bears", "Crew", "Foxes", "Kings", "Legion", "Rebels", "Rogues", "Sharks", "Squad", "United",
+	"Vipers", "Wolves"]
+const DESCRIPTIONS := ["active every day, donate when you can", "new players welcome :)", "chill alliance, no drama",
+	"Small crew, actives only"]
 
 ## How many names of words are drawn before one that is a number is looked for, and how many of those.
 const NAME_DRAWS := 24
