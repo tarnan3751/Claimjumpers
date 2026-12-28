@@ -416,8 +416,8 @@ low for a place. Screenshots of each.
 
 `scenarios/alliance_screen.gd` does all there is to an alliance by taps and typed text on a phone's screen with a notch
 (`docs/reference/hud.md`, **Alliance**), on the fake or, with `run_pair.sh alliance_screen --bots`, over a socket: the button in the
-base's corner with every chip showing; one found by its name, joined and left; a closed one asked, the request taken back
-and made again until its leader says yes; one created, which the meters pay for once, and led, down to passing the lead; the
+base's corner with every chip showing; one found by its name, joined and left; a closed one asked, the request cancelled
+and made again until its leader says yes; one created, which the meters pay for once, and led, down to making another its leader; the
 server gone and back; and all of it again with an eighth of the requests and an eighth of the answers lost (`--backend-faults` sets another
 share). Then every state on a panel of its own that nobody answers, wide and at 1280×720: each list, form, role and
 question, a keyboard's room, and fifty members, whose nodes, draw calls and time go to the log; and a toast for every notice. About
@@ -476,7 +476,7 @@ kind, and the report, the chip, the warning and the log on the phone.
 `scenarios/alliances.gd` (headless; `run_pair.sh alliances --bots` on the loopback server) founds an alliance on the
 template base, paid for once, searches and looks at others, joins an open one and is in it after a new start,
 asks to join a closed one and is answered, then leads: a simulated player asks, is accepted, promoted, demoted and
-put out, the settings change, the lead passes and the player leaves. Then all of it under heavy faults
+kicked, the settings change, another is made leader and the player leaves. Then all of it under heavy faults
 (`--backend-faults` sets others, for this part alone), a new start included, each thing asked for until it is so and done once. The server's file is measured in the log.
 
 `scenarios/chat.gd` (headless; `run_pair.sh chat --bots` on the loopback server) joins an open simulated alliance on

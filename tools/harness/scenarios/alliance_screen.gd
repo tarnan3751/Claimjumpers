@@ -5,8 +5,8 @@ extends OnlineScenario
 ## The button over Expedition opens the panel. In no alliance the player finds one by its name, looks at it, joins an open
 ## one and leaves it, asks a closed one, takes that back, asks again and is answered by its leader, and founds one, which
 ## the meters pay for. Then they lead it: a simulated player asks, the badge says so, and is accepted, promoted, demoted,
-## promoted, put out; the settings change, others change the alliance while that is on its way, and the lead is passed to
-## another. All of it again with a share of the requests
+## promoted, kicked; the settings change, others change the alliance while that is on its way, and another is made
+## leader. All of it again with a share of the requests
 ## and answers lost (--backend-faults sets another), each button pressed until it is so. With the server gone the panel says so,
 ## and goes on by itself once it is back. Then every state of it on a panel of the scenario's own, at a phone's size and on
 ## the narrowest screen, up to fifty members and the longest texts, with what that costs; a phone's keyboard; and a
@@ -110,14 +110,14 @@ func _plays(name: String) -> void:
 	await _until(_main, func() -> bool: return _panel.page() == Page.MEMBERS and _panel.list(Page.MEMBERS).rows().size() == int(open["members"]) + 1,
 		"the panel turns to it by itself")
 	check(not _panel.tab_button(Page.REQUESTS).visible and not _panel.tab_button(Page.SETTINGS).visible, "with no more than its members for a member")
-	await _leaves("again", "Leave")
+	await _leaves("rejoin later", "Leave")
 
 	say("-- asking %s" % closed["name"])
 	for i: int in 12:
 		await _find(closed)
-		check(_panel.join_button().text == "Ask to join", "it is asked")
+		check(_panel.join_button().text == "Request to join", "it is asked")
 		await _press(_panel.join_button, func() -> bool: return _main.online.alliance_requests.has(closed["alliance_id"]), "asked")
-		check(_panel.join_button().text == "Take it back" and _panel.note() != "", "it says so: %s" % _panel.note())
+		check(_panel.join_button().text == "Cancel request" and _panel.note() != "", "it says so: %s" % _panel.note())
 		if i == 0:
 			if is_first:
 				await screenshot("view-asked")
@@ -132,10 +132,10 @@ func _plays(name: String) -> void:
 		await _until(_main, func() -> bool: return _woken(func() -> bool: return _main.online.alliance_requests.is_empty()), "it is answered")
 		if _role() == AllianceRules.PLAIN:
 			break
-		check(_panel.join_button().text == "Ask to join", "no, and the panel has it")
+		check(_panel.join_button().text == "Request to join", "no, and the panel has it")
 	await _until(_main, func() -> bool: return _panel.page() == Page.MEMBERS, "taken in, and the panel turns to it")
 	await _until(_main, func() -> bool: return _hud.toast_text() == OnlineText.news("accepted", closed["name"]), "told: %s" % _hud.toast_text())
-	await _leaves("again", "Leave")
+	await _leaves("request to join again", "Leave")
 
 	await _founds(name, is_first)
 	await _leads(is_first)
@@ -192,7 +192,10 @@ func _leads(is_first: bool) -> void:
 		await screenshot("leader-row")
 	for role: int in [AllianceRules.OFFICER, AllianceRules.PLAIN, AllianceRules.OFFICER]:
 		await _press(_member_button.bind(0), func() -> bool: return _their_role(id, bot) == role, "promoted" if role == AllianceRules.OFFICER else "demoted")
-	await _press(_member_button.bind(2), func() -> bool: return _their_role(id, bot) == -1, "put out, once confirmed", "Put ")
+	await _tap(_member_button(2))
+	check(_panel.confirm_words().contains("request to join again"), "asked first, by request only: %s" % _panel.confirm_words())
+	await _tap(_panel.decline_button())
+	await _press(_member_button.bind(2), func() -> bool: return _their_role(id, bot) == -1, "put out, once confirmed", "Kick ")
 	await _tap(_panel.tab_button(Page.SETTINGS))
 	var form := _panel.form(Page.SETTINGS)
 	await _type(form.text_field(), "Ask and wait")
@@ -204,15 +207,15 @@ func _leads(is_first: bool) -> void:
 		return
 	await _press(_answer_button.bind(1), func() -> bool: return _their_role(id, bot) == AllianceRules.PLAIN, "another is accepted")
 	await _tap(_panel.leave_button())
-	check(_panel.confirm_words().contains("Pass the lead") and not _panel.confirm_button().visible, "a leader who is not alone is told: %s" % _panel.confirm_words())
+	check(_panel.confirm_words().contains("leader first") and not _panel.confirm_button().visible, "a leader who is not alone is told: %s" % _panel.confirm_words())
 	await _tap(_panel.decline_button())
 	await _tap(_panel.tab_button(Page.MEMBERS))
 	await _until(_main, func() -> bool: return _panel.list(Page.MEMBERS).rows().size() == 2, "both are there")
 	await _tap(_member_row())
 	await _press(_member_button.bind(0), func() -> bool: return _their_role(id, bot) == AllianceRules.OFFICER, "made an officer")
-	await _press(_member_button.bind(1), func() -> bool: return _role() == AllianceRules.OFFICER, "the lead passed, once confirmed", "Pass the lead to")
+	await _press(_member_button.bind(1), func() -> bool: return _role() == AllianceRules.OFFICER, "the lead passed, once confirmed", "Make ")
 	check(not _panel.tab_button(Page.SETTINGS).visible and _panel.tab_button(Page.REQUESTS).visible, "the tabs are an officer's now")
-	await _leaves("again", "Leave")
+	await _leaves("request to join again", "Leave")
 
 
 ## Others change the alliance while something of the player's own is on its way: its answer may be older than that, one
@@ -429,14 +432,23 @@ func _looks(where: String) -> void:
 			"who asks is for those who answer")
 		await _shot(where, "own-" + name)
 	await _tap(_member_row())
-	check(_member_words() == ["Demote", "Pass the lead", "Put out"], "what a leader may do to an officer: %s" % str(_member_words()))
+	check(_member_words() == ["Demote", "Make leader", "Kick"], "what a leader may do to an officer: %s" % str(_member_words()))
 	await _shot(where, "own-leader-actions")
 	await _tap(_member_button(1))
 	await _shot(where, "confirm-lead")
 	await _tap(_panel.decline_button())
 	await _tap(_member_button(2))
+	check(_panel.confirm_words().contains("rejoin later"), "who is put out of an open one can come back: %s" % _panel.confirm_words())
 	await _shot(where, "confirm-kick")
-	_panel.show_view(_view(found[0], 1, 4, AllianceRules.LEADER))
+	# Somebody else has changed how it is joined: its view says so before the player's standing does.
+	var closed := found[0].merged({"open": false}, true) as Dictionary
+	_panel.show_view(_view(closed, 7, 4, AllianceRules.LEADER))
+	check(_panel.confirm_words() == "", "the question goes with the way of joining it was asked under")
+	await frames(4)
+	await _tap(_member_button(2))
+	check(_panel.confirm_words().contains("request to join again"), "and is asked anew by the new one: %s" % _panel.confirm_words())
+	await _shot(where, "confirm-kick-closed")
+	_panel.show_view(_view(closed, 1, 4, AllianceRules.LEADER))
 	check(_panel.confirm_words() == "", "the question goes with the member it was about")
 	_panel.show_view(_view(found[0], 7, 4, AllianceRules.LEADER))
 	await _tap(_panel.leave_button())
@@ -448,20 +460,33 @@ func _looks(where: String) -> void:
 	_panel.show_view(_view(found[0].merged({"members": 1}, true), 1, 4, AllianceRules.LEADER))
 	check(_panel._count.text.begins_with("1 of"), "as many members as there are rows: %s" % _panel._count.text)
 	await _tap(_panel.leave_button())
-	check(_panel.confirm_words().begins_with("Leave and end") and _panel.confirm_button().text == "Leave and end it", "and leaving ends it")
+	check(_panel.confirm_words().begins_with("Disband ") and _panel.confirm_button().text == "Disband", "and leaving ends it")
 	await _shot(where, "confirm-dissolve")
 	await _tap(_panel.decline_button())
 	_panel.show_view(_view(found[0], 7, 4, AllianceRules.LEADER))
 	_panel.set_standing("me", found[0].merged({"role": AllianceRules.PLAIN}), [])
 	await _tap(_panel.leave_button())
+	check(_panel.confirm_words().contains("rejoin later"), "one who leaves an open one can come back: %s" % _panel.confirm_words())
 	await _shot(where, "confirm-leave")
+	_panel.show_view(_view(closed, 7, 4, AllianceRules.LEADER))
+	check(_panel.confirm_words() == "", "this question goes too")
+	await _tap(_panel.leave_button())
+	check(_panel.confirm_words().contains("request to join again"), "and is asked anew: %s" % _panel.confirm_words())
+	await _shot(where, "confirm-leave-closed")
+	# The standing told of it last: it counts, whatever the older view has.
+	_panel.set_standing("me", closed.merged({"role": AllianceRules.PLAIN}), [])
+	_panel.set_standing("me", found[0].merged({"role": AllianceRules.PLAIN}), [])
+	check(_panel.confirm_words() == "", "nor does it stay when the standing says otherwise")
+	await _tap(_panel.leave_button())
+	check(_panel.confirm_words().contains("rejoin later"), "which is then believed: %s" % _panel.confirm_words())
+	_panel.show_view(_view(found[0], 7, 4, AllianceRules.LEADER))
 	await _tap(_panel.decline_button())
 	_panel.set_standing("me", found[0].merged({"role": 0}), [])
 	await _tap(_panel.tab_button(Page.REQUESTS))
 	await _shot(where, "requests")
 	var pressed_at := _answer_button(1)
 	await _tap(pressed_at)
-	check(_panel.is_working() and pressed_at.disabled and pressed_at.text == "Accepting" and _panel.leave_button().disabled,
+	check(_panel.is_working() and pressed_at.disabled and pressed_at.text == "Accepting..." and _panel.leave_button().disabled,
 		"one thing at a time, and its button says so")
 	await _shot(where, "requests-working")
 	await _tap(_panel.tab_button(Page.SETTINGS))
@@ -703,7 +728,7 @@ func _somebody_asks(id: String) -> String:
 	return asking[0]["user_id"] if not asking.is_empty() else ""
 
 
-## The first request's button: 0 Refuse, 1 Accept; null when there is none.
+## The first request's button: 0 Decline, 1 Accept; null when there is none.
 func _answer_button(index: int) -> Button:
 	var rows := _panel.list(Page.REQUESTS).rows()
 	return rows[0].find_children("*", "Button", true, false)[index] if not rows.is_empty() else null

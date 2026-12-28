@@ -49,35 +49,42 @@ const ROLE_WIDTH := 92.0
 const CC_WIDTH := 66.0
 const POINTS_WIDTH := 92.0
 const COUNT_WIDTH := 84.0
-const STATE_WIDTH := 108.0
+const STATE_WIDTH := 120.0
 const LEFT_BUTTON := Vector2(250, 72)
 const ROW_BUTTON := Vector2(120, 56)
+## Wide enough for "Accepting...", which its style alone would let touch the border.
+const ACCEPT_BUTTON := Vector2(150, 56)
+## The same for "Kicking...".
+const KICK_BUTTON := Vector2(135, 56)
 const CONFIRM_WIDTH := 620.0
 const CONFIRM_BUTTON := Vector2(240, 72)
 ## The room kept between a field and a phone's keyboard under it.
 const KEYBOARD_GAP := 24.0
-const TABS := {Page.FIND: "Find", Page.ASKED: "Asked", Page.FOUND: "Create", Page.MEMBERS: "Members", Page.CHAT: "Chat", Page.REQUESTS: "Requests",
+const TABS := {Page.FIND: "Find", Page.ASKED: "Requests", Page.FOUND: "Create", Page.MEMBERS: "Members", Page.CHAT: "Chat", Page.REQUESTS: "Requests",
 	Page.SETTINGS: "Settings"}
 const ROLES: Array[String] = ["Leader", "Officer", "Member"]
-const LOADING := "Reading the alliances"
-const LOADING_ONE := "Reading the alliance"
-const NONE_FOUND := "No alliance of that name"
-const NONE := "There are no alliances yet"
-const NONE_ASKED := "You have not asked to join any"
-const NOBODY_ASKS := "Nobody asks to join"
-const FAILED := "The alliances could not be read"
-const FAILED_ONE := "The alliance could not be read"
+const LOADING := "Loading..."
+const NONE_FOUND := "No alliances found"
+const NONE := "No alliances yet"
+const NONE_ASKED := "No pending requests"
+const NOBODY_ASKS := "No join requests"
+const FAILED := "Couldn't load alliances"
+const FAILED_ONE := "Couldn't load the alliance"
 const GIVEN := "Your units are given"
-const ALONE := "You are in no alliance.\n\nFind one to join, or create your own."
+const ALONE := "You're not in an alliance.\n\nJoin one or create your own."
 ## What a button reads while its thing is done.
-const WORKING := {"join": "Joining", "ask": "Asking", "cancel": "Taking back", "leave": "Leaving", "found": "Creating", "settings": "Saving",
-	"accept": "Accepting", "decline": "Refusing", "kick": "Putting out", "promote": "Promoting", "demote": "Demoting", "lead": "Passing"}
+const WORKING := {"join": "Joining...", "ask": "Requesting...", "cancel": "Cancelling...", "leave": "Leaving...", "found": "Creating...",
+	"settings": "Saving...", "accept": "Accepting...", "decline": "Declining...", "kick": "Kicking...", "promote": "Promoting...",
+	"demote": "Demoting...", "lead": "Promoting..."}
 
 var _catalog: Catalog
 var _me: String = ""
 ## The player's alliance with their role, {} for none, and the ids of those they have asked to join.
 var _own: Dictionary = {}
 var _requests: Array = []
+## Whether the player's alliance is open to everyone, by whichever told of it last: how they stand, or its view, which comes sooner
+## when somebody else changes it.
+var _is_own_open: bool = false
 ## The alliances looked at, by id, as last seen.
 var _views: Dictionary = {}
 var _page: Page = Page.FIND
@@ -205,6 +212,8 @@ func close() -> void:
 ## The player: their id, their alliance with their role ({} for none), and the ids of those they have asked to join.
 func set_standing(me: String, own: Dictionary, requests: Array) -> void:
 	var was: String = _own.get("alliance_id", "")
+	if own.get("alliance_id", "") != was or own.get("open") != _own.get("open"):
+		_is_own_open = own.get("open", false)
 	_me = me
 	_own = own
 	_may_by_role = {}
@@ -226,7 +235,10 @@ func set_standing(me: String, own: Dictionary, requests: Array) -> void:
 
 ## An alliance as it was just looked at (OnlineClient.alliance_seen).
 func show_view(view: Dictionary) -> void:
-	if _views.get(view["alliance_id"], {}) == view:
+	var was_open := _is_own_open
+	if view["alliance_id"] == _own.get("alliance_id", ""):
+		_is_own_open = view["open"]
+	if _views.get(view["alliance_id"], {}) == view and _is_own_open == was_open:
 		return
 	_views[view["alliance_id"]] = view
 	_may_by_role = {}
@@ -469,14 +481,14 @@ func _render_left() -> void:
 	var numbers := view if not view.is_empty() else alliance
 	_points.text = "%s points" % Format.amount(int(numbers["points"]))
 	_count.text = "%d of %d members" % [int(numbers["members"]), int(numbers["max_members"])]
-	_who.text = "Anyone may join" if alliance["open"] else "Joined by asking"
+	_who.text = "Open to everyone" if alliance["open"] else "Request only"
 	_about.text = RaidTargets.one_line(alliance["description"])
 	var is_own: bool = alliance["alliance_id"] == _own.get("alliance_id", "")
 	var has_asked := _requests.has(alliance["alliance_id"])
 	_join.visible = not is_own
 	_leave.visible = is_own
 	if not _is_working:
-		_join.text = "Take it back" if has_asked else "Join" if alliance["open"] else "Ask to join"
+		_join.text = "Cancel request" if has_asked else "Join" if alliance["open"] else "Request to join"
 		_join.theme_type_variation = &"BarButton" if has_asked else &"ConfirmButton"
 	var why := ""
 	if not is_own and not has_asked:
@@ -485,7 +497,7 @@ func _render_left() -> void:
 			why = _no_beacon
 		elif error != "":
 			why = OnlineText.alliance_reason(error)
-	_note.text = "You have asked to join" if has_asked and not is_own else why
+	_note.text = "Request sent" if has_asked and not is_own else why
 	_note.visible = _note.text != ""
 	_join.disabled = why != "" or _is_working
 
@@ -547,7 +559,7 @@ func _show_or_wait(list: AllianceList, items: Array, are_there: bool, empty: Str
 	elif _view_failure != "":
 		list.show_words(AllianceList.Shown.FAILED, _view_failure)
 	else:
-		list.show_words(AllianceList.Shown.LOADING, LOADING if _page == Page.ASKED else LOADING_ONE)
+		list.show_words(AllianceList.Shown.LOADING, LOADING)
 
 
 ## How many ask to join the player's alliance, as far as they are to answer them.
@@ -608,7 +620,7 @@ func _ask_first(title: String, words: String, yes: String, still: Callable, butt
 	_confirm_words.text = words
 	_confirm_yes.visible = yes != ""
 	_confirm_yes.text = yes
-	_confirm_no.text = "No" if yes != "" else "Close"
+	_confirm_no.text = "Cancel" if yes != "" else "Close"
 	_confirm.visible = true
 
 
@@ -632,15 +644,19 @@ func _on_leave() -> void:
 	var id: String = _own["alliance_id"]
 	var role := _role()
 	var is_alone := _is_alone()
-	# Each question is about one way of leaving: another role, or company, makes it another.
-	var still := func() -> bool: return _own.get("alliance_id") == id and _role() == role and _is_alone() == is_alone
+	var is_open := _is_own_open
+	# Each question is about one way of leaving: another role, or company, makes it another, and so does, for one who can come
+	# back, another way of joining.
+	var still := func() -> bool: return _own.get("alliance_id") == id and _role() == role and _is_alone() == is_alone \
+		and (role == AllianceRules.LEADER or _is_own_open == is_open)
 	if role != AllianceRules.LEADER:
-		_ask_first("Leave %s?" % name_text, "You can join again if it takes you.", "Leave", still, _leave, "leave", "leave", [])
+		_ask_first("Leave %s?" % name_text, "You can rejoin later." if is_open else "You'll need to request to join again.",
+			"Leave", still, _leave, "leave", "leave", [])
 	elif not is_alone:
-		_ask_first("You lead %s" % name_text, "Pass the lead to an officer first. A member who is no officer has to be made one before.", "",
+		_ask_first("Can't leave %s yet" % name_text, "Make an officer the leader first. No officers yet? Promote a member.", "",
 			still, _leave, "leave", "leave", [])
 	else:
-		_ask_first("Leave and end %s?" % name_text, "You are its last member. It ends as you go, and what it cost does not come back.", "Leave and end it",
+		_ask_first("Disband %s?" % name_text, "You're the only member, so leaving disbands it. The creation cost isn't refunded.", "Disband",
 			still, _leave, "leave", "leave", [])
 
 
@@ -684,10 +700,12 @@ func _on_member_action(what: String, member: Dictionary, button: Button) -> void
 		"demote":
 			_do(button, what, "set_role", [user, AllianceRules.PLAIN])
 		"lead":
-			_ask_first("Pass the lead to %s?" % name_text, "They lead the alliance from then on, and you are an officer. Only they can give it back.",
-				"Pass the lead", still, button, what, "set_role", [user, AllianceRules.LEADER])
+			_ask_first("Make %s the leader?" % name_text, "You'll become an officer. Only the new leader can undo this.",
+				"Make leader", still, button, what, "set_role", [user, AllianceRules.LEADER])
 		"kick":
-			_ask_first("Put %s out?" % name_text, "They can ask to join again, or join while anyone may.", "Put out", still, button, what, "kick", [user])
+			var is_open := _is_own_open
+			_ask_first("Kick %s?" % name_text, "They can rejoin later." if is_open else "They'll need to request to join again.", "Kick",
+				func() -> bool: return still.call() and _is_own_open == is_open, button, what, "kick", [user])
 
 
 # --- Rows ---------------------------------------------------------------------------
@@ -703,7 +721,7 @@ func _alliance_row(alliance: Dictionary) -> Control:
 	_cell(cells, RaidTargets.one_line(alliance["name"]), &"InfoDetail", 0.0)
 	_cell(cells, "%d / %d" % [int(alliance["members"]), int(alliance["max_members"])], &"InfoDetail", COUNT_WIDTH)
 	var is_full := int(alliance["members"]) >= int(alliance["max_members"])
-	_cell(cells, "Asked" if alliance["asked"] else "Full" if is_full else "Anyone" if alliance["open"] else "By asking",
+	_cell(cells, "Requested" if alliance["asked"] else "Full" if is_full else "Open" if alliance["open"] else "Request only",
 		&"InfoNext" if alliance["asked"] else &"InfoDetail", STATE_WIDTH)
 	_cell(cells, Format.amount(int(alliance["points"])), &"InfoDetail", POINTS_WIDTH).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_chevron(cells)
@@ -731,8 +749,8 @@ func _member_row(member: Dictionary) -> Control:
 	actions.alignment = BoxContainer.ALIGNMENT_END
 	actions.visible = _managed == user
 	for what: String in may:
-		var act := _acting(_heard(button(actions, {"promote": "Promote", "demote": "Demote", "lead": "Pass the lead", "kick": "Put out"}[what],
-			ROW_BUTTON, &"RevengeButton" if what == "kick" else &"TabButton")))
+		var act := _acting(_heard(button(actions, {"promote": "Promote", "demote": "Demote", "lead": "Make leader", "kick": "Kick"}[what],
+			KICK_BUTTON if what == "kick" else ROW_BUTTON, &"RevengeButton" if what == "kick" else &"TabButton")))
 		act.pressed.connect(func() -> void: _on_member_action(what, member, act))
 	row.pressed.connect(func() -> void:
 		_managed = "" if _managed == user else user
@@ -763,8 +781,8 @@ func _asking_row(asker: Dictionary) -> Control:
 	var cells := box(row, HBoxContainer.new(), 8)
 	_player_cells(cells, asker, &"InfoDetail")
 	Hud.spacer(cells, Vector2(8, 0))
-	for answer: Array in [["decline", "Refuse", &"TabButton"], ["accept", "Accept", &"ReplayButton"]]:
-		var act := _acting(_heard(button(cells, answer[1], ROW_BUTTON, answer[2])))
+	for answer: Array in [["decline", "Decline", &"TabButton", ROW_BUTTON], ["accept", "Accept", &"ReplayButton", ACCEPT_BUTTON]]:
+		var act := _acting(_heard(button(cells, answer[1], answer[3], answer[2])))
 		act.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		act.pressed.connect(func() -> void: _do(act, answer[0], answer[0], [asker["user_id"]]))
 	return row
@@ -988,7 +1006,7 @@ func _build_right(parent: Control) -> void:
 	var searching := box(column, HBoxContainer.new(), 14)
 	_search_row = searching
 	_search_field = LineEdit.new()
-	_search_field.placeholder_text = "Name of an alliance"
+	_search_field.placeholder_text = "Alliance name"
 	_search_field.max_length = int(_catalog.online["alliance"]["name_max"])
 	_search_field.custom_minimum_size.y = AllianceForm.FIELD_HEIGHT
 	_search_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1071,7 +1089,7 @@ func _build_confirm() -> void:
 		words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var buttons := box(column, HBoxContainer.new(), 24)
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	_confirm_no = button(buttons, "No", CONFIRM_BUTTON, &"ConfirmButton")
+	_confirm_no = button(buttons, "Cancel", CONFIRM_BUTTON, &"ConfirmButton")
 	_confirm_no.pressed.connect(func() -> void: _confirm.visible = false)
 	_confirm_yes = button(buttons, "", CONFIRM_BUTTON, &"EndButton")
 	_confirm_yes.pressed.connect(_on_confirmed)

@@ -1063,26 +1063,27 @@ battle that opens hides it. The rows are built when a board comes or a tab is ch
 ## Alliance
 
 `AlliancePanel` (`alliance_panel.gd`): a floating panel of the league's size and place over the dimmed screen, which stops
-every touch. At its left, 300 wide, the alliance it is about: its emblem, name, points, members of how many, who may join
-and description (which scrolls when it is long), with what the player can do about it at the foot; for a player in none,
+every touch. At its left, 300 wide, the alliance it is about: its emblem, name, points, members of how many, "Open to everyone" or
+"Request only", and description (which scrolls when it is long), with what the player can do about it at the foot; for a player in none,
 two lines that say so, and that a Beacon is needed while there is none. At its right the tabs and one page (`Page`):
 
 | Page | For | What |
 | --- | --- | --- |
-| Find | in none | A field and Search; the alliances of that name, or all, a row each: emblem, name, members, "Anyone", "By asking", "Full" or "Asked", and points. The next page is asked for as the list nears its end. |
-| Asked | in none | Those the player has asked to join, their number on the tab. |
-| Create | in none | The form: name, description, emblem (a button each for its mark and its colour), who may join, the cost, and Create. |
-| Members | a member | The roster: role, name, Command Center, points; the player's own row in yellow. A row with something to be done to it has a chevron and opens it under itself: Promote, Demote, Pass the lead, Put out. |
+| Find | in none | A field and Search; the alliances of that name, or all, a row each: emblem, name, members, "Open", "Request only", "Full" or "Requested", and points. The next page is asked for as the list nears its end. |
+| Requests | in none | Those the player has asked to join, their number on the tab. |
+| Create | in none | The form: name, description, emblem (a button each for its symbol and its colour), the join type ("Open" or "Request only"), the cost, and Create. |
+| Members | a member | The roster: role, name, Command Center, points; the player's own row in yellow. A row with something to be done to it has a chevron and opens it under itself: Promote, Demote, Make leader, Kick. |
 | Chat | a member | The alliance's room (**Chat**, below), its unread lines' number on the tab. The panel opens here when there are any. |
-| Requests | an officer, the leader | Those who ask, their number on the tab, each with Refuse and Accept. |
-| Settings | the leader | The description and who may join, and Save. |
-| (a row's alliance) | in none | Its members, with Back in the tabs' place; at the left Join, Ask to join, or Take it back, or why it cannot be. |
+| Requests | an officer, the leader | Those who ask, their number on the tab, each with Decline and Accept. |
+| Settings | the leader | The description and the join type, and Save. |
+| (a row's alliance) | in none | Its members, with Back in the tabs' place; at the left Join, Request to join, or Cancel request, or why it cannot be. |
 
 - **What may be done to whom** is asked of the rules themselves on the alliance as shown (`AllianceRules.set_role`, `kick`:
-  `_may`), so the panel has no rule of its own. Pass the lead, Put out and Leave ask first; Leave says when it ends the
-  alliance, and to a leader who is not alone that the lead has to be passed on, with nothing to confirm. A question goes away by itself when what it is
-  about can no more be done, or the role or company it was asked in is another.
-- **One thing at a time.** The button pressed reads "JOINING", "ACCEPTING" and so on and it and every other that does
+  `_may`), so the panel has no rule of its own. Make leader, Kick and Leave ask first, the last two saying, by the alliance's join type,
+  whether whoever is out can rejoin or has to request it again; Leave says when it disbands the
+  alliance, and to a leader who is not alone that an officer has to be made leader first, with nothing to confirm. A question goes away by itself when what it is
+  about can no more be done, or the role, the company or, for Kick and Leave, the join type it was asked in is another; the join type is the view's or the standing's, whichever came last.
+- **One thing at a time.** The button pressed reads "JOINING...", "ACCEPTING..." and so on and it and every other that does
   something are disabled until the client says that it is done or not; then the panel is what the client's state says,
   whatever the answer was. A refusal, or no answer, is a toast in words. What others change meanwhile is looked at once it is
   over (`AllianceLink._is_behind`), since the answer may be older: one that was lost is given again as it was.
@@ -1090,7 +1091,7 @@ two lines that say so, and that a Beacon is needed while there is none. At its r
   when they are out, and takes away the tabs a lost role had. Lists are built only when what they show has changed
   (`AllianceList.show_items`), and one that only grew keeps its rows. The points and the number of members are the roster's
   beside them, which is newer than the standing.
-- **A list** that has nothing to show says why in its place (`AllianceList.Shown`): being read, empty, or failed with the
+- **A list** that has nothing to show says why in its place (`AllianceList.Shown`): "LOADING...", empty, or failed with the
   reason and Retry, no session among the reasons; it goes on by itself when there is one again. What is known already shows
   while it is asked for again, an empty list too, and a failure stays until something is asked for anew. Of two searches only the
   last one's answer is shown, and no further page of the first (`AllianceLink._on_searched`); a page the client has no more of is told

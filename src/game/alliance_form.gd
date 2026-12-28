@@ -11,12 +11,12 @@ signal submitted(wanted: Dictionary)
 
 const FIELD_HEIGHT := 56.0
 const TEXT_HEIGHT := 88.0
-const CHOICE_SIZE := Vector2(150, 56)
+const CHOICE_SIZE := Vector2(185, 56)
 const EMBLEM := 64.0
 const SUBMIT_SIZE := Vector2(210, 72)
 const COST_ICON := Vector2(30, 30)
-const GOOD_NAME := "%d to %d letters, digits, spaces and %s"
-const WHO := "Who may join"
+const GOOD_NAME := "%d-%d letters, numbers, spaces or %s"
+const WHO := "Join type"
 
 var _catalog: Catalog
 var _is_founding: bool
@@ -54,7 +54,7 @@ func _init(catalog: Catalog, is_founding: bool) -> void:
 	var choice := AlliancePanel.box(self, HBoxContainer.new(), 14)
 	AlliancePanel.label(choice, WHO, &"SettingsLabel").size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for i: int in 2:
-		var button := AlliancePanel.button(choice, ["Anyone", "By asking"][i], CHOICE_SIZE, &"TabButton")
+		var button := AlliancePanel.button(choice, ["Open", "Request only"][i], CHOICE_SIZE, &"TabButton")
 		button.pressed.connect(func() -> void:
 			_open = i == 0
 			_check())
@@ -102,7 +102,7 @@ func problem() -> String:
 	var error := AllianceRules.check_description(_catalog, _text.text.strip_edges())
 	if _is_founding and error == "":
 		if _name.text.strip_edges() == "":
-			return "Give it a name"
+			return "Enter a name"
 		error = AllianceRules.check_name(_catalog, _name.text)
 	return OnlineText.alliance_reason(error) if error != "" else ""
 
@@ -188,7 +188,7 @@ func _build_name() -> void:
 
 func _build_text() -> void:
 	_text = TextEdit.new()
-	_text.placeholder_text = "What it is about"
+	_text.placeholder_text = "Description"
 	_text.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	_text.custom_minimum_size.y = TEXT_HEIGHT
 	_text.context_menu_enabled = false
@@ -198,12 +198,12 @@ func _build_text() -> void:
 	_text_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 
-## The emblem, and a button each for its mark and its colour, which go on to the next.
+## The emblem, and a button each for its symbol and its colour, which go on to the next.
 func _build_emblem(parent: Control) -> void:
 	_picture = AllianceEmblem.new(EMBLEM)
 	_picture.emblem = _emblem
 	parent.add_child(_picture)
-	for part: Array in [["shape", "Mark", "emblem_shapes"], ["colour", "Colour", "emblem_colours"]]:
+	for part: Array in [["shape", "Symbol", "emblem_shapes"], ["colour", "Colour", "emblem_colours"]]:
 		var button := AlliancePanel.button(parent, part[1], Vector2(100, 56), &"TabButton")
 		button.pressed.connect(func() -> void:
 			_emblem[part[0]] = (int(_emblem[part[0]]) + 1) % int(_catalog.online["alliance"][part[2]])
