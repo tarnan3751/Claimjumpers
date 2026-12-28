@@ -376,6 +376,8 @@ const INFO_GAP := 14
 const INFO_TILE := Vector2(104, 104)
 const TILE_TURN := -3.0
 const TILE_CROP := Rect2(8, 8, 144, 144)
+## A unit's picture among those the Beacon holds.
+const HELD_PICTURE := Vector2(44, 44)
 ## The name, turned NAME_TURN as a card's is, and the level's chip.
 const INFO_NAME_TURN := -2.0
 ## A stat's row: STAT_HEIGHT tall, its mark STAT_MARK across, its label at least STAT_LABEL wide, its
@@ -552,6 +554,11 @@ var _entries: Dictionary[String, Button] = {}
 ## Each card's picture of its building, empty until ModelPreview has rendered it.
 var _entry_preview: Dictionary[String, TextureRect] = {}
 var _preview: ModelPreview
+## The pictures asked for by _want_pictures that are not made yet.
+var _wanted_pictures: Dictionary[String, bool] = {}
+## The units others gave, in the Beacon's info panel: a row of a picture and a count each, and the pictures by their keys.
+var _held: HFlowContainer
+var _held_pictures: Dictionary[String, TextureRect] = {}
 ## The pictures render in the base's idle frames too (prerender), so a panel finds them made.
 var _prerender: bool = false
 ## Each card's parts that a refresh sets.
@@ -1758,6 +1765,16 @@ func alliance() -> AlliancePanel:
 	return _alliance
 
 
+## The units others gave as the Beacon's info panel shows them, each type's count, "" for one whose picture is not made yet; []
+## with none shown.
+func held_units() -> Array[String]:
+	var shown: Array[String] = []
+	if _held.is_visible_in_tree():
+		for pair: Node in _held.get_children():
+			shown.append((pair.get_child(1) as Label).text if (pair.get_child(0) as TextureRect).texture != null else "")
+	return shown
+
+
 ## The debug Template base button; null in a release build.
 func template_button() -> Button:
 	return _template_button
@@ -2044,7 +2061,15 @@ func _slide_menu(open: bool) -> void:
 ## and while the base is idle (prerender).
 func _run_preview() -> void:
 	var info := _info_panel != null and _info_panel.visible and _info_picture.texture == null
-	_preview.run(_menu_open or _army_page != ArmyPage.NONE or _prerender or info)
+	_preview.run(_menu_open or _army_page != ArmyPage.NONE or _prerender or info or not _wanted_pictures.is_empty())
+
+
+## Has pictures made that a part of the HUD is without, with no panel of cards open.
+func _want_pictures(keys: PackedStringArray) -> void:
+	for key: String in keys:
+		_wanted_pictures[key] = true
+	_preview.request(keys)
+	_run_preview()
 
 
 ## main.gd: whether the base is idle (no drag, no placing, no battle or map, after the first
@@ -2895,6 +2920,9 @@ func _on_preview_rendered(key: String, texture: Texture2D) -> void:
 		_entry_preview[key].texture = framed(texture, PICTURE_CROP)
 	elif _army_page != ArmyPage.NONE and _state != null:
 		_set_pictures(_state)
+	if _wanted_pictures.erase(key):
+		_show_held_pictures()
+		_run_preview()
 	if key == _info_picture_key:
 		_info_picture.texture = framed(texture, TILE_CROP)
 		_run_preview()
@@ -2903,7 +2931,7 @@ func _on_preview_rendered(key: String, texture: Texture2D) -> void:
 func _refresh_info(state: BaseState, building: BuildingState) -> void:
 	var type := building.type
 	var key := [building.id, building.level, building.target_level, state.seconds_left(building.id), state,
-		state.buildings_revision, state.housing_used(), state.stock_total()]
+		state.buildings_revision, state.housing_used(), state.stock_total(), state.reinforcements.hash()]
 	if key == _info_key:
 		_refresh_upgrade(state, building, false)
 		return
@@ -2946,6 +2974,7 @@ func _refresh_stats(state: BaseState, building: BuildingState) -> void:
 	var next := _catalog.level_stats(type, building.level + 1)
 	var top := _catalog.level_stats(type, _catalog.max_level(type))
 	_info_lines = PackedStringArray()
+	_held.visible = false
 	var count := 0
 	if stats.has("hp"):
 		count = _scaled_stat(count, "hull", "Hull", stats, next, top, "hp", "", "")
@@ -2965,6 +2994,11 @@ func _refresh_stats(state: BaseState, building: BuildingState) -> void:
 		# The Foundry's capacity is its stock's; the others' the army's.
 		var foundry := type == _catalog.foundry_type
 		count = _scaled_stat(count, "swarm" if foundry else "army", "Capacity", stats, next, top, "capacity", "", "")
+	_held.visible = is_beacon(type) and state.reinforcements_used() > 0
+	if _held.visible:
+		var lent := "%d / %d" % [state.reinforcements_used(), DonationRules.capacity(state)]
+		count = _plain_stat(count, "army", "Reinforcements", lent, "", "", "Reinforcements " + lent)
+		_show_held(state)
 	var housing := "%s / %s" % [Format.amount(state.housing_used()), Format.amount(state.housing_capacity())]
 	if type == _catalog.housing_type:
 		count = _plain_stat(count, "army", "Housed", housing, "", "", "Army housed " + housing)
@@ -3007,6 +3041,50 @@ func _refresh_stats(state: BaseState, building: BuildingState) -> void:
 	if drawn != _stat_drawn:
 		_stat_drawn = drawn
 		_stat_art.queue_redraw()
+
+
+## Whether a building of `type` holds the units others give (DonationRules.capacity).
+func is_beacon(type: String) -> bool:
+	return not _catalog.online.is_empty() and type == _catalog.online["alliance"]["building"]
+
+
+## The units others gave, each type's picture and how many.
+func _show_held(state: BaseState) -> void:
+	for unit: Node in _held.get_children():
+		_held.remove_child(unit)
+		unit.queue_free()
+	_held_pictures = {}
+	for unit: String in _catalog.unit_types():
+		if state.reinforcements[unit] < 1:
+			continue
+		var pair := HBoxContainer.new()
+		pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pair.add_theme_constant_override("separation", 2)
+		_held.add_child(pair)
+		var picture := TextureRect.new()
+		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		picture.custom_minimum_size = HELD_PICTURE
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pair.add_child(picture)
+		_held_pictures[ModelPreview.unit_key(unit, UnitModels.tier_of(_catalog, unit, state.unit_level(unit)))] = picture
+		var count := Label.new()
+		count.text = "%s%d" % [_times, state.reinforcements[unit]]
+		count.theme_type_variation = &"InfoDetail"
+		count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pair.add_child(count)
+	_show_held_pictures()
+
+
+func _show_held_pictures() -> void:
+	var missing := PackedStringArray()
+	for key: String in _held_pictures:
+		var texture := _preview.texture_of(key)
+		if texture == null and not _wanted_pictures.has(key):
+			missing.append(key)
+		_held_pictures[key].texture = framed(texture, TILE_CROP) if texture != null else null
+	if not missing.is_empty():
+		_want_pictures(missing)
 
 
 ## A stat a level scales, `field` of `stats` (and of `next` and `top`, the next and the top level's):
@@ -4848,6 +4926,12 @@ func _build_info_panel() -> void:
 	_info_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_info_rows.add_theme_constant_override("separation", 2)
 	right.add_child(_info_rows)
+	_held = HFlowContainer.new()
+	_held.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_held.add_theme_constant_override("h_separation", 14)
+	_held.add_theme_constant_override("v_separation", 2)
+	_held.visible = false
+	right.add_child(_held)
 
 	var actions := HBoxContainer.new()
 	actions.mouse_filter = Control.MOUSE_FILTER_IGNORE

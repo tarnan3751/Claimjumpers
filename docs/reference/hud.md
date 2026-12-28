@@ -744,6 +744,7 @@ chevron, `_stat_drawn`; a mark's kind redraws through `set_icon`): not on a busy
 | Stores | the resource's icon | yes | `storage`, a row per resource above 0 |
 | Drones | `drones` | no | `builders` above 0 |
 | Capacity | `army` (the Foundry's `swarm`) | yes | `capacity` (the Hangar's, the Foundry's, the Beacon's) |
+| Reinforcements | `army` | no | the Beacon's while it holds units others gave: their housing of its room, "36 / 40" (`DonationRules.capacity`), and under the rows each type's picture, 44 px, and how many |
 | Housed | `army` | no | the Hangar (`catalog.housing_type`): `housing_used()` / `housing_capacity()` |
 | Housing | `army` | no | a training facility (`catalog.units_of_producer`): the same; with no Hangar the row is `NO_HANGAR`'s words alone, as the training header says |
 | Stock | `swarm` | no | the Nanite Foundry: `stock_total()` / `foundry_capacity()` |
