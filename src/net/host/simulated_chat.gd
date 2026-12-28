@@ -8,9 +8,8 @@ extends RefCounted
 ## is in it. What a room still lacks is what falls after its newest line, so nothing else is kept, and however
 ## often it is asked the same is said. Only the last SLOTS_BACK are looked at, however long the absence.
 ##
-## The lines are the stand-in's content and no balance, so they are here and not in data/. None names anybody,
-## answers anybody or tells of something that was done: nobody is to take a simulated player for a person who
-## speaks to them.
+## The lines are the stand-in's content and no balance, so they are here and not in data/. None names or answers
+## anybody: nobody is to take a simulated player for a person who speaks to them.
 
 const SLOT_SECONDS := 300
 const SPOKEN_PCT := 40
@@ -18,11 +17,15 @@ const SLOTS_BACK := 24
 const SALT := 0x2C9A71E5
 ## Slots go through these STEP apart, so no line comes again within as many slots as there are lines.
 const STEP := 7
-const LINES := ["Hello everybody", "Slow and steady", "Walls first, always", "Drones never sleep", "One more upgrade...",
-	"Crystal is never enough", "Shields up", "Quiet out there today", "The view from orbit is great", "Back in a bit",
-	"Patience wins", "I like the purple planets best", "Turrets in the middle, that is my rule", "Good luck out there",
-	"More drones, more fun", "Long live the harvesters", "Never skip the Radar", "Off for now, see you all",
-	"Small base, big plans", "Morning, crew", "Ice worlds are pretty", "Slept through my timers again", "Nice emblem we have"]
+const LINES := ["hey everyone", "need more metal", "ugh, walls again", "never a free drone",
+	"one more upgrade and im done", "always out of crystal", "should be working lol", "so quiet today",
+	"phone about to die", "brb", "wish upgrades were faster", "upgrading flak next, hate Gunships",
+	"Turrets in the middle, trust me", "pushing league today", "antimatter takes forever", "silos are full again",
+	"Titans are so good", "gtg, later all", "my base is such a mess", "hi", "ice planets look cool",
+	"logged in and forgot to start an upgrade", "raiding eats so much shield time", "trying a new base layout",
+	"lab is always busy", "finally got time to play", "wifi is awful today", "EMP Burst is underrated",
+	"too much to upgrade", "Hover Tanks take ages to train", "need a bigger Hangar", "Breachers just melt walls",
+	"back"]
 
 var _catalog: Catalog
 var _alliances: AllianceRpcs
