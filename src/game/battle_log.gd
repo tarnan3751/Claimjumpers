@@ -60,13 +60,13 @@ const REPLAY_HEIGHT := 56.0
 const REPLAY := "Replay"
 const LOADING := "Loading"
 const REVENGE := "Revenge"
-const REVENGED := "Revenged"
+const REVENGED := "Revenge used"
 ## Replay's width beside something else, why it is refused, Revenge or that it has been taken; and between it and
 ## Revenge.
 const REFUSED_WIDTH := 124.0
 const BUTTON_GAP := 9.0
 const EMPTY_TITLE := "No battles yet"
-const EMPTY_TEXT := "Raid a colony from Expedition and the battle is kept here."
+const EMPTY_TEXT := "Your attacks and defences will show up here"
 
 ## Hears a Replay button's touches, given before the first rows: the HUD buzzes when a disabled one
 ## is tapped, as it does for a build card.

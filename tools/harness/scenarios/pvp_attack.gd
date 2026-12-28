@@ -220,7 +220,7 @@ func _log() -> void:
 		say("card %d: %s" % [i, " | ".join(log.card_lines(i))])
 	check(rows.size() == 2 and rows[0].attack_id == _outcome["attack_id"] and rows[1].attack_id == "" and rows[1].index == 0,
 		"the attack is the newest, the outpost's raid after it")
-	check(rows[0].stars == _outcome["stars"] and log.card_lines(0)[3] == "Player · %+d points" % _outcome["points"], "it reads as it was settled")
+	check(rows[0].stars == _outcome["stars"] and log.card_lines(0)[3] == "Attack · %+d points" % _outcome["points"], "it reads as it was settled")
 	await wait_seconds(_main, 2.6)
 	await screenshot("log")
 	set_faults(_main, FaultPlan.parse(SLOW))

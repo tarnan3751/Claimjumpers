@@ -962,13 +962,13 @@ border and a 7 px shadow, turned one way or the other with its content as the bu
   buzzes, as on a refused build card.
 - **Revenge**, on a defence that can be avenged (`RevengeRules.check`): beside Replay, which is 124 wide then, 9 px apart
   and as tall, in the raid orange with Expedition's outlined word (`RevengeButton`). While its raider is looked at it reads
-  "LOADING", disabled (`set_looking(attack_id)`). Avenged, the card has "REVENGED" in ink on a yellow strip in its place; once
+  "LOADING", disabled (`set_looking(attack_id)`). Avenged, the card has "REVENGE USED" in ink on a yellow strip in its place; once
   its time is up, or on a defence against a revenge, Replay has the width again. Where the battle is too old to replay
   as well, Revenge stands beside the greyed Replay; once there is no Revenge, avenged or not, the reason stands there and
-  never "REVENGED", since the greyed button is what needs explaining.
+  never "REVENGE USED", since the greyed button is what needs explaining.
 
 The marks and strips of a card are one triangle array (`TargetSheet.Art`). With no battle the strip
-gives way to "NO BATTLES YET" and a line that says where they come from.
+gives way to "NO BATTLES YET" and "Your attacks and defences will show up here".
 
 **Rows.** The panel shows `BattleLogRow`s (`battle_log_row.gd`) and does not know what made them:
 plain values, `title`, `subtitle`, `stars`, `destruction`, `loot` by resource, `at` (unix seconds),
@@ -981,7 +981,7 @@ them in one list, newest first.
 
 `BattleLogRow.of_battles(catalog, battles, battle_rules, now)` gives this player's battles with others, from the server's log
 (`OnlineClient.battle_log`, handed over by `Hud.set_online_battles` when `log_changed`): the opponent's
-name, "Player · +30 points" for an attack, "Defence · -20 points" or "Revenge · +30 points" for either side of one, and what came home, the league's bonus in the loot,
+name, "Attack · +30 points" for an attack, "Defence · -20 points" or "Revenge · +30 points" for either side of one, and what came home, the league's bonus in the loot,
 or what a defence lost. Its Replay asks the server for the battle and reads "LOADING",
 disabled, until it comes (`set_fetching(attack_id)`); then the replay opens on the player's planet, if
 the log is still open and no battle is on, and a failure is toasted. A row carries the stamp of the rules
@@ -994,8 +994,8 @@ name the map had stepped on, because two colonies of one scan drew the same, sho
 its outpost's Command Center, worked out from the inputs the raid kept; a raid with no field reads
 "Enemy base". A raid is replayable when it is current (`BattleLogRow.is_current`): the string it carries
 is the one today's rules give for a raid of its kind (`Hud.battle_rules` and `expedition_rules`, which
-`main.gd` works out once; `battle.md`, **The rules' stamp**). Else its reason is "Fought under older
-rules", a raid with no stamp included.
+`main.gd` works out once; `battle.md`, **The rules' stamp**). Else its reason is "Older game
+version", a raid with no stamp included.
 
 The rows are built when the log opens and again only when the raids changed (`_refresh_log`: another
 base, another count, another newest raid or time, another list from the server) or a revenge's time is up, never per frame; the second's tick only sets an
