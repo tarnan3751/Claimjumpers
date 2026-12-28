@@ -1491,7 +1491,7 @@ league's mark (the gold chevron turned up) and the points; near, the name (220 p
 online game can give, a rule's, the server's or a call's; `reason(code, otherwise)` reads it. The sheet,
 the toasts and whatever else says why take their words from there, so one code reads the same everywhere
 (`player_targets` checks that each code of the rules has its line, `alliance_screen` those of the alliances). `alliance_reason(code)` is the same for an
-alliance, which is what `not_found` means there; `news(kind, name)` words a notice (`NEWS`: "You're now an officer of The Quiet Foxes"),
+alliance, which is what `not_found` means there; `news(kind, name)` words a notice (`NEWS`: "You're now an officer of The Night Foxes"),
 `asking(names)` those who ask to join, and `no_session(client)` why nothing can be asked now.
 
 **Target sheet.** `TargetSheet` (`target_sheet.gd`, a `Control`) is the detail's content and

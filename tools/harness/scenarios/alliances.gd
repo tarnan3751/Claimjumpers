@@ -32,18 +32,18 @@ func run(main: MainScript) -> void:
 	advance(FROM - now())
 	main.hud.template_button().pressed.emit()
 	await _in_step(main, "on the template base")
-	await _founds("The Quiet Foxes")
+	await _founds("The Night Foxes")
 	await _looks()
 	await _joins()
 	await _asks()
-	await _leads("The Loud Owls")
+	await _leads("Space Pirates")
 	_check_faults()
 	say("-- again, with %d of 1000 requests failing and %d answers lost" % [faults.fail_per_mille, faults.lose_per_mille])
 	_break(faults)
-	await _founds("Quiet Foxes Two")
+	await _founds("Night Foxes 2")
 	await _joins()
 	await _asks()
-	await _leads("Loud Owls Two")
+	await _leads("Space Pirates 2")
 	_check_faults()
 	_break(FaultPlan.new())
 	await _sync("in touch once the faults are over")
@@ -102,7 +102,7 @@ func _founds(name: String) -> void:
 		_main.state.resources[res] = _main.state.capacity(res) / 2
 	var held := _main.state.resources.duplicate()
 	var seq := _main.state.online_seq
-	await _until_so(func() -> void: _main.online.found_alliance(name, "Quiet people", true, EMBLEM),
+	await _until_so(func() -> void: _main.online.found_alliance(name, "Friendly and active", true, EMBLEM),
 		func() -> bool: return _role() == AllianceRules.LEADER and _main.state.online_seq > seq, "%s is founded" % name)
 	check(_main.state.online_seq == seq + 1, "with one event")
 	var cost: Dictionary = _main.catalog.online["alliance"]["cost"]
@@ -198,8 +198,8 @@ func _leads(name: String) -> void:
 			"promoted" if role == AllianceRules.OFFICER else "demoted")
 	await _until_so(func() -> void: _main.online.kick_member(bot), func() -> bool: return _their_role(id, bot) == -1, "put out")
 	check(int(_main.online.alliance["members"]) == 1, "alone again")
-	await _until_so(func() -> void: _main.online.change_alliance("Ask and wait", false),
-		func() -> bool: return _main.online.alliance["description"] == "Ask and wait", "the settings change")
+	await _until_so(func() -> void: _main.online.change_alliance("Request to join", false),
+		func() -> bool: return _main.online.alliance["description"] == "Request to join", "the settings change")
 	bot = await _somebody_asks(id)
 	if bot == "":
 		return

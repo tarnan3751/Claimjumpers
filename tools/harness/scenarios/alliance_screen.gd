@@ -41,12 +41,12 @@ func run(main: MainScript) -> void:
 	await _in_step(main, "on the template base")
 	await _to(SIZES[0])
 	await _corner()
-	await _plays("The Quiet Foxes")
+	await _plays("The Night Foxes")
 	await _another_search()
 	await _gone()
 	say("-- again, with %d of 1000 requests failing and %d answers lost" % [faults.fail_per_mille, faults.lose_per_mille])
 	set_faults(main, faults)
-	await _plays("Quiet Foxes Two")
+	await _plays("Night Foxes 2")
 	set_faults(main, FaultPlan.new())
 	await _in_step(main, "in step again once the faults are over")
 	await _toasts()
@@ -154,8 +154,8 @@ func _founds(name: String, is_first: bool) -> void:
 	await _type(form.name_field(), "Q")
 	check(form.submit_button().disabled and form.reason() == OnlineText.REASONS["bad_name"], "a name too short: %s" % form.reason())
 	await _type(form.name_field(), name)
-	await _type(form.text_field(), "Quiet people\nwith a plan")
-	check(form.wanted()["name"] == name and form.wanted()["description"] == "Quiet people with a plan", "typed: %s" % form.wanted())
+	await _type(form.text_field(), "Friendly\nand active")
+	check(form.wanted()["name"] == name and form.wanted()["description"] == "Friendly and active", "typed: %s" % form.wanted())
 	await _tap(form.choice_button(false))
 	check(not form.submit_button().disabled and form.reason() == "" and not form.wanted()["open"], "ready")
 	var held := _main.state.resources.duplicate()
@@ -171,7 +171,7 @@ func _founds(name: String, is_first: bool) -> void:
 		await _says_empty(Page.REQUESTS, AlliancePanel.NOBODY_ASKS)
 		await screenshot("requests-none")
 		await _tap(_panel.tab_button(Page.MEMBERS))
-		check(_main.online.alliance["description"] == "Quiet people with a plan" and not _main.online.alliance["open"], "as it was written")
+		check(_main.online.alliance["description"] == "Friendly and active" and not _main.online.alliance["open"], "as it was written")
 
 
 func _leads(is_first: bool) -> void:
@@ -198,8 +198,8 @@ func _leads(is_first: bool) -> void:
 	await _press(_member_button.bind(2), func() -> bool: return _their_role(id, bot) == -1, "put out, once confirmed", "Kick ")
 	await _tap(_panel.tab_button(Page.SETTINGS))
 	var form := _panel.form(Page.SETTINGS)
-	await _type(form.text_field(), "Ask and wait")
-	await _press(form.submit_button, func() -> bool: return _main.online.alliance["description"] == "Ask and wait", "the settings change")
+	await _type(form.text_field(), "Request to join")
+	await _press(form.submit_button, func() -> bool: return _main.online.alliance["description"] == "Request to join", "the settings change")
 	if is_first:
 		await _changes_meanwhile(id, form)
 	bot = await _somebody_asks(id)
@@ -226,7 +226,7 @@ func _changes_meanwhile(id: String, form: AllianceForm) -> void:
 	var count := func(_id: String) -> void: shown[0] += 1
 	_main.online.alliance_shown.connect(count)
 	set_faults(_main, FaultPlan.parse(SLOW))
-	await _type(form.text_field(), "Ask and wait a little")
+	await _type(form.text_field(), "Request to join, we're quick")
 	await _tap(form.submit_button())
 	check(_panel.is_working(), "something is on its way")
 	# With none waiting to be told, this one is told at once and not after the answer.
@@ -333,14 +333,14 @@ func _gone() -> void:
 func _toasts() -> void:
 	say("-- the news")
 	await wait_seconds(_main, 2.6)
-	var content := {"alliance_id": "none", "name": "The Quiet Foxes", "player": {"user_id": "u", "name": "NyxHawk"}}
+	var content := {"alliance_id": "none", "name": "The Night Foxes", "player": {"user_id": "u", "name": "NyxHawk"}}
 	var constants := (AllianceRules as GDScript).get_script_constant_map()
 	var kinds := constants.keys().filter(func(key: String) -> bool: return key.begins_with("TOLD_")).map(func(key: String) -> String: return constants[key])
 	check(kinds.size() == 8, "%d kinds" % kinds.size())
 	for kind: String in kinds:
 		_main.online.noticed.emit([{"id": kind, "subject": kind, "code": 1, "content": content, "create_time": now()}])
 	for kind: String in kinds:
-		var words := OnlineText.asking(["NyxHawk"]) if kind == "asked" else OnlineText.news(kind, "The Quiet Foxes")
+		var words := OnlineText.asking(["NyxHawk"]) if kind == "asked" else OnlineText.news(kind, "The Night Foxes")
 		await _until(_main, func() -> bool: return _hud.toast_text() == words, "%s: %s" % [kind, words])
 		await wait_seconds(_main, 0.2)
 		await screenshot("toast-" + kind)
@@ -363,7 +363,7 @@ func _looks(where: String) -> void:
 	_panel.setup(_main.catalog, _hud.preview())
 	var found := []
 	for i: int in 24:
-		found.append(_alliance("a%d" % i, ["The Quiet Foxes", "Iron Wake", "W.W.W. & Sons", "Nine Moons"][i % 4], i % 3 != 1, [7, 30, 12, 28][i % 4], i))
+		found.append(_alliance("a%d" % i, ["The Night Foxes", "Iron Wolves", "W.W.W. & Sons", "Moon Squad"][i % 4], i % 3 != 1, [7, 30, 12, 28][i % 4], i))
 	_panel.set_standing("me", {}, ["a1"])
 	_panel.open()
 	await _shot(where, "list-loading")
@@ -410,10 +410,10 @@ func _looks(where: String) -> void:
 	var form := _panel.form(Page.FOUND)
 	await _shot(where, "form-empty")
 	form.name_field().text = "No * stars"
-	form.text_field().text = "Quiet people with a plan"
+	form.text_field().text = "Friendly and active"
 	form._check()
 	await _shot(where, "form-refused")
-	form.name_field().text = "The Quiet Foxes"
+	form.name_field().text = "The Night Foxes"
 	form._check()
 	await _shot(where, "form-ready")
 	_panel.set_means("", OnlineText.alliance_reason("cannot_afford"), ["crystal"])
@@ -573,7 +573,7 @@ func _keyboard(where: String, form: AllianceForm) -> void:
 
 
 func _alliance(id: String, name: String, open: bool, members: int, i: int) -> Dictionary:
-	return {"alliance_id": id, "name": name, "description": "Quiet people with a plan. We raid at dusk and share what we find.", "open": open,
+	return {"alliance_id": id, "name": name, "description": "Friendly and active. We raid every day, donate when you can.", "open": open,
 		"emblem": {"shape": i % 12, "colour": i % 8}, "points": 31_000 - i * 970, "members": members, "max_members": 30}
 
 
