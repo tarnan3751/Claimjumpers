@@ -6,7 +6,7 @@ strategy game has a standard one ("put out" for kick, "line" for message, "readi
 inventoried every player-facing line of that work, rewrote each to standard game wording, had each rewrite
 reviewed line by line, and put the result into the game (2026-12-28).
 
-**456 lines: 283 rewritten, 162 kept as they were, 11 new.** A kept line is one that already read normally,
+**456 lines: 279 rewritten, 166 kept as they were, 11 new.** A kept line is one that already read normally,
 a number format, or a symbol. `\n` in a cell is a line break inside the text; `%s` and `%d` stand for what the
 game fills in (a name, a number, a time).
 
@@ -218,7 +218,7 @@ Toasts, the target sheet, the map's labels, the battle result and the deploy bar
 | B-031 | Target sheet, an outpost's fourth tile while waiting | Unprotected Storages | (same) | kept |
 | B-032 | Target sheet, tile labels while waiting | Defences / Walls / Storages | (same) | kept |
 | B-033 | Target sheet, an outpost's fourth tile | Unprotected Storage / Unprotected Storages | (same) | kept |
-| B-034 | Target sheet, third tile | Storage / Storages | (same) | kept |
+| B-034 | Target sheet, third tile | Defence / Defences, Wall / Walls, Storage / Storages | (same) | kept |
 | B-035 | System map, a player's planet label, second line | CC %d · Tier %d | CC %d · %s (the league's name: CC 10 · Prospector) | rewritten |
 | B-036 | System map, a player's planet label, beside the league mark | %s points | (same) | kept |
 | B-037 | Not drawn: the owner field of a player's target, which no label reads | Player | (same) | kept |
@@ -300,7 +300,7 @@ Toasts, the target sheet, the map's labels, the battle result and the deploy bar
 
 ## D. Alliance panel
 
-Tabs, buttons, states, dialogs, the create form and settings. `alliance_panel.gd`, `alliance_list.gd`, `alliance_form.gd`, `alliance_link.gd`. 57 rewritten, 36 kept, 0 new.
+Tabs, buttons, states, dialogs, the create form and settings. `alliance_panel.gd`, `alliance_list.gd`, `alliance_form.gd`, `alliance_link.gd`. 56 rewritten, 37 kept, 0 new.
 
 | ID | Where it shows | Before | After | |
 |---|---|---|---|---|
@@ -324,7 +324,7 @@ Tabs, buttons, states, dialogs, the create form and settings. `alliance_panel.gd
 | D-018 | Tab: create an alliance (not in one) | Create | (same) | kept |
 | D-019 | Tab: the roster | Members | (same) | kept |
 | D-020 | Tab: the chat | Chat | (same) | kept |
-| D-021 | Tab with a count, "Requests 3" | (tab name) + " " + count | same | rewritten |
+| D-021 | Tab with a count, "Requests 3" | (tab name) + " " + count | (same) | kept |
 | D-022 | Tab: people wanting to join (leader and officers) | Requests | (same) | kept |
 | D-023 | Tab: alliance settings (leader) | Settings | (same) | kept |
 | D-024 | Roster row, role column | Leader | (same) | kept |
@@ -400,7 +400,7 @@ Tabs, buttons, states, dialogs, the create form and settings. `alliance_panel.gd
 
 ## E. Alliance chat and unit donations
 
-`chat_page.gd`, `gift_sheet.gd`, `request_card.gd`. 23 rewritten, 12 kept, 0 new.
+`chat_page.gd`, `gift_sheet.gd`, `request_card.gd`. 20 rewritten, 15 kept, 0 new.
 
 | ID | Where it shows | Before | After | |
 |---|---|---|---|---|
@@ -409,10 +409,10 @@ Tabs, buttons, states, dialogs, the create form and settings. `alliance_panel.gd
 | E-003 | Placeholder in the empty message field | Say something | Message | rewritten |
 | E-004 | Button between the field and Send, at rest: asks the alliance for units | Request | (same) | kept |
 | E-005 | The same button, disabled, while the request is being sent | Asking | Sending... | rewritten |
-| E-006 | Separator: joins a two-line no-connection message into one line for the small note over the field | ". " (replaces \n) | ". " | rewritten |
-| E-007 | Fallback passed to OnlineText.reason for a message that can't be sent as typed | "" (empty) | "" | rewritten |
+| E-006 | Separator: joins a two-line no-connection message into one line for the small note over the field | ". " (replaces \n) | (same) | kept |
+| E-007 | Fallback passed to OnlineText.reason for a message that can't be sent as typed | "" (empty) | (same) | kept |
 | E-008 | Character count over the field, in the last 40 characters | %d / %d | (same) | kept |
-| E-009 | Time left on an open request card | %s left (built as Format.duration(...) + " left") | %s left | rewritten |
+| E-009 | Time left on an open request card | %s left (built as Format.duration(...) + " left") | (same) | kept |
 | E-010 | Request card, in the button's place, once you have donated to it | You gave | Donated | rewritten |
 | E-011 | Request card that is over because all the housing was donated | Filled | (same) | kept |
 | E-012 | Request card that is over for any other reason: time ran out, a newer request replaced it, or the member left | Closed | (same) | kept |
@@ -569,4 +569,3 @@ The names, alliance names, descriptions and chat messages of the simulated playe
 - The scenarios' hand-written players keep their names (NyxHawk, MossByte, KodaAce).
 - Comments and the reference docs describe the screens in their own prose; only their quotes of on-screen text
   follow it.
-
