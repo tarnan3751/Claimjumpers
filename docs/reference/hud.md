@@ -968,7 +968,7 @@ border and a 7 px shadow, turned one way or the other with its content as the bu
   never "REVENGE USED", since the greyed button is what needs explaining.
 
 The marks and strips of a card are one triangle array (`TargetSheet.Art`). With no battle the strip
-gives way to "NO BATTLES YET" and "Your attacks and defences will show up here".
+gives way to "NO BATTLES YET" and "Your attacks and defenses will show up here".
 
 **Rows.** The panel shows `BattleLogRow`s (`battle_log_row.gd`) and does not know what made them:
 plain values, `title`, `subtitle`, `stars`, `destruction`, `loot` by resource, `at` (unix seconds),
@@ -981,7 +981,7 @@ them in one list, newest first.
 
 `BattleLogRow.of_battles(catalog, battles, battle_rules, now)` gives this player's battles with others, from the server's log
 (`OnlineClient.battle_log`, handed over by `Hud.set_online_battles` when `log_changed`): the opponent's
-name, "Attack · +30 points" for an attack, "Defence · -20 points" or "Revenge · +30 points" for either side of one, and what came home, the league's bonus in the loot,
+name, "Attack · +30 points" for an attack, "Defense · -20 points" or "Revenge · +30 points" for either side of one, and what came home, the league's bonus in the loot,
 or what a defence lost. Its Replay asks the server for the battle and reads "LOADING",
 disabled, until it comes (`set_fetching(attack_id)`); then the replay opens on the player's planet, if
 the log is still open and no battle is on, and a failure is toasted. A row carries the stamp of the rules

@@ -66,7 +66,7 @@ const REVENGED := "Revenge used"
 const REFUSED_WIDTH := 124.0
 const BUTTON_GAP := 9.0
 const EMPTY_TITLE := "No battles yet"
-const EMPTY_TEXT := "Your attacks and defences will show up here"
+const EMPTY_TEXT := "Your attacks and defenses will show up here"
 
 ## Hears a Replay button's touches, given before the first rows: the HUD buzzes when a disabled one
 ## is tapped, as it does for a build card.

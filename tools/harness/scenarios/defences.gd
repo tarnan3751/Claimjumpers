@@ -149,7 +149,7 @@ func _log() -> void:
 		var row := log.rows()[i]
 		say("card %d: %s" % [i, " | ".join(log.card_lines(i))])
 		check(row.kind == BattleLogRow.Kind.DEFENCE and row.title == rows[i]["opponent_name"] and row.stars == rows[i]["stars"]
-			and log.card_lines(i)[3] == "Defence · %+d points" % rows[i]["points"] and row.replayable, "card %d is the defence" % i)
+			and log.card_lines(i)[3] == "Defense · %+d points" % rows[i]["points"] and row.replayable, "card %d is the defence" % i)
 	await _tap(log.replay_button(0))
 	await _until(func() -> bool: return _main.battle != null, "a defence is fetched and played again")
 	if _main.battle == null:

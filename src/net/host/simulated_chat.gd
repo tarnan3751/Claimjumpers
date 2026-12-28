@@ -24,7 +24,7 @@ const LINES := ["hey everyone", "need more metal", "ugh, walls again", "no free 
 	"Titans are so good", "gtg, later all", "my base is such a mess", "hi", "ice planets look cool",
 	"logged in and forgot to start an upgrade", "raiding eats so much shield time", "trying a new base layout",
 	"lab is always busy", "finally got time to play", "wifi is awful today", "EMP Burst is underrated",
-	"too much to upgrade", "Hover Tanks take ages to train", "need a bigger Hangar", "Breachers just melt walls",
+	"too much to upgrade", "Hover Tanks are so slow to train", "need a bigger Hangar", "Breachers just melt walls",
 	"back"]
 
 var _catalog: Catalog

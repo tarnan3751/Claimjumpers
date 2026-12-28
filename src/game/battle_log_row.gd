@@ -61,7 +61,7 @@ static func of_battles(catalog: Catalog, battles: Array, battle_rules: String, n
 		row.attack_id = battle["attack_id"]
 		row.opponent = battle["opponent"]
 		row.title = RaidTargets.one_line(battle["opponent_name"])
-		var what := "Revenge" if battle.has("revenge") else "Defence" if row.kind == Kind.DEFENCE else "Attack"
+		var what := "Revenge" if battle.has("revenge") else "Defense" if row.kind == Kind.DEFENCE else "Attack"
 		row.subtitle = "%s · %+d points" % [what, int(battle["points"])]
 		match RevengeRules.check(catalog, battle, row.opponent, now) if row.kind == Kind.DEFENCE else RevengeRules.ERR_OVER:
 			"":

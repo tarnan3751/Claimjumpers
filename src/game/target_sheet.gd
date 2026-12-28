@@ -68,7 +68,7 @@ const STORAGE_COLOR := Hud.GOLD
 const HQ_COLOR := MaterialKit.ANTIMATTER
 const OTHER_COLOR := MaterialKit.HULL_LIGHT
 const GROUND_COLOR := MaterialKit.FIELD_DARK
-const LEGEND := [["Command Center", HQ_COLOR], ["Defences", DEFENCE_COLOR], ["Storages", STORAGE_COLOR],
+const LEGEND := [["Command Center", HQ_COLOR], ["Defenses", DEFENCE_COLOR], ["Storages", STORAGE_COLOR],
 	["Walls", WALL_COLOR], ["Other", OTHER_COLOR]]
 ## What each tile's figure says while the field is not laid out yet.
 const WAITING := "?"
@@ -528,7 +528,7 @@ func _holds(field: Dictionary) -> PackedStringArray:
 	var last := PackedStringArray([Format.amount(_target.points), "League points"]) if _is_player() \
 		else PackedStringArray([WAITING, "Unprotected Storages"])
 	if field.is_empty():
-		return PackedStringArray([WAITING, "Defences", WAITING, "Walls", WAITING, "Storages"]) + last
+		return PackedStringArray([WAITING, "Defenses", WAITING, "Walls", WAITING, "Storages"]) + last
 	var defences := 0
 	var storages := 0
 	var walls := 0
@@ -549,7 +549,7 @@ func _holds(field: Dictionary) -> PackedStringArray:
 	if not _is_player():
 		var deposits := (field.get("deposits", []) as Array).size()
 		last = PackedStringArray([str(deposits), "Unprotected Storage" if deposits == 1 else "Unprotected Storages"])
-	return PackedStringArray([str(defences), "Defence" if defences == 1 else "Defences",
+	return PackedStringArray([str(defences), "Defense" if defences == 1 else "Defenses",
 		str(walls), "Wall" if walls == 1 else "Walls",
 		str(storages), "Storage" if storages == 1 else "Storages"]) + last
 

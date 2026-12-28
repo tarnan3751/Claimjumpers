@@ -203,7 +203,7 @@ func _build_emblem(parent: Control) -> void:
 	_picture = AllianceEmblem.new(EMBLEM)
 	_picture.emblem = _emblem
 	parent.add_child(_picture)
-	for part: Array in [["shape", "Symbol", "emblem_shapes"], ["colour", "Colour", "emblem_colours"]]:
+	for part: Array in [["shape", "Symbol", "emblem_shapes"], ["colour", "Color", "emblem_colours"]]:
 		var button := AlliancePanel.button(parent, part[1], Vector2(100, 56), &"TabButton")
 		button.pressed.connect(func() -> void:
 			_emblem[part[0]] = (int(_emblem[part[0]]) + 1) % int(_catalog.online["alliance"][part[2]])

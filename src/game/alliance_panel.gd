@@ -73,7 +73,7 @@ const FAILED_ONE := "Couldn't load the alliance"
 const GIVEN := "Units donated"
 const ALONE := "You're not in an alliance.\n\nJoin one or create your own."
 ## What a button reads while its thing is done.
-const WORKING := {"join": "Joining...", "ask": "Requesting...", "cancel": "Cancelling...", "leave": "Leaving...", "found": "Creating...",
+const WORKING := {"join": "Joining...", "ask": "Requesting...", "cancel": "Canceling...", "leave": "Leaving...", "found": "Creating...",
 	"settings": "Saving...", "accept": "Accepting...", "decline": "Declining...", "kick": "Kicking...", "promote": "Promoting...",
 	"demote": "Demoting...", "lead": "Promoting..."}
 
