@@ -1492,6 +1492,7 @@ the toasts and whatever else says why take their words from there, so one code r
 (`player_targets` checks that each code of the rules has its line, `alliance_screen` those of the alliances). `alliance_reason(code)` is the same for an
 alliance, which is what `not_found` means there; `news(kind, name)` words a notice (`NEWS`: "You're now an officer of The Night Foxes"),
 `asking(names)` those who ask to join, and `no_session(client)` why nothing can be asked now.
+The wording's record, every line before and after, is `docs/plans/wording-pass.md`.
 
 **Target sheet.** `TargetSheet` (`target_sheet.gd`, a `Control`) is the detail's content and
 behaviour on its own, for any screen to show: `setup(catalog)`, then `show_target(target, field = {})`
