@@ -23,10 +23,10 @@ const PREFIX := "sim-"
 ## The battles a simulated player's log keeps: nobody reads it.
 const LOG_KEPT := 2
 ## A player's name, a first and a second part: 256 in all.
-const NAME_FIRST := ["Ash", "Bolt", "Cinder", "Dax", "Echo", "Flint", "Gale", "Hex", "Iris", "Jett", "Koda", "Lyra",
-	"Moss", "Nyx", "Orbit", "Pixel"]
-const NAME_SECOND := ["Ace", "Byte", "Crow", "Drift", "Ember", "Fox", "Grit", "Hawk", "Ion", "Jinx", "Knox", "Lark",
-	"Mako", "Nova", "Onyx", "Pike"]
+const NAME_FIRST := ["Big", "Cosmic", "Dark", "Iron", "Its", "King", "Lazy", "Lil", "Mad", "Moon", "Mr", "Red", "Sir",
+	"Sneaky", "The", "Turbo"]
+const NAME_SECOND := ["Boss", "Dave", "goose", "Fox", "Ghost", "Jake", "Leo", "Ninja", "Panda", "Pilot", "Rex", "Tank",
+	"toast", "Viper", "wolf", "Zed"]
 
 var _catalog: Catalog
 
