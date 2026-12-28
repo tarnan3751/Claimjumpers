@@ -1,7 +1,7 @@
 class_name RequestCard
 extends PanelContainer
 ## A member's request for units among the chat's lines (docs/reference/hud.md, **Alliance**, **Units**): who asks, how much of
-## the room asked for is given, in housing, and for how long it is open, with Give for a member who may; closed, a quiet
+## the room asked for is given, in housing, and for how long it is open, with Donate for a member who may; closed, a quiet
 ## word for why in its place. It shows what it is told (show_as) and knows no rule.
 ##
 ## Its height is the same whatever it shows, so one that changes moves nothing in the list.
@@ -59,7 +59,7 @@ func _init(title: String, is_own: bool) -> void:
 	_amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_amount.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var room := Hud.spacer(cells, ACTION_SIZE + Hud.SHADOW_SMALL)
-	_give = AlliancePanel.button(room, "Give", ACTION_SIZE, &"ReplayButton")
+	_give = AlliancePanel.button(room, "Donate", ACTION_SIZE, &"ReplayButton")
 	_give.size = ACTION_SIZE
 	_give.mouse_filter = Control.MOUSE_FILTER_PASS
 	_give.pressed.connect(func() -> void: give_pressed.emit())
@@ -69,7 +69,7 @@ func _init(title: String, is_own: bool) -> void:
 	_word.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 
-## `what`: {"given", "room", "time": in words, "word": in Give's place, "" for none, "is_open", "can_give"}.
+## `what`: {"given", "room", "time": in words, "word": in Donate's place, "" for none, "is_open", "can_give"}.
 func show_as(what: Dictionary) -> void:
 	if what == _shown:
 		return

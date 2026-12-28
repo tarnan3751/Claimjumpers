@@ -70,7 +70,7 @@ const NONE_ASKED := "No pending requests"
 const NOBODY_ASKS := "No join requests"
 const FAILED := "Couldn't load alliances"
 const FAILED_ONE := "Couldn't load the alliance"
-const GIVEN := "Your units are given"
+const GIVEN := "Units donated"
 const ALONE := "You're not in an alliance.\n\nJoin one or create your own."
 ## What a button reads while its thing is done.
 const WORKING := {"join": "Joining...", "ask": "Requesting...", "cancel": "Cancelling...", "leave": "Leaving...", "found": "Creating...",

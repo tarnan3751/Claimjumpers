@@ -1002,8 +1002,7 @@ base, another count, another newest raid or time, another list from the server) 
 "ago" that reads differently. `main.gd` connects `Hud.replay_pressed` to `_on_replay_pressed`, which
 decides again from the kept raid itself, not from its card: it must be current, its setup one the sim
 takes (`BaseState.raid_setup`) and its record whole, as raids load unchecked. It opens in the battle
-view's replay mode (`battle-view.md`, **Replays**); one that cannot is toasted, "That battle can't be
-replayed".
+view's replay mode (`battle-view.md`, **Replays**); one that cannot is toasted, "Replay unavailable".
 
 **Revenge pressed** (`main._on_revenge_pressed`): the raider is scouted for it first. Refused, a toast says why ("Player
 is shielded", **Online words**) and the revenge is left. Else the system map opens on their planet, which stands among
@@ -1107,11 +1106,11 @@ while one is typed in on a device with a virtual keyboard the panel reads its he
 the top, over a field and Send.
 
 - **A line** is a card 560 wide: who, how long ago (`Format.ago`) and what they said; the player's own at the right on yellow. On its
-  way it is dim; one that failed has the reason and Remove and Send again. What the server says is one quiet sentence in the middle,
+  way it is dim; one that failed has the reason and Delete and Retry. What the server says is one quiet sentence in the middle,
   made of its kind and what it names (`OnlineText.chat_line`); a kind without words there is left out. A request for units is a card (**Units**). `_build_row` is where a kind becomes a row.
 - **Rows** are built for lines that come and for one whose state changes, and no other is touched. A room opens with its newest 15
   (`CHUNK`), and 15 older ones are built in each frame after, under the list's top, until all are there; none is ever built for a scroll.
-- **Its place.** The list opens at its foot and stays there as lines come. Scrolled up, the row at its top stays where it is, and "NEW LINES" at
+- **Its place.** The list opens at its foot and stays there as lines come. Scrolled up, the row at its top stays where it is, and "NEW MESSAGES" at
   the right, once somebody else's line has come, leads down. While a finger is on the list, or its throw still moves it (`_is_held`), nothing
   here writes the scroll, which would end the drag: a line that comes is added at the foot, which moves nothing, and older rows to be built and the oldest to go
   wait until the list rests. The chip, Send and opening the tab take the list back, its throw ended (`_take_back`), and stay at the foot. `_process` runs while there are rows to build and for the four frames a change is laid out in; at any other time nothing does.
@@ -1119,30 +1118,30 @@ the top, over a field and Send.
 - **Typing.** `ChatRules.check_text` as it is typed, its reason over the field and Send disabled; within 40 letters of the most, their count. Return and Send
   say the line, and the field stays typed in. With no room or no session a line can be sent all the same: it waits, or fails and says why. With a
   phone's keyboard up the panel moves so far that the field stands over it, with the newest lines over the field.
-- **In the lines' place**: "COMING INTO THE ROOM", "NOBODY HAS SAID ANYTHING YET", or why there is no session, with Retry. With lines there, the
+- **In the lines' place**: "JOINING CHAT...", "NO MESSAGES YET", or why there is no session, with Retry. With lines there, the
   same stands over the field instead. Out of the alliance the tab goes, with what was typed.
 
-With a hundred lines waiting unsaid no more is taken, and a toast says so. A count above 99 reads "99+", on the button and the tab (`Format.badge`).
+With a hundred lines waiting unsaid no more is taken, and a toast says "Too many unsent messages". A count above 99 reads "99+", on the button and the tab (`Format.badge`).
 
 A full room of the longest lines opens in 5 to 6 ms; the frames after, until all hundred rows are there, take 16 at most, on the development Mac. They are 600 nodes and 8 draw calls.
 
 **Units** asked for and given, in the chat (`OnlineClient.donations`; `online-rules.md`, **Donations**).
 
-- **Request**, a paper button with the units' mark between the field and Send, asks at once and reads "ASKING" meanwhile. Dim, a press says why
-  not over the field for six seconds: "Build an Alliance Beacon first", "Your Beacon is full", or "You can ask again in 28m 59s", which counts down.
+- **Request**, a paper button with the units' mark between the field and Send, asks at once and reads "SENDING..." meanwhile. Dim, a press says why
+  not over the field for six seconds: "Build an Alliance Beacon first", "Your Beacon is full", or "Next request in 28m 59s", which counts down.
 - **A request is a card** (`RequestCard`, `request_card.gd`) among the lines, the player's own at the right on yellow: who asks, the housing given of that asked for on a
-  slanted meter, the time left, and **Give**, or "You gave". All of it is the requests' own state (`ChatPage.show_requests`), by whose and
+  slanted meter, the time left, and **Donate**, or "Donated". All of it is the requests' own state (`ChatPage.show_requests`), by whose and
   of when: a line whose request is no longer among them is a closed card, dim and with a quiet word, "Filled", as far as the gifts among the lines tell, or "Closed". For 20 s (`READ_SECONDS`) one
   just told of is neither, as the requests are read when the line comes. A card is as tall whatever it shows, so one that changes moves nothing.
-- **A gift** is a sentence, "EchoHawk donated 2 Rangers, a Breacher, a Jet Trooper and 3 more to NyxHawk": three kinds are named (`GIFT_KINDS`). To the player it says "you":
-  "BoltLark donated 2 Siege Walkers to you", "You donated 2 Rangers to PixelAce".
+- **A gift** is a sentence, "LazyPanda donated 2 Rangers, a Breacher, a Jet Trooper and 3 more to MadViper": three kinds are named (`GIFT_KINDS`). To the player it says "you":
+  "CosmicPilot donated 2 Siege Walkers to you", "You donated 2 Rangers to RedFox".
 - **The sheet** (`GiftSheet`, `gift_sheet.gd`) lies over the panel: a cell for each type standing in the army, less what is out on an attack, on its way or in a battle, with its
-  picture (`ModelPreview`), the housing one takes and a stepper of 56 px buttons; what is chosen of the room the request has left and of the most in one gift, yellow
-  at the limit; Cancel and Give. A step past either limit, or past what there is, cannot be taken. What changes meanwhile is followed: less room is said
-  beside Give, a smaller army takes what is chosen down with it, and a request that is over, its time run out too (the panel's tick), closes the sheet with a word over
-  the field. While the gift is on its way ("GIVING") the sheet stands still, as its units count as gone already. After one with no answer what is chosen stands,
+  picture (`ModelPreview`), the housing one takes and a stepper of 56 px buttons; what is chosen of the room the request has left ("Housing needed 4 / 12") and of the most in one gift ("Donation limit 4 / 25"), yellow
+  at the limit; Cancel and Donate. A step past either limit, or past what there is, cannot be taken. What changes meanwhile is followed: less room is said
+  beside Donate, a smaller army takes what is chosen down with it, and a request that is over, its time run out too (the panel's tick), closes the sheet with a word over
+  the field. While the gift is on its way ("DONATING...") the sheet stands still, as its units count as gone already. After one with no answer what is chosen stands,
   until the base is next in step and shows whether the gift was taken; only then, or with a refusal the server gave, does it go down to what there is. A refusal is said on it, or in a toast when it is closed
-  by then or open for another request; a gift that was taken with its answer lost closes it once the request, or the room, shows it: "Your units are given".
+  by then or open for another request; a gift that was taken with its answer lost closes it once the request, or the room, shows it: "Units donated".
 - **What may be done** is put together in `AllianceLink._show_units` from the parts of the rule (`DonationRules.capacity`, `ask_at` as the client has it) and, for a gift, from
   `housing_of` and `giver_housing`: the rules have no check of either for a screen yet.
 

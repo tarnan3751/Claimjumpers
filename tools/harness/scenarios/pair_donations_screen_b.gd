@@ -17,7 +17,7 @@ func run(main: MainScript) -> void:
 	await _tap_on(main, _chat(main).cards()[0].give_button())
 	var sheet := main.hud.alliance().gift()
 	await frames(4)
-	check(sheet.visible, "Give opens the sheet")
+	check(sheet.visible, "Donate opens the sheet")
 	var tanks := main.state.army["hover_tank"]
 	for unit: String in LENT:
 		for i: int in LENT[unit]:
@@ -25,7 +25,7 @@ func run(main: MainScript) -> void:
 	check(sheet.units() == LENT, "chosen: %s" % str(sheet.texts()))
 	await _tap_on(main, sheet.give_button())
 	await _until(main, func() -> bool: return not sheet.visible, "given")
-	check(main.state.army["hover_tank"] == tanks - 1 and _chat(main).cards()[0].texts()["word"] == "You gave" and _chat(main).cards()[0].texts()["amount"] == "13 / 40",
+	check(main.state.army["hover_tank"] == tanks - 1 and _chat(main).cards()[0].texts()["word"] == "Donated" and _chat(main).cards()[0].texts()["amount"] == "13 / 40",
 		"the units are gone from the army, and the card says so")
 	await _in_step(main, "in step")
 	await _rest_client(main)

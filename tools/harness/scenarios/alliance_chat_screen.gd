@@ -130,7 +130,7 @@ func _talks() -> void:
 	for i: int in OnlineApi.CHAT_KEPT:
 		chat.send("Waiting %d" % i)
 	await _says("One more")
-	check(_hud.toast_text() == "Too many lines wait to be sent" and _chat().field().text == "One more", "with a hundred unsaid it says why, and keeps the text")
+	check(_hud.toast_text() == "Too many unsent messages" and _chat().field().text == "One more", "with a hundred unsaid it says why, and keeps the text")
 	for line: Dictionary in chat.lines():
 		chat.drop(line["key"])
 	_chat().clear_field()
@@ -439,7 +439,7 @@ func _to_the_foot() -> void:
 	_panel.said.disconnect(says)
 	_chat().clear_field()
 
-	# Send again takes away the row its finger is on; then a line comes while something else is pressed.
+	# Retry takes away the row its finger is on; then a line comes while something else is pressed.
 	var lines := _many(40)
 	lines.append(_line(200, "say", {"name": "Me", "mine": true, "text": "Nobody heard this", "state": OnlineChat.FAILED, "reason": "offline"}))
 	_panel.show_chat([] as Array[Dictionary], 0, true)

@@ -62,7 +62,7 @@ func setup(client: OnlineClient, hud: Hud, catalog: Catalog) -> void:
 		if _client.chat.send(text) != "":
 			_panel.line_taken()
 		else:
-			_hud.show_message("Too many lines wait to be sent", Hud.ToastKind.REFUSAL))
+			_hud.show_message("Too many unsent messages", Hud.ToastKind.REFUSAL))
 	_panel.said_again.connect(client.chat.send_again)
 	_panel.line_dropped.connect(client.chat.drop)
 	_panel.chat_read.connect(client.chat.mark_read)
@@ -148,7 +148,7 @@ func _show_units() -> void:
 	var wait := _client.donations.ask_at() - _state.now
 	var most := DonationRules.capacity(_state)
 	if wait > 0:
-		why = "You can ask again in %s" % Format.duration(wait)
+		why = "Next request in %s" % Format.duration(wait)
 	elif most == 0:
 		why = OnlineText.donation_reason(AllianceRules.ERR_BEACON)
 	elif _state.reinforcements_used() >= most:

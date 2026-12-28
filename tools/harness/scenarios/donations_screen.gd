@@ -112,14 +112,14 @@ func _asks(is_first: bool) -> void:
 	var room := DonationRules.capacity(_main.state) - _main.state.reinforcements_used()
 	var said := _own_card().texts()
 	check(said["title"] == "You requested units" and said["amount"] == "0 / %d" % room and said["time"].ends_with(" left") and not _own_card().give_button().visible,
-		"with no Give on it: %s" % str(said))
+		"with no Donate on it: %s" % str(said))
 	_main._refresh_hud()
 	await _tap(_chat().ask_button())
-	check(_chat().note().begins_with("You can ask again in ") and not _chat().ask_button().disabled, "not again so soon: %s" % _chat().note())
+	check(_chat().note().begins_with("Next request in ") and not _chat().ask_button().disabled, "not again so soon: %s" % _chat().note())
 	var note := _chat().note()
 	advance(61)
 	_main._refresh_hud()
-	check(_chat().note() != note and _chat().note().begins_with("You can ask again in "), "and the time counts down: %s" % _chat().note())
+	check(_chat().note() != note and _chat().note().begins_with("Next request in "), "and the time counts down: %s" % _chat().note())
 	if is_first:
 		await screenshot("asked")
 	var before := _main.state.reinforcements_used()
@@ -242,7 +242,7 @@ func _gives(is_first: bool) -> void:
 	var sheet := _panel.gift()
 	var most := mini(_room_of(card), int(_main.catalog.online["donations"]["giver_housing"]))
 	await _press_card(card)
-	check(sheet.visible and sheet.units().is_empty() and sheet.give_button().disabled, "Give opens the sheet, with nothing chosen: %s" % str(sheet.texts()))
+	check(sheet.visible and sheet.units().is_empty() and sheet.give_button().disabled, "Donate opens the sheet, with nothing chosen: %s" % str(sheet.texts()))
 	if is_first:
 		check(sheet.cell("titan").is_empty() == (_main.state.army["titan"] == 0) and sheet.cell("bomber").is_empty(), "with what stands in the army alone")
 		for i: int in most:
@@ -294,12 +294,12 @@ func _gives_two(is_first: bool) -> void:
 			continue
 		await _tap(sheet.give_button())
 		if is_first:
-			check(sheet.give_button().text == "Giving" or not sheet.visible, "it says so")
+			check(sheet.give_button().text == "Donating..." or not sheet.visible, "it says so")
 			check(int((_main.online.committed()["units"] as Dictionary).get("ranger", 0)) == 2 or _main.state.army["ranger"] == rangers - 2, "and they are out of the army at once")
 		await _until(_main, func() -> bool: return not sheet.is_giving() or not sheet.visible, "it is over")
 		await _synced()
 	check(_main.state.online_seq > seq and _main.state.army["ranger"] == rangers - 2 and not sheet.visible, "two rangers are given, once, and the sheet is gone")
-	var says := func(each: RequestCard) -> bool: return each.texts()["word"] in ["You gave", "Filled"]
+	var says := func(each: RequestCard) -> bool: return each.texts()["word"] in ["Donated", "Filled"]
 	await _until(_main, func() -> bool: return _woken(func() -> bool: return _chat().cards().any(says)), "the card says so")
 
 
@@ -379,7 +379,7 @@ func _gives_nearly_all(card: RequestCard) -> void:
 			sheet.texts()[3], sheet.give_button().text]
 		seen[str(shown)] = shown
 		await frames(1)
-	check(out and seen.values() == [["2 / 3", "1 / 1", "", "Giving"]], "on their way, and the sheet the same throughout: %s" % str(seen.values()))
+	check(out and seen.values() == [["2 / 3", "1 / 1", "", "Donating..."]], "on their way, and the sheet the same throughout: %s" % str(seen.values()))
 	set_faults(_main, FaultPlan.new())
 	await _synced()
 	check(_main.state.army["ranger"] == 1 and _main.state.army["brawler"] == 0, "two of three rangers and the only brawler are given")
@@ -388,7 +388,7 @@ func _gives_nearly_all(card: RequestCard) -> void:
 	await _until(_main, func() -> bool: return _woken(says), "in words")
 
 
-## The newest card there is a Give on, null for none.
+## The newest card there is a Donate on, null for none.
 func _wanted() -> RequestCard:
 	var open := _chat().cards().filter(func(card: RequestCard) -> bool: return card.give_button().visible)
 	return open[-1] if not open.is_empty() else null
@@ -477,8 +477,8 @@ func _cards(where: String) -> void:
 	_panel.show_chat(lines, 0, true)
 	await frames(8)
 	var cards := _chat().cards()
-	var words := cards.map(func(card: RequestCard) -> String: return "Give" if card.give_button().visible else card.texts()["word"])
-	check(words == ["Closed", "Closed", "Filled", "Give", "", "You gave", "Give", ""], "each card as it stands: %s" % str(words))
+	var words := cards.map(func(card: RequestCard) -> String: return "Donate" if card.give_button().visible else card.texts()["word"])
+	check(words == ["Closed", "Closed", "Filled", "Donate", "", "Donated", "Donate", ""], "each card as it stands: %s" % str(words))
 	check(cards.all(func(card: RequestCard) -> bool: return card.size.y == cards[0].size.y), "all as tall, whatever they say")
 	check(_chat().row_texts()[8][0] == "FlintDrift donated a Ranger to NyxHawk" and _chat().row_texts()[9][0] == "EchoHawk donated 2 Rangers, a Breacher, a Jet Trooper and 3 more to NyxHawk"
 		and _chat().row_texts()[6][0] == "NyxHawk donated 3 Rangers and a Titan to you", "gifts in words: %s" % str(_chat().row_texts()[9]))
@@ -508,7 +508,7 @@ func _button(where: String) -> void:
 	await _tap(_chat().ask_button())
 	check(asked[0] == 1, "once")
 	await _shot(where, "request-asking")
-	for why: Array in [["full", OnlineText.REASONS["reinforcements_full"]], ["lately", "You can ask again in 29m 59s"], ["no-beacon", OnlineText.REASONS["needs_beacon"]]]:
+	for why: Array in [["full", OnlineText.REASONS["reinforcements_full"]], ["lately", "Next request in 29m 59s"], ["no-beacon", OnlineText.REASONS["needs_beacon"]]]:
 		_chat().show_asking(why[1], false)
 		await _tap(_chat().ask_button())
 		check(asked[0] == 1 and _chat().note() == why[1], "refused: %s" % _chat().note())
@@ -543,14 +543,14 @@ func _sheet(where: String) -> void:
 	check(sheet.give_button().disabled and sheet.texts()[3] == OnlineText.REASONS["gift_too_large"], "somebody else gave meanwhile: %s" % sheet.texts()[3])
 	_panel.show_requests([twenty])
 	_panel.set_army({"ranger": 2, "brawler": 6}, _main.state.unit_levels)
-	check(sheet.units() == {"ranger": 2} and sheet.texts()[1].begins_with("2 / 12") and sheet.texts()[3] == "" and not (sheet.cell("brawler")["more"] as Button).disabled,
+	check(sheet.units() == {"ranger": 2} and sheet.texts()[1] == "Housing needed 2 / 12" and sheet.texts()[3] == "" and not (sheet.cell("brawler")["more"] as Button).disabled,
 		"the army is smaller by now, and so is what is chosen: %s" % str(sheet.texts()))
 	_panel.set_army({"ranger": 40, "brawler": 6, "titan": 1, "hover_tank": 2}, _main.state.unit_levels)
 	await frames(4)
 	for unit: String in ["ranger", "ranger", "hover_tank"]:
 		await _tap(sheet.cell(unit)["more"] as Button)
 	await _tap(sheet.give_button())
-	check(given == [["b", now() - 2_000, {"ranger": 4, "hover_tank": 1}]] and sheet.give_button().disabled and sheet.give_button().text == "Giving", "given: %s" % str(given))
+	check(given == [["b", now() - 2_000, {"ranger": 4, "hover_tank": 1}]] and sheet.give_button().disabled and sheet.give_button().text == "Donating...", "given: %s" % str(given))
 	await _sheet_shot(where, "sheet-giving")
 	check(_panel.gift_failed("b", now() - 2_000, OnlineText.donation_reason("attack_open")) and not sheet.give_button().disabled, "refused, it says why and can be tried again: %s" % sheet.texts()[3])
 	await _sheet_shot(where, "sheet-refused")
@@ -606,7 +606,7 @@ func _sheet(where: String) -> void:
 	await frames(3)
 	await _press_card(_wanted())
 	await _tap(sheet.cell("titan")["more"] as Button)
-	check((sheet.cell("ranger")["more"] as Button).disabled and sheet.texts()[2] == "25 / 25 housing in one gift", "a titan is as much as one may give")
+	check((sheet.cell("ranger")["more"] as Button).disabled and sheet.texts()[2] == "Donation limit 25 / 25", "a titan is as much as one may give")
 	await _sheet_shot(where, "sheet-gift")
 	_panel.show_requests([])
 	check(not sheet.visible and _chat().note() == "Request closed", "the request over, the sheet goes and says why: %s" % _chat().note())

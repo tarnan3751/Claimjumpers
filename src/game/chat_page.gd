@@ -3,7 +3,7 @@ extends VBoxContainer
 ## The chat's page of the alliance's panel (docs/reference/hud.md, **Alliance**, **Chat**): the room's lines, newest at the
 ## foot, over one field to type in. A player's line has their name, how long ago and what they said, the player's own at
 ## the right on yellow; what the server says of the alliance is one quiet sentence in the middle. A line on its way is dim;
-## one that failed says why, with Send again and Remove. A member's request for units is a card (RequestCard), whose state
+## one that failed says why, with Retry and Delete. A member's request for units is a card (RequestCard), whose state
 ## is that of the requests there are (show_requests) and never the line's.
 ##
 ## It shows plain values, the lines as OnlineChat has them, and asks for nothing itself. A row is built when its line comes
@@ -11,7 +11,7 @@ extends VBoxContainer
 ## older ones each frame after, until all are there; none is ever built for a scroll.
 ##
 ## The list keeps its place: at the foot it stays there as lines come, and anywhere else the row at its top stays where it
-## is; a chip then says that there are new lines. While a finger is on the list, or what it threw still moves
+## is; a chip then says that there are new messages. While a finger is on the list, or what it threw still moves
 ## (_is_held), nothing writes the scroll: a line that comes is added at the foot, which moves nothing, and whatever would
 ## (older rows, the oldest going) waits until the list is let go.
 
@@ -22,7 +22,7 @@ signal dropped(key: String)
 ## Every line there is has been in view.
 signal read
 signal retry_pressed
-## Request pressed, with nothing against it; and Give on `request`, one of those given to show_requests.
+## Request pressed, with nothing against it; and Donate on `request`, one of those given to show_requests.
 signal asks
 signal gives(request: Dictionary)
 
@@ -38,16 +38,18 @@ const SEND_SIZE := Vector2(120, 56)
 const ACTION_SIZE := Vector2(138, 56)
 const NOTE_HEIGHT := 24.0
 const RETRY_SIZE := Vector2(190, 72)
-const CHIP_SIZE := Vector2(138, 56)
+## The chip lies right of others' rows, over none of their words, so its own are smaller than a button's.
+const CHIP_SIZE := Vector2(140, 56)
+const CHIP_TEXT := 20
 const SENDING_ALPHA := 0.55
 ## The letters left at which the counter shows.
 const COUNTED_FROM := 40
-const COMING := "Coming into the room"
-const EMPTY := "Nobody has said anything yet"
-const PLACEHOLDER := "Say something"
+const COMING := "Joining chat..."
+const EMPTY := "No messages yet"
+const PLACEHOLDER := "Message"
 const ASK := "Request"
-const ASKING := "Asking"
-const ASK_SIZE := Vector2(158, 56)
+const ASKING := "Sending..."
+const ASK_SIZE := Vector2(172, 56)
 const ASK_MARK := 34.0
 ## For how many seconds it stays said why units cannot be asked for.
 const ASK_NOTE_SECONDS := 6
@@ -490,7 +492,7 @@ func _show_cards() -> void:
 		_show_request(_rows[key])
 
 
-## A request's card as things stand: open, with Give when the player may; else closed, and whether it was filled as far as the
+## A request's card as things stand: open, with Donate when the player may; else closed, and whether it was filled as far as the
 ## lines tell.
 func _show_request(row: Row) -> void:
 	if row.card == null:
@@ -501,7 +503,7 @@ func _show_request(row: Row) -> void:
 	if not request.is_empty() and int(request["until"]) > now and int(request["given"]) < int(request["room"]):
 		var gave: bool = not (request["mine"] as Dictionary).is_empty()
 		row.card.show_as({"given": int(request["given"]), "room": int(request["room"]), "time": Format.duration(int(request["until"]) - now) + " left",
-			"word": "You gave" if gave else "", "is_open": true, "can_give": not gave and request["user_id"] != _me})
+			"word": "Donated" if gave else "", "is_open": true, "can_give": not gave and request["user_id"] != _me})
 		return
 	var given := 0
 	var is_last := true
@@ -555,12 +557,12 @@ func _build_said(row: Row, line: Dictionary) -> void:
 ## Why the player's line was not said, and what they can do about it.
 func _build_failed(parts: Control, line: Dictionary) -> void:
 	var foot := AlliancePanel.box(parts, HBoxContainer.new(), 12)
-	var why := AlliancePanel.label(foot, OnlineText.reason(line["reason"], "It was not said"), &"InkCardTime")
+	var why := AlliancePanel.label(foot, OnlineText.reason(line["reason"], "Not sent"), &"InkCardTime")
 	why.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	why.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var key: String = line["key"]
-	for act: Array in [["Remove", dropped, &"TabButton"], ["Send again", again, &"ReplayButton"]]:
+	for act: Array in [["Delete", dropped, &"TabButton"], ["Retry", again, &"ReplayButton"]]:
 		var button := AlliancePanel.button(foot, act[0], ACTION_SIZE, act[2])
 		button.mouse_filter = Control.MOUSE_FILTER_PASS
 		button.pressed.connect(func() -> void: (act[1] as Signal).emit(key))
@@ -621,7 +623,7 @@ func message() -> String:
 	return _words.text if _message.visible else ""
 
 
-## The buttons of a failed line's row: Remove, Send again; none for any other.
+## The buttons of a failed line's row: Delete, Retry; none for any other.
 func actions(key: String) -> Array[Node]:
 	return _rows[key].control.find_children("*", "Button", true, false) if _rows.has(key) else ([] as Array[Node])
 
@@ -634,11 +636,15 @@ func row_texts() -> Array:
 # --- Building -----------------------------------------------------------------------
 
 func _build_list() -> void:
+	var place := Control.new()
+	place.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	place.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(place)
 	var room := Control.new()
 	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	room.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	room.clip_contents = true
-	add_child(room)
+	place.add_child(room)
+	room.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
@@ -672,11 +678,13 @@ func _build_list() -> void:
 	_retry = AlliancePanel.button(_message, "Retry", RETRY_SIZE, &"ConfirmButton")
 	_retry.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_retry.pressed.connect(func() -> void: retry_pressed.emit())
-	_chip = AlliancePanel.button(room, "New lines", CHIP_SIZE, &"ReplayButton")
-	# At the right, where only the player's own lines are, and seldom any words.
+	_chip = AlliancePanel.button(place, "New messages", CHIP_SIZE, &"ReplayButton")
+	_chip.add_theme_font_size_override("font_size", CHIP_TEXT)
+	# At the right, where only the player's own lines are, and seldom any words: in line with Send, its shadow past the
+	# list's edge as Send's is.
 	_chip.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_chip.offset_left = -CHIP_SIZE.x - Hud.SHADOW_SMALL.x
-	_chip.offset_right = -Hud.SHADOW_SMALL.x
+	_chip.offset_left = -CHIP_SIZE.x
+	_chip.offset_right = 0.0
 	_chip.offset_top = -CHIP_SIZE.y - Hud.SHADOW_SMALL.y
 	_chip.offset_bottom = -Hud.SHADOW_SMALL.y
 	_chip.visible = false

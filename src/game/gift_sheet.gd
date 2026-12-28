@@ -2,11 +2,11 @@ class_name GiftSheet
 extends ColorRect
 ## The units to give for another member's request (docs/reference/hud.md, **Alliance**, **Units**), over the alliance's panel: a card for
 ## each type standing in the player's army, with its picture, the housing one takes and a stepper; what is chosen against
-## the room the request has left and the most a gift may be; Give and Cancel. A step that would pass either, or what there
+## the room the request has left and the most a gift may be; Donate and Cancel. A step that would pass either, or what there
 ## is of a type, cannot be taken.
 ##
 ## It shows plain values and asks for nothing itself. What there is to give and the room may change while it is open
-## (set_army, set_room): then what is chosen goes down to what there still is, and Give says when it is more than the room.
+## (set_army, set_room): then what is chosen goes down to what there still is, and Donate says when it is more than the room.
 ## While the gift is on its way the units in it count as gone already, so the sheet stays as it was until that is over; after one
 ## with no answer, until it is known whether it was taken.
 
@@ -20,11 +20,13 @@ const CELL_WIDTH := 226.0
 const PICTURE := 60.0
 const STEP_SIZE := Vector2(56, 56)
 const ACTION_SIZE := Vector2(200, 72)
+## Donate's: wide enough for "Donating...", so it stays as it is while the units are on their way.
+const DONATE_SIZE := Vector2(228, 72)
 const STEP_TEXT := 46
 const CELL_HEIGHT := 150.0
 ## The rows of cells in view, the fewest and the most; past those the list scrolls.
 const ROWS := [1, 3]
-const NONE := "You have no units to give"
+const NONE := "No units to donate"
 
 var _catalog: Catalog
 var _pictures: ModelPreview
@@ -39,7 +41,7 @@ var _heard: Array[Dictionary] = [{}, {}]
 var _units: Dictionary = {}
 var _is_giving: bool = false
 ## Whether units are on their way (set_army); and whether the sheet's own gift may be among them, so that the army stays as it
-## was when Give was pressed.
+## was when Donate was pressed.
 var _is_on_way: bool = false
 var _is_held: bool = false
 var _refusal: String = ""
@@ -98,7 +100,7 @@ func setup(catalog: Catalog, pictures: ModelPreview) -> void:
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_cancel = AlliancePanel.button(foot, "Cancel", ACTION_SIZE, &"BarButton")
 	_cancel.pressed.connect(func() -> void: cancelled.emit())
-	_give = AlliancePanel.button(foot, "Give", ACTION_SIZE, &"CommitButton")
+	_give = AlliancePanel.button(foot, "Donate", DONATE_SIZE, &"CommitButton")
 	_give.pressed.connect(func() -> void:
 		_is_giving = true
 		_is_held = true
@@ -118,7 +120,7 @@ func open(request: Dictionary) -> void:
 	_is_giving = false
 	_is_held = false
 	_refusal = ""
-	_title.text = "Units for %s" % RaidTargets.one_line(request["name"])
+	_title.text = "Donate to %s" % RaidTargets.one_line(request["name"])
 	visible = true
 	_army = {}
 	_take_army()
@@ -202,13 +204,13 @@ func _show() -> void:
 		(cell["less"] as Button).disabled = count == 0 or _is_giving
 		(cell["more"] as Button).disabled = _is_giving or count >= int(_army.get(unit, 0)) or housing + _catalog.unit_housing(unit) > _most()
 		(cell["root"] as Control).theme_type_variation = &"GiftCellChosen" if count > 0 else &"GiftCell"
-	for sum: Array in [[_of_room, "%d / %d housing of room left" % [housing, _room], _room], [_of_gift, "%d / %d housing in one gift" % [housing, giver_most], giver_most]]:
+	for sum: Array in [[_of_room, "Housing needed %d / %d" % [housing, _room], _room], [_of_gift, "Donation limit %d / %d" % [housing, giver_most], giver_most]]:
 		var label: Label = sum[0]
 		label.text = sum[1]
 		label.theme_type_variation = &"InfoNext" if housing >= int(sum[2]) else &"InfoDetail"
 	var is_too_much := housing > _most() and not _is_giving
 	_note.text = _refusal if _refusal != "" else OnlineText.donation_reason(DonationRules.ERR_TOO_LARGE) if is_too_much else ""
-	_give.text = "Giving" if _is_giving else "Give"
+	_give.text = "Donating..." if _is_giving else "Donate"
 	_give.disabled = _is_giving or _units.is_empty() or is_too_much
 
 
