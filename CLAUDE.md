@@ -414,6 +414,8 @@ Constraints:
   retells a conversation, or says who asked for, chose, approved or was shown something: a decision
   is written as a decision, with its reason and, where it matters, its date. Where workflow text
   must name the human who decides product questions, it says "the maintainer".
+- American spelling in on-screen text, identifiers, file names, comments, docs and commit
+  messages: defense, color, center, gray.
 
 ## Export notes
 

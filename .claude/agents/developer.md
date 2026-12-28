@@ -61,6 +61,8 @@ stop and ask rather than guess.
   `scenes/main.tscn`.
 - **Statically typed GDScript.** No `:=` inferred from a Variant (indexing an untyped Array or
   Dictionary, or `.get()`, returns Variant: write the type). Tabs for indentation.
+- American spelling in on-screen text, identifiers, file names, comments, docs and commit
+  messages: defense, color, center, gray.
 - **Commit the `*.uid` files** Godot generates next to new scripts; they are part of the change.
 - **HUD layout containers use `MOUSE_FILTER_IGNORE`**, or they swallow touches meant for the
   world.

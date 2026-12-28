@@ -92,7 +92,8 @@ probes unless the diff gives you a reason.
    with fixture tests; scenes built in code; no `:=` inferred from a Variant; tabs; `*.uid` files
    committed; HUD layout containers `MOUSE_FILTER_IGNORE`; `SeededRng` sequences and existing
    test expectations unchanged outside a tier A brief that says so; `.godot-api/` signatures
-   (no Godot 3 syntax).
+   (no Godot 3 syntax); American spelling in on-screen text, identifiers, file names, comments, docs
+   and commit messages (defense, color, center, gray).
 4. **Docs.** Does the change make any statement in `CLAUDE.md`, a `docs/reference/*.md` file,
    `docs/project_overview.md` or `tools/harness/README.md` false without fixing it? Command
    shapes, error codes, JSON fields, signals, status rows.
