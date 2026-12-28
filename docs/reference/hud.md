@@ -1474,7 +1474,7 @@ gives it the online client's, `online.md`, **In the game**):
 An answer for a player who is not selected, or whose base is in, or for anything that is no player's id,
 does nothing; a base that comes after
 a failure is taken. While the attack on a player is being begun (`set_setting_off(target_id)`) their
-sheet's Attack reads "SETTING OFF" and cannot be pressed; should it fail, `close_sheet_of(target_id)`
+sheet's Attack reads "STARTING..." and cannot be pressed; should it fail, `close_sheet_of(target_id)`
 closes the sheet if it is still theirs. Tapping the selected
 player again asks nothing new unless the scout failed; selecting them after another target asks
 again, as a base changes. When the players change while the map is open, a view on the whole system
@@ -1508,17 +1508,17 @@ locked cards' shader under the cards' CLEARED stamp (the `star` and "CLEARED" on
 wrapping) over the buttons, and Attack disabled. It emits `back_pressed` and `attack_pressed(index,
 field)`, the target's index (-1 for a target that is not an outpost) and the field shown; Attack does
 nothing while waiting. Units out on an attack the server has still to settle are not sent to an outpost, and
-with no other Attack is refused, "Every unit is out on an attack until the server settles it", or, with none out and some on their way to another member, "The last of your units are on their way to your alliance" (the limit
+with no other Attack is refused, "All units are busy / Still confirming your last attack", or, with none out and some on their way to another member, "All units are busy / Sending your donation..." (the limit
 and its reason: `online.md`, **In the game**). A **player** shows the same way, their scouted base as `{"defender": ...}` in
 the field's place: the name (always cut to the room it has), the tier ("TIER 3", lime) where a band
 stands, on the minimap's strip or its tag; the loot, `RaidTargets.loot_of(catalog, defender)` (each
 resource's `loot_pct` of what is stored, where a building standing holds or makes it, as the sim
 counts it), set on the target before its field; and in the fourth tile their league points instead of
 the unprotected storages. A building under its first construction (level 0) is neither counted nor
-drawn, as the battle leaves it out. Waiting, "SCOUTING THE BASE..." stands in the loot's place. `show_failed(reason)`
+drawn, as the battle leaves it out. Waiting, "SCOUTING..." stands in the loot's place. `show_failed(reason)`
 shows a scout that failed: why, in words for every code of `online-rules.md` and
-`online.md` (**Online words**, in capitals; for any other "THIS BASE CANNOT BE SCOUTED NOW"), on the cleared line's place over
-Back, the minimap greyed, "Not scouted" for the loot and no Attack. Its `audio` plays Back's and Attack's taps (the system map
+`online.md` (**Online words**, in capitals; for any other "CAN'T SCOUT THIS BASE"), on the cleared line's place over
+Back, the minimap greyed, "Unknown" for the loot and no Attack. Its `audio` plays Back's and Attack's taps (the system map
 hands it its own; without one they are silent). `set_field` takes no index, so a host that hears
 `OutpostLayouts.field_ready(index)` checks that index against the shown target's before calling it.
 While the player's own shield stands, a line over the buttons says what attacking does to it, after the
@@ -1729,7 +1729,7 @@ the Ink and Action look (**Theme**), its parts the theme's `InkBox`es.
 | Status | top left | a slanted caption box (`BattlePanel`: the panel's fill, a 4 px ink border, a 6 px hard shadow, slanted -8 degrees): the time left as `m:ss` (`seconds_left`) and the destruction as "41%" (`destruction_pct`), both Bangers 30 in paper (`BattleFigure`), "destruction" dim beside it at 17, and the three stars, `HudIcon`'s `star` at 34 px: the yellow sticker once won, in the trough's colour (`tint`) until |
 | Loot | top centre, 14 apart | a paper chip per resource (`BattleLootChip`: paper, a 4 px ink border, a 5 px shadow, slanted -8 degrees): the resource's icon in full colour at 28 px and the amount taken so far (`loot()`, `Format.short`) in ink at 22 |
 | Speed and End | top right, 24 apart | speed 96×64, a paper secondary button (`BattleBarButton`), `1x`/`2x` toggling `BattleView.speed` through `SPEEDS`; End 140×64 in alert red with paper text outlined in ink (`EndButton`), which opens the confirmation; both Bangers 32 with a 5 px border and an 8 px shadow, slanted; both disabled once the battle ends |
-| Deploy tray | docked along the bottom across the screen's whole width, its content padded into the safe area | the docked panel (`BattleBar`: the panel's fill, a 6 px ink line along its top, the halftone, as the build panel) holding one strip that scrolls sideways with no scroll bar: a card per unit type brought, in sorted order, then a 4 px ink divider and a card per ability brought (above 0), in the catalog's order. Where more cards lie beyond an edge the strip fades into the panel there (`Hud.StripFade`, the build panel's), so no card is cut hard. On an attack on a player, a type of which other players lent some has a paper chip over its card's top left edge, "3 LENT" (`DeployLent`, 17 px in ink), clear of the picture's face: how many of the count are lent and left. Those go first, and the chip with the last of them. It is drawn with the card's other chips, so it costs its text's draw alone, and is touched only when the count changes. Cards PASS, so a drag on one scrolls the strip; the panel stops every touch on it |
+| Deploy tray | docked along the bottom across the screen's whole width, its content padded into the safe area | the docked panel (`BattleBar`: the panel's fill, a 6 px ink line along its top, the halftone, as the build panel) holding one strip that scrolls sideways with no scroll bar: a card per unit type brought, in sorted order, then a 4 px ink divider and a card per ability brought (above 0), in the catalog's order. Where more cards lie beyond an edge the strip fades into the panel there (`Hud.StripFade`, the build panel's), so no card is cut hard. On an attack on a player, a type of which other players lent some has a paper chip over its card's top left corner, reaching into the gap before the card so that it covers no more than a corner of the picture's head, "3 ALLIED" (`DeployLent`, 17 px in ink): how many of the count are lent and left. Those go first, and the chip with the last of them. It is drawn with the card's other chips, so it costs its text's draw alone, and is touched only when the count changes. Cards PASS, so a drag on one scrolls the strip; the panel stops every touch on it |
 | Confirmation | centred, over the ink at 55 % across the whole screen that takes every touch while it is open, so no tap or drag beside the panel reaches the field | the floating panel (`PanelContainer`'s): "End the battle?" (Bangers 30), Keep fighting (cyan, the safe choice, `ConfirmButton`, 220×72) and End battle (`EndButton`, 200×72), which surrenders (`BattleView.surrender`) |
 | Result | on `ended`, over the ink at 55 % across the whole screen that takes every touch; the panel centred in the safe area | below |
 | Toast | top centre, 96 down | the base's toast (**Messages**: `ToastPanel`, its mark and `ToastText`), with the refusal's mark: a refused cast (`cast_failed`): "Can't cast there" (`blocked`, off the field), "None of those left" (`none_left`); a refused deploy (`deploy_failed`): "Can't deploy there" (`blocked`), "None of those left" (`none_left`: a tap never meets it, since a card run out is let go at once, but a smear can when a frame steps several ticks and the type runs out between two); faded after a second. `ToastKind` (the show function's argument, `INFO` by default) picks the mark: the alert for a refusal, as every toast here is, the information mark for anything else |
@@ -1798,9 +1798,9 @@ for it (`NOTE_GAP`):
 
 | State | The strip | The card |
 | --- | --- | --- |
-| Waiting | "Being confirmed..." in ink on paper (`PendingNote`) | the battle's own stars, destruction and loot, its three chips shown even with nothing taken |
-| Settled (`settle(outcome)`) | "+30 league points" on yellow (`ReplayNote`); "The server corrected this: +12 league points" when the server's battle gave something else | the server's stars, destruction and loot, the league's bonus added to it, "LOOT AND LEAGUE BONUS" over it when there is one; corrected, the tiles are the units and abilities the base was charged for |
-| Does not count (`call_off(why)`) | "This attack didn't count: Signed in on another device" in paper on alert red (`AlertNote`); "Too late to count: -14 league points" for one submitted after its time, "The server refused this: ..." for one it could not run | "NO RESULT" on the defeat's banner, no star, "NOTHING TAKEN" over empty chips, "ARMY BACK HOME" over the tiles |
+| Waiting | "Confirming result..." in ink on paper (`PendingNote`) | the battle's own stars, destruction and loot, its three chips shown even with nothing taken |
+| Settled (`settle(outcome)`) | "+30 league points" on yellow (`ReplayNote`); "Result updated: +12 league points" when the server's battle gave something else | the server's stars, destruction and loot, the league's bonus added to it, "LOOT + WIN BONUS" over it when there is one; corrected, the tiles are the units and abilities the base was charged for |
+| Does not count (`call_off(why)`) | "This attack didn't count: Signed in on another device" in paper on alert red (`AlertNote`); "Attack timed out: -14 league points" for one submitted after its time, "Attack rejected: ..." for one it could not run | "NO RESULT" on the defeat's banner, no star, "NO LOOT" over empty chips, "ARMY RETURNED" over the tiles |
 
 Every state fills the same places, the strip one height in all three, so the card does not move when the
 answer comes. Return works in all of them: leaving early loses nothing (`online.md`, **In the game**). In
@@ -1814,7 +1814,7 @@ paper caption box (`ReplayPlate`: a 4 px ink border, a 6 px shadow, slanted -8 a
 it takes no touch). The time, the destruction, the stars, the loot and speed are as in a battle. At
 the end the result shows as after a battle, the plate now on its banner's top left corner, and its
 one button reads "BACK". A replay that did not end on its battle's hash does not pretend to: under the
-stars a yellow caption strip reads "Not how the battle ended when it was fought" in ink (Lilita One 19
+stars a yellow caption strip reads "Replay doesn't match the original battle" in ink (Lilita One 19
 on `ReplayNote`: a 4 px ink border, a 5 px shadow, slanted, turned -1 degree), and the card's lines stand
 4 px apart (`NOTE_GAP`), so that with two rows of tiles it still fits a phone's safe area 34 px short
 of the screen's bottom.

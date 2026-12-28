@@ -350,7 +350,7 @@ func _check_refusals(main: MainScript) -> void:
 func _refused(main: MainScript, row: BattleLogRow, name: String) -> void:
 	main.hud.show_message("")
 	main.hud.replay_pressed.emit(row)
-	check(main.battle == null and main.hud.toast_text() == "That battle can't be replayed"
+	check(main.battle == null and main.hud.toast_text() == "Replay unavailable"
 		and main.hud.toast_kind() == Hud.ToastKind.REFUSAL, "%s: refused, '%s'" % [name, main.hud.toast_text()])
 	await frames(1)
 

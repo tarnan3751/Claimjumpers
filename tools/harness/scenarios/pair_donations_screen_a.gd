@@ -39,7 +39,7 @@ func run(main: MainScript) -> void:
 		return
 	check(main.open_battle(_ticket["setup"], BattleView.Mode.PLAYER) == "", "the battle opens")
 	await frames(3)
-	check(main.battle_hud.card_lent("hover_tank") == "1 LENT" and main.battle_hud.card_lent("ranger") == "5 LENT", "with what was given on its cards")
+	check(main.battle_hud.card_lent("hover_tank") == "1 ALLIED" and main.battle_hud.card_lent("ranger") == "5 ALLIED", "with what was given on its cards")
 	main.battle.surrender()
 	main.battle.leave()
 	await frames(3)

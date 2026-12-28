@@ -5,7 +5,7 @@ extends HarnessScenario
 ##
 ## With the server gone the system map shows the outposts alone and says "Offline", and an outpost is raided
 ## as ever. The server back, three players join them and the chip goes. One is tapped, scouted and attacked:
-## Attack says that it is setting off and takes no second press; the battle opens in the player mode, the
+## Attack says that it is starting and takes no second press; the battle opens in the player mode, the
 ## defender a rival colony on their planet's own colours; units are deployed and an ability cast by taps
 ## on the cards and the field, each command noted by the client, and a script fights the rest. The result
 ## shows at once, waiting, and then what the server decided, in the same places: no part of the card moves.
@@ -151,7 +151,7 @@ func _attack() -> void:
 	await screenshot("sheet-setting-off")
 	await _tap(_map.sheet().attack_button())
 	_main.hud.practice_button().pressed.emit()
-	check(_main.battle == null and _main.hud.toast_text() == "Your army is setting off", "no other battle opens meanwhile: '%s'"
+	check(_main.battle == null and _main.hud.toast_text() == "Your attack is starting", "no other battle opens meanwhile: '%s'"
 		% _main.hud.toast_text())
 	await _until(func() -> bool: return _main.battle != null, "the server begins it")
 	set_faults(_main, FaultPlan.new())
@@ -269,7 +269,7 @@ func _log() -> void:
 	await _tap(log.replay_button(0))
 	await _until(func() -> bool: return _main.hud.toast_text() != "", "whatever the card shows")
 	_main.battle_rules = stamp
-	check(_main.battle == null and _main.hud.toast_text() == "That battle was fought under older rules",
+	check(_main.battle == null and _main.hud.toast_text() == "Replay is from an older version",
 		"what is fetched is refused by its own stamp: '%s'" % _main.hud.toast_text())
 	set_server_down(_main, true)
 	await _tap(log.replay_button(0))
@@ -376,7 +376,7 @@ func _corrected() -> void:
 	set_faults(_main, FaultPlan.new())
 	await frames(3)
 	var hud: BattleHud = _main.battle_hud
-	check(_outcome["corrected"] and hud.result_note_text() == "The server corrected this: %+d league points" % _outcome["points"],
+	check(_outcome["corrected"] and hud.result_note_text() == "Result updated: %+d league points" % _outcome["points"],
 		"the card says so: '%s'" % hud.result_note_text())
 	check(" ".join(hud.result_lines()) != shown and _shown_loot(OnlineText.banked(_main.catalog, _outcome))
 		and hud.result_lines().has("%d%%" % _outcome["destruction"]), "and shows the server's figures")
@@ -636,7 +636,7 @@ func _all_out() -> void:
 	_map.select(_open_field())
 	await _until(func() -> bool: return not _map.sheet().is_waiting(), "an outpost is laid out")
 	await _tap(_map.sheet().attack_button())
-	check(_main.battle == null and _main.hud.toast_text() == "Every unit is out on an attack\nuntil the server settles it",
+	check(_main.battle == null and _main.hud.toast_text() == "All units are busy\nStill confirming your last attack",
 		"an expedition is refused: '%s'" % _main.hud.toast_text().replace("\n", " / "))
 	await wait_seconds(_main, 0.5)
 	await screenshot("all-out")
@@ -667,7 +667,7 @@ func _not_opened() -> void:
 	await _tap(_map.sheet().attack_button())
 	await _until(func() -> bool: return _settled > settled, "the attack is closed at the server")
 	check(_main.battle == null and _map.is_open() and not _main.online.is_attacking() and _main._setting_off == "", "no battle, and nothing left open")
-	check(_main.hud.toast_text() == "The battle could not be opened", "the player is told: '%s'" % _main.hud.toast_text())
+	check(_main.hud.toast_text() == "Couldn't start the attack", "the player is told: '%s'" % _main.hud.toast_text())
 	_main.online.attack_ready.disconnect(spoilt)
 	_main.online.attack_ready.connect(_main._on_attack_ready)
 	_main.online.attack_ready.connect(_hold_battle)

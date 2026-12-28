@@ -70,11 +70,11 @@ const COUNT_AT := Vector2(-4, -6)
 const CHIP_PAD := Vector2(7, 1)
 const CHIP_BORDER := 3.0
 const CHIP_SHADOW := Vector2(3, 3)
-## The chip of a type's units that others gave: its text's upper left corner from the card's, over its top edge so
-## that it stays clear of the picture's face (as far as the strip has room for with the card raised), and the room
-## round it.
-const LENT_AT := Vector2(7, -4)
-const LENT_PAD := Vector2(7, 2)
+## The chip of a type's units that others gave: its text's upper left corner from the card's, over its top
+## edge (as far as the strip has room for with the card raised) and past its left one, into the gap between two cards,
+## so that it covers no more than a corner of the picture's head; and the room round it.
+const LENT_AT := Vector2(-3, -4)
+const LENT_PAD := Vector2(6, 2)
 ## The tray's cards: between two, the room round them in the strip (left, top, right, bottom: the
 ## raised card and the bursts above, the shadows and turns below), the divider between the units
 ## and the abilities.
@@ -122,9 +122,9 @@ const REPLAY_ON_BANNER := Vector2(26, 8)
 ## the result's lines when it has the strip: a little less than the usual (RESULT_GAP, LINES_GAP), so that
 ## its tallest card, two rows of tiles, still fits a phone's safe area.
 const NOTE_GAP := 4
-const DIFFERS_TEXT := "Not how the battle ended when it was fought"
+const DIFFERS_TEXT := "Replay doesn't match the original battle"
 ## What the same strip says of an attack on a player until the server has answered (settle, call_off).
-const CONFIRMING_TEXT := "Being confirmed..."
+const CONFIRMING_TEXT := "Confirming result..."
 ## The dim behind the End confirmation and the result, which takes every touch while it shows: the
 ## ink at 55 %, so the field does not compete with the question.
 const BACKDROP := Color(Hud.INK, 0.55)
@@ -395,7 +395,7 @@ func card_count(unit: String) -> String:
 	return _cards[unit].count.text
 
 
-## What a deploy card says is left of the units others gave, "3 LENT"; "" with none.
+## What a deploy card says is left of the units others gave, "3 ALLIED"; "" with none.
 func card_lent(unit: String) -> String:
 	var lent := _cards[unit].lent_left
 	return lent.text if lent != null and lent.visible else ""
@@ -964,7 +964,7 @@ func _set_left(card: DeployCard, left: int) -> void:
 	card.count.text = "×%d" % left
 	if card.lent_left != null and card.lent_left.visible:
 		var lent := maxi(0, card.lent - (card.brought - left))
-		card.lent_left.text = "%d LENT" % lent
+		card.lent_left.text = "%d ALLIED" % lent
 		if lent == 0:
 			card.lent_left.hide()
 			card.art.queue_redraw()
@@ -1081,15 +1081,15 @@ func _set_note(text: String, look: StringName) -> void:
 func settle(outcome: Dictionary) -> void:
 	var points := "%+d league points" % int(outcome["points"])
 	if outcome["state"] != AttackRules.SETTLED:
-		call_off(("Too late to count: " if outcome["refused"] == "" else "The server refused this: ") + points)
+		call_off(("Attack timed out: " if outcome["refused"] == "" else "Attack rejected: ") + points)
 		return
 	_fill_result(outcome["stars"], outcome["destruction"], OnlineText.banked(_catalog, outcome))
 	for res: String in outcome["bonus"]:
 		if int(outcome["bonus"][res]) > 0:
-			_loot_heading.text = "LOOT AND LEAGUE BONUS"
+			_loot_heading.text = "LOOT + WIN BONUS"
 	if outcome["corrected"]:
 		_show_army(outcome["deployed"], outcome["abilities_used"])
-	_set_note("The server corrected this: " + points if outcome["corrected"] else points, &"ReplayNote")
+	_set_note("Result updated: " + points if outcome["corrected"] else points, &"ReplayNote")
 
 
 ## The attack is over and counts for nothing, for `why`, a line: in mid-battle the battle ends with it;
@@ -1105,9 +1105,9 @@ func call_off(why: String) -> void:
 func _show_called_off() -> void:
 	_fill_result(0, _view.sim.destruction_pct(), {})
 	_show_banner("NO RESULT", false)
-	_loot_heading.text = "NOTHING TAKEN"
+	_loot_heading.text = "NO LOOT"
 	if not _result_tiles.is_empty():
-		_army_heading.text = "ARMY BACK HOME"
+		_army_heading.text = "ARMY RETURNED"
 	_set_note(_called_off, &"AlertNote")
 
 

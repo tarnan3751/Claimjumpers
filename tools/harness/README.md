@@ -438,7 +438,7 @@ board costs with one account and with ten. It begins at a fixed time, as `pvp_co
 **In the game**; `docs/reference/battle-view.md`, **Attacks on players**), by real taps on the Template
 base with an army. With the server gone the system map shows the outposts alone under "Offline" and one
 is raided; the server back, three players join and the chip goes. One is tapped, scouted and attacked:
-"SETTING OFF", no second press and no other battle meanwhile; the battle on the frozen setup, in their
+"STARTING...", no second press and no other battle meanwhile; the battle on the frozen setup, in their
 planet's colours; six units and an ability put down by taps, the rest by `ScriptedAttack`, every command
 noted by the client; the result waiting and then settled with no part of the card moved; and the base,
 spent and paid once to the last number, the server's copy, with no raid of its own applied. The log's

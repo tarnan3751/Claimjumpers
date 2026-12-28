@@ -72,14 +72,14 @@ const LEGEND := [["Command Center", HQ_COLOR], ["Defences", DEFENCE_COLOR], ["St
 const WAITING := "?"
 ## Attack's word, and while the attack on the target shown is being begun.
 const ATTACK := "ATTACK"
-const SETTING_OFF := "SETTING OFF"
+const SETTING_OFF := "STARTING..."
 ## Over the buttons while the target is cleared.
 const CLEARED_LINE := "CLEARED. A SCAN BRINGS NEW TARGETS"
 ## In the loot's place while a player's base is being scouted, and once a scout has failed; and why it
 ## failed, over Back, for a code with no words of its own (OnlineText, whose words show there in capitals).
-const SCOUTING := "SCOUTING THE BASE..."
-const NOT_SCOUTED := "Not scouted"
-const SCOUT_FAILED := "THIS BASE CANNOT BE SCOUTED NOW"
+const SCOUTING := "SCOUTING..."
+const NOT_SCOUTED := "Unknown"
+const SCOUT_FAILED := "CAN'T SCOUT THIS BASE"
 const SHIELD_MARK := Vector2(24, 24)
 ## The cleared stamp (_stamp): its star, its turn, and the room kept
 ## between its turned box and the edge of the plate it lies on.

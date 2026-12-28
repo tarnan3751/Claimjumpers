@@ -208,7 +208,7 @@ func _brings() -> void:
 	await _until(_main, func() -> bool: return _main.battle != null, "the battle opens")
 	await frames(3)
 	var lent := _main.state.reinforcements.keys().filter(func(unit: String) -> bool: return _main.state.reinforcements[unit] > 0)
-	check(not lent.is_empty() and lent.all(func(unit: String) -> bool: return _main.battle_hud.card_lent(unit) == "%d LENT" % _main.state.reinforcements[unit]),
+	check(not lent.is_empty() and lent.all(func(unit: String) -> bool: return _main.battle_hud.card_lent(unit) == "%d ALLIED" % _main.state.reinforcements[unit]),
 		"with the %s lent" % str(lent))
 	_main.battle.surrender()
 	await _until(_main, func() -> bool: return not _main.online.is_attacking(), "and is given up")

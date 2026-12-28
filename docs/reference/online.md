@@ -817,7 +817,7 @@ sheet opens, since what it holds changes.
 
 **Beginning.** Attack on a player's sheet with no unit in the Hangars is refused at once, as an
 expedition's is. Else the client is asked (`begin_attack`), and until it answers the sheet's Attack reads
-"SETTING OFF" and no other battle opens (`_is_setting_off`: the server may freeze the army any moment);
+"STARTING..." and no other battle opens (`_is_setting_off`: the server may freeze the army any moment);
 the player may close the sheet or the map meanwhile. `attack_ready` opens the battle wherever they are, on
 the ticket's setup (`battle-view.md`, **Attacks on players**). `attack_failed` closes the sheet, says why in
 a toast and asks for the players again, since something about them has changed.
@@ -835,7 +835,7 @@ answer was lost may have been settled, and the units it spent would fight again 
 it. They keep their room in the Hangars too, so new units are trained meanwhile only into what room is left.
 A player who sent in every unit and then lost the server can therefore raid only with units trained since,
 and with the Hangars full before the attack trains none until it is back; the outpost's Attack says so
-("Every unit is out on an attack until the server settles it"). With units on their way to another member and no attack out it says
+("All units are busy / Still confirming your last attack"). With units on their way to another member and no attack out it says
 that instead.
 
 **The result** shows at once from the battle fought here, marked as being confirmed; `attack_settled` then

@@ -616,7 +616,7 @@ func _on_replay_pressed(row: BattleLogRow) -> void:
 		_fetch_replay(row.attack_id)
 		online.fetch_replay(row.attack_id)
 	elif not _open_replay(row.index):
-		hud.show_message("That battle can't be replayed", Hud.ToastKind.REFUSAL)
+		hud.show_message("Replay unavailable", Hud.ToastKind.REFUSAL)
 
 
 ## Plays kept raid `index` again from its setup (BaseState.raid_setup), an expedition's drawn as the
@@ -704,8 +704,8 @@ func _on_attack_pressed(index: int, field: Dictionary) -> void:
 	if army.is_empty():
 		var why := "Train some units first"
 		if state.housing_used() > 0:
-			why = "Every unit is out on an attack\nuntil the server settles it" if online.donations.on_their_way().is_empty() \
-				else "The last of your units are on their way\nto your alliance"
+			why = "All units are busy\nStill confirming your last attack" if online.donations.on_their_way().is_empty() \
+				else "All units are busy\nSending your donation..."
 		hud.show_message(why, Hud.ToastKind.REFUSAL)
 		return
 	var abilities := _left(state.ability_stock, out["abilities"])
@@ -828,7 +828,7 @@ func _apply_expedition(setup: Dictionary, result: Dictionary, expedition: Dictio
 ## moment, so no other battle begins with it.
 func _is_setting_off() -> bool:
 	if _setting_off != "":
-		hud.show_message("Your army is setting off", Hud.ToastKind.REFUSAL)
+		hud.show_message("Your attack is starting", Hud.ToastKind.REFUSAL)
 	return _setting_off != ""
 
 
@@ -865,7 +865,7 @@ func _on_attack_ready(ticket: Dictionary) -> void:
 	if error != "":
 		push_warning("The battle against another player was refused: " + error)
 		online.give_up_attack()
-		hud.show_message("The battle could not be opened", Hud.ToastKind.REFUSAL)
+		hud.show_message("Couldn't start the attack", Hud.ToastKind.REFUSAL)
 		open_system_map(true)
 		return
 	battle.commanded.connect(online.note_attack_command)
@@ -880,7 +880,7 @@ func _on_attack_failed(reason: String) -> void:
 		_set_setting_off("")
 		_revenge = {}
 		_show_players()
-		hud.show_message(OnlineText.reason(reason, "The attack could not begin"), Hud.ToastKind.REFUSAL)
+		hud.show_message(OnlineText.reason(reason, "Couldn't start the attack"), Hud.ToastKind.REFUSAL)
 		if reason != Matchmaking.ERR_NOT_OFFERED:
 			# After that one the client asks by itself.
 			online.find_targets()
@@ -944,17 +944,17 @@ func _on_replay_ready(replay: Dictionary) -> void:
 	if battle != null or not hud.is_log_open():
 		return
 	if replay["battle_rules"] != battle_rules:
-		hud.show_message("That battle was fought under older rules", Hud.ToastKind.REFUSAL)
+		hud.show_message("Replay is from an older version", Hud.ToastKind.REFUSAL)
 		return
 	var hue := -1.0 if replay["defender"] == state.online_account else RaidTargets.player_hue(replay["defender"])
 	if open_battle(replay["setup"], BattleView.Mode.REPLAY, {}, replay["result"]["hash"], hue) != "":
-		hud.show_message("That battle can't be replayed", Hud.ToastKind.REFUSAL)
+		hud.show_message("Replay unavailable", Hud.ToastKind.REFUSAL)
 
 
 func _on_replay_failed(attack_id: String, reason: String) -> void:
 	if attack_id == _fetching:
 		_fetch_replay("")
-		hud.show_message(OnlineText.reason(reason, "That battle can't be replayed"), Hud.ToastKind.REFUSAL)
+		hud.show_message(OnlineText.reason(reason, "Replay unavailable"), Hud.ToastKind.REFUSAL)
 
 
 func _load_or_create() -> BaseState:
@@ -1008,7 +1008,7 @@ func start_online(backend: Backend) -> void:
 	hud.defences_shown.connect(online.told_defences)
 	online.raided.connect(func(reason: String) -> void:
 		if reason != "":
-			hud.show_message(OnlineText.reason(reason, "No raid came"), Hud.ToastKind.REFUSAL))
+			hud.show_message(OnlineText.reason(reason, "Raid failed"), Hud.ToastKind.REFUSAL))
 	if hud.raid_button() != null:
 		hud.raid_button().visible = backend is LocalBackend
 	online.board_changed.connect(func() -> void: hud.league().show_board(online.board))
@@ -1058,7 +1058,7 @@ func _on_scout_failed(user_id: String, reason: String) -> void:
 		return
 	hud.battle_log().set_looking("")
 	_revenge = {}
-	hud.show_message(OnlineText.reason(reason, "Revenge is not possible now"), Hud.ToastKind.REFUSAL)
+	hud.show_message(OnlineText.reason(reason, "Revenge unavailable"), Hud.ToastKind.REFUSAL)
 
 
 ## The Battle log's Revenge: whoever made that attack is looked at first, and the map opens on them once the server

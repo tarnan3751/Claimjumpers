@@ -178,7 +178,7 @@ func _raids() -> void:
 		_main.state.army[unit] = 1 if unit == "ranger" else 0
 	_main.online.donations.give("somebody", 5, {"ranger": 1})
 	_main._on_attack_pressed(1, OutpostGenerator.generate(_main.catalog, _main.state, 1))
-	check(_main.battle == null and _main.hud.toast_text() == "The last of your units are on their way\nto your alliance",
+	check(_main.battle == null and _main.hud.toast_text() == "All units are busy\nSending your donation...",
 		"no raid without it: '%s'" % _main.hud.toast_text().replace("\n", " / "))
 	await _until_quiet()
 	check(_refused == "give: no_such_request" and _main.online.committed()["units"].is_empty(), "nobody asked for it, and it is home")
@@ -314,7 +314,7 @@ func _tray() -> void:
 	var hud := _main.battle_hud
 	await frames(3)
 	for unit: String in army:
-		var said := "%d LENT" % lent[unit] if lent.has(unit) else ""
+		var said := "%d ALLIED" % lent[unit] if lent.has(unit) else ""
 		if hud.card_lent(unit) != said or hud.card_count(unit) != "×%d" % army[unit]:
 			check(false, "%s: '%s' of %s" % [unit, hud.card_lent(unit), hud.card_count(unit)])
 	if not harness.headless:
@@ -332,7 +332,7 @@ func _tray() -> void:
 	for i: int in 4:
 		_deploy_one("ranger")
 	await wait_seconds(_main, 0.2)
-	check(hud.card_lent("ranger") == "8 LENT" and hud.card_count("ranger") == "×16", "and of the rangers eight of sixteen")
+	check(hud.card_lent("ranger") == "8 ALLIED" and hud.card_count("ranger") == "×16", "and of the rangers eight of sixteen")
 	if not harness.headless:
 		for size: Vector2i in SIZES:
 			_main.get_window().size = size
