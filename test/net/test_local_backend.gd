@@ -433,7 +433,7 @@ func test_a_pause_does_not_wait_for_a_request() -> void:
 
 func test_a_file_no_host_wrote_is_written_over() -> void:
 	var path := _file("wrong")
-	for text: String in ["", "not json", "[]", "3", "{}", '{"devices":[]}', '{"objects":[1]}', '{"version":1}',
+	for text: String in ["", "not json", "[]", "3", "{}", '{"devices":[]}', '{"objects":[1]}', '{"version":2}',
 			'{"version":99,"secret":"s","devices":{},"users":{},"answers":{},"objects":[]}']:
 		var file := FileAccess.open(path, FileAccess.WRITE)
 		file.store_string(text)
@@ -502,7 +502,7 @@ func test_a_killed_writes_leftover_changes_nothing() -> void:
 	var user := Net.sign_in(backend)
 	backend.free()
 	var cut := FileAccess.open(path + AtomicFile.TEMPORARY, FileAccess.WRITE)
-	cut.store_string('{"version":1,"secr')
+	cut.store_string('{"version":2,"secr')
 	cut.close()
 	_make(path)
 	assert_eq(Net.sign_in(backend), user)

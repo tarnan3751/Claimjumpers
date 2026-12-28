@@ -300,7 +300,10 @@ the file is, and becomes `internal` when it is not.
   presence first and sends the event of it to the sessions still in the stream (`tracker.go:400`, `:432`, `:1057`).
 - **The file** (`to_text`, `from_dict`): `to_text` is everything kept, as JSON text, `""` when something in
   it could not be read back; `from_dict` takes that read back (`Backend.read_json`) and gives null for
-  another version or for any part that is not of the shape `to_text` writes.
+  another version or for any part that is not of the shape `to_text` writes. The version is 2
+  (`OnlineHost.SAVE_VERSION`), since the emblems, the battle log's rows and the events took American
+  spellings. There is no converter from version 1: it is the development server's world, not a player's
+  progress, and a converter would keep the old names in the code for good.
 
 - **The server's own writes** go in one batch, all or none (`put_all`), each against the version it was
   read at.
@@ -914,7 +917,7 @@ An `OnlineHost` in the game's own process, reached only as JSON text both ways.
   a submission made anew from `device.json`, gives the one answer. Leaving the tree does wait.
 - **The file is read by a task** before the first request; the first frame does not wait for it. A file
   that is unreadable, of another version or of another shape gives a new server, with a warning, and is
-  written over.
+  written over. The loopback server refuses to start on such a file instead, and leaves it as it is.
 - Nothing is written that could not be read back; with an error, the file stays as it was. Each object
   and each answer is made into text and read back once, by the request that changed it
   (`OnlineHost.answer`), so a write only puts the texts together.

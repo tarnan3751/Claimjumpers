@@ -669,3 +669,7 @@ save from before version 7 loads unlinked.
 `reinforcements` (from version 8) counts the units other members of the alliance gave (`core-economy.md`,
 **Reinforcements**), only the types there are any of. An older save has none. The next save is version 8. A change to this shape keeps old saves loading or bumps `version` with a migration
 (`CLAUDE.md`, **Agent workflow**, tier A).
+
+The development server's file (`backend.json`, beside the save in a debug build) is no part of the save
+and has a version of its own, 2. It is not migrated: with a file of another version the server starts
+afresh (`online.md`, **The host**).

@@ -16,7 +16,9 @@ extends RefCounted
 ## rules in src/core/online, and writes what they give: "stored objects in, writes out", so the
 ## same rules can serve the real server from a process that keeps nothing.
 
-const SAVE_VERSION := 1
+## A file of another version is not read (from_dict): there is no converter, as the development server's world
+## is nobody's progress. Version 2 has the emblem's `color`, the side `defense` and the event `defense_loss`.
+const SAVE_VERSION := 2
 ## Nakama's default lifetimes: session.token_expiry_sec and session.refresh_token_expiry_sec.
 const TOKEN_SECONDS := 60
 const REFRESH_SECONDS := 3600

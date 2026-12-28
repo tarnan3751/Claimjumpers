@@ -561,7 +561,7 @@ func test_a_file_no_host_wrote_gives_none() -> void:
 	assert_true(OnlineHost.from_dict({"objects": [1]}) == null)
 	var object: Dictionary = Backend.read_json(good)["objects"][0]
 	var wrong := {
-		"version": [null, 0, 2, "1", [], true],
+		"version": [null, 0, 1, "2", [], true],
 		"secret": [null, "", 3],
 		"users": [null, [], {me: 3}, {me: {}}, {me: {"username": 3, "create_time": 1}}, {me: {"username": "x"}}],
 		"devices": [null, [], 3, {DEVICE: 3}, {DEVICE: "nobody"}, {"": me}],
