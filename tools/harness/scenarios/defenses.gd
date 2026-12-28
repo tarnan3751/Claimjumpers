@@ -5,7 +5,7 @@ extends HarnessScenario
 ##
 ## A day away: the first sync answers at once and says that there is more; the raids come as events, once and
 ## in order, and the base is the server's copy to the last number. The report shows once the base is in view,
-## with what the log's defences add up to, and gives way to the Battle log, which has a card each; one of
+## with what the log's defenses add up to, and gives way to the Battle log, which has a card each; one of
 ## them is played again to the hash it was fought to. The shield's chip counts down, the target sheet says
 ## what attacking takes off it, and it goes as the shield ends. A start later tells of nothing again. "Raid
 ## me" brings one raid. A report waits behind a panel, the map and a battle, and tells of no raid that came
@@ -13,7 +13,7 @@ extends HarnessScenario
 ## moments of the raids being fought, its files copied as they lie: every restart ends with the same raids,
 ## each once, and in step. Last a phone's screen with a notch, and the costs.
 ##
-## On the loopback server (run_pair.sh defences --bots) it ends where the fake alone is asked for more.
+## On the loopback server (run_pair.sh defenses --bots) it ends where the fake alone is asked for more.
 ##
 ## With --backend-faults it is absences under those faults instead (_under_faults).
 
@@ -86,13 +86,13 @@ func _come_back() -> void:
 	check(_events.is_empty() and not _main.hud.report().visible, "before any is fought, and nothing is told yet")
 	await _until(func() -> bool: return not _main.online.is_raided() and not _main.online._busy, "then they come")
 	say("all told after %d ms" % (Time.get_ticks_msec() - asked))
-	var rows := _defences()
+	var rows := _defenses()
 	check(rows.size() >= 2, "%d raids fell in the day" % rows.size())
 	check(_events.size() == rows.size() and _main.state.online_seq == rows.size(), "each came once, as events %s"
 		% str(_events.map(func(event: Dictionary) -> int: return event["seq"])))
 	var in_order := true
 	for i: int in _events.size():
-		in_order = in_order and _events[i]["op"] == "defence_loss" and _events[i]["attack_id"] == rows[-1 - i]["attack_id"]
+		in_order = in_order and _events[i]["op"] == "defense_loss" and _events[i]["attack_id"] == rows[-1 - i]["attack_id"]
 	check(in_order, "in the order they fell")
 	for res: String in _main.catalog.resources:
 		var lost := 0
@@ -122,17 +122,17 @@ func _check_report(rows: Array, lost: Dictionary) -> void:
 	await _until(func() -> bool: return report.visible, "the report shows")
 	var lines := report.lines()
 	say(" | ".join(lines))
-	check(lines[1] == DefenceReport.count_text(rows.size()), "with how many there were")
+	check(lines[1] == DefenseReport.count_text(rows.size()), "with how many there were")
 	var points := 0
 	for row: Dictionary in rows:
 		points += row["points"]
 	check(lines.has("%+d league points" % points), "their points")
 	for res: String in lost:
 		check(lines.has(Format.amount(-lost[res])) if lost[res] > 0 else true, "%d %s lost" % [lost[res], res])
-	check(lines.has(DefenceReport.NOTHING_LOST) == (lost.values().max() == 0), "or nothing at all")
+	check(lines.has(DefenseReport.NOTHING_LOST) == (lost.values().max() == 0), "or nothing at all")
 	var left := _main.online.shield_until - now()
 	check(lines.has("Shield: " + Format.duration(left)) if left > 0 else not lines[-1].begins_with("Shield"), "the shield: %d s left" % maxi(left, 0))
-	check(_main.online.untold_defences().is_empty(), "and they count as told")
+	check(_main.online.untold_defenses().is_empty(), "and they count as told")
 
 
 func _log() -> void:
@@ -143,25 +143,25 @@ func _log() -> void:
 	await wait_seconds(_main, Hud.MENU_OPEN_SECONDS)
 	check(not report.visible and _main.hud.is_log_open(), "the report gives way to the Battle log")
 	var log := _main.hud.battle_log()
-	var rows := _defences()
-	check(log.rows().size() == rows.size(), "a card a defence")
+	var rows := _defenses()
+	check(log.rows().size() == rows.size(), "a card a defense")
 	for i: int in rows.size():
 		var row := log.rows()[i]
 		say("card %d: %s" % [i, " | ".join(log.card_lines(i))])
-		check(row.kind == BattleLogRow.Kind.DEFENCE and row.title == rows[i]["opponent_name"] and row.stars == rows[i]["stars"]
-			and log.card_lines(i)[3] == "Defense · %+d points" % rows[i]["points"] and row.replayable, "card %d is the defence" % i)
+		check(row.kind == BattleLogRow.Kind.DEFENSE and row.title == rows[i]["opponent_name"] and row.stars == rows[i]["stars"]
+			and log.card_lines(i)[3] == "Defense · %+d points" % rows[i]["points"] and row.replayable, "card %d is the defense" % i)
 	await _tap(log.replay_button(0))
-	await _until(func() -> bool: return _main.battle != null, "a defence is fetched and played again")
+	await _until(func() -> bool: return _main.battle != null, "a defense is fetched and played again")
 	if _main.battle == null:
 		return
 	var view: BattleView = _main.battle
-	check(view.mode == BattleView.Mode.REPLAY and not view.rival, "on the player's own base, in its own colours")
+	check(view.mode == BattleView.Mode.REPLAY and not view.rival, "on the player's own base, in its own colors")
 	view.speed = 2
 	view.frame_step = FRAME_STEP
 	while view.sim.tick < 260 and not view.sim.is_over():
 		await frames(1)
 	view.speed = 0
-	await screenshot("replay-of-a-defence")
+	await screenshot("replay-of-a-defense")
 	view.speed = 2
 	while not _main.battle_hud.is_result_open():
 		await frames(1)
@@ -205,7 +205,7 @@ func _shield() -> void:
 	await _all_told()
 
 
-## An attack of the player's own and an outpost's raid, whose cards stand beside the defences'.
+## An attack of the player's own and an outpost's raid, whose cards stand beside the defenses'.
 func _beside() -> void:
 	say("-- beside the player's own battles")
 	for target_kind: String in [RaidTarget.PLAYER, RaidTarget.OUTPOST]:
@@ -236,7 +236,7 @@ func _beside() -> void:
 	_main.hud.log_button().pressed.emit()
 	await wait_seconds(_main, Hud.MENU_OPEN_SECONDS + 5.0)
 	var kinds := _main.hud.battle_log().rows().map(func(row: BattleLogRow) -> int: return row.kind)
-	check(kinds.slice(0, 3) == [BattleLogRow.Kind.RAID, BattleLogRow.Kind.ATTACK, BattleLogRow.Kind.DEFENCE], "newest first, whatever they are: %s" % str(kinds))
+	check(kinds.slice(0, 3) == [BattleLogRow.Kind.RAID, BattleLogRow.Kind.ATTACK, BattleLogRow.Kind.DEFENSE], "newest first, whatever they are: %s" % str(kinds))
 	await screenshot("log")
 	await _tap(_main.hud.battle_log().close_button())
 	await wait_seconds(_main, Hud.MENU_CLOSE_SECONDS)
@@ -249,8 +249,8 @@ func _again() -> void:
 	_restart_client()
 	await _all_told()
 	await wait_seconds(_main, 1.2)
-	check(not _main.hud.report().visible and _main.online.untold_defences().is_empty() and not _defences().is_empty(),
-		"a start later tells of no defence again")
+	check(not _main.hud.report().visible and _main.online.untold_defenses().is_empty() and not _defenses().is_empty(),
+		"a start later tells of no defense again")
 
 
 func _raid_me() -> void:
@@ -261,7 +261,7 @@ func _raid_me() -> void:
 	await _tap(_main.hud.raid_button())
 	await _until(func() -> bool: return _main.hud.report().visible, "one raid comes")
 	check(_main.state.online_seq == seq + 1, "as one event")
-	await _check_report([_defences()[0]], _lost_since(held))
+	await _check_report([_defenses()[0]], _lost_since(held))
 	await screenshot("raid-me")
 	await _close_report()
 	await _in_step("after it")
@@ -280,7 +280,7 @@ func _waits() -> void:
 	hud.log_button().pressed.emit()
 	await wait_seconds(_main, Hud.MENU_OPEN_SECONDS)
 	_main.online.raid_me()
-	await _until(func() -> bool: return not _main.online._busy and _main.online.untold_defences().size() == 1, "a raid while the log is open")
+	await _until(func() -> bool: return not _main.online._busy and _main.online.untold_defenses().size() == 1, "a raid while the log is open")
 	await wait_seconds(_main, 1.2)
 	check(not hud.report().visible, "is not told of over a panel")
 	await _tap(hud.battle_log().close_button())
@@ -312,48 +312,48 @@ func _told_apart() -> void:
 	hud.log_button().pressed.emit()
 	await wait_seconds(_main, Hud.MENU_OPEN_SECONDS)
 	_main.online.raid_me()
-	await _until(func() -> bool: return not _main.online._busy and _main.online.untold_defences().size() == 1, "a raid while the log is open")
-	var waiting: Array = _main.online.untold_defences()
-	await _until(func() -> bool: return hud._defences.size() == 1, "its report waits")
+	await _until(func() -> bool: return not _main.online._busy and _main.online.untold_defenses().size() == 1, "a raid while the log is open")
+	var waiting: Array = _main.online.untold_defenses()
+	await _until(func() -> bool: return hud._defenses.size() == 1, "its report waits")
 	set_server_down(_main, true)
 	advance(DAY)
 	set_server_down(_main, false)
 	set_faults(_main, FaultPlan.played())
 	_main.online.wake()
-	await _until(func() -> bool: return _main.online.is_raided() and _main.online.untold_defences().size() > 1,
+	await _until(func() -> bool: return _main.online.is_raided() and _main.online.untold_defenses().size() > 1,
 		"the log has more while they are fought")
 	hud.battle_log().closed.emit()
 	_main._refresh_hud()
-	check(hud.report().visible and hud.report().lines()[1] == DefenceReport.count_text(waiting.size()), "the panel closed, the report is of the one: %s"
+	check(hud.report().visible and hud.report().lines()[1] == DefenseReport.count_text(waiting.size()), "the panel closed, the report is of the one: %s"
 		% " | ".join(hud.report().lines()))
-	check(not _main.online.untold_defences().is_empty(), "%d are still to be told of" % _main.online.untold_defences().size())
+	check(not _main.online.untold_defenses().is_empty(), "%d are still to be told of" % _main.online.untold_defenses().size())
 	set_faults(_main, FaultPlan.new())
 	await _until(func() -> bool: return _is_done(), "the last is in")
-	var rest := _defences().filter(func(row: Dictionary) -> bool: return int(row["at"]) > int(waiting[0]["at"]))
+	var rest := _defenses().filter(func(row: Dictionary) -> bool: return int(row["at"]) > int(waiting[0]["at"]))
 	await _close_report()
 	await _until(func() -> bool: return hud.report().visible, "and a report of the others follows")
-	check(hud.report().lines()[1] == DefenceReport.count_text(rest.size()), "all %d of them" % rest.size())
+	check(hud.report().lines()[1] == DefenseReport.count_text(rest.size()), "all %d of them" % rest.size())
 	await _close_report()
-	check(_main.online.untold_defences().is_empty(), "nothing is left to tell")
+	check(_main.online.untold_defenses().is_empty(), "nothing is left to tell")
 
 
 ## Rows bent on the way: the report shows those it can read, and only they are told; with none it does not show.
 func _bent() -> void:
 	say("-- rows that cannot be read")
 	var hud: Hud = _main.hud
-	var good: Dictionary = _defences()[0].merged({"lost": {"metal": 12}}, true)
+	var good: Dictionary = _defenses()[0].merged({"lost": {"metal": 12}}, true)
 	var bent := [good.merged({"lost": 5}, true), good.merged({"points": "many"}, true), good.merged({"lost": {"metal": "all"}}, true), 7]
 	var shown: Array = []
 	var keep := func(rows: Array) -> void: shown.append_array(rows)
-	hud.defences_shown.connect(keep)
-	hud.set_defences(bent)
+	hud.defenses_shown.connect(keep)
+	hud.set_defenses(bent)
 	await wait_seconds(_main, 1.2)
 	check(not hud.report().visible and shown.is_empty(), "none that can be read: no report, and nothing told")
-	hud.set_defences(bent + [good])
+	hud.set_defenses(bent + [good])
 	await _until(func() -> bool: return hud.report().visible, "one that can")
-	check(hud.report().lines()[1] == DefenceReport.count_text(1) and hud.report().lines().has("-12") and shown == [good], "is shown and told alone: %s"
+	check(hud.report().lines()[1] == DefenseReport.count_text(1) and hud.report().lines().has("-12") and shown == [good], "is shown and told alone: %s"
 		% " | ".join(hud.report().lines()))
-	hud.defences_shown.disconnect(keep)
+	hud.defenses_shown.disconnect(keep)
 	await _close_report()
 
 
@@ -361,13 +361,13 @@ func _bent() -> void:
 ## the new base has lost nothing.
 func _replaced() -> void:
 	say("-- another base in its place after a day")
-	var had := _defences().size()
+	var had := _defenses().size()
 	advance(DAY)
 	_settle_in()
 	await _until(func() -> bool: return _is_done(), "taken over once the raids are fought")
 	await _until(func() -> bool: return _main.hud.report().visible, "the report comes in the same session")
-	check(_defences().size() > had and _main.hud.report().lines()[1] == DefenceReport.count_text(_defences().size() - had)
-		and _main.hud.report().lines().has(DefenceReport.NOTHING_LOST), "of raids that took nothing from this base: %s" % " | ".join(_main.hud.report().lines()))
+	check(_defenses().size() > had and _main.hud.report().lines()[1] == DefenseReport.count_text(_defenses().size() - had)
+		and _main.hud.report().lines().has(DefenseReport.NOTHING_LOST), "of raids that took nothing from this base: %s" % " | ".join(_main.hud.report().lines()))
 	await _close_report()
 	await _in_step("the new base")
 
@@ -387,16 +387,16 @@ func _spent() -> void:
 	var rows := _newest(_main.hud.report().lines()[1])
 	check(rows.any(func(row: Dictionary) -> bool: return row["loot"].values().max() > 0), "the raiders took something: %s"
 		% str(rows.map(func(row: Dictionary) -> Dictionary: return row["loot"])))
-	check(_main.hud.report().lines().has(DefenceReport.NOTHING_LOST), "of the server's copy: %s" % " | ".join(_main.hud.report().lines()))
+	check(_main.hud.report().lines().has(DefenseReport.NOTHING_LOST), "of the server's copy: %s" % " | ".join(_main.hud.report().lines()))
 	await _close_report()
 	await _in_step("after it")
 
 
-## The newest defences, as many as the report's line `said` counts.
+## The newest defenses, as many as the report's line `said` counts.
 func _newest(said: String) -> Array:
-	var rows := _defences()
+	var rows := _defenses()
 	for count: int in range(1, rows.size() + 1):
-		if DefenceReport.count_text(count) == said:
+		if DefenseReport.count_text(count) == said:
 			return rows.slice(0, count)
 	return []
 
@@ -427,11 +427,11 @@ func _killed() -> void:
 			_start_on(taken)
 		await _until(func() -> bool: return _is_done(), "killed after %d ms, started again" % [i * i * 12])
 		var raids := {}
-		for row: Dictionary in _defences():
+		for row: Dictionary in _defenses():
 			raids[row["attack_id"]] = [row["at"], row["points"], row["loot"], stored(_main, "attacks", row["attack_id"], "")["result"].get("hash")]
 		if i == 0:
 			expected = raids
-			check(raids.size() >= 2, "%d defences in the log" % raids.size())
+			check(raids.size() >= 2, "%d defenses in the log" % raids.size())
 		check(raids == expected and _main.state.online_seq == stored(_main, "base", _main.state.online_account, _main.state.online_account)["seq"],
 			"the same raids, each once, the base at event %d" % _main.state.online_seq)
 		await _in_step("and the two are one")
@@ -446,13 +446,13 @@ func _phone() -> void:
 	var area := _main.get_viewport().get_visible_rect().grow_individual(-NOTCH.x, -NOTCH.y, -NOTCH.z, -NOTCH.w)
 	_main.hud.apply_safe_area(area)
 	await _all_told()
-	var told := _defences().map(func(row: Dictionary) -> String: return row["attack_id"])
+	var told := _defenses().map(func(row: Dictionary) -> String: return row["attack_id"])
 	advance(DAY)
 	_main.state.changed.emit()
 	var held := _main.state.resources.duplicate()
 	_main.online.wake()
 	await _until(func() -> bool: return _main.hud.report().visible, "a day later there is more to tell")
-	await _check_report(_defences().filter(func(row: Dictionary) -> bool: return not told.has(row["attack_id"])), _lost_since(held))
+	await _check_report(_defenses().filter(func(row: Dictionary) -> bool: return not told.has(row["attack_id"])), _lost_since(held))
 	var card := _main.hud.report().card().get_global_rect()
 	check(area.encloses(card) and absf(card.get_center().x - area.get_center().x) < 2.0, "the report (%s) lies inside the safe area" % card)
 	await wait_seconds(_main, 0.3)
@@ -571,7 +571,7 @@ func _under_faults() -> void:
 	set_faults(_main, FaultPlan.new())
 	await _until(func() -> bool: return _is_done(), "the faults over, all is told")
 	set_faults(_main, faults)
-	var fell := _defences().size()
+	var fell := _defenses().size()
 	check(fell >= ABSENCES and _main.state.online_seq == fell and _events.size() == fell, "%d raids, each once" % fell)
 	set_faults(_main, FaultPlan.new())
 	await _in_step("at the end")
@@ -580,9 +580,9 @@ func _under_faults() -> void:
 
 # --- Steps --------------------------------------------------------------------------
 
-## The player's defences as the client has them, newest first.
-func _defences() -> Array:
-	return _main.online.battle_log.filter(func(row: Dictionary) -> bool: return row["side"] == "defence")
+## The player's defenses as the client has them, newest first.
+func _defenses() -> Array:
+	return _main.online.battle_log.filter(func(row: Dictionary) -> bool: return row["side"] == "defense")
 
 
 ## What the stores have lost since they held `held`.
@@ -675,7 +675,7 @@ func _start_on(files: Dictionary) -> void:
 	_main._set_state(BaseState.from_dict(_main.catalog, JSON.parse_string(files["base.json"])))
 	_main.state.advance_to(now())
 	_main.hud.set_online_battles([])
-	_main.hud.set_defences([])
+	_main.hud.set_defenses([])
 	_main.hud.report().visible = false
 	_main.start_online(_main._make_backend())
 	_listen()

@@ -167,13 +167,13 @@ func run(main: MainScript) -> void:
 	check(not main.base_view.is_grid_shown(), "the grid is hidden after Done")
 	await screenshot("after-done")
 
-	# The ghost of a 3x3 type, dragged by its centre and held near the right edge.
+	# The ghost of a 3x3 type, dragged by its center and held near the right edge.
 	placement.begin_place("metal_extractor")
 	await frames(2)
 	check(not placement.is_painting() and hud.place_button().text == "Place",
 		"a 3x3 type places with a ghost and Place")
 	_zoom_in(main)
-	# The ghost starts on the free spot nearest the screen centre, so it is still on screen.
+	# The ghost starts on the free spot nearest the screen center, so it is still on screen.
 	var grab := placement.ghost_cell() + Vector2i.ONE
 	press = _screen_of(main, grab)
 	finger = Vector2(screen.x - EDGE_INSET, press.y)
@@ -183,7 +183,7 @@ func run(main: MainScript) -> void:
 	await frames(HOLD_FRAMES)
 	_check_scrolled_right(camera, focus_held)
 	under = _cell_under(main, finger)
-	check(placement.ghost_cell() == under - Vector2i.ONE, "the ghost's centre is under the finger (%s, finger on %s)" % [
+	check(placement.ghost_cell() == under - Vector2i.ONE, "the ghost's center is under the finger (%s, finger on %s)" % [
 		placement.ghost_cell() + Vector2i.ONE, under])
 	await screenshot("ghost-at-edge")
 	main.world_input.drag_ended.emit(finger)
@@ -290,7 +290,7 @@ static func _triangles(mesh: Mesh) -> int:
 	return count
 
 
-## A screenshot at the closest zoom centred on `cell`; the camera then goes back where it was.
+## A screenshot at the closest zoom centered on `cell`; the camera then goes back where it was.
 func _close_up(main: MainScript, cell: Vector2i) -> void:
 	var camera: IsoCamera = main.camera
 	var focus := camera.focus
@@ -316,7 +316,7 @@ func _line(start: Vector2i, step: Vector2i, length: int) -> Array[Vector2i]:
 	return cells
 
 
-## A one-finger drag through the centres of `cells`, one event per cell, a frame apart.
+## A one-finger drag through the centers of `cells`, one event per cell, a frame apart.
 func _stroke(main: MainScript, cells: Array[Vector2i]) -> void:
 	var at := _screen_of(main, cells[0])
 	main.world_input.drag_started.emit(at)
@@ -338,7 +338,7 @@ func _cell_under(main: MainScript, screen_pos: Vector2) -> Vector2i:
 	return main.base_view.world_to_cell(ground)
 
 
-## The closest zoom, about the screen centre, so the held finger's ground stays on the grid.
+## The closest zoom, about the screen center, so the held finger's ground stays on the grid.
 func _zoom_in(main: MainScript) -> void:
 	var camera: IsoCamera = main.camera
 	camera.zoom_at(camera.size / IsoCamera.MIN_ZOOM_SIZE, main.get_viewport().get_visible_rect().size * 0.5)

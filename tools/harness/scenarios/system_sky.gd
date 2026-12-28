@@ -19,7 +19,7 @@ extends HarnessScenario
 ## - the clouds' share of the screen at the opening framing (the frame against the same frame with
 ##   the clouds taken out, the HUD hidden, as its labels ease while the view settles) at most COVER_MOST over SCANS scans, and on every side of the home planet
 ##   (a quarter of the disc SIDE_RADII of its radius round it) at least SIDE_OPEN of open sky, and the
-##   same with the opening view pushed OFF_CENTRE units to each side and the sky laid out for it;
+##   same with the opening view pushed OFF_CENTER units to each side and the sky laid out for it;
 ## - the parallax: over a pan of PARALLAX_PAN units, a probe cloud on each cloud plane (pure green)
 ##   and a ringed world's picture on the far plane (the pixels it changes) move on the screen, against the home
 ##   planet, each plane at least RATE_STEP slower than the one before it, and within RATE_FIT of
@@ -36,7 +36,7 @@ extends HarnessScenario
 ##   the densest any cloud can be (SpaceBackdrop.CLOUD_OPACITY's most), hides at least GAS_HIDES of
 ##   the sky behind it at its middle, at most GAS_MOST anywhere, its middle band under GAS_BAND and
 ##   its outer fifth under GAS_THINS of what its middle hides;
-## - no gap: the clear colour made magenta, the widest zoom at each corner of the pan's bounds, at 20:9
+## - no gap: the clear color made magenta, the widest zoom at each corner of the pan's bounds, at 20:9
 ##   and 16:9, shows none;
 ## - another scan's sky differs from the first by DIFFER_LEAST of the screen at least; the first
 ##   scan's again is the first picture to the pixel (both without the HUD);
@@ -51,7 +51,7 @@ extends HarnessScenario
 ## to the other) and "zoom-0" to "zoom-6" (the whole system to the closest): the planets slide over
 ## the wisps, the wisps over the middle clouds, those over the deep ones, the far stars hardly move;
 ## "pale-on-cloud" and "dark-on-cloud" (the palest and the darkest target at the closest zoom with a
-## cloud put behind it), "vivid-on-magenta" and "vivid-on-teal" (the most colourful one on those), "gas-probe", "world-over-stars", "closest", "selected", "wide" (20:9) and "notched" (a notched safe area).
+## cloud put behind it), "vivid-on-magenta" and "vivid-on-teal" (the most colorful one on those), "gas-probe", "world-over-stars", "closest", "selected", "wide" (20:9) and "notched" (a notched safe area).
 
 const SECTOR_SEED := 20261222
 const OTHER_SEED := 20261999
@@ -84,7 +84,7 @@ const SIDE_OPEN := 0.85
 ## and from a far feature's to the far plane's: the scenario's own bounds, not SpaceBackdrop's.
 const CLEAR_LEAST := 5.0
 const FAR_LEAST := 8.0
-const OFF_CENTRE := 3.0
+const OFF_CENTER := 3.0
 const PARALLAX_PAN := 2.0
 const RATE_STEP := 0.08
 const RATE_FIT := 0.05
@@ -194,7 +194,7 @@ func run(main: MainScript) -> void:
 		await _check_cover(main, map, "scan %d" % (k + 3))
 	await _scan(main, map, SECTOR_SEED)
 
-	await _off_centre(main, map)
+	await _off_center(main, map)
 	await _parallax(main, map)
 	await _gas(main, map)
 	await _features_shown(main, map)
@@ -346,13 +346,13 @@ func _check_cover(main: MainScript, map: SystemMap, what: String) -> void:
 	main.hud.visible = hud_shown
 	await frames(2)
 	var cover := _changed(with_clouds, without)
-	var centre := map.planet_centre(0)
+	var center := map.planet_center(0)
 	var reach := map.planet_radius(0) * SIDE_RADII
 	var sides := PackedFloat32Array([0, 0, 0, 0])
 	var totals := PackedFloat32Array([0, 0, 0, 0])
-	for y: int in range(int(centre.y - reach), int(centre.y + reach), 2):
-		for x: int in range(int(centre.x - reach), int(centre.x + reach), 2):
-			var d := Vector2(x, y) - centre
+	for y: int in range(int(center.y - reach), int(center.y + reach), 2):
+		for x: int in range(int(center.x - reach), int(center.x + reach), 2):
+			var d := Vector2(x, y) - center
 			if x < 0 or y < 0 or x >= with_clouds.get_width() or y >= with_clouds.get_height() or d.length() > reach \
 					or d.length() < map.planet_radius(0) * 1.6:
 				continue
@@ -446,7 +446,7 @@ func _shimmer(main: MainScript, map: SystemMap) -> void:
 		worst = maxf(worst, absf(sums[i] - 0.5 * (sums[i - 1] + sums[i + 1])) / maxf(mean, 0.001))
 	say("system_sky: a slow pan of %d frames (%.3f units a frame): the stars' summed light steps out of line by %.2f%% of its mean at most" % [
 		SHIMMER_FRAMES, SHIMMER_STEP, worst * 100.0])
-	check(worst <= SHIMMER_MOST, "no shimmer in a slow pan: no frame's star light out of line with its neighbours by over %.1f%% (%.2f%%)" % [
+	check(worst <= SHIMMER_MOST, "no shimmer in a slow pan: no frame's star light out of line with its neighbors by over %.1f%% (%.2f%%)" % [
 		SHIMMER_MOST * 100.0, worst * 100.0])
 	material.set_shader_parameter("clouds", clouds)
 	material.set_shader_parameter("features", placed)
@@ -456,9 +456,9 @@ func _shimmer(main: MainScript, map: SystemMap) -> void:
 	await frames(2)
 
 
-## The palest, the darkest and the most colourful target at the closest zoom, a round cloud put on
+## The palest, the darkest and the most colorful target at the closest zoom, a round cloud put on
 ## the middle plane right behind it, so its ink line can be seen against a cloud's core: the most
-## colourful one on a magenta cloud and on a teal one.
+## colorful one on a magenta cloud and on a teal one.
 func _on_cloud(main: MainScript, map: SystemMap) -> void:
 	var view := map.view()
 	var camera := view.camera
@@ -473,7 +473,7 @@ func _on_cloud(main: MainScript, map: SystemMap) -> void:
 		var least := 2.0
 		var most := -1.0
 		for k: int in range(1, map.planet_count()):
-			var at := map.planet_centre(k)
+			var at := map.planet_center(k)
 			var r := map.planet_radius(k) * 0.5
 			var sum := 0.0
 			var saturation := 0.0
@@ -501,7 +501,7 @@ func _on_cloud(main: MainScript, map: SystemMap) -> void:
 	var tones: Array[PackedColorArray] = []
 	for name: String in tone_names:
 		tones.append(material.get_shader_parameter(name))
-	# The most colourful target twice more, on a magenta cloud and on a teal one (CLOUD_TONES' first
+	# The most colorful target twice more, on a magenta cloud and on a teal one (CLOUD_TONES' first
 	# two families), the brightest clouds a bright planet may sit on.
 	for pick: Array in [[pale, "pale-on-cloud", -1], [dark, "dark-on-cloud", -1], [vivid, "vivid-on-magenta", 0],
 			[vivid, "vivid-on-teal", 1]]:
@@ -631,17 +631,17 @@ func _check_depths() -> void:
 	check(agree, "SpaceBackdrop.LAYER_DEPTHS are the shader's")
 
 
-## The opening view pushed OFF_CENTRE units each way and the sky laid out for it, as the system view
+## The opening view pushed OFF_CENTER units each way and the sky laid out for it, as the system view
 ## lays it out for a lopsided system's framing: the home planet still on open sky.
-func _off_centre(main: MainScript, map: SystemMap) -> void:
+func _off_center(main: MainScript, map: SystemMap) -> void:
 	var view := map.view()
 	var camera := view.camera
 	map.show_whole()
 	await frames(2)
 	var whole := camera.focus
 	var distance := camera.distance
-	for push: Vector3 in [Vector3(-OFF_CENTRE, 0, 0), Vector3(OFF_CENTRE, 0, 0), Vector3(0, 0, -OFF_CENTRE),
-			Vector3(0, 0, OFF_CENTRE)]:
+	for push: Vector3 in [Vector3(-OFF_CENTER, 0, 0), Vector3(OFF_CENTER, 0, 0), Vector3(0, 0, -OFF_CENTER),
+			Vector3(0, 0, OFF_CENTER)]:
 		camera.place(whole + push, distance)
 		SpaceBackdrop.set_seed(view.backdrop, SpaceBackdrop.seed_of(view.backdrop), camera.global_position)
 		await frames(3)
@@ -714,11 +714,11 @@ func _parallax(main: MainScript, map: SystemMap) -> void:
 			material.set_shader_parameter("wisp_first", 0)
 			_show_one(material, Vector4(at.x, at.y, span, 0.0), SpaceBackdrop.FEATURE_WORLD, 0)
 		await frames(2)
-		var home_a := map.planet_centre(0)
+		var home_a := map.planet_center(0)
 		var a := await _probe_at(main, material, plane < 0)
 		camera.place(start + Vector3(PARALLAX_PAN, 0, 0), camera.distance)
 		await frames(2)
-		var home_b := map.planet_centre(0)
+		var home_b := map.planet_center(0)
 		var b := await _probe_at(main, material, plane < 0)
 		var planets := absf(home_b.x - home_a.x)
 		var rate := absf(b.x - a.x) / maxf(planets, 0.001) if a.x >= 0.0 and b.x >= 0.0 else -1.0
@@ -841,10 +841,10 @@ func _drawn_check(main: MainScript, map: SystemMap, what: String) -> Array:
 		if not inside:
 			touches += " the screen's edge or the header (%d px drawn, %s to %s)" % [drawn, low.round(), high.round()]
 		for p: int in map.planet_count():
-			var centre := map.planet_centre(p)
-			var nearest := Vector2(clampf(centre.x, drawn_box.position.x, drawn_box.end.x), clampf(centre.y, drawn_box.position.y,
+			var center := map.planet_center(p)
+			var nearest := Vector2(clampf(center.x, drawn_box.position.x, drawn_box.end.x), clampf(center.y, drawn_box.position.y,
 				drawn_box.end.y))
-			if nearest.distance_to(centre) < map.planet_reach(p):
+			if nearest.distance_to(center) < map.planet_reach(p):
 				touches += " planet %d" % p
 			if map.label_shown(p) and map.label_rect(p).intersects(drawn_box):
 				touches += " label %d" % p
@@ -1301,7 +1301,7 @@ func _far_screen(camera: Camera3D, at: Vector2, depth: float) -> Vector2:
 
 ## The clouds are gas: a probe cloud of pure green## The clouds are gas: a probe cloud of pure green under the screen's middle, the frame with it against
 ## the frame without, the share of the sky it hides worked out per pixel from the green channel: some
-## of it at its middle, none of it whole anywhere, and thinning towards its edge.
+## of it at its middle, none of it whole anywhere, and thinning toward its edge.
 func _gas(main: MainScript, map: SystemMap) -> void:
 	if harness.headless:
 		return
@@ -1354,7 +1354,7 @@ func _gas(main: MainScript, map: SystemMap) -> void:
 			most = maxf(most, share)
 			if share > 0.1:
 				reach = maxf(reach, Vector2(x, y).distance_to(middle))
-	var centre := 0.0
+	var center := 0.0
 	var band := 0.0
 	var band_n := 0
 	var rim := 0.0
@@ -1363,7 +1363,7 @@ func _gas(main: MainScript, map: SystemMap) -> void:
 		var distance := Vector2(key).distance_to(middle)
 		var share: float = shares[key]
 		if distance <= GAS_MIDDLE:
-			centre = maxf(centre, share)
+			center = maxf(center, share)
 		elif distance >= reach * 0.4 and distance <= reach * 0.6:
 			band += share
 			band_n += 1
@@ -1373,12 +1373,12 @@ func _gas(main: MainScript, map: SystemMap) -> void:
 	band /= maxf(band_n, 1)
 	rim /= maxf(rim_n, 1)
 	say("system_sky: a probe cloud (densest %.2f, %.0f px across): its middle hides %.2f of the sky, its middle band %.2f, its outer fifth %.2f, the most anywhere %.2f" % [
-		densest, reach * 2.0, centre, band, rim, most])
-	check(centre >= GAS_HIDES, "a cloud's middle hides %.2f of the sky behind it (at least %.2f)" % [centre, GAS_HIDES])
+		densest, reach * 2.0, center, band, rim, most])
+	check(center >= GAS_HIDES, "a cloud's middle hides %.2f of the sky behind it (at least %.2f)" % [center, GAS_HIDES])
 	check(most <= GAS_MOST, "a cloud hides at most %.2f of the sky anywhere (%.2f)" % [GAS_MOST, most])
-	check(band <= centre * GAS_BAND, "a cloud thins from its middle out: its middle band hides %.2f, under %.0f%% of its middle's" % [
+	check(band <= center * GAS_BAND, "a cloud thins from its middle out: its middle band hides %.2f, under %.0f%% of its middle's" % [
 		band, GAS_BAND * 100.0])
-	check(rim <= centre * GAS_THINS, "a cloud thins to its edge: its outer fifth hides %.2f, under %.0f%% of its middle's" % [rim,
+	check(rim <= center * GAS_THINS, "a cloud thins to its edge: its outer fifth hides %.2f, under %.0f%% of its middle's" % [rim,
 		GAS_THINS * 100.0])
 	for name: String in saved:
 		material.set_shader_parameter(name, saved[name])
@@ -1414,7 +1414,7 @@ func _probe_at(main: MainScript, material: ShaderMaterial, far: bool) -> Vector2
 
 ## The quad covers every view the camera can take: at the widest zoom with the focus at each corner of
 ## the pan's bounds, every screen corner's ray meets the quad's plane inside the quad and inside the
-## camera's far plane; rendered, at 20:9 and 16:9, the clear colour made magenta shows nowhere.
+## camera's far plane; rendered, at 20:9 and 16:9, the clear color made magenta shows nowhere.
 func _coverage(main: MainScript, map: SystemMap) -> void:
 	var view := map.view()
 	var camera := view.camera

@@ -3,7 +3,7 @@ extends RefCounted
 ## A building model while it is built (BuildingModels.create): its tier, the static body, up
 ## to max_moving(tier) moving parts (moving()), and what the per-category model files
 ## (src/game/models/) share: the helpers, the common surfaces, and SURFACES, the table that
-## paints the colour names the models were first written with onto the material kit
+## paints the color names the models were first written with onto the material kit
 ## (docs/reference/art-style.md).
 
 ## Octagons are turned so their flat sides face along X and Z.
@@ -13,9 +13,9 @@ const OCTAGON := Vector3(0, 22.5, 0)
 ## (BuildingModels.tier_for_cc; docs/reference/art-style.md, **Tiers**).
 enum Tier { BASE, GOLD, CHROME, OBSIDIAN, CROWN }
 
-## Each colour name the models use, as a kit surface: [layer, tint, flags, smooth]. Hulls take
+## Each color name the models use, as a kit surface: [layer, tint, flags, smooth]. Hulls take
 ## the hull layer, metals the plate layer, the glows the glow layer unlit in their category's
-## accent colour, hazard the fixed-colour hazard layer.
+## accent color, hazard the fixed-color hazard layer.
 const SURFACES := {
 	"hull": [MaterialKit.Layer.HULL, MaterialKit.HULL_LIGHT, Surf.LIT, false],
 	"hull_light": [MaterialKit.Layer.HULL, MaterialKit.HULL_MID, Surf.LIT, false],
@@ -25,7 +25,7 @@ const SURFACES := {
 	"white": [MaterialKit.Layer.HULL, MaterialKit.HULL_LIGHT, Surf.LIT, true],
 	"window": [MaterialKit.Layer.GLASS, MaterialKit.CORE_GLASS, Surf.GLOSSY, false],
 	"orange": [MaterialKit.Layer.PLATE, MaterialKit.ARMY, Surf.LIT, false],
-	"red": [MaterialKit.Layer.PLATE, MaterialKit.DEFENCE, Surf.LIT, false],
+	"red": [MaterialKit.Layer.PLATE, MaterialKit.DEFENSE, Surf.LIT, false],
 	"hazard": [MaterialKit.Layer.HAZARD, Color.WHITE, Surf.LIT, false],
 	"gold": [MaterialKit.Layer.FLAT, MaterialKit.CORE_GOLD, Surf.GLOSSY, false],
 	"glow_cyan": [MaterialKit.Layer.GLOW, MaterialKit.ENERGY, Surf.UNLIT, true],
@@ -33,7 +33,7 @@ const SURFACES := {
 	"glow_magenta": [MaterialKit.Layer.GLOW, MaterialKit.CRYSTAL, Surf.UNLIT, true],
 	"glow_violet": [MaterialKit.Layer.GLOW, MaterialKit.ANTIMATTER, Surf.UNLIT, true],
 	"glow_green": [MaterialKit.Layer.GLOW, MaterialKit.NANITE_GREEN, Surf.UNLIT, true],
-	"glow_red": [MaterialKit.Layer.GLOW, MaterialKit.DEFENCE, Surf.UNLIT, true],
+	"glow_red": [MaterialKit.Layer.GLOW, MaterialKit.DEFENSE, Surf.UNLIT, true],
 	"glow_blue": [MaterialKit.Layer.GLOW, MaterialKit.CORE_GLASS, Surf.UNLIT, true],
 	"glow_gold": [MaterialKit.Layer.GLOW, MaterialKit.CORE_GOLD, Surf.UNLIT, true],
 }
@@ -56,7 +56,7 @@ static var GOLD_ROUND := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.CORE_GOLD
 
 ## The high tiers' shared surfaces (docs/reference/art-style.md, **Tiers**), named once for every
 ## model batch. Chrome: polished plating, pale cyan-white on the chrome layer and glossy, flat and smooth,
-## and its cyan light strips, pulsing. Obsidian: dark glassy armour, flat and smooth, and the
+## and its cyan light strips, pulsing. Obsidian: dark glassy armor, flat and smooth, and the
 ## violet energy veins running through it (FLOW along V). Crown: gold filigree on the bands layer
 ## over the obsidian, and the antimatter core glowing in the body. Gold keeps GOLD_TRIM and
 ## GOLD_ROUND. Shared: never change one.
@@ -79,7 +79,7 @@ static var _surfs: Dictionary[String, Surf] = {}
 
 
 ## Every SURFACES entry made when the script loads, on the main thread, so surf() only reads the
-## table afterwards and a model may be built on another thread (ModelPreview's pictures).
+## table afterward and a model may be built on another thread (ModelPreview's pictures).
 static func _static_init() -> void:
 	for name: String in SURFACES:
 		surf(name)
@@ -154,7 +154,7 @@ func riding(on: LowPolyMesh, pivot: Vector3, motion: Motion) -> LowPolyMesh:
 	return mesh
 
 
-## The kit surface of a colour name in SURFACES, made once and shared.
+## The kit surface of a color name in SURFACES, made once and shared.
 static func surf(name: String) -> Surf:
 	if not _surfs.has(name):
 		if not SURFACES.has(name):
@@ -165,7 +165,7 @@ static func surf(name: String) -> Surf:
 	return _surfs[name]
 
 
-## A point on a circle of `radius` around the Y axis, at `degrees` from +X towards +Z.
+## A point on a circle of `radius` around the Y axis, at `degrees` from +X toward +Z.
 static func around(radius: float, degrees: float, y: float) -> Vector3:
 	var angle := deg_to_rad(degrees)
 	return Vector3(radius * cos(angle), y, radius * sin(angle))
@@ -256,7 +256,7 @@ static func tank(m: LowPolyMesh, radius: float, height: float, pos: Vector3, sur
 const DISH_RATE := 1.6
 
 
-## A dish of `radius`, `depth` deep: a bowl opening along +Y before `rot`, the centre of its
+## A dish of `radius`, `depth` deep: a bowl opening along +Y before `rot`, the center of its
 ## back on `pos`. Radar and comms dishes.
 static func dish(m: LowPolyMesh, radius: float, depth: float, pos: Vector3, surface: Surf,
 		rot: Vector3 = Vector3.ZERO) -> void:
@@ -280,8 +280,8 @@ static func mast(m: LowPolyMesh, foot: Vector3, height: float, bulb_radius: floa
 	m.orb(bulb_radius, 16, 6, foot + Vector3(0, height, 0), bulb)
 
 
-## A cylinder whose top edge is bevelled `chamfer` wide, turned by `rot`: a drum, a turret
-## ring, a tilted housing. With 8 sides and OCTAGON it is an armoured octagon.
+## A cylinder whose top edge is beveled `chamfer` wide, turned by `rot`: a drum, a turret
+## ring, a tilted housing. With 8 sides and OCTAGON it is an armored octagon.
 static func drum(m: LowPolyMesh, radius: float, height: float, chamfer: float, sides: int,
 		pos: Vector3, surface: Surf, rot: Vector3 = Vector3.ZERO) -> void:
 	m.lathe(PackedVector2Array([
@@ -334,7 +334,7 @@ static var LAMP_POLE := Surf.make(MaterialKit.Layer.HULL, MaterialKit.HULL_LIGHT
 ## A mast standing on `foot`, `height` tall, on `surface` (a smooth one, so it shades round): a
 ## lathe tapering from MAST_FOOT_RADIUS to MAST_TOP_RADIUS over a foot flared MAST_FLARE wider,
 ## `sides` round (12; 8 where a budget is tight); with a `bulb` of `bulb_radius` sitting on its top.
-## Returns the top's centre.
+## Returns the top's center.
 static func tapered_mast(m: LowPolyMesh, foot: Vector3, height: float, surface: Surf, bulb_radius: float = 0.0,
 		bulb: Surf = null, sides: int = 12) -> Vector3:
 	var flare := MAST_FOOT_RADIUS + MAST_FLARE
@@ -349,7 +349,7 @@ static func tapered_mast(m: LowPolyMesh, foot: Vector3, height: float, surface: 
 
 
 ## A dish post standing on `foot`, `height` tall: a chamfered square column DISH_POST_WIDTH
-## across on `surface`, turned `yaw` degrees. Returns its top's centre, where a dish's
+## across on `surface`, turned `yaw` degrees. Returns its top's center, where a dish's
 ## turntable stands.
 static func dish_post(m: LowPolyMesh, foot: Vector3, height: float, surface: Surf, yaw: float = 0.0) -> Vector3:
 	m.box_chamfered(Vector3(DISH_POST_WIDTH, height, DISH_POST_WIDTH), 0.04, foot, surface, Vector3(0, yaw, 0))
@@ -378,7 +378,7 @@ static func spark(tint: Color) -> Surf:
 
 
 ## A current: the pipe layer's ribbed bands glowing in `tint` and flowing at the FLOW speed
-## `phase` (above 0.5 along V: towards a pipe's far end, a box's +Z on its top).
+## `phase` (above 0.5 along V: toward a pipe's far end, a box's +Z on its top).
 static func current(tint: Color, phase: float) -> Surf:
 	return Surf.make(MaterialKit.Layer.PIPE, tint, 3.0, Surf.UNLIT | Surf.FLOW, true, true, phase)
 
@@ -388,14 +388,14 @@ static func current(tint: Color, phase: float) -> Surf:
 const SPIN_MARKS: Array[float] = [0.0, 105.0, 225.0]
 
 
-## Marks on a part that spins about +Y (`centre` on its axis, in its own space): a stud of `size`
-## at each of SPIN_MARKS round a circle of `radius` at the centre's height, on `surface` (a
-## saturated accent, not the ring's own colour). A plain or evenly studded ring (six spokes, four
+## Marks on a part that spins about +Y (`center` on its axis, in its own space): a stud of `size`
+## at each of SPIN_MARKS round a circle of `radius` at the center's height, on `surface` (a
+## saturated accent, not the ring's own color). A plain or evenly studded ring (six spokes, four
 ## sights) looks still as it turns, or strobes; these make its turn read
 ## (docs/reference/art-style.md, **Moving parts**).
-static func spin_marks(m: LowPolyMesh, centre: Vector3, radius: float, size: float, surface: Surf) -> void:
+static func spin_marks(m: LowPolyMesh, center: Vector3, radius: float, size: float, surface: Surf) -> void:
 	for degrees: float in SPIN_MARKS:
-		m.box(Vector3(size, size * 0.7, size), centre + around(radius, degrees, 0.0), surface, Vector3(0, -degrees, 0))
+		m.box(Vector3(size, size * 0.7, size), center + around(radius, degrees, 0.0), surface, Vector3(0, -degrees, 0))
 
 
 ## The BLINK phase of lamp `k` of `count` lit in turn, lamp 0 first: a chase.
@@ -403,7 +403,7 @@ static func chase(k: int, count: int) -> float:
 	return fposmod(-float(k) / count, 1.0)
 
 
-## A point `radius` from a sphere's centre, at around() angle `at.x` and elevation `at.y`
+## A point `radius` from a sphere's center, at around() angle `at.x` and elevation `at.y`
 ## (degrees).
 static func on_sphere(radius: float, at: Vector2) -> Vector3:
 	var elevation := deg_to_rad(at.y)
@@ -467,7 +467,7 @@ static func dome_seam(m: LowPolyMesh, radius: float, height: float, pos: Vector3
 
 ## Smoke rising from a stack's `mouth`: `count` puffs, orbs of `sides` and `rings` of mixed sizes
 ## (radii from 0.07, 0.017 more a puff), all starting just above the mouth on `surface` with RISE
-## and SWELL added, their normals pointed out from their centres (LowPolyMesh.round_normals) so each
+## and SWELL added, their normals pointed out from their centers (LowPolyMesh.round_normals) so each
 ## swells as one ball, their phases spread evenly from `phase` so the column is always full: each
 ## climbs, swells, drifts its own way (so the column fans out at the top) and fades (on a hologram
 ## surface) and starts again.
@@ -496,29 +496,29 @@ static var SKIFF_CANOPY := Surf.make(MaterialKit.Layer.GLASS, MaterialKit.CORE_G
 static var SKIFF_ENGINE := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.GUNMETAL, 1.0, Surf.BOB, true, true, 0.3)
 static var SKIFF_GLOW := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.UNLIT | Surf.PULSE | Surf.BOB,
 	true, true, 0.3)
-## The security bot's surfaces, every one bobbing together on GUARD_PHASE: cream hull armour,
+## The security bot's surfaces, every one bobbing together on GUARD_PHASE: cream hull armor,
 ## gunmetal pods and antenna, a dark chest plate, a gold lip, the red visor and antenna tip, and
 ## the cyan pod tips and thruster skirt.
 const GUARD_PHASE := 0.6
-static var GUARD_ARMOUR := Surf.make(MaterialKit.Layer.HULL, MaterialKit.HULL_LIGHT, 1.0, Surf.BOB, false, true, GUARD_PHASE)
+static var GUARD_ARMOR := Surf.make(MaterialKit.Layer.HULL, MaterialKit.HULL_LIGHT, 1.0, Surf.BOB, false, true, GUARD_PHASE)
 static var GUARD_GUNMETAL := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.GUNMETAL, 1.0, Surf.BOB, true, true, GUARD_PHASE)
 static var GUARD_CHEST := Surf.make(MaterialKit.Layer.HULL, MaterialKit.HULL_DARK, 1.0, Surf.BOB, false, true, GUARD_PHASE)
 static var GUARD_LIP := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.CORE_GOLD, 1.0, Surf.GLOSSY | Surf.BOB, false, true,
 	GUARD_PHASE)
-static var GUARD_VISOR := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.DEFENCE, 1.0, Surf.UNLIT | Surf.PULSE | Surf.BOB, true,
+static var GUARD_VISOR := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.DEFENSE, 1.0, Surf.UNLIT | Surf.PULSE | Surf.BOB, true,
 	true, GUARD_PHASE)
 static var GUARD_GLOW := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.UNLIT | Surf.PULSE | Surf.BOB, true,
 	true, GUARD_PHASE)
 
 
 ## A small quadrotor guard drone, a third the size of the drone bay's (times `scale`), orbiting
-## the footprint's centre (or `centre` on the ground) `radius` out and `height` up at `rate`
+## the footprint's center (or `center` on the ground) `radius` out and `height` up at `rate`
 ## radians a second (a spin about +Y), its nose to its heading and its rotors a blur. About 0.12
-## times `scale` across from its centre: keep its round within the extent. Returns the moving
+## times `scale` across from its center: keep its round within the extent. Returns the moving
 ## part.
 static func escort_drone(p: Parts, radius: float, height: float, rate: float,
-		centre: Vector3 = Vector3.ZERO, scale: float = 1.0) -> LowPolyMesh:
-	var s := p.moving(centre + Vector3(0, height, 0), Motion.spin(Vector3.UP, rate))
+		center: Vector3 = Vector3.ZERO, scale: float = 1.0) -> LowPolyMesh:
+	var s := p.moving(center + Vector3(0, height, 0), Motion.spin(Vector3.UP, rate))
 	var at := Vector3(radius, 0, 0)
 	var z := scale
 	var heading := Vector3(0, 180.0 if rate > 0.0 else 0.0, 0)
@@ -536,22 +536,22 @@ static func escort_drone(p: Parts, radius: float, height: float, rate: float,
 	return s
 
 
-## A security bot patrolling round the footprint's centre (or `centre` on the ground) `radius` out
+## A security bot patrolling round the footprint's center (or `center` on the ground) `radius` out
 ## and `height` up (its middle) at `rate` radians a second: a robust hover sentinel, unlike the
 ## drones and the skiff. A chunky chamfered cream hull body wider than tall, a gold lip round its
 ## foot, a dark chest plate under one wide red visor strip, two stubby gunmetal weapon pods on its
 ## shoulders with cyan tips, a short antenna nub and a thin cyan thruster skirt glowing round its
 ## lower edge, under the lip, where the camera sees it, every part bobbing together, `scale` times
 ## its own size (0.36 across its travel, 0.18 tall, 0.26 long). About 0.3 times `scale` from its
-## centre to its pods' ends: keep its round within the extent. Returns the moving part.
+## center to its pods' ends: keep its round within the extent. Returns the moving part.
 static func escort_guard(p: Parts, radius: float, height: float, rate: float,
-		centre: Vector3 = Vector3.ZERO, scale: float = 1.0) -> LowPolyMesh:
-	var s := p.moving(centre + Vector3(0, height, 0), Motion.spin(Vector3.UP, rate))
+		center: Vector3 = Vector3.ZERO, scale: float = 1.0) -> LowPolyMesh:
+	var s := p.moving(center + Vector3(0, height, 0), Motion.spin(Vector3.UP, rate))
 	var at := Vector3(radius, 0, 0)
 	var z := scale
 	var heading := Vector3(0, 180.0 if rate > 0.0 else 0.0, 0)
 	var forward := heading + Vector3(90, 0, 0)
-	s.box_chamfered(Vector3(0.36, 0.18, 0.26) * z, 0.05 * z, at + Vector3(0, -0.09, 0) * z, GUARD_ARMOUR, heading)
+	s.box_chamfered(Vector3(0.36, 0.18, 0.26) * z, 0.05 * z, at + Vector3(0, -0.09, 0) * z, GUARD_ARMOR, heading)
 	s.box_chamfered(Vector3(0.38, 0.035, 0.28) * z, 0.012 * z, at + Vector3(0, -0.09, 0) * z, GUARD_LIP, heading)
 	s.box_chamfered(Vector3(0.22, 0.075, 0.03) * z, 0.012 * z, at + LowPolyMesh.turn(Vector3(0, -0.05, 0.13) * z, heading),
 		GUARD_CHEST, heading)
@@ -568,14 +568,14 @@ static func escort_guard(p: Parts, radius: float, height: float, rate: float,
 	return s
 
 
-## A hover skiff patrolling round the footprint's centre (or `centre` on the ground) `radius` out
+## A hover skiff patrolling round the footprint's center (or `center` on the ground) `radius` out
 ## and `height` up at `rate` radians a second: a chamfered hull with a glass canopy, two engine
 ## pods and a glowing underside, bobbing as it flies, `scale` times its own size. About 0.3 times
-## `scale` from its centre to its engines' ends: keep its round within the extent. Returns the
+## `scale` from its center to its engines' ends: keep its round within the extent. Returns the
 ## moving part.
 static func escort_skiff(p: Parts, radius: float, height: float, rate: float,
-		centre: Vector3 = Vector3.ZERO, scale: float = 1.0) -> LowPolyMesh:
-	var s := p.moving(centre + Vector3(0, height, 0), Motion.spin(Vector3.UP, rate))
+		center: Vector3 = Vector3.ZERO, scale: float = 1.0) -> LowPolyMesh:
+	var s := p.moving(center + Vector3(0, height, 0), Motion.spin(Vector3.UP, rate))
 	var at := Vector3(radius, 0, 0)
 	var z := scale
 	var heading := Vector3(0, 180.0 if rate > 0.0 else 0.0, 0)
@@ -590,13 +590,13 @@ static func escort_skiff(p: Parts, radius: float, height: float, rate: float,
 
 
 ## Two troopers, colonists (Figures.colonist) mid-stride, marching a round about the footprint's
-## centre (or `centre` on the ground) `radius` out at `height` (their feet) at `rate` radians a
+## center (or `center` on the ground) `radius` out at `height` (their feet) at `rate` radians a
 ## second, the second a pace behind the first. Each stands TROOPER_HEIGHT tall times `scale`, its
-## arms and boots about 0.3 times `scale` from its centre: keep their round within the extent.
+## arms and boots about 0.3 times `scale` from its center: keep their round within the extent.
 ## Returns the moving part.
 static func escort_troopers(p: Parts, radius: float, height: float, rate: float,
-		centre: Vector3 = Vector3.ZERO, scale: float = 1.0) -> LowPolyMesh:
-	var s := p.moving(centre + Vector3(0, height, 0), Motion.spin(Vector3.UP, rate))
+		center: Vector3 = Vector3.ZERO, scale: float = 1.0) -> LowPolyMesh:
+	var s := p.moving(center + Vector3(0, height, 0), Motion.spin(Vector3.UP, rate))
 	for k: int in 2:
 		# The second trooper walks a pace (0.5 units times `scale`) behind the first along the round.
 		var behind := 0.5 * scale / radius * k * (1.0 if rate > 0.0 else -1.0)

@@ -3,9 +3,9 @@ extends RefCounted
 ## The attacker's abilities in a battle (docs/reference/battle.md, **Abilities**): how many of
 ## each are left, the repair swarms at work and the orbital strikes on their way. Pure logic.
 ##
-## An ability is used at a cell's centre, at the start of its tick (use), and acts by its effect:
+## An ability is used at a cell's center, at the start of its tick (use), and acts by its effect:
 ## a swarm heals every living unit within its radius each tick for its duration; an EMP burst
-## disables every standing defence whose centre is within its radius at once (BattleCombat.disable);
+## disables every standing defense whose center is within its radius at once (BattleCombat.disable);
 ## a strike lands after its delay on every standing building and wall whose footprint is within its
 ## radius, and on every living unit there too. The ability phase (tick) runs after the commands:
 ## the strikes due land, in the order they were called, then the swarms heal, in the order they
@@ -126,12 +126,12 @@ func left_total() -> int:
 	return total
 
 
-## Uses one of ability `t` at a cell's centre, at the start of tick `now`.
+## Uses one of ability `t` at a cell's center, at the start of tick `now`.
 func use(t: int, cell: Vector2i, now: int, events: BattleEvents) -> void:
 	left[t] -= 1
 	used[t] += 1
-	var px := BattleMath.centre(cell.x)
-	var py := BattleMath.centre(cell.y)
+	var px := BattleMath.center(cell.x)
+	var py := BattleMath.center(cell.y)
 	var radius := _t_radius[t]
 	var ends := now + _t_ms[t] / TICK_MS
 	match _t_effect[t]:

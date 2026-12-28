@@ -5,7 +5,7 @@ extends RefCounted
 ## reaches it. Pure logic, like all of src/core.
 
 
-## The shield, in seconds, that a defence earns by the attacker's stars; 0 without a star. Stars
+## The shield, in seconds, that a defense earns by the attacker's stars; 0 without a star. Stars
 ## outside 0 to 3 count as the nearest.
 static func shield_after(catalog: Catalog, stars: int) -> int:
 	return int(catalog.online["shield"]["stars_seconds"][clampi(stars, 0, 3)])

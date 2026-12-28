@@ -1,6 +1,6 @@
 # Harness
 
-A scripted driver for behaviour checks: it boots the real game scene on an isolated save,
+A scripted driver for behavior checks: it boots the real game scene on an isolated save,
 runs a scenario that acts on it the way a player does, and writes a log and screenshots.
 It is how a developer or reviewer verifies a change in a clone without touching the real
 save, and how the coordinator sees a change without clicking through it. It is not a test
@@ -27,7 +27,7 @@ between `src/core`, `src/game` and the scene.
 ```
 tools/harness/run.sh place_and_build                 # headless: logic checks only
 tools/harness/run.sh place_and_build --rendered      # a window; screenshots are saved
-tools/harness/run.sh place_and_build --rendered --show # the window open and on top, not minimised
+tools/harness/run.sh place_and_build --rendered --show # the window open and on top, not minimized
 tools/harness/run.sh place_and_build --rendered --keep-focus  # Godot keeps the keyboard it takes
 tools/harness/run.sh sounds --rendered --audible      # a rendered run that plays its sounds
 tools/harness/run.sh place_and_build --out <dir>     # output elsewhere
@@ -51,11 +51,11 @@ project's 1280x720 and saves each screenshot from the window's viewport texture.
 A rendered run goes on while the person at the machine works in other apps, so its window keeps
 out of the way and it gives the keyboard back:
 
-- **The window is minimised** as the driver starts (`--hide-window`, which `run.sh` passes): it
+- **The window is minimized** as the driver starts (`--hide-window`, which `run.sh` passes): it
   shows for a fraction of a second as Godot opens it, then folds into the Dock. `--show` keeps it
   open and on top (`--always-on-top`) instead, for watching a run.
 - **Every frame is drawn, seen or not.** Godot's main loop stops drawing a window that cannot be
-  seen (minimised, covered, or on another Space) and sleeps between frames instead, which would
+  seen (minimized, covered, or on another Space) and sleeps between frames instead, which would
   leave the viewport texture, and every screenshot after it, on the last frame drawn. The driver
   turns that sleep off (`OS.low_processor_usage_mode_sleep_usec`) and adds a node, `Drawer`, that
   processes last in each frame and forces a draw (`RenderingServer.force_draw(false, delta)`) on
@@ -87,7 +87,7 @@ out of the way and it gives the keyboard back:
 - A rendered run fails when any screenshot is byte-identical to any earlier one, so frames that
   stop being drawn part-way are caught. A shot meant to show that nothing changed is taken with
   `screenshot(name, true)`: the log line ends in `(may repeat)` and `run.sh` exempts it.
-- A rendered run fails when a screenshot, or any frame of a strip, is one colour all over at
+- A rendered run fails when a screenshot, or any frame of a strip, is one color all over at
   each point of a 32x18 grid (the driver's `BLANK_PROBES`): a black or blank frame, one never
   drawn.
 
@@ -146,7 +146,7 @@ Godot logs it as a `SCRIPT ERROR`, which fails the run in `run.sh`.
 ```
 tools/harness/run_pair.sh pvp_core --bots                     # one game on a server of its own
 tools/harness/run_pair.sh pvp_attack --bots                   # the attack in the game, by taps
-tools/harness/run_pair.sh defences --bots                     # raided while away
+tools/harness/run_pair.sh defenses --bots                     # raided while away
 tools/harness/run_pair.sh revenge --bots                      # raids avenged, and the league's board
 tools/harness/run_pair.sh league --bots                       # the league's screen, by taps
 tools/harness/run_pair.sh alliance_screen --bots              # the alliance's
@@ -223,7 +223,7 @@ through the game layer as the player would, and read the state through `BaseStat
 | `main.hud` queries | `build_button()`, `is_menu_open()`, `build_panel()`, `close_button()`, `tab_button(category)`, `entry_button(type)`, `entry_status(type)`, `entry_preview(type)`, `previews_done()`, `entry_strip()`, `resource_panel(res)`, `resource_fill(res)`, `place_button()`, `drones_panel()` (the `DroneRing`: `free_count()`, `total_count()`, `count_rect()`, `slot_rects()`, `trough_rect()`), `reset_button()`, `template_button()`, `practice_button()`, `action_button()`, `army_panel()`, `is_training_open()`, `is_research_open()`, `army_close_button()`, `army_title()`, `housing_text()`, `housing_bar()`, `housing_fill()`, `train_card(unit)`, `train_card_info(unit)`, `train_card_chip(unit)`, `queue_shown()`, `queue_entry(index)`, `queue_head_status()`, `research_card(unit)`, `research_card_lines(unit)`, `research_line()`, `research_fill()`, `is_making_open()`, `make_card(ability)`, `make_card_info(ability)`, `research_ability_card(ability)`, `research_ability_card_lines(ability)`, `army_card_cost_row(card)`, `queue_card(index)`, `queue_scroll()`, `info_detail()`, `info_panel()`, `info_picture_key()`, `info_picture()`, `move_button()`, `upgrade_content()`, `upgrade_button()`, `upgrade_progress()`, `upgrade_fill()`, `info_maxed()`, `gear_button()`, `settings_open()`, `settings_values()`, `music_slider()`, `sound_slider()`, `mute_button()`, `settings_close_button()`, `is_panel_open()`, `toast_text()`, `toast_rect()`, `toast_kind()`, `expedition_button()`, `expedition_badge()`, `log_button()`, `is_log_open()`, `battle_log()` (the `BattleLog`: `rows()`, `card(index)`, `replay_button(index)`, `card_lines(index)`, `close_button()`, `is_empty()`, `strip()`) (`docs/reference/hud.md`); `apply_safe_area(inset)` to try a notch-like inset, `place_toast(zone)` to give the toast a place (the system map does) |
 | `main.state` | the `BaseState`: `buildings`, `resources`, `capacity()`, `builders_free()`, `seconds_left(id)`, `check_*` |
 | `main.camera`, `main.base_view` | `IsoCamera` and `BaseView`, for cell and screen mapping |
-| `main.system_map` | the `SystemMap`: `open(state, quick = false)`, `close()`, `leave()`, `instant` (set it so the way in and out complete at once), `finish_transition()`, `is_open()`, `is_moving()`, `phase()`, `show_whole()`, `select(i)`, `deselect()`, `selected()`, `selected_field()`, `pick(point)`, `is_sheet_open()`, `sheet()` (the `TargetSheet`: `attack_button()`, `back_button()`, `is_waiting()`, `minimap()`, `cleared_line()`, `target()`, `has_failed()`, `name_label()`, `loot_line()`, `tile_texts()`), `set_player_cards(cards)`, `set_scouted(id, defender)`, `set_scout_failed(id, reason)`, `sheet_panel()`, `view()` (the `SystemView`: `camera`, `input`, `targets`, `planets`, `home`, `backdrop`, `is_changing()`, `finish_change()`), `planet_count()`, `planet_centre(k)`, `planet_radius(k)`, `planet_reach(k)`, `marker()`, `marker_shown()`, `label(k)`, `label_shown(k)` (true while it shows or fades in), `label_rect(k)` (where it heads), `label_drawn_rect(k)`, `label_near(k)`, `label_side(k)`, `label_alpha(k)`, `label_held(k)`, `label_room()`, `label_cleared(k)`, `label_lines(k)`, `whole_framing()`, `room(with_sheet)`, `scan_button()`, `close_button()`, `header_controls()`, `hint_shown()`, `hint_strip()`, its signals `scan_pressed`, `attack_pressed`, `player_attack_pressed`, `scout_requested`, `closed`; `main.open_system_map(quick = false)` (`docs/reference/hud.md`, **System map**) |
+| `main.system_map` | the `SystemMap`: `open(state, quick = false)`, `close()`, `leave()`, `instant` (set it so the way in and out complete at once), `finish_transition()`, `is_open()`, `is_moving()`, `phase()`, `show_whole()`, `select(i)`, `deselect()`, `selected()`, `selected_field()`, `pick(point)`, `is_sheet_open()`, `sheet()` (the `TargetSheet`: `attack_button()`, `back_button()`, `is_waiting()`, `minimap()`, `cleared_line()`, `target()`, `has_failed()`, `name_label()`, `loot_line()`, `tile_texts()`), `set_player_cards(cards)`, `set_scouted(id, defender)`, `set_scout_failed(id, reason)`, `sheet_panel()`, `view()` (the `SystemView`: `camera`, `input`, `targets`, `planets`, `home`, `backdrop`, `is_changing()`, `finish_change()`), `planet_count()`, `planet_center(k)`, `planet_radius(k)`, `planet_reach(k)`, `marker()`, `marker_shown()`, `label(k)`, `label_shown(k)` (true while it shows or fades in), `label_rect(k)` (where it heads), `label_drawn_rect(k)`, `label_near(k)`, `label_side(k)`, `label_alpha(k)`, `label_held(k)`, `label_room()`, `label_cleared(k)`, `label_lines(k)`, `whole_framing()`, `room(with_sheet)`, `scan_button()`, `close_button()`, `header_controls()`, `hint_shown()`, `hint_strip()`, its signals `scan_pressed`, `attack_pressed`, `player_attack_pressed`, `scout_requested`, `closed`; `main.open_system_map(quick = false)` (`docs/reference/hud.md`, **System map**) |
 | `main.audio` | the `Audio` node: `play(key)`, `schedule(key, delay)`, `loop(key)`, `stop(id)`, `music(key)`, `sting(key)`, `set_volume(bus, linear, keep)`, `volume(bus)`, `set_muted(on)`, `is_muted()`, `set_loop_volume(id, db)`, `silence()`, `shut_down()`; its queries `recent_plays()`, `recent_times()`, `play_count(key)`, `playing_count()`, `scheduled_count()`, `keys()`, `stream(key)`, `loop_level(id)`, `current_music()`, `music_playing()`; `main.ambience()`, the base's ambience's loop id (0 off) (`docs/reference/audio.md`) |
 | `main.open_battle(setup, mode, expedition = {}, fought_hash = -1)` (`mode` a `BattleView.Mode`), `main.practice_setup()`, `main.battle`, `main.battle_hud` | a battle in the base's place and its `BattleView` while it runs: `sim` (read only), `script_commands(list)`, `deploy(unit, cell)`, `select_unit(unit)`, `surrender()`, `leave()`, `mode`, `speed`, `deploy_unit`, `is_masked(cell)`, `input` (its own `WorldInput`), `field` (its `BaseView`, `deploy_strength()`), `units`, `step_ms()`, `slowest_tick()`, `clock()`, `finished` (`docs/reference/battle-view.md`); and its `BattleHud`'s queries (`docs/reference/hud.md`, **Battle HUD**) |
 
@@ -254,14 +254,14 @@ Helpers on `HarnessScenario`:
   gives the gaps measured, the camera's size and how many frames were byte-identical to the one
   before: a still subject or a stalled one, a signal for whoever reads the strip. Frames inside a
   strip may repeat; the composed PNG is one shot to the guard against repeated frames, like a
-  screenshot. `crop` takes the centre half of the window each way instead of the whole (the log
-  line says "centre half"), twice the pixels on a close subject. A count under 1 fails a check
-  and saves nothing, a frame one colour all over fails one, and like a screenshot it returns two
+  screenshot. `crop` takes the center half of the window each way instead of the whole (the log
+  line says "center half"), twice the pixels on a close subject. A count under 1 fails a check
+  and saves nothing, a frame one color all over fails one, and like a screenshot it returns two
   frames after the last capture. Headless runs log and skip it. A battle's strip can be shot on the
   battle's clock instead: with `BattleView.frame_step` set (a harness hook no game code sets), each
   frame shows that many seconds of battle whatever it took to draw and capture, at most four ticks
   (200 ms) a frame, and `strip(name, count, 1)` takes every frame, so the frames are evenly spaced in
-  the battle (the `anim_defences` and `anim_effects` scenarios' `_battle_strip`, which also waits the
+  the battle (the `anim_defenses` and `anim_effects` scenarios' `_battle_strip`, which also waits the
   frames headless and logs the step). While the battle is stepped the driver holds the animation
   clock (`Motion.clock()`, the shaders' `anim_time`) in step with it, a step a frame (`ClockHold`,
   first in the frame, before `main.gd` ticks it; wrapped as `Motion` wraps it), so the rigs, flames and idle
@@ -276,18 +276,18 @@ Helpers on `HarnessScenario`:
   trees' shots at the same fixed clock compare pixel for pixel. A strip under a fixed clock
   repeats its frames. `release_clock()` lets it run on real time again.
 - `frame_world(main, size, world_pos)` — sets the camera to `size` with `world_pos` at the
-  screen's centre, the framing every close-up shares. A size under the camera's own closest zoom
+  screen's center, the framing every close-up shares. A size under the camera's own closest zoom
   (`IsoCamera.MIN_ZOOM_SIZE`, 10) is set directly, as no gesture can, so a unit can be framed at
   size 4 to 8.
 - `frame_span(main, a, b, margin, minimum, crop = false)` — frames two world points together:
-  the camera centred between them, sized so the strip's tile shows their projected span (the
+  the camera centered between them, sized so the strip's tile shows their projected span (the
   larger of its height and its width over the screen's aspect) plus `margin`, and at least
   `minimum` high; twice that for a strip that will crop (`crop`). Returns the size set.
 - `await frame_settled(main, size, world_pos, seconds, count)` — `frame_world`, then waits
   `seconds` and `count` frames, so the window (a frame or more behind the scene) has caught up
   before a shot.
 - `zoom_to(main, size, world_pos, share = Vector2(0.5, 0.5))` — zooms to `size` about the
-  screen's centre and pans `world_pos` to the screen's `share` (its centre by default) through
+  screen's center and pans `world_pos` to the screen's `share` (its center by default) through
   the calls a pinch and a drag make (`IsoCamera.zoom_at`, `pan`), so the size stays within the
   camera's own zoom range, unlike `frame_world`.
 - `await shot_at(main, name, at, size)` — `zoom_to` on `at`, then the screenshot `name` six
@@ -298,7 +298,7 @@ Helpers on `HarnessScenario`:
 - `await wait_seconds(main, seconds)` — waits `seconds` and 50 ms more, then two frames: a timed
   HUD change (a panel sliding, a toast) has finished and drawn.
 - `tap_cell(main, cell)` — emits `WorldInput.tapped` at the screen position of a cell's
-  centre, so `PlacementController` handles it exactly as a real tap.
+  center, so `PlacementController` handles it exactly as a real tap.
 - `touch_screen(main, point, pressed)`, `await tap_screen(main, point)` — a finger down or up,
   and a tap (down, two frames, up, two frames), at a point in the HUD's coordinates, through
   `Input.parse_input_event` as a real touch arrives (mapped through the viewport's final
@@ -337,8 +337,8 @@ five of the eleven unit types (100 Rangers, 40 Brawlers, 20 Jet Troopers, 5 Hove
 Gunships, the Hangars' 280 housing) at their top levels, deployed in three groups on the
 template base (`TemplateBase`), on the open ground beyond its buffer ring at the left, the top and
 the right, with
-one Orbital Strike at its top level called at tick 40 on the template's first defence (stepped
-to its landing in a second copy, which must show the defence's hull lowered), run
+one Orbital Strike at its top level called at tick 40 on the template's first defense (stepped
+to its landing in a second copy, which must show the defense's hull lowered), run
 to the end and logged (battle seconds and ticks,
 destruction, stars, loot, and the wall time of the run, which the scenario reads as the
 performance budget's measure, never the sim); each tick's step is timed in both runs and the
@@ -364,7 +364,7 @@ Headless; no screenshots.
 making and research pages) on the Template base: the Nanite Foundry selected by a tap, its info panel's
 "Stock N / C" line and Make; the making page's cards in stock 0; two abilities queued from their
 cards, paid for and shown in the queue column with the head's time, every entry's cancel a 56 px
-touch target or more, every making card's cost row inside its border; the newest cancelled from the
+touch target or more, every making card's cost row inside its border; the newest canceled from the
 column and refunded; the first made into the stock, on its card and on the stock line; then the
 Research Lab's research page with the abilities after the units, the Repair Swarm's level 2
 researched from its card, paid for and on the progress line, a unit's research refused while it
@@ -374,7 +374,7 @@ page scrolled to the abilities.
 `scenarios/online_session.gd` (headless) checks the online session on the fake backend
 (`docs/reference/online.md`): the client signs in at boot, an outage ends the session at once while
 the base plays on, the server coming back finds the same account, a beat with no answer is survived
-the same way, no clock runs backwards at any frame whichever way a server's time jumps, and which
+the same way, no clock runs backward at any frame whichever way a server's time jumps, and which
 backend each build and `--backend` choice gets.
 
 `scenarios/replay_view.gd` drives the Battle log and a raid's replay (`docs/reference/hud.md`,
@@ -416,7 +416,7 @@ low for a place. Screenshots of each.
 
 `scenarios/alliance_screen.gd` does all there is to an alliance by taps and typed text on a phone's screen with a notch
 (`docs/reference/hud.md`, **Alliance**), on the fake or, with `run_pair.sh alliance_screen --bots`, over a socket: the button in the
-base's corner with every chip showing; one found by its name, joined and left; a closed one asked, the request cancelled
+base's corner with every chip showing; one found by its name, joined and left; a closed one asked, the request canceled
 and made again until its leader says yes; one created, which the meters pay for once, and led, down to making another its leader; the
 server gone and back; and all of it again with an eighth of the requests and an eighth of the answers lost (`--backend-faults` sets another
 share). Then every state on a panel of its own that nobody answers, wide and at 1280×720: each list, form, role and
@@ -430,8 +430,8 @@ and its result, and the card "REVENGE USED"; a card of every kind side by side, 
 open. Screenshots of each. Then with no screen (`docs/reference/online.md`, **Revenge, as
 the client carries it**, **The league, as the client carries it**): the league's board, asked for as the first thing
 on the return, comes by itself once the raids are fought; each raider is scouted, attacked and settled, the log saying at once
-that the defence is used up, a second try refused, and the player's row on the board the server's after each; hours
-later simulated players who fought nobody of the player's have moved. Then four days more under heavy faults, no defence avenged twice. In the log, what a
+that the defense is used up, a second try refused, and the player's row on the board the server's after each; hours
+later simulated players who fought nobody of the player's have moved. Then four days more under heavy faults, no defense avenged twice. In the log, what a
 board costs with one account and with ten. It begins at a fixed time, as `pvp_core` does.
 
 `scenarios/pvp_attack.gd` plays an attack on another player as a player does (`docs/reference/online.md`,
@@ -439,11 +439,11 @@ board costs with one account and with ten. It begins at a fixed time, as `pvp_co
 base with an army. With the server gone the system map shows the outposts alone under "Offline" and one
 is raided; the server back, three players join and the chip goes. One is tapped, scouted and attacked:
 "STARTING...", no second press and no other battle meanwhile; the battle on the frozen setup, in their
-planet's colours; six units and an ability put down by taps, the rest by `ScriptedAttack`, every command
+planet's colors; six units and an ability put down by taps, the rest by `ScriptedAttack`, every command
 noted by the client; the result waiting and then settled with no part of the card moved; and the base,
 spent and paid once to the last number, the server's copy, with no raid of its own applied. The log's
 newest card is that battle, beside the outpost's, and its replay is fetched and ends on its hash; old
-battles, by another stamp or none, have their Replay greyed, and one fetched under another stamp, or with the
+battles, by another stamp or none, have their Replay grayed, and one fetched under another stamp, or with the
 server gone, is refused. Then an offer that ran out, at Attack and at
 a scout; a battle ended by a take-over, after which the map counts down to the next players and brings
 them; a result the server corrects, most of the commands kept from it, the card then showing the army the base was
@@ -459,18 +459,18 @@ It logs the main thread's time to open the map with and without players. About t
 seed=11,latency=0-30,fail=150,lose=150` it tries six raids under those faults instead, each settling once
 at most, and the base ends as the server's copy.
 
-`scenarios/defences.gd` has the base raided while its player is away (`docs/reference/online.md`, **Raids
+`scenarios/defenses.gd` has the base raided while its player is away (`docs/reference/online.md`, **Raids
 while a player is away**), on a simulated player's base of Command Center 6. After a day the first sync answers before
 any raid is fought; they come once and in order, and the base is the server's copy; the report shows, adds up
-to the log's defences and gives way to the log, where one is played again to its hash. The shield's chip
+to the log's defenses and gives way to the log, where one is played again to its hash. The shield's chip
 counts down and goes with the shield, and the target sheet says what attacking takes off it. An attack
-and an outpost's raid stand beside the defences in the log. A later start tells of nothing again; "Raid me" brings
+and an outpost's raid stand beside the defenses in the log. A later start tells of nothing again; "Raid me" brings
 one raid; a report waits behind the log, the map and a battle; one that waits as another
 day's raids come tells of its own alone; and one after the stores were spent offline says that nothing was lost. The game is then killed at eight moments of
 the raids being fought, its three files copied as they lie, and each start on them ends with the same
 raids, each once, in step. Last the phone's screen, and the costs, in the log. With `--backend-faults` it
 is five days away under those faults instead. On the loopback server it ends before Raid me, which only the fake has. Its times are fixed, so but for the costs two runs are the same.
-Screenshots: the report, a defence's replay, the chip, the sheet's warning, the log with a card of each
+Screenshots: the report, a defense's replay, the chip, the sheet's warning, the log with a card of each
 kind, and the report, the chip, the warning and the log on the phone.
 
 `scenarios/alliances.gd` (headless; `run_pair.sh alliances --bots` on the loopback server) founds an alliance on the
@@ -506,7 +506,7 @@ Rendered, the room, and that tray at 1560×720 and 1280×720, before and after.
 `scenarios/donations_screen.gd` asks for units and gives them on the screen (`docs/reference/hud.md`, **Alliance**, **Units**), by taps, on the fake or, with
 `run_pair.sh donations_screen --bots`, over a socket: Request without a Beacon, then with one, the card filling as simulated members give, a second request refused with
 the time left, the Beacon's panel and the deploy bar with the units; the game started anew with the chat opened at once; then a gift
-through the sheet up to its limit, cancelled, one for somebody else refused beside it, one that never reaches the server, and most of what there is given with a slow server, and not twice; and
+through the sheet up to its limit, canceled, one for somebody else refused beside it, one that never reaches the server, and most of what there is given with a slow server, and not twice; and
 both again with an eighth of the requests and an eighth of the answers lost (`--backend-faults` sets another share). Then the Beacon's panel holding nothing, some and
 one of each, and every state on a panel of its own, wide and at 1280×720: cards of every kind, the button's, the sheet's, and twenty cards, whose cost goes to the log and through which a
 finger swipes while all of them change. Some forty screenshots.
@@ -530,7 +530,7 @@ side inside the sheet's panel (`_check_actions`); Attack with the Hangars empty 
 "Train some units first". Then `main.state` is given the battle scenario's army at its top levels,
 one of the first ability in stock and half of every storage (set directly, as the `expedition`
 scenario sets its copy's: training 167 units would take its real time), and Attack opens the
-battle: the map closed, the field's seed the landscape's, its colours the tapped planet's
+battle: the map closed, the field's seed the landscape's, its colors the tapped planet's
 (`GroundPalette.of_planet` of the target's seed; a practice raid's the home's), and every defender building's toon body
 and the merged walls on `MaterialKit.rival` (or, for the moment of a hit, `hit_flash_rival`, under
 an EMP `disabled_rival`, and while a building holds its folded parts its held copy of one,
@@ -549,8 +549,8 @@ not add up". Close gives the world its input back, the first real tap on the wor
 (the finger held at Expedition forgotten), and the badge counts the fields still open. Then the
 green faction at Command Center 10: the even field's battle (Command Center 10, one EMP burst in
 stock) opened tinted, shot at its start paused and framed on its buildings' middle at camera size
-26; the EMP cast on a defence, every defender body checked still on a rival material while the
-disabled ones are grey (`disabled_rival`) and again once they wake; then ended; and the practice
+26; the EMP cast on a defense, every defender body checked still on a rival material while the
+disabled ones are gray (`disabled_rival`) and again once they wake; then ended; and the practice
 raid on the template opened with no tint anywhere and shot the same way. Last, under `hud_layout`'s
 notch-like safe area every planet stays on screen under the header, and with Scan counting down and
 the hint showing, the longest reward toast the data can bring (three stars, three amounts of six and
@@ -624,7 +624,7 @@ and then nothing, wholly in within
 2.5 s (measured 1.15 s), a planet selected and let go and the features still in, and back on the
 whole framing the features fitted again for it and clear as drawn there; a resize fading them out and
 in again (round 2's code: no feature after an opening the player's way, none after the pan, no refit,
-no fade); no gap, the clear colour made magenta, at
+no fade); no gap, the clear color made magenta, at
 the widest zoom in each corner of the pan's bounds at 20:9 and 16:9; another scan's sky differing
 over at least 20 % of the screen, the first scan's again the first picture to the pixel (both
 without the HUD); and no
@@ -638,7 +638,7 @@ widest zoom at 20:9 and 16:9, a pan from one bound of the pan to the other and a
 system to the closest (seven frames each: the planets slide over the wisps, the wisps over the
 middle clouds, those over the deep ones, the far stars hardly move), the palest and the darkest
 target at the closest zoom with a cloud put right behind it (their ink line against a cloud's core)
-and the most colourful one on a magenta and on a teal cloud, the gas probe, the ringed world over
+and the most colorful one on a magenta and on a teal cloud, the gas probe, the ringed world over
 the stars,
 the closest zoom, a selection, 20:9 and a notched safe area.
 
@@ -674,7 +674,7 @@ it. The closest zoom (the home planet half
 the screen's height), the widest (the whole system's), a pinch about the smallest planet (it stays
 within 2 px under the fingers), a fling to each edge (it glides on, stops inside the bounds, a planet
 still on screen). A two-finger pan followed by a drag held still does not fling the view (the
-pinch's pans never count towards the drag's speed); a pinch stops a glide; a two-finger pan ends an
+pinch's pans never count toward the drag's speed); a pinch stops a glide; a two-finger pan ends an
 ease. A real tap on a target selects it (`field_open`); another target selected through
 `select` shows its sheet waiting, then its field; the sheet docked at the right, the planet framed in
 the room it leaves, its label hidden, its reach inside that room and its body at least 40 % of the
@@ -708,15 +708,15 @@ with everything at rest: a slow pan round a path zoomed in 1.7 times, slow pans 
 that carry labels off each edge and back, a slow zoom in through the near/far threshold and out, a quick pinch about
 a planet, three flings caught by their glides, a selection, another and a deselection through the
 camera's eases. At the start of every frame (what the frame before drew) it samples, per label, its
-alpha as drawn (its root's modulate, 0 hidden), its centre less its planet's centre as the camera
+alpha as drawn (its root's modulate, 0 hidden), its center less its planet's center as the camera
 projects it that frame (`Camera3D.unproject_position`), its side, its look and whether it shows,
-and the marker's alpha and centre. Per phase it checks: no jump (no frame's step of a label's offset
+and the marker's alpha and center. Per phase it checks: no jump (no frame's step of a label's offset
 over 6 px is more than half of what it moves over the 6 frames either side; the marker's, how far it
 moved; a step within 6 frames of the phase's start or end, or of a frame the label was not seen in,
 is not judged), no
 pop (the same of its alpha and the marker's, over 0.1), no chatter (no label changes twice within
 0.35 s, its side, its look where seen and its showing counted together), no lag (every planet's
-centre in the map's layout within 0.5 px of the camera's projection that frame), and once the phase
+center in the map's layout within 0.5 px of the camera's projection that frame), and once the phase
 has settled (its last settle waits up to 60 frames more for it) no label left held or part faded,
 logging the frames, the changes, the largest step's share and the worst lag; in the two pans also that no
 label showing is drawn (scaled as drawn) more than 3 px outside the labels' room (`label_room()`), one
@@ -807,19 +807,19 @@ players near each other, three players arriving and leaving (strips), and every 
 
 `scenarios/raid_terrain.gd` checks a raid's landscape on its target planet (`docs/reference/art-style.md`,
 **A planet's ground** and **A planet's land**) on the Template base, the sector seed 20261024 scanned
-once. Headless too: the base's landscape and a practice raid's are in the home's colours on the kit's
+once. Headless too: the base's landscape and a practice raid's are in the home's colors on the kit's
 shared terrain material, on the home's land with no liquid (their landscapes' hashes logged, to compare
 against an earlier build); over 3,000 planets' palettes the rule keeps the field readable (every ground
 role at least 0.08 under the hulls' OK-HSL lightness and 0.12 over the ink's, the deploy mask's
 contrast, its red's sRGB distance from the field's dust times the palette's `mask_boost`, at least 0.35
-of the home's; the range and the worst logged), and a grey planet colour keeps the home's hues; no
+of the home's; the range and the worst logged), and a gray planet color keeps the home's hues; no
 kind but rock and shattered has a bowl, ring or pit in its atlas (`_check_atlases`: points where the
 lean, 6 pixels either side, falls by over 0.5 along both x and y, which the home's field texture has);
 the same
-target's landscape built twice is the same, colours included, another target's differs in shape and
-colour, and the base's is left as it was; for each of the ten kinds, its first 24 seeds' land
+target's landscape built twice is the same, colors included, another target's differs in shape and
+color, and the base's is left as it was; for each of the ten kinds, its first 24 seeds' land
 (`_check_kinds`): the biome the planet's kind, within 20 % of the home's triangles, no rock, outcrop or
-liquid or prop vertex inside the kerb's outer face, the ground exactly flat 0.95 `TERRAIN_FLAT` out all
+liquid or prop vertex inside the curb's outer face, the ground exactly flat 0.95 `TERRAIN_FLAT` out all
 round, at least 80 % of its props standing, its animated props' parts in at least 12 phases between
 them (a phase each copy, merged), and no landmark or mid prop in the field's corner nearest
 the camera within `NEAR_CORNER`, and two planets of a kind on different land, each one's triangles,
@@ -849,7 +849,7 @@ at the corner of its bounds away from it (`wide-<kind>-<seed>`), at that zoom ov
 (`normal-…`) and close on the nearest wet ground or, on a giant, on the sea 10 past the shelf's edge,
 the camera's bounds let out for it (`close-…`); on a giant the wide view is compared with the same
 view with the sea hidden (the sea changes at least 20 % of the screen, and at least 2 % of the screen
-is the top clouds' lit tone: so the sea draws, and in the palette's colours), and its top clouds'
+is the top clouds' lit tone: so the sea draws, and in the palette's colors), and its top clouds'
 layout is read back: the cloud covers 40 % to 60 % of the sea (logged), and no top stands over the
 land's level; then, the clock
 running, a strip of eight frames 0.3 s apart on the first ocean's and the first giant's last close
@@ -881,15 +881,15 @@ every type logs what they cost, the walls' pass apart). Through the HUD: the Ran
 deploying one, a tap in the zone refused with "Can't deploy there", a drag over four cells deploying
 one a tick. The rest of the army goes down in the battle scenario's three groups from tick 60, each
 spread over the deploy cells within two of its point, sent live through `script_commands`; once it
-is down, every type deployed to the last shows its card spent ("×0", grey) and the Ranger's not. Rendered
+is down, every type deployed to the last shows its card spent ("×0", gray) and the Ranger's not. Rendered
 only, once the whole army is down, the battle is paused (`speed` 0) and measured at the widest zoom
 in a 1600×900 window, as `template_base` measures the base: the draw calls, primitives and render
 CPU a frame against the same ceilings (1,600, 2.1 million, 6 ms), with the slowest frame's process
 time, the frame rate and the units drawn. At tick 200, shot at the play camera (size 24, as tick 0
 and the abilities are) with, rendered, a strip of the fight there (12 frames, 50 ms of battle apart
 on the battle's clock, `frame_step`), then through the tray's ability cards (two of each
-ability brought): the orbital strike cast on the nearest defence (its marker, its blast, the
-defence's hull down after it lands), an EMP burst on the standing defence farthest from the army
+ability brought): the orbital strike cast on the nearest defense (its marker, its blast, the
+defense's hull down after it lands), an EMP burst on the standing defense farthest from the army
 (disabled in the sim and dimmed), a repair swarm on a living unit (its dome), the cards counting
 down. Then the top bar checked against
 the sim, the speed button to 2x, at tick 1,000 End, Keep fighting, End again and End battle, the
@@ -903,7 +903,7 @@ one of each deployed and each ability cast, End, and the result showing a tile f
 "No loot", with no loot heading (shot `result-every-type`). Every result shown (this one, the
 first battle's and the victory's) is checked on the dim over the whole screen, its panel inside the
 safe area and no taller than 720 px with Return inside it: a headless run's viewport is 1280×1280,
-so the 720 px is checked as a number there, and on the screen in the rendered run. Last, a victory with one unit type: the practice setup's defence cut to its
+so the 720 px is checked as a number there, and on the screen in the rendered run. Last, a victory with one unit type: the practice setup's defense cut to its
 Command Center, thirty Hover Tanks deployed beside it at 2x, which knock it down for three stars;
 the result "VICTORY" with "LOOT" and one tile, checked as the last (shot `result-victory`). It
 checks the sim's step under 5 ms on average and logs its longest and the tick
@@ -920,13 +920,13 @@ overview screenshot (at the widest zoom, held for 2.1 seconds so that the frame 
 counts the last whole second, covers one with the page already set up, after which it says the
 draw calls, the frame rate and the render thread's CPU time for the frame there), each row a
 close-up at camera size 20, in even parts no wider than 20 cells (`ROW_PART_CELLS`; a part holds
-the models whose centres fall in it), and each row's first building a detail shot at the closest
+the models whose centers fall in it), and each row's first building a detail shot at the closest
 zoom (camera size 10), where outlines, bands and textures can be read; all are framed through
 `camera.zoom_at` and `camera.pan`. Each close-up and detail shot checks, in both modes, that
 every model in it has its footprint's corners and its top on the screen and outside the Build
 button. The frame rate is only meaningful when
 nothing else is loading the machine. After the pages, the levels of each core, resource, army,
-defence and trap type (the wall aside) stand on the field alone, five to a row, three cells apart,
+defense and trap type (the wall aside) stand on the field alone, five to a row, three cells apart,
 so no model hides another, shot at the play camera (size 24) as `<type>-levels` (the core's and the
 resources' framed 0.4 of their tallest model higher, so the far levels clear the top bar; the
 army's, too big for one shot, a row of five at a time, three for a footprint of 4 or more, with the
@@ -935,7 +935,7 @@ higher, each model checked whole on the screen); each trap
 at its first, middle and top level close up (camera size 2.2 a cell of footprint, closer than a
 player zooms) as `<type>-<level>-close`; and each core and resource type's rows again at the widest
 zoom (size 44) as `<type>-levels-wide`, and every one of its levels alone (the others hidden),
-whole and centred on its middle height at 2.4 a cell of footprint or 1.25 times its top, whichever
+whole and centered on its middle height at 2.4 a cell of footprint or 1.25 times its top, whichever
 is larger, as `<type>-<level>-close`, each checked on the screen and clear of the Build button.
 In both modes it checks every model, built for its level's tier (`BuildingModels.tier_of`): one
 body `MeshInstance3D` and up to `Parts.max_moving(tier)` more (the moving parts that stay nodes:
@@ -949,7 +949,7 @@ reach in x and z within half its footprint plus
 0.15 units (`EXTENT_SLACK`): the static body's bounds, and each moving part's reach over its
 whole motion, at the model's scale, a part folded into the body read back from its vertices'
 `CUSTOM0` and `CUSTOM3` (`Motion.from_channels`). A SPIN part's vertices sweep circles about its axis (each
-reaches its circle's centre's offset plus its radius from the pivot, so the part reaches the
+reaches its circle's center's offset plus its radius from the pivot, so the part reaches the
 pivot's x plus that in x and the pivot's z plus that in z);
 a SWING part's vertices are turned every 5 degrees from -amplitude to +amplitude, both ends
 included, plus what a vertex can move between two steps (its radius about the axis times 1 - cos
@@ -964,7 +964,7 @@ measured on the static body's own vertices, the folded parts split out of it by 
 empty measure (from the fold to this fix they did: a lost append left the static body and every
 folded part empty). Each model's line names its tier, its budget, the static vertices measured and
 its top. For the Command Center it also checks that the dome with its gold ring,
-and from L8 the ring hovering over it, reach no further out than the lip of the storey they ride
+and from L8 the ring hovering over it, reach no further out than the lip of the story they ride
 (`CoreModels.dome_fit`), its line saying the three radii.
 
 `scenarios/model_clash.gd` is the clash rule's check (`docs/reference/art-style.md`, **The clash
@@ -1026,8 +1026,8 @@ flagged, whatever its poses, when either part is a hologram or a spark, FLICKER 
 may pass through one); an aiming part's pitch sweep against
 the other moving parts, counted by `model_clash`'s own sweep (`aim`; the part that turns it is left
 out, it carries it); and round parts, a part swept over an arc included (its axis through the
-circumcentre of three corners of one level, else their mean; levels and rings grouped where
-neighbours lie within 0.002), with more sides than their radius needs on a 1080-pixel-high screen
+circumcenter of three corners of one level, else their mean; levels and rings grouped where
+neighbors lie within 0.002), with more sides than their radius needs on a 1080-pixel-high screen
 (chords within half a pixel, at least 10 sides for a smooth-shaded part and 8 for a flat one,
 an even count, as `LowPolyMesh` caps them) at the closest zoom the model is drawn at (`play=`: a
 building, a unit's near version and a figure at the base camera's closest, size 10; a unit's far
@@ -1041,11 +1041,11 @@ shaders (`Surf.MOVE`: a building's idle part folded into its body, the gunship's
 back as a moving part of its own, its pivot and Motion decoded from `CUSTOM0` and `CUSTOM3`: the pairs of
 moving parts, BOB and riders carried are `model_clash`'s. A triangle is seen when, from one of
 sixteen headings at the camera's pitch, it faces the camera and a ray from one of four points on it
-towards the camera meets nothing opaque; the unseen ones are counted by kind (`ground`, `onpart`,
+toward the camera meets nothing opaque; the unseen ones are counted by kind (`ground`, `onpart`,
 `air` for faces that face down at every heading; `inner`, `buried`, `occluded`), and `fixed=` counts
 those unseen from the base camera's one heading. The log is the list: a `MODEL` line per model, a
 `FIND` line per finding, both `key=value` (`kind=`, part `a=` and `b=` named by soup, index, bounds'
-centre and size, triangles and kit layer, `count=`, `tris=`, `at=` the point), `KNOWN` for contacts
+center and size, triangles and kit layer, `count=`, `tris=`, `at=` the point), `KNOWN` for contacts
 on record (matter on matter and meant, by model or by type: the hangar's door in its hood, the
 heavy fabricator's heads on their anvils, the drydock's welds on its hull, the crystal harvester's beams in its crystals), and `SUMMARY` lines: totals, the top twenty models by waste (unseen, duplicate and
 degenerate triangles and the rounds' surplus) and the top ten by triangles. The thresholds are
@@ -1058,7 +1058,7 @@ its findings depend on (`src/game/models/`, `low_poly_mesh.gd`, `unit_models.gd`
 when it is missing or its stamp differs, saying so in the log, and writes it, and shoots the
 highest-scoring flagged model of each type close at four headings,
 `<type>-<level>-<tier>-h<degrees>`, a marker over each finding drawn through the geometry in its
-kind's colour (red brush and aim, orange seat, cyan zfight, magenta float and below, yellow dup).
+kind's color (red brush and aim, orange seat, cyan zfight, magenta float and below, yellow dup).
 Run the headless pass first, so the rendered one holds the display only for the shots.
 
 `scenarios/effects.gd` is the animation rig (`docs/reference/art-style.md`, **Animation**): a
@@ -1073,7 +1073,7 @@ sparks, which has no outline. Each moves on the clock alone, so each is folded i
 outline and the shaders move it (`docs/reference/art-style.md`, **Folded parts**). In both modes it checks each part's surface count
 (two for a hologram, its second on `MaterialKit.holo()` and never overridden), the flag bits on
 every vertex, UV2 stored uncompressed, at most eight instances, the outlines (the BOB orb's
-carries UV2 and colour, the arc's holds its posts only, the spark cluster has none), that a
+carries UV2 and color, the arc's holds its posts only, the spark cluster has none), that a
 phase read back from the mesh decodes as the shaders do (0.5 exactly, every k/8 within half a
 1/254 step), and that every moving part is folded: no node of its own, `FOLDS_META` on its root,
 its kind and easing on its body's vertices and, but for the sparks, its outline's. Rendered, it frames the rig at camera size 10, waits half
@@ -1107,7 +1107,7 @@ waits for them all, while the engine's own drawing is off (`RenderingServer.rend
 and a node draws every other frame from inside the frame (`force_draw`), as a rendered run's window
 that cannot draw is drawn by the driver's `Drawer`. Then a second `ModelPreview` renders each key
 alone, in the reverse order, with the engine drawing again, as the reference, and every picture's
-silhouette (alpha over a half) must overlap its reference's, laid over it by their bounds' centres
+silhouette (alpha over a half) must overlap its reference's, laid over it by their bounds' centers
 (a hovering unit bobs), by 0.85 of their union; the sticker's edge each picture carries, the same
 round any model, is eroded off both first (by its reach, `ModelPreview.KEYLINE` and `EDGE_INK`), so
 the measure is the model's. It also checks every picture carries its paper keyline (200 opaque
@@ -1116,11 +1116,11 @@ before, blank, or misframed with their moved parts astray.
 
 `scenarios/icon_sheet.gd` is the HUD icons' sheet (`docs/reference/hud.md`, **Icons**): over the
 game, a page per background, the panel's and the paper's (a build card's), each with every `HudIcon`
-kind of the set, then the marks the HUD prints in one colour for their role (the star off in the
+kind of the set, then the marks the HUD prints in one color for their role (the star off in the
 trough's violet and unwon in the result's, the cross and the muted speaker in paper, the gear and the
 speaker in ink, the padlock in paper) and the count's starburst, in two columns, eighteen a page (three
 pages per background), a row per kind with its name in `InfoTitle` (in ink on the paper), the kind
-large at 64, 48 and 36 px, small at 32, 24 and 20, then greyed by the locked cards' shader at 48 and
+large at 64, 48 and 36 px, small at 32, 24 and 20, then grayed by the locked cards' shader at 48 and
 24; then every kind at 112 px on the panel, its name under it, the large drawing to lay beside its
 `tools/harness/out/ui-icons/svg/A-<name>.svg` (two shots). In both modes it paints every kind into a
 `HudIcon.Pen` of its own and checks that it adds triangles (`Pen.triangle_count()`), that no kind but
@@ -1147,7 +1147,7 @@ and with the troop pictures' lighter edge from 104 px; four times over, MSAA, sh
 edge added, sharpened, any gap the model encloses filled with ink so the paper keyline runs round the
 outer silhouette only; for the abilities the silhouette also closed first, stray ink shells past the
 ink line's width dropped and the silhouette's ink line drawn in the edge pass) and writes the sheet over
-`assets/textures/emblems.png`, with a copy and a doubled view on the panel's colour
+`assets/textures/emblems.png`, with a copy and a doubled view on the panel's color
 (`emblems-on-panel-2x.png`) in its output directory, and the models' fingerprint beside the sheet,
 `assets/textures/emblems_fingerprint.txt` (per emblem and build its triangles and an MD5 of its meshes'
 arrays rounded to a ten-thousandth, then an MD5 of the poses, the tiers and the looks); commit both (the
@@ -1173,16 +1173,16 @@ project after a bake before running the game on it.
 changes, as `bake_emblems` is: `tools/harness/run.sh bake_sky_features --rendered` renders each ringed
 world and galaxy of `src/game/models/sky_features.gd` (the comets are not models: `tools/gen_comets.gd`
 works their pictures out, and a bake carries their cells over from the sheet as it stands) from the system camera's angle under the system's light into its cell (four times over, MSAA, its ink line 2.6 px, a far world's faded, shrunk,
-turned to straight alpha, its edge colours bled into its clear texels), the animation clock held at
+turned to straight alpha, its edge colors bled into its clear texels), the animation clock held at
 `BAKE_CLOCK` so the worlds' spin is photographed at the same phase every time, and writes the sheet
-over `assets/textures/sky_features.png`, with a copy and a view over the sky's colour
+over `assets/textures/sky_features.png`, with a copy and a view over the sky's color
 (`sky_features-on-space.png`) in its output directory, and the models' fingerprint beside it,
 `assets/textures/sky_features_fingerprint.txt` (per picture its triangles and an MD5 of its arrays
 rounded to a ten-thousandth, then an MD5 of the framing and the look); commit both (the sheet's
 `.import` keeps mipmaps on). In both modes it checks each model is within 3,000 triangles (the models are drawn only into the sheet, so they cost the game nothing) and the
 committed sheet is the layout's size, every cell holding its picture (none touching the cell's
 border) and nothing drawn outside the cells, and that it holds straight alpha (its edge texels, alpha a
-quarter to two thirds, at a median of at least 0.75 of their opaque neighbours' light; measured 0.94,
+quarter to two thirds, at a median of at least 0.75 of their opaque neighbors' light; measured 0.94,
 round 1's premultiplied sheet 0.41); headless it writes nothing and checks the fingerprint, so
 an edit to `sky_features.gd`, a world's planet or the framing without a rebake fails it.
 
@@ -1203,7 +1203,7 @@ on that meter.
 
 `scenarios/figures.gd` is the humanoid design study (`docs/reference/art-style.md`, **Figures**):
 on the field, the base's own views hidden, a row of figures (`Figures`), each on a small concrete
-pad and turned 25 degrees off the camera, the striding ones in profile, walking towards the
+pad and turned 25 degrees off the camera, the striding ones in profile, walking toward the
 screen's left, so the stride shows: the colonist at 3, 3.5 and 4.25 heads in the stance, the
 3.5-head colonist mid-stride, the automaton in the stance and mid-stride, and at the end of the
 row a level 1 Cadet Academy for scale. It logs each figure's body triangles, its top and its
@@ -1226,7 +1226,7 @@ without its legs (the pilots'). In both modes it checks every type at every tier
 `MaterialKit.ink()` casting no shadow, every vertex's kit layer within the kit, the height, width
 and length (a spinning part's whole round included, a spin tag's about its pivot) within 20% of the size table, a flying unit's
 lowest point within 20% of its hover height, and that no point, BOB's lift taken off where it bobs,
-dips below its pad; each unit's line says its triangles, instances and extent. Each shot recentres
+dips below its pad; each unit's line says its triangles, instances and extent. Each shot recenters
 the camera on the units showing, a little left of and below the screen's middle (never so far left
 that the first unit comes within 8 px of the screen's left edge), and checks in both
 modes that every unit showing is on the screen and clear of the HUD's Build, Template base and Reset
@@ -1281,12 +1281,12 @@ every variant for 300 planets of its kind (about 36,000 builds, half a minute he
 each under its role's triangle budget, no lower than `SINK` under its origin, within the radius and
 height its `INFO` states, stamped `Surf.SPREAD` on every vertex when anything of it bobs, pulses or
 flows, its variants different from each other and two planets' seeds different; it checks each prop
-the same twice (vertices, colours and flags) on two planets a kind, that a scale scales it, that the
-kinds are the planets' bodies, that two planets of a kind give different colours, and that six
+the same twice (vertices, colors and flags) on two planets a kind, that a scale scales it, that the
+kinds are the planets' bodies, that two planets of a kind give different colors, and that six
 floating props in one MultiMesh stand on six spread buckets; it logs each prop's triangles, radius
 and height. Screenshots:
 `kind-<name>`, a kind's two planets side by side at the battle's zoom (camera size 24), each on a
-ground patch in its landscape's terrain colour with its planet inset over it, a row per prop
+ground patch in its landscape's terrain color with its planet inset over it, a row per prop
 (landmark at the back) and a column per variant, a Cadet Academy and three units beside it for
 scale, and on the rock and shattered sheets two fallen buildings' heaps right of the small and low
 rows; `kind-<name>-<k>`, each planet's block closer (17); `overview`, the ten kinds, two rows of
@@ -1308,8 +1308,8 @@ body's first seed builds the same planet twice, cleared and live, in every array
 reach and its tilt (and the home planet likewise), logs the composed system's build time (each
 planet's arrays on one thread, the main thread's meshes and nodes, which it checks under 20 ms, and
 the arrays of all seven on the `WorkerThreadPool`, which it checks all came back) and checks that
-every planet a shot frames is on the screen (its centre and its reach across the view; a contact
-sheet's, whose moons may run into the next cell, its centre), each shot's frame its own, chosen for a
+every planet a shot frames is on the screen (its center and its reach across the view; a contact
+sheet's, whose moons may run into the next cell, its center), each shot's frame its own, chosen for a
 16:9 window and widened by the window's shape alone where it is narrower. It checks that every period
 a planet's part moves on divides the animation clock's hour: the shader's `BOB_PERIOD` and every
 spin read back from the motion channels of the home planet at all ten levels and of eight seeds of
@@ -1318,8 +1318,8 @@ each body, live and cleared (all logged). Its **variety check** reads
 (rings, belts, no, one and two moons within 0.03; clouds and caps on the bodies that may have them
 within 0.06), every body with and without a ring and with none, one and two moons (but a shattered world
 with a ring and two, which the plans never make), the base hues in
-twelve bins (every bin outside the home planet's violet used, none over a quarter), every colour of
-every plan fair (out of the violet unless pale, never grey or grim), every body's base colour at
+twelve bins (every bin outside the home planet's violet used, none over a quarter), every color of
+every plan fair (out of the violet unless pale, never gray or grim), every body's base color at
 least `LIT_LEAST` (0.3) in luminance and every molten world's lava 0.25 brighter than its crust (the
 darkest base by body logged), the radii (0.45 to 1.25, the mean
 near 0.8), the tilts, the moons' nearest orbit (1.5 radii) and the reaches (2.2 radii), and over seeds
@@ -1353,14 +1353,14 @@ the radius; it checks every target within 2,200 triangles and four draws and eve
 3,000, counting every seed over, every node's reach within `target_reach` for its seed and radius and
 `target_reach` within `MAX_TARGET_REACH` (2.2) times the radius (`HOME_REACH` for the home planet), and
 on every 25th seed and every home planet that no vertex of any surface, the outline's included, lies
-beyond the reach posed at its motion's extreme (every motion a spin about the centre, a bobbing part
+beyond the reach posed at its motion's extreme (every motion a spin about the center, a bobbing part
 risen its height) and that the culling box (`PlanetModels.bounds_of`) holds it. Last, over 5,000
 seeds, each body's own features (built without the colony, the orbiters and the clouds) within its
 `BODY_TOP`, where rings, belts, moons and clouds start.
 
 `scenarios/rig.gd` first checks the troops' tables in `effects.gdshaderinc` (between its `BEGIN`
 and `END TROOP TABLES` lines) against `Rig`'s numbers (`docs/reference/art-style.md`, **The troops'
-rig**). It proves the part rig, sockets and defence aim (`docs/reference/art-style.md`,
+rig**). It proves the part rig, sockets and defense aim (`docs/reference/art-style.md`,
 **Rig** and **Sockets**; `docs/reference/battle-view.md`, **Aim and muzzles**) on the ranger and
 the laser turret. First a row of rangers on the field, the base's own views hidden, each an instance
 of one MultiMesh (the shaders read a pose from `INSTANCE_CUSTOM` only there) in a fixed state:
@@ -1379,7 +1379,7 @@ and the Command Center against six rangers deployed by script. At the start of e
 the projectile started last frame (`BattleEffects.bolts_fired`, `last_bolt_from`, `last_bolt_color`) and
 checks that a turret's starts at one of its muzzle sockets (within the hit shake), alternating
 between the two, with the head facing its target within 10 degrees, and that a ranger's starts in
-front of its ranger, towards the building it attacks, at its rifle and away from its middle.
+front of its ranger, toward the building it attacks, at its rifle and away from its middle.
 Rendered, it shoots the row at camera size 24, 8 and 4, the rangers walking in at 24 and 10, the
 battle paused a frame after a turret shot at 24 and 10 (the head turned, the flash at a barrel
 tip), and a ranger close at size 6 after its shot.
@@ -1413,10 +1413,10 @@ terrain's extent above the ground (not under its raised outer edge) and meet the
 leaves; and in a 1400x400 window (3.5:1), focused on the field's nearest corner, it does not, so
 that view shows the sky. Those checks are worked out from `BaseView` and the camera's transform, so they hold
 headless. One check runs rendered only (headless it logs that it skipped): on the widest shot in
-the 1560x720 window, the average colour of an 80x40 pixel box round the centre of each of the
+the 1560x720 window, the average color of an 80x40 pixel box round the center of each of the
 field's four quarters (clear of the buildings) and round two flat stretches of the ring agree
 within 0.01 in HSL lightness and 0.02 in saturation, so the field renders in the ring's shade
-(**Colour**); it prints both. It screenshots the start zoom, the two far sides at the start zoom
+(**Color**); it prints both. It screenshots the start zoom, the two far sides at the start zoom
 (`far-sides`, focused 20 in from the field's far corner, the frame the edge-step check reads), the closest zoom on the field (its marks; the grid is hidden),
 the closest zoom on a point where four of the field texture's tiles meet (`tile-corner`, where
 nothing should show the tiles' edges), a wider stretch of the field at camera size 12 (`tiles`),
@@ -1424,12 +1424,12 @@ the perimeter at the middle of each side of the field at size 16 (`edge-top-left
 `edge-bottom-right`, `edge-bottom-left`, by the screen corner each side faces), the middle of the
 +z side and the +x +z corner of the perimeter at the closest zoom (`perimeter-side`,
 `perimeter-corner`), the widest zoom in the wide window and in the 3.5:1 one on the nearest
-corner (`widest-wider`: stars beyond the ring, no bare colour), the widest zoom in a 1600x400
+corner (`widest-wider`: stars beyond the ring, no bare color), the widest zoom in a 1600x400
 window on the field's left corner (`widest-haze`: the sky's haze band beyond the ring's lower
-left), a crater and an outcrop each centred,
+left), a crater and an outcrop each centered,
 the first mesa's wall where it faces the camera at the closest zoom (`mesa`, its foot and its rim)
 and the mesa at size 24 (`mesas`); for the perimeter, the crater, the outcrop and the mesa it
-widens the camera's bounds to the terrain's, since the player cannot centre the view off the
+widens the camera's bounds to the terrain's, since the player cannot center the view off the
 field.
 
 `scenarios/hud_menu.gd` checks the HUD on a fresh base. The top bar: antimatter hidden, each
@@ -1441,7 +1441,7 @@ Command Center N"; taps on the panel's empty top row, on a meter, on the drone m
 button reach nothing behind them, and the close button closes the panel, Build and Expedition
 coming back. A card: Metal Extractor reads "0 / 2"; a finger on it shows
 it pressed, and lifting it closes the panel and begins placing, with the place bar in place of
-Build, which comes back on cancelling. A purchase (Crystal Harvester, through the menu, confirmed)
+Build, which comes back on canceling. A purchase (Crystal Harvester, through the menu, confirmed)
 lowers the metal fill and busies the drone meter's one drone, both checked as at the start. Last, Build
 over the new building's info panel clears the selection and opens the panel, and in a 1560x720
 window the close button stays on screen. It screenshots the closed HUD, the open panel on each
@@ -1456,7 +1456,7 @@ both modes.
 build's Template base with the build panel closed (`top`, the meters at their caps, each checked
 to show its full state exactly when it is at its cap); the info panel on its Command Center at level
 10, the top (`info-max`: "MAX LEVEL" in the upgrade's place, the picture at level 10, checked to come),
-and on a Laser Turret (`info-defence`, every row a defence has, the panel checked as wide), and on a
+and on a Laser Turret (`info-defense`, every row a defense has, the panel checked as wide), and on a
 Cadet Academy set to level 4 for the shot (`info-producer`: its three-cost upgrade beside Train, the
 upgrade's content checked inside the button); the build panel on the Army tab with its
 pictures made (`build-army`); the Cadet Academy's training page with two Rangers queued
@@ -1471,12 +1471,12 @@ it checks the wiring and the full states.
 `scenarios/hud_layout.gd` checks the HUD's layout on a fresh base. The top bar's row holds the
 resource meters and then the drone meter, and nothing else. Under a notch-like safe-area
 inset (48 at the sides, 44 at the top, 34 at the bottom) with the build panel open on the
-defence tab, the top bar, the Build button, the tabs and the first card keep inside the inset
+defense tab, the top bar, the Build button, the tabs and the first card keep inside the inset
 less `Hud.MARGIN` (Build hidden under the open panel), while the panel reaches the screen's sides
 and bottom edge; it screenshots
 that. Back on the whole screen, a real one-finger drag across the card strip scrolls it and
 presses nothing. Then at the whole screen and under the inset it selects the Command Center: its info
-panel is centred, and Expedition, Build and Train all show beside it, inside the inset, none of them
+panel is centered, and Expedition, Build and Train all show beside it, inside the inset, none of them
 touching the panel or its hard shadow (Build and Train compact at both; `info-1280`, `info-1184`).
 Last, it presses Build, resizes the window to 1280x900 two frames into the
 opening slide, and checks that the panel ends open on the new bottom edge, and screenshots it. On
@@ -1493,14 +1493,14 @@ meets no slot's (`slot_rects()`, each with its slant and border) and both lie in
 sticker's edge and shadow included (`icon_rect()`), meets neither. The most drones the data allows
 (`DroneRing.most_drones`) are shot the same, all free and all busy, when the list does not hold
 them, and before the shots every count up to the most is checked clear, unshot. Then every count
-again at 2x on the panel colour, in two columns (`2x`). The game's tick is held
+again at 2x on the panel color, in two columns (`2x`). The game's tick is held
 (`main` set to `PROCESS_MODE_DISABLED`) while the meter shows counts the base does not have, so
 the HUD's refresh does not put the real ones back, and the clock is fixed so the resource meters'
 glint stands still.
 
 `scenarios/train_units.gd` checks the training and research HUD (`docs/reference/hud.md`,
 **Army panel**) on the debug build's Template base, pressed through its button, so every
-producer and the Research Lab are at their top level and the Hangars are built. It centres a Cadet
+producer and the Research Lab are at their top level and the Hangars are built. It centers a Cadet
 Academy above where the panel opens, selects it with `tap_cell`, and checks that its info panel
 reads "Housing 0 / capacity" and offers Train, which opens the training panel on the screen's
 bottom edge, titled with the academy's name and level, its header's housing meter reading the
@@ -1525,7 +1525,7 @@ with no bar; the Breacher's card is disabled reading "Needs Cadet Academy 2", an
 it queues nothing; a Ranger is refused with "Not enough room in the Hangars"; the panel's
 close button shows the info panel again with the academy still selected, Build and Expedition back;
 and with the panel reopened each time, a deselection, another building selected and placing begun
-(then cancelled) each close it with Build and Expedition back (hidden while placing). No tap on the panels
+(then canceled) each close it with Build and Expedition back (hidden while placing). No tap on the panels
 reaches the world (a counter on `WorldInput.tapped`). It screenshots the academy's info panel with
 Train, the training panel with the queue, after the first unit trained, the research panel with a
 research running, the building selected outside, the Hangar's info panel, and the level 1
@@ -1551,14 +1551,14 @@ meter in the queue's heading; a Ranger trained by a real touch from the Train pa
 and the queue, its chip "1 queued", Train's badge "1" once closed; the academy's own panel (its info
 panel's Train) showing the Ranger, a Breacher trained there; Train pressed with the academy selected
 opening on it, showing both (Train touched beside the info panel, both shown with it); the Breacher
-cancelled from the Train panel; another academy chosen by its chip, then the close selecting the first
+canceled from the Train panel; another academy chosen by its chip, then the close selecting the first
 academy again with its info panel back; the Breacher gone from the academy's own panel; the Ranger trained while the Train panel shows it (its card's count, its chip "Idle"). The
-Foundry's tab the same for an ability: made from the Train panel, seen and cancelled in the Foundry's
+Foundry's tab the same for an ability: made from the Train panel, seen and canceled in the Foundry's
 own panel, gone from the Train panel. The chooser: two Rangers at one academy move the default to an
 idle one (the close of a panel opened with nothing selected selecting nothing); its chip chooses the
 first again, selected in the world, its queue shown. Then at 16:9, under a notch-like inset and in a
 window widened to 19.5:9: Build and Train compact at the first two and full at the last; the info panel
-of the Command Center, an academy and a turret centred at the width the rule gives, clear of
+of the Command Center, an academy and a turret centered at the width the rule gives, clear of
 Expedition, Build and Train and its shadow clear of Build; Build and Train shown once deselected; the Train panel's tabs, close and chips inside the inset and at the touch floor. Last the
 cost against the build panel's, once every picture is made: the press's own time and, rendered, the
 draw calls once open (the Train panel's at most 1.5 times the build panel's), and no object made while
@@ -1591,7 +1591,7 @@ upgrades them together a level at a time to level 10. At each level it checks th
 wall view hides its model, the mask of a named cell in each shape (`WallMesh.mask_at`), every
 wall's mask against the rule (four-connected, any levels), the mesh's triangles against the sum
 of its pieces', and the outline's triangles against the sum of its pieces' outlines, each
-outlining its steps down to neighbours whose solid segment is lower (by height: a level 5
+outlining its steps down to neighbors whose solid segment is lower (by height: a level 5
 wall's low slab is the lowest); at levels 3, 5, 7 and 10 named walls of the two-level shapes
 show, or do not show, those steps' extra ink triangles, an L3 beside an L5 inking and the L5
 not; and at level 10 every ramp wall's steps are the ones `RAMP_STEPS` names (each level steps
@@ -1601,9 +1601,9 @@ checks every piece's body is the same whatever its lower mask. It screenshots th
 zoom (level 1 also with the paint brush beside it). It checks that a wall's own model,
 which the brush and the gallery show, is the lone post (its triangles logged), and that every
 piece of every level and mask is within its level's tier's budget for a wall piece (250 at Base
-and Gold, 300 at Chrome, 350 at Obsidian, 400 at Crown; the largest logged per level). Last, it selects the cross's centre,
+and Gold, 300 at Chrome, 350 at Obsidian, 400 at Crown; the largest logged per level). Last, it selects the cross's center,
 which stays merged with no gold outline (its own model, whose outlines turn gold, stays hidden),
-and lifts it: the mesh drops it and its neighbours' joints, its own post shows, and carried back
+and lifts it: the mesh drops it and its neighbors' joints, its own post shows, and carried back
 and dropped it rejoins the cross; screenshots show it selected and in the air.
 
 `scenarios/construction_drone.gd` checks the builder drone (`docs/reference/art-style.md`,
@@ -1636,13 +1636,13 @@ that every type is there at its count for the top Command Center level (`max_cou
 lie inside the grid (on a `BaseGrid` of its own); that every wall has another wall beside it;
 the design (`docs/reference/input-camera.md`, **The template base**): flood-filled four ways through
 every cell but the walls', the walls close nine rooms (a region that reaches the field's edge is
-the outside), the Command Center, the storages, the defences, the Alliance Beacon and the Drone
+the outside), the Command Center, the storages, the defenses, the Alliance Beacon and the Drone
 Bays stand in rooms and the collectors and the other army buildings outside, no footprint across
 two regions, no wall of the Command Center's room has the outside on its other side, no two
-defences of a type stand within a cell of each other, no Orbital Strike or EMP Burst, its point
-on any half cell of the field, takes more than two of the key defences (`KEYS`: the Plasma
+defenses of a type stand within a cell of each other, no Orbital Strike or EMP Burst, its point
+on any half cell of the field, takes more than two of the key defenses (`KEYS`: the Plasma
 Mortars, the Orbital Cannon, the Railguns, the Ion Beams, the EMP Towers, the Gravity Wells, the
-Shield Generators; a strike by footprint within its radius, a burst by centre, as the sim counts
+Shield Generators; a strike by footprint within its radius, a burst by center, as the sim counts
 them), and every edge of the field has open ground for deploys (`BattleSim.is_deploy_cell` on a probe of the layout); that every resource is at its cap; that every drone is free, on
 the drone meter too; that the base was saved to the run's own file while `user://base.json`'s
 modification time stayed the same, and took the place of what a killed write had left beside it
@@ -1665,7 +1665,7 @@ time (`TIME_PROCESS`, the slowest of the last second) and the frame rate (`TIME_
 only, since they are only as good as the machine is quiet. Then
 it screenshots the whole base at the widest zoom in a 1560x720 window, then the plan: the field
 straight from above in a 1000x1000 window with the HUD hidden (the camera set by hand, given its
-own angle back after), then the field in three by three parts of 16 cells, each part centred and at camera
+own angle back after), then the field in three by three parts of 16 cells, each part centered and at camera
 size 16 or as far out as it takes for the part, as tall as the tallest model standing on it (each
 view's `site_height()`, said in the log), to fill no more
 than 70% of the screen, so none runs under the HUD or off the screen; each part again a second
@@ -1706,15 +1706,15 @@ on the combat track, and once it is left the base's track plays again.
 headless or rendered. First the coverage from the tables: every `Weapons` type's shot and landing a
 key or `&""`, every `Weapons.Kind`, `Impact`, `Death` and trap kind and every `BattleEvents` kind in
 `Sounds`' maps, every key they name in the table. Then a practice battle against the template base
-trimmed to one of each defence and trap, the Command Center, the buildings under the shield
+trimmed to one of each defense and trap, the Command Center, the buildings under the shield
 generator's bubble and the walls within two cells of them, the traps moved beside the railgun (the
 proximity mine), the laser turret (the grav trap and the mega mine) and the missile battery (the
 flak mine), raided by every unit type with two of each
 ability; it checks the opening's `battle_start`, the bed and the shield's hum held from the start,
 the speed toggled to 2x (`speed_toggle`), End asked and kept (`confirm_open`), a deploy refused on a
-defence's cell (`ui_denied`), the deploys of both classes, the strike, EMP and swarm cast (a
+defense's cell (`ui_denied`), the deploys of both classes, the strike, EMP and swarm cast (a
 second strike on the shield generator and EMP on the orbital cannon after tick 300); then runs until
-every wanted key has played (each kept defence's shot and landing, each unit's shot or, silent, its
+every wanted key has played (each kept defense's shot and landing, each unit's shot or, silent, its
 landing, every death and its blast, each trap's, the hits, falls, shield, EMP, ability and loot
 sounds) and every loop was held (`BattleView.loop_starts`), with a star won, or `BATTLE_WAIT`; that
 every trap sprang; the mega mine's blast `TRAP_POP` (at 2x) after it sprang, which happened between
@@ -1751,7 +1751,7 @@ screens' worth); the meshes it counts are let go after each split and fill, so o
 since replaced (the merged walls', rebuilt as walls fall) is not kept alive in the video memory it
 reads. The log ends with a table, one row a sample, and a note on the nested systems:
 `battle_view` holds `battle_steps` (which holds `sim_step`), `units_draw` (which holds
-`units_upload`), `deaths`, `aim_defences`, `draw_buildings`, `bars_upload`, `effects_draw` (which
+`units_upload`), `deaths`, `aim_defenses`, `draw_buildings`, `bars_upload`, `effects_draw` (which
 holds every `fx_*`) and `walls_mask`, so the columns are not summed; `building_views` is apart;
 `audio` (every `Audio.play`) is counted again inside whatever played it.
 Each rendered sample checks that the window drew at least 99% of its frames (`frame_post_draw`
@@ -1774,7 +1774,7 @@ strip. Each battle is surrendered and left before the next.
   and helpers; about a minute and a half rendered), every strip on the battle's clock
   (`BattleView.frame_step`, 1/60 s a frame, so the capture's pace never shows, the animation clock
   held in step with it and checked to have kept step through each strip) and cropped to the
-  window's centre half: for the ranger, the breacher and the jet trooper, from anim_units' side
+  window's center half: for the ranger, the breacher and the jet trooper, from anim_units' side
   deploy, "<unit>-close-turn" (the jet's "-close-bank", checked to bank), "<unit>-close-walk" (two
   whole gait cycles, framed wider on the middle of its path), "<unit>-close-stop" and
   "<unit>-close-fire" (the breacher's "-close-charge": its run-in, crouch, leap and blast); then
@@ -1828,7 +1828,7 @@ strip. Each battle is surrendered and left before the next.
   just before its second shot (the breacher's charge as it reaches the silo): its projectile
   arriving and its impact. Then `<unit>-close-twin` for the dune runner, the siege walker, the titan
   and the gunship (16 frames over two shots): each deployed up the screen of the silo, so it fires
-  three-quarters towards the camera and both its guns show. Then `<unit>-hit` (16, 40 ms) close on
+  three-quarters toward the camera and both its guns show. Then `<unit>-hit` (16, 40 ms) close on
   the unit attacking a level 1 Railgun, from just after its first hit, so a hit it survives shows;
   and `<unit>-death` (16, 80 ms, close on the unit, cropped) from when one shot is left in it and
   a railgun has it as its target, two level 7 Railguns shooting it down (the sim's death, so its
@@ -1842,7 +1842,7 @@ strip. Each battle is surrendered and left before the next.
   along a row on a silo guarded by two level 3 laser turrets and a level 3 railgun, framed on its
   middle: `squad-walk-24`, `squad-fight-24` and `squad-deaths-24` at the start zoom and
   `squad-walk-10` and `squad-fight-10` at the closest a player zooms (12, 100 ms), each cropped to
-  the centre half of the window, so a unit is as many pixels tall as the player sees it. It checks
+  the center half of the window, so a unit is as many pixels tall as the player sees it. It checks
   that each hovering type banks into its turn and each other type turns, that every type that
   fires has fired by the end of its stop strip and the breacher is gone after its charge, that the
   brawler's, the siege walker's and the titan's blows alternate sides (their drawn state's parity)
@@ -1867,21 +1867,21 @@ strip. Each battle is surrendered and left before the next.
   the hitch and at uneven steps, all with no strip, checking the charges, the pitched walkers and
   the deaths at each, and in every run that no breacher dives again from its rise on the target it
   gave a dive up on.
-- `scenarios/anim_defences.gd`: every type with a targets class (the guns and the traps) at
+- `scenarios/anim_defenses.gd`: every type with a targets class (the guns and the traps) at
   level 1 and at its top level beside a level 1 Metal Silo, a Brawler (a Jet Trooper for an air
-  defence: neither throws a shot that could be taken for the defence's) deployed by the silo, two
-  cells from the defence, every strip on the battle's clock (`frame_step`). Per defence and level:
+  defense: neither throws a shot that could be taken for the defense's) deployed by the silo, two
+  cells from the defense, every strip on the battle's clock (`frame_step`). Per defense and level:
   `<type>-<level>-fire` (16 frames, 33 ms of battle; the plasma mortar 12 at 120 ms, the orbital
   cannon 16 at 150 ms, the gravity well, at level 5 for its level 1 so it holds 2.5 s, 24 at 100
-  ms), framed with `frame_span` on the defence's head and the unit and cropped, from the tick it
+  ms), framed with `frame_span` on the defense's head and the unit and cropped, from the tick it
   takes the unit as its target, so it holds the turn, the shot and its landing; and
   `<type>-<level>-play`, the same in a battle of its own at the play camera (size 24, uncropped).
   A trap: `<trap>-1-fire` (close, cropped) and `<trap>-<top>-play` (size 24), 16 at 50 ms from the
   deploy that springs it (the flak mine's two cells off it, so its canister's flight shows); the arc
-  tower's fire strips at 20 ms a frame, so its lightning's re-jags show. At level 1 a defence also gets `<type>-impact` (8, 50 ms; the missile
+  tower's fire strips at 20 ms a frame, so its lightning's re-jags show. At level 1 a defense also gets `<type>-impact` (8, 50 ms; the missile
   battery 10 at 60 ms, the plasma mortar 10 at 120 ms, the orbital cannon 12 at 150 ms, the
   gravity well 8 at 150 ms), close on the unit (camera size 6, cropped) from its next shot (a new
-  projectile in the defence's colour): the projectile arriving and its impact; and the gravity
+  projectile in the defense's color): the projectile arriving and its impact; and the gravity
   well `gravity_well-release` (8, 80 ms, from 6 ticks before its hold ends: the vortex fading
   out), and later `gravity_well-three` (16, 100 ms: the well holding three gunships at once, a
   vortex to each and its glow and swirl once; it checks all three are held). Then
@@ -1900,12 +1900,12 @@ strip. Each battle is surrendered and left before the next.
   its crash. It first checks that every
   armed type (one that targets, holds, throws or shields) and every unit has a weapon record of
   its own (`Weapons.has`). About eight minutes rendered: run it with `--timeout 900`.
-- `scenarios/anim_aim.gd`: every defence that aims, at level 1 (and the plasma mortar, flak
+- `scenarios/anim_aim.gd`: every defense that aims, at level 1 (and the plasma mortar, flak
   cannon, ion beam and orbital cannon at their top level), with a Metal Silo off to its upper
   right and a level 7 Dune Runner (a Gunship for the flak cannon) deployed off to its upper left,
   crossing its arc on the way to the silo (the next one deployed whenever the last falls):
   `<type>-<level>-aim` (16, 200 ms, camera size 9, cropped) from the deploy, the head turning
-  towards the unit, checked to turn at least 25 degrees and face it within `AIM_READY`, and not
+  toward the unit, checked to turn at least 25 degrees and face it within `AIM_READY`, and not
   to kick before its first shot; `<type>-<level>-fire` (12, 50 ms, size 7, cropped) from 100 ms
   before its next shot, checked to kick back at least 0.3 of its travel and no more often than
   it fires. Then `emp-freeze` (16, 250 ms): a level 6 missile battery aiming when an EMP Burst
@@ -1913,7 +1913,7 @@ strip. Each battle is surrendered and left before the next.
   once it wakes (the launcher's muzzle socket, and its radar, folded into the body, by the clock it
   is drawn at: the body's hold while set, else the clock); and `reveal` (8, 60 ms): a cloaked sentry as the unit comes within its range,
   checked to show every step of its fade in and end as itself. Before those, per pitching
-  defence (at level 1, and the laser turret, flak cannon and ion beam at their top level too),
+  defense (at level 1, and the laser turret, flak cannon and ion beam at their top level too),
   `<type>-<level>-pitch` (16, 300 ms; the two lobbing guns' 1,000 ms; size 9, cropped): a unit
   deployed off to the screen's right comes at it (a Bomber for the guns that shoot at the air, a
   Brawler for the laser turret, the cloaked sentry and the plasma mortar, a Hover Tank from far
@@ -1948,7 +1948,7 @@ strip. Each battle is surrendered and left before the next.
   level and its top level, each a view of the scenario's own alone at the field's middle (the
   base's views hidden), `<type>-<level>` (8, 150 ms, cropped), framed on the moving part its
   idle reads by at that level at the camera size its `FOCUS` entry gives (by level band, 4.5 to
-  16; a type without one, the other defences, on its middle at 2.6 a cell; the Command Center
+  16; a type without one, the other defenses, on its middle at 2.6 a cell; the Command Center
   from level 6, the hangar from level 6, the gravity well, the ion beam and the orbital cannon
   framed whole). Checks: the drone fires three times, and every view shot showed its model.
 - `scenarios/anim_cycles.gd` (long: `--timeout 1200`): the idles over whole cycles and at the play
@@ -1964,7 +1964,7 @@ strip. Each battle is surrendered and left before the next.
   building's bucket of the spread (`Motion.mark`, read back with `Motion.marked`) wherever its origin
   stands, so riders and marching figures run on their building's clock.
 - `scenarios/anim_effects.gd`, every strip on the battle's clock (`frame_step`): `swarm-dome` (10,
-  200 ms), `emp-ring` (8, 50 ms) and `emp-grey` (20, 200 ms: the stun and the waking), `emp-wake`
+  200 ms), `emp-ring` (8, 50 ms) and `emp-gray` (20, 200 ms: the stun and the waking), `emp-wake`
   (8, 50 ms, camera size 4, from two ticks before the turret wakes from a second burst: its wake
   flash), `strike-marker` (8, 100 ms), `strike-land` (16, 50 ms, from 12 ticks before it lands)
   and `strike-smoke` (8, 150 ms), close (camera size 6 to 8); then the same again but the wake in
@@ -1972,11 +1972,11 @@ strip. Each battle is surrendered and left before the next.
   `shield-drop` (8, 100 ms) on a shield generator's pool, and both again at size 24 (`-play`); `rubble-settle` (12, 100 ms) from a Drone
   Bay's fall and `smoke-column` (8, 150 ms) two seconds later. Then the crowds, the ground rings'
   pool (128) and the beams' (64) under the battle's own events. First the legal worst case at the
-  top Command Center level, built from the catalog: every defence at its maximum count packed in a
+  top Command Center level, built from the catalog: every defense at its maximum count packed in a
   block, the plasma mortars and the orbital cannon on its east face firing at hover tanks deployed
   beside it before the window opens; every trap at its maximum count, each sprung by a unit deployed
   on it (a gunship on an air trap); and the Foundry's six abilities, Orbital Strikes and EMP Bursts
-  (each EMP cast where it disables the most defences), all in one frame, at every mix from six
+  (each EMP cast where it disables the most defenses), all in one frame, at every mix from six
   strikes to six EMPs (`crowd-legal-<s>s-<e>e-play`), checked to refuse no ground ring and no beam,
   the worst mix logged (six strikes: 67 rings and 12 beams at most). Then past the limit, beyond any
   legal attack: six EMP Bursts over sixteen laser turrets and three shield generators, six grav
@@ -1988,7 +1988,7 @@ strip. Each battle is surrendered and left before the next.
   that no stun crackle is dropped, every trap springs and any bursts disable some of the block, and,
   rendered, that the most draw calls and primitives a frame over the hold and its render CPU a frame
   on average (the frames round the screenshot left out) stay under the Cost ceilings (1,600, 2.1 M,
-  6 ms), with at most one frame over 6 ms, the first-use compile frame. Logged: the defences
+  6 ms), with at most one frame over 6 ms, the first-use compile frame. Logged: the defenses
   disabled, the most rings and beams live and how many refused, every Timed list's refusals, and the
   frame's cost at the peak and at most. Last the pull: a hundred rangers caught by one grav trap
   beside two ion beams and three railguns, checked that it draws at most `MAX_PULLS` (24) pulls and

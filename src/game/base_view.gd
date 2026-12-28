@@ -3,12 +3,12 @@ extends Node3D
 ## Draws the base: the buildable ground with its cell grid, the curb round it, the terrain and
 ## rocks around that, and one BuildingView per building, the finished walls drawn together by one
 ## WallMesh. Also
-## owns the cell <-> world mapping: 1 cell = 1 world unit, grid centred on the origin, cell
+## owns the cell <-> world mapping: 1 cell = 1 world unit, grid centered on the origin, cell
 ## (x, y) maps to world (x, z).
 ##
 ## The terrain, the rocks and the crystal outcrops are generated from SCENERY_SEED, so every
 ## player's base sits in the same landscape (a battle's field is given its own seed in setup(), and
-## on a target planet that planet's colours, a GroundPalette; the base's are MaterialKit's roles): a
+## on a target planet that planet's colors, a GroundPalette; the base's are MaterialKit's roles): a
 ## ring of dunes, craters, mesas and a dry channel rising from low, rough ground beside the curb
 ## along an edge that wanders, smooth shaded, tinted by slope and drawn over by the terrain shader
 ## (the field's marks, wind ripples, rock strata), with chamfered rocks, small ones strewn beside
@@ -23,15 +23,15 @@ const SCENERY_SEED := 7
 ## Strength of the ground's cell lines, normally (hidden) and while building.
 const GRID_LINES := 0.0
 const GRID_LINES_PLACING := 0.45
-## The terrain reaches TERRAIN_EXTENT from the centre in x and z, on a lattice of 1 unit within
-## TERRAIN_FINE_REACH of the centre and of TERRAIN_COARSE beyond: 80 and 30 beyond the 48x48
+## The terrain reaches TERRAIN_EXTENT from the center in x and z, on a lattice of 1 unit within
+## TERRAIN_FINE_REACH of the center and of TERRAIN_COARSE beyond: 80 and 30 beyond the 48x48
 ## field's edge, which a larger field moves both by (the fine reach less half the field even, so
 ## the lattices meet).
 const TERRAIN_EXTENT := 104.0
 const TERRAIN_FINE_REACH := 54.0
 const TERRAIN_COARSE := 2
-## Outside the field the ground stays flat out to TERRAIN_FLAT, about a unit past the kerb's outer
-## face (CURB_GAP + CURB_WIDTH), so the kerb and the corner footings stand on flat ground, and
+## Outside the field the ground stays flat out to TERRAIN_FLAT, about a unit past the curb's outer
+## face (CURB_GAP + CURB_WIDTH), so the curb and the corner footings stand on flat ground, and
 ## reaches its full relief between TERRAIN_BLEND_NEAR and TERRAIN_BLEND_FAR out, wandering along
 ## the edge (blend_end), so no ramp runs straight along a side. Rubble, RUBBLE high either way,
 ## roughens the ground from TERRAIN_FLAT out whatever the relief.
@@ -123,7 +123,7 @@ const BASALT_SINK := 1.7
 ## its deep ring.
 const LIQUID_SHALLOW := 1.7
 const LIQUID_LIFT := 0.01
-## How deep a liquid's vertex colour's alpha reaches at 1 (liquid.gdshader's depth_range): a water's,
+## How deep a liquid's vertex color's alpha reaches at 1 (liquid.gdshader's depth_range): a water's,
 ## and lava's, as it always was; the water's marks (tools/gen_textures.gd), loaded for a water and a
 ## cloud sea's deep.
 const LIQUID_DEPTH_RANGE := 3.0
@@ -132,7 +132,7 @@ const LIQUID_MARKS := "res://assets/textures/liquid_marks.png"
 ## How far under the liquid's level a cloud sea's deep lies (_build_deep): under the lowest of its
 ## clouds (CloudSea).
 const DEEP_DROP := 29.0
-## A planet's veins (_pattern): a light vein's tone, the field's light this far towards white; how
+## A planet's veins (_pattern): a light vein's tone, the field's light this far toward white; how
 ## brightly a glowing one lights itself.
 const VEIN_LIGHT := 0.35
 const VEIN_GLOW := 0.9
@@ -145,7 +145,7 @@ const FIELD_VEINS := 0.5
 ## footprint; how near the field's corner nearest the camera no landmark or mid prop stands; how near
 ## a liquid's surface a shore lies, and how far over the lava its edge runs.
 const PROP_SALT := 0x0B10E9
-## The steps of a part's phase, as surf_phase reads the colour's alpha (0 to 254 of 255, 254 a whole
+## The steps of a part's phase, as surf_phase reads the color's alpha (0 to 254 of 255, 254 a whole
 ## cycle).
 const PHASE_STEPS := 254
 const PROP_OUT: Array[Vector2] = [Vector2(16.0, 44.0), Vector2(7.0, 40.0), Vector2(3.0, 36.0), Vector2(4.0, 36.0)]
@@ -161,13 +161,13 @@ const LAVA_EDGE := 0.9
 ## The terrain's tint: the rock tint where its normal's y is below ROCK_SLOPE_Y (slopes over 35
 ## degrees); the shadow side of slopes over 18 degrees (SHADOW_SLOPE_Y) dark and the lit side of
 ## slopes over 25 degrees (LIT_SLOPE_Y) light; crater floors (within CRATER_FLOOR radii of the
-## centre) dark. Each blends in smoothly across its threshold, so the patches between points are
+## center) dark. Each blends in smoothly across its threshold, so the patches between points are
 ## rounded. The terrain shader draws the surface over it (MaterialKit.terrain).
 const ROCK_SLOPE_Y := 0.819
 const SHADOW_SLOPE_Y := 0.95
 const LIT_SLOPE_Y := 0.906
 const CRATER_FLOOR := 0.75
-## Towards the key light across the ground (main.gd's sun), in world x and z: the terrain's
+## Toward the key light across the ground (main.gd's sun), in world x and z: the terrain's
 ## tint, and the ground and terrain shaders' light on their marks.
 const SUN_ACROSS := Vector2(-0.5, 0.866)
 ## The rocks: their radii (world units, most of them small), and how many in a hundred of those
@@ -184,23 +184,23 @@ const RUBBLE_ROCK_OUT := Vector2(2.4, 7.4)
 const OUTCROP_SHARDS := Vector2i(3, 7)
 const SHARD_LENGTH := Vector2(0.6, 2.0)
 const OUTCROP_GAP := 4.0
-## The perimeter round the field. The kerb: its height and width, its gap from the field's edge,
+## The perimeter round the field. The curb: its height and width, its gap from the field's edge,
 ## how far each corner is cut back along each side, and the chamfer on its top edges. A pylon
 ## stands on its middle line every PLATE_CELLS cells (the field texture's tiles are as wide) and on
 ## each corner cut: PYLON_WIDTH square, PYLON_HEIGHT tall, CORNER_PYLON_HEIGHT on the corners. The
 ## fence between them: a rail RAIL_RADIUS thick RAIL_HEIGHT up, over an energy panel from the
-## kerb's top to the rail, folded half way up: its lower half leaning in by FENCE_LEAN degrees and
+## curb's top to the rail, folded half way up: its lower half leaning in by FENCE_LEAN degrees and
 ## its upper half out by as much.
 const CURB_HEIGHT := 0.25
 const CURB_WIDTH := 0.35
-## The kerb stands far enough out that no pylon covers a field cell from the camera, which looks
+## The curb stands far enough out that no pylon covers a field cell from the camera, which looks
 ## down 35 degrees (IsoCamera.PITCH_DEG) along the view's diagonal: a point h up hides the ground
 ## h / tan 35 = 1.43 h beyond it along the diagonal, which is 1.01 h across a side. A side pylon's
-## cap is 0.98 up and 0.23 wide from its middle, so it reaches 0.23 + 1.01 x 0.98 = 1.22 inwards,
+## cap is 0.98 up and 0.23 wide from its middle, so it reaches 0.23 + 1.01 x 0.98 = 1.22 inward,
 ## plus 0.03 for its ink line at the closest zoom: 1.25, which the pylon's middle line,
 ## CURB_GAP + CURB_WIDTH / 2 out, must reach. At the corner nearest the camera the reach is along
 ## the diagonal, the whole 1.43 h: the beacon, 1.44 up and 0.12 wide, reaches 0.12 + 1.43 x 1.44 +
-## 0.03 = 2.21 (the cap 2.09), but the middle of the kerb's corner cut lies only
+## 0.03 = 2.21 (the cap 2.09), but the middle of the curb's corner cut lies only
 ## sqrt 2 x (CURB_GAP + CURB_WIDTH / 2 - the cut's half run, 0.35) = 1.31 from the field's corner,
 ## so each corner pylon stands CORNER_PYLON_OUT further out along the diagonal, on a concrete
 ## footing that runs out to it from the cut.
@@ -227,7 +227,7 @@ static var FENCE_FIELD := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 
 var grid_size: Vector2i = Vector2i.ZERO
 ## The seed the landscape was generated from (setup).
 var scenery_seed: int = SCENERY_SEED
-## The colours the landscape is drawn in (setup): the home's roles unless a planet's were given.
+## The colors the landscape is drawn in (setup): the home's roles unless a planet's were given.
 var palette := GroundPalette.new()
 ## What the land is made of (setup): the home's unless a planet's was given.
 var biome := Biome.new()
@@ -261,7 +261,7 @@ var props_outline: MeshInstance3D
 var prop_spots: Array[Vector4] = []
 ## Each prop's phase shift (in prop_spots' order), in steps of PHASE_STEPS round its cycle.
 var prop_phases := PackedInt32Array()
-## The centre of each crystal outcrop, on the ground.
+## The center of each crystal outcrop, on the ground.
 var outcrop_spots: PackedVector3Array = PackedVector3Array()
 ## The terrain's craters, each as (x, z, radius), and its mesas, each as (x, z, radius, the
 ## height of its top).
@@ -274,7 +274,7 @@ var mesa_indices: Array[Vector2i] = []
 
 var _ground_material: ShaderMaterial
 ## The rocks' sides and their chamfers and tops, flat shaded and outlined; the outcrops' shards,
-## glowing faceted crystal in the palette's three shard colours (the home's: the resource colours),
+## glowing faceted crystal in the palette's three shard colors (the home's: the resource colors),
 ## outlined. Made from the palette in setup.
 var _rock_side: Surf
 var _rock_top: Surf
@@ -308,8 +308,8 @@ var _mesa_phases: Array[Vector2] = []
 var _mesa_rim_noise: Array[PackedFloat32Array] = []
 var _mesa_wall_noise: Array[PackedFloat32Array] = []
 var _mesa_notches: Array[PackedVector3Array] = []
-## The dry channel: the angle of its course from the centre, the phase of its meander, and the
-## distance from the centre it starts at; and its course as a direction.
+## The dry channel: the angle of its course from the center, the phase of its meander, and the
+## distance from the center it starts at; and its course as a direction.
 var _channels: Array[Vector3] = []
 var _channel_courses: Array[Vector2] = []
 ## The volcanic cones, each as (x, z, radius, height).
@@ -317,7 +317,7 @@ var cones: Array[Vector4] = []
 
 
 ## Builds the field for a `size` grid in the landscape of `landscape_seed`: SCENERY_SEED for the
-## base, a battle's own seed for the field it is fought on (BattleView), drawn in `ground`'s colours,
+## base, a battle's own seed for the field it is fought on (BattleView), drawn in `ground`'s colors,
 ## a target planet's for a battle on one, the home's (MaterialKit's roles) when null.
 func setup(size: Vector2i, landscape_seed: int = SCENERY_SEED, ground: GroundPalette = null,
 		land: Biome = null) -> void:
@@ -329,8 +329,8 @@ func setup(size: Vector2i, landscape_seed: int = SCENERY_SEED, ground: GroundPal
 		biome = land
 	_rock_side = Surf.make(MaterialKit.Layer.ROCK, palette.rock)
 	_rock_top = Surf.make(MaterialKit.Layer.ROCK, palette.rock_lit)
-	for colour: Color in palette.shards:
-		_shards.append(Surf.make(MaterialKit.Layer.CRYSTAL, colour, 0.7, Surf.UNLIT))
+	for color: Color in palette.shards:
+		_shards.append(Surf.make(MaterialKit.Layer.CRYSTAL, color, 0.7, Surf.UNLIT))
 	# The invalid spot's tile, made once now rather than at the first invalid drag.
 	MaterialKit.footprint_over()
 	_build_ground()
@@ -352,7 +352,7 @@ func setup(size: Vector2i, landscape_seed: int = SCENERY_SEED, ground: GroundPal
 	add_child(walls)
 
 
-## World-space centre of a footprint whose top-left cell is `cell`.
+## World-space center of a footprint whose top-left cell is `cell`.
 func cell_to_world(cell: Vector2i, size: int) -> Vector3:
 	return Vector3(
 		cell.x + size * 0.5 - grid_size.x * 0.5,
@@ -365,7 +365,7 @@ func world_to_cell(point: Vector3) -> Vector2i:
 	return Vector2i(floori(point.x + grid_size.x * 0.5), floori(point.z + grid_size.y * 0.5))
 
 
-## Top-left cell of a `size` footprint centred as closely as possible on `point`.
+## Top-left cell of a `size` footprint centered as closely as possible on `point`.
 func footprint_cell_at(point: Vector3, size: int) -> Vector2i:
 	return Vector2i(
 		roundi(point.x + grid_size.x * 0.5 - size * 0.5),
@@ -556,20 +556,20 @@ func _pattern(material: ShaderMaterial, vein_share: float) -> void:
 	material.set_shader_parameter("ripple", biome.ripples)
 	material.set_shader_parameter("ripple_dir", biome.wind)
 	var glow := 0.0
-	var colour := MaterialKit.INK
+	var color := MaterialKit.INK
 	match biome.vein:
 		Biome.Vein.LIGHT:
-			colour = palette.field_light.lerp(Color.WHITE, VEIN_LIGHT)
+			color = palette.field_light.lerp(Color.WHITE, VEIN_LIGHT)
 		Biome.Vein.GLOW:
-			colour = palette.liquid_deep if palette.liquid_deep != Color.BLACK else palette.shards[0]
+			color = palette.liquid_deep if palette.liquid_deep != Color.BLACK else palette.shards[0]
 			glow = VEIN_GLOW
 	material.set_shader_parameter("veins", Vector4(biome.veins.x * vein_share, biome.veins.y, biome.veins.z,
 		glow * vein_share))
-	material.set_shader_parameter("vein_color", colour)
+	material.set_shader_parameter("vein_color", color)
 
 
 ## The perimeter round the field (CURB_*, PYLON_*, RAIL_*), in one mesh with its outline: the
-## kerb, an octagonal band of concrete with chamfered top edges; a pylon on its middle line every
+## curb, an octagonal band of concrete with chamfered top edges; a pylon on its middle line every
 ## PLATE_CELLS cells along each side and a taller one on each corner cut, each a plated post with a
 ## hazard band, a gunmetal cap and a lamp (a beacon on the corners); and between the pylons a fence,
 ## a gunmetal rail, with a ball joint where it bends, over a hologram panel folded half way up. The body casts a shadow (the pylons are real masses); the
@@ -589,7 +589,7 @@ func _build_boundary() -> void:
 	_curb_band(mesh, outer_top, outer_shoulder, 1.0)
 	_curb_band(mesh, outer_shoulder, outer, 1.0)
 
-	# The fence's course round the kerb's middle line: for each corner k, its pylon (on the middle
+	# The fence's course round the curb's middle line: for each corner k, its pylon (on the middle
 	# of the cut, between corners 2k and 2k + 1 of the loop), the bend into side k, that side's
 	# pylons in order, and the bend out of it. Each point's kind: 0 a bend, 1 a pylon, 2 a corner.
 	var middle := _curb_loop(CURB_WIDTH * 0.5, 0.0)
@@ -604,7 +604,7 @@ func _build_boundary() -> void:
 		var diagonal := Vector3(cut.x, 0.0, cut.z).normalized()
 		course.append(cut + diagonal * CORNER_PYLON_OUT)
 		kinds.append(2)
-		# The corner pylon's footing, from inside the kerb to just past the pylon, along the
+		# The corner pylon's footing, from inside the curb to just past the pylon, along the
 		# diagonal: turned 45 degrees, the box's z runs along the (1, 1) diagonal and its x along
 		# (1, -1).
 		var run := CORNER_PYLON_OUT + 2.0 * PYLON_WIDTH
@@ -623,7 +623,7 @@ func _build_boundary() -> void:
 			sides.append(k)
 	for kind: int in kinds:
 		pylons += 1 if kind != 0 else 0
-	# The panel's fold, half way up: FENCE_LEAN in from the course, along each point's mitre (the
+	# The panel's fold, half way up: FENCE_LEAN in from the course, along each point's miter (the
 	# sum of the inward normals of the stretches either side, scaled so each stretch's fold lies
 	# parallel to it).
 	var fold := (RAIL_HEIGHT - CURB_HEIGHT) * 0.5 * tan(deg_to_rad(FENCE_LEAN))
@@ -661,7 +661,7 @@ func _build_boundary() -> void:
 	boundary_outline = _add_mesh(mesh.to_outline_mesh(), false)
 
 
-## The horizontal unit normal of the perimeter's stretch from `from` to `to` that points in, towards
+## The horizontal unit normal of the perimeter's stretch from `from` to `to` that points in, toward
 ## the field.
 static func _inward(from: Vector3, to: Vector3) -> Vector3:
 	var normal := Vector3(to.z - from.z, 0.0, from.x - to.x).normalized()
@@ -715,14 +715,14 @@ func _curb_loop(offset: float, y: float) -> PackedVector3Array:
 	])
 
 
-## The faces between two curb loops, facing out from the field when `outwards` is 1, in when -1,
+## The faces between two curb loops, facing out from the field when `outward` is 1, in when -1,
 ## and up when they are level.
-static func _curb_band(mesh: LowPolyMesh, from: PackedVector3Array, to: PackedVector3Array, outwards: float) -> void:
+static func _curb_band(mesh: LowPolyMesh, from: PackedVector3Array, to: PackedVector3Array, outward: float) -> void:
 	for i: int in from.size():
 		var j := (i + 1) % from.size()
 		var quad := PackedVector3Array([from[i], from[j], to[j], to[i]])
 		var middle := (from[i] + from[j] + to[i] + to[j]) * 0.25
-		var facing := Vector3(middle.x * outwards, 1.0, middle.z * outwards)
+		var facing := Vector3(middle.x * outward, 1.0, middle.z * outward)
 		if (quad[1] - quad[0]).cross(quad[2] - quad[0]).dot(facing) < 0.0:
 			quad.reverse()
 		mesh.polygon(quad, Parts.CONCRETE_PAD)
@@ -742,7 +742,7 @@ func _add_mesh(mesh: Mesh, casts_shadow: bool) -> MeshInstance3D:
 ## the field's at y = 0, built as one indexed mesh from a lattice of points (TERRAIN_FINE_REACH,
 ## TERRAIN_COARSE). Where larger cells meet smaller ones, a larger cell fans
 ## out from the point in the middle of its edge, so no point lies on another cell's edge. Each
-## point's normal comes from its lattice neighbours' heights, once, and the ink outline (one more
+## point's normal comes from its lattice neighbors' heights, once, and the ink outline (one more
 ## mesh, on the same points and normals) inks the ridges and crater rims the camera sees over. The
 ## lattice lies on the ground without the mesas and leaves out the cells under them; each mesa is
 ## a top, a wall and a fillet of its own that follow its outline (_mesa_rings), with a hard crease
@@ -820,7 +820,7 @@ func _build_terrain(rng: SeededRng) -> void:
 		var column := place % columns
 		var row := place / columns
 		var step := spans[place]
-		# The rise across the point along x and z: between its neighbours `step` either side, or
+		# The rise across the point along x and z: between its neighbors `step` either side, or
 		# 2 `step` where the lattice coarsens, or the point itself at an edge.
 		var east := place
 		var west := place
@@ -895,9 +895,9 @@ func _build_terrain(rng: SeededRng) -> void:
 		var first := indices.size()
 		var rings := _mesa_rings(k)
 		var count := rings[0].size()
-		var centre := Vector3(mesas[k].x, mesas[k].w, mesas[k].y)
+		var center := Vector3(mesas[k].x, mesas[k].w, mesas[k].y)
 		var middle := vertices.size()
-		vertices.append(centre)
+		vertices.append(center)
 		normals.append(Vector3.UP)
 		colors.append(_tint(Vector3.UP, 0.0))
 		# Each band as the first points of its upper ring and of its lower one.
@@ -906,7 +906,7 @@ func _build_terrain(rng: SeededRng) -> void:
 		var inner := vertices.size()
 		var top_rim := inner + count
 		vertices.append_array(rings[0] + rings[MESA_RIM])
-		var leans := _band_normals(rings[0], rings[MESA_RIM], centre)
+		var leans := _band_normals(rings[0], rings[MESA_RIM], center)
 		for i: int in count:
 			normals.append(Vector3.UP)
 		normals.append_array(leans)
@@ -915,16 +915,16 @@ func _build_terrain(rng: SeededRng) -> void:
 		for ring: int in range(MESA_RIM, MESA_FILLET_TOP):
 			var upper := vertices.size()
 			vertices.append_array(rings[ring] + rings[ring + 1])
-			leans = _band_normals(rings[ring], rings[ring + 1], centre)
+			leans = _band_normals(rings[ring], rings[ring + 1], center)
 			normals.append_array(leans + leans)
 			bands.append(Vector2i(upper, upper + count))
-		# The fillet, its normals across each ring's neighbours down the profile, the outer edge's
+		# The fillet, its normals across each ring's neighbors down the profile, the outer edge's
 		# the ground's.
 		for ring: int in range(MESA_FILLET_TOP, rings.size() - 1):
 			if ring > MESA_FILLET_TOP:
 				bands.append(Vector2i(vertices.size() - count, vertices.size()))
 			vertices.append_array(rings[ring])
-			normals.append_array(_band_normals(rings[ring - 1], rings[ring + 1], centre))
+			normals.append_array(_band_normals(rings[ring - 1], rings[ring + 1], center))
 		bands.append(Vector2i(vertices.size() - count, vertices.size()))
 		for at: Vector3 in rings[rings.size() - 1]:
 			vertices.append(at - Vector3(0.0, MESA_SINK, 0.0))
@@ -957,7 +957,7 @@ func _build_terrain(rng: SeededRng) -> void:
 	var body := ArrayMesh.new()
 	body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	# The home's roles are the kit's shared material's; a planet's take a copy of their own, so the
-	# base's landscape, kept while a battle runs, keeps its colours.
+	# base's landscape, kept while a battle runs, keeps its colors.
 	var material := MaterialKit.terrain()
 	if not palette.home:
 		material = material.duplicate() as ShaderMaterial
@@ -986,7 +986,7 @@ func _build_terrain(rng: SeededRng) -> void:
 ## flat square ring from the field's flat border out to TERRAIN_EXTENT, all of it deep, under the
 ## land wherever the land stands above it, and never under the field; and over it, on the terrain's
 ## own lattice cells, a strip along the shore, each of its points carrying how deep the ground lies
-## below the surface there (its colour's alpha, the depth range at 1), so the shallows and the shore
+## below the surface there (its color's alpha, the depth range at 1), so the shallows and the shore
 ## line follow the land exactly. A cell is in the strip when part of it is under the surface and part
 ## of it within LIQUID_SHALLOW of it. Casts no shadow.
 func _build_liquid(cells: Array[Vector3i], ids: PackedInt32Array, heights: PackedFloat32Array, columns: int,
@@ -1209,8 +1209,8 @@ func _mesa_rings(k: int) -> Array[PackedVector3Array]:
 
 
 ## The normals of the band between the rings `upper` and `lower` of the same samples, smooth round
-## it and leaning as it does down it, facing away from `centre` and up.
-static func _band_normals(upper: PackedVector3Array, lower: PackedVector3Array, centre: Vector3) -> PackedVector3Array:
+## it and leaning as it does down it, facing away from `center` and up.
+static func _band_normals(upper: PackedVector3Array, lower: PackedVector3Array, center: Vector3) -> PackedVector3Array:
 	var count := upper.size()
 	var normals := PackedVector3Array()
 	for i: int in count:
@@ -1218,7 +1218,7 @@ static func _band_normals(upper: PackedVector3Array, lower: PackedVector3Array, 
 		var after := (i + 1) % count
 		var along := upper[after] - upper[before] + lower[after] - lower[before]
 		var normal := along.cross(lower[i] - upper[i]).normalized()
-		var away := Vector3(upper[i].x - centre.x, 0.0, upper[i].z - centre.z).normalized() + Vector3.UP
+		var away := Vector3(upper[i].x - center.x, 0.0, upper[i].z - center.z).normalized() + Vector3.UP
 		normals.append(normal if normal.dot(away) > 0.0 else -normal)
 	return normals
 
@@ -1241,7 +1241,7 @@ func _ground_normal(x: float, z: float) -> Vector3:
 func mesa_profile(k: int, turn: float) -> PackedVector2Array:
 	var mesa := mesas[k]
 	var out := Vector2(cos(turn), sin(turn))
-	var centre := Vector2(mesa.x, mesa.y)
+	var center := Vector2(mesa.x, mesa.y)
 	var edge := _mesa_edge(k, out.x, out.y)
 	var jag := _ring_noise(_mesa_rim_noise[k], 0, _mesa_rim_noise[k].size(), turn)
 	var notch := 0.0
@@ -1249,10 +1249,10 @@ func mesa_profile(k: int, turn: float) -> PackedVector2Array:
 		notch = maxf(notch, cut.y * (1.0 - absf(angle_difference(turn, cut.x)) / cut.z))
 	var rim := Vector2(edge - MESA_WALL + MESA_JAG * mesa.z * jag - notch, mesa.w + MESA_RIM_RISE * jag)
 	var foot := edge + MESA_FOOT
-	var at := centre + out * foot
+	var at := center + out * foot
 	var ground := _height(at.x, at.y, false)
 	var end := foot + MESA_APRON
-	at = centre + out * end
+	at = center + out * end
 	var end_ground := _height(at.x, at.y, false)
 	var drop := rim.y - ground
 	var run := foot - rim.x
@@ -1279,7 +1279,7 @@ func mesa_profile(k: int, turn: float) -> PackedVector2Array:
 		var angle := PI * 0.5 * s / MESA_FILLET_STEPS
 		var rise := b * (1.0 - sin(angle))
 		var x := end - a * cos(angle) - run / drop * rise
-		at = centre + out * x
+		at = center + out * x
 		profile.append(Vector2(x, end_ground + rise + (_height(at.x, at.y, false) - end_ground) * sin(angle)))
 	for p: int in range(1, profile.size()):
 		profile[p].x = maxf(profile[p].x, profile[p - 1].x + 0.02)
@@ -1385,8 +1385,8 @@ func _mesa_reach(k: int) -> float:
 	return mesas[k].z * 1.18 + MESA_FOOT + MESA_APRON
 
 
-## Places the terrain's features from `rng`, inside the fine lattice: two mesas towards the far
-## edge of the view (up the screen, -x and -z), 34 to 46 from the centre (about 10 to 22 beyond
+## Places the terrain's features from `rng`, inside the fine lattice: two mesas toward the far
+## edge of the view (up the screen, -x and -z), 34 to 46 from the center (about 10 to 22 beyond
 ## the 48x48 field's edge), off its diagonal so that they show at the widest zoom, their flat tops 4 to 6 above the dunes' crests; three to five craters well clear of the
 ## field and of each other; and the channel's course, away from the mesas.
 func _place_features(rng: SeededRng) -> void:
@@ -1467,7 +1467,7 @@ static func _count(rng: SeededRng, bounds: Vector2i) -> int:
 
 
 ## Whether a feature reaching `extent` from `at` stays clear of every crater so far, and of every
-## mesa so far by MESA_CLEAR beyond its fillet's outer edge towards it.
+## mesa so far by MESA_CLEAR beyond its fillet's outer edge toward it.
 func _clear(at: Vector2, extent: float) -> bool:
 	for cone: Vector4 in cones:
 		if at.distance_to(Vector2(cone.x, cone.y)) < extent + cone.z:
@@ -1544,7 +1544,7 @@ func _scatter_rubble(mesh: LowPolyMesh, taken: Array[Vector3], rng: SeededRng) -
 			var fits := _clear(at, radius) and _off_channel(at, radius) and _dry(at.x, at.y)
 			for spot: Vector3 in taken:
 				fits = fits and at.distance_to(Vector2(spot.x, spot.y)) > spot.z + radius + 0.2
-			# No part of an outcrop reaches 3 from its centre.
+			# No part of an outcrop reaches 3 from its center.
 			for spot: Vector3 in outcrop_spots:
 				fits = fits and at.distance_to(Vector2(spot.x, spot.z)) > radius + 3.0
 			if fits:
@@ -1593,8 +1593,8 @@ func _rock(mesh: LowPolyMesh, pos: Vector3, radius: float, rng: SeededRng) -> fl
 
 ## Crystal outcrops on the ring: the biome's count of clusters (Biome.outcrops, scaled by its
 ## outcrop_scale) of OUTCROP_SHARDS glowing shards, each a
-## six-sided crystal leaning out from its cluster's middle, in the palette's shard colours (the
-## home's are the resource colours) in turn from a seeded start. Every part of a cluster stays
+## six-sided crystal leaning out from its cluster's middle, in the palette's shard colors (the
+## home's are the resource colors) in turn from a seeded start. Every part of a cluster stays
 ## OUTCROP_GAP clear of the field, and clusters keep off the mesas, out of the craters' bowls and
 ## apart. One mesh with its outline.
 func _build_outcrops(rng: SeededRng) -> void:
@@ -1607,16 +1607,16 @@ func _build_outcrops(rng: SeededRng) -> void:
 		if outcrop_spots.size() == count:
 			break
 		var angle := TAU * rng.range_int(0, 3599) / 3600.0
-		var centre := Vector2(cos(angle), sin(angle)) * (maxf(half.x, half.y) + rng.range_int(60, 260) / 10.0)
+		var center := Vector2(cos(angle), sin(angle)) * (maxf(half.x, half.y) + rng.range_int(60, 260) / 10.0)
 		var shards := rng.range_int(OUTCROP_SHARDS.x, OUTCROP_SHARDS.y)
 		var spread := (0.3 + 0.15 * shards) * scale
 		# A shard's tip leans at most SHARD_LENGTH.y * sin(30 degrees) out, plus its radius.
-		if _out_of_field(centre.x, centre.y) < OUTCROP_GAP + spread + SHARD_LENGTH.y * 0.75 * scale \
-				or not _outcrop_clear(centre, spread + 2.0) or not _dry(centre.x, centre.y) \
-				or (biome.kind != "home" and _rise_under(centre, spread + 0.5) > OUTCROP_TREAD):
+		if _out_of_field(center.x, center.y) < OUTCROP_GAP + spread + SHARD_LENGTH.y * 0.75 * scale \
+				or not _outcrop_clear(center, spread + 2.0) or not _dry(center.x, center.y) \
+				or (biome.kind != "home" and _rise_under(center, spread + 0.5) > OUTCROP_TREAD):
 			continue
 		var surf := _shards[(first + outcrop_spots.size()) % _shards.size()]
-		var ground := terrain_height(centre.x, centre.y)
+		var ground := terrain_height(center.x, center.y)
 		for s: int in shards:
 			var offset := Vector2.ZERO
 			var length := lerpf(SHARD_LENGTH.x, SHARD_LENGTH.y, rng.range_int(50, 100) / 100.0) * scale
@@ -1628,13 +1628,13 @@ func _build_outcrops(rng: SeededRng) -> void:
 				length = lerpf(SHARD_LENGTH.x, SHARD_LENGTH.y, rng.range_int(0, 55) / 100.0) * scale
 				tilt = rng.range_int(12, 30)
 				yaw = roundi(rad_to_deg(atan2(offset.x, offset.y)))
-			var foot := centre + offset
+			var foot := center + offset
 			var radius := length * rng.range_int(20, 27) / 100.0
 			var profile := PackedVector2Array([Vector2(radius, 0.0), Vector2(radius, length * 0.68),
 				Vector2(0.0, length)])
 			var base := Vector3(foot.x, terrain_height(foot.x, foot.y) - 0.12 * length, foot.y)
 			mesh.lathe(profile, 6, base, surf, Vector3(tilt, yaw, 0.0))
-		outcrop_spots.append(Vector3(centre.x, ground, centre.y))
+		outcrop_spots.append(Vector3(center.x, ground, center.y))
 	outcrops = _add_mesh(mesh.to_mesh(), true)
 	outcrops_outline = _add_mesh(mesh.to_outline_mesh(), false)
 
@@ -1737,7 +1737,7 @@ func _height(x: float, z: float, with_mesas: bool) -> float:
 	return height
 
 
-## How far across the dry channel's meandering course a point `distance` from the centre lies, in
+## How far across the dry channel's meandering course a point `distance` from the center lies, in
 ## world units, either way.
 func _channel_across(c: int, x: float, z: float, distance: float) -> float:
 	var course := _channels[c].x + CHANNEL_MEANDER * sin(distance / 9.0 + _channels[c].y)
@@ -1767,14 +1767,14 @@ static func _dune_height(out: float, full_out: float) -> float:
 	return lerpf(DUNES_NEAR, DUNES_FAR, smoothstep(full_out, 20.0, out))
 
 
-## Mesa `k`'s outline: its distance from the mesa's centre towards (`dx`, `dz`), irregular.
+## Mesa `k`'s outline: its distance from the mesa's center toward (`dx`, `dz`), irregular.
 func _mesa_edge(k: int, dx: float, dz: float) -> float:
 	var turn := atan2(dz, dx)
 	var phases := _mesa_phases[k]
 	return mesas[k].z * (1.0 + 0.12 * sin(3.0 * turn + phases.x) + 0.06 * sin(5.0 * turn + phases.y))
 
 
-## A crater's height `t` radii from its centre, in radii: a flat floor CRATER_DEPTH deep out to
+## A crater's height `t` radii from its center, in radii: a flat floor CRATER_DEPTH deep out to
 ## 0.45, a wall steepening up to a rim CRATER_RIM high at 1, and a gentler slope outside it.
 static func _crater_profile(t: float) -> float:
 	var height := CRATER_RIM * exp(-pow((t - 1.0) / (0.15 if t < 1.0 else 0.4), 2.0))
@@ -1783,7 +1783,7 @@ static func _crater_profile(t: float) -> float:
 	return height
 
 
-## How much a point is on a crater's floor: 1 within CRATER_FLOOR radii of a crater's centre,
+## How much a point is on a crater's floor: 1 within CRATER_FLOOR radii of a crater's center,
 ## fading out over a tenth of its radius beyond.
 func _crater_floor(x: float, z: float) -> float:
 	for crater: Vector3 in craters:
@@ -1836,7 +1836,7 @@ func _relief(x: float, z: float, out: float, full_out: float) -> float:
 			var pool := smoothstep(0.62, 0.65, _noise_at(x * 0.5 + 91.0, z * 0.5 + 3.0)) * smoothstep(6.0, 10.0, out)
 			return lerpf(height, biome.liquid_level - 0.6, pool)
 		Biome.Relief.GEODE:
-			# Terraces rising outwards from the field in rings, wobbling round it.
+			# Terraces rising outward from the field in rings, wobbling round it.
 			var ring := (out - full_out + 4.0 * (_noise_at(x * 0.4 + 13.0, z * 0.4 + 57.0) - 0.5)) / biome.spacing
 			var steps := clampf(ring, 0.0, GEODE_STEPS)
 			return biome.relief_height / GEODE_STEPS * _stepped(steps, 1.0, GEODE_TREAD) \
@@ -1869,7 +1869,7 @@ static func _stepped(height: float, step: float, tread: float) -> float:
 	return step * (floor_q + smoothstep(tread, 1.0, q - floor_q))
 
 
-## `height` carved down by `carve` (0 to 1) towards a channel's bed under the land's liquid.
+## `height` carved down by `carve` (0 to 1) toward a channel's bed under the land's liquid.
 func _carved(height: float, carve: float) -> float:
 	return height if carve <= 0.0 else lerpf(height, biome.liquid_level - CHANNEL_BED, carve)
 
@@ -1923,13 +1923,13 @@ func _beyond_shore(x: float, z: float, out: float, height: float) -> float:
 ## clear of the mesas, the craters, the cones, the channels (but for a shore's or a lava edge's), the
 ## rocks, the outcrops and each other; a landmark or a mid prop never in the field's corner nearest the
 ## camera within NEAR_CORNER of it, so nothing tall stands between the camera and the field. Each is
-## one of its VARIANTS, built once a battle at scale 1 in the palette's colours, then turned about +Y,
+## one of its VARIANTS, built once a battle at scale 1 in the palette's colors, then turned about +Y,
 ## scaled (PROP_SCALE by role) and set on the lowest ground under it, its arrays merged into one body
 ## and one outline: two draws for all of them. The body casts shadows; the outline does not.
 func _build_props(taken: Array[Vector3]) -> void:
 	var names := SceneryModels.props_of(biome.kind)
 	var rng := SeededRng.new(Sector.mix(PROP_SALT, scenery_seed))
-	var colours := SceneryModels.colours_from(palette)
+	var colors := SceneryModels.colors_from(palette)
 	var half := Vector2(grid_size) * 0.5
 	var built := {}
 	var body := _MergedArrays.new()
@@ -1954,7 +1954,7 @@ func _build_props(taken: Array[Vector3]) -> void:
 			var at := Vector2(cos(angle), sin(angle)) * (maxf(half.x, half.y) + lerpf(reach.x, reach.y, rng.range_int(0, 1000) / 1000.0))
 			var key := "%s:%d" % [name, variant]
 			if not built.has(key):
-				built[key] = SceneryModels.build(name, variant, colours, scenery_seed)
+				built[key] = SceneryModels.build(name, variant, colors, scenery_seed)
 			var prop: SceneryModels.Prop = built[key]
 			# An arch turns its span across the camera's view, so it reads as an arch, not a pillar.
 			if name.ends_with("_arch"):
@@ -2067,9 +2067,9 @@ func _dry_under(at: Vector2, radius: float) -> bool:
 	return true
 
 
-## Surface arrays (vertex, normal, UV, UV2, colour, as LowPolyMesh makes them, unindexed) gathered
+## Surface arrays (vertex, normal, UV, UV2, color, as LowPolyMesh makes them, unindexed) gathered
 ## from many copies of meshes, each copy moved by a transform of a turn about +Y, an even scale and a
-## move: its vertices transformed, its normals turned, and its parts' phases (the colour's alpha, a
+## move: its vertices transformed, its normals turned, and its parts' phases (the color's alpha, a
 ## byte of PHASE_STEPS steps: effects.gdshaderinc's surf_phase) shifted by a number of steps of its
 ## own.
 class _MergedArrays:

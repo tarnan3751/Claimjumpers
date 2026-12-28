@@ -22,7 +22,7 @@ extends RefCounted
 ## A tick: the commands due; the ability phase (BattleAbilities: strikes landing, swarms healing)
 ## and its falls passed on; the unit phase (BattleArmy): the units with a target act, their
 ## falls are passed on, then the units wanting a target get one and act, and their falls are
-## passed on; the unit buckets; the defence phase (BattleCombat); the falls and reveals of that;
+## passed on; the unit buckets; the defense phase (BattleCombat); the falls and reveals of that;
 ## then the clock, and the end:
 ## the timer, 100% destruction, no unit standing and none left to deploy, no ability left and no
 ## strike on its way, or a surrender.
@@ -337,7 +337,7 @@ func building_disabled(id: int) -> bool:
 	return combat.is_disabled(layout.index_of(id), tick)
 
 
-## The unit id a defence is aiming at: the one it last chose to fire on, kept until its next shot
+## The unit id a defense is aiming at: the one it last chose to fire on, kept until its next shot
 ## (BattleCombat.aim), though that unit may have died since; 0 for none, for a building that does
 ## not fire, and once it has fallen. Read-only, for the view's turning heads.
 func building_target(id: int) -> int:
@@ -419,7 +419,7 @@ func result() -> Dictionary:
 ## FNV-1a over everything that changes in a battle: the clock and the commands accepted (not
 ## where the scripted ones have got to, so a battle fed live hashes as its replay does), every
 ## unit's state, path and timers (BattleArmy.hash_into), every building's hull and flags, the
-## defences, shields, shells and disabled timers (BattleCombat.hash_into), the abilities left,
+## defenses, shields, shells and disabled timers (BattleCombat.hash_into), the abilities left,
 ## swarms and strikes (BattleAbilities.hash_into), the falls and reveals passed on, and the loot.
 ## Equal battles hash equal at every tick. Built on request, so it may allocate.
 func state_hash() -> int:

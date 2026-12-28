@@ -4,13 +4,13 @@ extends HarnessScenario
 ## Weapons.Kind, Impact and Death and every trap kind has an entry in Sounds' maps, every kind of
 ## BattleEvents an entry in Sounds.EVENTS, and every key any of them names is in the table.
 ##
-## Then a practice battle against the template base trimmed to one of each defence and trap, the
-## Command Center and the walls beside them (the whole template keeps its defences deep inside, where
+## Then a practice battle against the template base trimmed to one of each defense and trap, the
+## Command Center and the walls beside them (the whole template keeps its defenses deep inside, where
 ## a short battle never reaches them), attacked by every unit type with every ability: the army is
-## deployed in groups beside each defence and each trap, the abilities cast on them, the speed
+## deployed in groups beside each defense and each trap, the abilities cast on them, the speed
 ## toggled, End asked and kept, a deploy refused; then the battle runs to its end (surrendered when
 ## every sound has been heard first). Checked through Audio's counts and the view's loops: each
-## defence's shot and landing, each unit's shot (or its landing when its shot is silent), a wall's
+## defense's shot and landing, each unit's shot (or its landing when its shot is silent), a wall's
 ## crumble, a collapse and its rubble, a death of each kind and its blast, each trap's click and its
 ## own sound, the mega mine's blast TRAP_POP after it springs (real time at the battle's speed), the
 ## shield's rise, hits and fall, the EMP's burst and wakes, the swarm, the strike's marker, bolt and
@@ -24,19 +24,19 @@ extends HarnessScenario
 ## (SHOT_TICK) and its result.
 ## Unchecked: timer_warning, which needs a battle's last ten seconds and this one ends long before.
 
-const DEFENCES: Array[String] = ["laser_turret", "missile_battery", "plasma_mortar", "flak_cannon", "arc_tower",
+const DEFENSES: Array[String] = ["laser_turret", "missile_battery", "plasma_mortar", "flak_cannon", "arc_tower",
 	"cloaked_sentry", "gravity_well", "emp_tower", "railgun", "ion_beam", "orbital_cannon", "shield_generator"]
 const TRAPS: Array[String] = ["proximity_mine", "flak_mine", "mega_mine", "grav_trap"]
 const ARMY := {"ranger": 40, "breacher": 10, "jet_trooper": 16, "brawler": 16, "dune_runner": 8, "skimmer": 8,
 	"siege_walker": 6, "hover_tank": 6, "titan": 3, "gunship": 6, "bomber": 4}
 const ABILITIES := {"repair_swarm": 2, "emp_burst": 2, "orbital_strike": 2}
-## Each trap moved beside the defence its army group attacks, so the group springs it: the ground
+## Each trap moved beside the defense its army group attacks, so the group springs it: the ground
 ## ones by the railgun (the proximity mine) and the laser turret (the grav trap and the mega mine),
 ## the flak mine by the missile battery, which the aircraft attack.
 const TRAP_HOSTS := {"proximity_mine": "railgun", "grav_trap": "laser_turret", "mega_mine": "laser_turret",
 	"flak_mine": "missile_battery"}
 ## No group is deployed beside these: a group there fells the missile battery before its first
-## salvo; the army reaches it from its neighbours, the aircraft over the flak mine on the way.
+## salvo; the army reaches it from its neighbors, the aircraft over the flak mine on the way.
 const UNGUARDED: Array[String] = ["missile_battery"]
 ## Walls kept: those within this many cells of a kept building's footprint.
 const WALL_REACH := 2
@@ -124,19 +124,19 @@ func _check_battle(main: MainScript, audio: Audio) -> void:
 	var seen := {}
 	for building: Dictionary in setup["defender"]["buildings"]:
 		var type: String = building["type"]
-		if (DEFENCES.has(type) or TRAPS.has(type) or type == "command_center") and not seen.has(type):
+		if (DEFENSES.has(type) or TRAPS.has(type) or type == "command_center") and not seen.has(type):
 			seen[type] = true
 			kept.append(building)
 	# The buildings the shield generator's bubble holds, so its pool has something to absorb for.
 	var shield := Vector2.ZERO
 	for building: Dictionary in kept:
 		if building["type"] == "shield_generator":
-			shield = _centre(main, building)
+			shield = _center(main, building)
 	var reach := float(main.catalog.level_stats("shield_generator", 1).get("range_cells", 0))
 	for building: Dictionary in setup["defender"]["buildings"]:
 		var type := str(building["type"])
 		if not kept.has(building) and not TRAPS.has(type) and main.catalog.battle_class(type) != Catalog.CLASS_WALL \
-				and _centre(main, building).distance_to(shield) <= reach:
+				and _center(main, building).distance_to(shield) <= reach:
 			kept.append(building)
 	var walls := 0
 	for building: Dictionary in setup["defender"]["buildings"]:
@@ -144,10 +144,10 @@ func _check_battle(main: MainScript, audio: Audio) -> void:
 			kept.append(building)
 			walls += 1
 	var absent := PackedStringArray()
-	for type: String in DEFENCES + TRAPS:
+	for type: String in DEFENSES + TRAPS:
 		if not seen.has(type):
 			absent.append(type)
-	check(absent.is_empty(), "the template has one of each defence and trap (absent: %s)" % ", ".join(absent))
+	check(absent.is_empty(), "the template has one of each defense and trap (absent: %s)" % ", ".join(absent))
 	say("kept %d buildings, %d of them walls" % [kept.size(), walls])
 	_place_traps(main, kept)
 	setup["defender"]["buildings"] = kept
@@ -172,7 +172,7 @@ func _check_battle(main: MainScript, audio: Audio) -> void:
 	check(hud.is_confirm_open() and audio.play_count(&"confirm_open") > int(counts[&"confirm_open"]),
 		"End asks: confirm_open")
 	hud.keep_button().pressed.emit()
-	# A tap on a defence's cell with a type selected: refused, with its toast's sound.
+	# A tap on a defense's cell with a type selected: refused, with its toast's sound.
 	view.select_unit("ranger")
 	var blocked := _cell(kept[0])
 	view.input.tapped.emit(main.camera.unproject_position(view.field.cell_to_world(blocked, 1)))
@@ -186,14 +186,14 @@ func _check_battle(main: MainScript, audio: Audio) -> void:
 			_mega = BattleMath.whole(building["id"])
 	_megas = audio.play_count(&"mega_blast")
 	_watch_mega(view, audio)
-	# The army in groups beside every defence and trap, round the types.
+	# The army in groups beside every defense and trap, round the types.
 	var left := ARMY.duplicate()
 	var deployed := 0
 	var types: Array = ARMY.keys()
 	var turn := 0
 	for building: Dictionary in kept:
 		var type: String = building["type"]
-		if not (DEFENCES.has(type) or TRAPS.has(type)) or UNGUARDED.has(type):
+		if not (DEFENSES.has(type) or TRAPS.has(type)) or UNGUARDED.has(type):
 			continue
 		var spots := _spots(main, building)
 		for k: int in 8:
@@ -211,8 +211,8 @@ func _check_battle(main: MainScript, audio: Audio) -> void:
 					left[unit] = int(left[unit]) - 1
 					deployed += 1
 					break
-	say("%d units deployed beside %d defences and traps"
-		% [deployed, DEFENCES.size() + TRAPS.size() - UNGUARDED.size()])
+	say("%d units deployed beside %d defenses and traps"
+		% [deployed, DEFENSES.size() + TRAPS.size() - UNGUARDED.size()])
 	# Their sounds come with the step that places them.
 	var ticked := view.sim.tick
 	while view.sim.tick <= ticked + 1:
@@ -224,7 +224,7 @@ func _check_battle(main: MainScript, audio: Audio) -> void:
 		% [audio.play_count(&"deploy_ground") - int(counts[&"deploy_ground"]),
 		audio.play_count(&"deploy_air") - int(counts[&"deploy_air"]), deployed])
 	# The abilities: the strike on the shield generator, the EMP over the laser turret, the swarm
-	# on the army beside the first defence.
+	# on the army beside the first defense.
 	var at := {}
 	for building: Dictionary in kept:
 		at[building["type"]] = _cell(building)
@@ -379,14 +379,14 @@ func _check_dropped(main: MainScript, audio: Audio) -> void:
 		% [audio.scheduled_count(), audio.play_count(&"strike_bolt") - bolts])
 
 
-## The keys the battle must play at least once: every kept defence's shot and landing, every unit's
+## The keys the battle must play at least once: every kept defense's shot and landing, every unit's
 ## shot (its landing when the shot is silent), the hits, the falls, a death of each kind and its
 ## blast, the traps', the shield's, the EMP's, the abilities', the deploys and the loot.
 func _wanted(main: MainScript, kept: Array[Dictionary]) -> Array[StringName]:
 	var wanted: Array[StringName] = []
 	for building: Dictionary in kept:
 		var type: String = building["type"]
-		if DEFENCES.has(type):
+		if DEFENSES.has(type):
 			_want(wanted, Sounds.fire_key(type))
 			_want(wanted, Sounds.land_key(type))
 	for unit: String in ARMY:
@@ -428,7 +428,7 @@ func _loops_missing(view: BattleView, loops: Array[StringName]) -> PackedStringA
 	return missing
 
 
-func _centre(main: MainScript, building: Dictionary) -> Vector2:
+func _center(main: MainScript, building: Dictionary) -> Vector2:
 	return Vector2(_cell(building)) + Vector2.ONE * main.catalog.size_of(str(building["type"])) * 0.5
 
 
@@ -484,11 +484,11 @@ func _mark(taken: Dictionary, cell: Vector2i, size: int) -> void:
 func _spots(main: MainScript, building: Dictionary) -> Array[Vector2i]:
 	var from := _cell(building)
 	var size := main.catalog.size_of(str(building["type"]))
-	var centre := from + Vector2i(size / 2, size / 2)
+	var center := from + Vector2i(size / 2, size / 2)
 	var spots: Array[Vector2i] = []
 	for reach: int in range(1, 10):
 		for dx: int in range(-reach, reach + 1):
 			for dy: int in [-reach, reach]:
-				spots.append(centre + Vector2i(dx, dy))
-				spots.append(centre + Vector2i(dy, dx))
+				spots.append(center + Vector2i(dx, dy))
+				spots.append(center + Vector2i(dy, dx))
 	return spots

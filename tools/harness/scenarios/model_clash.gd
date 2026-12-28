@@ -27,14 +27,14 @@ extends HarnessScenario
 ## - A second pass with BOB applied, where either side has BOB vertices: each such vertex lifted
 ##   along Y by BOB_HEIGHT * sin(TAU * (t / BOB_PERIOD + phase)), as effects.gdshaderinc lifts it
 ##   (its flag the bit Surf.BOB of UV2.y, its phase round(alpha * 255) / 254 of the vertex
-##   colour), on the clock with the parts' poses, at least BOB_SAMPLES samples a BOB period over
+##   color), on the clock with the parts' poses, at least BOB_SAMPLES samples a BOB period over
 ##   at least one. Pairs fail on a crossing; the body's are counted.
 ##
 ## - A moving part that rides another (BuildingModels.RIDES_META, Parts.riding) is posed on the clock
 ##   carried by it, as BuildingView carries it; against the body its own poses are taken with the
 ##   part it rides at rest, and so against the part it rides: counted as for the body ("on its
 ##   carrier"), not paired, since a ring round a barrel is mounted on it.
-## - An aiming part (a moving part with a `muzzle` socket, which BuildingView turns towards its
+## - An aiming part (a moving part with a `muzzle` socket, which BuildingView turns toward its
 ##   target in battle) is also turned through a whole turn about +Y, every SPIN_STEP degrees, about
 ##   its pivot or the pivot of the part it rides (which turns it), and, when it pitches (a
 ##   `trunnion` socket), at every PITCH_STEP of its travel (BattleView.PITCH_LIMITS or
@@ -183,7 +183,7 @@ func _read(mesh: Mesh, shape: Shape, spins: Dictionary = {}) -> void:
 		var arrays := mesh.surface_get_arrays(surface)
 		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var uv2s: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
-		var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 		var custom: Variant = arrays[Mesh.ARRAY_CUSTOM0]
 		var spin_data: PackedFloat32Array = custom if typeof(custom) == TYPE_PACKED_FLOAT32_ARRAY else PackedFloat32Array()
 		var custom3: Variant = arrays[Mesh.ARRAY_CUSTOM3]
@@ -203,9 +203,9 @@ func _read(mesh: Mesh, shape: Shape, spins: Dictionary = {}) -> void:
 				var entry: Array = spins[key]
 				into = entry[0]
 				origin = into.pivot
-				_add_triangle(into, entry[1], vertices, uv2s, colours, k, origin)
+				_add_triangle(into, entry[1], vertices, uv2s, colors, k, origin)
 				continue
-			_add_triangle(into, seen, vertices, uv2s, colours, k, origin)
+			_add_triangle(into, seen, vertices, uv2s, colors, k, origin)
 	_bound(shape)
 	for entry: Array in spins.values():
 		_bound(entry[0])
@@ -214,7 +214,7 @@ func _read(mesh: Mesh, shape: Shape, spins: Dictionary = {}) -> void:
 ## Adds the triangle at corner `k` to `shape`, moved by -`origin`, with its edges not yet `seen`
 ## and its BOB corners.
 func _add_triangle(shape: Shape, seen: Dictionary, vertices: PackedVector3Array, uv2s: PackedVector2Array,
-		colours: PackedColorArray, k: int, origin: Vector3) -> void:
+		colors: PackedColorArray, k: int, origin: Vector3) -> void:
 	var base := shape.points.size()
 	# A bobbing triangle's edges stay apart from a still one's along the same corners.
 	var bobs := (roundi(uv2s[k].y) & Surf.BOB) != 0
@@ -222,7 +222,7 @@ func _add_triangle(shape: Shape, seen: Dictionary, vertices: PackedVector3Array,
 		shape.points.append(vertices[k + corner] - origin)
 		if bobs:
 			shape.bob.append(base + corner)
-			shape.phases.append(roundf(colours[k + corner].a * 255.0) / 254.0)
+			shape.phases.append(roundf(colors[k + corner].a * 255.0) / 254.0)
 	for side: int in 3:
 		var a := base + side
 		var b := base + (side + 1) % 3

@@ -1,10 +1,10 @@
 class_name WallMesh
 extends Node3D
 ## Every finished wall of the base drawn as one merged mesh: each wall is the piece of its
-## level and neighbour mask (models/walls.gd), so a painted line reads as one barrier and
+## level and neighbor mask (models/walls.gd), so a painted line reads as one barrier and
 ## corners, T-junctions and crossings join. Two walls connect when they share a cell edge,
-## whatever their levels; diagonal walls do not. Where a neighbour's solid segment stands lower
-## (WallModels.solid_top), the piece's segment towards it ends in an inked step (its lower
+## whatever their levels; diagonal walls do not. Where a neighbor's solid segment stands lower
+## (WallModels.solid_top), the piece's segment toward it ends in an inked step (its lower
 ## mask). A wall under upgrade keeps its finished level's piece.
 ##
 ## BaseView owns one and rebuilds it only when the set of walls it draws changes, once a frame
@@ -73,13 +73,13 @@ func rebuild_cells(catalog: Catalog, levels: Dictionary[Vector2i, int]) -> void:
 	outline.mesh = outlines.to_mesh(MaterialKit.ink())
 
 
-## The neighbour mask (WallModels' bits) of the wall drawn on `cell`, -1 when none is.
+## The neighbor mask (WallModels' bits) of the wall drawn on `cell`, -1 when none is.
 func mask_at(cell: Vector2i) -> int:
 	if not _levels.has(cell):
 		return -1
 	var mask := 0
-	for bit: int in WallModels.NEIGHBOURS.size():
-		if _levels.has(cell + WallModels.NEIGHBOURS[bit]):
+	for bit: int in WallModels.NEIGHBORS.size():
+		if _levels.has(cell + WallModels.NEIGHBORS[bit]):
 			mask |= 1 << bit
 	return mask
 
@@ -89,9 +89,9 @@ func mask_at(cell: Vector2i) -> int:
 func _lower_mask_at(cell: Vector2i) -> int:
 	var own := WallModels.solid_top(_levels[cell])
 	var mask := 0
-	for bit: int in WallModels.NEIGHBOURS.size():
-		var neighbour := cell + WallModels.NEIGHBOURS[bit]
-		if _levels.has(neighbour) and WallModels.solid_top(_levels[neighbour]) < own:
+	for bit: int in WallModels.NEIGHBORS.size():
+		var neighbor := cell + WallModels.NEIGHBORS[bit]
+		if _levels.has(neighbor) and WallModels.solid_top(_levels[neighbor]) < own:
 			mask |= 1 << bit
 	return mask
 

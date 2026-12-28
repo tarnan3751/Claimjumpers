@@ -4,7 +4,7 @@
 // variants in one of eight orientations, with the lean of its marks lit from the sun.
 //
 // The field texture (assets/textures/field.png, tools/gen_textures.gd, _draw_field) is an atlas of
-// four tiles, quadrant column + 2 row, which holds weights, not colours: R and G the surface's
+// four tiles, quadrant column + 2 row, which holds weights, not colors: R and G the surface's
 // lean across the tile (0.5 flat, 0 and 1 a full lean either way), B ink, A tone (0.5 neutral).
 // Every channel is flat along a tile's edges, so nothing shows where one tile meets the next.
 
@@ -79,8 +79,8 @@ vec4 field_marks(sampler2D atlas, vec2 cell, float tile_cells, vec2 hashes, bool
 }
 
 // `albedo` with the marks of `marks` (a texel of the atlas, from field_marks with `turn`) on it:
-// the tone mixes towards `dark` below 0.5 and towards `light` above it; the lean, turned back into
-// the cells' axes, lit from `sun_across`: the side leaning towards the sun takes `light`, the side
+// the tone mixes toward `dark` below 0.5 and toward `light` above it; the lean, turned back into
+// the cells' axes, lit from `sun_across`: the side leaning toward the sun takes `light`, the side
 // leaning away `dark`; then the ink.
 vec3 shade_marks(vec3 albedo, vec4 marks, mat2 turn, vec2 sun_across, vec3 light, vec3 dark, vec3 ink) {
 	albedo = mix(albedo, dark, clamp(1.0 - 2.0 * marks.a, 0.0, 1.0));

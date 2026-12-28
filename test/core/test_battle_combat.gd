@@ -1,5 +1,5 @@
 extends TestCase
-## Damage in battle: unit attacks, splash and self-destruction; defences, shells, shields, the
+## Damage in battle: unit attacks, splash and self-destruction; defenses, shells, shields, the
 ## gravity well, the EMP, the cloaked sentry and the traps.
 
 const Fixtures := preload("res://test/support/fixtures.gd")
@@ -34,7 +34,7 @@ func test_damage_percent_and_level() -> void:
 
 
 func test_splash_hits_every_building_near_the_target() -> void:
-	# The bomber's target is the turret; the wall beside it is within 1000 of its centre, the
+	# The bomber's target is the turret; the wall beside it is within 1000 of its center, the
 	# far academy is not.
 	var sim := Fixtures.battle([["command_center", 0, 18], ["turret", 10, 10], ["wall", 11, 10],
 		["academy", 13, 10]], {"bomber": 1}, [Fixtures.deploy(0, "bomber", 10, 16)])
@@ -55,7 +55,7 @@ func test_a_self_destructing_unit_is_spent_by_its_hit() -> void:
 	assert_eq(sim.result()["deployed"], {"breaker": 1})
 
 
-func test_a_defence_fires_every_fire_ms() -> void:
+func test_a_defense_fires_every_fire_ms() -> void:
 	var sim := Fixtures.battle([["command_center", 0, 18], ["turret", 10, 10]], {"hunter": 1},
 		[Fixtures.deploy(0, "hunter", 10, 13)])
 	_step(sim, 1)
@@ -78,7 +78,7 @@ func test_a_shell_lands_later_where_it_was_aimed() -> void:
 	for i: int in sim.events.count:
 		landed = landed or sim.events.kind[i] == BattleEvents.SHELL_LAND
 	assert_true(landed)
-	# The hunter walks 25 units a tick: 500 off its cell centre, within the splash.
+	# The hunter walks 25 units a tick: 500 off its cell center, within the splash.
 	assert_eq(sim.unit_hp(1), 980)
 	# A fast unit gets out of the way: the drone is air, so use a raider at speed 2000.
 	sim = Fixtures.battle([["command_center", 0, 18], ["mortar", 10, 10], ["silo", 2, 15]], {"raider": 1},
@@ -120,7 +120,7 @@ func test_a_shield_recharges_after_its_delay() -> void:
 
 
 func test_two_shields_drain_the_lower_id_first_and_fall() -> void:
-	# Both cover the lab and each other (centres 2.8 cells apart, range 3).
+	# Both cover the lab and each other (centers 2.8 cells apart, range 3).
 	var sim := Fixtures.battle([["command_center", 0, 18], ["lab", 10, 10], ["shield", 12, 10],
 		["shield", 10, 12]], {"melee": 1})
 	sim.combat.damage_building(1, 150)

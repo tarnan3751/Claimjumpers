@@ -1,7 +1,7 @@
 # The sound pass (2026-10-29)
 
 The record of the sound pass, done after the UI pass. Its scope: specific, well-made generated sounds
-for the defences, the army, shooting, explosions and impacts; sound effects across the game for opening
+for the defenses, the army, shooting, explosions and impacts; sound effects across the game for opening
 menus, starting battles and tapping buildings, and for any other moment that should sound; free music
 for combat and the base that fits the game's style and setting; and a review for gaps (missing sounds,
 stutters, hitches) before delivery. `docs/project_overview.md` §3.1 holds the
@@ -30,7 +30,7 @@ three hook lanes on it, each reviewed.
 - **Silent testing.** A rule from the first day: no test sound through the Mac's
   speakers. `tools/harness/run.sh` runs every scenario on Godot's Dummy audio driver, on which players
   play and finish as on a real one; `--audible` exists for a person listening and no lane uses it.
-- **The music**, chosen from 17 CC0 candidates downloaded with their licence records and compared on a
+- **The music**, chosen from 17 CC0 candidates downloaded with their license records and compared on a
   page of 60 s loudness-matched previews: the Gravity Turn pair (vitalezzz, calm for the base, action
   for battle, written to crossfade). The CC0 victory sting was not used; the sting is generated. The composer's lossless loop files, kept whole (bar-exact: 96 and 176 bars at
   130 BPM), a 10 ms tail fade, -18 and -16 LUFS, Ogg Vorbis through `oggenc`, `LICENSES.md` beside
@@ -100,7 +100,7 @@ whine was waiting).
 
 Recorded in `docs/project_overview.md` §3.1, in short:
 
-- **Hybrid**: effects generated in code at build time, music free under CC0 with the licence beside
+- **Hybrid**: effects generated in code at build time, music free under CC0 with the license beside
   the file; the stings and the ambience generated, so every short sound is one voice in one identity.
 - **The identity** is written down and every recipe is held to it; nothing harsh for its own sake.
 - **No runtime synthesis**: WAVs rendered by a tool script, imported as PCM, loaded by path.

@@ -15,7 +15,7 @@ const LIT := 0
 const UNLIT := 1
 ## Lit, with the cel specular disc.
 const GLOSSY := 2
-## The colour swells and fades on a slow sine: cores, lenses, beacons.
+## The color swells and fades on a slow sine: cores, lenses, beacons.
 const PULSE := 4
 ## A hard blink, dim between: warning lamps; phases k/n chase round a ring.
 const BLINK := 8
@@ -59,18 +59,18 @@ const SPREAD := 32768
 const SWELL := 65536
 ## A lightning arc's ribbon (LowPolyMesh.ribbon, Parts.arc): with LIGHTNING, its shake is keyed on
 ## its texture V, the length along the arc, so the ribbons' corners shake together, and it is
-## whitened towards its middle across U. Set by ribbon(), never by a Surf.
+## whitened toward its middle across U. Set by ribbon(), never by a Surf.
 const RIBBON := 131072
 ## A small part shaded in solid tones: its shadow band and the cast shadow over it without the
 ## halftone's dots, the cast shadow's edge a short ramp rather than a dot screen. For a figure's
 ## limbs, hands and feet and their plates, a few pixels wide at the play camera, where the 4 px dots
-## and the shadow map's texels broke a part into grey speckle.
+## and the shadow map's texels broke a part into gray speckle.
 const SOLID := 262144
 ## A troop's part (LowPolyMesh.deep): with RIG, its vertices carry four joints, not two (Rig, **the
 ## troops' rig**), and the gait's hop and sway leave it alone, its body moving by its rig. Set by
 ## LowPolyMesh, never by a Surf.
 const RIG_DEEP := 524288
-## A muzzle flash on a troop's gun (LowPolyMesh.star): a star collapsed onto its centre, posed with
+## A muzzle flash on a troop's gun (LowPolyMesh.star): a star collapsed onto its center, posed with
 ## its part and opened facing the camera by the shot's flash (Rig.flash_amount). Set by star(), never
 ## by a Surf.
 const STAR := 1048576
@@ -79,7 +79,7 @@ const NO_OUTLINE := FLICKER | JITTER | HOLO
 
 ## A MaterialKit.Layer.
 var layer: int = MaterialKit.Layer.FLAT
-## sRGB; multiplies the layer. White for the fixed-colour layers (hazard, solar).
+## sRGB; multiplies the layer. White for the fixed-color layers (hazard, solar).
 var tint: Color = Color.WHITE
 ## Texture repeats per world unit.
 var uv_scale: float = 1.0

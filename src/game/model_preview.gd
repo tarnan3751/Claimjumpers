@@ -373,8 +373,8 @@ func _stage(job: PictureJob) -> void:
 			high = high.max(on_view)
 	var extent := high - low
 	_camera.size = maxf(extent.x, extent.y) * (1.0 + 2.0 * MARGIN)
-	var centre := (low + high) / 2.0
-	_camera.position = view.x * centre.x + view.y * centre.y + view.z * CAMERA_DISTANCE
+	var center := (low + high) / 2.0
+	_camera.position = view.x * center.x + view.y * center.y + view.z * CAMERA_DISTANCE
 	# A node's transform reaches the renderer with the frame's transforms, after every _process: a draw
 	# made within this frame would frame the model as the last one was and leave its moved parts where
 	# they were made. The camera's and the model's are handed over now.

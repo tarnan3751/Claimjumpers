@@ -51,7 +51,7 @@ const CLAIMED := ["hash", "loot", "stars", "destruction", "ticks", "deployed"]
 ## `result` is the run's own, which stands whatever was claimed; `matches` is whether the claim
 ## agrees with it on every part in CLAIMED (its other keys are not read, and a claim that cannot be
 ## read is one that does not agree: it never decides the result); `refused` is "" or an ERR_* code
-## when the setup cannot be honoured, and then `result` is empty and `matches` false. A list of
+## when the setup cannot be honored, and then `result` is empty and `matches` false. A list of
 ## commands cut short is a battle like any other: it runs on to its end with what was deployed.
 static func run(catalog: Catalog, setup: Dictionary, claimed: Dictionary) -> Dictionary:
 	# Longer than any battle's: refused before the list is read. What was brought is checked below.

@@ -3,17 +3,17 @@ render_mode ambient_light_disabled;
 
 // A planet's liquid round its land (BaseView._build_liquid; docs/reference/art-style.md, **A
 // planet's land**): a flat sheet at the liquid's level, only where the ground lies under it, never
-// under the field. Its vertex colour's alpha is how deep the ground lies below the surface there
+// under the field. Its vertex color's alpha is how deep the ground lies below the surface there
 // (depth_range units at 1), so its shore is known without reading the depth buffer. Lit by the
 // toon's light() (toon_common), its bands and halftone, like the ground. By `mode`:
-// - 0, water: the sea's own colour, depth told in flat bands that follow the shore as contours (a
+// - 0, water: the sea's own color, depth told in flat bands that follow the shore as contours (a
 //   scalloped foam line lapping in and out with an ink edge at the shore, pale shallows, a lighter
-//   mid, the open sea); two or three foam rings running in towards every shore and stack; over it
+//   mid, the open sea); two or three foam rings running in toward every shore and stack; over it
 //   all the caustic net, thin pale lines joining into cells, in two layers that drift and bend
 //   against each other;
 // - 1, lava: lit from within, a dark crust line at the shore and dark crust streaks;
 // - 2, a cloud sea's deep (BaseView._build_deep), under its clouds (CloudSea): the giant's own
-//   colours in long soft bands streaming with the wind and wound round two eddies. The clouds
+//   colors in long soft bands streaming with the wind and wound round two eddies. The clouds
 //   cover it but for the frames in which their pictures are made.
 // The water's marks (assets/textures/liquid_marks.png, tools/gen_textures.gd): R unused, G the
 // caustic net's distance to its cells' edges, B the foam's scallops, A a smooth noise. Fragment
@@ -37,7 +37,7 @@ uniform vec4 ink_color : source_color = vec4(0.106, 0.102, 0.18, 1.0);
 uniform vec2 drift = vec2(0.7, 0.7);
 // The eddies a cloud sea's deep's bands wind round, (x, z) each, in world units.
 uniform vec4 eddies = vec4(30.0, -40.0, -50.0, 20.0);
-// The depth the vertex colour's alpha spans, in units (lava's 2, as it was; BaseView sets it).
+// The depth the vertex color's alpha spans, in units (lava's 2, as it was; BaseView sets it).
 uniform float depth_range = 3.0;
 
 // Lava's, as it was.
@@ -102,12 +102,12 @@ void vertex() {
 vec2 swirl(vec2 p, float turn, out float angle) {
 	angle = 0.0;
 	for (int k = 0; k < 2; k++) {
-		vec2 centre = k == 0 ? eddies.xy : eddies.zw;
-		vec2 d = p - centre;
+		vec2 center = k == 0 ? eddies.xy : eddies.zw;
+		vec2 d = p - center;
 		float a = (turn + anim_time * EDDY_SPIN * (k == 0 ? 1.0 : -1.0)) * exp(-dot(d, d) / (EDDY_REACH * EDDY_REACH));
 		float c = cos(a);
 		float s = sin(a);
-		p = centre + vec2(c * d.x - s * d.y, s * d.x + c * d.y);
+		p = center + vec2(c * d.x - s * d.y, s * d.x + c * d.y);
 		angle += a;
 	}
 	return p;
@@ -123,20 +123,20 @@ void fragment() {
 	vec2 p = world_pos.xz;
 	vec2 along = normalize(drift);
 	vec2 across = vec2(-along.y, along.x);
-	vec3 colour;
+	vec3 color;
 	if (mode == 1) {
 		vec2 flow = p - drift * anim_time * SPEED;
 		vec2 q = vec2(dot(flow, along) * 0.3, dot(flow, across) * 2.2);
 		float streak = step(0.84, value_noise(q));
-		colour = mix(shallow.rgb, deep.rgb, step(SHALLOW, depth));
+		color = mix(shallow.rgb, deep.rgb, step(SHALLOW, depth));
 		vec3 line = mix(ink_color.rgb, deep.rgb, 0.25);
-		colour = mix(colour, ink_color.rgb, streak * 0.35);
+		color = mix(color, ink_color.rgb, streak * 0.35);
 		float shore = 1.0 - smoothstep(EDGE * 0.6, EDGE, depth);
-		colour = mix(colour, line, shore);
-		EMISSION = colour * (1.0 - shore) * 0.8;
+		color = mix(color, line, shore);
+		EMISSION = color * (1.0 - shore) * 0.8;
 	} else if (mode == 0) {
 		// The bands, by depth.
-		colour = depth < SHALLOWS ? shallow.rgb : (depth < MID ? mid.rgb : deep.rgb);
+		color = depth < SHALLOWS ? shallow.rgb : (depth < MID ? mid.rgb : deep.rgb);
 		// The caustic net: two layers of cells, drifting apart and bent by one slow noise in
 		// different ways, so the net deforms as it goes.
 		float bend = texture(marks, p / BEND_TILE + vec2(anim_time, -0.7 * anim_time) * BEND_SPEED).a - 0.5;
@@ -153,19 +153,19 @@ void fragment() {
 		float lively = mix(CALM, 1.0, smoothstep(-0.12, 0.12, bend));
 		float by_depth = depth < SHALLOWS ? 1.0 : (depth < MID ? NET_MID : NET_DEEP);
 		float far_out = 1.0 - FAR_FADE * smoothstep(FAR_ZOOM.x, FAR_ZOOM.y, fwidth(p.x));
-		colour = mix(colour, mix(colour, edge.rgb, CAUSTIC_SHOW),
+		color = mix(color, mix(color, edge.rgb, CAUSTIC_SHOW),
 			net * smoothstep(0.15, 0.4, depth) * lively * by_depth * far_out);
-		// Two or three foam rings running in towards the shore, past the foam line.
+		// Two or three foam rings running in toward the shore, past the foam line.
 		float lap = 0.5 + 0.5 * sin(anim_time * LAP_SPEED + bend * 12.0);
 		float foam = FOAM + FOAM_LAP * lap + SCALLOP_PUSH * texture(marks, p / SCALLOP_TILE).b;
 		float ring_phase = fract(depth / RING_SPACING + anim_time * RING_SPEED);
 		float ring = band_line(ring_phase, RING_WIDTH) * step(foam + 0.05, depth)
 			* (1.0 - smoothstep(RING_REACH * 0.6, RING_REACH, depth));
-		colour = mix(colour, edge.rgb, ring * 0.8);
+		color = mix(color, edge.rgb, ring * 0.8);
 		// The foam line at the shore, its outer edge scalloped and lapping, and an ink edge where the
 		// water meets the land.
-		colour = mix(colour, edge.rgb, band_line(depth, foam));
-		colour = mix(colour, ink_color.rgb, 1.0 - smoothstep(0.015, 0.03, depth));
+		color = mix(color, edge.rgb, band_line(depth, foam));
+		color = mix(color, ink_color.rgb, 1.0 - smoothstep(0.015, 0.03, depth));
 	} else if (mode < 0) {
 		// Never taken, and not dead code: keep it. A spatial shader that holds a discard anywhere is
 		// left out of the renderer's depth prepass, as this one always was while the cloud deck
@@ -185,9 +185,9 @@ void fragment() {
 		float waver = texture(marks, (q - along * anim_time * BAND_SPEED) / 80.0).a;
 		float v = fract((dot(q, across) / BAND + BAND_WAVER * waver) * 0.5);
 		float second = smoothstep(0.5 - BAND_SOFT, 0.5, v) * (1.0 - smoothstep(1.0 - BAND_SOFT, 1.0, v));
-		colour = mix(deep.rgb, deep_band.rgb, second);
+		color = mix(deep.rgb, deep_band.rgb, second);
 	}
-	ALBEDO = colour;
+	ALBEDO = color;
 	SPECULAR = 0.0;
 	ROUGHNESS = 1.0;
 }

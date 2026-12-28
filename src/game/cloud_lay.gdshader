@@ -19,7 +19,7 @@ render_mode blend_disabled;
 // layout's heights, but a smooth lookup of 8-bit channels is only so fine, and the difference of two
 // heights near each other is then ragged on a gentle slope; the rise kept as itself is not.
 
-#include "cloud_maths.gdshaderinc"
+#include "cloud_math.gdshaderinc"
 
 uniform sampler2D pieces : filter_nearest, repeat_disable;
 uniform int seed = 0;

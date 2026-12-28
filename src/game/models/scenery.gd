@@ -4,17 +4,17 @@ extends RefCounted
 ## **Scenery**): three or four props for each of the ten kinds of target planet (the bodies of
 ## models/planets.gd), each prop a different role so a kind's land has rhythm: a LANDMARK the eye
 ## finds first, a MID prop repeated, a SMALL one scattered, and where it suits a LOW one lying on the
-## ground. The props are the planet's in shape as well as colour: sandstone arches and bones on a
+## ground. The props are the planet's in shape as well as color: sandstone arches and bones on a
 ## desert, sea stacks and coral by an ocean, buttressed trees and giant ferns in a jungle, tethered
 ## floating shards and vents on a giant, seracs on ice, basalt and glowing vents on a molten world,
 ## crystal arches and geodes on a crystal one, thrust-up ledges and floating chunks on a shattered
 ## one, giant caps and puffballs on a fungal one; a rock world keeps the home's family of boulders.
 ##
-## build(prop, variant, colours, seed, scale) makes one: VARIANTS shapes a prop (the variant picks
+## build(prop, variant, colors, seed, scale) makes one: VARIANTS shapes a prop (the variant picks
 ## the build, the seed varies it), the same arguments always the same mesh (SeededRng, no clock). Its
-## colours come from the planet's landscape palette by rule (colours_of, from GroundPalette),
+## colors come from the planet's landscape palette by rule (colors_of, from GroundPalette),
 ## so two jungles of different planets are different jungles. A prop is one body on the kit's toon
-## material, its colours in the vertex data (Surf tints, as the rocks'), and its ink outline,
+## material, its colors in the vertex data (Surf tints, as the rocks'), and its ink outline,
 ## upright: only ever turned about +Y and scaled evenly, so a MultiMesh of it, or its arrays merged
 ## into one mesh, draws it as built. Its origin is on the ground at its middle, +Y up; every part
 ## standing on the ground reaches SINK below it, so it sits into uneven ground, and nothing reaches
@@ -94,7 +94,7 @@ const INFO := {
 	"spore_stalks": [Role.SMALL, true, false, 0.7, 1.45],
 	"shelf_stump": [Role.MID, true, false, 1.45, 1.55],
 }
-## Ice's hue, OK HSL: a pale blue whatever the planet's colours, so ice reads as ice.
+## Ice's hue, OK HSL: a pale blue whatever the planet's colors, so ice reads as ice.
 const ICE_HUE := 0.66
 ## The props drawn larger than they are built, so they read at the battle's zoom: their size times
 ## this before the caller's scale.
@@ -103,16 +103,16 @@ const GROWN := {"spiny_plant": 1.3, "reeds": 1.25, "shell": 1.35}
 const SALT := 0x5CE7E2
 
 
-## The colours a kind's props are painted in: the landscape's roles (GroundPalette: the terrain's
+## The colors a kind's props are painted in: the landscape's roles (GroundPalette: the terrain's
 ## ground and its light and dark, the rocks', the outcrops' three glows) and what the props need
 ## beyond them, derived from those by rule in OK HSL, the hue the planet's: `life`, foliage, coral and
 ## caps, the ground's hue vivid, and `life_dark` under it; `accent`, flowers and spots, the rocks' hue
 ## vivid and light; `pale`, bone, snow, shells and stalks, the ground's hue near white; `deep`, basalt,
-## bark and cables, the rocks' hue dark but never grey; `ice`, pale blue-white whatever the planet
+## bark and cables, the rocks' hue dark but never gray; `ice`, pale blue-white whatever the planet
 ## (ICE_HUE), and `ice_shade` under it, a hint of the ground's hue in it; `lava`, the first glow's hue
 ## at full saturation and bright, and `hot`, its white-hot heart, near white: a molten world's lava may
 ## be any hue, so it reads hot by value and saturation, not by hue.
-class Colours:
+class Colors:
 	var ground := Color.WHITE
 	var ground_light := Color.WHITE
 	var ground_dark := Color.WHITE
@@ -131,7 +131,7 @@ class Colours:
 
 
 ## One built prop: what it is, its body's and its outline's surface arrays (the kit's layout:
-## vertex, normal, UV, UV2, colour), its body triangles, and its measures from its vertices: how far
+## vertex, normal, UV, UV2, color), its body triangles, and its measures from its vertices: how far
 ## its footprint reaches from the origin, how high it stands, how low it reaches (-SINK times its
 ## scale at most), and whether any part floats (bobs).
 class Prop:
@@ -177,15 +177,15 @@ static func role_of(prop: String) -> Role:
 	return (INFO[prop] as Array)[0]
 
 
-## The colours of the props on `seed`'s target planet: from its landscape (GroundPalette.of_planet).
-static func colours_of(seed: int) -> Colours:
-	return colours_from(GroundPalette.of_planet(seed))
+## The colors of the props on `seed`'s target planet: from its landscape (GroundPalette.of_planet).
+static func colors_of(seed: int) -> Colors:
+	return colors_from(GroundPalette.of_planet(seed))
 
 
-## The props' colours from a landscape's palette, by the rule in Colours' header (the home's, from
+## The props' colors from a landscape's palette, by the rule in Colors' header (the home's, from
 ## GroundPalette.new(), for a gallery).
-static func colours_from(palette: GroundPalette) -> Colours:
-	var c := Colours.new()
+static func colors_from(palette: GroundPalette) -> Colors:
+	var c := Colors.new()
 	c.ground = palette.terrain
 	c.ground_light = palette.terrain_light
 	c.ground_dark = palette.terrain_dark
@@ -206,9 +206,9 @@ static func colours_from(palette: GroundPalette) -> Colours:
 	return c
 
 
-## Prop `prop` (PROPS), its `variant` (0 to VARIANTS - 1) varied by `seed`, in `colours`, `scale`
+## Prop `prop` (PROPS), its `variant` (0 to VARIANTS - 1) varied by `seed`, in `colors`, `scale`
 ## times its size. The same arguments always give the same prop. Any thread.
-static func build(prop: String, variant: int, colours: Colours, seed: int = 0, scale: float = 1.0) -> Prop:
+static func build(prop: String, variant: int, colors: Colors, seed: int = 0, scale: float = 1.0) -> Prop:
 	var info: Array = INFO[prop]
 	var made := Prop.new()
 	made.name = prop
@@ -221,7 +221,7 @@ static func build(prop: String, variant: int, colours: Colours, seed: int = 0, s
 	var rng := SeededRng.new(Sector.mix(Sector.mix(Sector.mix(SALT, index), made.variant), seed))
 	var m := LowPolyMesh.new()
 	m.upright = true
-	_build(m, prop, made.variant, rng, colours)
+	_build(m, prop, made.variant, rng, colors)
 	made.body = m.to_arrays()
 	made.outline = m.to_outline_arrays()
 	made.triangles = m.triangle_count()
@@ -248,7 +248,7 @@ static func build(prop: String, variant: int, colours: Colours, seed: int = 0, s
 	return made
 
 
-static func _build(m: LowPolyMesh, prop: String, v: int, rng: SeededRng, c: Colours) -> void:
+static func _build(m: LowPolyMesh, prop: String, v: int, rng: SeededRng, c: Colors) -> void:
 	match prop:
 		"split_monolith": _split_monolith(m, v, rng, c)
 		"boulder_pile": _boulder_pile(m, v, rng, c)
@@ -332,16 +332,16 @@ static func _tri(m: LowPolyMesh, a: Vector3, b: Vector3, c: Vector3, inside: Vec
 		m.triangle(a, b, c, s)
 
 
-## A ring of `sides` corners round `centre`, `radius` out, its corners' radii and angles jittered by
+## A ring of `sides` corners round `center`, `radius` out, its corners' radii and angles jittered by
 ## `jitter` (a share), stretched by `stretch` along its own x and z, then turned `yaw` radians.
-static func _ring(centre: Vector3, radius: float, sides: int, rng: SeededRng, jitter: float,
+static func _ring(center: Vector3, radius: float, sides: int, rng: SeededRng, jitter: float,
 		stretch: Vector2 = Vector2.ONE, yaw: float = 0.0) -> PackedVector3Array:
 	var ring := PackedVector3Array()
 	for j: int in sides:
 		var angle := TAU * (j + _f(rng, -0.5, 0.5) * jitter) / sides
 		var r := radius * (1.0 + _f(rng, -1.0, 1.0) * jitter)
 		var local := Vector2(cos(angle) * r * stretch.x, sin(angle) * r * stretch.y).rotated(-yaw)
-		ring.append(centre + Vector3(local.x, 0.0, local.y))
+		ring.append(center + Vector3(local.x, 0.0, local.y))
 	return ring
 
 
@@ -367,19 +367,19 @@ static func _band(m: LowPolyMesh, lower: PackedVector3Array, upper: PackedVector
 static func _stack(m: LowPolyMesh, rng: SeededRng, foot: Vector3, rings: Array[Vector4], sides: int, jitter: float,
 		surfs: Array[Surf], top: Surf, yaw: float = 0.0, stretch: Vector2 = Vector2.ONE) -> void:
 	var made: Array[PackedVector3Array] = []
-	var centres := PackedVector3Array()
+	var centers := PackedVector3Array()
 	for ring: Vector4 in rings:
 		var off := Vector2(ring.z, ring.w).rotated(-yaw)
-		var centre := foot + Vector3(off.x, ring.y, off.y)
-		centres.append(centre)
+		var center := foot + Vector3(off.x, ring.y, off.y)
+		centers.append(center)
 		if ring.x <= 0.0:
-			made.append(PackedVector3Array([centre]))
+			made.append(PackedVector3Array([center]))
 		else:
-			made.append(_ring(centre, ring.x, sides, rng, jitter, stretch, yaw))
+			made.append(_ring(center, ring.x, sides, rng, jitter, stretch, yaw))
 	for i: int in made.size() - 1:
-		_band(m, made[i], made[i + 1], surfs[mini(i, surfs.size() - 1)], (centres[i] + centres[i + 1]) * 0.5)
+		_band(m, made[i], made[i + 1], surfs[mini(i, surfs.size() - 1)], (centers[i] + centers[i + 1]) * 0.5)
 	if top != null and made[made.size() - 1].size() > 1:
-		var last := centres[centres.size() - 1]
+		var last := centers[centers.size() - 1]
 		_band(m, made[made.size() - 1], PackedVector3Array([last]), top, last - Vector3.UP)
 
 
@@ -457,14 +457,14 @@ static func _blade(m: LowPolyMesh, base: Vector3, mid: Vector3, tip: Vector3, wi
 
 
 ## A crystal: `sides` round, `radius` wide, `length` long, its point cut at 0.68 of it, from `foot`
-## SINK down, leaning `tilt` degrees towards `yaw` degrees.
+## SINK down, leaning `tilt` degrees toward `yaw` degrees.
 static func _shard(m: LowPolyMesh, foot: Vector3, length: float, radius: float, sides: int, s: Surf, tilt: float,
 		yaw: float) -> void:
 	m.lathe(PackedVector2Array([Vector2(radius, 0), Vector2(radius, length * 0.68), Vector2(0, length)]), sides,
 		foot - Vector3(0, SINK, 0), s, Vector3(tilt, yaw, 0))
 
 
-## A point `distance` out at `degrees` round +Y from `centre`'s height `y`.
+## A point `distance` out at `degrees` round +Y from `center`'s height `y`.
 static func _at(distance: float, degrees: float, y: float) -> Vector3:
 	return Parts.around(distance, degrees, y)
 
@@ -499,12 +499,12 @@ static func _crack(m: LowPolyMesh, rng: SeededRng, from: Vector3, to: Vector3, w
 
 
 ## Lava, flat on the ground or down a slope, along `points`: a wide flat body in the lava's bright
-## rim colour (`Colours.lava`, unlit, pulsing) `width` across, tapering round at both ends, a flat
-## near-white core (`Colours.hot`) half as wide along its middle just over it, and dark crust only as
+## rim color (`Colors.lava`, unlit, pulsing) `width` across, tapering round at both ends, a flat
+## near-white core (`Colors.hot`) half as wide along its middle just over it, and dark crust only as
 ## a skirt down its two edges to the ground. `ups` is each point's up (the ground's normal there).
 ## 8 faces a segment.
 static func _lava_strip(m: LowPolyMesh, points: PackedVector3Array, ups: PackedVector3Array, width: float,
-		c: Colours, phase: float = 0.0) -> void:
+		c: Colors, phase: float = 0.0) -> void:
 	var body := Surf.make(MaterialKit.Layer.GLOW, c.lava, 1.0, Surf.UNLIT | Surf.PULSE, false, false, phase)
 	var core := Surf.make(MaterialKit.Layer.GLOW, c.hot, 1.0, Surf.UNLIT | Surf.PULSE, false, false, phase)
 	var crust := _rock(c.deep.darkened(0.3), 1.5)
@@ -537,19 +537,19 @@ static func _lava_strip(m: LowPolyMesh, points: PackedVector3Array, ups: PackedV
 
 
 
-## A glowing pool lying on the ground at `centre`: an irregular fan of `sides` corners about `radius`
+## A glowing pool lying on the ground at `center`: an irregular fan of `sides` corners about `radius`
 ## out (never a regular polygon), in `s`, just over the ground.
-static func _pool(m: LowPolyMesh, rng: SeededRng, centre: Vector3, radius: float, sides: int, s: Surf) -> void:
-	var ring := _ring(centre + Vector3.UP * 0.03, radius, sides, rng, 0.3, Vector2(1.0, _f(rng, 0.6, 0.85)),
+static func _pool(m: LowPolyMesh, rng: SeededRng, center: Vector3, radius: float, sides: int, s: Surf) -> void:
+	var ring := _ring(center + Vector3.UP * 0.03, radius, sides, rng, 0.3, Vector2(1.0, _f(rng, 0.6, 0.85)),
 		_f(rng, 0.0, TAU))
-	_band(m, ring, PackedVector3Array([centre + Vector3.UP * 0.03]), s, centre - Vector3.UP)
+	_band(m, ring, PackedVector3Array([center + Vector3.UP * 0.03]), s, center - Vector3.UP)
 
 
 # --- Rock: the home's family --------------------------------------------------------
 
 ## A split standing stone (two halves leaning apart over a pale mineral seam), a single leaning
 ## monolith with its broken piece at its foot, or three stones in a row; rubble at the foot.
-static func _split_monolith(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _split_monolith(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var side := _rock(c.rock)
 	var lit := _rock(c.rock_lit)
 	var surfs: Array[Surf] = [side, side, lit]
@@ -581,7 +581,7 @@ static func _split_monolith(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) 
 
 
 ## Three or four boulders, one leaning on the biggest.
-static func _boulder_pile(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _boulder_pile(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var side := _rock(c.rock)
 	var lit := _rock(c.rock_lit)
 	var big := _f(rng, 0.7, 0.85)
@@ -596,7 +596,7 @@ static func _boulder_pile(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) ->
 
 
 ## Two or three small stones.
-static func _pebbles(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _pebbles(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var side := _rock(c.rock, 1.5)
 	var lit := _rock(c.rock_lit, 1.5)
 	var count := 2 + v % 2 + (1 if v == 2 else 0)
@@ -608,7 +608,7 @@ static func _pebbles(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void
 
 
 ## A tilted slab of rock half out of the ground, a second leaning on it or beside it.
-static func _rock_slab(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _rock_slab(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var lit := _rock(c.rock_lit)
 	var side := _rock(c.rock)
 	var yaw := _f(rng, 0.0, 360.0)
@@ -627,13 +627,13 @@ static func _rock_slab(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> vo
 # --- Desert: sandstone, bones and spines -----------------------------------------------
 
 ## The sandstone's strata, from the ground up: the rocks' tone, the ground's light, the rocks' lit.
-static func _strata(c: Colours) -> Array[Surf]:
+static func _strata(c: Colors) -> Array[Surf]:
 	return [_rock(c.rock), _flat(c.ground_light.lerp(c.pale, 0.25)), _rock(c.rock_lit)]
 
 
 ## A wind-carved arch striped in strata, standing on two flared feet; a broken one (one leg and a stub
 ## overhang, its fallen block beside); or a thick arch under a darker caprock.
-static func _sand_arch(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _sand_arch(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var strata := _strata(c)
 	var span := _f(rng, 1.55, 1.85)
 	var tall := _f(rng, 2.7, 3.2)
@@ -668,7 +668,7 @@ static func _sand_arch(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> vo
 
 ## A hoodoo: a striped pillar necked under a wide dark caprock; two of them; or a tall slim one
 ## balancing a second cap.
-static func _hoodoo(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _hoodoo(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var strata := _strata(c)
 	var cap_side := _rock(c.deep)
 	var cap_top := _rock(c.rock)
@@ -689,7 +689,7 @@ static func _hoodoo(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
 
 
 ## A small spiny plant: a ribbed barrel cactus with a bud, a spiky agave, or three tall spines.
-static func _spiny_plant(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _spiny_plant(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var green := _flat(c.life.lightened(0.12))
 	var dark := _flat(c.life)
 	var bud := _flat(c.accent.lightened(0.15))
@@ -722,7 +722,7 @@ static func _spiny_plant(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> 
 
 ## The half-buried ribcage of something huge, in bone: two pairs of ribs over a spine; one side's
 ## ribs with the skull; or one great curved tusk with two ribs.
-static func _bone_ribs(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _bone_ribs(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var bone := _flat(c.pale)
 	var shade := _flat(c.pale.lerp(c.ground_light, 0.35))
 	var bones: Array[Surf] = [bone, bone, shade]
@@ -758,7 +758,7 @@ static func _bone_ribs(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> vo
 
 ## A tall sea stack striped in strata, notched by the waves at its foot and tufted on top; two stacks;
 ## or a stack with a slim pinnacle beside it. Boulders at its foot.
-static func _sea_stack(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _sea_stack(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var strata := _strata(c)
 	var tuft := _flat(c.life, false)
 	var count := 2 if v == 1 else 1
@@ -782,7 +782,7 @@ static func _sea_stack(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> vo
 
 ## Coral: two thick fans on a stalk beside a small brain coral; a lobed brain coral; or a branching
 ## staghorn with bright tips.
-static func _coral(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _coral(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var main := _flat(c.accent, false, Surf.GLOSSY)
 	var second := _flat(c.life, false, Surf.GLOSSY)
 	var dark := _flat(c.life_dark)
@@ -832,7 +832,7 @@ static func _coral(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
 
 
 ## A shell: a conch on its side, an open scallop, or two small conchs.
-static func _shell(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _shell(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var shell := _flat(c.pale.lerp(Color.WHITE, 0.3), false, Surf.GLOSSY)
 	var band := _flat(c.accent.lightened(0.1), false, Surf.GLOSSY)
 	var turn := _f(rng, 0.0, 360.0)
@@ -854,7 +854,7 @@ static func _shell(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
 
 
 ## Reeds with a seed head, tall kelp fronds, or a tuft of sea grass.
-static func _reeds(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _reeds(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var green := _flat(c.life.lightened(0.12))
 	var dark := _flat(c.life)
 	var head := _flat(c.accent)
@@ -891,7 +891,7 @@ static func _blob(m: LowPolyMesh, at: Vector3, r: float, s: Surf, sides: int = 8
 
 ## A broad-leaf tree on buttress roots: an umbrella of canopy blobs, a canopy in two tiers, or a crown
 ## of big drooping leaves.
-static func _jungle_tree(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _jungle_tree(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var bark := _rock(c.deep, 1.5)
 	var bark_lit := _rock(c.deep.lerp(c.rock, 0.5), 1.5)
 	var leaf := _flat(c.life, true)
@@ -932,7 +932,7 @@ static func _jungle_tree(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> 
 
 ## A giant fern: seven arching fronds round a curled fiddlehead; a tree fern on a short trunk; or a low
 ## spread of nine fronds.
-static func _giant_fern(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _giant_fern(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var frond := _flat(c.life)
 	var dark := _flat(c.life_dark)
 	var trunk := _rock(c.deep, 1.5)
@@ -968,7 +968,7 @@ static func _giant_fern(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> v
 
 ## A fat flower: a rafflesia flat on the ground with a glowing well; a tall bulb on a stalk; or a
 ## pitcher plant with its lid.
-static func _bloom(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _bloom(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var petal := _flat(c.accent)
 	var petal_dark := _flat(c.accent.darkened(0.3))
 	var leaf := _flat(c.life)
@@ -1004,7 +1004,7 @@ static func _bloom(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
 
 
 ## A vine-wrapped stump with a jagged broken top; a fallen log under vines; or a stump with a flower.
-static func _vine_stump(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _vine_stump(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var bark := _rock(c.deep, 1.5)
 	var wood := _flat(c.pale.lerp(c.ground_light, 0.4))
 	var vine := _flat(c.life_dark)
@@ -1055,7 +1055,7 @@ static func _vine_stump(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> v
 
 ## A floating island of rock: a jagged cone hanging point down from a lit top, a crag of rock on the
 ## top and a tuft of cloud caught on it, bobbing, at `at` (its top's middle), `r` wide.
-static func _island(m: LowPolyMesh, rng: SeededRng, at: Vector3, r: float, c: Colours, phase: float) -> Vector3:
+static func _island(m: LowPolyMesh, rng: SeededRng, at: Vector3, r: float, c: Colors, phase: float) -> Vector3:
 	var side := _bob(_rock(c.rock), phase)
 	var top := _bob(_rock(c.rock_lit), phase)
 	var deep := r * _f(rng, 1.3, 1.6)
@@ -1068,7 +1068,7 @@ static func _island(m: LowPolyMesh, rng: SeededRng, at: Vector3, r: float, c: Co
 
 
 ## A tether from an anchor stone (a glowing pool at its foot) up to a floating island's point.
-static func _tether(m: LowPolyMesh, rng: SeededRng, anchor: Vector3, to: Vector3, c: Colours) -> void:
+static func _tether(m: LowPolyMesh, rng: SeededRng, anchor: Vector3, to: Vector3, c: Colors) -> void:
 	var cable := _flat(c.deep)
 	var glow := _glow(c.glows[1])
 	var mid := (anchor + to) * 0.5 + Vector3(0.15, 0, 0.1)
@@ -1080,7 +1080,7 @@ static func _tether(m: LowPolyMesh, rng: SeededRng, anchor: Vector3, to: Vector3
 
 ## A shard of rock floating high and tethered to an anchor stone; two of them; or one great island
 ## with a crag of rock rising off it and a streamer of cloud.
-static func _tethered_shard(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _tethered_shard(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var turn := _f(rng, 0.0, 360.0)
 	var high := _f(rng, 3.0, 3.4)
 	if v == 1:
@@ -1101,7 +1101,7 @@ static func _tethered_shard(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) 
 
 ## A gas vent: a banded chimney with an irregular glowing mouth under a puff of cloud; three vents; or a
 ## low ragged fumarole round a glowing pool.
-static func _vent_stack(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _vent_stack(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var bands: Array[Surf] = [_rock(c.rock), _flat(c.ground_light), _rock(c.rock_lit)]
 	var lip := _rock(c.rock_lit)
 	var mouth := _glow(c.glows[0])
@@ -1129,7 +1129,7 @@ static func _vent_stack(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> v
 
 
 ## Comic cloud puffs lying on the ground: two, three, or a long low bank.
-static func _cloud_puff(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _cloud_puff(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var white := _flat(c.pale, true)
 	var shade := _flat(c.pale.lerp(c.ground_light, 0.45), true)
 	var turn := _f(rng, 0.0, 360.0)
@@ -1149,7 +1149,7 @@ static func _cloud_puff(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> v
 ## Storm rods, a storm world's lightning conductors: a thin bent spire of weathered rock banded in its
 ## strata, forked at the top, an arc crackling between the fork's tips; two bent spires with the arc
 ## between them; or a pair of thin wind-carved fins, curved like sails, the arc between their crests.
-static func _storm_rods(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _storm_rods(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var weathered: Array[Surf] = [_rock(c.rock), _rock(c.rock_lit), _rock(c.deep.lerp(c.rock, 0.5)), _rock(c.rock_lit)]
 	var spark := Parts.spark(c.glows[0].lerp(Color.WHITE, 0.4))
 	var turn := _f(rng, 0.0, 360.0)
@@ -1215,18 +1215,18 @@ static func _storm_rods(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> v
 
 ## Ice: pale blue-white whatever the planet, a hint of its hue in the shadows, flat painted (no glow,
 ## no crystal facets), glossy.
-static func _ice_surf(c: Colours) -> Surf:
+static func _ice_surf(c: Colors) -> Surf:
 	return Surf.make(MaterialKit.Layer.FLAT, c.ice, 1.0, Surf.GLOSSY)
 
 
-static func _ice_shade(c: Colours) -> Surf:
+static func _ice_shade(c: Colors) -> Surf:
 	return Surf.make(MaterialKit.Layer.FLAT, c.ice_shade, 1.0, Surf.GLOSSY)
 
 
 
 ## A cluster of seracs: blocky columns of ice, cut flat or stepped on top and capped in snow, their
 ## feet in the shade's tone; in a ring, a row, or round one tall block; a drift at their feet.
-static func _ice_spire(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _ice_spire(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var ice := _ice_surf(c)
 	var shade := _ice_shade(c)
 	var snow := _flat(c.pale.lerp(Color.WHITE, 0.6))
@@ -1250,7 +1250,7 @@ static func _ice_spire(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> vo
 
 ## A boulder under a snow cap with icicles; a boulder in a rounded wind-cut shell of ice; or two
 ## capped boulders.
-static func _frozen_boulder(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _frozen_boulder(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var side := _rock(c.rock)
 	var lit := _rock(c.rock_lit)
 	var snow := _flat(c.pale.lerp(Color.WHITE, 0.6))
@@ -1276,7 +1276,7 @@ static func _frozen_boulder(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) 
 
 ## A slab of clear ice tilted out of the ground, snow on its top edge; two leaning together; or a
 ## cracked flat slab with a block of ice.
-static func _ice_slab(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _ice_slab(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var ice := _ice_surf(c)
 	var shade := _ice_shade(c)
 	var snow := _flat(c.pale.lerp(Color.WHITE, 0.6))
@@ -1295,7 +1295,7 @@ static func _ice_slab(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> voi
 
 
 ## A wind-carved snow drift with a cornice; two drifts; or a drift with a block of ice frozen in it.
-static func _snow_drift(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _snow_drift(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var snow := _flat(c.pale.lerp(Color.WHITE, 0.6))
 	var shade := _flat(c.ice_shade)
 	var yaw := _f(rng, 0.0, TAU)
@@ -1318,7 +1318,7 @@ static func _snow_drift(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> v
 ## A cluster of hexagonal basalt columns of stepped heights, dark, their tops lit, lava in the cracks
 ## at their foot (a bright body, a white-hot core); in a tight honeycomb, a stepped line, or a ring
 ## round a lava pool.
-static func _basalt_columns(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _basalt_columns(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var side := _rock(c.deep.darkened(0.3))
 	var top := _rock(c.deep.lerp(c.rock_lit, 0.5))
 	var turn := _f(rng, 0.0, 360.0)
@@ -1361,7 +1361,7 @@ static func _basalt_columns(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) 
 
 ## A cinder cone of dark crust with a throat of lava white-hot at its heart, a broad lava run down its
 ## side and out over the ground; a pair of cones; or a squat cone breached on one side.
-static func _vent_cone(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _vent_cone(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var crust := _rock(c.deep.darkened(0.3))
 	var rim := _rock(c.deep)
 	var lava := Surf.make(MaterialKit.Layer.GLOW, c.lava, 1.0, Surf.UNLIT | Surf.PULSE, true)
@@ -1399,7 +1399,7 @@ static func _vent_cone(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> vo
 
 ## Glossy obsidian shards: dark glass with a pale glint along their tips, standing round a lava crack
 ## glowing white-hot; three, two crossed, or a cluster.
-static func _obsidian_shard(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _obsidian_shard(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var glass := Surf.make(MaterialKit.Layer.OBSIDIAN, Color.from_ok_hsl(c.rock.ok_hsl_h, 0.55, 0.95), 1.5, Surf.GLOSSY)
 	var glint := Surf.make(MaterialKit.Layer.FLAT, Color.from_ok_hsl(c.rock.ok_hsl_h, 0.35, 0.93), 1.0, Surf.GLOSSY)
 	var turn := _f(rng, 0.0, 360.0)
@@ -1416,7 +1416,7 @@ static func _obsidian_shard(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) 
 
 ## Lava ropes lying in coils on the ground: broad flat flows of lava glowing bright, a white-hot core
 ## along each, dark crust only at their edges; two flows, two by a lava pool, or one long coil.
-static func _lava_rope(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _lava_rope(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var turn := _f(rng, 0.0, 360.0)
 	var count := [2, 2, 1][v] as int
 	for k: int in count:
@@ -1445,7 +1445,7 @@ static func _lava_rope(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> vo
 
 ## Two great crystals leaning in to cross over the gap between them, smaller ones at their feet; an
 ## arch of rock studded with crystals; or one giant leaning crystal over a cluster.
-static func _crystal_arch(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _crystal_arch(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var lit := _crystal(c.glows[0], true)
 	var second := _crystal(c.glows[1], false)
 	var side := _rock(c.rock)
@@ -1481,8 +1481,8 @@ static func _crystal_arch(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) ->
 
 
 ## A cluster of crystals leaning out of a rock, in the glows by turns.
-static func _crystal_cluster(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
-	var colours: Array[Surf] = [_crystal(c.glows[0], true), _crystal(c.glows[1], false), _crystal(c.glows[2], true)]
+static func _crystal_cluster(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
+	var colors: Array[Surf] = [_crystal(c.glows[0], true), _crystal(c.glows[1], false), _crystal(c.glows[2], true)]
 	var turn := _f(rng, 0.0, 360.0)
 	var count := [5, 4, 6][v] as int
 	_lump(m, rng, Vector3.ZERO, 0.6, 0.35, 5, _rock(c.rock), _rock(c.rock_lit))
@@ -1490,24 +1490,24 @@ static func _crystal_cluster(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours)
 		var length := _f(rng, 1.7, 2.2) if k == 0 else _f(rng, 0.8, 1.5)
 		var dist := 0.0 if k == 0 else _f(rng, 0.2, 0.45)
 		_shard(m, _at(dist, turn + 360.0 * k / count, 0.05), length, length * 0.13, 6 if k == 0 else 5,
-			colours[(k + v) % (2 if v == 0 else 3)], 0.0 if k == 0 else _f(rng, 15.0, 32.0), 90.0 - turn - 360.0 * k / count)
+			colors[(k + v) % (2 if v == 0 else 3)], 0.0 if k == 0 else _f(rng, 15.0, 32.0), 90.0 - turn - 360.0 * k / count)
 
 
 ## Small crystal shards out of the ground at angles.
-static func _shard_field(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
-	var colour := _crystal(c.glows[v % c.glows.size()], v != 1)
+static func _shard_field(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
+	var color := _crystal(c.glows[v % c.glows.size()], v != 1)
 	var turn := _f(rng, 0.0, 360.0)
 	for k: int in 3:
 		var length := _f(rng, 0.5, 0.8) * (1.0 if k == 0 else 0.7)
-		_shard(m, _at(0.0 if k == 0 else _f(rng, 0.2, 0.32), turn + 140.0 * k, 0.0), length, length * 0.16, 5, colour,
+		_shard(m, _at(0.0 if k == 0 else _f(rng, 0.2, 0.32), turn + 140.0 * k, 0.0), length, length * 0.16, 5, color,
 			_f(rng, 10.0, 35.0), turn + 140.0 * k)
-	_shard(m, _at(0.38, turn + 300.0, 0.0), 0.3, 0.06, 4, colour, 30.0, turn + 300.0)
+	_shard(m, _at(0.38, turn + 300.0, 0.0), 0.3, 0.06, 4, color, 30.0, turn + 300.0)
 
 
 ## A geode broken open: a rough rock shell, higher at its back and jagged along its break, lined
 ## with glowing crystal, points standing up out of it; with its other half lying beside it, or a
 ## second small one.
-static func _geode(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _geode(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var side := _rock(c.rock)
 	var top := _rock(c.rock_lit)
 	var lining := _crystal(c.glows[v % c.glows.size()], true)
@@ -1544,7 +1544,7 @@ static func _geode(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
 
 ## A ledge of strata torn up out of the ground over a glowing fault: two slabs tilted together; two
 ## crossed in a broken V; or one overhanging with pebbles floating off it.
-static func _broken_ledge(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _broken_ledge(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var strata := _strata(c)
 	var turn := _f(rng, 0.0, 360.0)
 	var tilt := _f(rng, 34.0, 42.0)
@@ -1570,7 +1570,7 @@ static func _broken_ledge(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) ->
 
 ## A tall fragment of rock leaning out of the ground, a glowing fracture down its face; two crossed;
 ## or one with a chip floating over it.
-static func _leaning_fragment(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _leaning_fragment(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var side := _rock(c.rock)
 	var lit := _rock(c.rock_lit)
 	var fault := _glow(c.glows[0])
@@ -1592,7 +1592,7 @@ static func _leaning_fragment(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours
 
 
 ## Rubble chips of the planet's rock, sharp and angular, standing on end round a fresh pale break.
-static func _debris(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _debris(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var side := _rock(c.rock, 1.5)
 	var lit := _rock(c.rock_lit, 1.5)
 	var fresh := _rock(c.pale.lerp(c.rock_lit, 0.4), 1.5)
@@ -1608,7 +1608,7 @@ static func _debris(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
 
 ## A chunk of rock floating over a glowing crack, fragments floating round it: one chunk, a chunk and
 ## two chips, or a higher one over a ring of rubble.
-static func _floating_chunk(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _floating_chunk(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var side := _rock(c.rock)
 	var lit := _rock(c.rock_lit)
 	var turn := _f(rng, 0.0, 360.0)
@@ -1652,7 +1652,7 @@ static func _mushroom(m: LowPolyMesh, foot: Vector3, tall: float, width: float, 
 
 
 ## A giant cap mushroom; a big one beside a smaller leaning one; or a cluster of three, glowing caps.
-static func _cap_mushroom(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _cap_mushroom(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var stalk := _flat(c.pale, true)
 	var cap := _flat(c.glows[0], true)
 	var gill := _flat(c.life_dark)
@@ -1674,10 +1674,10 @@ static func _cap_mushroom(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) ->
 					Vector3(0.0 if k == 0 else 14.0, 90.0 - turn - 150.0 * k, 0), rng)
 
 
-## Puffballs half out of the ground: squat and soft, pale under a blush of the caps' colour, a dark
+## Puffballs half out of the ground: squat and soft, pale under a blush of the caps' color, a dark
 ## pore open at the top of the biggest: three, a big one and two small, or three, one burst and
 ## glowing with spores.
-static func _puffballs(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _puffballs(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var white := _flat(c.pale, true)
 	var blush := _flat(c.pale.lerp(c.glows[0], 0.45), true)
 	var pore := _flat(c.life_dark.darkened(0.2))
@@ -1696,7 +1696,7 @@ static func _puffballs(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> vo
 
 
 ## Thin spore stalks with glowing bulbs: three, two, or four short ones.
-static func _spore_stalks(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _spore_stalks(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var stalk := _flat(c.pale.lerp(c.life, 0.3))
 	var turn := _f(rng, 0.0, 360.0)
 	var count := [3, 2, 3][v] as int
@@ -1711,7 +1711,7 @@ static func _spore_stalks(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) ->
 
 
 ## A stump with shelf fungi in brackets up its side; a fallen log with shelves; or a tall stump.
-static func _shelf_stump(m: LowPolyMesh, v: int, rng: SeededRng, c: Colours) -> void:
+static func _shelf_stump(m: LowPolyMesh, v: int, rng: SeededRng, c: Colors) -> void:
 	var bark := _rock(c.deep, 1.5)
 	var wood := _flat(c.pale.lerp(c.ground_light, 0.4))
 	var shelf := _flat(c.accent, true)

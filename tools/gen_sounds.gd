@@ -11,7 +11,7 @@ extends SceneTree
 ##
 ## A recipe's layers are summed (render_layer: an oscillator, its ADSR envelope, pitch sweep and
 ## vibrato, FM or ring modulation, a swept filter, a start delay and a gain), then the master
-## chain runs (master()): chorus, echo, drive, DC removal, normalisation to the category's
+## chain runs (master()): chorus, echo, drive, DC removal, normalization to the category's
 ## loudness capped at the recipe's peak, a trim of the silence at both ends, and the fades (a
 ## loop gets its tail crossfaded into its head instead). Noise comes from SeededRng seeded by the
 ## key, so a run writes byte-identical files. The .import file asks for PCM (no compression) and
@@ -35,7 +35,7 @@ const LAYER := {
 ## A filter's defaults: lp, hp or bp (biquads) or lp1 (one pole), its cutoff (Hz, or [start, end]
 ## swept exponentially over the layer) and its Q.
 const FILTER := {"type": "lp", "hz": 1000.0, "q": 0.707}
-## The master chain's defaults: the peak the normalisation never passes (dBFS), quiet (a lower
+## The master chain's defaults: the peak the normalization never passes (dBFS), quiet (a lower
 ## peak floor), the chorus, the echo and the drive (0 none, 1 hard).
 const RECIPE := {"peak_db": -3.0, "quiet": false, "loop": false, "chorus": {}, "echo": {}, "drive": 0.0}
 const CHORUS := {"ms": 12.0, "depth_ms": 3.0, "rate": 0.8, "mix": 0.4}
@@ -225,7 +225,7 @@ static func render_layer(layer: Dictionary, count: int, rng: SeededRng) -> Packe
 	return out
 
 
-## The master chain over the summed layers: chorus, echo, drive, DC removal, normalisation, then
+## The master chain over the summed layers: chorus, echo, drive, DC removal, normalization, then
 ## the trim and the fades (a one-shot) or the crossfade (a loop); 16-bit samples. `key` names the
 ## loudness target.
 static func master(key: String, recipe: Dictionary, mix: PackedFloat32Array) -> PackedInt32Array:
@@ -254,7 +254,7 @@ static func master(key: String, recipe: Dictionary, mix: PackedFloat32Array) -> 
 	var mean := sum / mix.size()
 	for i: int in mix.size():
 		mix[i] -= mean
-	# Normalised to the category's loudness, the peak never past the recipe's.
+	# Normalized to the category's loudness, the peak never past the recipe's.
 	var target := db_to_linear(float(Sounds.field(StringName(key), "rms_db")))
 	var gain := minf(target / maxf(window_rms(mix), 1e-9), db_to_linear(float(_field(recipe, RECIPE, "peak_db"))) / _peak(mix))
 	for i: int in mix.size():

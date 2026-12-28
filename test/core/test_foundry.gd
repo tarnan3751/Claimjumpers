@@ -156,7 +156,7 @@ func test_cancel_refunds_the_level_paid() -> void:
 	assert_eq(state.stock("swarm"), 0)
 
 
-func test_cancelling_the_head_starts_the_next_afresh() -> void:
+func test_canceling_the_head_starts_the_next_afresh() -> void:
 	var state := Fixtures.foundry_base()
 	state.apply(_make("swarm"), 30)
 	state.apply(_make("burst"), 30)

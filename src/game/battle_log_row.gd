@@ -2,17 +2,17 @@ class_name BattleLogRow
 extends RefCounted
 ## One battle as the Battle log shows it (docs/reference/hud.md, **Battle log**): plain values, so
 ## the panel (BattleLog) does not know where its rows come from: a raid the base kept (of_raids), or an
-## battle with another player, an attack on them or a defence against theirs, from the server's log
+## battle with another player, an attack on them or a defense against theirs, from the server's log
 ## (of_battles). It is presentation: nothing here is
 ## saved, and nothing changes through it.
 
 ## Why a battle fought under rules that have changed since cannot be replayed.
 const OLDER_RULES := "Older game\nversion"
 
-## A raid of the base's own, an attack on another player, or a defence against one's.
-enum Kind { RAID, ATTACK, DEFENCE }
+## A raid of the base's own, an attack on another player, or a defense against one's.
+enum Kind { RAID, ATTACK, DEFENSE }
 
-## What there is to say of a defence's revenge (RevengeRules): nothing, once it can no longer be taken or for an
+## What there is to say of a defense's revenge (RevengeRules): nothing, once it can no longer be taken or for an
 ## attack that was one; that it can be taken, until `revenge_until`; that it has been.
 enum Revenge { NONE, OPEN, TAKEN }
 
@@ -31,7 +31,7 @@ var subtitle: String
 var stars: int
 ## Percent.
 var destruction: int
-## What the raid took, by resource; what was lost, for a defence.
+## What the raid took, by resource; what was lost, for a defense.
 var loot: Dictionary[String, int] = {}
 ## When it was fought, in unix seconds.
 var at: int
@@ -49,21 +49,21 @@ static func is_current(raid: Dictionary, battle_rules: String, expedition_rules:
 
 
 ## A row per battle in `battles` (OnlineClient.battle_log, the server's rows of this player's attacks and
-## defences, newest first), in its order: whom it was with, the league points it moved for this player, the
-## attacker's stars, and what came home, the league's bonus in it, or what a defence lost; replayable when it
+## defenses, newest first), in its order: whom it was with, the league points it moved for this player, the
+## attacker's stars, and what came home, the league's bonus in it, or what a defense lost; replayable when it
 ## was fought by today's `battle_rules`, which a row kept before the server stamped them does not say; and what
 ## there is of a revenge at `now`.
 static func of_battles(catalog: Catalog, battles: Array, battle_rules: String, now: int) -> Array[BattleLogRow]:
 	var rows: Array[BattleLogRow] = []
 	for battle: Dictionary in battles:
 		var row := BattleLogRow.new()
-		row.kind = Kind.DEFENCE if battle["side"] == "defence" else Kind.ATTACK
+		row.kind = Kind.DEFENSE if battle["side"] == "defense" else Kind.ATTACK
 		row.attack_id = battle["attack_id"]
 		row.opponent = battle["opponent"]
 		row.title = RaidTargets.one_line(battle["opponent_name"])
-		var what := "Revenge" if battle.has("revenge") else "Defense" if row.kind == Kind.DEFENCE else "Attack"
+		var what := "Revenge" if battle.has("revenge") else "Defense" if row.kind == Kind.DEFENSE else "Attack"
 		row.subtitle = "%s · %+d points" % [what, int(battle["points"])]
-		match RevengeRules.check(catalog, battle, row.opponent, now) if row.kind == Kind.DEFENCE else RevengeRules.ERR_OVER:
+		match RevengeRules.check(catalog, battle, row.opponent, now) if row.kind == Kind.DEFENSE else RevengeRules.ERR_OVER:
 			"":
 				row.revenge = Revenge.OPEN
 				row.revenge_until = int(battle["at"]) + int(catalog.online["revenge"]["open_seconds"])

@@ -179,10 +179,10 @@ func run(main: MainScript) -> void:
 	placement.select(dragged_id)
 	await frames(1)
 	var dragged: BuildingView = main.base_view.views[dragged_id]
-	var centre := main.get_viewport().get_visible_rect().size * 0.5
-	main.camera.pan(centre, centre - main.camera.unproject_position(dragged.position + Vector3(0, 1, 0)))
+	var center := main.get_viewport().get_visible_rect().size * 0.5
+	main.camera.pan(center, center - main.camera.unproject_position(dragged.position + Vector3(0, 1, 0)))
 	await _wait(main, 1.5)
-	# From the centre of the footprint's first cell to the next cell's: a move one cell along x.
+	# From the center of the footprint's first cell to the next cell's: a move one cell along x.
 	var start: Vector2i = state.buildings[dragged_id].cell
 	var drop := start + Vector2i(1, 0)
 	var press := main.camera.unproject_position(main.base_view.cell_to_world(start, 1))

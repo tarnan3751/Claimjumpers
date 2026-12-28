@@ -11,7 +11,7 @@ extends HarnessScenario
 ## back from their meshes, every surface, and split into parts: triangles joined along an edge that
 ## exactly two of them share, on one surface (layer and flags), so a part stacked flush on another
 ## (whose edges three or four triangles share) stays apart from it. A part is named
-## `body#k` or `mover<m>#k`, with its bounds' centre, size and triangles.
+## `body#k` or `mover<m>#k`, with its bounds' center, size and triangles.
 ##
 ## The probes cast rays through a physics space of the model's own (PhysicsServer3D), the opaque
 ## body, the body's HOLO triangles and the moving parts at rest each a body of its own:
@@ -25,7 +25,7 @@ extends HarnessScenario
 ##   passing through another and out of its far side. Crossing pairs are counted on the model's
 ##   line (most are mounts: a pipe sunk in a tank); piercing pairs are findings, a poke when an
 ##   end sticks out by less than POKE_STUB (an overlong part nicking through), its `stub=` said.
-## - **zfight**: a seen triangle with a triangle of another part within ZFIGHT_GAP of its centre,
+## - **zfight**: a seen triangle with a triangle of another part within ZFIGHT_GAP of its center,
 ##   facing the same way (COPLANAR_COS): two faces sharing a plane. Where either part is a hologram
 ##   or a spark (PROJECTION) it is a projection instead, never flagged.
 ## - **float**: a part whose lowest point is over FLOAT_GAP above the ground and whose bounds,
@@ -33,7 +33,7 @@ extends HarnessScenario
 ##   it carries Surf.BOB (a hovering ring is meant to) and `holo` for a hologram.
 ## - **below**: a part whose lowest point is under -BELOW_SLACK.
 ## - **hidden**: a part none of whose triangles is ever seen (below), `in=` the part enclosing its
-##   centre when one does.
+##   center when one does.
 ## - **dup**, **degen**: triangles with the same three corners in the same winding as another in the
 ##   mesh (a back face, the same corners wound the other way, is not one); triangles of no area
 ##   (DEGEN_AREA).
@@ -58,7 +58,7 @@ extends HarnessScenario
 ##   the one that turns it (which carries it) is a finding.
 ##   KNOWN marks the contacts already on record.
 ## - **round**: a part whose vertices lie in rings about an axis (X, Y, Z or the one its faces'
-##   normals turn about, through the circumcentre of three of its corners on one level, so a part
+##   normals turn about, through the circumcenter of three of its corners on one level, so a part
 ##   swept over an arc counts, else through their mean), its levels and rings grouped by RING_GAP
 ##   (_cluster), evenly spaced but for one gap (its sides: a whole turn's at that spacing), with more
 ##   sides than its radius warrants on screen: the least sides whose chords stray SAGITTA_PX or less from the circle at
@@ -73,14 +73,14 @@ extends HarnessScenario
 ##
 ## **Seen**: a triangle is seen when, from some heading of HEADINGS round the model at the camera's
 ## pitch (IsoCamera.PITCH_DEG), it faces the camera and a ray from one of its four sample points
-## towards the camera meets nothing opaque (a moving part's triangles also meet the other moving
+## toward the camera meets nothing opaque (a moving part's triangles also meet the other moving
 ## parts at rest; a body's do not, so what a moving part covers only at rest still counts as seen).
 ## A point under the ground is never seen. Separately, `fixed=` counts the triangles unseen from
 ## the base camera's one heading (IsoCamera.YAW_DEG), for buildings, which never turn: informative
 ## only, since those faces still cast shadows and a camera that turns would show them. An unseen
 ## triangle is put in the first kind it fits: `ground` (facing down at no heading, on the ground,
 ## within UNDERSIDE_GAP), `onpart` (likewise, on a part within UNDERSIDE_GAP below it), `air` (facing
-## down at no heading), `inner` (of a round part, facing its axis), `buried` (its centre inside
+## down at no heading), `inner` (of a round part, facing its axis), `buried` (its center inside
 ## another part), `occluded` (the rest: behind other parts from every heading). The model's waste
 ## is its unseen triangles, its duplicates, its degenerate triangles and its rounds' surplus; the
 ## outline's share of it is counted as `ink=`, the unseen triangles the outline also carries.
@@ -91,8 +91,8 @@ extends HarnessScenario
 ## point to FLAGS_FILE, stamped with the MD5s of the sources the findings depend on (_stamp); a
 ## rendered run reads it, or audits first when it is missing or its stamp differs (saying so) and
 ## writes it, and shoots the flagged models
-## close at four headings, a marker drawn over each point through the geometry in its kind's colour
-## (MARKER_COLOURS). The whole roster takes about three minutes headless. Thresholds are in model
+## close at four headings, a marker drawn over each point through the geometry in its kind's color
+## (MARKER_COLORS). The whole roster takes about three minutes headless. Thresholds are in model
 ## units (a model built for another footprint is scaled on the field).
 
 const ClashScript := preload("res://tools/harness/scenarios/model_clash.gd")
@@ -147,8 +147,8 @@ const MAX_HITS := 64
 ## flag; pierce and poke do not (they are mostly mounts and need the list, not a shot).
 const FLAG_KINDS := {"brush": 8, "aim": 8, "below": 6, "float": 5, "zfight": 4, "dup": 4, "seat": 2}
 const SHOT_LIMIT := 40
-## The rendered shots' marker colour per kind of finding.
-const MARKER_COLOURS := {
+## The rendered shots' marker color per kind of finding.
+const MARKER_COLORS := {
 	"brush": Color(1.0, 0.1, 0.1), "aim": Color(1.0, 0.1, 0.1), "seat": Color(1.0, 0.6, 0.0),
 	"zfight": Color(0.0, 1.0, 1.0), "float": Color(1.0, 0.0, 1.0), "below": Color(1.0, 0.0, 1.0),
 	"dup": Color(1.0, 1.0, 0.0),
@@ -171,7 +171,7 @@ const KNOWN := {
 	"hangar": "the main door's leaves slide up into their hood behind the lintel, their hazard band between the posts",
 	"heavy_fabricator": "each press head strikes its anvil's face at the bottom of its stroke",
 	"drydock": "the welds and the welder bots' beams touch the hull and its bands where they work as they slide",
-	"crystal_harvester": "the laser beams cut into the crystals as the ring turns, the shard they aim at and its neighbours",
+	"crystal_harvester": "the laser beams cut into the crystals as the ring turns, the shard they aim at and its neighbors",
 }
 ## The surface flags that make a part a projection, which anything may pass through: a hologram, a
 ## spark (FLICKER or JITTER).
@@ -228,7 +228,7 @@ class Spec:
 	var zoom := 0.0
 
 
-## The views' directions towards the camera, the fixed camera's index among them.
+## The views' directions toward the camera, the fixed camera's index among them.
 var _views: Array[Vector3] = []
 var _fixed_view := 0
 ## The current model's physics space, its bodies by RID (each [soup index, triangle map]).
@@ -262,7 +262,7 @@ func run(main: MainScript) -> void:
 			var model := _build(spec)
 			await _audit(spec, model)
 			model.free()
-		_summarise()
+		_summarize()
 		_write_flags(stamp)
 	else:
 		_read_flags(specs)
@@ -666,19 +666,19 @@ func _find_rounds(soup: Soup) -> void:
 	for c: int in soup.comps:
 		if soup.comp_tris[c] < ROUND_MIN_TRIS:
 			continue
-		var centre := Vector3.ZERO
+		var center := Vector3.ZERO
 		for p: Vector3 in corners[c]:
-			centre += p
-		centre /= corners[c].size()
+			center += p
+		center /= corners[c].size()
 		var axes: Array[Vector3] = [Vector3.UP, Vector3.RIGHT, Vector3.BACK, _normal_axis(normals[c].values())]
 		for axis: Vector3 in axes:
 			if axis == Vector3.ZERO:
 				continue
-			var on_axis := _axis_point(corners[c], centre, axis)
+			var on_axis := _axis_point(corners[c], center, axis)
 			var found := _rings(corners[c], on_axis, axis)
-			if found.x == 0 and on_axis != centre:
-				on_axis = centre
-				found = _rings(corners[c], centre, axis)
+			if found.x == 0 and on_axis != center:
+				on_axis = center
+				found = _rings(corners[c], center, axis)
 			if found.x > 0:
 				soup.sides[c] = int(found.x)
 				soup.radius[c] = found.y
@@ -719,7 +719,7 @@ func _dominant(m: Basis, start: Vector3) -> Vector3:
 
 
 ## A point on the axis along `axis` that `points` turn about: on the level (by height along the axis
-## from `mean`, their mean) with the most corners, the circumcentre of the corner farthest from the
+## from `mean`, their mean) with the most corners, the circumcenter of the corner farthest from the
 ## level's mean, the one farthest from that, and the third that leaves the most of the level's
 ## corners on the circle, trying each pair of the four corners farthest from the level's mean (one
 ## may be on the axis, where a part swept over an arc closes); so a part swept over an arc, whose
@@ -764,10 +764,10 @@ func _axis_point(points: PackedVector3Array, mean: Vector3, axis: Vector3) -> Ve
 	return best + axis * (mean - best).dot(axis) if most > 0 else mean
 
 
-## The circumcentre through `a`, `b` and the corner of `level` that leaves the most of its corners on
-## the circle (within RING_GAP), and how many: [centre, count]. A circumcentre outside the level's
-## `bounds` grown by their own size (a nearly straight triple's far centre) is not taken; grown,
-## since an arc under a half turn has its centre outside its own corners' bounds.
+## The circumcenter through `a`, `b` and the corner of `level` that leaves the most of its corners on
+## the circle (within RING_GAP), and how many: [center, count]. A circumcenter outside the level's
+## `bounds` grown by their own size (a nearly straight triple's far center) is not taken; grown,
+## since an arc under a half turn has its center outside its own corners' bounds.
 func _circle_fit(level: Array, bounds: AABB, a: Vector3, b: Vector3) -> Array:
 	var near := bounds.grow(bounds.size.length())
 	var best := Vector3.ZERO
@@ -778,23 +778,23 @@ func _circle_fit(level: Array, bounds: AABB, a: Vector3, b: Vector3) -> Array:
 		var n := ab.cross(ac)
 		if n.length_squared() < 1e-12:
 			continue
-		var circumcentre := a + (n.cross(ab) * ac.length_squared() + ac.cross(n) * ab.length_squared()) \
+		var circumcenter := a + (n.cross(ab) * ac.length_squared() + ac.cross(n) * ab.length_squared()) \
 			/ (2.0 * n.length_squared())
-		if not near.has_point(circumcentre):
+		if not near.has_point(circumcenter):
 			continue
-		var radius := circumcentre.distance_to(a)
+		var radius := circumcenter.distance_to(a)
 		var on := 0
 		for p: Vector3 in level:
-			if absf(p.distance_to(circumcentre) - radius) <= RING_GAP:
+			if absf(p.distance_to(circumcenter) - radius) <= RING_GAP:
 				on += 1
 		if on > most:
 			most = on
-			best = circumcentre
+			best = circumcenter
 	return [best, most]
 
 
-## Ids grouping `values`: sorted, cut where neighbours are more than RING_GAP apart, so a value on
-## either side of a fixed bin's edge stays with its neighbours.
+## Ids grouping `values`: sorted, cut where neighbors are more than RING_GAP apart, so a value on
+## either side of a fixed bin's edge stays with its neighbors.
 func _cluster(values: PackedFloat32Array) -> PackedInt32Array:
 	var order: Array[Vector2] = []
 	for k: int in values.size():
@@ -810,17 +810,17 @@ func _cluster(values: PackedFloat32Array) -> PackedInt32Array:
 	return ids
 
 
-## Whether `points` lie in rings about the line through `centre` along `axis`: grouped by their
+## Whether `points` lie in rings about the line through `center` along `axis`: grouped by their
 ## height along it and their distance from it (_cluster), the widest ring of at least six corners evenly spaced
 ## round it, but for one gap (a part swept over an arc). (sides, radius), or zeros.
-func _rings(points: PackedVector3Array, centre: Vector3, axis: Vector3) -> Vector2:
+func _rings(points: PackedVector3Array, center: Vector3, axis: Vector3) -> Vector2:
 	var side := axis.cross(Vector3.UP if absf(axis.y) < 0.9 else Vector3.RIGHT).normalized()
 	var up := axis.cross(side)
 	var heights := PackedFloat32Array()
 	var radii := PackedFloat32Array()
 	var angles := PackedFloat32Array()
 	for p: Vector3 in points:
-		var d := p - centre
+		var d := p - center
 		var h := d.dot(axis)
 		var off := d - axis * h
 		if off.length() < 1e-4:
@@ -1015,26 +1015,26 @@ func _seen_from(samples: Array[Vector3], n: Vector3, view: Vector3, mask: int) -
 func _unseen_kind(s: int, t: int) -> String:
 	var soup := _soups[s]
 	var n := soup.normals[t]
-	var centre := (soup.points[t * 3] + soup.points[t * 3 + 1] + soup.points[t * 3 + 2]) / 3.0 + soup.pivot
+	var center := (soup.points[t * 3] + soup.points[t * 3 + 1] + soup.points[t * 3 + 2]) / 3.0 + soup.pivot
 	var faces_any := false
 	for view: Vector3 in _views:
 		if n.dot(view) > 0.02:
 			faces_any = true
 			break
 	if not faces_any:
-		if centre.y <= UNDERSIDE_GAP:
+		if center.y <= UNDERSIDE_GAP:
 			return "ground"
-		if _blocked(centre - n * EPS, centre + Vector3.DOWN * (UNDERSIDE_GAP + EPS), OPAQUE | HOLO | MOVERS):
+		if _blocked(center - n * EPS, center + Vector3.DOWN * (UNDERSIDE_GAP + EPS), OPAQUE | HOLO | MOVERS):
 			return "onpart"
 		return "air"
 	var c := soup.comp[t]
 	if soup.sides[c] > 0:
 		var axis := soup.round_axis[c]
-		var d := centre - soup.pivot - soup.round_at[c]
+		var d := center - soup.pivot - soup.round_at[c]
 		var radial := d - axis * d.dot(axis)
 		if radial.dot(n) < 0.0:
 			return "inner"
-	var inside := _inside(centre - n * EPS)
+	var inside := _inside(center - n * EPS)
 	for key: Array in inside:
 		if not (key[0] == s and key[1] == c):
 			return "buried"
@@ -1061,7 +1061,7 @@ func _inside(point: Vector3) -> Array:
 	return inside
 
 
-## The part enclosing part `c` of soup `s`'s centre, by name, or "-".
+## The part enclosing part `c` of soup `s`'s center, by name, or "-".
 func _enclosing(s: int, c: int) -> String:
 	for key: Array in _inside(_soups[s].boxes[c].get_center() + _soups[s].pivot):
 		if not (key[0] == s and key[1] == c):
@@ -1282,8 +1282,8 @@ func _zfight(finds: Array) -> void:
 			if not soup.seen[t]:
 				continue
 			var n := soup.normals[t]
-			var centre := (soup.points[t * 3] + soup.points[t * 3 + 1] + soup.points[t * 3 + 2]) / 3.0 + soup.pivot
-			for hit: Array in _hits(centre + n * ZFIGHT_GAP, centre - n * ZFIGHT_GAP, mask):
+			var center := (soup.points[t * 3] + soup.points[t * 3 + 1] + soup.points[t * 3 + 2]) / 3.0 + soup.pivot
+			for hit: Array in _hits(center + n * ZFIGHT_GAP, center - n * ZFIGHT_GAP, mask):
 				var o: int = hit[0]
 				var other := _soups[o]
 				var c := other.comp[int(hit[1])]
@@ -1291,7 +1291,7 @@ func _zfight(finds: Array) -> void:
 					continue
 				var key := [s, soup.comp[t], o, c]
 				pairs[key] = int(pairs.get(key, 0)) + 1
-				where[key] = centre
+				where[key] = center
 	for key: Array in pairs:
 		# A hologram or a spark sharing a plane is a projection, not matter fighting matter.
 		var shared := _soups[int(key[0])].comp_flags[int(key[1])] | _soups[int(key[2])].comp_flags[int(key[3])]
@@ -1430,7 +1430,7 @@ func _aim(spec: Spec, model: Node3D, finds: Array) -> void:
 				parts[i].pivot + parts[i].trunnion])
 
 
-## A part's name: its soup, index, bounds' centre and size in model space, triangles.
+## A part's name: its soup, index, bounds' center and size in model space, triangles.
 func _part(s: int, c: int) -> String:
 	var soup := _soups[s]
 	var box := soup.boxes[c]
@@ -1490,7 +1490,7 @@ func _counts(counts: Dictionary) -> String:
 
 
 ## The run's totals, the top twenty models by waste and the top ten by triangles.
-func _summarise() -> void:
+func _summarize() -> void:
 	var said := PackedStringArray()
 	for key: String in _totals:
 		said.append("%s=%d" % [key, roundi(float(_totals[key]))])
@@ -1583,7 +1583,7 @@ func _read_flags(specs: Array[Spec]) -> void:
 
 
 ## Shoots the flagged models (FLAG_KINDS: the best of each type, up to SHOT_LIMIT) close at four headings,
-## a marker over each finding's point in its kind's colour.
+## a marker over each finding's point in its kind's color.
 func _shoot(main: MainScript) -> void:
 	var specs := {}
 	for spec: Spec in _specs(main.state.catalog):
@@ -1601,10 +1601,10 @@ func _shoot(main: MainScript) -> void:
 	var grid: Vector2i = main.state.catalog.grid_size
 	var spot := main.base_view.cell_to_world(grid / 2, 1)
 	var dots := {}
-	for kind: String in MARKER_COLOURS:
+	for kind: String in MARKER_COLORS:
 		var marker := StandardMaterial3D.new()
 		marker.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		marker.albedo_color = MARKER_COLOURS[kind]
+		marker.albedo_color = MARKER_COLORS[kind]
 		marker.no_depth_test = true
 		var dot := SphereMesh.new()
 		dot.radius = 0.035

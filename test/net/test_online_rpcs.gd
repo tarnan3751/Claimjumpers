@@ -243,7 +243,7 @@ func test_an_attack_from_beginning_to_both_sides_settled() -> void:
 	assert_eq(world.bases[bob].resources["metal"], before["metal"] - result["loot"]["metal"])
 	_same_base(bob)
 	for user: String in [ann, bob]:
-		assert_eq(world.stored("battle_log", ticket["attack_id"], user)["side"], "attack" if user == ann else "defence")
+		assert_eq(world.stored("battle_log", ticket["attack_id"], user)["side"], "attack" if user == ann else "defense")
 		assert_eq(world.stored("battle_log", ticket["attack_id"], user)["battle_rules"], ticket["battle_rules"])
 		assert_eq(world.stored("inbox", user, user)["events"], [], "shown, and let go")
 		var replay := world.ask(user, "replay_get", {"attack_id": ticket["attack_id"]}).payload
@@ -528,7 +528,7 @@ func test_a_base_ahead_of_its_server_is_a_conflict() -> void:
 	stored["online"]["seq"] = 1
 	world.host.storage.put("base", ann, ann, stored, 1, 0, "", world.at)
 	world.host.storage.put("inbox", ann, ann, {"user_id": ann, "events": [
-		{"op": "defence_loss", "seq": 1, "attack_id": "x", "loot": {"metal": 1}}]}, 0, 0, "", world.at)
+		{"op": "defense_loss", "seq": 1, "attack_id": "x", "loot": {"metal": 1}}]}, 0, 0, "", world.at)
 	world.bases[ann].online_seq = 2
 	var metal := world.bases[ann].resources["metal"]
 	assert_eq(world.sync(ann)["status"], OnlineApi.CONFLICT)

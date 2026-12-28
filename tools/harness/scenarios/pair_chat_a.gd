@@ -10,7 +10,7 @@ const PACE := 4
 
 func run(main: MainScript) -> void:
 	await _meet(main)
-	main.online.found_alliance("Two To Talk", "", true, {"shape": 0, "colour": 0})
+	main.online.found_alliance("Two To Talk", "", true, {"shape": 0, "color": 0})
 	await _until(main, func() -> bool: return main.online.chat.is_open(), "founded, and in its room")
 	tell_other("founded", {"alliance_id": main.online.alliance["alliance_id"]})
 	await _until(main, func() -> bool: return _texts(main) == ["joined"], "the other has come")

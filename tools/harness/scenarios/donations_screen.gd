@@ -250,7 +250,7 @@ func _gives(is_first: bool) -> void:
 		check(sheet.units() == {"ranger": most} and (sheet.cell("ranger")["more"] as Button).disabled and (sheet.cell("brawler")["more"] as Button).disabled,
 			"%d rangers, and no more of anything: %s" % [most, str(sheet.texts())])
 		await _tap(sheet.cancel_button())
-		check(not sheet.visible and _main.online.committed()["units"].is_empty(), "cancelled, nothing is given")
+		check(not sheet.visible and _main.online.committed()["units"].is_empty(), "canceled, nothing is given")
 		await _another_gift(card)
 		await _unheard(_wanted())
 		card = _wanted()

@@ -10,7 +10,7 @@ const LENT := {"hover_tank": 1, "ranger": 5}
 
 func run(main: MainScript) -> void:
 	var other := await _meet(main)
-	main.online.found_alliance("Two Of Us", "", true, {"shape": 0, "colour": 0})
+	main.online.found_alliance("Two Of Us", "", true, {"shape": 0, "color": 0})
 	await _until(main, func() -> bool: return main.online.alliance.get("role", -1) == AllianceRules.LEADER, "founded")
 	tell_other("founded", {"alliance_id": main.online.alliance["alliance_id"]})
 	await hear_other("in")

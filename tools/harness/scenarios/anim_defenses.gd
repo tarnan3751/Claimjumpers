@@ -1,38 +1,38 @@
 extends HarnessScenario
-## The defences' animation as frame strips (docs/reference/battle-view.md, **Shots and impacts**),
+## The defenses' animation as frame strips (docs/reference/battle-view.md, **Shots and impacts**),
 ## for the animation audit: every building type with a targets class in the catalog's order (the
 ## guns and the traps; walls and the shield generator have none), each at level 1 and at its top
 ## level in practice battles of its own opened through main.open_battle, its HUD hidden and no unit
 ## selected.
 ##
-## The field: a Metal Silo at DECOY_LEVEL on DECOY_CELL, the defence beside the unit's cell, below
-## it on the screen (DEFENCE_CELL; a trap on the unit's own cell, UNIT_CELL), and one unit of the class the defence
+## The field: a Metal Silo at DECOY_LEVEL on DECOY_CELL, the defense beside the unit's cell, below
+## it on the screen (DEFENSE_CELL; a trap on the unit's own cell, UNIT_CELL), and one unit of the class the defense
 ## targets deployed on UNIT_CELL, next to the silo, which it attacks without moving, inside every
 ## gun's range: a Brawler on the ground (its blows land on the silo, so no shot of its own crosses
 ## the strip), a Jet Trooper in the air (its small cyan bolts are told from every anti-air gun's).
 ## Every strip here is shot on the battle's clock (_battle_strip: BattleView.frame_step, each frame
 ## the same seconds of battle, whatever it took to capture), so its frames are evenly spaced.
 ##
-## Per defence and level (level 1, then the top level):
-## - "<defence>-<level>-fire": framed with frame_span on the defence's head and the unit (MARGIN, at
-##   least MIN_VIEW) and cropped to the centre half of the window, from the moment the defence takes
+## Per defense and level (level 1, then the top level):
+## - "<defense>-<level>-fire": framed with frame_span on the defense's head and the unit (MARGIN, at
+##   least MIN_VIEW) and cropped to the center half of the window, from the moment the defense takes
 ##   the unit as its target (BattleSim.building_target), so it holds the head turning, the shot
 ##   leaving its muzzle with its flash and its landing (FIRE_FRAMES at FIRE_STEP_MS of battle, or
 ##   STEPS's for the slow ones: the shells, the well's pull). The gravity well at level 1 is shot
 ##   at level 5 (LEVELS) over 2.4 s, so its hold shows, then "gravity_well-release",
 ##   RELEASE_FRAMES at RELEASE_STEP_MS from just before the hold ends, the vortex fading out.
-## - at level 1, "<defence>-impact": a close strip (IMPACT_VIEW across, cropped) on the unit from
-##   its next shot (BattleEffects.bolts_fired moving with the defence's colour last),
+## - at level 1, "<defense>-impact": a close strip (IMPACT_VIEW across, cropped) on the unit from
+##   its next shot (BattleEffects.bolts_fired moving with the defense's color last),
 ##   IMPACT_FRAMES at IMPACT_STEP_MS or IMPACT_STEPS's for the slow ones, so its projectile's
 ##   arrival and its impact show large.
-## - "<defence>-<level>-play": a battle of its own at the play camera (PLAY_ZOOM, uncropped)
-##   centred between the defence and the unit, from its taking the unit as its target, as the fire
+## - "<defense>-<level>-play": a battle of its own at the play camera (PLAY_ZOOM, uncropped)
+##   centered between the defense and the unit, from its taking the unit as its target, as the fire
 ##   strip: the shot as a player sees it.
 ## Per trap: "<trap>-1-fire" (close, cropped) and "<trap>-<top>-play" (the play camera), each
 ## TRAP_FRAMES at TRAP_STEP_MS from the unit's deploy on it (the flak mine's beside it, TRAP_OFFSET,
 ## so its canister's flight shows): its spring, its pop, its blast and what it leaves.
-## Checks: every type with a weapon in the catalog (a defence or trap that targets, holds, throws
-## or shields; every unit) has a weapon record of its own (Weapons.has); the defence acted on the
+## Checks: every type with a weapon in the catalog (a defense or trap that targets, holds, throws
+## or shields; every unit) has a weapon record of its own (Weapons.has); the defense acted on the
 ## unit (its hull dropped, it was held, or the trap went off).
 ##
 ## Then "building-fall": a Hover Tank on a Drone Bay, the strip (FALL_FRAMES at FALL_STEP_MS)
@@ -52,12 +52,12 @@ const DECOY := "metal_silo"
 const DECOY_LEVEL := 1
 const DECOY_CELL := Vector2i(30, 22)
 const UNIT_CELL := Vector2i(34, 23)
-const DEFENCE_CELL := Vector2i(33, 26)
+const DEFENSE_CELL := Vector2i(33, 26)
 const GROUND_UNIT := "brawler"
 const AIR_UNIT := "jet_trooper"
 const FIRE_FRAMES := 16
 const FIRE_STEP_MS := 33
-## [frames, step ms of battle] for the defences whose shot takes longer than FIRE_FRAMES at
+## [frames, step ms of battle] for the defenses whose shot takes longer than FIRE_FRAMES at
 ## FIRE_STEP_MS.
 const STEPS := {
 	"plasma_mortar": [12, 120],
@@ -73,7 +73,7 @@ const TRAP_STEP_MS := 50
 const MARGIN := 1.5
 const MIN_VIEW := 4.5
 const PLAY_ZOOM := 24.0
-## The defences shown at a level of their own (the gravity well at its longest hold but one, so
+## The defenses shown at a level of their own (the gravity well at its longest hold but one, so
 ## its fire strip holds the vortex over two seconds), and its release strip: how many ticks before
 ## the hold ends it starts, its frames and their step.
 const LEVELS := {"gravity_well": 5}
@@ -153,7 +153,7 @@ func run(main: MainScript) -> void:
 		if not trap:
 			await _fire(main, type, _catalog.max_level(type), false)
 		shot += 1
-	check(shot >= 15, "%d defences and traps shot" % shot)
+	check(shot >= 15, "%d defenses and traps shot" % shot)
 	await _well_three(main)
 	await _building_fall(main)
 	for type: String in FALLS:
@@ -166,12 +166,12 @@ func run(main: MainScript) -> void:
 		await _death_play(main, unit)
 
 
-## One defence or trap `type` at `level` acting on a unit of its class: close and cropped, or at the
+## One defense or trap `type` at `level` acting on a unit of its class: close and cropped, or at the
 ## play camera (`play`).
 func _fire(main: MainScript, type: String, level: int, play: bool) -> void:
 	var trap := _catalog.battle_class(type) == Catalog.CLASS_TRAP
 	var unit := AIR_UNIT if _catalog.targets_of(type) == "air" else GROUND_UNIT
-	var cell := UNIT_CELL if trap else DEFENCE_CELL
+	var cell := UNIT_CELL if trap else DEFENSE_CELL
 	var shown_level: int = LEVELS.get(type, level) if level == LEVEL else level
 	var buildings := [
 		{"id": 1, "type": DECOY, "level": DECOY_LEVEL, "cell": [DECOY_CELL.x, DECOY_CELL.y]},
@@ -216,9 +216,9 @@ func _fire(main: MainScript, type: String, level: int, play: bool) -> void:
 		var target := view.units.aim_point(1)
 		frame_span(main, target, target, MARGIN, IMPACT_VIEW, true)
 		var seen := view.effects.bolts_fired
-		var colour := Weapons.of(type).color
+		var color := Weapons.of(type).color
 		await _until(view, func() -> bool:
-			return view.effects.bolts_fired > seen and view.effects.last_bolt_color == colour)
+			return view.effects.bolts_fired > seen and view.effects.last_bolt_color == color)
 		var close: Array = IMPACT_STEPS.get(type, [IMPACT_FRAMES, IMPACT_STEP_MS])
 		await _battle_strip(main, view, "%s-impact" % type, int(close[0]), int(close[1]), true)
 	await _leave(main)
@@ -251,12 +251,12 @@ func _check_weapons() -> void:
 func _well_three(main: MainScript) -> void:
 	var buildings := [
 		{"id": 1, "type": DECOY, "level": DECOY_LEVEL, "cell": [DECOY_CELL.x, DECOY_CELL.y]},
-		{"id": 2, "type": WELL, "level": LEVELS[WELL], "cell": [DEFENCE_CELL.x, DEFENCE_CELL.y]},
+		{"id": 2, "type": WELL, "level": LEVELS[WELL], "cell": [DEFENSE_CELL.x, DEFENSE_CELL.y]},
 	]
 	if not _open(main, buildings, THREE_UNIT, LEVEL, THREE_CELLS.size()):
 		return
 	var view: BattleView = main.battle
-	var head := view.field.cell_to_world(DEFENCE_CELL, _catalog.size_of(WELL)) + Vector3(0.0, 1.5, 0.0)
+	var head := view.field.cell_to_world(DEFENSE_CELL, _catalog.size_of(WELL)) + Vector3(0.0, 1.5, 0.0)
 	var at := view.field.cell_to_world(UNIT_CELL, 1) + Vector3(0.0, 0.5, 0.0)
 	frame_span(main, head, at, MARGIN + 1.0, MIN_VIEW, true)
 	await frames(3)
@@ -290,7 +290,7 @@ func _building_fall(main: MainScript) -> void:
 	var size := _catalog.size_of(FALL_TARGET)
 	var damage := int(_catalog.unit_level_stats("hover_tank", LEVEL).get("damage", 0))
 	check(view.deploy("hover_tank", FALL_CELL + Vector2i(size + 1, -1)) == "", "a hover tank deployed by the drone bay")
-	frame_world(main, FALL_ZOOM, view.building_centre(1) + Vector3(0.0, 0.5, 0.0))
+	frame_world(main, FALL_ZOOM, view.building_center(1) + Vector3(0.0, 0.5, 0.0))
 	var due := func() -> bool:
 		return view.sim.building_hp(1) <= damage and view.sim.unit_state(1) == BattleArmy.ATTACKING \
 			and view.sim.army.cooldown[0] <= FALL_LEAD_MS
@@ -348,7 +348,7 @@ func _big_fall(main: MainScript, type: String) -> void:
 	var size := _catalog.size_of(type)
 	var damage := int(_catalog.unit_level_stats(FELLER, level).get("damage", 0))
 	check(view.deploy(FELLER, FALL_CELL + Vector2i(size + 1, -1)) == "", "a titan deployed by the %s" % type)
-	frame_world(main, BIG_FALL_ZOOM, view.building_centre(1) + Vector3(0.0, 0.8, 0.0))
+	frame_world(main, BIG_FALL_ZOOM, view.building_center(1) + Vector3(0.0, 0.8, 0.0))
 	var due := func() -> bool:
 		return view.sim.building_hp(1) <= damage and view.sim.unit_state(1) == BattleArmy.ATTACKING \
 			and view.sim.army.cooldown[0] <= FALL_LEAD_MS
@@ -393,7 +393,7 @@ func _unit_fire(main: MainScript, unit: String) -> void:
 		return
 	var view: BattleView = main.battle
 	check(view.deploy(unit, UNIT_CELL + Vector2i(2, 0)) == "", "a %s deployed by the silo" % unit)
-	frame_world(main, PLAY_ZOOM, view.building_centre(1) + Vector3(1.5, 0.5, 0.0))
+	frame_world(main, PLAY_ZOOM, view.building_center(1) + Vector3(1.5, 0.5, 0.0))
 	view.frame_step = BattleView.TICK_SECONDS
 	var due := func() -> bool:
 		return view.sim.unit_state(1) == BattleArmy.ATTACKING and view.sim.army.cooldown[0] <= UNIT_LEAD_MS \
@@ -415,8 +415,8 @@ func _unit_fire(main: MainScript, unit: String) -> void:
 func _death_play(main: MainScript, unit: String) -> void:
 	var buildings := [
 		{"id": 1, "type": DECOY, "level": DECOY_LEVEL, "cell": [DECOY_CELL.x, DECOY_CELL.y]},
-		{"id": 2, "type": "railgun", "level": 7, "cell": [DEFENCE_CELL.x, DEFENCE_CELL.y]},
-		{"id": 3, "type": "railgun", "level": 7, "cell": [DEFENCE_CELL.x + 4, DEFENCE_CELL.y]},
+		{"id": 2, "type": "railgun", "level": 7, "cell": [DEFENSE_CELL.x, DEFENSE_CELL.y]},
+		{"id": 3, "type": "railgun", "level": 7, "cell": [DEFENSE_CELL.x + 4, DEFENSE_CELL.y]},
 	]
 	if not _open(main, buildings, unit, LEVEL):
 		return

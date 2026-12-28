@@ -6,7 +6,7 @@ extends HarnessScenario
 ## merged wall mesh is checked: the mask of a named cell in each shape, every wall's mask
 ## against the rule (four-connected, any levels), its triangles against the sum of its pieces',
 ## and its outline's triangles against the sum of its pieces' outlines, each piece outlining
-## its steps down to neighbours whose solid segment is lower (WallModels.solid_top: by height,
+## its steps down to neighbors whose solid segment is lower (WallModels.solid_top: by height,
 ## so an L5's low slab is lower than an L1 segment). STEPS names the walls that must, or must
 ## not, show a step's extra ink triangles at levels 3, 5, 7 and 10, an L5 beside an L3 among
 ## them, and at level 10 RAMP_STEPS gives every ramp wall's steps, between each pair of adjacent
@@ -14,8 +14,8 @@ extends HarnessScenario
 ## wall's own model, which the brush and the gallery show, is the lone post, every piece of
 ## every level is within PIECE_TRIANGLES for its level's tier, and every piece's body is the
 ## same whatever its lower mask.
-## Last, the cross's centre is selected, which leaves it merged with no gold outline, then
-## lifted: it leaves the mesh and its neighbours' masks, shows its own post, and rejoins when
+## Last, the cross's center is selected, which leaves it merged with no gold outline, then
+## lifted: it leaves the mesh and its neighbors' masks, shows its own post, and rejoins when
 ## dropped back.
 
 const WALL := "barrier_wall"
@@ -24,8 +24,8 @@ const WallModels := preload("res://src/game/models/walls.gd")
 ## drone bay (28-29 x 23-24), and far enough from the Command Center that its top, grown to level
 ## 10, never covers the two-level shapes in the shots. Shapes are in cells from it.
 const ORIGIN := Vector2i(4, 4)
-const CENTRE := Vector2i(5, 1)
-const CROSS_CENTRE := Vector2i(5, 5)
+const CENTER := Vector2i(5, 1)
+const CROSS_CENTER := Vector2i(5, 5)
 ## Where the lifted wall is carried: a free cell, clear of the info panel at this zoom.
 const LIFT_TO := Vector2i(3, 6)
 const RAMP_ROW := -3
@@ -33,12 +33,12 @@ const RAMP_ROW := -3
 const STEP_CAPS: Dictionary[Vector2i, int] = {
 	Vector2i(7, 4): 1, Vector2i(8, 5): 3, Vector2i(6, 7): 1, Vector2i(8, 7): 2,
 }
-## The two-level L's corner and T's centre.
+## The two-level L's corner and T's center.
 const STEP_CORNERS: Array[Vector2i] = [Vector2i(8, 4), Vector2i(7, 7)]
-## [stage, cell, whether its piece inks a step]. At level 3 the L's corner and the T's centre
+## [stage, cell, whether its piece inks a step]. At level 3 the L's corner and the T's center
 ## (L3) stand over their L1 and L2 arms. At level 5 the L's corner is an L5, whose solid slab is
 ## lower than both its arms: its L3 and L1 arms step down to it, and it inks nothing. From level
-## 6 the corner and the centre stand over their arms again, which ink nothing.
+## 6 the corner and the center stand over their arms again, which ink nothing.
 const STEPS: Array[Array] = [
 	[3, Vector2i(8, 4), true], [3, Vector2i(7, 7), true],
 	[5, Vector2i(8, 5), true], [5, Vector2i(7, 4), true], [5, Vector2i(8, 4), false],
@@ -76,7 +76,7 @@ func run(main: MainScript) -> void:
 		_fund(state)
 	check(state.cc_level() == WallModels.LEVELS, "the Command Center is at level %d" % state.cc_level())
 	placement.select(0)
-	_frame(main, ORIGIN + CENTRE)
+	_frame(main, ORIGIN + CENTER)
 
 	for level: int in range(1, WallModels.LEVELS + 1):
 		var model := BuildingModels.create(WALL, level, 1, _tier(level))
@@ -121,7 +121,7 @@ func run(main: MainScript) -> void:
 			check(mask == expected, "level %d: the %s's mask at %s is %d (%d)" % [
 				stage, shape[0], ORIGIN + named, expected, mask])
 		if stage == 1:
-			# The brush starts on the free cell at the screen centre, beside the corner.
+			# The brush starts on the free cell at the screen center, beside the corner.
 			placement.begin_place(WALL)
 			await screenshot("level1-brush")
 			placement.cancel_place()
@@ -142,7 +142,7 @@ func _shapes() -> Array[Array]:
 			WallModels.PLUS_X | WallModels.MINUS_Z],
 		["T", _cells([[0, 2], [1, 2], [2, 2], [1, 3], [1, 4]]), Vector2i(1, 2),
 			WallModels.PLUS_X | WallModels.MINUS_X | WallModels.PLUS_Z],
-		["cross", _cells([[5, 4], [4, 5], [5, 5], [6, 5], [5, 6]]), CROSS_CENTRE, 15],
+		["cross", _cells([[5, 4], [4, 5], [5, 5], [6, 5], [5, 6]]), CROSS_CENTER, 15],
 		["ramp", ramp, Vector2i(2, RAMP_ROW), WallModels.PLUS_X | WallModels.MINUS_X],
 		["two-level L", _cells([[7, 4], [8, 4], [8, 5]]), STEP_CORNERS[0], WallModels.MINUS_X | WallModels.PLUS_Z],
 		["two-level T", _cells([[6, 7], [7, 7], [8, 7], [7, 8]]), STEP_CORNERS[1],
@@ -216,27 +216,27 @@ func _check_walls(main: MainScript, label: String) -> void:
 		"%s: the outline casts no shadow" % label)
 
 
-## The cross's centre, selected and dragged away: the mesh drops it and its joints while it is
+## The cross's center, selected and dragged away: the mesh drops it and its joints while it is
 ## in the air, its own post shows, and carried back and dropped it rejoins.
 func _lift(main: MainScript) -> void:
 	var state: BaseState = main.state
 	var walls: WallMesh = main.base_view.walls
-	var centre := ORIGIN + CROSS_CENTRE
-	var above := centre + Vector2i(0, -1)
-	var id := state.building_at(centre).id
+	var center := ORIGIN + CROSS_CENTER
+	var above := center + Vector2i(0, -1)
+	var id := state.building_at(center).id
 	var view: BuildingView = main.base_view.views[id]
 	main.placement.select(id)
 	await frames(2)
 	# Selected, it stays merged: its gold outlines belong to its hidden model.
-	check(not view.is_model_visible() and walls.mask_at(centre) == 15,
+	check(not view.is_model_visible() and walls.mask_at(center) == 15,
 		"the selected wall stays in the merged mesh, its own gold-outlined model hidden")
 	await screenshot("selected")
-	var from := _screen_of(main, centre)
+	var from := _screen_of(main, center)
 	var to := _screen_of(main, ORIGIN + LIFT_TO)
 	main.world_input.drag_started.emit(from)
 	main.world_input.dragged.emit(to, to - from)
 	await frames(2)
-	check(walls.mask_at(centre) == -1, "the lifted wall left the merged mesh")
+	check(walls.mask_at(center) == -1, "the lifted wall left the merged mesh")
 	check(walls.mask_at(above) == 0, "the wall above it lost its joint (%d)" % walls.mask_at(above))
 	check(view.is_model_visible(), "the lifted wall shows its own post")
 	_check_walls(main, "lifted")
@@ -244,14 +244,14 @@ func _lift(main: MainScript) -> void:
 	main.world_input.dragged.emit(from, from - to)
 	main.world_input.drag_ended.emit(from)
 	await frames(2)
-	check(state.buildings[id].cell == centre, "dropped on its own cell, it did not move")
-	var rejoined := walls.mask_at(centre) == 15 and walls.mask_at(above) == WallModels.PLUS_Z
+	check(state.buildings[id].cell == center, "dropped on its own cell, it did not move")
+	var rejoined := walls.mask_at(center) == 15 and walls.mask_at(above) == WallModels.PLUS_Z
 	check(rejoined and not view.is_model_visible(),
-		"dropped, it rejoins the cross (%d, %d)" % [walls.mask_at(centre), walls.mask_at(above)])
+		"dropped, it rejoins the cross (%d, %d)" % [walls.mask_at(center), walls.mask_at(above)])
 	main.placement.select(0)
 
 
-## The STEPS of `stage`: a wall that steps down to a lower neighbour has its piece's outline
+## The STEPS of `stage`: a wall that steps down to a lower neighbor has its piece's outline
 ## gain the steps' caps, more triangles than the same piece with none; one that does not, none.
 func _check_steps(main: MainScript, stage: int) -> void:
 	var levels: Dictionary[Vector2i, int] = {}
@@ -298,7 +298,7 @@ func _check_ramp(main: MainScript) -> void:
 				"L%d steps down" % (x + 1 if above > below else x)])
 
 
-## Four-connected neighbours that are walls, as WallModels' bits.
+## Four-connected neighbors that are walls, as WallModels' bits.
 static func _rule(levels: Dictionary[Vector2i, int], cell: Vector2i) -> int:
 	var mask := 0
 	if levels.has(cell + Vector2i(1, 0)):
@@ -312,12 +312,12 @@ static func _rule(levels: Dictionary[Vector2i, int], cell: Vector2i) -> int:
 	return mask
 
 
-## Four-connected neighbours that are walls whose solid segment is lower, as WallModels' bits.
+## Four-connected neighbors that are walls whose solid segment is lower, as WallModels' bits.
 static func _lower_rule(levels: Dictionary[Vector2i, int], cell: Vector2i) -> int:
 	var mask := 0
-	for bit: int in WallModels.NEIGHBOURS.size():
-		var neighbour := cell + WallModels.NEIGHBOURS[bit]
-		if levels.has(neighbour) and WallModels.solid_top(levels[neighbour]) < WallModels.solid_top(
+	for bit: int in WallModels.NEIGHBORS.size():
+		var neighbor := cell + WallModels.NEIGHBORS[bit]
+		if levels.has(neighbor) and WallModels.solid_top(levels[neighbor]) < WallModels.solid_top(
 				levels[cell]):
 			mask |= 1 << bit
 	return mask
@@ -382,6 +382,6 @@ func _screen_of(main: MainScript, cell: Vector2i) -> Vector2:
 	return main.camera.unproject_position(main.base_view.cell_to_world(cell, 1))
 
 
-## The closest zoom, centred on `cell`, through the calls a pinch and a drag make.
+## The closest zoom, centered on `cell`, through the calls a pinch and a drag make.
 func _frame(main: MainScript, cell: Vector2i) -> void:
 	zoom_to(main, CLOSE_UP_SIZE, main.base_view.cell_to_world(cell, 1))

@@ -24,7 +24,7 @@ float vnoise(vec2 p) {
 }
 // Round lumps scattered one to a cell of a unit grid: the height (in cell units; 0 where none) of the
 // tallest hemisphere over p. A cell holds a lump with the chance `fill`; radii run 0.4 to 0.85, so
-// neighbours overlap into piles. `id` is the lump's cell (hash it for a per-lump number).
+// neighbors overlap into piles. `id` is the lump's cell (hash it for a per-lump number).
 // (The same lumps as hashing each cell with hash21 and hash22. A lump's middle lies 0.15 to 0.85 into
 // its cell and its radius is under 0.85, so a cell whose middles all lie 0.85 or more from p cannot
 // reach it and is passed over unhashed; each row's half of the three hashes is worked out once.)

@@ -1,7 +1,7 @@
 extends RefCounted
 ## The builder drone that works on a building site (ConstructionDrone), and its laser. The drone
 ## is a saucer with a hazard band round each rotor's duct and a tool arm under its nose ending in
-## a glowing emitter lens. It is built round its own centre with its front along +Z, so the drone
+## a glowing emitter lens. It is built round its own center with its front along +Z, so the drone
 ## can turn and tilt about that point. The drone bay parks the same drone on its deck (add_drone,
 ## parked): turned so its rotors stand on the axes, every part bobbing together, its rotors the
 ## bay's unlit blurs.
@@ -31,7 +31,7 @@ static var EMITTER_GLOW := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY.
 ## near-white cyan, pulsing), in a soft glow sheath, BEAM_SHEATH: a hologram on the bands layer,
 ## a broad bright band ink-edged on its leading side, at 4 repeats a unit, so three or four bands
 ## are on a beam at once; its V falls from the emitter to the hit point (a face's V is minus its
-## height), so its flow phase is below 0.5 to carry the bands towards the hit point as pulses, at
+## height), so its flow phase is below 0.5 to carry the bands toward the hit point as pulses, at
 ## 0.05 fast. The flare's dome is a bright cyan under a near-white halo half as wide again that
 ## flickers; its sparks are hazard yellow and white-hot by turns, on phases k / SPARKS.size().
 const WHITE_HOT := Color("d8fbff")
@@ -68,9 +68,9 @@ static var PARKED_GUNMETAL := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.GUN
 static var PARKED_ROTOR := Surf.make(MaterialKit.Layer.SCREEN, MaterialKit.ENERGY, 4.0, Surf.UNLIT | Surf.FLOW_U | Surf.BOB, false,
 	true, PARKED_PHASE)
 
-## The bottom of the saucer, below the drone's centre.
+## The bottom of the saucer, below the drone's center.
 const BASE := Vector3(0, -0.07, 0)
-## The tool arm: its knuckle under the body's front, its end, and the emitter lens's centre,
+## The tool arm: its knuckle under the body's front, its end, and the emitter lens's center,
 ## where the beam starts.
 const KNUCKLE := Vector3(0, -0.05, 0.12)
 const ARM_END := Vector3(0, -0.12, 0.22)
@@ -95,7 +95,7 @@ const SPARK_RISE := [0.7, 1.4]
 const ROTOR_SPEEDS := [0.92, 0.08, 0.96, 0.04]
 
 
-## The construction drone, round its own centre. It banks and pitches in flight, and its laser
+## The construction drone, round its own center. It banks and pitches in flight, and its laser
 ## and flare turn to the face they hit, so none of the three is upright (Parts.upright).
 static func build_drone(p: Parts) -> void:
 	p.upright = false
@@ -104,7 +104,7 @@ static func build_drone(p: Parts) -> void:
 
 ## A saucer body with a glass canopy and a glowing eye at its front, four ducted rotors on arms
 ## at the diagonals, each duct banded in hazard stripes round a blur disc, and the tool arm, with
-## its centre at `pos`. Flying, its top is army orange (TOP), its ducts' hazard bands twice as
+## its center at `pos`. Flying, its top is army orange (TOP), its ducts' hazard bands twice as
 ## bold and their insides dark under the blur discs, so it reads at the starting zoom. `parked`:
 ## the drone bay's, turned PARKED_YAW and idling (above), cream with thin bands, as the bay has it.
 static func add_drone(m: LowPolyMesh, pos: Vector3, parked: bool) -> void:

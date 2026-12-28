@@ -10,7 +10,7 @@ extends RefCounted
 ## damage_unit and heal.
 ##
 ## Each tick, in two halves (act, then aim_and_act, with the falls of the first passed on
-## between them): a unit with a target walks or flies (a held unit does not) towards it and
+## between them): a unit with a target walks or flies (a held unit does not) toward it and
 ## attacks it once in reach, every fire_ms; a unit whose target has fallen, or that has none,
 ## gets one and acts at once. Units go in id order in each half, and a stunned unit does nothing.
 
@@ -25,7 +25,7 @@ const HELD := 5
 const TICK_MS := 50
 ## No unit's reach is shorter than this, so a cell orthogonally next to a footprint is in reach.
 const MIN_REACH := 500
-## Unit buckets for the defences' nearest-unit search: cells per side.
+## Unit buckets for the defenses' nearest-unit search: cells per side.
 const BUCKET_CELLS := 4
 
 ## Per unit type (index into type_names): stats at the attacker's level.
@@ -52,7 +52,7 @@ var unit_type: PackedInt32Array = PackedInt32Array()
 var cls: PackedInt32Array = PackedInt32Array()
 var x: PackedInt32Array = PackedInt32Array()
 var y: PackedInt32Array = PackedInt32Array()
-## The last move, not normalised; (0, 0) before the first.
+## The last move, not normalized; (0, 0) before the first.
 var heading_x: PackedInt32Array = PackedInt32Array()
 var heading_y: PackedInt32Array = PackedInt32Array()
 var hp: PackedInt32Array = PackedInt32Array()
@@ -178,7 +178,7 @@ func left_total() -> int:
 	return total
 
 
-## Places a unit of type index `t` at a cell's centre; returns its index.
+## Places a unit of type index `t` at a cell's center; returns its index.
 func deploy(t: int, cell: Vector2i) -> int:
 	var u := count
 	count += 1
@@ -187,8 +187,8 @@ func deploy(t: int, cell: Vector2i) -> int:
 	deployed[t] += 1
 	unit_type[u] = t
 	cls[u] = _t_class[t]
-	x[u] = BattleMath.centre(cell.x)
-	y[u] = BattleMath.centre(cell.y)
+	x[u] = BattleMath.center(cell.x)
+	y[u] = BattleMath.center(cell.y)
 	heading_x[u] = 0
 	heading_y[u] = 0
 	hp[u] = _t_hp[t]
@@ -332,7 +332,7 @@ func hold(u: int, until: int) -> void:
 ## Throws a ground unit up to `cells` cells away from (from_x, from_y)'s side: opposite to its
 ## heading, or away from that point when it has none, in one of the eight directions. It stops
 ## on the last free cell before a building, a wall or the field's edge, or before a diagonal step
-## past one, lands on that cell's centre and looks for a target again.
+## past one, lands on that cell's center and looks for a target again.
 func throw_unit(u: int, from_x: int, from_y: int, cells: int) -> void:
 	var dx := -heading_x[u]
 	var dy := -heading_y[u]
@@ -357,8 +357,8 @@ func throw_unit(u: int, from_x: int, from_y: int, cells: int) -> void:
 				or _field.kind_at(Vector2i(cell.x, next.y)) != BattleField.FREE):
 			break
 		cell = next
-	x[u] = BattleMath.centre(cell.x)
-	y[u] = BattleMath.centre(cell.y)
+	x[u] = BattleMath.center(cell.x)
+	y[u] = BattleMath.center(cell.y)
 	target[u] = -1
 	state[u] = IDLE
 	_wants[u] = 1
@@ -511,8 +511,8 @@ func _walk(u: int) -> void:
 	var px := x[u]
 	var py := y[u]
 	while budget > 0 and pos < path.size():
-		var tx := BattleMath.centre(path[pos] % _width)
-		var ty := BattleMath.centre(path[pos] / _width)
+		var tx := BattleMath.center(path[pos] % _width)
+		var ty := BattleMath.center(path[pos] / _width)
 		var dx := tx - px
 		var dy := ty - py
 		# Along an axis the length needs no root.
@@ -569,7 +569,7 @@ func _in_air_reach(u: int) -> bool:
 
 
 ## Counts the attack cooldown down and hits when it is due: its damage against the target's
-## class, and with splash every standing building within splash of the target's centre, each
+## class, and with splash every standing building within splash of the target's center, each
 ## at its own class's percent. A self-destructing unit dies with its hit.
 func _attack(u: int, tick: int, combat: BattleCombat, events: BattleEvents) -> void:
 	if cooldown[u] > 0:

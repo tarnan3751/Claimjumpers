@@ -135,7 +135,7 @@ func run(main: MainScript) -> void:
 	check(not main.placement.is_placing(), "Cancel ended the placing")
 	check_heard(main, before, &"cancel", 1, "Cancel tapped")
 	await frames(2)
-	check(hud.build_button().is_visible_in_tree(), "Build is back after cancelling")
+	check(hud.build_button().is_visible_in_tree(), "Build is back after canceling")
 
 	# A purchase lowers the metal meter and busies the drone meter's drone.
 	var metal_before := hud.resource_fill("metal").size.x

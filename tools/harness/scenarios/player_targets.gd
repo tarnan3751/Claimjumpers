@@ -87,7 +87,7 @@ func _check_merge(catalog: Catalog, game: BaseState) -> void:
 	var shrunk := 0
 	var left_out := 0
 	var players := 0
-	var recoloured := 0
+	var recolored := 0
 	var hues: Dictionary[int, bool] = {}
 	for s: int in SEEDS:
 		state.sector.sector_seed = Sector.mix(Sector.SEED_SALT, 1798000000 + s * 7919)
@@ -116,7 +116,7 @@ func _check_merge(catalog: Catalog, game: BaseState) -> void:
 					if player.hue > PlanetModels.Builders.HOME_HUES.x and player.hue < PlanetModels.Builders.HOME_HUES.y:
 						violet += 1
 					var alone := RaidTargets.merge(catalog, [] as Array[RaidTarget], [cards[i - plain.size()]])
-					recoloured += 0 if alone.size() == 1 and alone[0].hue == player.hue and alone[0].id == player.id else 1
+					recolored += 0 if alone.size() == 1 and alone[0].hue == player.hue and alone[0].id == player.id else 1
 					hues[int(player.hue * 20.0)] = true
 				if not _apart(merged):
 					crowded += 1
@@ -132,7 +132,7 @@ func _check_merge(catalog: Catalog, game: BaseState) -> void:
 	check(unlike == 0, "the same cards in another order give the same system (%d do not)" % unlike)
 	check(violet == 0, "no player's hue in the home planet's violet (%d are)" % violet)
 	check(left_out == 0, "every one of up to three players has a place (%d of %d left out)" % [left_out, players + left_out])
-	check(recoloured == 0, "a player's hue is theirs alone, whatever the scan and whoever else is there (%d changed)" % recoloured)
+	check(recolored == 0, "a player's hue is theirs alone, whatever the scan and whoever else is there (%d changed)" % recolored)
 	say("players: %d placed, %d at the smaller size, their hues in %d of the wheel's twentieths" % [players, shrunk, hues.size()])
 
 
@@ -587,14 +587,14 @@ func _crossings(map: SystemMap, k: int, every: bool = false) -> int:
 	var across := 0
 	for j: int in range(1, map.planet_count()):
 		if j != k and map.view().targets[j - 1].kind == RaidTarget.PLAYER:
-			var centre := map.planet_centre(j)
-			across += 1 if centre.distance_to(centre.clamp(rect.position, rect.end)) < map.planet_radius(j) * PlanetModels.PLAYER_ORBIT else 0
+			var center := map.planet_center(j)
+			across += 1 if center.distance_to(center.clamp(rect.position, rect.end)) < map.planet_radius(j) * PlanetModels.PLAYER_ORBIT else 0
 	return across
 
 
 ## Two players near each other, the view closing in on them step by step: at none does a label lie
 ## across a player's orbit but their own.
-func _check_neighbours(main: MainScript, map: SystemMap) -> void:
+func _check_neighbors(main: MainScript, map: SystemMap) -> void:
 	var a := map.view().targets[_find(map, "p:tier-2")]
 	var b := map.view().targets[_find(map, "p:tier-3")]
 	var camera := map.view().camera
@@ -607,7 +607,7 @@ func _check_neighbours(main: MainScript, map: SystemMap) -> void:
 		for k: int in map.planet_count():
 			crossed += _crossings(map, k, true)
 		if step == 3:
-			await screenshot("neighbours")
+			await screenshot("neighbors")
 	check(crossed == 0, "eight nearer views of two players near each other: %d labels across another player's orbit" % crossed)
 	camera.drop_allowance()
 
@@ -626,7 +626,7 @@ func _check_low_levels(main: MainScript, map: SystemMap) -> void:
 		await _settle(main)
 		if ccs[0] == 1:
 			await screenshot("whole-levels-1-2-3")
-			await _check_neighbours(main, map)
+			await _check_neighbors(main, map)
 		for cc: int in ccs:
 			await _close_view(main, map, "p:tier-%d" % cc, "level-%d" % cc)
 	map.show_whole()

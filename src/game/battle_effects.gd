@@ -5,7 +5,7 @@ extends Node3D
 ## record) flies as its own projectile: a glowing bolt of its size (lasers, rifle bolts, tracers,
 ## plasma, the orbital cannon's comet, shells; straight or on an arc, leaving smoke or glowing wisps
 ## behind), a missile on a lofted arc with its flame, a bomb falling from its bay, an EMP pulse ring
-## travelling to its target, or a stretched glow between the ends (a railgun's instant streak, a
+## traveling to its target, or a stretched glow between the ends (a railgun's instant streak, a
 ## held beam, the gravity well's vortex), or the arc tower's lightning with its branches. It
 ## leaves its muzzle with a flash (a comic star facing the camera, or a swelling ring) and lands
 ## by its record's impact (land()): sparks, a ring, a blast (a fireball, rings, smoke, a scorch,
@@ -27,7 +27,7 @@ extends Node3D
 ## instant one (a streak, a beam, lightning) calls it at once. Its sounds and BattleView's go
 ## through sound(), dated on the battle's clock (docs/reference/audio.md, **Battle**).
 
-## Floats per instance in a buffer: a 3D transform (three rows of four), a colour and custom data.
+## Floats per instance in a buffer: a 3D transform (three rows of four), a color and custom data.
 const FLOATS := 20
 ## How many of each can be on screen at once; more are dropped (the oldest stays).
 const MAX_BOLTS := 384
@@ -53,7 +53,7 @@ const MAX_BARS := 768
 ## The abilities' effects at once: swarm domes, strike markers.
 const MAX_ABILITY_EFFECTS := 32
 ## Rings on the ground at once (ground_ring), counted for the worst case at Command Center 10: a
-## disabled building's beat, one live each, 41 at most (the 38 armed defences and the 3 shield
+## disabled building's beat, one live each, 41 at most (the 38 armed defenses and the 3 shield
 ## generators); the ability stock of six, at most five strikes (eight each reserved at the cast:
 ## four countdown rings and four down the bolt) and an EMP (two), 42; the shields' hit rings, one a
 ## generator at a time, 3; the orbital cannon's warning, 1; the grav traps' tightening rings, three
@@ -113,7 +113,7 @@ const BEAM_FLOW := 2.5
 ## A grav trap's pull (pull()): its beam's width against the trap's record's, how it thins (held,
 ## then gone, as a held beam's), and how many are drawn at once: as many as the vortices they core
 ## (MAX_VORTICES), so a trap catching a dense crowd leaves the beam pool's other places to the
-## defences' shots (measured: 100 rangers on one trap by two ion beams and three railguns refused 4
+## defenses' shots (measured: 100 rangers on one trap by two ion beams and three railguns refused 4
 ## shots with pulls uncapped, none capped).
 const PULL_WIDTH := 0.6
 const PULL_THINNING := 6.0
@@ -137,7 +137,7 @@ const DEBRIS_SECONDS := 2.2
 const DEBRIS_GRAVITY := 12.0
 ## How far short of the point it was aimed at a shot's impact lands at least (world units).
 const SURFACE := 0.35
-## How long a scorch mark lasts; its colour, a deep violet-brown, its alpha at its middle, falling
+## How long a scorch mark lasts; its color, a deep violet-brown, its alpha at its middle, falling
 ## to nothing at its rim; its lobes and how far they reach in and out.
 const SCORCH_SECONDS := 12.0
 const SCORCH_TINT := Color("3a2440")
@@ -145,7 +145,7 @@ const SCORCH_ALPHA := 0.55
 const SCORCH_LOBES := 5
 const SCORCH_LOBE_REACH := 0.2
 ## A vortex: its strands' turns along the beam, how fast they turn (radians a second: their bands
-## scroll towards the well), its fade in and out, its sheath's pulse (a second) and how far it
+## scroll toward the well), its fade in and out, its sheath's pulse (a second) and how far it
 ## swells, and how often its ends emit: a ring tightening round the held unit (its life, its size
 ## there), a ring sliding down the beam to the well (how long it takes, its size against the beam's
 ## width, how much it narrows on the way); and the well's own while it holds anything: a glow round
@@ -178,7 +178,7 @@ const VORTEX_RINGS := 4
 const VORTEX_BANDS := 4
 ## The vortex's shader: unshaded, alpha-blended, both sides; it draws the mesh's part (UV.x) the
 ## instance's custom data x names and collapses the other to a point in vertex() (no fragments);
-## the sheath's alpha falls from its colour's at the core's edge to nothing at its rim, by how
+## the sheath's alpha falls from its color's at the core's edge to nothing at its rim, by how
 ## square on its normal faces the view.
 const VORTEX_SHADER := """shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
@@ -195,7 +195,7 @@ void fragment() {
 	ALPHA = COLOR.a * edge;
 }
 """
-## The vortex's colours: its pale core, its strands' bands, its sheath (its alpha at the core's
+## The vortex's colors: its pale core, its strands' bands, its sheath (its alpha at the core's
 ## edge, falling to nothing at the rim), the sliding rings, the well's glow.
 const VORTEX_CORE := Color("fff6ff")
 const VORTEX_BAND := Color("e4b8ff")
@@ -211,7 +211,7 @@ const IMPACT_SECONDS := 0.32
 const IMPACT_START := 0.25
 ## A lightning arc's life, its main strike's thickness and its branches', its re-jag (it rolls a
 ## quarter turn about its line every ARC_JAG, four poses of one mesh), its bright first moment, and
-## its main strike's white core's thickness against it, drawn a little towards the camera.
+## its main strike's white core's thickness against it, drawn a little toward the camera.
 const ARC_SECONDS := 0.2
 const ARC_MAIN := 1.3
 const ARC_FORK := 0.6
@@ -247,10 +247,10 @@ const MAX_SHIELDS := 16
 ## A sound dated less than this far ahead (seconds of real time) plays at once rather than
 ## scheduled: under a frame.
 const SOUND_LATE := 0.01
-## The hot cores of the shots (a bolt's, a beam's, the strike's bolt): unlit, the instance colour
-## washed `white` of the way to white, so a shot is white-hot whatever its tint and keeps its colour
-## in the hologram sheath round it, and faded by the colour's alpha. A beam's (`flow` above 0)
-## carries two bright slugs travelling from its start (z 0) to its end (z 1) `flow` times a second.
+## The hot cores of the shots (a bolt's, a beam's, the strike's bolt): unlit, the instance color
+## washed `white` of the way to white, so a shot is white-hot whatever its tint and keeps its color
+## in the hologram sheath round it, and faded by the color's alpha. A beam's (`flow` above 0)
+## carries two bright slugs traveling from its start (z 0) to its end (z 1) `flow` times a second.
 const CORE_SHADER := """shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_opaque, cull_back;
 global uniform float anim_time;
@@ -271,7 +271,7 @@ void fragment() {
 """
 ## The energy domes (a repair swarm's, a shield's): unlit, alpha-blended, both sides, no depth
 ## written; clear at the crown (`crown`) and denser at the skirt (`skirt`), from the mesh's height
-## over `top`, with a rim where the view grazes it, in the instance's colour, faded out by its custom
+## over `top`, with a rim where the view grazes it, in the instance's color, faded out by its custom
 ## data's w.
 const DOME_SHADER := """shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
@@ -335,7 +335,7 @@ var audio: Audio
 var clock: float = 0.0
 var speed: int = 1
 ## Harness hooks, read by no game code: projectiles started so far, and where the last one started
-## and its colour (the rig scenario's checks).
+## and its color (the rig scenario's checks).
 var bolts_fired: int = 0
 ## How much the shots grow for the camera's size now (set_zoom).
 var shot_scale: float = 1.0
@@ -343,7 +343,7 @@ var last_bolt_from := Vector3.ZERO
 var last_bolt_color := Color.WHITE
 
 
-## Effects that each last from a start for some seconds at a point with a radius and a colour,
+## Effects that each last from a start for some seconds at a point with a radius and a color,
 ## drawn from one MultiMesh: a fixed-size set of packed arrays and a live count, an ended entry
 ## swapped with the last.
 class Timed:
@@ -355,17 +355,17 @@ class Timed:
 	## flash, which cannot fade). FLASH: faces the camera as FACING does, at its radius at once, shrinking to
 	## nothing over its life (a muzzle flash, which shows on the frame it is fired). SWELL: faces
 	## the camera, growing to its radius (a ring flash). BURST: faces the camera, flying out past
-	## its radius and gone by the end (sparks). GLOW: on the ground at its radius, its colour
-	## fading to nothing (an additive glow decal, which fades by its colour). CLOUD: faces the camera,
-	## rising its `lift` and swelling as RISING does, its colour's alpha fading out over the last
-	## CLOUD_FADE of its life (a smoke puff, on a material that fades by its colour). MARK: on
+	## its radius and gone by the end (sparks). GLOW: on the ground at its radius, its color
+	## fading to nothing (an additive glow decal, which fades by its color). CLOUD: faces the camera,
+	## rising its `lift` and swelling as RISING does, its color's alpha fading out over the last
+	## CLOUD_FADE of its life (a smoke puff, on a material that fades by its color). MARK: on
 	## the ground at its radius, shrinking away over the last MARK_SHRINK of its life (a scorch).
 	## RIPPLE: level, from `lift` times its radius more than its radius (less for a negative lift) to
 	## its radius over its life (a ring closing or swelling). MOTE: faces the camera, rising its
 	## `lift` over its life, growing to its radius and shrinking away again (a nanite).
 	enum Mode { GROUND, FACING, FALLING, RISING, POP, FLASH, SWELL, BURST, GLOW, CLOUD, MARK, RIPPLE, MOTE }
 	var mode: Mode = Mode.GROUND
-	## The camera's plane, for the modes facing it: its right, its up, towards it.
+	## The camera's plane, for the modes facing it: its right, its up, toward it.
 	var facing := Basis()
 	var multimesh: MultiMesh
 	var buffer: Instances
@@ -454,7 +454,7 @@ class Timed:
 			var tint := color[i]
 			match mode:
 				Mode.FACING:
-					# The mesh's up to the view's towards, its z to the view's down: a turn, not a mirror,
+					# The mesh's up to the view's toward, its z to the view's down: a turn, not a mirror,
 					# so the faces keep their winding.
 					basis = Basis(facing.x * r, facing.z * r, -facing.y * r)
 				Mode.FLASH:
@@ -524,7 +524,7 @@ const SKY := 8.0
 const RISE := 1.6
 
 
-## A MultiMesh's buffer (TRANSFORM_3D, colours, custom data: FLOATS a instance), written in place,
+## A MultiMesh's buffer (TRANSFORM_3D, colors, custom data: FLOATS a instance), written in place,
 ## for BattleEffects and BattleUnits.
 class Instances:
 	var data := PackedFloat32Array()
@@ -532,7 +532,7 @@ class Instances:
 	func _init(count: int) -> void:
 		data.resize(count * FLOATS)
 
-	## Instance `i`: its basis and origin, its colour and its custom data.
+	## Instance `i`: its basis and origin, its color and its custom data.
 	func put(i: int, basis: Basis, origin: Vector3, color: Color, custom: Color) -> void:
 		var k := i * FLOATS
 		data[k] = basis.x.x
@@ -556,7 +556,7 @@ class Instances:
 		data[k + 18] = custom.b
 		data[k + 19] = custom.a
 
-	## Whether instance `i` holds this basis, origin and colour now.
+	## Whether instance `i` holds this basis, origin and color now.
 	func same(i: int, basis: Basis, origin: Vector3, color: Color) -> bool:
 		var k := i * FLOATS
 		return data[k] == basis.x.x and data[k + 1] == basis.y.x and data[k + 2] == basis.z.x \
@@ -669,10 +669,10 @@ class Flights:
 
 
 ## Stretched glows from one MultiMesh, each from a start to an end (a unit-long mesh along +Z,
-## scaled to the distance: a white-hot core with slugs travelling along it in a hologram sheath of
-## its colour), `width` across times the shots' growth for the camera (`scale`), fading out over
+## scaled to the distance: a white-hot core with slugs traveling along it in a hologram sheath of
+## its color), `width` across times the shots' growth for the camera (`scale`), fading out over
 ## its seconds by its share of its life raised to `power` (1: a streak fading at once; higher: a
-## beam held, then gone), by its colour's alpha and its sheath's fade, narrowing to half its width
+## beam held, then gone), by its color's alpha and its sheath's fade, narrowing to half its width
 ## as it goes and never under BEAM_LEAST, so it never thins into dots. Each keeps the unit at its
 ## start (0 for none: the unit that fired it, a grav trap's caught unit) and the unit and the building
 ## it is aimed at (0 for none), so it ends when any of them goes (end_beams), and whether its start
@@ -921,16 +921,16 @@ static var BOLT_SHEATH := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Su
 static var IMPACT := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.HOLO, true)
 static var ARC := Surf.make(MaterialKit.Layer.GLOW, Color("cfe9ff"), 1.0, Surf.UNLIT | Surf.JITTER | Surf.LIGHTNING)
 static var SHIELD := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.UNLIT, true, false, 1.0)
-## The strike's crosshair: an unlit glow the instance colour tints, pulsing.
+## The strike's crosshair: an unlit glow the instance color tints, pulsing.
 static var MARKER := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.UNLIT | Surf.PULSE, true, false)
-## The fireball (a blast's, the strike's): an opaque unlit burst the instance colour tints, popping,
+## The fireball (a blast's, the strike's): an opaque unlit burst the instance color tints, popping,
 ## on the kit's flat layer so no texture bands show across it.
 static var FIREBALL := Surf.make(MaterialKit.Layer.FLAT, Color.WHITE, 1.0, Surf.UNLIT, true, false)
-## A debris chunk: lit plate the instance colour tints.
+## A debris chunk: lit plate the instance color tints.
 static var CHUNK := Surf.make(MaterialKit.Layer.PLATE, Color.WHITE, 1.0, Surf.LIT, false, false)
 ## The missile's: its hull, nose, fins and flame; the bomb's casing and fins.
 static var MISSILE_HULL := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.HULL_LIGHT, 1.0, Surf.LIT, true, false)
-static var MISSILE_NOSE := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.DEFENCE, 1.0, Surf.LIT, true, false)
+static var MISSILE_NOSE := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.DEFENSE, 1.0, Surf.LIT, true, false)
 static var FINS := Surf.make(MaterialKit.Layer.HULL, MaterialKit.GUNMETAL, 1.0, Surf.LIT, false, false)
 static var FLAME := Surf.make(MaterialKit.Layer.GLOW, Weapons.FLAME_ORANGE, 1.0, Surf.UNLIT, true, false)
 static var FLAME_CORE := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.HAZARD, 1.0, Surf.UNLIT, true, false)
@@ -1005,7 +1005,7 @@ var _up := Vector3.UP
 var _domes: Timed
 ## The repair swarms' motes: little nanite crosses rising (Timed's MOTE).
 var _motes: Timed
-## The swarms on now (swarm(), _draw_swarms): each its ground spot, radius, colour, until when, and
+## The swarms on now (swarm(), _draw_swarms): each its ground spot, radius, color, until when, and
 ## when its next pulse ring and its next mote are due.
 var _swarm_count := 0
 var _swarm_at := PackedVector3Array()
@@ -1030,7 +1030,7 @@ var _stuns: Timed
 ## A counter the scattering of debris and puffs is drawn from, so it is the same every run.
 var _scatter := 0
 
-## The shield domes, one MultiMesh: per generator its instance, centre, radius, pool, when it last
+## The shield domes, one MultiMesh: per generator its instance, center, radius, pool, when it last
 ## absorbed (-1 never) and when it dropped (-1 while up).
 var _shield_domes: MultiMesh
 var _shield_buffer: Instances
@@ -1051,7 +1051,7 @@ var _shields_moving := false
 ## Call once, before adding to the tree. `walls` is how many walls could fall, `area` the field's
 ## AABB (every instance stays in it).
 func setup(walls: int, area: AABB) -> void:
-	# A bolt: a white-hot core in a soft sheath of its colour, a unit across, stretched along its
+	# A bolt: a white-hot core in a soft sheath of its color, a unit across, stretched along its
 	# flight.
 	var bolt_mesh := LowPolyMesh.new()
 	bolt_mesh.orb(0.3, 8, 4, Vector3.ZERO, CORE)
@@ -1082,7 +1082,7 @@ func setup(walls: int, area: AABB) -> void:
 	_bombs = Flights.new(_multimesh(bomb.to_mesh(), MAX_BOMBS, area, false), MAX_BOMBS)
 
 	# An EMP pulse: a thick unit-wide ring standing across its flight (+Z), a white-hot inner edge
-	# inside its colour, growing as it goes.
+	# inside its color, growing as it goes.
 	var emp := LowPolyMesh.new()
 	emp.ring(0.12, 0.26, 0.14, 24, Vector3(0, 0, -0.07), CORE, Vector3(90, 0, 0))
 	emp.ring(0.26, 0.5, 0.12, 24, Vector3(0, 0, -0.06), BOLT_SHEATH, Vector3(90, 0, 0))
@@ -1241,7 +1241,7 @@ func setup(walls: int, area: AABB) -> void:
 		star.triangle(Vector3.ZERO, b, a, BOLT)
 	_flashes = Timed.new(_multimesh(star.to_mesh(), MAX_FLASHES, area, false), MAX_FLASHES, Timed.Mode.FLASH)
 	_flashes.facing = view
-	# A ring flash: a flat ring of unit radius, its face up, swelling towards the camera.
+	# A ring flash: a flat ring of unit radius, its face up, swelling toward the camera.
 	var ring := LowPolyMesh.new()
 	for k: int in 40:
 		var a_in := Parts.around(0.78, 9.0 * k, 0.0)
@@ -1409,7 +1409,7 @@ func land(weapon: Weapons.Weapon, at: Vector3, size: float, now: float) -> void:
 ## `scorched`: a mine's, a wreck's).
 ##
 ## The weapon's own blast (land(), its record's): `tint` the fireball it cools to, its rings' and
-## its chunks' colour; `tall` how tall the fireballs stand for their width; `chunks` debris thrown
+## its chunks' color; `tall` how tall the fireballs stand for their width; `chunks` debris thrown
 ## in its tint and gunmetal (a big blast's four are dark hull and gunmetal).
 func blast(at: Vector3, radius: float, size: int, now: float, scorched: bool = false,
 		tint: Color = Weapons.BLAST_RIM, tall: float = 1.0, chunks: int = 0) -> void:
@@ -1435,7 +1435,7 @@ func blast(at: Vector3, radius: float, size: int, now: float, scorched: bool = f
 		debris(ground + Vector3.UP * 0.2, 4, radius, 0.12, now, MaterialKit.HULL_DARK, MaterialKit.GUNMETAL)
 
 
-## A blast of `radius` and `size`'s fireball's radius: how far its centre stands off what it hits.
+## A blast of `radius` and `size`'s fireball's radius: how far its center stands off what it hits.
 static func blast_ball(radius: float, size: int) -> float:
 	return radius * (0.45 + 0.06 * size)
 
@@ -1524,8 +1524,8 @@ func follow_vortices(well: int, unit: int, to: Vector3) -> void:
 			_vortices.to[i] = to
 
 
-## A grav trap (`weapon`, its record) pulls unit `unit` at `from` towards its mouth at `to`, from
-## `now` for `seconds`: a beam in the trap's colour round a white-hot core, PULL_WIDTH of the
+## A grav trap (`weapon`, its record) pulls unit `unit` at `from` toward its mouth at `to`, from
+## `now` for `seconds`: a beam in the trap's color round a white-hot core, PULL_WIDTH of the
 ## record's width across and growing with the camera as the shots do, its slugs running from the unit
 ## into the trap, so the strands of its vortex read at the play camera; MAX_PULLS at once, the rest
 ## left to their vortices. follow_beams moves its start with the unit.
@@ -1627,7 +1627,7 @@ func scorch(at: Vector3, radius: float, start: float = 0.0) -> void:
 	_scorches.add(Vector3(at.x, 0.012, at.z), radius * 2.0, start, SCORCH_SECONDS, Color.WHITE)
 
 
-## The strip a fallen wall leaves, on the cell centred at `at`, for the rest of the battle.
+## The strip a fallen wall leaves, on the cell centered at `at`, for the rest of the battle.
 func wall_rubble(at: Vector3) -> void:
 	if _wall_rubble_count == _wall_rubble.instance_count:
 		return
@@ -1699,7 +1699,7 @@ func emp_burst(at: Vector3, radius: float, color: Color, now: float) -> void:
 	glow(ground, radius, color, now, EMP_RING_SECONDS * 2.0)
 
 
-## One beat of a building disabled by an EMP, at `at` (its centre on the ground), its footprint
+## One beat of a building disabled by an EMP, at `at` (its center on the ground), its footprint
 ## `size` across, in `color`, from `now`: arcs crawling over it, a ring swelling round its footprint
 ## and a light under it, for EMP_PULSE_STEP (the arcs a little longer, so beats join). BattleView
 ## calls it every EMP_PULSE_STEP for as long as the sim holds the building disabled, so nothing is
@@ -1779,7 +1779,7 @@ func ground_ring(at: Vector3, radius: float, color: Color, now: float, seconds: 
 	_ground_rings.add(at, radius, now, seconds, color, from_share)
 
 
-## A shield generator `id`'s dome, centred on `at`, `radius` across the ground; MAX_SHIELDS at
+## A shield generator `id`'s dome, centered on `at`, `radius` across the ground; MAX_SHIELDS at
 ## most.
 func add_shield(id: int, at: Vector3, radius: float) -> void:
 	if _shields.size() == MAX_SHIELDS:
@@ -2014,7 +2014,7 @@ func _surface(from: Vector3, to: Vector3, back: float) -> Vector3:
 
 
 ## The arc tower's strike from `from` to `to` at `now`: a thick main arc and two branches forking
-## off it towards the target.
+## off it toward the target.
 func _strike(from: Vector3, to: Vector3, now: float) -> void:
 	lightning(from, to, now, ARC_MAIN)
 	var line := to - from
@@ -2214,7 +2214,7 @@ func _draw_arcs(now: float) -> void:
 
 
 ## `mesh` (a LowPolyMesh's, its CORE parts its opaque surface) with that surface drawn by
-## CORE_SHADER, its slugs travelling `flow` times a second (0 for none).
+## CORE_SHADER, its slugs traveling `flow` times a second (0 for none).
 static func _core(mesh: ArrayMesh, flow: float = 0.0) -> ArrayMesh:
 	return _with_shader(mesh, CORE_SHADER, {"flow": flow})
 
@@ -2243,7 +2243,7 @@ static func _with_shader(mesh: ArrayMesh, code: String, parameters: Dictionary) 
 
 
 ## `mesh` with a flat ring on the ground of its own, from `inner` to 1 of its unit radius, in
-## `color`, unshaded and tinted by the instance colour.
+## `color`, unshaded and tinted by the instance color.
 static func _add_ground_ring(mesh: ArrayMesh, inner: float, color: Color) -> void:
 	var vertices := PackedVector3Array()
 	var sides := 40
@@ -2269,7 +2269,7 @@ static func _add_ground_ring(mesh: ArrayMesh, inner: float, color: Color) -> voi
 
 ## `mesh` with an ink shell of its own: its first surface's triangles again, `out` larger about the
 ## mesh's origin and wound the other way, on an unshaded ink material that ignores the instance
-## colour, so the back faces show round it as an outline (the inverted hull, as the models' ink).
+## color, so the back faces show round it as an outline (the inverted hull, as the models' ink).
 static func _inked(mesh: ArrayMesh, out: float) -> ArrayMesh:
 	var source := mesh.surface_get_arrays(0)
 	var vertices: PackedVector3Array = source[Mesh.ARRAY_VERTEX]
@@ -2306,7 +2306,7 @@ func _noise(salt: int) -> float:
 
 ## The scorch mark's mesh: a soft decal on the ground, half a unit across, its rim in SCORCH_LOBES
 ## irregular lobes, SCORCH_TINT at SCORCH_ALPHA in the middle fading to nothing at the rim by its
-## vertex colours, on an unshaded alpha-blended material; it shrinks away at the end of its life
+## vertex colors, on an unshaded alpha-blended material; it shrinks away at the end of its life
 ## (Timed's MARK).
 static func _scorch_mesh() -> ArrayMesh:
 	var vertices := PackedVector3Array()
@@ -2345,7 +2345,7 @@ static func _scorch_mesh() -> ArrayMesh:
 
 
 ## The glow decal's mesh: a unit-radius disc on the ground, white in the middle fading to nothing
-## at its rim by its vertex colours, on an additive unshaded material; the instance colour tints
+## at its rim by its vertex colors, on an additive unshaded material; the instance color tints
 ## and fades it.
 static func _glow_mesh() -> ArrayMesh:
 	var vertices := PackedVector3Array()
@@ -2447,16 +2447,16 @@ static func _vortex_tube(vertices: PackedVector3Array, colors: PackedColorArray,
 ## The smoke puff's mesh: a comic cloud of unit radius, flat, its face up (CLOUD turns it to the
 ## camera), three overlapping lobes in two flat tones, the top one lighter, each opaque to
 ## CLOUD_EDGE of its radius and gone at its rim in a thin ramp, so its outline is a cloud's, on an
-## unshaded alpha-blended material; the instance colour tints it and its alpha fades it.
+## unshaded alpha-blended material; the instance color tints it and its alpha fades it.
 static func _cloud_mesh() -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var colors := PackedColorArray()
 	var sides := 10
-	# [centre x, centre z (-z is up on the screen), radius, shade], the top lobe last, over the rest.
+	# [center x, center z (-z is up on the screen), radius, shade], the top lobe last, over the rest.
 	var lobes: Array[Array] = [[-0.38, 0.15, 0.55, 0.82], [0.4, 0.12, 0.55, 0.82], [0.0, 0.05, 0.72, 0.88],
 		[0.08, -0.38, 0.5, 1.0]]
 	for lobe: Array in lobes:
-		var centre := Vector3(float(lobe[0]), 0.0, float(lobe[1]))
+		var center := Vector3(float(lobe[0]), 0.0, float(lobe[1]))
 		var r: float = lobe[2]
 		var shade: float = lobe[3]
 		var solid := Color(shade, shade, shade, 1.0)
@@ -2467,7 +2467,7 @@ static func _cloud_mesh() -> ArrayMesh:
 			for corner: Array in [[Vector3.ZERO, solid], [b * CLOUD_EDGE, solid], [a * CLOUD_EDGE, solid],
 					[a * CLOUD_EDGE, solid], [b * CLOUD_EDGE, solid], [b, gone],
 					[a * CLOUD_EDGE, solid], [b, gone], [a, gone]]:
-				vertices.append(centre + corner[0])
+				vertices.append(center + corner[0])
 				colors.append(corner[1])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -2484,7 +2484,7 @@ static func _cloud_mesh() -> ArrayMesh:
 	return mesh
 
 
-## A MultiMesh of `mesh` for up to `count` instances with colours and custom data, none shown, its
+## A MultiMesh of `mesh` for up to `count` instances with colors and custom data, none shown, its
 ## bounds the field's `area`, in an instance under this node casting a shadow when `shadow`.
 func _multimesh(mesh: Mesh, count: int, area: AABB, shadow: bool) -> MultiMesh:
 	var multimesh := MultiMesh.new()

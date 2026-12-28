@@ -32,7 +32,7 @@ var cell_x: PackedInt32Array = PackedInt32Array()
 var cell_y: PackedInt32Array = PackedInt32Array()
 var sizes: PackedInt32Array = PackedInt32Array()
 var classes: PackedInt32Array = PackedInt32Array()
-## The footprint in field units, [x0, x1] x [y0, y1], and its centre.
+## The footprint in field units, [x0, x1] x [y0, y1], and its center.
 var x0: PackedInt32Array = PackedInt32Array()
 var y0: PackedInt32Array = PackedInt32Array()
 var x1: PackedInt32Array = PackedInt32Array()

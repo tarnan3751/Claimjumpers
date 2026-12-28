@@ -55,7 +55,7 @@ material kit, `LowPolyMesh`, the shaders, the outlines, the view states, the wal
    and a save every `SAVE_EVERY_TICKS` (10) ticks.
 
 `time_source` (`TimeSource`, `online.md`, **Time**) is the only clock: the device's, or the server's
-in a session, never running backwards. `state.changed` → `_on_state_changed`, which only marks the redraw too, the system map's
+in a session, never running backward. `state.changed` → `_on_state_changed`, which only marks the redraw too, the system map's
 with it. The save is written on `NOTIFICATION_WM_CLOSE_REQUEST` and
 `NOTIFICATION_APPLICATION_PAUSED` too; on the close request `main` then quits itself, quietly
 (`main._quit`, `audio.md` **Quitting**).
@@ -120,7 +120,7 @@ cell of a character met reading row by row is a building's cell, and the ids fol
 is a base designed against this game's attackers (`battle.md`, **Targeting**, **Pathing**) and
 tuned with `tools/sim_battles.gd` against them:
 
-- **A walled core** at the centre, 12 cells across inside its walls: the Command Center, both
+- **A walled core** at the center, 12 cells across inside its walls: the Command Center, both
   Antimatter Vaults, a Metal and a Crystal Silo, the Orbital Cannon (its range covers the field),
   a Railgun, a Plasma Mortar, a Shield Generator and a Drone Bay.
 - **Eight rooms round it**, inside an outer wall 34 cells across and 32 high with its corners
@@ -129,12 +129,12 @@ tuned with `tools/sim_battles.gd` against them:
   the four corner rooms are 9 or 13 by 8 or 12 and the four side rooms 8 or 9 by 8, every room
   closed by walls of its own, and a breach opens one room. Six of the rooms hold a silo against
   the core; the Alliance Beacon and four Drone Bays stand in rooms too.
-- **The guns**: no point on the field puts more than two of the key defences (Plasma Mortars,
+- **The guns**: no point on the field puts more than two of the key defenses (Plasma Mortars,
   the Orbital Cannon, Railguns, Ion Beams, EMP Towers, Gravity Wells, Shield Generators) under
   one Orbital Strike or one EMP Burst, by the sim's own rules (a strike by footprint within its
-  radius, a burst by centre); the Plasma Mortars, the frailest, stand at least four cells in from
+  radius, a burst by center); the Plasma Mortars, the frailest, stand at least four cells in from
   the outer wall, one in the core; every cell of the outer wall is under at least two ground guns
-  that are not hidden, the stepped corners included; no two defences of a type stand within a
+  that are not hidden, the stepped corners included; no two defenses of a type stand within a
   cell of each other.
 - **The buffer ring** outside the walls: the collectors and the army buildings but the Alliance
   Beacon and the Drone Bays, 34 of the 92 buildings that count, on all four sides and a Hangar in
@@ -147,8 +147,8 @@ tuned with `tools/sim_battles.gd` against them:
   corridors; Flak Mines where aircraft gather, by the ring and in a top room.
 
 The `template_base` harness scenario checks it: the counts, the overlaps, the rooms by flood fill,
-what stands inside and outside, no two of a defence side by side, no ability over more than two
-key defences, the open edges (`tools/harness/README.md`). Against the old layout by category
+what stands inside and outside, no two of a defense side by side, no ability over more than two
+key defenses, the open edges (`tools/harness/README.md`). Against the old layout by category
 (below) and the first design (2026-12-23 morning), scripted attacks with `tools/sim_battles.gd`
 (`--cc=10`, four deploy strategies, 20 seeds each, 80 battles an army) gave, as mean destruction,
 the share of battles won with a star, and metal and crystal looted:
@@ -188,10 +188,10 @@ it names at its count and size, and no other. Otherwise (the tests' fixture cata
 roster) `build()` logs an error naming the first type that does not match and lays the base out
 by category instead: the bands are `catalog.categories` in tab order, from the top of the field
 (cell y 0) down, with the Command Center (`core`) leading the first and the walls
-(`PlacementController.PAINT_TYPE`) left out of the Defence band; in a band, the types in
+(`PlacementController.PAINT_TYPE`) left out of the Defense band; in a band, the types in
 `menu_order` run left to right from x 0, each type's copies side by side, a cell apart, wrapping to
 a new row a cell below the row's tallest footprint when the next would pass the field's right edge.
-The row under each band is a fence: walls, one per cell from x 0 rightwards until they run out, and
+The row under each band is a fence: walls, one per cell from x 0 rightward until they run out, and
 the next band starts on the row after it; walls left over once every band has its fence carry on in
 rows below. That layout is checked on a `BaseGrid` as it is made: a building that does not fit is
 left out, with an error naming the first, rather than overlap.
@@ -233,7 +233,7 @@ Turns the events the HUD did not consume into gestures. It uses `_unhandled_inpu
 
 | Signal | When |
 | --- | --- |
-| `tapped(screen_pos)` | A single finger lifted within `TAP_SLOP_PX` (12) of where it landed, with no second finger during the gesture and the touch not cancelled. |
+| `tapped(screen_pos)` | A single finger lifted within `TAP_SLOP_PX` (12) of where it landed, with no second finger during the gesture and the touch not canceled. |
 | `drag_started(screen_pos)` | A single finger moved past the slop; the position is where it landed. |
 | `dragged(screen_pos, screen_delta)` | Each further move; the first carries the delta from the press. |
 | `drag_ended(screen_pos)` | The dragging finger lifted, or a second finger landed. |
@@ -302,7 +302,7 @@ point it looks at. The projection is one switch, `PERSPECTIVE` (true): perspecti
 field of view of 30 degrees (`FOV_DEG`), narrow so a planet at the screen's edge stays round (a
 sphere θ off the axis projects 1 / cos θ long, under 1.12 at a 20:9 screen's corners), or
 orthographic of the same framing at the focus. Every framing is worked out by hand for either
-(`project`, `screen_radius`, `fit`, `centre_at`), so nothing above it knows which.
+(`project`, `screen_radius`, `fit`, `center_at`), so nothing above it knows which.
 
 | Member | What |
 | --- | --- |
@@ -318,8 +318,8 @@ orthographic of the same framing at the focus. Every framing is worked out by ha
 | `heading() -> Vector4` | The view it eases to, or is at (focus x, z and distance as x, z and w). |
 | `is_resting()` | No ease under way, no finger holding the camera and no glide after a drag: what the system map waits for before it fits the sky's far features. |
 | `project(point, focus, distance, view)`, `screen_radius(...)` | A point's screen position and a sphere's screen radius were the view there. |
-| `fit(centres, radii, room, view, below = 0, nearest = -1)` | The view (focus x, z and distance as a `Vector4`) that frames those spheres as large as they fit inside `room`, centred, each with `below` pixels kept under it, no nearer than `min_distance` (or `nearest` when given). |
-| `centre_at(point, spot, distance, view)` | The focus that puts a plane point at a screen point. |
+| `fit(centers, radii, room, view, below = 0, nearest = -1)` | The view (focus x, z and distance as a `Vector4`) that frames those spheres as large as they fit inside `room`, centered, each with `below` pixels kept under it, no nearer than `min_distance` (or `nearest` when given). |
+| `center_at(point, spot, distance, view)` | The focus that puts a plane point at a screen point. |
 | `distance_filling(radius, share)` | The distance at which a sphere at the focus fills that share of the screen's height. |
 | `revision` | Counts every move, so the screen lays its labels out again only when the view changed (the screen processes after the camera, `process_priority` 1, so it lays them on the move of the frame it draws). |
 
@@ -345,15 +345,15 @@ while a drag nears the screen's edge.
 | `signal command_applied(command, at)` | A command of the player's was applied: every one goes through the private `_apply`, which emits it. For a server to hear of (`online.md`). |
 | `apply_online(command)` | Applies a command the server sent, with no `command_applied`; returns the error code. |
 
-**Placing** (`begin_place(type)`): any placement is cancelled and the selection cleared; a
+**Placing** (`begin_place(type)`): any placement is canceled and the selection cleared; a
 `BuildingView` with id 0 is created as the ghost (level 1's model), lifted, and the ground's
 cell grid is shown (`BaseView.set_grid_highlight`); its starting cell is the footprint
-centred on the screen centre's ground point (the grid centre when the centre is off the ground),
+centered on the screen center's ground point (the grid center when the center is off the ground),
 moved to the nearest free spot searching outward in square rings (`_find_free_cell`). While
-placing (walls are painted instead, below), a tap moves the ghost so the footprint is centred on
+placing (walls are painted instead, below), a tap moves the ghost so the footprint is centered on
 the tapped cell, and a drag that starts on the ghost carries it (with the grab offset); a drag
 elsewhere pans. Every move (`_set_ghost_cell`) clamps the cell into the grid, asks
-`state.check_place` and colours the footprint VALID or INVALID, and emits `placing_changed`.
+`state.check_place` and colors the footprint VALID or INVALID, and emits `placing_changed`.
 `confirm_place()` applies `{"op": "place", "type", "cell"}` at `clock.call()`, and on success
 ends placement and selects `state.last_added_id`; on failure emits `command_failed`.
 `cancel_place()` ends a ghost or paint drag in progress (a second finger can press Cancel or
@@ -361,7 +361,7 @@ Done), frees the ghost and dims the grid again. `refresh()` re-checks the ghost 
 changed (resources, builders).
 
 **Painting walls.** `begin_place(type)` of `PlacementController.PAINT_TYPE` (`"barrier_wall"`,
-a Defence card, one cell by data) enters paint mode: the ghost is a brush. Painting is keyed on
+a Defense card, one cell by data) enters paint mode: the ghost is a brush. Painting is keyed on
 that type id in the game layer, not on data, until a wall flag in `buildings.json` (a schema
 change) is needed, as the battle sim will need one. A tap
 places a wall on the tapped cell at once, through the same `place` command, and moves the brush
@@ -382,7 +382,7 @@ Done) and `cancel_place()` both end the mode, and the walls stay.
 the selected building can be dragged (as in Clash); a drag on anything else pans the camera. A
 building drag re-syncs the view as it starts (so a lifted wall leaves the merged wall mesh at
 once, **Walls**), lifts the view, follows the finger with the grab offset, clamps into the grid
-and colours the footprint by `state.check_move`; on release, if the cell changed, it applies
+and colors the footprint by `state.check_move`; on release, if the cell changed, it applies
 `{"op": "move", "id", "cell"}` and then re-syncs the view (which also drops a failed move back).
 `upgrade_selected()` applies `{"op": "upgrade", "id"}`.
 
@@ -420,28 +420,28 @@ calls nothing in core and allocates nothing.
 
 ## BaseView (`base_view.gd`)
 
-Draws the base and owns the cell ↔ world mapping: 1 cell = 1 world unit, the grid centred on
+Draws the base and owns the cell ↔ world mapping: 1 cell = 1 world unit, the grid centered on
 the origin, cell (x, y) on world (x, z).
 
 | Method | What |
 | --- | --- |
-| `cell_to_world(cell, size)` | The world centre of a footprint whose top-left cell is `cell`. |
+| `cell_to_world(cell, size)` | The world center of a footprint whose top-left cell is `cell`. |
 | `world_to_cell(point)` | The cell under a ground point (floor). |
-| `footprint_cell_at(point, size)` | The top-left cell of a `size` footprint centred as closely as possible on a point (round). |
+| `footprint_cell_at(point, size)` | The top-left cell of a `size` footprint centered as closely as possible on a point (round). |
 | `area()` | The buildable area as a `Rect2` in world x/z; the camera's bounds. |
 | `sync(state)` | Makes `views` match `state.buildings`: frees views whose building is gone, changed type or has a new finished level (except the `dragging_id` view, which keeps its model until it is dropped), first handing a view's construction drone to the base view (`release_drone`) and, once the views are made, telling it to leave over the new view's site (`site_height()`) and emitting `building_finished(id)` (a view replaced with its drone is a construction finished; `main.gd` plays `build_done`), creates missing ones, pushes `show_status` to each, and for all but `dragging_id` sets the position, un-lifts, and shows the SELECTED tile on `selected_id`. Last it brings the merged wall mesh up to date (`_sync_walls`, **Walls**). While the state, its `buildings_revision` (`core-economy.md`), `selected_id` and `dragging_id` all stand since the last full pass, a sync only counts the busy buildings' labels down (`show_status`) and returns; it builds no array or dictionary either way. |
 | `walls` | The `WallMesh` that draws every finished wall but the dragged one. |
 | `set_grid_highlight(on)`, `is_grid_shown()` | Shows the ground's cell lines (`GRID_LINES_PLACING`) or hides them (`GRID_LINES`, 0). `PlacementController._show_grid` derives it from its own mode: shown while placing (the ghost or the wall brush) or while a building is dragged to move it, hidden otherwise; a selection or the open build panel alone does not show it. |
 | `clear()` | Frees every view (used when the state is replaced). |
 | `terrain`, `boundary`, `rocks`, `outcrops` | The scenery's body instances, each with its ink outline beside it (`terrain_outline`, `boundary_outline`, `rocks_outline`, `outcrops_outline`), which casts no shadow. |
-| `craters`, `mesas`, `outcrop_spots` | The terrain's craters as (x, z, radius) and mesas as (x, z, radius, top height), and each crystal outcrop's centre on the ground. |
+| `craters`, `mesas`, `outcrop_spots` | The terrain's craters as (x, z, radius) and mesas as (x, z, radius, top height), and each crystal outcrop's center on the ground. |
 | `cones`, `liquid`, `props`, `props_outline`, `prop_spots` | A planet's land's (`art-style.md`, **A planet's land**): its volcanic cones as (x, z, radius, height); its liquid's mesh (null without one); its props' merged body and outline (null without them) and each prop's spot as (x, z, footprint radius, its index in the kind's props). |
 | `mesa_profile(k, turn)`, `mesa_ledges`, `mesa_indices` | Mesa `k`'s profile `turn` radians round it, as (distance from its middle, height) from the top's inner ring through the rim (`MESA_RIM`) and the wall's rings to the fillet (from `MESA_FILLET_TOP`), which the mesh and `terrain_height` share; each mesa's ledge as (start, length, step out); and each mesa's triangles in the terrain body's index array as (first index, end), for the harness. |
 
 `setup(size, landscape_seed = SCENERY_SEED, ground = null, land = null)` builds the ground and the scenery once; the terrain,
 the rocks and the outcrops are drawn from `SeededRng.new(landscape_seed)` in that order: the base's
 from `SCENERY_SEED` (7), so every player's base sits in the same landscape, and a battle's field
-from the battle's seed (`battle-view.md`); `scenery_seed` keeps it. They are coloured by `ground`, a
+from the battle's seed (`battle-view.md`); `scenery_seed` keeps it. They are colored by `ground`, a
 `GroundPalette` (a raid's target planet's), or the home's roles when null; `palette` keeps it. The land
 is `land`, a `Biome` (a raid's target planet's, by its kind: its relief, features, liquid, ground
 pattern and scenery's counts; `art-style.md`, **A planet's land**), or the home's when null; `biome`
@@ -449,20 +449,20 @@ keeps it. How each looks is in `art-style.md`, **Environment**:
 
 - **The ground**: a `PlaneMesh` of the grid's size, flat at y = 0 (the camera picks against that
   plane), with `ground.gdshader` on the field texture (`assets/textures/field.png`, an atlas of
-  four tiles loaded as an `Image` and mipmapped here) and the field's colour roles: one seamless
+  four tiles loaded as an `Image` and mipmapped here) and the field's color roles: one seamless
   plain, laid with the tiles each turned its own way, with inked craters, pits, pebbles, shards and
   cracks lit from `SUN_ACROSS`, and a cell grid whose `line_strength` is 0 by default and 0.45
   while building, its outermost line along the field's edge; `grid_size` and `sun_across` are
   uniforms.
-- **The perimeter** (`boundary`): a concrete kerb round the field, `CURB_GAP` (1.1) outside its
+- **The perimeter** (`boundary`): a concrete curb round the field, `CURB_GAP` (1.1) outside its
   edge, far enough that no pylon covers a field cell from the camera, with a pylon every four
   cells and one at each corner, `CORNER_PYLON_OUT` (0.9) further out on a concrete footing, and a low rail-and-hologram fence
   between them (`art-style.md`, **Environment**); its body casts a shadow.
 - **The terrain**: one smooth-shaded, indexed `ArrayMesh` from the field's edge out to
-  ±`TERRAIN_EXTENT` (104), on a lattice of 1 unit within `TERRAIN_FINE_REACH` (54) of the centre
+  ±`TERRAIN_EXTENT` (104), on a lattice of 1 unit within `TERRAIN_FINE_REACH` (54) of the center
   and of `TERRAIN_COARSE` (2) beyond, drawn by `terrain.gdshader` (`MaterialKit.terrain()`,
   given the ground's field texture), whose inner edge lies on the field's at y = 0, so the two
-  meet with no seam; it is flat out to `TERRAIN_FLAT` (2.4), past the kerb, reaches its relief
+  meet with no seam; it is flat out to `TERRAIN_FLAT` (2.4), past the curb, reaches its relief
   between 4 and 11 units out, wandering along the edge, and is roughened by a low rubble from 2.4
   out.
   Its craters, mesas, channel and dunes are placed from the seed; each mesa is a flat top with a
@@ -487,7 +487,7 @@ site and the scaffold's pad and posts while it is busy (`art-style.md`, **Constr
 footprint tile (`Footprint.NONE / SELECTED / VALID / INVALID`, the
 last three translucent cyan, green and red, the red one drawn over whatever stands on the spot), and a billboard `Label3D` timer ("Building 10s",
 "Lv 2 1m 00s") shown while busy, in the HUD's Lilita One (`Hud.BODY_FONT`, the same resource) and
-text colour with an ink outline about 2 px wide at the starting zoom; while a drone works over the
+text color with an ink outline about 2 px wide at the starting zoom; while a drone works over the
 site it is raised, when the drone is spawned, to `LABEL_OVER_DRONE` (0.5) above the highest point
 the drone reaches (`ConstructionDrone.ceiling()`), so it never overlaps its flight, and
 `set_lifted` passes the lifted or lowered `site_height()` to a working drone (`set_site_top`) and
@@ -537,7 +537,7 @@ at most eight `MeshInstance3D` (ten at Crown), half of them at most outlines tha
 (`art-style.md`, **Animation**).
 The models are built in code, one per type and level of the 33-type roster, each type's in its
 category's file under `src/game/models/` but the wall's, which has a file of its own
-(`walls.gd`) although the wall is a defence type; `MODELS` gives each type the footprint its
+(`walls.gd`) although the wall is a defense type; `MODELS` gives each type the footprint its
 models are built for and its level count. A level above that shows the top model, a catalog size
 other than the footprint scales the model, and an unknown type gets a hull block with a hazard
 stripe and one warning. `tier_of(catalog, type, level)` is the tier a level is built for
@@ -552,13 +552,13 @@ model is built and what it must keep (the contract, the budgets, the vocabulary)
 ## Walls (`wall_mesh.gd`)
 
 Finished walls are not drawn one model each: they are one merged mesh, a `WallMesh` that
-`BaseView` owns, in which each wall is the piece of its level and neighbour mask, a post plus a
-half-segment toward each orthogonal neighbour that is also a finished wall (the pieces, the mask
+`BaseView` owns, in which each wall is the piece of its level and neighbor mask, a post plus a
+half-segment toward each orthogonal neighbor that is also a finished wall (the pieces, the mask
 bits and the look per level are in `art-style.md`, **Walls**). Two adjacent walls meet on their
 shared edge and each draws its own level's style, so a painted line reads as one barrier and
 corners, T-junctions and crossings close. Walls connect four-connected, at any levels, never
-diagonally; where a neighbour's solid segment stands lower (`solid_top` in `art-style.md`,
-**Walls**: by height, so a level 5 wall's low slab is the lowest), the piece's segment towards it
+diagonally; where a neighbor's solid segment stands lower (`solid_top` in `art-style.md`,
+**Walls**: by height, so a level 5 wall's low slab is the lowest), the piece's segment toward it
 ends in an outlined step (its lower mask). A wall under upgrade keeps its finished
 level's piece.
 
@@ -579,7 +579,7 @@ wall placed, moved, upgraded or lifted), never on the one-second tick alone. The
 deferred to the end of the frame, so a fast paint stroke that places several walls in one drag
 event rebuilds once. The dragged wall (`dragging_id`) is the exception: the mesh skips it and
 its view gets `set_merged(false)`, so its own post follows the finger, lifted with gold outlines
-like any dragged building, while its neighbours lose their joints. The drag's start re-syncs the
+like any dragged building, while its neighbors lose their joints. The drag's start re-syncs the
 view (`PlacementController`, **Selecting and moving**) and the drop's sync adds it back. A
 selected wall's gold outlines belong to its hidden model, so a merged wall shows its footprint
 tile only. The merged mesh costs a fixed handful of draw calls (the body, the outline, the

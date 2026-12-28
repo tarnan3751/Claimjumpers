@@ -6,11 +6,11 @@ extends RefCounted
 ## burn and never tiles into a grid of squares; on it a few big broken slabs tilted at angles, one
 ## in a toned hull-light so the heap has a light value, and lying on top of the pile in the middle,
 ## where the camera sees it at any turn, the biggest in the accent of what stood there (ACCENTS:
-## red for a defence, the resource's colour for a collector or a store, orange for the army's,
+## red for a defense, the resource's color for a collector or a store, orange for the army's,
 ## gold for the Command Center), a couple of gunmetal girders and two to four embers big enough
 ## to glow at the play camera; its smoke is the battle's (BattleEffects.smoke_column), not the
 ## model's. Every part's place comes from a SeededRng on the size and the variant, so a heap is the
-## same every time; BattleView turns each heap a quarter turn by its own draw, so neighbours differ.
+## same every time; BattleView turns each heap a quarter turn by its own draw, so neighbors differ.
 ##
 ## BuildingModels calls build_rubble(p, size, accent, variant) and build_wall_rubble(p) and caches
 ## the meshes.
@@ -27,14 +27,14 @@ static var SLAB_MID := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.HULL_MID)
 static var SLAB_DARK := Surf.make(MaterialKit.Layer.HULL, MaterialKit.HULL_DARK)
 static var GIRDER := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.GUNMETAL, 1.0, Surf.LIT, true)
 static var EMBER := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ARMY, 1.0, Surf.UNLIT | Surf.PULSE, true)
-## A wall's strip: its stones in the walls' colour and dark hull.
+## A wall's strip: its stones in the walls' color and dark hull.
 static var WALL_STONE := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.WALL)
 const SEED := 4111
 ## How many variants of each size's heap there are.
 const VARIANTS := 2
-## The accent a heap carries, by name (accent_of): the slab in it is plated in its colour.
+## The accent a heap carries, by name (accent_of): the slab in it is plated in its color.
 static var ACCENTS: Dictionary[String, Surf] = {
-	"defense": Surf.make(MaterialKit.Layer.PLATE, MaterialKit.DEFENCE),
+	"defense": Surf.make(MaterialKit.Layer.PLATE, MaterialKit.DEFENSE),
 	"army": Surf.make(MaterialKit.Layer.PLATE, MaterialKit.ARMY),
 	"metal": Surf.make(MaterialKit.Layer.PLATE, MaterialKit.METAL),
 	"crystal": Surf.make(MaterialKit.Layer.PLATE, MaterialKit.CRYSTAL),
@@ -87,7 +87,7 @@ static func build_rubble(p: Parts, size: int, accent: String, variant: int) -> v
 		var thick := width * (0.3 + rng.range_int(0, 12) / 100.0)
 		var lean := float(rng.range_int(20, 35))
 		var at := Parts.around(reach, angle, 0.0)
-		# Each leans in towards the middle, its outer edge on the ground.
+		# Each leans in toward the middle, its outer edge on the ground.
 		var rot := Vector3(lean, 90.0 - angle + rng.range_int(-30, 30), rng.range_int(-10, 10))
 		if k < 2:
 			m.box_chamfered(Vector3(width, thick, depth), 0.04, at, surfs[k], rot)
@@ -110,7 +110,7 @@ static func build_rubble(p: Parts, size: int, accent: String, variant: int) -> v
 			EMBER.phased(k / 4.0))
 
 
-## The low strip a fallen wall leaves on its cell: a few stones in the walls' colour on a small
+## The low strip a fallen wall leaves on its cell: a few stones in the walls' color on a small
 ## scorch, under 0.16 high.
 static func build_wall_rubble(p: Parts) -> void:
 	var m := p.body

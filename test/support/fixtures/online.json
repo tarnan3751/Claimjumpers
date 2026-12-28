@@ -38,7 +38,7 @@
     "description_max": 40,
     "refused_words": ["grobnitz"],
     "emblem_shapes": 4,
-    "emblem_colours": 3,
+    "emblem_colors": 3,
     "requests_player": 2,
     "requests_alliance": 3
   },

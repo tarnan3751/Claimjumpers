@@ -6,7 +6,7 @@ extends HarnessScenario
 ## With the server gone the system map shows the outposts alone and says "Offline", and an outpost is raided
 ## as ever. The server back, three players join them and the chip goes. One is tapped, scouted and attacked:
 ## Attack says that it is starting and takes no second press; the battle opens in the player mode, the
-## defender a rival colony on their planet's own colours; units are deployed and an ability cast by taps
+## defender a rival colony on their planet's own colors; units are deployed and an ability cast by taps
 ## on the cards and the field, each command noted by the client, and a script fights the rest. The result
 ## shows at once, waiting, and then what the server decided, in the same places: no part of the card moves.
 ## The base has then spent and gained just that, is the server's copy to the last number, and no raid of
@@ -160,7 +160,7 @@ func _attack() -> void:
 	var view: BattleView = _main.battle
 	var user := RaidTargets.user_of(target.id)
 	check(view.mode == BattleView.Mode.PLAYER and view.rival and view.world_hue == target.hue and not _map.is_open(),
-		"the battle is on %s, a rival colony on their planet's colours" % target.name)
+		"the battle is on %s, a rival colony on their planet's colors" % target.name)
 	check(view.field.palette.terrain.is_equal_approx(GroundPalette.of_player(target.hue).terrain)
 		and Biome.PLAYER_KINDS.has(view.field.biome.kind), "its land is of a kind their planet shows (%s)" % view.field.biome.kind)
 	check(view.battle_setup["defender"] == stored(_main, "attacks", _attack_id(), "")["setup"]["defender"],
@@ -310,7 +310,7 @@ func _ran_out() -> void:
 	set_faults(_main, FaultPlan.parse(SLOW))
 	_map.show_whole()
 	await frames(3)
-	await tap_screen(_main, _map.planet_centre(_players()[0] + 1))
+	await tap_screen(_main, _map.planet_center(_players()[0] + 1))
 	await _until(func() -> bool: return _map.sheet().has_failed(), "a scout is refused too")
 	check(_map.sheet().cleared_line().text == "CAN'T ATTACK THIS PLAYER NOW", "the sheet says '%s'" % _map.sheet().cleared_line().text)
 	await screenshot("sheet-moved-on")
@@ -368,7 +368,7 @@ func _corrected() -> void:
 	_main.battle.frame_step = FRAME_STEP
 	while _main.battle.sim.tick < 1200 and not _main.battle.sim.is_over():
 		await frames(1)
-	# Behind another request, the submission waits long enough to be spoilt.
+	# Behind another request, the submission waits long enough to be spoiled.
 	set_faults(_main, FaultPlan.parse("latency=600"))
 	_main.online.refresh_log()
 	_main.battle.surrender()
@@ -665,8 +665,8 @@ func _not_opened() -> void:
 	if await _scout_one("") == null:
 		return
 	_main.online.attack_ready.disconnect(_main._on_attack_ready)
-	var spoilt := func(ticket: Dictionary) -> void: _main._on_attack_ready(ticket.merged({"setup": {"attacker": 3}}, true))
-	_main.online.attack_ready.connect(spoilt)
+	var spoiled := func(ticket: Dictionary) -> void: _main._on_attack_ready(ticket.merged({"setup": {"attacker": 3}}, true))
+	_main.online.attack_ready.connect(spoiled)
 	_main.online.attack_ready.disconnect(_hold_battle)
 	# The last part's toast gone first.
 	await wait_seconds(_main, 2.6)
@@ -675,7 +675,7 @@ func _not_opened() -> void:
 	await _until(func() -> bool: return _settled > settled, "the attack is closed at the server")
 	check(_main.battle == null and _map.is_open() and not _main.online.is_attacking() and _main._setting_off == "", "no battle, and nothing left open")
 	check(_main.hud.toast_text() == "Couldn't start the attack", "the player is told: '%s'" % _main.hud.toast_text())
-	_main.online.attack_ready.disconnect(spoilt)
+	_main.online.attack_ready.disconnect(spoiled)
 	_main.online.attack_ready.connect(_main._on_attack_ready)
 	_main.online.attack_ready.connect(_hold_battle)
 	await _until(func() -> bool: return _main.hud.toast_text().begins_with("Attack on "), "and then what it cost")
@@ -803,7 +803,7 @@ func _wait(done: Callable, most: int) -> void:
 
 
 ## The time a set of players is offered for passes, the server hearing from the game as it does: away for as
-## long, the base would be raided (the defences scenario's).
+## long, the base would be raided (the defenses scenario's).
 func _outlast_offer() -> void:
 	for i: int in 4:
 		advance(int(_main.catalog.online["matchmaking"]["offer_seconds"]) / 4 + 15)
@@ -925,7 +925,7 @@ func _scout_one(shot: String) -> RaidTarget:
 	await frames(3)
 	var i := _players()[0]
 	var target := _map.view().targets[i]
-	await tap_screen(_main, _map.planet_centre(i + 1))
+	await tap_screen(_main, _map.planet_center(i + 1))
 	check(_map.selected() == i and _map.is_sheet_open(), "a tap on a player's planet selects %s" % target.name)
 	await _until(func() -> bool: return not _map.sheet().is_waiting(), "their base is scouted")
 	if _map.sheet().has_failed() or _map.selected() != i:

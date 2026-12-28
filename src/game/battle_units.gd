@@ -25,7 +25,7 @@ extends Node3D
 ## read, never changed. A walking ground unit hops (the gait) at a step per STRIDE of its height
 ## walked (a walker at a step its legs reach, its x Rig.HEAVY_BASE more, which the shaders walk
 ## without a hop); a wheeled one only jolts (GAIT_SHARE); a hovering or flying one bobs by its own surface
-## flags. A unit turns smoothly towards where it last moved, or towards the building it attacks.
+## flags. A unit turns smoothly toward where it last moved, or toward the building it attacks.
 ## A unit's shots (shoot()) are drawn by its type's weapon record (Weapons, BattleEffects.fire),
 ## leaving the record's sockets in turn, one a shot (the shot's index, from 0, picks it: a twin
 ## weapon's `muzzle` on even shots, `muzzle_2` on odd ones; the bomber's `bay`), where the model
@@ -49,7 +49,7 @@ extends Node3D
 ## and _hull_dead as the rig poses it dying) is kept at or above the ground, so no part ever shows
 ## through it, and a falling aircraft comes to rest on it. A thrown unit (a grav trap) flies to where it
 ## landed on an arc.
-## Damaged units show a health bar (BattleEffects.bar), its fill eased towards the hull left.
+## Damaged units show a health bar (BattleEffects.bar), its fill eased toward the hull left.
 ## An air unit is drawn FLIGHT_MIDDLE high in battle (its model's middle that far over the ground,
 ## higher than it is built, so it flies over the walls and the roofs): the lift is on its instance's
 ## transform, so its sockets, its bar, its shadow, its bank and its fall go with it; it appears at
@@ -68,7 +68,7 @@ const MACHINE_DEATH := 0.6
 ## The share of a death the fall takes (an aircraft's is the whole of it: it is gone as it hits the
 ## ground, under its crash's blast); the body lies where it fell for the rest, and is gone at its end.
 const FALL_SHARE := 0.45
-## A figure's topple (80 degrees, backwards along the screen's width: _fall_way) as it is knocked
+## A figure's topple (80 degrees, backward along the screen's width: _fall_way) as it is knocked
 ## back KNOCK_BACK, and its bounce as it
 ## lands (BOUNCE high, over BOUNCE_SHARE of the death); a walker's drop where it stands, pitched
 ## forward (12 degrees) and rolled to one side (6) as its legs fold, squashed LAND_SQUASH as it lands
@@ -131,7 +131,7 @@ const CHARGE_HOP := 0.16
 ## charge onto it rather than falling short or into the building.
 const CHARGE_PITCH_FROM := 0.4
 ## A building's drawn outline (_outline): its body's vertices between OUTLINE_LOW and OUTLINE_HIGH
-## over the ground, the furthest from its centre in each of OUTLINE_SECTORS sectors round it; and the
+## over the ground, the furthest from its center in each of OUTLINE_SECTORS sectors round it; and the
 ## height the charge slams at (slam_point), where its blast is drawn.
 const OUTLINE_SECTORS := 64
 const OUTLINE_LOW := 0.25
@@ -226,7 +226,7 @@ const BANK_GAIN := 0.2
 const BANK_MAX := 0.4363
 const BANK_MAX_GROUND := 0.2094
 const BANK_EASE := 10.0
-## The way a unit faces as it is deployed, before it turns onto its course (towards the camera's
+## The way a unit faces as it is deployed, before it turns onto its course (toward the camera's
 ## right): so every unit, an aircraft too, turns onto its course, banking if it hovers.
 const DEPLOY_YAW := PI * 0.25
 ## Where a unit's gait starts, by its id: the id times the golden ratio's fraction, wrapped (steps),
@@ -310,9 +310,9 @@ const ATTACK_PITCH := {"gunship": 0.8, "jet_trooper": 0.35}
 var audio: Audio
 var _sim: BattleSim
 var _grid: Vector2i
-## Each building's centre on the ground (world x and z), for a unit facing its target, and its
+## Each building's center on the ground (world x and z), for a unit facing its target, and its
 ## footprint's size in cells, for how far a unit stands from its face.
-var _centres: Dictionary[int, Vector2] = {}
+var _centers: Dictionary[int, Vector2] = {}
 var _sizes: Dictionary[int, int] = {}
 
 ## Per unit type in the battle (its index in the sim's list of types): the MultiMeshes, the
@@ -388,7 +388,7 @@ var _rock := PackedFloat32Array()
 var _lean := PackedFloat32Array()
 var _attack_pitch := PackedFloat32Array()
 ## Per type: how long after a shot its body kicks (RECOIL's seconds, a burst's later rounds' too),
-## past which, with no flinch, a unit skips the body layer; how near its target's centre a melee type
+## past which, with no flinch, a unit skips the body layer; how near its target's center a melee type
 ## starts to step in to stand at its face (STAND_RAMP past its reach) and a charging type to lean in
 ## (CHARGE_RUN_IN), from a corner of the biggest footprint (0 for any other type); its speed (world
 ## units a second).
@@ -466,13 +466,13 @@ var _lies := PackedByteArray()
 ## Per unit, a jet trooper's velocity as last drawn alive (world x and z, a second), carried into its
 ## fall.
 var _drift := PackedVector2Array()
-## Per unit, a troop's: which way along the screen's width (_fall_way) it lies from the defence whose
+## Per unit, a troop's: which way along the screen's width (_fall_way) it lies from the defense whose
 ## shot or shell last came at it (_knock_from), 1 or -1, so it falls away from it if it dies within
 ## KNOCK_FRESH of it; 0 none known; and when it came, on the view's clock.
 var _knock := PackedFloat32Array()
 var _knock_at := PackedFloat32Array()
 ## Per unit: a melee unit's offset from its place in the sim to where it is drawn standing (world x
-## and z), and the offset it eases towards, worked out once a sim step (_step_near).
+## and z), and the offset it eases toward, worked out once a sim step (_step_near).
 var _offset := PackedVector2Array()
 var _stand_to := PackedVector2Array()
 ## Per unit, a charging one's, worked out once a sim step (_step_near): how far it has still to go to
@@ -495,13 +495,13 @@ var _held_impact := PackedFloat32Array()
 
 
 ## Call once, before adding to the tree: a MultiMesh pair for each type of `army` (unit: count),
-## in the tier of its level in `levels`, for the battle `sim` on a field of `grid`; `centres` are
-## the buildings' centres and `sizes` their footprints' sizes. `area` bounds every instance.
+## in the tier of its level in `levels`, for the battle `sim` on a field of `grid`; `centers` are
+## the buildings' centers and `sizes` their footprints' sizes. `area` bounds every instance.
 func setup(sim: BattleSim, catalog: Catalog, army: Dictionary, levels: Dictionary, grid: Vector2i,
-		centres: Dictionary[int, Vector2], sizes: Dictionary[int, int], area: AABB) -> void:
+		centers: Dictionary[int, Vector2], sizes: Dictionary[int, int], area: AABB) -> void:
 	_sim = sim
 	_grid = grid
-	_centres = centres
+	_centers = centers
 	_sizes = sizes
 	var widest := 1
 	for size: int in sizes.values():
@@ -697,7 +697,7 @@ func shoot(id: int, to: Vector3, building: int, impact: float, now: float) -> vo
 
 ## Reads the units after a sim step, at `now` on the view's clock: those deployed in it start where
 ## they stand, each with its class's deploy sound, the rest move their last tick's place to the one
-## before; each unit that struck a blow in it is marked, and each troop a defence shot at in it keeps
+## before; each unit that struck a blow in it is marked, and each troop a defense shot at in it keeps
 ## the side the shot came from (_knock_from); a charging unit whose blow is due within
 ## CHARGE_DIVE (and before the next step's) begins its dive, dated to end on the step it is due.
 func after_step(now: float) -> void:
@@ -919,12 +919,12 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 		_shown[u] = at
 		var facing := Vector2.ZERO
 		var diving_at := _dive_for[u] if _dive_at[u] >= 0.0 and _dive_for[u] != 0 else target
-		if _charges[t] == 1 and (_dive_at[u] >= 0.0 or _charged[u] == 1) and _centres.has(diving_at):
+		if _charges[t] == 1 and (_dive_at[u] >= 0.0 or _charged[u] == 1) and _centers.has(diving_at):
 			# A diving breacher faces the wall it dives at and closes the gap to it (_dive).
 			_slam_gap[u] = _wall_gap(diving_at, at)
-			facing = _centres[diving_at] - at
-		elif state == BattleArmy.ATTACKING and _centres.has(target):
-			facing = _centres[target] - at
+			facing = _centers[diving_at] - at
+		elif state == BattleArmy.ATTACKING and _centers.has(target):
+			facing = _centers[target] - at
 		else:
 			var heading := _sim.unit_heading(id)
 			facing = Vector2(heading.x, heading.y)
@@ -1152,7 +1152,7 @@ func _body(u: int, t: int, now: float, moving: float) -> Transform3D:
 		pitch += _lean[t] * _go[u] + _rock[t] * (moving - _go[u])
 	if _attack_pitch[t] > 0.0 and _aim[u] > 0.0:
 		var target := _sim.unit_target(u + 1)
-		if _centres.has(target):
+		if _centers.has(target):
 			var down := atan2(_middle[t] - BattleView.HIT_HEIGHT, maxf(_face_gap(_shown[u], target), 0.01))
 			pitch += minf(down, _attack_pitch[t]) * _aim[u]
 	if _leg[t] > 0.0 and _gait[u] > 0.0:
@@ -1422,7 +1422,7 @@ func _landing(t: int, fallen: Transform3D, landed: float) -> Transform3D:
 
 ## The way figure `u` of type `t` falls, in its model's space: along the screen's width (the
 ## battle camera's fixed yaw, IsoCamera.YAW_DEG), so it lies across the screen and reads as fallen;
-## a troop away from the defence whose shot or shell last came at it within KNOCK_FRESH of its death
+## a troop away from the defense whose shot or shell last came at it within KNOCK_FRESH of its death
 ## (_knock), any other figure, or a troop with none, on the side behind it rather than before it.
 func _fall_way(u: int, t: int) -> Vector3:
 	var across := Basis(Vector3.UP, deg_to_rad(IsoCamera.YAW_DEG)) * Vector3.RIGHT
@@ -1433,14 +1433,14 @@ func _fall_way(u: int, t: int) -> Vector3:
 	return -away if away.z > 0.0 else away
 
 
-## Troop `u` was shot at by defence `building` (a shot or a shell aimed at it) at `now`: which way
+## Troop `u` was shot at by defense `building` (a shot or a shell aimed at it) at `now`: which way
 ## along the screen's width it lies from it, and when, the way it falls if it dies within
 ## KNOCK_FRESH (_fall_way). A unit already dying keeps its own.
 func _knock_from(u: int, building: int, now: float) -> void:
-	if _style[_type[u]] < 0 or _death_at[u] >= 0.0 or not _centres.has(building):
+	if _style[_type[u]] < 0 or _death_at[u] >= 0.0 or not _centers.has(building):
 		return
 	var across := Basis(Vector3.UP, deg_to_rad(IsoCamera.YAW_DEG)) * Vector3.RIGHT
-	var from := _cur[u] - _centres[building]
+	var from := _cur[u] - _centers[building]
 	_knock[u] = signf(from.x * across.x + from.y * across.z)
 	_knock_at[u] = now
 
@@ -1463,11 +1463,11 @@ func _dive(u: int, t: int, k: float) -> Transform3D:
 	return Transform3D(_dive_turn(k), Vector3(0.0, lift + GROUND_MARGIN + CHARGE_HOP * smoothstep(0.0, 0.5, air), reach))
 
 
-## How far the ground point `at` is from building `id`'s drawn wall, along the line to its centre
-## (world units, 0 or less at it): its distance from the centre less how far out along that line the
+## How far the ground point `at` is from building `id`'s drawn wall, along the line to its center
+## (world units, 0 or less at it): its distance from the center less how far out along that line the
 ## furthest drawn part inside the corridor its body sweeps (SLAM_HALF_WIDTH either side) stands.
 func _wall_gap(id: int, at: Vector2) -> float:
-	var d := at - _centres[id]
+	var d := at - _centers[id]
 	var angle := atan2(d.y, d.x)
 	var r := _outline(id)
 	var reach := 0.0
@@ -1479,20 +1479,20 @@ func _wall_gap(id: int, at: Vector2) -> float:
 
 
 ## Where unit `id`'s charge slams onto building `building` (BattleView draws its blast there): the
-## building's drawn wall towards the unit, SLAM_HEIGHT up.
+## building's drawn wall toward the unit, SLAM_HEIGHT up.
 func slam_point(id: int, building: int) -> Vector3:
 	var u := id - 1
-	if u < 0 or u >= _count or not _centres.has(building):
+	if u < 0 or u >= _count or not _centers.has(building):
 		return Vector3.ZERO
-	var centre := _centres[building]
-	var d := (_shown[u] - centre)
+	var center := _centers[building]
+	var d := (_shown[u] - center)
 	var away := d.normalized() if d.length_squared() > 0.0001 else Vector2.RIGHT
-	var wall := centre + away * _outline_at(building, atan2(away.y, away.x))
+	var wall := center + away * _outline_at(building, atan2(away.y, away.x))
 	return Vector3(wall.x, SLAM_HEIGHT, wall.y)
 
 
-## Building `id`'s drawn outline's reach from its centre at the angle `angle` (radians, round world
-## +Y from +X towards +Z): its sector's (_outline).
+## Building `id`'s drawn outline's reach from its center at the angle `angle` (radians, round world
+## +Y from +X toward +Z): its sector's (_outline).
 func _outline_at(id: int, angle: float) -> float:
 	var r := _outline(id)
 	return r[int(fposmod(angle / TAU, 1.0) * OUTLINE_SECTORS) % OUTLINE_SECTORS]
@@ -1508,10 +1508,10 @@ func _outline(id: int) -> PackedFloat32Array:
 
 
 ## Makes every building's drawn outline as the battle opens, so no dive measures one in the draw:
-## per sector round its centre (OUTLINE_SECTORS), the furthest of its view's vertices (`views`, by
+## per sector round its center (OUTLINE_SECTORS), the furthest of its view's vertices (`views`, by
 ## building id; every one, its moving parts included) between OUTLINE_LOW and OUTLINE_HIGH over the
 ## ground, never past its footprint's square; a sector nothing is drawn in takes its nearest drawn
-## neighbour's. Kept by type and level (`models`,
+## neighbor's. Kept by type and level (`models`,
 ## by building id) from battle to battle, so a model is measured once. A wall (no view) is measured
 ## from the merged walls' mesh (`walls`), its vertices over its own cell, in one pass over the mesh;
 ## any other building with no view takes its footprint's square. Nothing is made when the army
@@ -1524,12 +1524,12 @@ func prepare_outlines(views: Dictionary, models: Dictionary[int, String], walls:
 		return
 	var started := Time.get_ticks_usec()
 	var cells: Dictionary[Vector2i, int] = {}
-	for id: int in _centres:
+	for id: int in _centers:
 		if not views.has(id) and _sizes.get(id, 1) == 1:
-			cells[Vector2i(floori(_centres[id].x), floori(_centres[id].y))] = id
+			cells[Vector2i(floori(_centers[id].x), floori(_centers[id].y))] = id
 	var walled := _measure_walls(walls, cells)
 	walls_usec = Time.get_ticks_usec() - started
-	for id: int in _centres:
+	for id: int in _centers:
 		var half: float = _sizes.get(id, 1) * 0.5
 		var view: Node3D = views.get(id)
 		if view == null:
@@ -1552,7 +1552,7 @@ static func _square_outline(half: float) -> PackedFloat32Array:
 	return r
 
 
-## The drawn outline of `view` (a building's, its origin on the ground at its centre) inside a square
+## The drawn outline of `view` (a building's, its origin on the ground at its center) inside a square
 ## of half side `half` (prepare_outlines), from its meshes' vertices in its own space.
 static func _measure_outline(view: Node3D, half: float) -> PackedFloat32Array:
 	var r := PackedFloat32Array()
@@ -1598,7 +1598,7 @@ func _measure_walls(walls: MeshInstance3D, cells: Dictionary[Vector2i, int]) -> 
 				var fresh := PackedFloat32Array()
 				fresh.resize(OUTLINE_SECTORS)
 				out[id] = fresh
-			var d := Vector2(p.x - _centres[id].x, p.z - _centres[id].y)
+			var d := Vector2(p.x - _centers[id].x, p.z - _centers[id].y)
 			var sector := int(fposmod(atan2(d.y, d.x) / TAU, 1.0) * OUTLINE_SECTORS) % OUTLINE_SECTORS
 			out[id][sector] = maxf(out[id][sector], d.length())
 	return out
@@ -1606,7 +1606,7 @@ func _measure_walls(walls: MeshInstance3D, cells: Dictionary[Vector2i, int]) -> 
 
 ## A measured outline `r` (the furthest drawn point per sector, 0 where none) finished: never past
 ## the footprint's square (`half` its half side), a sector with nothing drawn taking its nearest drawn
-## neighbour's (the square where nothing is drawn at all).
+## neighbor's (the square where nothing is drawn at all).
 static func _finish_outline(r: PackedFloat32Array, half: float) -> PackedFloat32Array:
 	var square := _square_outline(half)
 	var filled := PackedFloat32Array()
@@ -1655,30 +1655,30 @@ func _muzzle_at(u: int, basis: Basis, origin: Vector3) -> Vector3:
 
 ## Where a melee unit of type `t`, at the ground point `at`, with `target` its target, is drawn
 ## standing off it (its offset):
-## towards its target's face, as far as its fist's reach at a punch's full stretch leaves short of it
+## toward its target's face, as far as its fist's reach at a punch's full stretch leaves short of it
 ## and STAND_INSET in, at most STAND_OFF, stepped in over the last STAND_RAMP of its way to its reach;
 ## none while it has no building as its target.
 func _stand_off(t: int, target: int, at: Vector2) -> Vector2:
-	if not _centres.has(target):
+	if not _centers.has(target):
 		return Vector2.ZERO
 	var gap := _face_gap(at, target)
 	if gap <= 0.0:
 		return Vector2.ZERO
-	var centre := _centres[target]
+	var center := _centers[target]
 	var half: float = _sizes.get(target, 1) * 0.5
-	var face := at.clamp(centre - Vector2(half, half), centre + Vector2(half, half))
+	var face := at.clamp(center - Vector2(half, half), center + Vector2(half, half))
 	var want := clampf(gap + STAND_INSET - _reach[t], 0.0, STAND_OFF) \
 		* clampf(1.0 - (gap - _range[t]) / STAND_RAMP, 0.0, 1.0)
 	return (face - at) / gap * want
 
 
 ## A melee or charging unit `u` of type `t`, once a sim step, from its place in the sim and its target:
-## a melee one's stand-off to ease towards (_stand_off, none far from its target); a charging one's
+## a melee one's stand-off to ease toward (_stand_off, none far from its target); a charging one's
 ## way still to go to its reach and its run-in lean's share (none far from it).
 func _step_near(u: int, t: int) -> void:
 	var target := _sim.unit_target(u + 1)
 	var at := _cur[u]
-	var near := _centres.has(target) and at.distance_squared_to(_centres[target]) < _near_from[t] * _near_from[t]
+	var near := _centers.has(target) and at.distance_squared_to(_centers[target]) < _near_from[t] * _near_from[t]
 	if _melee[t] == 1:
 		_stand_to[u] = _stand_off(t, target, at) if near else Vector2.ZERO
 		return
@@ -1697,9 +1697,9 @@ func _give_up_dive(u: int, now: float) -> void:
 
 ## How far the ground point `at` is from building `building`'s footprint (world units, 0 inside it).
 func _face_gap(at: Vector2, building: int) -> float:
-	var centre := _centres[building]
+	var center := _centers[building]
 	var half: float = _sizes.get(building, 1) * 0.5
-	return at.distance_to(at.clamp(centre - Vector2(half, half), centre + Vector2(half, half)))
+	return at.distance_to(at.clamp(center - Vector2(half, half), center + Vector2(half, half)))
 
 
 ## The ground point (world x and z) of a field point.

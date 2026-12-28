@@ -1,14 +1,14 @@
 shader_type spatial;
 render_mode ambient_light_disabled;
 
-// The buildable field (docs/reference/art-style.md, **The field**): one seamless levelled plain
+// The buildable field (docs/reference/art-style.md, **The field**): one seamless leveled plain
 // of regolith with scattered marks, and the cell grid in holographic cyan, its outermost line along
 // the field's edge, shown only while building (BaseView.set_grid_highlight sets line_strength,
 // 0 otherwise); all under the comic style's light (toon_common): the three bands, the halftone
-// in the shadow band. Cells are 1 world unit; the plane is centred on 0.
+// in the shadow band. Cells are 1 world unit; the plane is centered on 0.
 //
 // The marks come from the field texture (assets/textures/field.png, tools/gen_textures.gd,
-// _draw_field), an atlas of four tiles, quadrant column + 2 row, which holds weights, not colours:
+// _draw_field), an atlas of four tiles, quadrant column + 2 row, which holds weights, not colors:
 // R and G the surface's lean across the tile (0.5 flat, 0 and 1 a full lean either way), B ink, A
 // tone (0.5 neutral). Every channel is flat along a tile's edges, so nothing shows where one tile
 // meets the next. The tints are MaterialKit roles, set by BaseView. The field is laid with tiles
@@ -17,8 +17,8 @@ render_mode ambient_light_disabled;
 // place (field_marks' turn_by_place), so the plain does not repeat and no two touching tiles look
 // the same, whatever the field's size. The lean
 // is turned back into the field's axes and lit from sun_across, so however a tile lies its marks
-// are lit from the sun: the side leaning towards it takes the light tint, the side leaning away
-// the dark. The tone mixes towards the dark tint below 0.5 and towards the light above it.
+// are lit from the sun: the side leaning toward it takes the light tint, the side leaning away
+// the dark. The tone mixes toward the dark tint below 0.5 and toward the light above it.
 // Everywhere the ground is the plate tint dusted at DUST_SHOWS with the field's base tint, with a
 // fine grain in world space, so it runs on across the tiles, under the marks; a large value noise
 // varies the plain further, the terrain ring's own on the same cells, so the field meets the ring
@@ -39,7 +39,7 @@ uniform vec4 line_color : source_color = vec4(0.31, 0.84, 0.9, 1.0);
 uniform vec2 grid_size = vec2(40.0, 40.0);
 uniform float line_width = 0.04;
 uniform float line_strength = 0.1;
-// Towards the key light across the ground, in cell x and y (world x and z): BaseView's SUN_ACROSS.
+// Toward the key light across the ground, in cell x and y (world x and z): BaseView's SUN_ACROSS.
 uniform vec2 sun_across = vec2(-0.5, 0.866);
 // A battle's deploy mask (BaseView.set_deploy_mask): one texel a cell, red over 0 where a unit
 // cannot be deployed, tinted in deploy_color at deploy_strength (0, the default, draws nothing),

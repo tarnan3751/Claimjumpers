@@ -1,6 +1,6 @@
 class_name HarnessDriver
 extends SceneTree
-## Scripted driver for behaviour checks. Boots scenes/main.tscn on an isolated save
+## Scripted driver for behavior checks. Boots scenes/main.tscn on an isolated save
 ## file, runs one scenario from tools/harness/scenarios/, and writes a log and
 ## screenshots to an output directory. Use tools/harness/run.sh rather than calling
 ## this directly; the README in this folder documents both.
@@ -9,12 +9,12 @@ extends SceneTree
 ##       --scenario=<name> --out=<dir> --save-path=<file> --no-cheats [--timeout=<s>] [--hide-window] \
 ##       [--server=<dir> --backend=ws://127.0.0.1:<port> [--role=<a|b>]]
 ##
-## --save-path is required and is the same argument main.gd honours, so a run never
+## --save-path is required and is the same argument main.gd honors, so a run never
 ## touches user://base.json. --no-cheats is main.gd's too: without it a debug build makes
 ## every level free and one second at most, so run.sh passes it and scenarios run on the
 ## real numbers. Headless runs check logic only; a rendered run (no
 ## --headless) also saves screenshots, and draws every frame whether its window can be seen or not
-## (Drawer); --hide-window minimises the window at once. The exit code is 0 when every check passed.
+## (Drawer); --hide-window minimizes the window at once. The exit code is 0 when every check passed.
 ##
 ## A watchdog ends a run that has not finished --timeout seconds (HARNESS_TIMEOUT_SECONDS by
 ## default) after the scenario started: one stopped by a runtime error, or awaiting a signal
@@ -46,7 +46,7 @@ const HARNESS_TIMEOUT_SECONDS := 300
 ## stopped playback at its next mix step (the Dummy driver mixes in large buffers, about 90 ms) and
 ## AudioServer.update() collects it on a later frame; 0.1 s leaked in rendered runs.
 const SILENCE_SECONDS := 0.3
-## A shot is checked for one colour all over (a frame never drawn) at a grid of this many points.
+## A shot is checked for one color all over (a frame never drawn) at a grid of this many points.
 const BLANK_PROBES := Vector2i(32, 18)
 ## A strip's frames: each downscaled to STRIP_FRAME, laid left to right STRIP_COLUMNS to a row.
 const STRIP_FRAME := Vector2i(640, 360)
@@ -216,7 +216,7 @@ class ClockHold extends Node:
 
 
 ## Draws a frame whenever the engine's main loop did not draw the one before: it skips drawing while
-## its window cannot be drawn (minimised, covered, on another Space), which would leave the viewport
+## its window cannot be drawn (minimized, covered, on another Space), which would leave the viewport
 ## texture, and every screenshot after it, on the last frame drawn. Its node processes last in the
 ## frame, where the main loop draws. A draw is forced only on a frame after one the main loop left
 ## undrawn, so a window that cannot draw is drawn from its second frame on, and one that can is never
@@ -316,7 +316,7 @@ func _past_capture() -> void:
 	await process_frame
 
 
-## Whether `image` is one colour at every point of a BLANK_PROBES grid: a black or blank frame, which
+## Whether `image` is one color at every point of a BLANK_PROBES grid: a black or blank frame, which
 ## a window that never drew leaves.
 func _blank(image: Image) -> bool:
 	var size := image.get_size()
@@ -348,7 +348,7 @@ func screenshot(name: String, may_repeat: bool = false) -> void:
 	await process_frame
 	var image := root.get_texture().get_image()
 	if _blank(image):
-		check(false, "screenshot %s is not blank (one colour all over, a frame never drawn)" % file_name)
+		check(false, "screenshot %s is not blank (one color all over, a frame never drawn)" % file_name)
 	var path := out_dir.path_join(file_name)
 	var error := image.save_png(path)
 	if error == OK:
@@ -363,7 +363,7 @@ func screenshot(name: String, may_repeat: bool = false) -> void:
 ## (numbered with the screenshots). Frames are taken as frames arrive, the first at or after
 ## step_ms - STRIP_EARLY_MS since the last, so the log line gives the gaps actually measured, the
 ## camera's size and how many frames were byte-identical to the one before (a still subject, or a
-## stalled one). `crop` takes the centre half of the window each way instead of the whole of it,
+## stalled one). `crop` takes the center half of the window each way instead of the whole of it,
 ## twice the pixels on a close subject. The composed PNG is one shot for run.sh's stale-frame
 ## guard. Headless runs log and skip it.
 func strip(name: String, count: int, step_ms: int, crop: bool = false) -> void:
@@ -407,13 +407,13 @@ func strip(name: String, count: int, step_ms: int, crop: bool = false) -> void:
 		sheet.blit_rect(frame, Rect2i(Vector2i.ZERO, STRIP_FRAME),
 			Vector2i(i % STRIP_COLUMNS, i / STRIP_COLUMNS) * STRIP_FRAME)
 	if blank > 0:
-		check(false, "strip %s has no blank frame (%d of %d one colour all over)" % [
+		check(false, "strip %s has no blank frame (%d of %d one color all over)" % [
 			file_name, blank, count])
 	var path := out_dir.path_join(file_name)
 	var error := sheet.save_png(path)
 	if error == OK:
 		say("strip %s (%d frames, %d ms, %d identical; camera size %.1f%s; gaps %s ms)" % [file_name, count,
-			step_ms, identical, _main.camera.size, ", centre half" if crop else "", " ".join(gaps)])
+			step_ms, identical, _main.camera.size, ", center half" if crop else "", " ".join(gaps)])
 	else:
 		check(false, "could not save %s: %s" % [path, error_string(error)])
 	await _past_capture()

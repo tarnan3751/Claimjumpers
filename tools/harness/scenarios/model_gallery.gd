@@ -19,7 +19,7 @@ extends HarnessScenario
 ## the Command Center and HEIGHT_CAP for every other type; and that the static body measured has
 ## vertices at all, so neither check can pass on an empty measure. For the Command Center, also
 ## that its dome with its gold ring, and the L8 ring hovering over it, reach no further out than
-## the storey they ride (CoreModels.dome_fit).
+## the story they ride (CoreModels.dome_fit).
 ##
 ## Rows follow the catalog's categories: "core" (the Command Center), then catalog.categories
 ## in tab order. The views hang under a Node3D of the scenario's own under main, not under
@@ -129,7 +129,7 @@ func run(main: MainScript) -> void:
 			var width: int = row["width"]
 			var parts := ceili(width / float(ROW_PART_CELLS))
 			for part: int in parts:
-				# The models whose centres fall in this part's even share of the row's width.
+				# The models whose centers fall in this part's even share of the row's width.
 				var shown: Array[BuildingView] = []
 				var low := width
 				var high := 0
@@ -164,12 +164,12 @@ func run(main: MainScript) -> void:
 	await _level_rows(main)
 
 
-## Each core, resource, army, defence and trap type's levels apart from any other model, so none
+## Each core, resource, army, defense and trap type's levels apart from any other model, so none
 ## hides another: a row of at most LEVELS_PER_ROW levels, LEVEL_GAP cells apart, rows stacked, shot
 ## at the play camera (PLAY_SIZE) as "<type>-levels" (the army's a row at a time, _army_rows); each trap at its first, middle and top level
 ## close up (TRAP_CLOSE_SIZE, under the camera's own closest zoom, so its parts can be told
 ## apart), as "<type>-<level>-close"; and each core and resource type's rows also at the widest
-## zoom (OVERVIEW_SIZE) as "<type>-levels-wide", and every level of it alone, whole and centred,
+## zoom (OVERVIEW_SIZE) as "<type>-levels-wide", and every level of it alone, whole and centered,
 ## as "<type>-<level>-close" (_close).
 func _level_rows(main: MainScript) -> void:
 	var catalog: Catalog = main.state.catalog
@@ -227,7 +227,7 @@ func _level_rows(main: MainScript) -> void:
 		await frames(1)
 
 
-## One level close up and alone (the others hidden meanwhile), whole and centred: framed on its
+## One level close up and alone (the others hidden meanwhile), whole and centered: framed on its
 ## middle height at CLOSE_SIZE a cell of footprint or CLOSE_TOP_SHARE of its top, whichever is
 ## larger, shot as "<type>-<level>-close".
 func _close(main: MainScript, view: BuildingView) -> void:
@@ -340,7 +340,7 @@ func _check_budget(catalog: Catalog, entry: Dictionary) -> void:
 			# further out than the lip of what it rides (CoreModels.dome_fit).
 			var fit := BuildingModels.CoreModels.dome_fit(level)
 			check(fit.x <= fit.z + 0.001 and fit.y <= fit.z + 0.001,
-				"%s %d: dome %.2f out with its gold ring, hovering ring %.2f, the storey under them %.2f" % [type, level, fit.x,
+				"%s %d: dome %.2f out with its gold ring, hovering ring %.2f, the story under them %.2f" % [type, level, fit.x,
 				fit.y, fit.z])
 
 
@@ -423,7 +423,7 @@ func _box(vertices: PackedVector3Array) -> AABB:
 
 ## A moving part's highest point over its whole motion, from its vertices, never a box (a box's
 ## corners stand further from the axis than any vertex, so a part off the axis would over-count).
-## SPIN: each vertex's circle about the axis, whose top is its centre's height plus its radius times
+## SPIN: each vertex's circle about the axis, whose top is its center's height plus its radius times
 ## how far the axis leans from the vertical. SWING: every vertex turned every SWING_STEP degrees from
 ## -amplitude to +amplitude, both ends included, plus what a vertex can rise between two steps (its
 ## radius about the axis times 1 - cos of half a step), so it errs high only by that rounding.
@@ -434,8 +434,8 @@ func _moving_top(vertices: PackedVector3Array, motion: Motion, pivot: Vector3) -
 		Motion.Kind.SPIN:
 			var lean := sqrt(maxf(0.0, 1.0 - motion.axis.y * motion.axis.y))
 			for vertex: Vector3 in vertices:
-				var centre := motion.axis * vertex.dot(motion.axis)
-				top = maxf(top, pivot.y + centre.y + (vertex - centre).length() * lean)
+				var center := motion.axis * vertex.dot(motion.axis)
+				top = maxf(top, pivot.y + center.y + (vertex - center).length() * lean)
 		Motion.Kind.SWING:
 			var poses := _swing_poses(motion)
 			var slack := 1.0 - cos(deg_to_rad(SWING_STEP) * 0.5)
@@ -459,7 +459,7 @@ func _swing_poses(motion: Motion) -> Array[Basis]:
 	return poses
 
 
-## How far a model reaches from its centre in x or z, in world units, times the model's scale:
+## How far a model reaches from its center in x or z, in world units, times the model's scale:
 ## the static body's bounds, and each moving part's reach over its whole motion (_moving_reach), the
 ## parts folded into the body included.
 func _reach(model: Node3D, bodies: Array[MeshInstance3D]) -> float:
@@ -479,9 +479,9 @@ func _reach(model: Node3D, bodies: Array[MeshInstance3D]) -> float:
 	return reach * model.scale.x
 
 
-## A moving part's reach from the model's centre in x or z over its whole motion. SPIN: each
+## A moving part's reach from the model's center in x or z over its whole motion. SPIN: each
 ## vertex sweeps a circle about the axis through the pivot, which reaches no further from the
-## pivot than the circle's centre's offset plus its radius (the sweep), so the part reaches the
+## pivot than the circle's center's offset plus its radius (the sweep), so the part reaches the
 ## pivot's x plus the sweep in x and the pivot's z plus the sweep in z: per axis, as the extent is,
 ## so a round pushed along a diagonal is not over-counted.
 ## SWING: every vertex turned every SWING_STEP degrees from -amplitude to +amplitude, both ends
@@ -493,8 +493,8 @@ func _moving_reach(vertices: PackedVector3Array, motion: Motion, pivot: Vector3)
 		Motion.Kind.SPIN:
 			var sweep := 0.0
 			for vertex: Vector3 in vertices:
-				var centre := motion.axis * vertex.dot(motion.axis)
-				sweep = maxf(sweep, Vector2(centre.x, centre.z).length() + (vertex - centre).length())
+				var center := motion.axis * vertex.dot(motion.axis)
+				sweep = maxf(sweep, Vector2(center.x, center.z).length() + (vertex - center).length())
 			return maxf(absf(pivot.x), absf(pivot.z)) + sweep
 		Motion.Kind.SWING:
 			var reach := 0.0

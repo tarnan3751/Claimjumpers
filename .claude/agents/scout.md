@@ -46,7 +46,7 @@ itself.
 
 1. **Answer** — one or two sentences answering the question directly.
 2. **Where** — a list of `path:line` references with a few words each on what is there.
-3. **Excerpts** — only the lines that must be seen verbatim, each labelled with its path.
+3. **Excerpts** — only the lines that must be seen verbatim, each labeled with its path.
 4. **Not found / uncertain** — anything you looked for and didn't find, and anything you could
    not confirm.
 

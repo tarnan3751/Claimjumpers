@@ -33,7 +33,7 @@ extends RefCounted
 ## OutpostGenerator against the snapshot of the base taken at the epoch's scan; `scan` starts the
 ## next epoch, at most once every rules.expedition.scan_seconds after the first.
 ##
-## Events from a server (docs/reference/online-rules.md): `attack_settled` and `defence_loss` are what
+## Events from a server (docs/reference/online-rules.md): `attack_settled` and `defense_loss` are what
 ## an attack does to the attacker's and to the defender's base, `alliance_founded` what an alliance costs
 ## its founder's, `units_given` and `reinforced` what units given to another member do to the giver's and the
 ## receiver's. Each carries the account's next
@@ -46,7 +46,7 @@ signal changed
 
 const SECONDS_PER_HOUR := 3600
 ## The save's shape (to_dict). Version 2 records the field it was laid out on; every version 1
-## save was laid out on V1_FIELD, and from_dict centres it on a field that has grown since.
+## save was laid out on V1_FIELD, and from_dict centers it on a field that has grown since.
 ## Version 3 adds the army; an older save loads with none. Version 4 adds the raids; an older
 ## save loads with none. Version 5 adds the sector; an older save loads with one seeded from its
 ## `now`, at epoch 0, nothing cleared, its snapshot the loaded base. Version 6 adds the abilities;
@@ -211,7 +211,7 @@ static func create_new(base_catalog: Catalog, start_time: int) -> BaseState:
 ##   {"op": "attack_settled", "seq": int, "attack_id": String, "deployed": {unit: int},
 ##    "abilities_used": {ability: int}, "loot": {resource: int}, "reinforcements": {unit: int}}
 ##    (the last optional: how many of `deployed` were reinforcements)
-##   {"op": "defence_loss", "seq": int, "attack_id": String, "loot": {resource: int}}
+##   {"op": "defense_loss", "seq": int, "attack_id": String, "loot": {resource: int}}
 ##   {"op": "alliance_founded", "seq": int, "alliance_id": String, "cost": {resource: int}}
 ##   {"op": "units_given", "seq": int, "to": String, "units": {unit: int}}
 ##   {"op": "reinforced", "seq": int, "from": String, "units": {unit: int}}
@@ -250,8 +250,8 @@ func apply(command: Dictionary, at_time: int) -> String:
 			result = _rebase_clock(bounded_whole(command.get("to")))
 		"attack_settled":
 			result = _attack_settled(command)
-		"defence_loss":
-			result = _defence_loss(command)
+		"defense_loss":
+			result = _defense_loss(command)
 		"alliance_founded":
 			result = _alliance_founded(command)
 		"units_given":
@@ -520,7 +520,7 @@ func check_attack_settled(command: Dictionary) -> String:
 	return _check_event(command, fields)
 
 
-func check_defence_loss(command: Dictionary) -> String:
+func check_defense_loss(command: Dictionary) -> String:
 	return _check_event(command, ["loot"])
 
 
@@ -542,7 +542,7 @@ func check_reinforced(command: Dictionary) -> String:
 ## and pays out production for each stretch in between, so a building that completes
 ## mid-interval only produces after it completes. In one second, buildings complete first, then
 ## research, then units, then abilities, so a Hangar finishing then already houses them.
-## Earlier times are ignored (clocks can go backwards).
+## Earlier times are ignored (clocks can go backward).
 func advance_to(time: int) -> void:
 	if time <= now:
 		return
@@ -1016,7 +1016,7 @@ func to_dict() -> Dictionary:
 
 ## Rebuilds a base from to_dict() output (works on JSON-parsed data, floats included). A version
 ## 1 save (or one with no version) was laid out on V1_FIELD: its buildings move by half the
-## field's growth since, so the base stays centred; a field that did not grow moves nothing. A
+## field's growth since, so the base stays centered; a field that did not grow moves nothing. A
 ## save from before version 3 has no army, so it loads with none, every unit at level 1; one
 ## from before version 4 has no raids, and one from before version 5 no sector: it is seeded from
 ## the saved `now` (0 when absent), at epoch 0, with the loaded base as its snapshot. One from
@@ -1422,8 +1422,8 @@ func _attack_settled(command: Dictionary) -> String:
 
 
 ## The defender's side: the loot goes, no more of a resource than is stored.
-func _defence_loss(command: Dictionary) -> String:
-	var error := check_defence_loss(command)
+func _defense_loss(command: Dictionary) -> String:
+	var error := check_defense_loss(command)
 	if error != "":
 		return error
 	_lose(_known_amounts(command["loot"]))

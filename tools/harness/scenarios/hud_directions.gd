@@ -36,7 +36,7 @@ func run(main: MainScript) -> void:
 
 	# The info panel on the template: the Command Center at its top level, its picture at that
 	# level and the "MAX LEVEL" chip in the upgrade's place; then a Laser Turret, every row a
-	# defence has, the panel as wide.
+	# defense has, the panel as wide.
 	var cc := _first(state, Catalog.HQ_TYPE)
 	main.placement.select(cc.id)
 	await frames(2)
@@ -55,7 +55,7 @@ func run(main: MainScript) -> void:
 	check(hud.info_picture_key() == ModelPreview.building_key(catalog, turret.type, turret.level),
 		"its picture is the turret at level %d (%s)" % [turret.level, hud.info_picture_key()])
 	await _info_picture(main)
-	await screenshot("info-defence")
+	await screenshot("info-defense")
 	# A producer below its top level: the upgrade's three costs share the row with Train. The
 	# template has every building at its top, so this academy is set to level 4 for the shot (its
 	# level 5 costs metal, crystal and antimatter), and set back after.
@@ -117,7 +117,7 @@ func run(main: MainScript) -> void:
 		check(body.position == Vector2.ONE * Hud.SHADOW_CARD.x,
 			"the held card's content sank to %s" % body.position)
 	await screenshot("pressed")
-	# Let go: the card is picked, and its placing cancelled.
+	# Let go: the card is picked, and its placing canceled.
 	heard = heard_counts(main)
 	touch_screen(main, at, false)
 	await frames(2)

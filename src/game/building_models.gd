@@ -2,7 +2,7 @@ class_name BuildingModels
 extends RefCounted
 ## Models built in code from LowPolyMesh parts painted from the material kit (Parts.surf),
 ## one per building type and level, so the game needs no art assets. The
-## contract any model keeps (and an imported one must keep): origin at the footprint centre
+## contract any model keeps (and an imported one must keep): origin at the footprint center
 ## on the ground, +Y up, fitting inside size x size cells.
 ##
 ## A model is a Node3D holding the static body's MeshInstance3D and its ink outline's, and up
@@ -38,8 +38,8 @@ extends RefCounted
 ## (Surf.MARCH) carries MARCH_META, so a busy view hides it rather than let it step in place.
 ##
 ## Each category shares a look: every building but a wall stands on the concrete foundation pad
-## (Parts.foundation) in its category's accent colour (docs/reference/art-style.md), and walls
-## are posts that join their neighbours (models/walls.gd). Level 1 is plain and each level adds a
+## (Parts.foundation) in its category's accent color (docs/reference/art-style.md), and walls
+## are posts that join their neighbors (models/walls.gd). Level 1 is plain and each level adds a
 ## part or an accent. A level's tier (Parts.Tier) is its theme: tier_of() takes it from the
 ## data, the Command Center level the level requires, so every type's levels of one Command
 ## Center band share it (gold trim from Command Center 5). The cache is keyed by type, shown
@@ -48,7 +48,7 @@ extends RefCounted
 ##
 ## This file dispatches: each type's builder is a static build_<type>(p: Parts, level) in its
 ## category's file under src/game/models/ (core, resources, army, defense, traps), but for the
-## wall, a defence type whose builder has a file of its own (walls), and the helpers they share
+## wall, a defense type whose builder has a file of its own (walls), and the helpers they share
 ## are on Parts (models/parts.gd).
 
 ## Set on a moving part's node: its Motion.

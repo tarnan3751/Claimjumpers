@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## A planet is a geodesic shell: an icosahedron whose faces are cut into `frequency` squared
 ## triangles and pushed out onto the sphere, each face painted on its own from the body's palette
-## by the features placed on it (bands, patches, craters, caps, cracks, seas, dots), so its colours
+## by the features placed on it (bands, patches, craters, caps, cracks, seas, dots), so its colors
 ## meet along facet edges, the geometric comic look; a rocky one's corners are pushed in and out a
 ## little, the same for every face that shares one. What stands on it (the colony, crater rims,
 ## spires, shards, cones, mushrooms, trees) is built of LowPolyMesh parts turned onto the surface's
@@ -29,7 +29,7 @@ const BODY_NAMES: Array[String] = ["rock", "desert", "ocean", "jungle", "giant",
 
 ## How a planet is drawn (PlanetModels.Look): its shell's frequency at home, on a target and on a
 ## moon, the ink of the shell and of what stands on it (LowPolyMesh.ink), and whether the shell is
-## shaded smooth (its normals pointed out from the centre) or keeps a normal per facet.
+## shaded smooth (its normals pointed out from the center) or keeps a normal per facet.
 class Style:
 	var home_frequency := 6
 	var target_frequency := 5
@@ -41,7 +41,7 @@ class Style:
 
 ## What a builder made: the planet's own parts, on the plain body material, and a target's colony,
 ## drawn on the rival colony's material (MaterialKit.rival), null on the home planet. Every part
-## moves about the planet's centre, so how far it reaches is how far its vertices lie from it
+## moves about the planet's center, so how far it reaches is how far its vertices lie from it
 ## (PlanetModels works it out).
 class Built:
 	var world := LowPolyMesh.new()
@@ -73,7 +73,7 @@ const PLATEAU_DEGREES := 30.0
 ## colony's plateau, and within the band a camera looking down sees all round.
 const FEATURE_CLEAR := 34.0
 const FEATURE_LIMIT := 66.0
-## How far from its centre anything of a planet reaches at most, over its whole motion: a target's
+## How far from its center anything of a planet reaches at most, over its whole motion: a target's
 ## as a share of its radius (its moons' orbits; plan() works out each target's own), the home
 ## planet's in world units at radius 1 (its ring, its satellites, the halo). PlanetModels exports both.
 const MAX_TARGET_REACH := 2.2
@@ -109,32 +109,32 @@ const MODULES: Array[float] = [0.0, 70.0, 150.0, 215.0, 290.0]
 const BODY_SIZES: Array[Vector2] = [Vector2(0.45, 0.8), Vector2(0.6, 1.0), Vector2(0.7, 1.1), Vector2(0.65, 1.05),
 	Vector2(0.9, 1.25), Vector2(0.55, 1.0), Vector2(0.55, 0.95), Vector2(0.55, 0.95), Vector2(0.45, 0.75),
 	Vector2(0.6, 1.05)]
-## Each body's base colour: its saturation from x to y, its value from z to w.
+## Each body's base color: its saturation from x to y, its value from z to w.
 const BODY_TONES: Array[Vector4] = [Vector4(0.45, 0.75, 0.65, 0.9), Vector4(0.5, 0.8, 0.8, 0.97),
 	Vector4(0.55, 0.85, 0.65, 0.92), Vector4(0.5, 0.8, 0.55, 0.85), Vector4(0.4, 0.68, 0.86, 1.0),
 	Vector4(0.1, 0.22, 0.95, 1.0), Vector4(0.6, 0.85, 0.52, 0.66), Vector4(0.5, 0.78, 0.62, 0.82),
 	Vector4(0.45, 0.75, 0.6, 0.82), Vector4(0.42, 0.66, 0.88, 1.0)]
-## The least luminance (Color.get_luminance) of a body's base colour, the one its lit band shows most:
+## The least luminance (Color.get_luminance) of a body's base color, the one its lit band shows most:
 ## a darker one is raised in value, then paled, until it reaches it (_lit), so no hue makes a murky
 ## planet. A molten world's lava is at least LAVA_LEAD brighter than its crust, at full value and
-## paled towards white-hot where it is not (_hot).
+## paled toward white-hot where it is not (_hot).
 const LIT_LEAST := 0.3
 const LAVA_LEAD := 0.25
-## How far each body's own features stand from its centre at most, as a share of its radius (a
+## How far each body's own features stand from its center at most, as a share of its radius (a
 ## shattered world's chunks included; the planet_budget scenario checks it): a ring, a belt and the
 ## moons lie outside it, the clouds just over it.
 const BODY_TOP: Array[float] = [1.175, 1.075, 1.07, 1.175, 1.105, 1.25, 1.295, 1.265, 1.48, 1.315]
 ## How far a rival colony reaches, as a share of the radius, at most over the bands, cleared or not
 ## (an even or hard colony's tower, a cleared one's smoke).
 const COLONY_REACH := 1.335
-## The palette families: a family's feature and second colours lie these hue shares from the base.
+## The palette families: a family's feature and second colors lie these hue shares from the base.
 enum Family { COMPLEMENT, SPLIT, TRIAD, SQUARE, ANALOGOUS }
 const FAMILY_NAMES: Array[String] = ["complement", "split", "triad", "square", "analogous"]
 const FAMILY_HUES: Array[Vector2] = [Vector2(0.5, 0.08), Vector2(0.42, 0.58), Vector2(0.333, 0.667),
 	Vector2(0.25, 0.75), Vector2(0.14, -0.1)]
-## The home planet's violet (its hues run 0.62 to 0.69): no target's colour more saturated than PALE
-## takes a hue between these. Every colour is at least DEEPEST in value and, darker than BRIGHT, at
-## least VIVID in saturation (PALE_LEAST brighter), so no planet is grey or grim.
+## The home planet's violet (its hues run 0.62 to 0.69): no target's color more saturated than PALE
+## takes a hue between these. Every color is at least DEEPEST in value and, darker than BRIGHT, at
+## least VIVID in saturation (PALE_LEAST brighter), so no planet is gray or grim.
 const HOME_HUES := Vector2(0.6, 0.82)
 const PALE := 0.18
 const PALE_LEAST := 0.06
@@ -156,7 +156,7 @@ const CAP_CHANCE := 35
 const CAPPED: Array[int] = [Body.ROCK, Body.DESERT, Body.OCEAN, Body.JUNGLE, Body.CRYSTAL, Body.SHATTERED, Body.FUNGAL]
 ## A target's axial tilt, degrees at most, any way.
 const TILT_DEGREES := 25.0
-## A ring's (or belt's) tilt from the planet's equator, degrees, towards -z (away from a camera
+## A ring's (or belt's) tilt from the planet's equator, degrees, toward -z (away from a camera
 ## looking down from +z), at most RING_TILT_CLOUDED over clouds; how far past the body's features
 ## it starts, its thickness and its sides, all shares of the radius; the least width it keeps for
 ## moons; and a belt's rocks, and the margin its reach keeps past its outer edge.
@@ -211,7 +211,7 @@ static var _shells: Dictionary[int, PackedVector3Array] = {}
 static var _faces: Dictionary[int, PackedInt32Array] = {}
 
 ## The colonies' surfaces: the lamps, the player's orange, a cleared colony's dark hull, gunmetal,
-## scorched ground, a hard colony's defence ring and turrets, the landing pads and
+## scorched ground, a hard colony's defense ring and turrets, the landing pads and
 ## the satellites' wings. A target's colony is drawn on the rival material, which turns its orange
 ## teal and its gold verdigris.
 static var LAMP := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.UNLIT | Surf.BLINK, true)
@@ -219,15 +219,15 @@ static var GOLD_LAMP := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.CORE_GOLD,
 static var ORANGE := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.ARMY, 1.0, Surf.LIT, true)
 static var DEAD_SHELL := Surf.make(MaterialKit.Layer.HULL, MaterialKit.HULL_DARK, 1.0, Surf.LIT, true)
 static var DEAD_BAND := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.GUNMETAL, 1.0, Surf.LIT, true)
-## A cleared colony's smoke: comic puffs, opaque and inked, pale grey-violet.
+## A cleared colony's smoke: comic puffs, opaque and inked, pale gray-violet.
 static var SMOKE := Surf.make(MaterialKit.Layer.FLAT, Color("cdc8da"), 1.0, Surf.LIT, true)
 static var SCORCH := Surf.make(MaterialKit.Layer.FLAT, Color("33292b"))
-static var DEFENCE_RING := Surf.make(MaterialKit.Layer.HAZARD, Color.WHITE, 2.0)
-static var TURRET := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.DEFENCE, 1.0, Surf.LIT, true)
+static var DEFENSE_RING := Surf.make(MaterialKit.Layer.HAZARD, Color.WHITE, 2.0)
+static var TURRET := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.DEFENSE, 1.0, Surf.LIT, true)
 static var PAD := Surf.make(MaterialKit.Layer.CONCRETE, MaterialKit.CONCRETE, 2.0)
 static var PAD_RING := Surf.make(MaterialKit.Layer.HAZARD, Color.WHITE, 4.0)
 static var SOLAR := Surf.make(MaterialKit.Layer.SOLAR, Color.WHITE, 3.0)
-## The home planet's ground, in the base's own roles (MaterialKit, **Colour**): its dust, its light
+## The home planet's ground, in the base's own roles (MaterialKit, **Color**): its dust, its light
 ## and dark tones, the crater floors and rims, the rock of its mesas, and the plain the colony
 ## stands on.
 static var HOME_DUST := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.TERRAIN)
@@ -242,7 +242,7 @@ static var HOME_ROCK_LIT := Surf.make(MaterialKit.Layer.ROCK, MaterialKit.ROCK_L
 enum Ground { DUST, LIGHT, DARK, PLAIN_LIGHT, PLAIN_DARK, ROCK, ROCK_LIT }
 static var HOME_GROUND: Array[Surf] = [HOME_DUST, HOME_LIGHT, HOME_DARK, HOME_FIELD_LIGHT, HOME_FIELD_DARK, HOME_ROCK,
 	HOME_ROCK_LIT]
-## The base's outcrops on the home planet, in the resources' kit colours (as BaseView's).
+## The base's outcrops on the home planet, in the resources' kit colors (as BaseView's).
 static var OUTCROPS: Array[Surf] = [
 	Surf.make(MaterialKit.Layer.CRYSTAL, MaterialKit.CRYSTAL, 2.0, Surf.GLOSSY),
 	Surf.make(MaterialKit.Layer.CRYSTAL, MaterialKit.METAL, 2.0, Surf.GLOSSY),
@@ -260,7 +260,7 @@ static var BRIGHT_CORE := Surf.make(MaterialKit.Layer.GLOW, Color("c9a2ff"), 1.0
 static var PAD_AT := _dir(24.0, 255.0)
 static var RING_NORMAL := Vector3(0.28, 1.0, 0.12).normalized()
 static var CROWN_NORMAL := Vector3(-0.55, 1.0, -0.3).normalized()
-## The players' mark: its axis, towards the system's camera, and its colour, their labels'.
+## The players' mark: its axis, toward the system's camera, and its color, their labels'.
 static var MARK_NORMAL := Vector3(0.0, 0.866, 0.5)
 static var PLAYER_MARK := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.NANITE_GREEN, 1.0, Surf.UNLIT, true)
 
@@ -352,7 +352,7 @@ static func _player_colony(m: LowPolyMesh, cc: int, tier: int) -> void:
 		_ridge(m, 0.235, 0.295, 0.03, 8, Vector3(0, 1.42, 0), HALO)
 
 
-## The mark every player's planet carries, at every level: one slim lit orbit in the colour of the
+## The mark every player's planet carries, at every level: one slim lit orbit in the color of the
 ## players' labels, outside the built ring and facing the system's camera, so it is a whole circle round
 ## the planet that crosses nothing on it. Open underneath, which that camera never sees.
 static func _player_mark(m: LowPolyMesh) -> void:
@@ -568,24 +568,24 @@ class Plan:
 	## The radius the seed gives, world units (BODY_SIZES).
 	var size := 0.8
 	var family := 0
-	## [base, light, dark, feature, second]: the body's three tones, then two contrasting colours
+	## [base, light, dark, feature, second]: the body's three tones, then two contrasting colors
 	## for its standout features and its second ground.
-	var colours: Array[Color] = []
+	var colors: Array[Color] = []
 	## The whole planet's axial tilt, which the node wears (PlanetModels.node).
 	var tilt := Basis()
 	## The ring's bands, (inner, outer) as shares of the radius, none for no ring; its normal and
-	## each band's colour.
+	## each band's color.
 	var rings: Array[Vector2] = []
 	var ring_normal := Vector3.UP
-	var ring_colours: Array[Color] = []
+	var ring_colors: Array[Color] = []
 	## The debris belt's (inner, outer) share, zero for none; it lies square to ring_normal.
 	var belt := Vector2.ZERO
 	## Per moon: (its radius, its orbit's radius, both shares of the planet's; where it starts,
 	## degrees round its orbit; seconds a lap, negative going the other way), its orbit's axis, and two
-	## colours, its ground and its dark.
+	## colors, its ground and its dark.
 	var moons: Array[Vector4] = []
 	var moon_axes: Array[Vector3] = []
-	var moon_colours: Array[Color] = []
+	var moon_colors: Array[Color] = []
 	var clouds := 0
 	var caps := false
 	## How far anything of the planet reaches, as a share of its radius (MAX_TARGET_REACH at most).
@@ -612,8 +612,8 @@ static func build_target(seed: int, radius: float, band: String, cleared: bool, 
 	var plan := _plan(rng)
 	built.tilt = plan.tilt
 	var palette: Array[Surf] = []
-	for colour: Color in plan.colours:
-		palette.append(Surf.make(MaterialKit.Layer.FLAT, colour))
+	for color: Color in plan.colors:
+		palette.append(Surf.make(MaterialKit.Layer.FLAT, color))
 	# A shattered world does not turn, so its break always faces the camera's side.
 	var turn: Motion = null if plan.body == Body.SHATTERED else _spin
 	built.colony = LowPolyMesh.new()
@@ -634,12 +634,12 @@ static func build_target(seed: int, radius: float, band: String, cleared: bool, 
 	return built
 
 
-## A target's body as `plan` says, of `radius` in `palette` (Surfs of plan.colours): its shell,
+## A target's body as `plan` says, of `radius` in `palette` (Surfs of plan.colors): its shell,
 ## polar caps if any, and its features while the budget has room, turning with the planet.
 static func _body(built: Built, rng: SeededRng, radius: float, plan: Plan, palette: Array[Surf], style: Style) -> void:
 	var caps: Surf = null
 	if plan.caps:
-		caps = Surf.make(MaterialKit.Layer.FLAT, _tone(plan.colours[3].h, 0.1, 1.0))
+		caps = Surf.make(MaterialKit.Layer.FLAT, _tone(plan.colors[3].h, 0.1, 1.0))
 	match plan.body:
 		Body.ROCK:
 			_rock(built, rng, radius, palette, caps, style)
@@ -663,13 +663,13 @@ static func _body(built: Built, rng: SeededRng, radius: float, plan: Plan, palet
 			_fungal(built, rng, radius, palette, caps, style)
 
 
-## The colours of a target's ground from `plan`, as a battlefield on it takes them: [ground,
-## second, glow]. The ground is its base colour, the one most of its surface shows (an ocean world's
+## The colors of a target's ground from `plan`, as a battlefield on it takes them: [ground,
+## second, glow]. The ground is its base color, the one most of its surface shows (an ocean world's
 ## sea, a giant's main band). The second is its second surface (patches, bands, continents, swamps,
-## dots), or where a body has none, an ice, molten or crystal world, its feature colour (the shards,
-## the lava, the spires). The glow is its feature colour, what glows on it.
-static func ground_colours(plan: Plan) -> PackedColorArray:
-	var c := plan.colours
+## dots), or where a body has none, an ice, molten or crystal world, its feature color (the shards,
+## the lava, the spires). The glow is its feature color, what glows on it.
+static func ground_colors(plan: Plan) -> PackedColorArray:
+	var c := plan.colors
 	if plan.body in [Body.ICE, Body.MOLTEN, Body.CRYSTAL]:
 		return PackedColorArray([c[0], c[3], c[3]])
 	return PackedColorArray([c[0], c[4], c[3]])
@@ -681,7 +681,7 @@ static func plan(seed: int) -> Plan:
 
 
 ## A target's stream of draws from its seed: mixed (Sector.mix) and run on PLAN_WARM draws, so
-## neighbouring seeds' first draws are not alike.
+## neighboring seeds' first draws are not alike.
 static func _stream(seed: int) -> SeededRng:
 	var rng := SeededRng.new(Sector.mix(PLAN_SALT, seed))
 	for k: int in PLAN_WARM:
@@ -706,11 +706,11 @@ static func _plan(rng: SeededRng) -> Plan:
 	var base := _lit(_tone(hue, s, v))
 	s = base.s
 	v = base.v
-	plan.colours = [base, _tone(hue + 0.025, s * 0.55, v + 0.2), _tone(hue - 0.03, s + 0.15, v * 0.66),
+	plan.colors = [base, _tone(hue + 0.025, s * 0.55, v + 0.2), _tone(hue - 0.03, s + 0.15, v * 0.66),
 		_tone(hue + hues.x, lerpf(0.72, 0.92, _unit(rng)), lerpf(0.92, 1.0, _unit(rng))),
 		_tone(hue + hues.y, lerpf(maxf(s, 0.45), 0.85, _unit(rng)), lerpf(0.72, 0.95, _unit(rng)))]
 	if plan.body == Body.MOLTEN:
-		plan.colours[3] = _hot(plan.colours[3], base)
+		plan.colors[3] = _hot(plan.colors[3], base)
 	var lean := deg_to_rad(TILT_DEGREES * _unit(rng))
 	var toward := TAU * _unit(rng)
 	plan.tilt = Basis(Vector3(cos(toward), 0.0, sin(toward)), lean)
@@ -786,13 +786,13 @@ static func _plan(rng: SeededRng) -> Plan:
 			else:
 				plan.belt = Vector2(at, at + widths[i])
 		at += widths[i]
-	var colours: Array[Color] = [plan.colours[1], plan.colours[4], plan.colours[3].lerp(Color.WHITE, 0.35),
-		plan.colours[0].lerp(Color.WHITE, 0.25)]
-	var first := rng.range_int(0, colours.size() - 1)
-	var second := (first + rng.range_int(1, colours.size() - 1)) % colours.size()
+	var colors: Array[Color] = [plan.colors[1], plan.colors[4], plan.colors[3].lerp(Color.WHITE, 0.35),
+		plan.colors[0].lerp(Color.WHITE, 0.25)]
+	var first := rng.range_int(0, colors.size() - 1)
+	var second := (first + rng.range_int(1, colors.size() - 1)) % colors.size()
 	for k: int in plan.rings.size():
-		var colour := colours[first if k == 0 else second]
-		plan.ring_colours.append(_tone(colour.h, colour.s, colour.v))
+		var color := colors[first if k == 0 else second]
+		plan.ring_colors.append(_tone(color.h, color.s, color.v))
 	# The moons, from just outside the ring (or MOON_LEAST) out, the slack shared between them.
 	if count > 0:
 		var start := maxf(outside + MOON_CLEAR, MOON_LEAST - sizes_m[0])
@@ -812,8 +812,8 @@ static func _plan(rng: SeededRng) -> Plan:
 			var moon_hue := HOME_HUES.y + _unit(rng) * (1.0 - (HOME_HUES.y - HOME_HUES.x))
 			var moon_s := lerpf(0.3, 0.6, _unit(rng))
 			var moon_v := lerpf(0.78, 0.95, _unit(rng))
-			plan.moon_colours.append(_tone(moon_hue, moon_s, moon_v))
-			plan.moon_colours.append(_tone(moon_hue + 0.04, moon_s + 0.2, moon_v * 0.6))
+			plan.moon_colors.append(_tone(moon_hue, moon_s, moon_v))
+			plan.moon_colors.append(_tone(moon_hue + 0.04, moon_s + 0.2, moon_v * 0.6))
 			plan.moons.append(Vector4(sizes_m[k], distance, 360.0 * _unit(rng), 0.0))
 		# The inner moon laps faster, as an orbit's would; one in four goes the other way.
 		seconds.sort()
@@ -833,8 +833,8 @@ static func _plan(rng: SeededRng) -> Plan:
 	return plan
 
 
-## A colour of hue `h`, saturation `s` and value `v`, kept to the planets' rules: never darker than
-## DEEPEST, never greyer than VIVID unless as bright as BRIGHT, and out of the home planet's violet
+## A color of hue `h`, saturation `s` and value `v`, kept to the planets' rules: never darker than
+## DEEPEST, never grayer than VIVID unless as bright as BRIGHT, and out of the home planet's violet
 ## (HOME_HUES) unless paler than PALE, pushed to the nearer edge.
 static func _tone(h: float, s: float, v: float) -> Color:
 	h = fposmod(h, 1.0)
@@ -845,10 +845,10 @@ static func _tone(h: float, s: float, v: float) -> Color:
 	return Color.from_hsv(h, s, v)
 
 
-## `colour` raised in value, then paled, until its luminance reaches LIT_LEAST: a base colour whose
+## `color` raised in value, then paled, until its luminance reaches LIT_LEAST: a base color whose
 ## hue is dark (a blue, a violet-blue) still reads as a bright comic planet in its lit band.
-static func _lit(colour: Color) -> Color:
-	var lit := colour
+static func _lit(color: Color) -> Color:
+	var lit := color
 	while lit.get_luminance() < LIT_LEAST and lit.v < 1.0:
 		lit = _tone(lit.h, lit.s, minf(1.0, lit.v + 0.02))
 	while lit.get_luminance() < LIT_LEAST and lit.s > VIVID:
@@ -856,7 +856,7 @@ static func _lit(colour: Color) -> Color:
 	return lit
 
 
-## A molten world's lava from its feature colour `lava`: as it is where it outshines the crust
+## A molten world's lava from its feature color `lava`: as it is where it outshines the crust
 ## (`crust`) by LAVA_LEAD in luminance, else at full value and paled, white-hot, until it does.
 static func _hot(lava: Color, crust: Color) -> Color:
 	var hot := lava
@@ -888,7 +888,7 @@ static func _target_shell(m: LowPolyMesh, rng: SeededRng, r: float, style: Style
 
 
 ## A cratered rock: patched in its three tones, its corners pushed in and out, three to six craters,
-## each a raised rim round a glowing pool in the feature colour (some floored in the second colour
+## each a raised rim round a glowing pool in the feature color (some floored in the second color
 ## instead), and two to four small dry ones.
 static func _rock(built: Built, rng: SeededRng, r: float, p: Array[Surf], caps: Surf, style: Style) -> void:
 	var m := built.world
@@ -913,8 +913,8 @@ static func _rock(built: Built, rng: SeededRng, r: float, p: Array[Surf], caps: 
 		_crater(m, c, r, r * (1.0 + relief * land.at(_spot_dir(c))), p[2], null, 0.025)
 
 
-## A desert: wavering bands of its tones and its second colour, cut by canyons pressed in along a
-## ridged field, two to four flat-topped mesas and up to two oases glowing in the feature colour in a
+## A desert: wavering bands of its tones and its second color, cut by canyons pressed in along a
+## ridged field, two to four flat-topped mesas and up to two oases glowing in the feature color in a
 ## ring of the second.
 static func _desert(built: Built, rng: SeededRng, r: float, p: Array[Surf], caps: Surf, style: Style) -> void:
 	var m := built.world
@@ -947,9 +947,9 @@ static func _desert(built: Built, rng: SeededRng, r: float, p: Array[Surf], caps
 		_crater(m, c, r, r, p[4], glow, 0.02)
 
 
-## An ocean world: a glossy sea in its base colour, deeper in its dark, continents and islands in its
-## second colour rising a little from it, beaches in its light, the colony on land at the pole, and
-## one to three atolls, a glossy reef round a lagoon glowing in the feature colour.
+## An ocean world: a glossy sea in its base color, deeper in its dark, continents and islands in its
+## second color rising a little from it, beaches in its light, the colony on land at the pole, and
+## one to three atolls, a glossy reef round a lagoon glowing in the feature color.
 static func _ocean(built: Built, rng: SeededRng, r: float, p: Array[Surf], caps: Surf, style: Style) -> void:
 	var m := built.world
 	var land := Waves.of(rng, 4, 1.4, 3.2)
@@ -976,7 +976,7 @@ static func _ocean(built: Built, rng: SeededRng, r: float, p: Array[Surf], caps:
 		_crater(m, c, r, r * (1.0 + float(bump.call(_spot_dir(c)))), reef, lagoon, 0.02)
 
 
-## A jungle or swamp world: patched in its tones, glossy swamps in its second colour, and four to
+## A jungle or swamp world: patched in its tones, glossy swamps in its second color, and four to
 ## seven clumps of two or three round tree tops in its dark and light, shaded smooth.
 static func _jungle(built: Built, rng: SeededRng, r: float, p: Array[Surf], caps: Surf, style: Style) -> void:
 	var m := built.world
@@ -1007,8 +1007,8 @@ static func _jungle(built: Built, rng: SeededRng, r: float, p: Array[Surf], caps
 				place * (r * (1.0 + 0.025 * land.at(place)) - size * 0.2), tops[k % 2], Parts.facing(place))
 
 
-## A banded giant: seven to eleven wavering bands of its tones and its second colour, no relief, and
-## its storm eye, a great storm glowing in the feature colour in a rim of its dark or second, with up
+## A banded giant: seven to eleven wavering bands of its tones and its second color, no relief, and
+## its storm eye, a great storm glowing in the feature color in a rim of its dark or second, with up
 ## to two smaller ones.
 static func _giant(built: Built, rng: SeededRng, r: float, p: Array[Surf], style: Style) -> void:
 	var m := built.world
@@ -1033,7 +1033,7 @@ static func _giant(built: Built, rng: SeededRng, r: float, p: Array[Surf], style
 
 
 ## An ice world: glossy, its polar caps in its light, its plains cracked in its dark, and four to six
-## clusters of two or three ice shards in the feature colour.
+## clusters of two or three ice shards in the feature color.
 static func _ice(built: Built, rng: SeededRng, r: float, p: Array[Surf], style: Style) -> void:
 	var m := built.world
 	var cracks := Waves.of(rng, 3, 3.0, 6.0)
@@ -1055,8 +1055,8 @@ static func _ice(built: Built, rng: SeededRng, r: float, p: Array[Surf], style: 
 		_shards(m, _spot_dir(spot), r, count, 0.12 * r, 0.26 * r, shard, rng)
 
 
-## A molten world: a crust of its tones cracked and pooled with lava glowing in its feature colour,
-## two to four volcanoes, their calderas glowing likewise and plumes over them in its second colour,
+## A molten world: a crust of its tones cracked and pooled with lava glowing in its feature color,
+## two to four volcanoes, their calderas glowing likewise and plumes over them in its second color,
 ## and one or two lava lakes.
 static func _molten(built: Built, rng: SeededRng, r: float, p: Array[Surf], style: Style) -> void:
 	var m := built.world
@@ -1089,7 +1089,7 @@ static func _molten(built: Built, rng: SeededRng, r: float, p: Array[Surf], styl
 
 
 ## A crystal world: rock of its tones veined in its dark, and three to six clusters of three or four
-## crystal spires, in its feature colour or its second.
+## crystal spires, in its feature color or its second.
 static func _crystal(built: Built, rng: SeededRng, r: float, p: Array[Surf], caps: Surf, style: Style) -> void:
 	var m := built.world
 	var land := Waves.of(rng, 4, 2.0, 4.5)
@@ -1111,10 +1111,10 @@ static func _crystal(built: Built, rng: SeededRng, r: float, p: Array[Surf], cap
 		_shards(m, _spot_dir(spots[k]), r, count, 0.14 * r, 0.28 * r, spires[k % 2 if mixed else 0], rng)
 
 
-## A shattered world: its rock of its tones split by glowing faults in its feature colour along dark
+## A shattered world: its rock of its tones split by glowing faults in its feature color along dark
 ## chasms, and broken open: a hole out of its shell, BITE_BAND degrees from its pole on the side a
 ## camera looking down from +z sees (BITE_TURN degrees either way of +z; the world does not turn),
-## rimmed in its dark, shows its core glowing in its feature colour, and the chunk that broke away
+## rimmed in its dark, shows its core glowing in its feature color, and the chunk that broke away
 ## floats out over the hole, clear of it all round, its broken face glowing, with a fragment or two.
 static func _shattered(built: Built, rng: SeededRng, r: float, p: Array[Surf], caps: Surf, style: Style) -> void:
 	var m := built.world
@@ -1162,8 +1162,8 @@ static func _shattered(built: Built, rng: SeededRng, r: float, p: Array[Surf], c
 
 
 ## A fungal world, frankly comic: pale ground in its tones spotted with big polka dots of its second
-## colour rimmed in its light, and three to five giant mushrooms, stalks in its light under caps in
-## its feature colour.
+## color rimmed in its light, and three to five giant mushrooms, stalks in its light under caps in
+## its feature color.
 static func _fungal(built: Built, rng: SeededRng, r: float, p: Array[Surf], caps: Surf, style: Style) -> void:
 	var m := built.world
 	var land := Waves.of(rng, 3, 1.6, 3.2)
@@ -1192,15 +1192,15 @@ static func _fungal(built: Built, rng: SeededRng, r: float, p: Array[Surf], caps
 		m.disc(width * 0.96, 10, foot + at * height * 0.91, p[2], Parts.facing(-at))
 
 
-## What orbits a target as its plan says, each in a motion of its own about the planet's centre: the
-## ring's bands drifting, glossy, in their colours; the debris belt, rocks in its tones; the moons,
-## each a small shell of its own colours with dark spots and craters.
+## What orbits a target as its plan says, each in a motion of its own about the planet's center: the
+## ring's bands drifting, glossy, in their colors; the debris belt, rocks in its tones; the moons,
+## each a small shell of its own colors with dark spots and craters.
 static func _orbiters(m: LowPolyMesh, rng: SeededRng, r: float, plan: Plan, p: Array[Surf], style: Style) -> void:
 	m.set_motion(Vector3.ZERO, Motion.spin(plan.ring_normal, TAU / RING_SECONDS))
 	for k: int in plan.rings.size():
 		var edges := plan.rings[k]
 		_band(m, plan.ring_normal, r * edges.x, r * edges.y, RING_THICKNESS * r,
-			Surf.make(MaterialKit.Layer.FLAT, plan.ring_colours[k], 1.0, Surf.GLOSSY), RING_SIDES)
+			Surf.make(MaterialKit.Layer.FLAT, plan.ring_colors[k], 1.0, Surf.GLOSSY), RING_SIDES)
 	if plan.belt != Vector2.ZERO:
 		m.set_motion(Vector3.ZERO, Motion.spin(plan.ring_normal, TAU / BELT_SECONDS))
 		var count := rng.range_int(BELT_ROCKS.x, BELT_ROCKS.y)
@@ -1214,10 +1214,10 @@ static func _orbiters(m: LowPolyMesh, rng: SeededRng, r: float, plan: Plan, p: A
 		var moon := plan.moons[k]
 		var axis := plan.moon_axes[k]
 		m.set_motion(Vector3.ZERO, Motion.spin(axis, TAU / moon.w))
-		var centre := _on_ring(axis, r * moon.y, moon.z)
-		var ground := Surf.make(MaterialKit.Layer.FLAT, plan.moon_colours[k * 2])
-		var light := Surf.make(MaterialKit.Layer.FLAT, plan.moon_colours[k * 2].lerp(Color.WHITE, 0.35))
-		var dark := Surf.make(MaterialKit.Layer.FLAT, plan.moon_colours[k * 2 + 1])
+		var center := _on_ring(axis, r * moon.y, moon.z)
+		var ground := Surf.make(MaterialKit.Layer.FLAT, plan.moon_colors[k * 2])
+		var light := Surf.make(MaterialKit.Layer.FLAT, plan.moon_colors[k * 2].lerp(Color.WHITE, 0.35))
+		var dark := Surf.make(MaterialKit.Layer.FLAT, plan.moon_colors[k * 2 + 1])
 		var patches := Waves.of(rng, 2, 2.0, 3.5)
 		var craters := _spots(rng, rng.range_int(1, 2), 0.6, 0.85, 0.0, 180.0, 0.2)
 		var paint := func(d: Vector3) -> Surf:
@@ -1228,12 +1228,12 @@ static func _orbiters(m: LowPolyMesh, rng: SeededRng, r: float, plan: Plan, p: A
 				if share < 1.0:
 					return light
 			return light if patches.at(d) > 0.6 else ground
-		_shell_at(m, centre, r * moon.x, style.moon_frequency, style.smooth, paint, _level)
+		_shell_at(m, center, r * moon.x, style.moon_frequency, style.smooth, paint, _level)
 	m.set_motion(Vector3.ZERO, null)
 
 
 ## A target's clouds, as many as its plan says and the budget allows: each a streak of two or three
-## flat, faceted, inked lenses along its latitude, near white with a hint of the feature colour,
+## flat, faceted, inked lenses along its latitude, near white with a hint of the feature color,
 ## just over the body's features between CLOUD_BAND degrees from its pole, drifting round it faster
 ## than it turns.
 static func _clouds(built: Built, rng: SeededRng, r: float, plan: Plan, style: Style) -> void:
@@ -1242,7 +1242,7 @@ static func _clouds(built: Built, rng: SeededRng, r: float, plan: Plan, style: S
 	var m := built.world
 	m.ink = style.ink
 	m.set_motion(Vector3.ZERO, Motion.spin(Vector3.UP, TAU / CLOUD_SECONDS))
-	var white := Surf.make(MaterialKit.Layer.FLAT, _tone(plan.colours[3].h, 0.08, 1.0))
+	var white := Surf.make(MaterialKit.Layer.FLAT, _tone(plan.colors[3].h, 0.08, 1.0))
 	var height := r * (BODY_TOP[plan.body] + CLOUD_LIFT)
 	for k: int in plan.clouds:
 		var colat := lerpf(CLOUD_BAND.x, CLOUD_BAND.y, _unit(rng))
@@ -1266,7 +1266,7 @@ static func _storm(m: LowPolyMesh, d: Vector3, radius: float, share: float, side
 	m.dome(size * 0.82, 0.05 * radius, sides, 2, d * (radius - 0.005 * radius), eye, rot)
 
 
-## A crater at `spot` on a sphere of radius `r` whose ground lies `middle` from the centre at its
+## A crater at `spot` on a sphere of radius `r` whose ground lies `middle` from the center at its
 ## middle: a raised rim of `rim` standing on the chord across it, high enough to rise past the ground,
 ## `rise` of the radius more, round a floor of `bed` just over the ground (none when null).
 static func _crater(m: LowPolyMesh, spot: Vector4, r: float, middle: float, rim: Surf, bed: Surf, rise: float) -> void:
@@ -1286,7 +1286,7 @@ static func _spot_dir(spot: Vector4) -> Vector3:
 
 ## A rival colony round a target's pole: two domes, a mast and two sheds on an easy target; three
 ## domes, a tower, the sheds, a landing pad and a turret on an even one; and on a hard one three
-## turrets and a defence ring round them as well; in the Base tier's paint (the rival material tints
+## turrets and a defense ring round them as well; in the Base tier's paint (the rival material tints
 ## it); dark, its lamps out and smoke over it when `cleared`.
 static func _rival_colony(m: LowPolyMesh, rng: SeededRng, r: float, band: String, cleared: bool) -> void:
 	var shell := ORANGE if not cleared else DEAD_SHELL
@@ -1307,7 +1307,7 @@ static func _rival_colony(m: LowPolyMesh, rng: SeededRng, r: float, band: String
 	else:
 		_mast(m, Vector3.UP, r, 0.12 * scale, trim, lamp)
 	# Sheds between the domes, a landing pad from the even band, and turrets by band: none on an easy
-	# colony, one on an even, three on a hard one inside its defence ring.
+	# colony, one on an even, three on a hard one inside its defense ring.
 	for k: int in 2:
 		var at := _dir(spread * 1.5, turn + 180.0 / domes + 360.0 * k / domes)
 		m.box_chamfered(Vector3(0.07, 0.045, 0.05) * scale, 0.012 * scale, at * (r - 0.006 * scale), trim, Parts.facing(at))
@@ -1320,7 +1320,7 @@ static func _rival_colony(m: LowPolyMesh, rng: SeededRng, r: float, band: String
 	if band == "hard":
 		var ring_colat := deg_to_rad(spread * 2.5)
 		m.ring(r * sin(ring_colat) - 0.02 * scale, r * sin(ring_colat) + 0.015 * scale, 0.03 * scale, 14,
-			Vector3(0, r * cos(ring_colat) - 0.015 * scale, 0), DEFENCE_RING if not cleared else DEAD_BAND)
+			Vector3(0, r * cos(ring_colat) - 0.015 * scale, 0), DEFENSE_RING if not cleared else DEAD_BAND)
 	if cleared:
 		var scorch := deg_to_rad(spread * 2.2)
 		m.dome(r * sin(scorch), r * (1.0 - cos(scorch)) + 0.004, 10, 2, Vector3(0, r * cos(scorch), 0), SCORCH)
@@ -1332,9 +1332,9 @@ static func _rival_colony(m: LowPolyMesh, rng: SeededRng, r: float, band: String
 			var side := at.cross(Vector3.FORWARD).normalized() if absf(at.z) < 0.99 else Vector3.RIGHT
 			for p: int in 3 - k:
 				var start := m.vertex_count()
-				var centre := at * (r * (1.07 + 0.08 * p)) + side * (0.07 * p * r)
-				m.orb((0.07 + 0.012 * p) * r, 6, 3, centre, SMOKE)
-				m.round_normals(start, centre)
+				var center := at * (r * (1.07 + 0.08 * p)) + side * (0.07 * p * r)
+				m.orb((0.07 + 0.012 * p) * r, 6, 3, center, SMOKE)
+				m.round_normals(start, center)
 
 
 # --- Shared shapes ----------------------------------------------------------------------------
@@ -1346,14 +1346,14 @@ static func _shell(m: LowPolyMesh, radius: float, frequency: int, smooth: bool, 
 	_shell_at(m, Vector3.ZERO, radius, frequency, smooth, paint, bump)
 
 
-static func _shell_at(m: LowPolyMesh, centre: Vector3, radius: float, frequency: int, smooth: bool, paint: Callable,
+static func _shell_at(m: LowPolyMesh, center: Vector3, radius: float, frequency: int, smooth: bool, paint: Callable,
 		bump: Callable) -> void:
 	var points: PackedVector3Array = _shells[frequency]
 	var faces: PackedInt32Array = _faces[frequency]
 	var placed := PackedVector3Array()
 	placed.resize(points.size())
 	for i: int in points.size():
-		placed[i] = centre + points[i] * radius * (1.0 + float(bump.call(points[i])))
+		placed[i] = center + points[i] * radius * (1.0 + float(bump.call(points[i])))
 	var start := m.vertex_count()
 	for f: int in faces.size() / 3:
 		var a := faces[f * 3]
@@ -1363,7 +1363,7 @@ static func _shell_at(m: LowPolyMesh, centre: Vector3, radius: float, frequency:
 		if surface != null:
 			m.triangle(placed[a], placed[b], placed[c], surface)
 	if smooth:
-		m.round_normals(start, centre)
+		m.round_normals(start, center)
 
 
 ## The unit sphere's geodesic shell: each of the icosahedron's twenty faces cut into `frequency`
@@ -1413,7 +1413,7 @@ static func _level(_d: Vector3) -> float:
 	return 0.0
 
 
-## The unit direction `colat` degrees from the north pole, `lon` degrees round it (from +X towards +Z).
+## The unit direction `colat` degrees from the north pole, `lon` degrees round it (from +X toward +Z).
 static func _dir(colat: float, lon: float) -> Vector3:
 	var down := deg_to_rad(colat)
 	var east := deg_to_rad(lon)

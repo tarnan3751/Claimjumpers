@@ -15,7 +15,7 @@ broken by id.
 
 ## Units of measure and time
 
-- **Field units**: 1 cell = 1000, so a cell's centre is `cell * 1000 + 500`. A building's
+- **Field units**: 1 cell = 1000, so a cell's center is `cell * 1000 + 500`. A building's
   footprint is the rectangle `[cell * 1000, (cell + size) * 1000]` on each axis.
 - **Distances** are compared squared (the largest on 48×48 is 4.6e9, inside 64 bits). Moving
   along a line takes an integer square root (`BattleMath.isqrt`). No float enters a battle.
@@ -35,11 +35,11 @@ broken by id.
 | `battle_layout.gd` | `BattleLayout` | The defender's buildings in id order (index 0 is the lowest id): type, cell, class, the level's stats as ints, the hull, fallen and revealed flags. |
 | `battle_field.gd` | `BattleField` | Per cell: free, wall or building (`kind`), what stands there, and the deploy zone's cover count. |
 | `battle_pathing.gd` | `BattlePathing` | The ground search and the reach maps (**Pathing**); the air units' pick (**Targeting**). |
-| `battle_army.gd` | `BattleArmy` | The units in deploy order (a unit's id is its index + 1): stats at the attacker's levels, positions, targets, paths; the unit phase; the unit buckets the defences search. |
-| `battle_combat.gd` | `BattleCombat` | The defences' cooldowns and targets, shells in flight, shields, statuses, traps and the EMP's disabled timers; `damage_building`; the defence phase. |
+| `battle_army.gd` | `BattleArmy` | The units in deploy order (a unit's id is its index + 1): stats at the attacker's levels, positions, targets, paths; the unit phase; the unit buckets the defenses search. |
+| `battle_combat.gd` | `BattleCombat` | The defenses' cooldowns and targets, shells in flight, shields, statuses, traps and the EMP's disabled timers; `damage_building`; the defense phase. |
 | `battle_abilities.gd` | `BattleAbilities` | The abilities brought, left and used, the swarms at work and the strikes on their way; the ability phase (**Abilities**). |
 | `battle_events.gd` | `BattleEvents` | The last tick's events, for the view (**What the view reads**). |
-| `battle_math.gd` | `BattleMath` | Cell centres, `isqrt`, the squared distance to a rectangle, whole-number and cell parsing. |
+| `battle_math.gd` | `BattleMath` | Cell centers, `isqrt`, the squared distance to a rectangle, whole-number and cell parsing. |
 | `battle_verify.gd` | `BattleVerify` | A battle run again to check a claimed result (**Verifying a battle**). |
 | `scripted_attack.gd` | `ScriptedAttack` | The commands of an attack played by a script (**Scripted attacks**). It runs no battle. |
 
@@ -93,7 +93,7 @@ left out, since they are hidden, so a deploy on a trap's cell is allowed and the
 that tick if the unit's class matches. The zone opens as buildings fall: each cell counts the
 grown footprints covering it, and a fall lowers the count over its own grown footprint only,
 so a cell under two footprints opens when both have fallen. A unit is deployed at its cell's
-centre.
+center.
 
 ## A tick
 
@@ -114,9 +114,9 @@ centre.
    half is noticed by the units on it in the next tick's first half; its falls are passed on
    in turn.
 6. The unit buckets are rebuilt.
-7. **The defence phase** (`BattleCombat.tick`): shells due land; each defence in id order
+7. **The defense phase** (`BattleCombat.tick`): shells due land; each defense in id order
    reveals itself if hidden and a unit is in range, then fires if its cooldown allows; each trap
-   goes off if a unit of its class is in range; the shields recharge. A disabled defence skips
+   goes off if a unit of its class is in range; the shields recharge. A disabled defense skips
    all of it (**Abilities**).
 8. Its falls and reveals are passed on, the clock moves, and the end is checked.
 
@@ -140,14 +140,14 @@ unit's cell.
   Of the cells at that cost, the one whose pick (the nearest candidate in reach, then the lowest
   id) has the lowest id wins. The heap orders by cost, then cell index.
 - If the path walks into a wall, it is cut at the cell before it and that wall becomes the
-  target: a blocking wall is in reach from any of its eight neighbours. When it falls, the unit
+  target: a blocking wall is in reach from any of its eight neighbors. When it falls, the unit
   searches again.
 - A unit that finds nothing waits, IDLE, and searches again after the next fall. With no
   candidate of its set standing (the battle's last tick, when everything counted has fallen), it
   finds nothing without a search, which would have settled every cell it can reach.
 
 **Reach maps.** "A candidate in reach" is read from a map per (candidate set, reach): per cell,
-the number of standing candidates within that reach of the cell's centre. Every map the army can
+the number of standing candidates within that reach of the cell's center. Every map the army can
 ask for is built at setup: for each ground type brought, its own set and the two fallbacks
 (**Targeting**: `any`, then `any` with the unrevealed) at its reach, so no tick builds one. A map
 is kept up to date: a fall removes the building's stamp, a reveal adds it, about a hundred cells
@@ -173,7 +173,7 @@ time:
   its goal: the unit takes it and drops it in the next tick's first half, as any fallen target
   is, and searches again. The path is cut at a wall as the field stands when the search
   finishes.
-- A search in flight whose set has nothing standing left (its last defence fell, say) is dropped
+- A search in flight whose set has nothing standing left (its last defense fell, say) is dropped
   at the start of the next second half, before it settles anything more; the units that asked
   for it ask again and find nothing without a search, or take their fallback set.
 - A search reaches at most every cell once (2,304 on 48×48), so one crosses the field in about
@@ -193,46 +193,46 @@ found at last.
 - Ground units pick by path cost (**Pathing**), air units by straight distance to the footprint,
   ties to the lowest id. The air pick reads a list of each set's members built at setup, so it
   never looks at what a set leaves out (the walls and traps of `any`).
-- A unit keeps its target until it falls; defences do not distract it. Units overlap freely.
+- A unit keeps its target until it falls; defenses do not distract it. Units overlap freely.
 - An air unit flies at its target's nearest point and stops in reach.
 
-**Defences** hit the nearest unit of their `targets` class within `range_cells × 1000` of their
-centre, then the lowest unit id, and keep that target while it is alive and in range. A
-defence fires when its cooldown is spent, and a ready one with nothing in range stays ready.
+**Defenses** hit the nearest unit of their `targets` class within `range_cells × 1000` of their
+center, then the lowest unit id, and keep that target while it is alive and in range. A
+defense fires when its cooldown is spent, and a ready one with nothing in range stays ready.
 The nearest-unit search reads the unit buckets (4×4 cells) its range touches.
 
 ## Damage and the specials
 
 - **Unit hits**: `damage × damage_pct[class] / 100` of the target's class, at the attacker's
   level. The first lands on arrival, then one every `fire_ms` (at least one tick). With
-  `splash_units`, every standing building whose footprint is within that of the target's centre
+  `splash_units`, every standing building whose footprint is within that of the target's center
   takes the hit at its own class's percent, walls included. A `self_destruct` unit dies with its
   first hit, splash included.
-- **Defence hits**: `damage`, one unit. Every type without a special below is this.
+- **Defense hits**: `damage`, one unit. Every type without a special below is this.
 
 | Type | Fields | Rule |
 | --- | --- | --- |
-| `plasma_mortar`, `orbital_cannon` | `splash_units`, `shell_ms` | The shell is aimed at the target's position and lands `shell_ms` later, hitting every unit of the defence's class within `splash_units` of that point: a unit that has walked out is missed. |
-| `shield_generator` | `shield_hp`, `shield_regen`, `shield_delay_ms`, `range_cells` | A pool that absorbs any damage to the buildings whose centre is within `range_cells` of the generator's. It covers neither walls, nor traps, nor the generator itself, so a raid can pop it. Overlapping pools drain lowest id first. A pool recharges `shield_regen` a second (carried per tick) once `shield_delay_ms` have passed since it last absorbed, up to `shield_hp`, and is gone when its generator falls. |
+| `plasma_mortar`, `orbital_cannon` | `splash_units`, `shell_ms` | The shell is aimed at the target's position and lands `shell_ms` later, hitting every unit of the defense's class within `splash_units` of that point: a unit that has walked out is missed. |
+| `shield_generator` | `shield_hp`, `shield_regen`, `shield_delay_ms`, `range_cells` | A pool that absorbs any damage to the buildings whose center is within `range_cells` of the generator's. It covers neither walls, nor traps, nor the generator itself, so a raid can pop it. Overlapping pools drain lowest id first. A pool recharges `shield_regen` a second (carried per tick) once `shield_delay_ms` have passed since it last absorbed, up to `shield_hp`, and is gone when its generator falls. |
 | `gravity_well` | `hold_ms`, `fire_ms` | When an air unit is in range, it holds every air unit in range for `hold_ms`: a held unit does not move but still attacks. |
 | `emp_tower` | `stun_ms` | Its hit stuns the unit for `stun_ms`: no move, no attack, its cooldown paused. A stun or a hold over another keeps the later end. |
 | `cloaked_sentry` | `hidden` | Unseen, it neither fires nor is targeted; it is revealed when a unit of a class it targets comes within range, and fires that tick. It counts for destruction throughout. |
-| `proximity_mine`, `flak_mine`, `mega_mine` | `damage`, `range_cells` | On the first tick a unit of its class is within `range_cells` of its centre, it hits every unit of that class there, then is gone. |
-| `grav_trap` | `throw_cells`, `range_cells` | Goes off the same way and throws every ground unit in range up to `throw_cells` cells opposite to its heading (away from the trap when it has none), in one of the eight directions, stopping on the last free cell before a building, a wall or the edge; the unit lands on that cell's centre and searches again. No damage. |
+| `proximity_mine`, `flak_mine`, `mega_mine` | `damage`, `range_cells` | On the first tick a unit of its class is within `range_cells` of its center, it hits every unit of that class there, then is gone. |
+| `grav_trap` | `throw_cells`, `range_cells` | Goes off the same way and throws every ground unit in range up to `throw_cells` cells opposite to its heading (away from the trap when it has none), in one of the eight directions, stopping on the last free cell before a building, a wall or the edge; the unit lands on that cell's center and searches again. No damage. |
 | `barrier_wall` | `hp` | Blocks ground units (**Pathing**); air units fly over. |
 
 Traps never block, are never targets and never count for destruction.
 
 ## Abilities
 
-An ability is used at the centre of its command's cell, at the start of its tick, and acts by its
+An ability is used at the center of its command's cell, at the start of its tick, and acts by its
 `effect` (`data-format.md`, `abilities.json`) at the attacker's level of it. Distances are
 squared field units, as everywhere; the ms fields are floored to ticks (`ms / 50`).
 
 | Effect | Rule |
 | --- | --- |
 | `swarm` (the Repair Swarm) | For `duration_ms / 50` ticks from its own, in each tick's ability phase, it heals every living unit, ground or air, within `radius_units` of its point by `heal_per_second × 50 / 1000`, the remainder carried per swarm from tick to tick as the shields' recharge is, up to the unit's hull. Swarms over one another each heal. |
-| `emp` (the EMP Burst) | At once, every standing defence (class `defense`: the guns, the gravity well, the EMP tower, the shield generator and the cloaked sentry; not traps) whose centre is within `radius_units` is disabled until `tick + stun_ms / 50` (a later end kept): while disabled it skips the defence phase, so it neither reveals itself nor fires, its cooldown and target held as a stunned unit's; a shield generator neither recharges nor counts its delay, though its pool still absorbs. Shells already fired still land. |
+| `emp` (the EMP Burst) | At once, every standing defense (class `defense`: the guns, the gravity well, the EMP tower, the shield generator and the cloaked sentry; not traps) whose center is within `radius_units` is disabled until `tick + stun_ms / 50` (a later end kept): while disabled it skips the defense phase, so it neither reveals itself nor fires, its cooldown and target held as a stunned unit's; a shield generator neither recharges nor counts its delay, though its pool still absorbs. Shells already fired still land. |
 | `strike` (the Orbital Strike) | It lands `delay_ms / 50` ticks later, in that tick's ability phase: `damage` to every standing building whose footprint is within `radius_units` of its point, walls and hidden buildings included (a hidden one is not revealed by it), traps left out, through `damage_building`, so shields absorb it; then `damage` to every living attacking unit within the radius too, ground or air: a strike hurts the attacker's own units. Its falls are passed on before the unit phase. |
 
 `BattleCombat.disabled_until` (per building) and the swarms and strikes of `BattleAbilities`
@@ -278,7 +278,7 @@ included, as a server does with an attack a player sends:
 - `result` is the run's own (**The result**). It is what is applied, whatever was claimed.
 - `matches` is whether `claimed` agrees with it on `hash`, `loot`, `stars`, `destruction`,
   `ticks` and `deployed`. A claim that differs is reported here, not refused.
-- `refused` is `""`, or a code when the setup cannot be honoured; then `result` is `{}` and
+- `refused` is `""`, or a code when the setup cannot be honored; then `result` is `{}` and
   `matches` false:
 
 | Code | When |
@@ -357,7 +357,7 @@ one that is neither in the stamp nor on its list of numbers a battle does not re
 `ScriptedAttack.commands(catalog, setup, strategy, seed)` returns the commands that throw a
 setup's whole army and its abilities at its defender, for a simulated attacker and for the batch
 battles of `tools/sim_battles.gd`. It is a pure function: it reads the setup's attacker and the
-deploy zone and defences of its layout (any commands in the setup are ignored) and draws from a
+deploy zone and defenses of its layout (any commands in the setup are ignored) and draws from a
 `SeededRng` of its own, seeded by the argument. `[]` when the strategy is unknown, the sim refuses
 the setup, or no cell is open to a deploy.
 
@@ -371,7 +371,7 @@ the setup, or no cell is open to a deploy.
 A point on a side is the deploy cell nearest the base on a line in from the field's edge. Each
 unit deploys at a tick in the first three seconds of its wave, the units in the army's key order;
 then, for each ability brought, a tick from 3 to 8 seconds and a cell: a swarm on one of the deploy
-points, a burst or a strike on a defence's cell. The abilities are drawn after the deploys, so
+points, a burst or a strike on a defense's cell. The abilities are drawn after the deploys, so
 bringing some does not change the deploys.
 
 The key order matters to the draw, so the same army with its keys in another order (a JSON round
@@ -386,10 +386,10 @@ commands to keep are the result's `commands`, the accepted ones.
 | `tick`, `ticks_total()`, `seconds_left()`, `is_over()` | The clock. |
 | `step()`, `run_to_end()`, `command(cmd)`, `check_deploy(unit, cell)`, `is_deploy_cell(cell)`, `left_to_deploy(unit)` | Running it and the deploy tray's unit cards. |
 | `check_ability(ability, cell)`, `left_to_use(ability)` | The deploy tray's ability cards. |
-| `unit_count()`; per unit id: `unit_type`, `unit_position` (field units), `unit_heading` (the last move, not normalised), `unit_hp`, `unit_max_hp`, `unit_state`, `unit_target` (a building id, 0 for none) | Units. `unit_state` is one of `BattleArmy.IDLE`, `WALKING`, `ATTACKING`, `DEAD`, `STUNNED`, `HELD`. |
-| `building_ids()`; per building id: `building_hp`, `building_max_hp`, `is_destroyed`, `is_revealed`, `shield_hp`, `building_disabled` (an EMP burst has it off now), `building_target` (the unit id a defence is aiming at, `BattleCombat.aim`: the one it last chose to fire on, kept until its next shot though it may have died since; 0 for none, a building that does not fire, or a fallen one) | Buildings. `building_target` is for the view's turning heads; reading it changes nothing. |
+| `unit_count()`; per unit id: `unit_type`, `unit_position` (field units), `unit_heading` (the last move, not normalized), `unit_hp`, `unit_max_hp`, `unit_state`, `unit_target` (a building id, 0 for none) | Units. `unit_state` is one of `BattleArmy.IDLE`, `WALKING`, `ATTACKING`, `DEAD`, `STUNNED`, `HELD`. |
+| `building_ids()`; per building id: `building_hp`, `building_max_hp`, `is_destroyed`, `is_revealed`, `shield_hp`, `building_disabled` (an EMP burst has it off now), `building_target` (the unit id a defense is aiming at, `BattleCombat.aim`: the one it last chose to fire on, kept until its next shot though it may have died since; 0 for none, a building that does not fire, or a fallen one) | Buildings. `building_target` is for the view's turning heads; reading it changes nothing. |
 | `destruction_pct()`, `stars()`, `loot()` | Progress. |
-| `events` (`BattleEvents`) | The last tick's events, the first `count` of its arrays: `UNIT_HIT`, `SHOT`, `SHELL` (with its `land_tick`), `SHELL_LAND`, `HOLD`, `DETONATE`, `THROW`, `REVEAL`, `FALL`, `DEATH`, each with a source and target id and from and to points; and `ABILITY` (an ability used at `to`: a swarm's cloud until its `land_tick`, a burst's flash with the defences waking at it, a strike's incoming marker landing at it) and `STRIKE_LAND` (the blast at `to`), their source the ability's place in `catalog.ability_types()` plus one. A live ability command keeps its event for the tick it runs on: only an accepted ability command clears the last tick's events before adding its own (as the next tick does); a deploy or a refused command leaves the last tick's events in place. |
+| `events` (`BattleEvents`) | The last tick's events, the first `count` of its arrays: `UNIT_HIT`, `SHOT`, `SHELL` (with its `land_tick`), `SHELL_LAND`, `HOLD`, `DETONATE`, `THROW`, `REVEAL`, `FALL`, `DEATH`, each with a source and target id and from and to points; and `ABILITY` (an ability used at `to`: a swarm's cloud until its `land_tick`, a burst's flash with the defenses waking at it, a strike's incoming marker landing at it) and `STRIKE_LAND` (the blast at `to`), their source the ability's place in `catalog.ability_types()` plus one. A live ability command keeps its event for the tick it runs on: only an accepted ability command clears the last tick's events before adding its own (as the next tick does); a deploy or a refused command leaves the last tick's events in place. |
 | `state_hash()`, `result()` | Determinism and the end. |
 
 ## Determinism and performance
@@ -434,7 +434,7 @@ primitives against 546 and 1.54 million, 1.1 to 1.3 ms of render CPU against 1.5
 within the ceilings (`docs/vision.md` §6).
 
 Most of the worst case is the unit phase (walking, attack cooldowns and about 530 path searches),
-then the defences' nearest-unit searches.
+then the defenses' nearest-unit searches.
 
 **A tick's cost** is flat but for the targets units choose. The reach maps are built at setup,
 about 0.5 to 1.3 ms each on the template base, so a six-map army (the `battle` scenario's) adds
@@ -464,7 +464,7 @@ change; destruction did on some: on the template base at level 8 two of five mov
 5% to 18%), on the Command Center 5 outpost one (88% to 85%), on the Command Center 1 outpost none
 (all 100%). A tick of scripted deploys (a setup's commands, applied in `step()`) costs about 8 µs
 a unit with its first move, so a wave of 260 at once is 1.5 to 2 ms; the view sends deploys live
-through `command()`, outside the step. Two other levers are not built yet: idle defences sleeping while
+through `command()`, outside the step. Two other levers are not built yet: idle defenses sleeping while
 the unit buckets their range touches are empty, and per-segment walking state, so a walking unit
 does not recompute its segment every tick.
 
@@ -472,7 +472,7 @@ does not recompute its segment every tick.
 
 - `tools/harness/scenarios/battle.gd` (headless): a scripted attack of five of the eleven unit
   types (Rangers, Brawlers, Jet Troopers, Hover Tanks, Gunships; 280 housing) and one Orbital
-  Strike (called at tick 40 on the first defence, which must have lost hull when it lands) on the
+  Strike (called at tick 40 on the first defense, which must have lost hull when it lands) on the
   template base, logged (duration, destruction, stars, loot, wall time), run twice to check it
   repeats, and its result applied to a copy of the game's base, the units and the strike spent.
 - `tools/sim_battles.gd`: N seeds of a scripted attack against the template base, a save file or

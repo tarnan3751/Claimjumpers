@@ -5,7 +5,7 @@ extends HarnessScenario
 ## screen's edges, and the settings gear inside it at the top right; a drag across the card strip
 ## scrolls it and presses nothing, silently (no card's press, no refusal's buzz); and a window
 ## resized while the panel slides open leaves it open on the new bottom edge. At the full size and
-## under the inset a building's info panel is centred with Expedition, Build and Train beside it, none
+## under the inset a building's info panel is centered with Expedition, Build and Train beside it, none
 ## of them overlapping it. Each resource meter's
 ## icon, its sticker's edge and shadow included, ends before its amount's digits.
 
@@ -87,7 +87,7 @@ func run(main: MainScript) -> void:
 	await screenshot("resized-open")
 
 
-## The Command Center's info panel inside `area`: centred, and Expedition, Build and Train all shown
+## The Command Center's info panel inside `area`: centered, and Expedition, Build and Train all shown
 ## beside it, nothing overlapping it or its hard shadow, Build and Train inside the inset (compact on a
 ## 16:9 screen).
 func _info_beside(main: MainScript, area: Rect2) -> void:
@@ -107,7 +107,7 @@ func _info_beside(main: MainScript, area: Rect2) -> void:
 		clear = clear and button.visible and not shadow.intersects(button.get_global_rect()) \
 			and inner.encloses(button.get_global_rect())
 	check(clear and not hud.build_button().get_global_rect().intersects(hud.train_button().get_global_rect()),
-		"in %s the info panel (%.0f..%.0f) is centred with Expedition, Build and Train shown beside it, inside the inset (compact: %s)"
+		"in %s the info panel (%.0f..%.0f) is centered with Expedition, Build and Train shown beside it, inside the inset (compact: %s)"
 		% [area, info.position.x, info.end.x, hud.bar_compact()])
 	await screenshot("info-%d" % roundi(area.size.x))
 	main.placement.select(0)

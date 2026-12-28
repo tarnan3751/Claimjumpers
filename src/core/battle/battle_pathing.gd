@@ -17,7 +17,7 @@ extends RefCounted
 ## still walkable and the search goes on. abandon() drops it, for a set left with nothing standing.
 ##
 ## "In reach" comes from a reach map: per cell, how many standing candidates of a set (SET_*)
-## lie within a reach of that cell's centre. One map per (set, reach) pair is built the first
+## lie within a reach of that cell's center. One map per (set, reach) pair is built the first
 ## time it is asked for (BattleArmy asks for every one its ground units can need at setup, so no
 ## tick builds one), and kept up to date as buildings fall or are revealed, about a hundred cells
 ## each. The maps live side by side in one array of this object's own, so updating
@@ -41,7 +41,7 @@ const SET_ANY_HIDDEN := 5
 
 const STEP := 1000
 const DIAGONAL := 1414
-## Neighbour offsets, in a fixed order: the four orthogonal ones, then the diagonals.
+## Neighbor offsets, in a fixed order: the four orthogonal ones, then the diagonals.
 const DX := [1, -1, 0, 0, 1, 1, -1, -1]
 const DY := [0, 0, 1, -1, 1, -1, 1, -1]
 
@@ -68,7 +68,7 @@ var _cells: int
 var _pw: int
 var _pcells: int
 var _kind: PackedByteArray = PackedByteArray()
-## The neighbour offsets in that grid, in DX/DY's order, and a diagonal's two side cells.
+## The neighbor offsets in that grid, in DX/DY's order, and a diagonal's two side cells.
 var _step_to: PackedInt32Array = PackedInt32Array()
 var _side_x: PackedInt32Array = PackedInt32Array()
 var _side_y: PackedInt32Array = PackedInt32Array()
@@ -124,7 +124,7 @@ func _init(field: BattleField, layout: BattleLayout, wall_cost: int) -> void:
 	_seen.fill(0)
 	_done.resize(_pcells)
 	_done.fill(0)
-	# A cell is pushed at most once per neighbour that improves it.
+	# A cell is pushed at most once per neighbor that improves it.
 	_heap.resize(_cells * 8 + 8)
 	for set_id: int in SET_ANY_HIDDEN + 1:
 		for b: int in layout.count:
@@ -408,14 +408,14 @@ func _may_join(b: int, set_id: int) -> bool:
 	return false
 
 
-## The nearest candidate of map `m`'s set in reach of a cell's centre, then the lowest index:
+## The nearest candidate of map `m`'s set in reach of a cell's center, then the lowest index:
 ## is_candidate and the distance to each member's footprint, written out, since a search asks it
 ## of every cell in reach it settles at its goal's cost.
 func _pick_at(cell: int, m: int) -> int:
 	var set_id := _map_set[m]
 	var seen_only := set_id == SET_ANY or set_id == SET_DEFENSE or set_id == SET_RESOURCE
-	var px := BattleMath.centre(cell % _field.width)
-	var py := BattleMath.centre(cell / _field.width)
+	var px := BattleMath.center(cell % _field.width)
+	var py := BattleMath.center(cell / _field.width)
 	var r2 := _map_reach[m] * _map_reach[m]
 	var destroyed := _layout.destroyed
 	var revealed := _layout.revealed
@@ -446,8 +446,8 @@ func _pick_at(cell: int, m: int) -> int:
 	return best
 
 
-## Adds `delta` to map `m` on every cell whose centre is within its reach of building `b`'s
-## footprint: per row, the cells whose centres lie within the row's span, the integer square
+## Adds `delta` to map `m` on every cell whose center is within its reach of building `b`'s
+## footprint: per row, the cells whose centers lie within the row's span, the integer square
 ## root of what the reach leaves after the row's distance, so the test is exact.
 func _stamp(m: int, b: int, delta: int) -> void:
 	var r := _map_reach[m]
@@ -461,7 +461,7 @@ func _stamp(m: int, b: int, delta: int) -> void:
 	var bottom := mini(_field.height - 1, (by1 + r) / BattleMath.CELL)
 	var offset := m * _pcells + 1
 	for y: int in range(top, bottom + 1):
-		var py := BattleMath.centre(y)
+		var py := BattleMath.center(y)
 		var dy := 0
 		if py < by0:
 			dy = by0 - py
@@ -470,7 +470,7 @@ func _stamp(m: int, b: int, delta: int) -> void:
 		if dy > r:
 			continue
 		var span := BattleMath.isqrt(r2 - dy * dy)
-		# The cells x with bx0 - span <= centre(x) <= bx1 + span.
+		# The cells x with bx0 - span <= center(x) <= bx1 + span.
 		var low := bx0 - span - BattleMath.HALF
 		var left := 0 if low <= 0 else (low + BattleMath.CELL - 1) / BattleMath.CELL
 		var right := mini(width - 1, (bx1 + span - BattleMath.HALF) / BattleMath.CELL)

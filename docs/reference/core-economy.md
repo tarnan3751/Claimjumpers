@@ -21,7 +21,7 @@ read-only is `apply_dev_cheats()`, below.
 | --- | --- |
 | `load_error: String` | Empty when the data validated cleanly, else the problems joined by `; `. `main.gd` refuses to start on a non-empty one. |
 | `resources: PackedStringArray` | The resource ids in `rules.resources` order. That order is the order production is paid and the HUD lists them. |
-| `resource_name(id)`, `resource_color(id)` | A resource's display name (the id when it has none) and its HUD colour as a hex string (`""` when it has none). Core hands out no `Color`. |
+| `resource_name(id)`, `resource_color(id)` | A resource's display name (the id when it has none) and its HUD color as a hex string (`""` when it has none). Core hands out no `Color`. |
 | `categories: PackedStringArray` | The build-menu category ids in `rules.categories` order, the tab order. |
 | `category_name(id)` | A category's display name, the id when it has none. |
 | `CORE_CATEGORY` | `"core"`, the Command Center's category; never a build-menu category. |
@@ -50,7 +50,7 @@ read-only is `apply_dev_cheats()`, below.
 | `ints(value)` | Static: a copy of a parsed JSON value with its whole numbers made ints, as the catalog loads its files; `BaseState` uses it on a loaded save's raids. |
 | `unit_max_level(type)`, `unit_level_stats(type, level)` | A unit's level count, and the stats of a 1-based level, the same shared read-only empty dictionary as `level_stats` when the type or level does not exist. |
 | `apply_dev_cheats()` | The dev cheats, which `main.gd` applies once after loading in a debug build unless `--no-cheats` is given (`input-camera.md`): rewrites every level of every type in place to `cost` `{}` and `build_seconds` `min(build_seconds, 1)`: a level that takes time takes one second, and an instant one (walls, the drone bay) stays instant, so it still needs no builder. Every unit's `train_seconds` becomes `min(train_seconds, 1)`, every level's `train_cost` and `research_cost` `{}`, and every `research_seconds` `min(research_seconds, 1)`; so with every ability's `make_seconds`,
-`make_cost` and research. Nothing else changes (`requires_cc`, `max_count`, `storage`, `produces`, `builders`, `producer_level`, `requires_lab`, `housing`), so levels and units still unlock in order. `BaseState` never knows, so a save made under the cheats is an ordinary save. One quirk follows, in development builds only: a unit queued under the cheats (paid `{}`) and cancelled in a later `--no-cheats` run refunds the catalog's `train_cost` at its paid level, not the nothing it was charged. |
+`make_cost` and research. Nothing else changes (`requires_cc`, `max_count`, `storage`, `produces`, `builders`, `producer_level`, `requires_lab`, `housing`), so levels and units still unlock in order. `BaseState` never knows, so a save made under the cheats is an ordinary save. One quirk follows, in development builds only: a unit queued under the cheats (paid `{}`) and canceled in a later `--no-cheats` run refunds the catalog's `train_cost` at its paid level, not the nothing it was charged. |
 
 Validation (`_read`, `_validate_building`) is listed in `data-format.md`.
 
@@ -109,7 +109,7 @@ emits `changed`. A failed command changes nothing and charges nothing. The ops, 
 | `{"op": "link", "account": String, "seq": int}` | `check_link(command)` | Ties the base to an account and sets its sequence number (**Events from a server**). |
 | `{"op": "rebase_clock", "to": int}` | `check_rebase_clock(to)` | Sets `now` back to `to` and every stored time back by as much, so the time left on every timer is unchanged. |
 | `{"op": "attack_settled", "seq": int, "attack_id": String, "deployed": {unit: int}, "abilities_used": {ability: int}, "loot": {res: int}}` | `check_attack_settled(command)` | Event: spends the units and the abilities, as many as there are, and banks the loot up to storage. `"reinforcements": {unit: int}`, when it is there, says how many of `deployed` were reinforcements, which are spent from those held. |
-| `{"op": "defence_loss", "seq": int, "attack_id": String, "loot": {res: int}}` | `check_defence_loss(command)` | Event: takes the loot, no more of a resource than is stored. |
+| `{"op": "defense_loss", "seq": int, "attack_id": String, "loot": {res: int}}` | `check_defense_loss(command)` | Event: takes the loot, no more of a resource than is stored. |
 | `{"op": "alliance_founded", "seq": int, "alliance_id": String, "cost": {res: int}}` | `check_alliance_founded(command)` | Event: takes what founding an alliance costs, no more of a resource than is stored. |
 | `{"op": "units_given", "seq": int, "to": String, "units": {unit: int}}` | `check_units_given(command)` | Event: the units leave the army, no more than there are. |
 | `{"op": "reinforced", "seq": int, "from": String, "units": {unit: int}}` | `check_reinforced(command)` | Event: the units are held as reinforcements, whatever the room. |
@@ -171,7 +171,7 @@ Checks, in the order they are made:
 - `check_link(command)`: `bad_account` unless `account` is a string that is not empty; `bad_seq`
   unless `seq` is whole, from 0 to `MAX_WHOLE` (2^53 − 1).
 - `check_rebase_clock(to)`: `bad_clock` unless `to` is after 0 and before `now`.
-- `check_attack_settled(command)`, `check_defence_loss(command)`, `check_alliance_founded(command)`,
+- `check_attack_settled(command)`, `check_defense_loss(command)`, `check_alliance_founded(command)`,
   `check_units_given(command)`, `check_reinforced(command)`:
   `bad_event` unless `attack_id` (`alliance_id`, `to` and `from` for the last three) is a string that is not empty and each amount
   object is there with whole amounts from 0 to `MAX_WHOLE`; `bad_seq` unless `seq` is `online_seq + 1`.
@@ -276,7 +276,7 @@ reaches the unit's `producer_level`.
 - **Cancel** refunds the newest queued unit of the type at the level it was paid for, up to
   storage, never removing what is there. The refund is the catalog's price for that level now,
   not the price paid, so one queued before a data change (the retune, a rebalance, the dev
-  cheats) and cancelled after it refunds the new price. Cancelling the head starts the next unit from the
+  cheats) and canceled after it refunds the new price. Canceling the head starts the next unit from the
   beginning.
 
 Housing: `housing_capacity()` is the `capacity` of every finished building of
@@ -340,7 +340,7 @@ level reaches the ability's `requires_foundry`; each takes the ability's `make_s
   lowered) waits. A raid that spends abilities frees room, and the apply's `_resume_training()`
   stocks a waiting head in it.
 - **Cancel** refunds the newest queued one of the ability at the level it was paid for, up to
-  storage, at the catalog's price for that level now, as a unit's cancel does. Cancelling the head starts the next from the beginning.
+  storage, at the catalog's price for that level now, as a unit's cancel does. Canceling the head starts the next from the beginning.
 - **Levels**: an ability's level belongs to its whole type (`ability_levels`), researched in the
   lab's one slot (**The army: research**). The stock carries no level: a battle uses the levels
   the attacker has when it starts.
@@ -425,7 +425,7 @@ has no fields and no cooldown.
 ### Time and production
 
 `advance_to(time)` moves the base forward. Earlier or equal times are ignored, so a clock that
-goes backwards cannot undo anything. It finds the earliest completion at or before `time`, a
+goes backward cannot undo anything. It finds the earliest completion at or before `time`, a
 building (`_next_completion`: lowest `finish_at`, ties broken by lowest id), the research, a
 training head or a making head (`_next_training`, over the training or the making queues: lowest
 `done_at`, ties broken by lowest building id); in the same second buildings come first, then the
@@ -484,7 +484,7 @@ army, the reinforcements, the raids, the sector, the abilities and the account:
 Buildings, training queues and making queues are listed in id order, and `army`, `reinforcements`, `unit_levels`
 and the abilities' `stock` and `levels` in sorted id order with only what differs from a new base
 (a count above 0, a level above 1); an empty queue is left out. So the output is canonical and two states with the same
-contents serialise to the same text (the tests compare `JSON.stringify` of two states).
+contents serialize to the same text (the tests compare `JSON.stringify` of two states).
 
 `BaseState.from_dict(catalog, data)` rebuilds a state from parsed JSON (floats included;
 everything is converted with `int()`). A building whose type the catalog no longer has, or whose
@@ -494,7 +494,7 @@ loaded id plus one. `last_added_id` is not saved. Missing keys take defaults (`n
 1, amounts 0), so a save written by an older shape still loads. A version 1 save, or one with no
 version, was laid out on the 40×40 field (`V1_FIELD`): before the fit check each of its buildings
 moves by half the field's growth since, `(grid_size - V1_FIELD) / 2` floored at zero per axis,
-(4, 4) on 48×48, so the base stays centred; a field that did not grow (the fixture's 10×10) moves
+(4, 4) on 48×48, so the base stays centered; a field that did not grow (the fixture's 10×10) moves
 nothing. A version 2 save loads where it was; its `grid` is recorded for later migrations, not
 read. A version 1 or 2 save has no army keys, so it loads with no army, every unit at level 1,
 no queues and no research; a version 1, 2 or 3 save has no raids. A save from before version 5

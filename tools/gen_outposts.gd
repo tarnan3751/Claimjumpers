@@ -12,15 +12,15 @@ extends SceneTree
 ## level. Without --index every field of the sector is laid out. The JSON is {"fields": [...]},
 ## each field as OutpostGenerator.generate_field returns it; without --out it goes to stdout.
 ## --ascii also prints each field as a map (H the Command Center, S storage, C collector, O other,
-## D defence, T trap, # wall, . free, a space inside the margin). A summary line per field goes to
+## D defense, T trap, # wall, . free, a space inside the margin). A summary line per field goes to
 ## stderr with its band, design and variant (design/variant) and wall time, read here, in the tool,
 ## never in the generator.
 ##
 ## --sweep=<first>-<last> lays out every field of sector seeds first to last, epoch 0, at every
 ## player Command Center level (or --cc's alone), and checks the generator's guarantees on each
-## (_faults): nothing dropped; no defences sharing an edge or a corner; no closed room inside the
-## hulls without a building, a court apart; no belt building or forward defence in a hull, a pod
-## or a court; every storage but the deposits inside a hull; no more defences outside than the
+## (_faults): nothing dropped; no defenses sharing an edge or a corner; no closed room inside the
+## hulls without a building, a court apart; no belt building or forward defense in a hull, a pod
+## or a court; every storage but the deposits inside a hull; no more defenses outside than the
 ## band's forward_pct and EXTRA_FORWARD_PCT of them beyond it (the compact and the ring apart);
 ## every court with a ground trap where the outpost has two or more; a pinwheel's every straight
 ## line in from the field's edge to the Command Center across two wall lines, a citadel's across
@@ -210,7 +210,7 @@ func _faults(catalog: Catalog, field: Dictionary, band: Dictionary) -> PackedStr
 	occupied.resize(size.x * size.y)
 	var deposits: Array = field["deposits"]
 	var hazards: Array = field["hazards"]
-	var defences: Array[Rect2i] = []
+	var defenses: Array[Rect2i] = []
 	var counted := 0
 	var outside := 0
 	var ground := 0
@@ -248,7 +248,7 @@ func _faults(catalog: Catalog, field: Dictionary, band: Dictionary) -> PackedStr
 		var storage := battle_class == Catalog.CLASS_RESOURCE \
 			and catalog.level_stats(type, int(building["level"])).has("storage")
 		if battle_class == Catalog.CLASS_DEFENSE:
-			defences.append(rect)
+			defenses.append(rect)
 			if hazards.has(building["id"]):
 				if in_walls and design != "ring":
 					faults.append("hazard %s in the walls" % type)
@@ -263,15 +263,15 @@ func _faults(catalog: Catalog, field: Dictionary, band: Dictionary) -> PackedStr
 				faults.append("storage %s at %s outside" % [type, rect.position])
 		elif in_walls and design != "ring":
 			faults.append("belt %s at %s in the walls" % [type, rect.position])
-	for i: int in defences.size():
-		for j: int in range(i + 1, defences.size()):
-			if defences[i].grow(1).intersects(defences[j]):
-				faults.append("defences touching at %s and %s" % [defences[i].position, defences[j].position])
+	for i: int in defenses.size():
+		for j: int in range(i + 1, defenses.size()):
+			if defenses[i].grow(1).intersects(defenses[j]):
+				faults.append("defenses touching at %s and %s" % [defenses[i].position, defenses[j].position])
 	if design != "compact" and design != "ring":
 		var share: int = band["forward_pct"]
 		var bound := (counted * share + 50) / 100 + (counted * OutpostGenerator.EXTRA_FORWARD_PCT + 99) / 100
 		if outside > bound:
-			faults.append("%d of %d defences outside, at most %d" % [outside, counted, bound])
+			faults.append("%d of %d defenses outside, at most %d" % [outside, counted, bound])
 	if court.has_area() and ground >= 2 and court_traps == 0:
 		faults.append("a court with no trap")
 	var empty := _empty_rooms(size, hulls, wall, occupied, field["rings"], court)

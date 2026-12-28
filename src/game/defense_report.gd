@@ -1,6 +1,6 @@
-class_name DefenceReport
+class_name DefenseReport
 extends ColorRect
-## What happened to the base while the player was away (docs/reference/hud.md, **Defence report**): a card in
+## What happened to the base while the player was away (docs/reference/hud.md, **Defense report**): a card in
 ## the middle of the screen over the dimmed base, with how many attacks there were, what the base lost, the
 ## league points they moved, the shield standing now, and two buttons, the Battle log and Close. Built in code
 ## and styled by the HUD's theme; it shows plain values (show_report) and changes nothing. The HUD says when.
@@ -82,7 +82,7 @@ static func readable(rows: Array) -> Array:
 			and (row["lost"] as Dictionary).values().all(func(amount: Variant) -> bool: return typeof(amount) == TYPE_INT))
 
 
-## Shows the defences of `rows`, all of them readable (OnlineClient.untold_defences) all together, what the base lost to them, and
+## Shows the defenses of `rows`, all of them readable (OnlineClient.untold_defenses) all together, what the base lost to them, and
 ## the shield that stands until `shield_until`, as of `now`.
 func show_report(rows: Array, shield_until: int, now: int) -> void:
 	_count.text = count_text(rows.size())

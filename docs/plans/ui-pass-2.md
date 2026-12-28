@@ -19,7 +19,7 @@ scroll bars and sliders, a Mute toggle nobody could read, pictures that came lat
 wrong level.
 
 Four style directions were mocked up at the HUD's own 1280×720, built from the game's own cropped
-art (A "Mould and Gloss", B "Ink and Action", C "Hologram", D "Hull Plate"), each on the build menu, a
+art (A "Mold and Gloss", B "Ink and Action", C "Hologram", D "Hull Plate"), each on the build menu, a
 selected building and the battle's result. The style built is **B, Ink and Action**: the shapes of a
 comic page.
 
@@ -34,16 +34,16 @@ files; lane 4 followed and rebased onto both.
    draws a slanted square box, its ink border, its hard offset shadow, a cel band, halftone dots and
    a card's header block as one triangle array, kept per rect; the theme rebuilt on it in the
    style's palette; each top bar meter on its own slanted trough with the resource's icon in full
-   colour on a paper disc; Build, Expedition with its count in a starburst, the toast as a yellow
+   color on a paper disc; Build, Expedition with its count in a starburst, the toast as a yellow
    caption box with a mark per kind, the place bar, one red close button with a paper cross; the
    build panel across the full width, owning the bottom edge (Build and Expedition hide while it is
    open), its strip fading at a cut edge, its cards paper with a category header block, the name on
-   an ink strip, the count in a burst, a shortfall on a red strip, a locked card grey under a yellow
+   an ink strip, the count in a burst, a shortfall on a red strip, a locked card gray under a yellow
    "CC N" strip; a cost row that always fits its card (`_cost_fit`, `Format.compact`).
 2. **The attack HUD and the result** (`3d2922f`, `27d078f`). The clock, destruction and stars in
    one caption box; the loot as paper chips; the deploy tray one docked bar across the screen,
    units, a divider, abilities, scrolling with the strip's fade; deploy cards small paper cards, the
-   selected one raised in a cyan border with its picture untouched, a spent one grey at "×0"; the
+   selected one raised in a cyan border with its picture untouched, a spent one gray at "×0"; the
    result on a 55 % ink dim, a floating panel with the banner over its slab, three large stars, the
    loot as chips under "LOOT" or "LOOT KEPT", a tile per unit type and ability used, wrapping to two
    rows for a full army, "RETURN TO BASE" at its foot; a forced victory in `battle_view`, which the
@@ -59,8 +59,8 @@ files; lane 4 followed and rebased onto both.
    the model a level shows.
 4. **The sector map** (`d089588`, `30598a2`). "SECTOR" as a title on a caption box, Scan with a scan
    mark at one fixed width, the hint a yellow strip; field cards paper, sized so three by two fill
-   the panel, a header block in the difficulty's colour, the scan plate on a turned tile, a cleared
-   field grey under a "CLEARED" stamp on its plate; the detail with the legend under the minimap,
+   the panel, a header block in the difficulty's color, the scan plate on a turned tile, a cleared
+   field gray under a "CLEARED" stamp on its plate; the detail with the legend under the minimap,
    the loot as chips, four stat tiles, Back and ATTACK anchored at the bottom right; the toast moved
    into the map's header while the map is open, stepping its type down to keep to two lines.
 
@@ -104,7 +104,7 @@ at 56 px or more (72 for primaries), the first UI pass's floors.
 
 - **Move** on the info panel only says "Drag the building to move it": moving is already the drag.
   A real move mode would change what the player does, so it was not built.
-- The **queue column** on the right of the army pages, and a queue entry no longer cancelling on a
+- The **queue column** on the right of the army pages, and a queue entry no longer canceling on a
   tap anywhere on it (only its red cross does, so a drag scrolls the column).
 - **"LOOT KEPT"** on a defeat, and only "No loot" when nothing was taken.
 - Result tiles carry **no unit names**, as the mock-up; a full army wraps to two rows.
@@ -118,9 +118,9 @@ at 56 px or more (72 for primaries), the first UI pass's floors.
 - **The phone**: every size is still from the first pass's measure, not a phone in hand.
 - `hud_menu --rendered` still fails its glint timing check ("the second glint shot is still within
   the 0.6 s sweep"), as it did before the pass.
-- The dev row (Practice raid, Template base, Reset base) keeps its grey chips: debug builds only.
+- The dev row (Practice raid, Template base, Reset base) keeps its gray chips: debug builds only.
 - On the two-column sector map the "CLEARED" stamp is scaled to fit its smaller plate, its word at
-  about 12 px: under the type floor, accepted as a mark (the grey card says the same), and the star on
+  about 12 px: under the type floor, accepted as a mark (the gray card says the same), and the star on
   it is painted unturned. Scan's one width fits its longest countdown, so a short one sits in a wide
   button.
 - A sector map that is a map (fields placed in space, a route, named rivals) is an open design

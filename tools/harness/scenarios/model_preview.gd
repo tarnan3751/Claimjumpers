@@ -9,7 +9,7 @@ extends HarnessScenario
 ## drawn (the harness's Drawer draws a frame after one left undrawn).
 ## Then a second ModelPreview renders each of those keys alone, one after another in the reverse
 ## order, as the reference, and every picture's silhouette (its pixels with alpha over a half) is
-## checked against its reference's, the two laid over each other by their bounds' centres (a hovering
+## checked against its reference's, the two laid over each other by their bounds' centers (a hovering
 ## unit bobs on the clock): their overlap over their union at least SAME_SHAPE. The pictures carry the
 ## sticker's edge, the same round any model, so it is eroded off before they are compared; every
 ## picture must carry its paper keyline. A picture read back
@@ -102,7 +102,7 @@ class Skipper extends Node:
 
 
 ## The overlap of two pictures' silhouettes over their union, `b`'s moved so its silhouette's bounds
-## share `a`'s centre: 1 for the same shape, 0 for none in common; 0 when either is empty. A silhouette
+## share `a`'s center: 1 for the same shape, 0 for none in common; 0 when either is empty. A silhouette
 ## is the picture's pixels with alpha over a half with the sticker's edge eroded off (_model_mask), so
 ## it is the model's and the edge, the same round any model, does not make two shapes look alike.
 func _overlap(a: Image, b: Image) -> float:

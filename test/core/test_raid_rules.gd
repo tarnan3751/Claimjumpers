@@ -130,8 +130,8 @@ func test_a_raid_is_an_attack_from_beginning_to_settled() -> void:
 		assert_eq(writes["player/ann"]["points"] + writes["player/sim"]["points"], 1000)
 		assert_eq(writes["base/ann"]["online"]["seq"], 5)
 		var loss: Dictionary = answer["events"][1]
-		assert_eq([loss["user_id"], loss["event"]["op"], loss["event"]["seq"]], ["ann", "defence_loss", 5])
-		assert_eq(writes["battle_log/ann"]["side"], "defence")
+		assert_eq([loss["user_id"], loss["event"]["op"], loss["event"]["seq"]], ["ann", "defense_loss", 5])
+		assert_eq(writes["battle_log/ann"]["side"], "defense")
 
 
 func test_a_raid_the_rules_refuse_changes_nothing() -> void:

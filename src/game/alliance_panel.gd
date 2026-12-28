@@ -179,7 +179,7 @@ func setup(catalog: Catalog, pictures: ModelPreview) -> void:
 	add_child(_gift)
 	_gift.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_gift.setup(_catalog, _pictures)
-	_gift.cancelled.connect(_gift.close)
+	_gift.canceled.connect(_gift.close)
 	_gift.chosen.connect(func(units: Dictionary) -> void:
 		var request := _gift.request()
 		units_given.emit(request["user_id"], request["asked_at"], units))

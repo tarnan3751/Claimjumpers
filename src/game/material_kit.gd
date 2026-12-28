@@ -1,13 +1,13 @@
 class_name MaterialKit
 extends RefCounted
-## The comic style's shared look (docs/reference/art-style.md): the material kit, the colour
+## The comic style's shared look (docs/reference/art-style.md): the material kit, the color
 ## roles every model is tinted from, and the few shared materials every mesh is drawn with.
 ##
 ## The kit is one Texture2DArray of the twenty layers tools/gen_textures.gd draws into
 ## assets/textures/kit/, imported as Images and given their mipmaps here (the Compatibility
 ## renderer generates none for a layered texture). A mesh picks a layer per vertex in UV2.x
 ## and its surface flags in UV2.y (LowPolyMesh does this from a Surf), and carries its tint in
-## the vertex colour, so every building, the scaffold and the rocks share the toon material.
+## the vertex color, so every building, the scaffold and the rocks share the toon material.
 ## Per-view states swap in another shared material through set_surface_override_material,
 ## never a new one.
 
@@ -24,7 +24,7 @@ const LAYERS := [
 ]
 const TEXTURE_DIR := "res://assets/textures/kit"
 
-## Colour roles, sRGB. A tint multiplies a near-white layer.
+## Color roles, sRGB. A tint multiplies a near-white layer.
 const INK := Color("1b1a2e")
 const HULL_LIGHT := Color("e8e4da")
 const HULL_MID := Color("9aa3b8")
@@ -37,16 +37,16 @@ const METAL := Color("3fc9c0")
 const CRYSTAL := Color("e2a4ff")
 const ANTIMATTER := Color("b48cff")
 const ARMY := Color("ff7f11")
-const DEFENCE := Color("e63946")
+const DEFENSE := Color("e63946")
 const HAZARD := Color("ffd60a")
 const WALL := Color("6b7fa3")
 const ENERGY := Color("58e8ff")
 const NANITE_GREEN := Color("8cff5a")
 const ARC_BLUE := Color("5b8cff")
 ## The buildable field: its dust, the light and dark sides of its marks (crater walls, pebbles,
-## shards) and its light and dark tones, and the levelled ground under the dust. The ground's and
+## shards) and its light and dark tones, and the leveled ground under the dust. The ground's and
 ## the terrain's roles are picked so that, under the warm key light and over their textures, they
-## render at the art style's colours (docs/reference/art-style.md, **Colour**): bluer and more
+## render at the art style's colors (docs/reference/art-style.md, **Color**): bluer and more
 ## saturated than they show. FIELD covers the ground at 60 percent, so it is the most saturated.
 const FIELD := Color("4733c9")
 const FIELD_LIGHT := Color("746cdb")
@@ -60,12 +60,12 @@ const TERRAIN_LIGHT := Color("7a73e3")
 const TERRAIN_DARK := Color("3e388c")
 const ROCK := Color("50619b")
 const ROCK_LIT := Color("768bc9")
-## The scene: the sky's base colour (deep space), the environment's ambient light and the key light.
+## The scene: the sky's base color (deep space), the environment's ambient light and the key light.
 const SPACE := Color("0d0b1a")
 const AMBIENT := Color("8c8cff")
 const SUN := Color("fff4e0")
 
-## The invalid placement ghost's tile colour (BuildingView.Footprint.INVALID).
+## The invalid placement ghost's tile color (BuildingView.Footprint.INVALID).
 const FOOTPRINT_INVALID := Color(0.95, 0.3, 0.3, 0.65)
 ## How much of its tint a placement ghost's body takes.
 const GHOST_MIX := 0.65
@@ -73,11 +73,11 @@ const GHOST_MIX := 0.65
 const HIT_FLASH_MIX := 0.6
 ## How much white it takes for a light hit (hit_glint): a glint, not a white-out.
 const HIT_GLINT_MIX := 0.22
-## The grey a building's body takes while an EMP burst has it disabled in battle (disabled), and
+## The gray a building's body takes while an EMP burst has it disabled in battle (disabled), and
 ## how much of it.
-const DISABLED_GREY := Color("6e6c80")
+const DISABLED_GRAY := Color("6e6c80")
 const DISABLED_MIX := 0.5
-## A cloaked defence fading in as it is revealed in battle (reveal): the shimmer's tint its body
+## A cloaked defense fading in as it is revealed in battle (reveal): the shimmer's tint its body
 ## takes at each step of the fade, thinning out.
 const REVEAL_TINT := Color("b4f4ff")
 const REVEAL_MIXES: Array[float] = [0.8, 0.55, 0.3]
@@ -191,7 +191,7 @@ static func ghost_valid() -> ShaderMaterial:
 ## (toon_ghost.gdshader), depth-tested as one object, so it shows over the building that blocks it.
 static func ghost_invalid() -> ShaderMaterial:
 	if _ghost_invalid == null:
-		_ghost_invalid = _toon_material(Color(DEFENCE, GHOST_MIX))
+		_ghost_invalid = _toon_material(Color(DEFENSE, GHOST_MIX))
 		_ghost_invalid.shader = TOON_GHOST_SHADER
 	return _ghost_invalid
 
@@ -235,11 +235,11 @@ static func hit_glint(rival_tint: bool) -> ShaderMaterial:
 	return _hit_glint_rival if rival_tint else _hit_glint
 
 
-## The body of a building disabled in battle (an EMP burst): dimmed grey
+## The body of a building disabled in battle (an EMP burst): dimmed gray
 ## (BuildingView.set_disabled).
 static func disabled() -> ShaderMaterial:
 	if _disabled == null:
-		_disabled = _toon_material(Color(DISABLED_GREY, DISABLED_MIX))
+		_disabled = _toon_material(Color(DISABLED_GRAY, DISABLED_MIX))
 	return _disabled
 
 
@@ -261,7 +261,7 @@ static func hit_flash_rival() -> ShaderMaterial:
 	return _hit_flash_rival
 
 
-## The body of a cloaked defence at `step` (0 to REVEAL_MIXES' size - 1) of its fade in as it is
+## The body of a cloaked defense at `step` (0 to REVEAL_MIXES' size - 1) of its fade in as it is
 ## revealed in battle, `rival_tint` for a rival colony's (BuildingView.set_reveal): REVEAL_TINT
 ## mixed in by the step's share.
 static func reveal(step: int, rival_tint: bool) -> ShaderMaterial:
@@ -275,11 +275,11 @@ static func reveal(step: int, rival_tint: bool) -> ShaderMaterial:
 	return _reveal[step + (REVEAL_MIXES.size() if rival_tint else 0)]
 
 
-## A rival colony's building while an EMP burst has it disabled: the faction tint, dimmed grey
+## A rival colony's building while an EMP burst has it disabled: the faction tint, dimmed gray
 ## over it, as disabled() dims the plain body (BuildingView.set_disabled).
 static func disabled_rival() -> ShaderMaterial:
 	if _disabled_rival == null:
-		_disabled_rival = _toon_material(Color(DISABLED_GREY, DISABLED_MIX))
+		_disabled_rival = _toon_material(Color(DISABLED_GRAY, DISABLED_MIX))
 		_disabled_rival.set_shader_parameter("rival", 1.0)
 	return _disabled_rival
 

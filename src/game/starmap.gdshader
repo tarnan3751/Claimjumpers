@@ -1,7 +1,7 @@
 shader_type canvas_item;
 
 // The system map's way in and out (SystemMap, docs/reference/hud.md, **System map**): the star map
-// switching on over the base. A rectangle centred on the screen, `opening` pixels across and tall,
+// switching on over the base. A rectangle centered on the screen, `opening` pixels across and tall,
 // shows the system inside, under a cyan tint and dark scanlines (`tint`), with a bright cyan edge
 // and its glow along its top and bottom (`glow`); outside it the base, dimmed under ink (`dim`).
 // One side is live, under this rect, and the other a still picture of the screen (`picture`, read
@@ -37,25 +37,25 @@ void fragment() {
 	vec2 half_open = opening * 0.5;
 	bool shows = opening.x >= SHOWS * scale;
 	bool inside = shows && at.x <= half_open.x && at.y <= half_open.y;
-	// Premultiplied: the colour laid over what is under the rect, and its coverage.
-	vec3 colour = vec3(0.0);
+	// Premultiplied: the color laid over what is under the rect, and its coverage.
+	vec3 color = vec3(0.0);
 	float cover = 0.0;
 	if (inside) {
 		// Scanlines a whole number of the screen's pixels apart.
 		float pitch = max(2.0, floor(PITCH * scale / (SCREEN_PIXEL_SIZE.y * size.y) + 0.5));
 		float scan = mod(FRAGCOORD.y, pitch) < pitch * 0.5 ? SCAN * tint : 0.0;
 		float wash = TINT * tint;
-		colour = cyan.rgb * wash * (1.0 - scan) + ink.rgb * scan;
+		color = cyan.rgb * wash * (1.0 - scan) + ink.rgb * scan;
 		cover = 1.0 - (1.0 - wash) * (1.0 - scan);
 		if (side == 2) {
-			colour += texture(picture, SCREEN_UV).rgb * (1.0 - cover);
+			color += texture(picture, SCREEN_UV).rgb * (1.0 - cover);
 			cover = 1.0;
 		}
 	} else if (side == 1) {
-		colour = mix(texture(picture, SCREEN_UV).rgb, ink.rgb, dim);
+		color = mix(texture(picture, SCREEN_UV).rgb, ink.rgb, dim);
 		cover = 1.0;
 	} else {
-		colour = ink.rgb * dim;
+		color = ink.rgb * dim;
 		cover = dim;
 	}
 	if (shows && glow > 0.0) {
@@ -66,8 +66,8 @@ void fragment() {
 		float spread = SPREAD * scale;
 		float edge = reach <= 0.0 ? 1.0 : HALO * exp(-reach * reach / (2.0 * spread * spread));
 		float light = edge * glow;
-		colour = cyan.rgb * light + colour * (1.0 - light);
+		color = cyan.rgb * light + color * (1.0 - light);
 		cover = light + cover * (1.0 - light);
 	}
-	COLOR = vec4(cover > 0.0 ? colour / cover : vec3(0.0), cover);
+	COLOR = vec4(cover > 0.0 ? color / cover : vec3(0.0), cover);
 }

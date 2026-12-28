@@ -1,5 +1,5 @@
 extends HarnessScenario
-## The part rig, sockets and defence aim (docs/reference/art-style.md, **Rig** and **Sockets**;
+## The part rig, sockets and defense aim (docs/reference/art-style.md, **Rig** and **Sockets**;
 ## docs/reference/battle-view.md, **Aim and muzzles**), proven on the ranger and the laser turret.
 ##
 ## Part 0, the troops' rig (Rig, **the troops' rig**): its scalar constants and its tables in
@@ -362,7 +362,7 @@ func _battle(main: MainScript) -> void:
 		commands.append({"op": "deploy", "tick": 2 * k, "unit": "ranger", "cell": [13 + k, 36]})
 	view.script_commands(commands)
 	main.get_tree().process_frame.connect(_on_frame.bind(view))
-	var field_point := view.building_centre(TURRET) + Vector3(1.0, 0.4, 5.0)
+	var field_point := view.building_center(TURRET) + Vector3(1.0, 0.4, 5.0)
 
 	await _until(view, func() -> bool: return view.sim.tick >= WALK_TICK)
 	view.speed = 0
@@ -397,9 +397,9 @@ func _battle(main: MainScript) -> void:
 		var off := rad_to_deg(absf(angle_difference(atan2(facing.x, facing.z), atan2(to.x, to.z))))
 		say("the head faces %.1f degrees off its target" % off)
 		check(off <= AIM_TOLERANCE, "the head faces its target (%.1f degrees off, within %.0f)" % [off, AIM_TOLERANCE])
-	await frame_settled(main, 24.0, view.building_centre(TURRET) + Vector3(0.5, 1.0, 2.0), SETTLE_SECONDS, SETTLE_FRAMES)
+	await frame_settled(main, 24.0, view.building_center(TURRET) + Vector3(0.5, 1.0, 2.0), SETTLE_SECONDS, SETTLE_FRAMES)
 	await screenshot("battle-shot-24")
-	await frame_settled(main, 10.0, view.building_centre(TURRET) + Vector3(0.5, 1.0, 2.0), SETTLE_SECONDS, SETTLE_FRAMES)
+	await frame_settled(main, 10.0, view.building_center(TURRET) + Vector3(0.5, 1.0, 2.0), SETTLE_SECONDS, SETTLE_FRAMES)
 	await screenshot("battle-shot-10")
 	view.speed = 1
 
@@ -423,14 +423,14 @@ func _battle(main: MainScript) -> void:
 
 ## At the start of each frame, before anything moves: a bolt started last frame (the newest, by
 ## BattleEffects.bolts_fired) is checked. A turret's must start at one of its muzzle sockets (the
-## head is posed as it fired); a ranger's in front of the nearest attacking ranger, towards the
+## head is posed as it fired); a ranger's in front of the nearest attacking ranger, toward the
 ## building it attacks, at its rifle and away from its middle.
 func _on_frame(view: BattleView) -> void:
 	if view.effects.bolts_fired == _bolts_seen:
 		return
 	_bolts_seen = view.effects.bolts_fired
 	var from := view.effects.last_bolt_from
-	if view.effects.last_bolt_color == BattleView.DEFENCE_SHOT:
+	if view.effects.last_bolt_color == BattleView.DEFENSE_SHOT:
 		var turret: BuildingView = view._views.get(TURRET)
 		var matched := ""
 		for name: String in BattleView.MUZZLES:
@@ -457,7 +457,7 @@ func _on_frame(view: BattleView) -> void:
 		if nearest == 0:
 			return
 		var at := view.units.aim_point(nearest)
-		var ahead := view.building_centre(view.sim.unit_target(nearest)) - at
+		var ahead := view.building_center(view.sim.unit_target(nearest)) - at
 		var off := Vector2(from.x - at.x, from.z - at.z)
 		_ranger_bolts += 1
 		_last_shooter = nearest

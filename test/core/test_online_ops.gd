@@ -116,7 +116,7 @@ func test_the_largest_amounts_bank_to_the_brim() -> void:
 	assert_eq(state.resources["metal"], 1000)
 	assert_eq(state.army_count("melee"), 0)
 	assert_eq(state.stock("swarm"), 0)
-	assert_eq(state.apply({"op": "defence_loss", "seq": 2, "attack_id": "x", "loot": {"metal": most}}, 30), "")
+	assert_eq(state.apply({"op": "defense_loss", "seq": 2, "attack_id": "x", "loot": {"metal": most}}, 30), "")
 	assert_eq(state.resources["metal"], 0)
 
 
@@ -131,12 +131,12 @@ func test_a_waiting_unit_is_housed_in_the_room_an_attack_frees() -> void:
 	assert_eq(state.army_count("grunt"), 1)
 
 
-func test_a_defence_loss_takes_no_more_than_is_stored() -> void:
+func test_a_defense_loss_takes_no_more_than_is_stored() -> void:
 	var state := _army()
 	state.resources["metal"] = 300
 	state.resources["crystal"] = 40
-	var event := {"op": "defence_loss", "seq": 1, "attack_id": "x", "loot": {"metal": 100, "crystal": 90, "gold": 1}}
-	assert_eq(state.check_defence_loss(event), "")
+	var event := {"op": "defense_loss", "seq": 1, "attack_id": "x", "loot": {"metal": 100, "crystal": 90, "gold": 1}}
+	assert_eq(state.check_defense_loss(event), "")
 	assert_eq(state.apply(event, 30), "")
 	assert_eq(state.resources["metal"], 200)
 	assert_eq(state.resources["crystal"], 0)
@@ -147,13 +147,13 @@ func test_a_defence_loss_takes_no_more_than_is_stored() -> void:
 func test_an_event_applies_once_and_in_order() -> void:
 	var state := _army()
 	state.apply({"op": "link", "account": "a", "seq": 6}, 30)
-	for op: String in ["attack_settled", "defence_loss"]:
+	for op: String in ["attack_settled", "defense_loss"]:
 		for seq: Variant in [0, 6, 8, -1, 7.5, "7", null, 1e300, INF]:
 			var event := _settled(0, {}, {}, {"metal": 10})
 			event["op"] = op
 			event["seq"] = seq
 			_refused(state, event, _check(state, event), BaseState.ERR_BAD_SEQ)
-	var loss := {"op": "defence_loss", "seq": 7, "attack_id": "x", "loot": {"metal": 10}}
+	var loss := {"op": "defense_loss", "seq": 7, "attack_id": "x", "loot": {"metal": 10}}
 	assert_eq(state.apply(loss, 30), "")
 	_refused(state, loss, _check(state, loss), BaseState.ERR_BAD_SEQ)
 	assert_eq(state.apply(_settled(8, {}, {}, {"metal": 10}), 30), "")
@@ -163,7 +163,7 @@ func test_an_event_applies_once_and_in_order() -> void:
 func test_a_malformed_event_is_refused() -> void:
 	var state := _army()
 	var cases: Array[Dictionary] = []
-	for op: String in ["attack_settled", "defence_loss"]:
+	for op: String in ["attack_settled", "defense_loss"]:
 		for change: Dictionary in [{"attack_id": ""}, {"attack_id": 4}, {"loot": 3}, {"loot": {"metal": -1}},
 				{"loot": {"metal": 1.5}}, {"loot": {"metal": "1"}}, {"loot": {"metal": 9223372036854775807}},
 				{"loot": {"metal": 9007199254740992}}, {"loot": {"metal": 1e300}}, {"loot": {"metal": INF}}]:
@@ -191,7 +191,7 @@ func _refused(state: BaseState, command: Dictionary, checked: String, expected: 
 
 
 func _check(state: BaseState, event: Dictionary) -> String:
-	return state.check_attack_settled(event) if event["op"] == "attack_settled" else state.check_defence_loss(event)
+	return state.check_attack_settled(event) if event["op"] == "attack_settled" else state.check_defense_loss(event)
 
 
 func _settled(seq: int, deployed: Dictionary, used: Dictionary, loot: Dictionary) -> Dictionary:

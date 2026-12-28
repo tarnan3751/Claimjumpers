@@ -32,7 +32,7 @@ func _sync_once(change: Dictionary = {}) -> Dictionary:
 	return answer.payload
 
 
-## Syncs until ann is in step, every raid due fought in between: how many defences there were.
+## Syncs until ann is in step, every raid due fought in between: how many defenses there were.
 func _come_back() -> int:
 	var before := world.bases[ann].online_seq
 	for i: int in 12:
@@ -94,7 +94,7 @@ func test_a_day_away_brings_raids() -> void:
 		assert_true(attack["begun_at"] >= after + 300 and attack["begun_at"] <= after + 350, "%d, %d s after" % [
 			attack["begun_at"], attack["begun_at"] - after])
 		var row := world.stored("battle_log", attack["attack_id"], ann)
-		assert_eq([row["side"], row["opponent"]], ["defence", attack["attacker"]])
+		assert_eq([row["side"], row["opponent"]], ["defense", attack["attacker"]])
 		assert_true(row["at"] >= attack["begun_at"] and row["at"] <= attack["begun_at"] + 60)
 		after = row["at"]
 		var replay := world.ask(ann, "replay_get", {"attack_id": attack["attack_id"]}).payload
@@ -219,7 +219,7 @@ func test_no_call_goes_past_raids_that_are_due() -> void:
 		var ticket := world.begin(ann, bob)
 		assert_true(ticket.ok, ticket.message)
 		assert_true(world.submit(ann, ticket.payload, world.fight(ticket.payload)).ok)
-		assert_eq(_come_back(), 4, "three defences and the attack")
+		assert_eq(_come_back(), 4, "three defenses and the attack")
 		assert_eq(_attacks().size(), 4)
 		assert_eq(world.stored("guard", ann, ann)["last_seen"], world.at)
 		_check_world()
@@ -294,13 +294,13 @@ func test_a_long_mixed_run() -> void:
 	var bob := world.player("bob")
 	var users: Array[String] = [ann, bob]
 	var points := _points()
-	var defences := 0
+	var defenses := 0
 	for turn: int in 60:
 		world.at += rng.range_int(5, 900)
 		ann = users[rng.range_int(0, 1)]
 		if rng.chance(1, 5):
 			world.restart()
-		defences += _come_back()
+		defenses += _come_back()
 		if rng.chance(1, 2):
 			world.bases[ann].army["melee"] = 10
 			_sync_once()
@@ -322,6 +322,6 @@ func test_a_long_mixed_run() -> void:
 		_come_back()
 		_check_world()
 	assert_eq(_points(), points)
-	assert_true(defences > 20, "%d defences" % defences)
+	assert_true(defenses > 20, "%d defenses" % defenses)
 	for object: Dictionary in world.host.storage.all("attacks"):
 		assert_true(object["value"]["state"] != AttackRules.OPEN)

@@ -3,9 +3,9 @@ extends StyleBox
 ## The ink style's box (docs/reference/hud.md, **Shapes**): the shape every button, panel, trough,
 ## chip and card of the HUD takes from the theme. Square corners and an ink border; a hard ink
 ## shadow offset down and right, with no blur; slanted like italics (`slant`, CSS's skewX) and turned
-## (`turn`) about its centre, while the control's text and icons stay upright; a bright fill's lighter
+## (`turn`) about its center, while the control's text and icons stay upright; a bright fill's lighter
 ## cel band over its left share, cut on a diagonal; on a panel, ink halftone dots in its top-right
-## corner fading out towards the lower left; on a card, a coloured header block with its band and
+## corner fading out toward the lower left; on a card, a colored header block with its band and
 ## dots, an ink line under it. Pressed, the box moves onto its shadow (`sink`); a raised one moves
 ## with its shadow (`offset`).
 ##
@@ -37,14 +37,14 @@ const KEPT := 8
 @export var fill: Color = Color.WHITE
 ## The lighter band over the left share; transparent for none.
 @export var band: Color = Color.TRANSPARENT
-## The border's width, in pixels, and its colour: ink, but for a selected card's cyan.
+## The border's width, in pixels, and its color: ink, but for a selected card's cyan.
 @export var border: float = 4.0
 @export var border_color: Color = Hud.INK
 ## The hard shadow's offset; zero for none.
 @export var shadow: Vector2 = Vector2.ZERO
 ## Degrees: negative leans the box right at the top, as italics do.
 @export var slant: float = 0.0
-## Degrees, clockwise, about the box's centre.
+## Degrees, clockwise, about the box's center.
 @export var turn: float = 0.0
 ## The box with its shadow moved (a raised tab), and the box alone moved onto its shadow (pressed).
 @export var offset: Vector2 = Vector2.ZERO
@@ -136,12 +136,12 @@ static func slab(pen: HudIcon.Pen, place: Transform2D, rect: Rect2, slant_degree
 		pen.add_stroke(at * corners(local.grow(-width / 2.0)), width, Hud.INK, true)
 
 
-## The map from a box's own space, centred on its middle, to its place: slanted by `slant_degrees`
-## (CSS's skewX), turned by `turn_degrees` and moved to `centre`.
-static func frame(centre: Vector2, slant_degrees: float, turn_degrees: float) -> Transform2D:
+## The map from a box's own space, centered on its middle, to its place: slanted by `slant_degrees`
+## (CSS's skewX), turned by `turn_degrees` and moved to `center`.
+static func frame(center: Vector2, slant_degrees: float, turn_degrees: float) -> Transform2D:
 	var skewed := Transform2D(Vector2(1, 0), Vector2(tan(deg_to_rad(slant_degrees)), 1), Vector2.ZERO)
 	var place := skewed.rotated(deg_to_rad(turn_degrees))
-	place.origin = centre
+	place.origin = center
 	return place
 
 

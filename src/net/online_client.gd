@@ -34,7 +34,7 @@ extends Node
 ## attack this device began and never submitted, the game having been killed or the server gone, is
 ## submitted with the commands noted as soon as there is a session.
 ##
-## **A revenge** is scouted and begun by the same calls, with the id of the defence it avenges, a row of battle_log
+## **A revenge** is scouted and begun by the same calls, with the id of the defense it avenges, a row of battle_log
 ## (RevengeRules.check says which can be); the log is read again after it, since the row says so from then on.
 ##
 ## **The chat** of the player's alliance is `chat` (OnlineChat), which this keeps in its room, and the units its
@@ -140,7 +140,7 @@ var targets_refresh_at: int = 0
 var battle_log: Array = []
 ## The league's board as it last came: LeagueRules.board's answer, {} before.
 var board: Dictionary = {}
-## The defences the player has been told of (told_defences), by attack id, as far as the log still has them; and
+## The defenses the player has been told of (told_defenses), by attack id, as far as the log still has them; and
 ## what the base lost to each they have not (note_losses), by attack id, oldest first. In the device's file.
 var _told: Array = []
 var _losses: Dictionary = {}
@@ -203,7 +203,7 @@ var _is_claim_kept: bool = false
 ## How often a device had put a base at the server (its `rev` less its `seq`) when this one was last in step, below 0
 ## where the server had lost the one before; NEVER_KNOWN for never. In the device's file.
 var _known: int = NEVER_KNOWN
-## Raids of the time away are still being fought at the server (_set_raided); and there may be defences that the
+## Raids of the time away are still being fought at the server (_set_raided); and there may be defenses that the
 ## log here has not.
 var _raided: bool = false
 var _log_behind: bool = false
@@ -667,7 +667,7 @@ func _apply(events: Array) -> bool:
 	if fresh.is_empty():
 		return true
 	_dirty = true
-	_log_behind = _log_behind or fresh.any(func(event: Dictionary) -> bool: return event["op"] == "defence_loss")
+	_log_behind = _log_behind or fresh.any(func(event: Dictionary) -> bool: return event["op"] == "defense_loss")
 	_note_charge(fresh)
 	base_events.emit(fresh)
 	# Another base may have taken its place in between.
@@ -733,7 +733,7 @@ func _find_targets(refresh: bool) -> void:
 		targets_changed.emit()
 
 
-## Asks what can be seen of a player's base (scouted, scout_failed): one offered, or, with the id of a defence in
+## Asks what can be seen of a player's base (scouted, scout_failed): one offered, or, with the id of a defense in
 ## `revenge`, whoever made that attack: then it is refused for all an attack on them would be now but a missing army
 ## (a shield, the Command Center range, ...), and the revenge is left.
 func scout(user_id: String, revenge: String = "") -> void:
@@ -763,7 +763,7 @@ func _renew_offer(reason: String, revenge: String) -> void:
 		await _find_targets(false)
 
 
-## `body` with the defence to avenge, when there is one.
+## `body` with the defense to avenge, when there is one.
 static func _aimed(body: Dictionary, revenge: String) -> Dictionary:
 	if revenge != "":
 		body["revenge"] = revenge
@@ -834,7 +834,7 @@ func _charged() -> Dictionary:
 
 
 ## Begins an attack on a player (attack_ready, attack_failed), the base sent first so the server knows
-## the army. With the id of a defence in `revenge` it avenges that one, which is used up as it begins.
+## the army. With the id of a defense in `revenge` it avenges that one, which is used up as it begins.
 func begin_attack(user_id: String, revenge: String = "") -> void:
 	_run(_begin.bind(user_id, revenge))
 
@@ -958,7 +958,7 @@ func _read_log() -> void:
 	var rows: Array = result.payload["objects"].map(func(object: Dictionary) -> Dictionary: return object["value"])
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a["at"] > b["at"] or a["at"] == b["at"] and a["attack_id"] < b["attack_id"])
-	# A defence is told of even when the log had it before the base did.
+	# A defense is told of even when the log had it before the base did.
 	if rows != battle_log or _log_behind:
 		_log_behind = false
 		battle_log = rows
@@ -970,16 +970,16 @@ func is_raided() -> bool:
 	return _raided
 
 
-## The log's rows of attacks on this player that they have not been told of (told_defences), newest first, each
+## The log's rows of attacks on this player that they have not been told of (told_defenses), newest first, each
 ## with "lost": what this base lost to it (note_losses), {} when it never had the event, another having taken
 ## its place. The row's own "loot" is what the raider took, by the server's reckoning.
-func untold_defences() -> Array:
+func untold_defenses() -> Array:
 	return battle_log.filter(func(row: Dictionary) -> bool:
-		return row["side"] == "defence" and not _told.has(row["attack_id"])).map(
+		return row["side"] == "defense" and not _told.has(row["attack_id"])).map(
 		func(row: Dictionary) -> Dictionary: return row.merged({"lost": _losses.get(row["attack_id"], {})}, true))
 
 
-## What the base lost to each defence it has just been given the event of, {attack id: {resource: amount}}, as it
+## What the base lost to each defense it has just been given the event of, {attack id: {resource: amount}}, as it
 ## was measured: kept in the device's file until the player is told. Before the base is saved with the
 ## events: a game killed in between finds the base without them and measures again.
 func note_losses(losses: Dictionary) -> void:
@@ -989,9 +989,9 @@ func note_losses(losses: Dictionary) -> void:
 	_write_device()
 
 
-## The player has been told of `rows` (untold_defences gave them) and of no other, however many more the log
+## The player has been told of `rows` (untold_defenses gave them) and of no other, however many more the log
 ## has by now: kept in the device's file, so that no later start tells of one again.
-func told_defences(rows: Array) -> void:
+func told_defenses(rows: Array) -> void:
 	var ids := rows.map(func(row: Dictionary) -> String: return row["attack_id"])
 	for id: String in ids:
 		_losses.erase(id)
@@ -1113,7 +1113,7 @@ func alliance_seen(alliance_id: String) -> Dictionary:
 
 
 ## Founds an alliance (alliance_done, alliance_failed), the base sent first so the server knows the Beacon and
-## the stores; what it costs comes as an event. `emblem` is {"shape", "colour"}.
+## the stores; what it costs comes as an event. `emblem` is {"shape", "color"}.
 func found_alliance(name: String, description: String, open: bool, emblem: Dictionary) -> void:
 	_run(_act.bind("found", {"name": name, "description": description, "open": open, "emblem": emblem}, true))
 
@@ -1270,7 +1270,7 @@ func _fetch_replay(attack_id: String) -> void:
 # --- The device's file ---------------------------------------------------------------
 
 ## This device's id, random and kept, since the operating system's own is missing or shared on some
-## devices, the attack it has open and the defences it has told of. A file that cannot be read, or holds an id no server would
+## devices, the attack it has open and the defenses it has told of. A file that cannot be read, or holds an id no server would
 ## take, gets a new one, which is a new account; an attack that is not one is dropped.
 func _load_device() -> void:
 	var data := {}

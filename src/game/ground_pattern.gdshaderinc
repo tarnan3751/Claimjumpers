@@ -1,6 +1,6 @@
 // A planet's ground pattern over its marks (BaseView, from its Biome; docs/reference/art-style.md,
 // **A planet's land**), shared by the ground and the terrain, in world space on the field's cells
-// carried outwards, so it runs on unbroken under the kerb. The home sets none of it: its strengths
+// carried outward, so it runs on unbroken under the curb. The home sets none of it: its strengths
 // are 0 and nothing here is drawn.
 // - Ripples: crests across `ripple_dir`, `ripple.y` units apart, wandering by `ripple.w` periods on a
 //   value noise, each a dark band `ripple.z` of the period wide with a light band after it, broken

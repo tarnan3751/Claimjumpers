@@ -126,9 +126,9 @@ func begin_place(type: String) -> void:
 	base_view.add_child(_ghost)
 	_show_grid()
 	var start := Vector2i(state.grid.width / 2, state.grid.height / 2)
-	var centre: Variant = camera.ground_point(camera.get_viewport().get_visible_rect().size * 0.5)
-	if typeof(centre) == TYPE_VECTOR3:
-		start = base_view.footprint_cell_at(centre, size)
+	var center: Variant = camera.ground_point(camera.get_viewport().get_visible_rect().size * 0.5)
+	if typeof(center) == TYPE_VECTOR3:
+		start = base_view.footprint_cell_at(center, size)
 	# Already on its first cell, so it starts without a tick.
 	_ghost_cell = _clamp_cell(_find_free_cell(start, size), size)
 	_set_ghost_cell(_ghost_cell)

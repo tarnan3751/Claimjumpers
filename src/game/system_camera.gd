@@ -35,7 +35,7 @@ const GLIDE_STOP := 0.05
 const GLIDE_FOLLOW := 0.5
 ## How long an owed relax takes when the finger that interrupted it lets go.
 const RELAX_SECONDS := 0.3
-## How many binary steps a fit takes, and its rounds of centring.
+## How many binary steps a fit takes, and its rounds of centering.
 const FIT_STEPS := 28
 const FIT_ROUNDS := 4
 ## The farthest a fit looks.
@@ -194,7 +194,7 @@ func release() -> void:
 
 
 ## Moves the view so the plane under the finger follows the finger. Only a held drag's pans count
-## towards the glide's speed; any other (two fingers, a trackpad) ends an ease or a glide.
+## toward the glide's speed; any other (two fingers, a trackpad) ends an ease or a glide.
 func pan(screen_pos: Vector2, screen_delta: Vector2) -> void:
 	if not _holding and (_ease_at >= 0.0 or _gliding):
 		_ease_at = -1.0
@@ -324,22 +324,22 @@ func project(point: Vector3, at_focus: Vector3, at_distance: float, view: Vector
 
 
 ## A sphere's screen radius in pixels, were the view at `at_focus` and `at_distance`.
-func screen_radius(centre: Vector3, radius: float, at_focus: Vector3, at_distance: float, view: Vector2) -> float:
-	var middle := project(centre, at_focus, at_distance, view)
-	return project(centre + _basis.x * radius, at_focus, at_distance, view).distance_to(middle)
+func screen_radius(center: Vector3, radius: float, at_focus: Vector3, at_distance: float, view: Vector2) -> float:
+	var middle := project(center, at_focus, at_distance, view)
+	return project(center + _basis.x * radius, at_focus, at_distance, view).distance_to(middle)
 
 
-## The view (its focus and distance, as x, y, z and w) that frames the spheres at `centres` of
+## The view (its focus and distance, as x, y, z and w) that frames the spheres at `centers` of
 ## `radii` inside `room`, a rect of a screen of `view` pixels, as large as they fit (no nearer than
-## min_distance, or `nearest` when given), centred in it, each with `below` pixels kept under it (its
+## min_distance, or `nearest` when given), centered in it, each with `below` pixels kept under it (its
 ## label's room). Spheres project round enough at this field of view that each is taken as its
-## centre's point give or take its screen radius.
-func fit(centres: PackedVector3Array, radii: PackedFloat32Array, room: Rect2, view: Vector2,
+## center's point give or take its screen radius.
+func fit(centers: PackedVector3Array, radii: PackedFloat32Array, room: Rect2, view: Vector2,
 		below: float = 0.0, nearest: float = -1.0) -> Vector4:
 	var at := Vector3.ZERO
-	for centre: Vector3 in centres:
-		at += centre
-	at /= maxf(centres.size(), 1)
+	for center: Vector3 in centers:
+		at += center
+	at /= maxf(centers.size(), 1)
 	at.y = 0.0
 	var far := FIT_FARTHEST
 	for pass_index: int in FIT_ROUNDS:
@@ -347,7 +347,7 @@ func fit(centres: PackedVector3Array, radii: PackedFloat32Array, room: Rect2, vi
 		var high := FIT_FARTHEST
 		for step: int in FIT_STEPS:
 			var middle := (low + high) * 0.5
-			var box := _extent(centres, radii, at, middle, view, below)
+			var box := _extent(centers, radii, at, middle, view, below)
 			if box.size.x <= room.size.x and box.size.y <= room.size.y:
 				high = middle
 			else:
@@ -355,19 +355,19 @@ func fit(centres: PackedVector3Array, radii: PackedFloat32Array, room: Rect2, vi
 		far = high
 		# Slide the focus so the spheres' box sits in the middle of the room: the plane's offset
 		# between the screen's points that far apart, at the distance found.
-		var box := _extent(centres, radii, at, far, view, below)
+		var box := _extent(centers, radii, at, far, view, below)
 		var shift := room.get_center() - box.get_center()
 		at += _plane_offset(view * 0.5, view * 0.5 - shift, at, far, view)
 	return Vector4(at.x, 0.0, at.z, far)
 
 
 ## The screen box of the spheres were the view at `at_focus` and `at_distance`.
-func _extent(centres: PackedVector3Array, radii: PackedFloat32Array, at_focus: Vector3, at_distance: float,
+func _extent(centers: PackedVector3Array, radii: PackedFloat32Array, at_focus: Vector3, at_distance: float,
 		view: Vector2, below: float) -> Rect2:
 	var box := Rect2()
-	for i: int in centres.size():
-		var middle := project(centres[i], at_focus, at_distance, view)
-		var reach := screen_radius(centres[i], radii[i], at_focus, at_distance, view)
+	for i: int in centers.size():
+		var middle := project(centers[i], at_focus, at_distance, view)
+		var reach := screen_radius(centers[i], radii[i], at_focus, at_distance, view)
 		var disc := Rect2(middle - Vector2.ONE * reach, Vector2(reach * 2.0, reach * 2.0 + below))
 		box = disc if i == 0 else box.merge(disc)
 	return box
@@ -393,7 +393,7 @@ func _plane_point(screen: Vector2, at_focus: Vector3, at_distance: float, view: 
 
 
 ## The focus that puts `point` (on the plane) at screen point `spot` from `at_distance`.
-func centre_at(point: Vector3, spot: Vector2, at_distance: float, view: Vector2) -> Vector3:
+func center_at(point: Vector3, spot: Vector2, at_distance: float, view: Vector2) -> Vector3:
 	return point - _plane_offset(view * 0.5, spot, point, at_distance, view)
 
 

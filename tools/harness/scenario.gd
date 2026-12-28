@@ -63,7 +63,7 @@ func screenshot(name: String, may_repeat: bool = false) -> void:
 ## as one PNG (four frames to a row, each 640x360), numbered with the screenshots. The log line
 ## gives the gaps measured, the camera's size and how many frames repeat the one before. Headless
 ## runs log and skip it. A strip is one shot for the guard against repeated frames. `crop` takes
-## the centre half of the window each way, for a close subject (frame_span's `crop`).
+## the center half of the window each way, for a close subject (frame_span's `crop`).
 func strip(name: String, count: int, step_ms: int, crop: bool = false) -> void:
 	await harness.strip(name, count, step_ms, crop)
 
@@ -81,20 +81,20 @@ func release_clock() -> void:
 	Motion.fix_clock(-1.0)
 
 
-## Sets the camera to `size` with `world_pos` at the screen's centre, so every close-up is framed
+## Sets the camera to `size` with `world_pos` at the screen's center, so every close-up is framed
 ## the same way. A size under the camera's own closest zoom (IsoCamera.MIN_ZOOM_SIZE) is set
 ## directly, as no gesture can.
 func frame_world(main: MainScript, size: float, world_pos: Vector3) -> void:
-	var centre := main.get_viewport().get_visible_rect().size * 0.5
-	main.camera.zoom_at(main.camera.size / maxf(size, IsoCamera.MIN_ZOOM_SIZE), centre)
+	var center := main.get_viewport().get_visible_rect().size * 0.5
+	main.camera.zoom_at(main.camera.size / maxf(size, IsoCamera.MIN_ZOOM_SIZE), center)
 	main.camera.size = size
-	main.camera.pan(centre, centre - main.camera.unproject_position(world_pos))
+	main.camera.pan(center, center - main.camera.unproject_position(world_pos))
 
 
-## Frames `a` and `b` together: the camera centred between them, sized so the tile shows their
+## Frames `a` and `b` together: the camera centered between them, sized so the tile shows their
 ## projected span (the larger of its height and its width over the screen's aspect) plus
 ## `margin`, and at least `minimum`, in world units of the view's height; twice that when the
-## strip will crop the centre half of the window (`crop`). Returns the camera size set.
+## strip will crop the center half of the window (`crop`). Returns the camera size set.
 func frame_span(main: MainScript, a: Vector3, b: Vector3, margin: float, minimum: float, crop: bool = false) -> float:
 	var middle := (a + b) * 0.5
 	frame_world(main, main.camera.size, middle)
@@ -114,8 +114,8 @@ func frame_settled(main: MainScript, size: float, world_pos: Vector3, seconds: f
 	await frames(count)
 
 
-## Zooms the camera to `size` about the screen's centre and pans `world_pos` to the screen's
-## `share` (its centre by default) through the calls a pinch and a drag make, so the size stays
+## Zooms the camera to `size` about the screen's center and pans `world_pos` to the screen's
+## `share` (its center by default) through the calls a pinch and a drag make, so the size stays
 ## within the camera's own zoom range (frame_world sets it directly).
 func zoom_to(main: MainScript, size: float, world_pos: Vector3, share: Vector2 = Vector2(0.5, 0.5)) -> void:
 	var screen := main.get_viewport().get_visible_rect().size
@@ -124,7 +124,7 @@ func zoom_to(main: MainScript, size: float, world_pos: Vector3, share: Vector2 =
 	main.camera.pan(spot, spot - main.camera.unproject_position(world_pos))
 
 
-## Centres the view on `at` at camera size `size` (zoom_to), then screenshots it as `name` once the
+## Centers the view on `at` at camera size `size` (zoom_to), then screenshots it as `name` once the
 ## window has caught up.
 func shot_at(main: MainScript, name: String, at: Vector3, size: float) -> void:
 	zoom_to(main, size, at)
@@ -165,7 +165,7 @@ func open_build_menu(main: MainScript) -> void:
 	check(hud.is_menu_open(), "the Build button opened the build panel")
 
 
-## Taps the ground at the centre of `cell`, the way a finger would: through WorldInput's
+## Taps the ground at the center of `cell`, the way a finger would: through WorldInput's
 ## tapped signal, so PlacementController handles it exactly as a real tap.
 func tap_cell(main: MainScript, cell: Vector2i) -> void:
 	var screen_pos: Vector2 = main.camera.unproject_position(main.base_view.cell_to_world(cell, 1))

@@ -1,29 +1,29 @@
 class_name Weapons
 extends RefCounted
-## How each defence, trap and unit attacks in the battle view (docs/reference/battle-view.md,
+## How each defense, trap and unit attacks in the battle view (docs/reference/battle-view.md,
 ## **Weapons**): one record a type id, read by BattleView and BattleUnits when a shot, a shell, a
 ## hit, a spring or a death comes from the sim, and drawn by BattleEffects. The sim decides what
-## hits what and when; a record decides only how it looks: the projectile (`kind`, its colour and
+## hits what and when; a record decides only how it looks: the projectile (`kind`, its color and
 ## size, its speed or arc, a burst of several for one hit, its trail), the flash at the muzzle,
 ## the sockets a shot leaves in turn, the impact where it lands and the fake light under it (a
-## glow decal on the ground, no light node), the kick an aiming defence's head takes on a shot
+## glow decal on the ground, no light node), the kick an aiming defense's head takes on a shot
 ## (BuildingView.fired), and how a unit of the type dies (timed by BattleUnits.death_seconds).
 ##
 ## Presentation only, so it lives in code rather than in data/: the server never reads it. Every
 ## type in the catalog that attacks, springs, shields or self-destructs has an entry (the
-## anim_defences scenario checks it); of() gives a type with none a record that draws nothing.
+## anim_defenses scenario checks it); of() gives a type with none a record that draws nothing.
 
 ## What leaves the weapon. BOLT, LASER, TRACER, PLASMA, BALL and SHELL are glowing bolts of their
 ## own size (a straight flight at `speed`, or an arc); MISSILE and BOMB their own meshes (a lofted
 ## arc with a flame; a fall from the bay); STREAK and BEAM a stretched glow between the two ends
 ## (an instant streak fading in STREAK_SECONDS; a beam held `hold` seconds); LIGHTNING the arc
-## tower's; PULSE a ring travelling to the target; VORTEX the gravity well's beam to each air unit
+## tower's; PULSE a ring traveling to the target; VORTEX the gravity well's beam to each air unit
 ## it holds; MELEE a blow at the building's side; CHARGE the breacher's blast. The traps: MINE,
 ## FLAK_MINE, MEGA_MINE, GRAV_TRAP. SHIELD draws its dome (BattleEffects.add_shield), NONE nothing.
 enum Kind { NONE, BOLT, LASER, TRACER, PLASMA, BALL, SHELL, MISSILE, BOMB, STREAK, BEAM, LIGHTNING,
 	PULSE, VORTEX, MELEE, CHARGE, MINE, FLAK_MINE, MEGA_MINE, GRAV_TRAP, SHIELD }
-## What a projectile leaves behind in flight: grey smoke puffs, glowing wisps of its colour, or
-## sparkles (small stars of its trail colour, shrinking away: a comet's tail, a top tier's).
+## What a projectile leaves behind in flight: gray smoke puffs, glowing wisps of its color, or
+## sparkles (small stars of its trail color, shrinking away: a comet's tail, a top tier's).
 enum Trail { NONE, SMOKE, GLOW, STARS }
 ## The muzzle flash: a comic star, or a ring swelling (a lens, a coil, a chamber).
 enum Flash { NONE, STAR, RING }
@@ -37,7 +37,7 @@ enum Impact { NONE, SPARKS, RING, BLAST_S, BLAST_M, BLAST_L, AIR_BURST, SPLASH, 
 ## spirals down, a blast where it ends), a small blast.
 enum Death { NONE, WRECK, CRASH, BLAST }
 
-## The colours the kit has no name for: the plasma mortar's violet, the flak's tracers, the ion
+## The colors the kit has no name for: the plasma mortar's violet, the flak's tracers, the ion
 ## weapons' white-hot cyan, a missile's flame, a blast's core and its rim, smoke and dust.
 const PLASMA_VIOLET := Color("c77dff")
 const FLAK_YELLOW := Color("ffe14d")
@@ -49,10 +49,10 @@ const SMOKE := Color("6c6290")
 const DARK_SMOKE := Color("2e2b3a")
 const DUST := Color("c9c2e0")
 const TRACER_CYAN := Color("b8ffe8")
-## The orbital cannon's comet: the ion weapons' white-hot cyan towards the energy cyan of its coils.
+## The orbital cannon's comet: the ion weapons' white-hot cyan toward the energy cyan of its coils.
 const COMET := Color("99f2ff")
 
-const DEFENCE_MUZZLES: Array[String] = ["muzzle", "muzzle_2", "muzzle_3", "muzzle_4"]
+const DEFENSE_MUZZLES: Array[String] = ["muzzle", "muzzle_2", "muzzle_3", "muzzle_4"]
 ## The missile battery's tubes, as many as its biggest launcher has (twenty at L7): its shots leave
 ## them in turn along the tip lamps' chase, as many as the model has.
 const MISSILE_TUBES: Array[String] = ["muzzle", "muzzle_2", "muzzle_3", "muzzle_4", "muzzle_5", "muzzle_6", "muzzle_7",
@@ -73,9 +73,9 @@ const DEFAULT := {
 	"death": Death.NONE, "hold": 0.0, "blast": BLAST_RIM, "blast_height": 1.0, "debris": 0,
 }
 const TABLE := {
-	# The defences.
-	"laser_turret": {"kind": Kind.LASER, "color": MaterialKit.DEFENCE, "width": 0.16, "length": 1.5, "speed": 40.0,
-		"flash": 0.36, "sockets": DEFENCE_MUZZLES, "impact": Impact.SPARKS, "impact_size": 0.45, "light": 0.5,
+	# The defenses.
+	"laser_turret": {"kind": Kind.LASER, "color": MaterialKit.DEFENSE, "width": 0.16, "length": 1.5, "speed": 40.0,
+		"flash": 0.36, "sockets": DEFENSE_MUZZLES, "impact": Impact.SPARKS, "impact_size": 0.45, "light": 0.5,
 		"recoil": 0.28},
 	"missile_battery": {"kind": Kind.MISSILE, "color": FLAME_ORANGE, "width": 1.8, "speed": 9.0, "arc": 0.25,
 		"trail": Trail.SMOKE, "flash": 0.32, "sockets": MISSILE_TUBES, "impact": Impact.BLAST_M,
@@ -167,32 +167,32 @@ class Weapon:
 	var flash := 0.0
 	var flash_shape: Flash = Flash.STAR
 	## The sockets shots leave in turn, one a shot from the first; none: the model's middle or
-	## the defence's top.
+	## the defense's top.
 	var sockets: Array[String] = []
 	var impact: Impact = Impact.NONE
 	var impact_size := 0.3
 	## The glow decal's radius under a blast or a flash (0 for none).
 	var light := 0.0
-	## How far an aiming defence's head kicks back along its muzzle on a shot (world units,
+	## How far an aiming defense's head kicks back along its muzzle on a shot (world units,
 	## BuildingView.fired); 0, no kick. A unit's kick is its rig's (Rig.SLIDE, AIM), not this.
 	var recoil := 0.0
 	var death: Death = Death.NONE
 	## A beam's hold (seconds of battle).
 	var hold := 0.0
 	## A blast's own look (BattleEffects.blast): the fireball it cools to, its rings' and chunks'
-	## colour; how tall its fireballs stand for their width; chunks it throws in that colour (0 none
+	## color; how tall its fireballs stand for their width; chunks it throws in that color (0 none
 	## beyond a big blast's own).
 	var blast := BLAST_RIM
 	var blast_height := 1.0
 	var debris := 0
-	## The colour of a glowing trail's wisps: the shot's own, or its tier's (of()).
+	## The color of a glowing trail's wisps: the shot's own, or its tier's (of()).
 	var trail_color := Color.WHITE
 
 
-## A defence's shot grows with its building's tier (BuildingModels.tier_of: Base 0 to Crown 4), so
+## A defense's shot grows with its building's tier (BuildingModels.tier_of: Base 0 to Crown 4), so
 ## an upgrade shows in what it fires: its width, length, muzzle flash, impact and light
 ## TIER_GROWTH more a tier; a bolt from the Obsidian tier on trails sparkles of its tier's
-## colour (TIER_TRAILS), its weapon's colour kept in the bolt. The gravity well's vortex keeps its
+## color (TIER_TRAILS), its weapon's color kept in the bolt. The gravity well's vortex keeps its
 ## size at every tier.
 const TIER_GROWTH := 0.12
 const TIER_TRAILS: Array[Color] = [Color.WHITE, Color.WHITE, Color.WHITE, Color("b48cff"), Color("f2b134")]
@@ -201,7 +201,7 @@ const TRAIL_FROM_TIER := 3
 static var _cache: Dictionary[String, Weapon] = {}
 
 
-## The record of `type` (a building or unit type id) at `tier` (a defence's; 0, Base, for a unit),
+## The record of `type` (a building or unit type id) at `tier` (a defense's; 0, Base, for a unit),
 ## built once a (type, tier); a record of Kind.NONE for a type with none.
 static func of(type: String, tier: int = 0) -> Weapon:
 	var key := type if tier == 0 else "%s/%d" % [type, tier]

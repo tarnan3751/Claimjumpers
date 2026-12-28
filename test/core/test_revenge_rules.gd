@@ -12,33 +12,33 @@ func before_each() -> void:
 	catalog = Fixtures.online_catalog()
 
 
-func test_a_defence_can_be_avenged_until_its_time_is_up() -> void:
-	assert_eq(RevengeRules.check(catalog, _defence(), "bob", NOW), "")
-	assert_eq(RevengeRules.check(catalog, _defence(), "bob", NOW + 5999), "")
-	assert_eq(RevengeRules.check(catalog, _defence(), "bob", NOW + 6000), RevengeRules.ERR_OVER)
-	assert_eq(RevengeRules.check(catalog, _defence(), "bob", NOW - 50), "", "a clock set back since")
+func test_a_defense_can_be_avenged_until_its_time_is_up() -> void:
+	assert_eq(RevengeRules.check(catalog, _defense(), "bob", NOW), "")
+	assert_eq(RevengeRules.check(catalog, _defense(), "bob", NOW + 5999), "")
+	assert_eq(RevengeRules.check(catalog, _defense(), "bob", NOW + 6000), RevengeRules.ERR_OVER)
+	assert_eq(RevengeRules.check(catalog, _defense(), "bob", NOW - 50), "", "a clock set back since")
 	for stars: int in 4:
-		assert_eq(RevengeRules.check(catalog, _defence({"stars": stars}), "bob", NOW), "", "whatever it cost")
+		assert_eq(RevengeRules.check(catalog, _defense({"stars": stars}), "bob", NOW), "", "whatever it cost")
 
 
 func test_what_is_no_right_to_a_revenge() -> void:
-	assert_eq(RevengeRules.check(catalog, {}, "bob", NOW), RevengeRules.ERR_NO_DEFENCE)
-	assert_eq(RevengeRules.check(catalog, _defence(), "cat", NOW), RevengeRules.ERR_NO_DEFENCE)
-	assert_eq(RevengeRules.check(catalog, _defence({"opponent": ""}), "", NOW), RevengeRules.ERR_NO_DEFENCE)
-	assert_eq(RevengeRules.check(catalog, _defence({"side": "attack"}), "bob", NOW), RevengeRules.ERR_NO_DEFENCE)
-	assert_eq(RevengeRules.check(catalog, _defence({"revenge": true}), "bob", NOW), RevengeRules.ERR_ANSWERED)
-	assert_eq(RevengeRules.check(catalog, _defence({"revenged": "x9"}), "bob", NOW), RevengeRules.ERR_TAKEN)
+	assert_eq(RevengeRules.check(catalog, {}, "bob", NOW), RevengeRules.ERR_NO_DEFENSE)
+	assert_eq(RevengeRules.check(catalog, _defense(), "cat", NOW), RevengeRules.ERR_NO_DEFENSE)
+	assert_eq(RevengeRules.check(catalog, _defense({"opponent": ""}), "", NOW), RevengeRules.ERR_NO_DEFENSE)
+	assert_eq(RevengeRules.check(catalog, _defense({"side": "attack"}), "bob", NOW), RevengeRules.ERR_NO_DEFENSE)
+	assert_eq(RevengeRules.check(catalog, _defense({"revenge": true}), "bob", NOW), RevengeRules.ERR_ANSWERED)
+	assert_eq(RevengeRules.check(catalog, _defense({"revenged": "x9"}), "bob", NOW), RevengeRules.ERR_TAKEN)
 	for part: String in ["attack_id", "side", "opponent", "at"]:
-		var without := _defence()
+		var without := _defense()
 		without.erase(part)
-		assert_eq(RevengeRules.check(catalog, without, "bob", NOW), RevengeRules.ERR_NO_DEFENCE, "no " + part)
+		assert_eq(RevengeRules.check(catalog, without, "bob", NOW), RevengeRules.ERR_NO_DEFENSE, "no " + part)
 		for junk: Variant in [null, 1.5, -1, 1e300, true, [], {}]:
-			assert_eq(RevengeRules.check(catalog, _defence({part: junk}), "bob", NOW), RevengeRules.ERR_NO_DEFENCE, "%s %s" % [part, junk])
+			assert_eq(RevengeRules.check(catalog, _defense({part: junk}), "bob", NOW), RevengeRules.ERR_NO_DEFENSE, "%s %s" % [part, junk])
 
 
 func test_a_revenge_is_used_up_as_it_begins() -> void:
 	var world := _world()
-	var row := _defence()
+	var row := _defense()
 	var before := JSON.stringify([world, row])
 	var plain := _begin(world, {})
 	var answer := _begin(world, row)
@@ -47,7 +47,7 @@ func test_a_revenge_is_used_up_as_it_begins() -> void:
 	assert_eq(answer["attack"]["revenge_of"], "x1")
 	assert_eq((answer["writes"] as Array).size(), 4)
 	assert_eq(answer["writes"][3], {"collection": "battle_log", "key": "x1", "user_id": "ann",
-		"value": _defence({"revenged": "x2"})})
+		"value": _defense({"revenged": "x2"})})
 	assert_eq(RevengeRules.check(catalog, answer["writes"][3]["value"], "bob", NOW), RevengeRules.ERR_TAKEN)
 	# But for that it is the attack it would have been.
 	assert_eq(JSON.stringify(answer["writes"].slice(1, 3)), JSON.stringify(plain["writes"].slice(1)))
@@ -70,8 +70,8 @@ func test_a_refused_beginning_leaves_the_revenge() -> void:
 	for code: String in cases:
 		var world := _world()
 		cases[code].call(world)
-		assert_eq(_begin(world, _defence()), {"error": code, "writes": [], "events": [], "attack": {}}, code)
-	for row: Dictionary in [_defence({"revenged": "x9"}), _defence({"revenge": true}), _defence({"at": NOW - 6000}), _defence({"opponent": "cat"})]:
+		assert_eq(_begin(world, _defense()), {"error": code, "writes": [], "events": [], "attack": {}}, code)
+	for row: Dictionary in [_defense({"revenged": "x9"}), _defense({"revenge": true}), _defense({"at": NOW - 6000}), _defense({"opponent": "cat"})]:
 		var answer := _begin(_world(), row)
 		assert_eq([answer["error"], answer["writes"]], [RevengeRules.check(catalog, row, "bob", NOW), []])
 		assert_true(answer["error"] != "")
@@ -79,7 +79,7 @@ func test_a_refused_beginning_leaves_the_revenge() -> void:
 
 func test_a_revenge_cannot_be_avenged() -> void:
 	var world := _world()
-	var answer := _begin(world, _defence())
+	var answer := _begin(world, _defense())
 	var guards := {}
 	for write: Dictionary in answer["writes"]:
 		if write["collection"] == "guard":
@@ -94,8 +94,8 @@ func test_a_revenge_cannot_be_avenged() -> void:
 # --- Helpers ---------------------------------------------------------------------
 
 ## Ann's row of bob's attack on her.
-func _defence(change: Dictionary = {}) -> Dictionary:
-	return {"attack_id": "x1", "side": "defence", "opponent": "bob", "opponent_name": "BOB", "stars": 1, "destruction": 50,
+func _defense(change: Dictionary = {}) -> Dictionary:
+	return {"attack_id": "x1", "side": "defense", "opponent": "bob", "opponent_name": "BOB", "stars": 1, "destruction": 50,
 		"loot": {"metal": 5}, "bonus": {}, "points": -12, "battle_rules": "rules-1", "at": NOW}.merged(change, true)
 
 

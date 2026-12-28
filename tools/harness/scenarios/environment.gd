@@ -22,12 +22,12 @@ extends HarnessScenario
 ## start zoom, the far sides at it, the closest on the field, the closest on a point where four of the field texture's
 ## tiles meet (nothing should show where they do), a wider stretch of the field, the perimeter at
 ## the middle of each side, a side and a corner of it at the closest zoom, the widest in the WIDE
-## window and in the WIDER one on the nearest corner (stars beyond the ring, no bare colour), the
+## window and in the WIDER one on the nearest corner (stars beyond the ring, no bare color), the
 ## widest in the WIDEST one on the field's left corner (the sky's haze band beyond the ring's lower
-## left), a crater, an outcrop and the first mesa's wall centred
+## left), a crater, an outcrop and the first mesa's wall centered
 ## (its foot and rim), then the mesa wider, its foot at the closest zoom and its ledge (for the
 ## perimeter, the crater, the outcrop and the mesa the camera's bounds are widened, as a player
-## cannot centre the view off the field).
+## cannot center the view off the field).
 
 const TERRAIN_BUDGET := 40000
 ## How closely the mesas' geometry lies on terrain_height, at its points and at these weights of
@@ -45,7 +45,7 @@ const WIDE := Vector2i(1560, 720)
 const WIDER := Vector2i(1400, 400)
 ## Wider still (4:1), for the sky's haze band beyond the ring's lower left.
 const WIDEST := Vector2i(1600, 400)
-## The field's shade against the ring's in the widest shot: the centres of the field's four
+## The field's shade against the ring's in the widest shot: the centers of the field's four
 ## quarters (clear of the buildings), two flat stretches of the ring, the box averaged round each
 ## in pixels, and how far the two averages may differ in HSL lightness and saturation.
 const FIELD_QUARTERS: Array[Vector3] = [Vector3(-12, 0, -12), Vector3(12, 0, -12), Vector3(12, 0, 12),
@@ -60,7 +60,7 @@ const MACRO_CELLS := 12.0
 const MACRO := 0.06
 ## The step at the field's edge at the start zoom, the focus EDGE_VIEW in from the field's far
 ## corner along each axis (so the two far sides show as far as the start view showed them on the
-## 40x40 field, whose far corner lay that far from its centre): on each side whose strip outside the edge lies
+## 40x40 field, whose far corner lay that far from its center): on each side whose strip outside the edge lies
 ## clear of the perimeter (the two far from the camera, by the screen corner each faces, with its
 ## outward direction), the ground EDGE_IN inside the edge and EDGE_IN outside it, sampled every
 ## EDGE_EVERY cells along the side in a box of EDGE_BOX pixels, and the most the medians of the two
@@ -108,7 +108,7 @@ func run(main: MainScript) -> void:
 		nearest = minf(nearest, (Vector2(absf(at.x), absf(at.z)) - field.end).max(Vector2.ZERO).length())
 	check(nearest >= OUTCROP_GAP, "%d outcrops, the nearest %.1f from the field" % [view.outcrop_spots.size(), nearest])
 	# No rock or rubble vertex within the perimeter's reach out of the field, measured from its own
-	# mesh: along the sides (the kerb's band) and in the corners' quadrants (the cut, the corner
+	# mesh: along the sides (the curb's band) and in the corners' quadrants (the cut, the corner
 	# pylons and their footings). The rocks' placement rule does not ensure it.
 	var reach := Vector2.ZERO
 	for surface: int in perimeter.get_surface_count():
@@ -215,8 +215,8 @@ func run(main: MainScript) -> void:
 	main.camera.bounds = field
 
 
-## Whether the field renders in the ring's shade (docs/reference/art-style.md, **Colour**): the
-## average colour of SHADE_BOX round each of FIELD_QUARTERS and of RING_FLATS on the frame just
+## Whether the field renders in the ring's shade (docs/reference/art-style.md, **Color**): the
+## average color of SHADE_BOX round each of FIELD_QUARTERS and of RING_FLATS on the frame just
 ## shown, each in sRGB, agree within SHADE_L in HSL lightness and SHADE_S in saturation. Each box's
 ## average is first divided by the macro value noise's factor at its middle (_macro), which the
 ## field and the ring share but which lies differently at the two sets of spots, so the check
@@ -269,7 +269,7 @@ func _cell_tone(cell: Vector2) -> float:
 	return fposmod((p.x + p.y) * p.x, 1.0)
 
 
-## Whether the field meets the ring without a step in tone (docs/reference/art-style.md, **Colour**):
+## Whether the field meets the ring without a step in tone (docs/reference/art-style.md, **Color**):
 ## on each of EDGE_SIDES, on the frame just shown, the per-channel median of the boxes EDGE_IN inside
 ## the field's edge and of those EDGE_IN outside it, every EDGE_EVERY cells along the side where
 ## both lie on screen clear of the HUD's controls (_hud_rects), so the marks fall out, differ by

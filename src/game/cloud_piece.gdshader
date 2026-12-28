@@ -15,7 +15,7 @@ render_mode blend_disabled;
 // 20..23), each in a cell twice a bank's each way. Its lower third is a row of four such cells, the
 // first two holding the other large clouds (pieces 24 and 25).
 
-#include "cloud_maths.gdshaderinc"
+#include "cloud_math.gdshaderinc"
 
 const int PIECES = 26;
 const float SHEET = 4.0;

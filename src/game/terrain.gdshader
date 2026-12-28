@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode ambient_light_disabled;
 
 // The terrain ring's body (MaterialKit.terrain; docs/reference/art-style.md, **Environment**): a
-// drawn surface over the per-vertex tint (the vertex colour, which BaseView paints by slope and
+// drawn surface over the per-vertex tint (the vertex color, which BaseView paints by slope and
 // place), lit by toon_common's light() like the buildings and the field. Over the tint, in world
 // space:
 // - the field's grain and its large value noise (field_marks), on the same cells as the field's,
@@ -13,7 +13,7 @@ render_mode ambient_light_disabled;
 //   no two touching tiles look the same; toned and lit from sun_across as on the field;
 // - across slopes between RIPPLES_FROM and RIPPLES_TO degrees, wind ripples: ridges along the
 //   height's contours, so they run across the slope, perpendicular to its fall, each leaning
-//   gently towards the fall on its long side and steeply against it on its short side, those
+//   gently toward the fall on its long side and steeply against it on its short side, those
 //   sides lit or shaded by the way they lean against the sun, with a thin ink line along the
 //   crest on its shaded side, broken into strokes on a value noise of each ripple's own. Their
 //   spacing is RIPPLE_SPACING on a slope of RIPPLE_SLOPE degrees (closer on steeper ground, wider
@@ -37,9 +37,9 @@ uniform vec4 terrain_light : source_color = vec4(0.478, 0.451, 0.89, 1.0);
 uniform vec4 terrain_dark : source_color = vec4(0.243, 0.22, 0.549, 1.0);
 uniform vec4 rock_lit : source_color = vec4(0.463, 0.545, 0.788, 1.0);
 uniform vec4 ink_color : source_color = vec4(0.106, 0.102, 0.18, 1.0);
-// The field's size in cells: the ring's cells are the field's, carried on outwards.
+// The field's size in cells: the ring's cells are the field's, carried on outward.
 uniform vec2 grid_size = vec2(40.0, 40.0);
-// Towards the key light across the ground, in world x and z: BaseView's SUN_ACROSS.
+// Toward the key light across the ground, in world x and z: BaseView's SUN_ACROSS.
 uniform vec2 sun_across = vec2(-0.5, 0.866);
 // How much the marks show (a planet's ground may hold them back; the home's is 1), and how many
 // units a tile of them spans.
@@ -100,7 +100,7 @@ void vertex() {
 }
 
 // How far a lean `lean` (x along the face, y down it, from the rock texture) on a face whose
-// texture runs along `along` leans towards the sun `sun`.
+// texture runs along `along` leans toward the sun `sun`.
 float face_lit(vec2 lean, vec3 along, vec3 sun) {
 	return dot(lean.x * along - lean.y * vec3(0.0, 1.0, 0.0), sun);
 }

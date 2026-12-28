@@ -39,7 +39,7 @@ var place: Vector2
 var radius: float
 
 
-## How far from its planet's centre anything on it or round it reaches, world units.
+## How far from its planet's center anything on it or round it reaches, world units.
 func reach() -> float:
 	if kind == PLAYER:
 		return PlanetModels.player_reach(radius)

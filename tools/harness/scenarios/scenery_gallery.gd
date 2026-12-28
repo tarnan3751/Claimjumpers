@@ -5,15 +5,15 @@ extends HarnessScenario
 ## Checks, headless as well: every prop in every variant, for SEEDS seeds of its kind's planets, keeps
 ## under its role's triangle budget (SceneryModels.BUDGETS), reaches no lower than SINK under its
 ## origin, and stays within the footprint radius and the height its INFO states; the same arguments
-## build the same arrays (vertices, colours and flags) twice (on two planets a kind); every prop with a
+## build the same arrays (vertices, colors and flags) twice (on two planets a kind); every prop with a
 ## moving or pulsing part is stamped Surf.SPREAD on every vertex; its three variants differ from each
 ## other, and two planets' seeds give two different builds; a scale scales its measures; two planets
-## of a kind give different colours; and BATCH instances of a floating prop in one MultiMesh stand on
+## of a kind give different colors; and BATCH instances of a floating prop in one MultiMesh stand on
 ## as many spread buckets.
 ##
 ## Rendered, the screenshots:
 ## - "kind-<name>": a kind's sheet at the battle camera's angle and the battle's zoom (BATTLE_SIZE):
-##   two planets of the kind side by side, each on a ground patch in its landscape's colours with its
+##   two planets of the kind side by side, each on a ground patch in its landscape's colors with its
 ##   planet model inset over it; each block a row per prop (landmark at the back) and a column per
 ##   variant, a Cadet Academy and three units beside it for scale.
 ## - "kind-<name>-<k>": each planet's block closer (CLOSE_SIZE).
@@ -62,7 +62,7 @@ func run(main: MainScript) -> void:
 	for kind: String in SceneryModels.KINDS:
 		seeds[kind] = _seeds_of(kind, SEEDS)
 	_check_props(seeds)
-	_check_colours(seeds)
+	_check_colors(seeds)
 	fix_clock(CLOCK)
 	for kind: String in SceneryModels.KINDS:
 		var two: Array[int] = []
@@ -84,7 +84,7 @@ func _seeds_of(kind: String, count: int) -> Array[int]:
 	return found
 
 
-## A hash of a built prop's arrays: its vertices, colours and flags.
+## A hash of a built prop's arrays: its vertices, colors and flags.
 static func _hash(prop: SceneryModels.Prop) -> int:
 	var bytes := (prop.body[Mesh.ARRAY_VERTEX] as PackedVector3Array).to_byte_array()
 	bytes.append_array((prop.body[Mesh.ARRAY_COLOR] as PackedColorArray).to_byte_array())
@@ -111,11 +111,11 @@ func _check_props(seeds: Dictionary) -> void:
 			var most := Vector3.ZERO
 			var line := PackedStringArray()
 			for seed: int in kind_seeds:
-				var colours := SceneryModels.colours_of(seed)
+				var colors := SceneryModels.colors_of(seed)
 				var full: bool = seed == kind_seeds[0] or seed == kind_seeds[1]
 				var hashes: Array[int] = []
 				for variant: int in SceneryModels.VARIANTS:
-					var built := SceneryModels.build(prop, variant, colours, seed)
+					var built := SceneryModels.build(prop, variant, colors, seed)
 					total += 1
 					most = Vector3(maxf(most.x, built.triangles), maxf(most.y, built.radius), maxf(most.z, built.height))
 					if seed == kind_seeds[0]:
@@ -137,7 +137,7 @@ func _check_props(seeds: Dictionary) -> void:
 							unspread += 1
 							say("UNSPREAD %s v%d seed %d" % [prop, variant, seed])
 					if full:
-						var again := SceneryModels.build(prop, variant, colours, seed)
+						var again := SceneryModels.build(prop, variant, colors, seed)
 						if _hash(again) != _hash(built):
 							unsteady += 1
 							say("UNSTEADY %s v%d seed %d" % [prop, variant, seed])
@@ -147,9 +147,9 @@ func _check_props(seeds: Dictionary) -> void:
 						if hashes[a] == hashes[b]:
 							alike += 1
 							say("ALIKE %s v%d v%d seed %d" % [prop, a, b, seed])
-			# Two planets' seeds build two different shapes in the same colours.
-			var colours0 := SceneryModels.colours_of(kind_seeds[0])
-			if _hash(SceneryModels.build(prop, 0, colours0, kind_seeds[0])) == _hash(SceneryModels.build(prop, 0, colours0,
+			# Two planets' seeds build two different shapes in the same colors.
+			var colors0 := SceneryModels.colors_of(kind_seeds[0])
+			if _hash(SceneryModels.build(prop, 0, colors0, kind_seeds[0])) == _hash(SceneryModels.build(prop, 0, colors0,
 					kind_seeds[1])):
 				unseeded += 1
 				say("UNSEEDED %s" % prop)
@@ -162,25 +162,25 @@ func _check_props(seeds: Dictionary) -> void:
 	check(unspread == 0, "every prop that moves runs on its own clock by where it stands (%d not)" % unspread)
 	check(alike == 0, "a prop's variants differ (%d pairs alike)" % alike)
 	check(unseeded == 0, "two planets' seeds build different props (%d alike)" % unseeded)
-	var small := SceneryModels.build("boulder_pile", 1, SceneryModels.colours_of(1), 1)
-	var big := SceneryModels.build("boulder_pile", 1, SceneryModels.colours_of(1), 1, 1.5)
+	var small := SceneryModels.build("boulder_pile", 1, SceneryModels.colors_of(1), 1)
+	var big := SceneryModels.build("boulder_pile", 1, SceneryModels.colors_of(1), 1, 1.5)
 	check(absf(big.height - small.height * 1.5) < 0.001 and absf(big.radius - small.radius * 1.5) < 0.001
 		and big.triangles == small.triangles, "a scale scales the prop (h %.3f -> %.3f)" % [small.height, big.height])
 	check(SceneryModels.KINDS == PlanetModels.Builders.BODY_NAMES, "the kinds are the planets' bodies")
 
 
-func _check_colours(seeds: Dictionary) -> void:
+func _check_colors(seeds: Dictionary) -> void:
 	var same := 0
 	for kind: String in SceneryModels.KINDS:
 		var kind_seeds: Array = seeds[kind]
-		var a := SceneryModels.colours_of(kind_seeds[0])
-		var b := SceneryModels.colours_of(kind_seeds[1])
+		var a := SceneryModels.colors_of(kind_seeds[0])
+		var b := SceneryModels.colors_of(kind_seeds[1])
 		if a.life.is_equal_approx(b.life) and a.accent.is_equal_approx(b.accent):
 			same += 1
-		say("%s colours, seeds %d and %d: life %s / %s, accent %s / %s, glow %s / %s" % [kind, kind_seeds[0],
+		say("%s colors, seeds %d and %d: life %s / %s, accent %s / %s, glow %s / %s" % [kind, kind_seeds[0],
 			kind_seeds[1], a.life.to_html(false), b.life.to_html(false), a.accent.to_html(false), b.accent.to_html(false),
 			a.glows[0].to_html(false), b.glows[0].to_html(false)])
-	check(same == 0, "two planets of a kind give different colours (%d kinds alike)" % same)
+	check(same == 0, "two planets of a kind give different colors (%d kinds alike)" % same)
 
 
 ## Whether any vertex of the prop's body carries `flag`.
@@ -215,14 +215,14 @@ static func _node(prop: SceneryModels.Prop) -> Node3D:
 	return root
 
 
-## A flat patch of ground `size` across (right, away) at `centre`, in `palette`'s terrain.
-static func _ground(centre: Vector3, size: Vector2, palette: GroundPalette, right: Vector3) -> Node3D:
+## A flat patch of ground `size` across (right, away) at `center`, in `palette`'s terrain.
+static func _ground(center: Vector3, size: Vector2, palette: GroundPalette, right: Vector3) -> Node3D:
 	var m := LowPolyMesh.new()
 	var yaw := rad_to_deg(atan2(-right.z, right.x))
 	m.box(Vector3(size.x, 0.1, size.y), Vector3(0, -0.1, 0), Surf.make(MaterialKit.Layer.FLAT, palette.terrain), Vector3(0, yaw, 0))
 	var node := MeshInstance3D.new()
 	node.mesh = m.to_mesh()
-	node.position = centre
+	node.position = center
 	return node
 
 
@@ -231,14 +231,14 @@ static func _ground(centre: Vector3, size: Vector2, palette: GroundPalette, righ
 func _block(kind: String, seed: int, origin: Vector3, variants: int = SceneryModels.VARIANTS) -> Vector3:
 	var props := SceneryModels.props_of(kind)
 	var palette := GroundPalette.of_planet(seed)
-	var colours := SceneryModels.colours_from(palette)
+	var colors := SceneryModels.colors_from(palette)
 	var width := COLUMN * variants
 	var depth := ROW * props.size()
 	var middle := origin + _right * COLUMN * (variants - 1) * 0.5 + _away * (depth * 0.5 - ROW * 0.5)
 	_root.add_child(_ground(middle - _right * 1.5, Vector2(width + 4.0, depth + 1.0), palette, _right))
 	for row: int in props.size():
 		for variant: int in variants:
-			var prop := SceneryModels.build(props[props.size() - 1 - row], variant, colours, seed)
+			var prop := SceneryModels.build(props[props.size() - 1 - row], variant, colors, seed)
 			var node := _node(prop)
 			node.position = origin + _right * COLUMN * variant + _away * ROW * row
 			_root.add_child(node)
@@ -286,15 +286,15 @@ func _sheet(main: MainScript, kind: String, seeds: Array[int]) -> void:
 
 func _overview(main: MainScript, seeds: Dictionary) -> void:
 	_clear()
-	var centre := Vector3.ZERO
+	var center := Vector3.ZERO
 	for k: int in SceneryModels.KINDS.size():
 		var kind := SceneryModels.KINDS[k]
 		var origin := _right * ((k % 5) - 2.0) * 10.5 - _away * (k / 5) * 30.0
-		centre += origin
+		center += origin
 		var kind_seeds: Array = seeds[kind]
 		_block(kind, kind_seeds[0], origin, 1)
 	if not DisplayServer.get_name() == "headless":
-		await frame_settled(main, OVERVIEW_SIZE, centre / SceneryModels.KINDS.size() + _away * 6.0, 0.1, SETTLE_FRAMES)
+		await frame_settled(main, OVERVIEW_SIZE, center / SceneryModels.KINDS.size() + _away * 6.0, 0.1, SETTLE_FRAMES)
 		await screenshot("overview")
 
 
@@ -304,7 +304,7 @@ func _overview(main: MainScript, seeds: Dictionary) -> void:
 func _batch(main: MainScript, seeds: Dictionary) -> void:
 	_clear()
 	var seed: int = (seeds["giant"] as Array)[0]
-	var prop := SceneryModels.build("tethered_shard", 0, SceneryModels.colours_of(seed), seed)
+	var prop := SceneryModels.build("tethered_shard", 0, SceneryModels.colors_of(seed), seed)
 	var buckets := {}
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D

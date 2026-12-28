@@ -42,14 +42,14 @@ const int FLAG_RIBBON = 131072;
 const int FLAG_RIG_DEEP = 524288;
 const int FLAG_STAR = 1048576;
 
-// PULSE: the colour swells between PULSE_LOW and 1 on a sine of PULSE_PERIOD seconds, and towards
+// PULSE: the color swells between PULSE_LOW and 1 on a sine of PULSE_PERIOD seconds, and toward
 // the top of the swell up to PULSE_WHITE of white is mixed in, so the trough stays the part's own
-// colour, never a dull, switched-off one, and the peak flares.
+// color, never a dull, switched-off one, and the peak flares.
 const float PULSE_PERIOD = 1.6;
 const float PULSE_LOW = 0.78;
 const float PULSE_WHITE = 0.12;
 // BLINK: lit BLINK_ON seconds of every BLINK_PERIOD with BLINK_WHITE of white mixed in, and at
-// BLINK_LOW the rest: dimmed, still its colour.
+// BLINK_LOW the rest: dimmed, still its color.
 const float BLINK_PERIOD = 1.2;
 const float BLINK_ON = 0.2;
 const float BLINK_LOW = 0.6;
@@ -70,8 +70,8 @@ const float JITTER_REACH = 0.04;
 // shake LIGHTNING_JITTER_RATE times a second. On an arc's ribbons (RIBBON, LowPolyMesh.ribbon, which
 // only Parts.arc makes) the shake is keyed on the texture V (the length along the arc) and the
 // phase, not on the vertex, so every vertex at one corner of the arc moves together and its
-// ribbons never part, and across them (U, 0 to 1) the toon shader whitens it towards the middle by
-// up to LIGHTNING_CORE: a white-hot core in a sheath of its colour. Any other lightning part (a
+// ribbons never part, and across them (U, 0 to 1) the toon shader whitens it toward the middle by
+// up to LIGHTNING_CORE: a white-hot core in a sheath of its color. Any other lightning part (a
 // battle's bolt of pipes, weld sparks) shakes by its vertices' positions as JITTER does.
 const float LIGHTNING_FLICKER_RATE = 7.0;
 const float LIGHTNING_ON = 0.6;
@@ -100,11 +100,11 @@ bool has_flag(int flags, int bit) {
 	return (flags & bit) != 0;
 }
 
-// A part's phase from its vertex colour's alpha, which holds it in 254 steps (LowPolyMesh._emit
+// A part's phase from its vertex color's alpha, which holds it in 254 steps (LowPolyMesh._emit
 // writes (round(phase * 254) + 0.25) / 255, the same byte whether the store rounds or truncates),
 // so 0.5, a FLOW part standing still, comes back exactly.
-float surf_phase(vec4 colour) {
-	return round(colour.a * 255.0) / 254.0;
+float surf_phase(vec4 color) {
+	return round(color.a * 255.0) / 254.0;
 }
 
 float effect_hash(vec3 p) {
@@ -114,7 +114,7 @@ float effect_hash(vec3 p) {
 }
 
 // SPREAD: a building's bucket of anim_spread, 0 to SPREAD_BUCKETS - 1, from where it stands: the
-// cell under its origin (the floor of x and z plus a quarter, so a footprint's centre, on a whole
+// cell under its origin (the floor of x and z plus a quarter, so a footprint's center, on a whole
 // or a half unit, is never on a cell's edge) through an integer hash, which Motion.spread_bucket
 // mirrors exactly on the CPU. A building's body and outline stand over its cell. A moving part's
 // node, whose origin may stand over another cell as it turns or rides, is marked with its
@@ -197,7 +197,7 @@ bool reveal_hides(float y) {
 // each other and its outline stays on it.
 const float GHOST_LIFT = 2.5;
 
-// `vertex` (in the mesh's space) moved GHOST_LIFT towards the camera (`toward`, the view's +Z in
+// `vertex` (in the mesh's space) moved GHOST_LIFT toward the camera (`toward`, the view's +Z in
 // the world). `model` scales uniformly.
 vec3 ghost_lifted(vec3 vertex, mat4 model, vec3 toward) {
 	return vertex + transpose(mat3(model)) * toward * GHOST_LIFT / dot(model[0].xyz, model[0].xyz);
@@ -263,7 +263,7 @@ int move_after_flags(int flags) {
 // sways less (GAIT_HEAVY_LEAN, GAIT_HEAVY_SWAY). While a unit aims (y < 0) it breathes, so it
 // never stands frozen between shots: it swells GAIT_BREATH of each vertex's height on a sine of
 // GAIT_BREATH_RATE a second and sways GAIT_BREATH_SWAY at half that rate, in its aim's share, each
-// unit on a phase of its own from where it stands (`origin`, on `clock`). The hit flash whitens the colour by FLASH_WHITE at its
+// unit on a phase of its own from where it stands (`origin`, on `clock`). The hit flash whitens the color by FLASH_WHITE at its
 // height (toon.gdshader); the fade thins the outline over its last INK_FADE_FROM to 1 (ink.gdshader,
 // so a fallen body keeps its line until it is gone) and a hologram's alpha (holo.gdshader), and
 // poses a rigged model in its death (RIG: the die term), while BattleUnits fells the instance.
@@ -994,7 +994,7 @@ void troop_move(inout vec3 v, inout vec3 n, vec4 joint, vec4 state, TroopDrive d
 
 // A rigged vertex and its normal posed: by its own joint, then by its parent's (on the clock's
 // march under MARCH at a zero state, on `clock`); a troop's (RIG_DEEP) by its four, `third` and
-// `fourth` after the parent; a muzzle flash's (STAR) corners first put on its centre (their offsets
+// `fourth` after the parent; a muzzle flash's (STAR) corners first put on its center (their offsets
 // are their UVs, `uv`), which effect_star opens again.
 void effect_rig(int flags, vec4 joint, vec4 parent, vec4 third, vec4 fourth, vec4 state, float clock, vec2 uv,
 		inout vec3 v, inout vec3 n) {
@@ -1020,9 +1020,9 @@ void effect_rig(int flags, vec4 joint, vec4 parent, vec4 third, vec4 fourth, vec
 	rig_move(v, n, parent, posed);
 }
 
-// A muzzle flash's corner (STAR), its centre posed at `v` in the mesh's space: opened by its offset
+// A muzzle flash's corner (STAR), its center posed at `v` in the mesh's space: opened by its offset
 // `uv` in the camera's plane (`inv_view`'s right and up), as far as the shot's flash says, and drawn a
-// little towards the camera, out of the muzzle's bell. `model` scales uniformly.
+// little toward the camera, out of the muzzle's bell. `model` scales uniformly.
 vec3 effect_star(vec3 v, vec2 uv, vec4 state, float clock, mat4 model, mat4 inv_view) {
 	float amount = troop_flash(troop_drive(state, clock));
 	vec3 out_world = (inv_view[0].xyz * uv.x + inv_view[1].xyz * uv.y + inv_view[2].xyz * 0.08) * amount;
@@ -1081,9 +1081,9 @@ vec3 effect_vertex(vec3 vertex, vec3 normal, float tex_v, int flags, float phase
 	return moved;
 }
 
-// `colour` as PULSE and BLINK light it at `clock`: dimmed in a trough, white mixed in at a peak.
-vec3 effect_colour(vec3 colour, int flags, float phase, float clock) {
-	vec3 lit = colour;
+// `color` as PULSE and BLINK light it at `clock`: dimmed in a trough, white mixed in at a peak.
+vec3 effect_color(vec3 color, int flags, float phase, float clock) {
+	vec3 lit = color;
 	if (has_flag(flags, FLAG_PULSE)) {
 		float swell = 0.5 + 0.5 * sin(TAU * (clock / PULSE_PERIOD + phase));
 		lit = mix(lit * mix(PULSE_LOW, 1.0, swell), vec3(1.0), PULSE_WHITE * swell * swell);

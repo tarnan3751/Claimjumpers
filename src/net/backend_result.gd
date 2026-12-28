@@ -1,7 +1,7 @@
 class_name BackendResult
 extends RefCounted
 ## The answer to one Backend call (docs/reference/online.md, **Errors**). Every call can fail, and
-## every backend normalises its own errors (Nakama's HTTP and socket ones differ) to one of the
+## every backend normalizes its own errors (Nakama's HTTP and socket ones differ) to one of the
 ## codes below, so nothing above the backend knows which one is behind it.
 
 ## The server was not reached, so the call did nothing.

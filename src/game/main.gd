@@ -133,7 +133,7 @@ var _setting_off: String = ""
 var _gained: Dictionary = {}
 ## The attack whose battle is being fetched to be shown again, its id, "" for none.
 var _fetching: String = ""
-## The defence being avenged (docs/reference/online.md, **In the game**): {} for none, or {"attack_id", "user_id", "card":
+## The defense being avenged (docs/reference/online.md, **In the game**): {} for none, or {"attack_id", "user_id", "card":
 ## the raider's once looked at, {} until then}. It is on until the map it opens closes.
 var _revenge: Dictionary = {}
 ## The attacks settled with nobody looking at the result, oldest first, until the log names whom each was on
@@ -385,7 +385,7 @@ func _on_base_events(events: Array) -> void:
 			for res: String in before:
 				gained[res] = state.resources[res] - before[res]
 			_gained = {"attack_id": event["attack_id"], "loot": gained}
-		elif event["op"] == "defence_loss" and error == "":
+		elif event["op"] == "defense_loss" and error == "":
 			var lost := {}
 			for res: String in before:
 				lost[res] = before[res] - state.resources[res]
@@ -488,7 +488,7 @@ func _on_train_pressed(id: int, unit: String) -> void:
 		hud.show_error(error)
 
 
-## A queue entry: the newest of its unit cancelled and refunded.
+## A queue entry: the newest of its unit canceled and refunded.
 func _on_cancel_training_pressed(id: int, unit: String) -> void:
 	var error := placement.cancel_training(id, unit)
 	if error == "":
@@ -511,7 +511,7 @@ func _on_make_pressed(id: int, ability: String) -> void:
 		hud.show_error(error)
 
 
-## A making queue entry: the newest of its ability cancelled and refunded.
+## A making queue entry: the newest of its ability canceled and refunded.
 func _on_cancel_making_pressed(id: int, ability: String) -> void:
 	var error := placement.cancel_making(id, ability)
 	if error == "":
@@ -847,7 +847,7 @@ func _on_player_attack_pressed(target_id: String) -> void:
 		return
 	_set_setting_off(target_id)
 	var user_id := RaidTargets.user_of(target_id)
-	online.begin_attack(user_id, _defence_of(user_id))
+	online.begin_attack(user_id, _defense_of(user_id))
 
 
 func _set_setting_off(target_id: String) -> void:
@@ -919,9 +919,9 @@ func _tell_outcome() -> void:
 
 ## The attacks on the base that the player has not been told of, for the HUD to tell of once the base is in
 ## view: all of a time away together, so none while the server is still fighting its raids.
-func _tell_defences() -> void:
+func _tell_defenses() -> void:
 	if not online.is_raided():
-		hud.set_defences(online.untold_defences())
+		hud.set_defenses(online.untold_defenses())
 
 
 ## When the player's shield ends, as last heard; 0 while the base there is is not the one it covers.
@@ -934,8 +934,8 @@ func _fetch_replay(attack_id: String) -> void:
 	hud.battle_log().set_fetching(attack_id)
 
 
-## The battle asked for last, on the planet it was fought on (a defence on the player's own base, in its own
-## colours), unless the player has left the log since. One
+## The battle asked for last, on the planet it was fought on (a defense on the player's own base, in its own
+## colors), unless the player has left the log since. One
 ## fought by other rules than today's is refused, whatever its card showed.
 func _on_replay_ready(replay: Dictionary) -> void:
 	if replay["attack_id"] != _fetching:
@@ -999,7 +999,7 @@ func start_online(backend: Backend) -> void:
 			_ask_for_board())
 	online.sync_stopped.connect(func(_reason: String) -> void:
 		_show_players()
-		_tell_defences())
+		_tell_defenses())
 	online.targets_changed.connect(_show_players)
 	online.scouted.connect(_on_scouted)
 	online.attack_ready.connect(_on_attack_ready)
@@ -1008,8 +1008,8 @@ func start_online(backend: Backend) -> void:
 	online.log_changed.connect(func() -> void:
 		hud.set_online_battles(online.battle_log)
 		_tell_outcome()
-		_tell_defences())
-	hud.defences_shown.connect(online.told_defences)
+		_tell_defenses())
+	hud.defenses_shown.connect(online.told_defenses)
 	online.raided.connect(func(reason: String) -> void:
 		if reason != "":
 			hud.show_message(OnlineText.reason(reason, "Raid failed"), Hud.ToastKind.REFUSAL))
@@ -1031,7 +1031,7 @@ func start_online(backend: Backend) -> void:
 ## A player selected on the system map: the client's answer is the sheet's (scouted, scout_failed).
 func _on_scout_requested(target_id: String) -> void:
 	var user_id := RaidTargets.user_of(target_id)
-	online.scout(user_id, _defence_of(user_id))
+	online.scout(user_id, _defense_of(user_id))
 
 
 ## A player's base has been looked at: the raider's to be avenged on opens the map on their planet, whose sheet then
@@ -1083,8 +1083,8 @@ func _is_looking_at(user_id: String) -> bool:
 	return _revenge.get("user_id") == user_id and (_revenge["card"] as Dictionary).is_empty()
 
 
-## The defence that an attack on `user_id` would avenge, "" for none.
-func _defence_of(user_id: String) -> String:
+## The defense that an attack on `user_id` would avenge, "" for none.
+func _defense_of(user_id: String) -> String:
 	return _revenge["attack_id"] if _revenge.get("user_id") == user_id else ""
 
 
@@ -1182,11 +1182,11 @@ static func _save_path_from_args() -> String:
 ## The comic style's light (docs/reference/art-style.md, **Light and shading**): deep space
 ## behind, with stars and a nebula haze (sky.gdshader), a cool ambient for the sides the sun misses,
 ## and one warm key light whose filtered, single-split shadow the toon shader draws into its shadow
-## band with a dotted edge. Linear tonemapping, so the accent colours come out as picked.
+## band with a dotted edge. Linear tonemapping, so the accent colors come out as picked.
 func _build_environment() -> void:
 	var environment := Environment.new()
 	# The sky is drawn on the view's plane, so it takes the camera's fixed angle. It lights
-	# nothing: the ambient light is a colour and there are no reflections.
+	# nothing: the ambient light is a color and there are no reflections.
 	var sky_material := ShaderMaterial.new()
 	sky_material.shader = preload("res://src/game/sky.gdshader")
 	sky_material.set_shader_parameter("view_basis",

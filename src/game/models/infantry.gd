@@ -5,11 +5,11 @@ extends RefCounted
 ## function of its own taking its joint's transform. What a figure wears and carries is drawn in the
 ## figures' thinner ink (Figures.FIGURE_INK), like the figure's limbs, but for the packs on their
 ## backs, in the figures' heavier line for their masses (Figures.FIGURE_INK_MASS), as the backpack.
-## The tier repaints the trim, the glows and the brawler's armour (UnitModels.trim, UnitModels.glow,
-## UnitModels.hull), and a colonist's armour (UnitModels.crew_look: its helmet, its stripe, its
+## The tier repaints the trim, the glows and the brawler's armor (UnitModels.trim, UnitModels.glow,
+## UnitModels.hull), and a colonist's armor (UnitModels.crew_look: its helmet, its stripe, its
 ## pads, knee plates and boots, and what a unit adds of its own: the breacher's thigh plates, the jet
 ## trooper's wings), and the brawler carries its shoulder plates (_plate); the suits keep the
-## colonist's cream and the packs the army's orange. Each troop has an armour weight of its own: the
+## colonist's cream and the packs the army's orange. Each troop has an armor weight of its own: the
 ## ranger light (the colonist's own plates), the breacher heavy (pauldrons, lames, thigh plates), the
 ## jet trooper a flight harness (a jetpack with wings).
 
@@ -45,10 +45,10 @@ const JET_HOVER := 0.5
 
 ## The breacher's fuse lamp: blinking a hot red, at every tier, since it says the pack is live. Its
 ## off phase is BLINK's shared floor (0.35, effects.gdshaderinc), a dark red; brighter off phases
-## wait on that floor, not on the lamp's colour.
+## wait on that floor, not on the lamp's color.
 static var FUSE := Surf.make(MaterialKit.Layer.GLOW, Color("ff1408"), 1.0, Surf.UNLIT | Surf.BLINK, true, false)
 ## The breacher's hazard paint: a solid hazard yellow on the flat layer and one ink-black band
-## across each painted part, so its secondary colour reads yellow at the battle zoom (the hazard
+## across each painted part, so its secondary color reads yellow at the battle zoom (the hazard
 ## layer's fine stripes blended to khaki there) and the band still reads as a stripe close up.
 static var HAZARD_YELLOW := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HAZARD)
 static var HAZARD_ROUND := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HAZARD, 1.0, Surf.LIT, true)
@@ -73,7 +73,7 @@ const FLASH_POINTS := 8
 static var ORANGE_SMALL := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.ARMY)
 
 
-## The ranger, the light trooper: the colonist at RANGER_SCALE in its light armour (the colonist's
+## The ranger, the light trooper: the colonist at RANGER_SCALE in its light armor (the colonist's
 ## own pads, knee plates and boots, the tier's: UnitModels.crew_look) with a fat comic blaster
 ## carried at port arms, up across its chest, a comms pod with a stub antenna on its helmet's left
 ## (its helmet's mark) and an orange pack over its backpack carrying a cyan power cell (its
@@ -104,7 +104,7 @@ static func build_ranger(p: Parts) -> void:
 	m.deep = false
 
 
-## The breacher, the heavy trooper: the colonist at BREACHER_SCALE in heavy blast armour of the
+## The breacher, the heavy trooper: the colonist at BREACHER_SCALE in heavy blast armor of the
 ## tier's plate (UnitModels.crew_look): a blast collar round the back and sides of its helmet (its
 ## helmet's mark), broad layered pauldrons and plates down the fronts of its thighs; a hazard-banded charge held in both hands in front,
 ## and on its back a frame carrying two hazard-yellow charge canisters, banded black, under the
@@ -182,7 +182,7 @@ static func build_jet_trooper(p: Parts) -> void:
 
 
 ## The brawler: the automaton made heavier, crouched low with its guard up: big orange fists, a
-## boxer's yoke of broad shoulder plates (its tier piece) and an armoured girdle of the tier's hull
+## boxer's yoke of broad shoulder plates (its tier piece) and an armored girdle of the tier's hull
 ## round its middle. Rigged: its legs walk (Figures.walk_rig) and its arms counter-swing (Figures.swing_arms),
 ## and as it attacks its fists punch in turn, the left on even blows (Rig.SHOULDER, ELBOW); the
 ## fists' fronts are its `muzzle` (left) and `muzzle_2` (right) sockets, where its blows land.
@@ -280,9 +280,9 @@ static func _torso_top(j: Figures.Joints, k: float) -> float:
 	return (j.waist.affine_inverse() * j.neck.origin).y - 0.015 * k
 
 
-## The helmet's centre in the neck joint's space and its radius, of a colonist `k` times the
+## The helmet's center in the neck joint's space and its radius, of a colonist `k` times the
 ## colonist's size (Figures' helmet: the head unit's top 0.925 over the neck).
-static func _helmet_centre(k: float) -> Vector3:
+static func _helmet_center(k: float) -> Vector3:
 	var head := Figures.COLONIST_HEIGHT * k / Figures.PRIMARY_HEADS
 	return Vector3(0, head * 0.425, 0)
 
@@ -330,7 +330,7 @@ static func _shroud(tier: int) -> Surf:
 
 ## The ranger's pack on the waist `xf`'s back (the torso `top` high, `k` times the colonist's size):
 ## a shell over the lower part of the suit's backpack, under its tank, army orange at every tier, so
-## the ranger shows the army's colour from behind and from above, and across its back a power cell
+## the ranger shows the army's color from behind and from above, and across its back a power cell
 ## glowing ENERGY cyan (CELL) in gunmetal end caps, feeding the blaster: the ranger's bright mark
 ## from behind, as the breacher's yellow canisters and the jet trooper's wings are theirs.
 static func _ranger_pack(m: LowPolyMesh, xf: Transform3D, top: float, k: float) -> void:
@@ -352,9 +352,9 @@ static func _ranger_pack(m: LowPolyMesh, xf: Transform3D, top: float, k: float) 
 ## (0.13 long, 0.024 thick) ending in an orange bulb, the ranger's helmet mark.
 static func _comms_pod(m: LowPolyMesh, neck: Transform3D, k: float, look: Figures.Look) -> void:
 	var r := _helmet_radius(k)
-	var centre := _helmet_centre(k)
+	var center := _helmet_center(k)
 	var side := UnitModels.euler(neck, Vector3(0, 0, -90))
-	var pod := centre + Vector3(r * 0.9, -r * 0.08, -r * 0.08)
+	var pod := center + Vector3(r * 0.9, -r * 0.08, -r * 0.08)
 	m.prism(0.05 * k, 0.044 * k, 0.04 * k, 10, neck * pod, look.plate, side)
 	var foot := pod + Vector3(0.02, 0.03, -0.015) * k
 	var lean := UnitModels.euler(neck, Vector3(-14, 0, -10))
@@ -365,7 +365,7 @@ static func _comms_pod(m: LowPolyMesh, neck: Transform3D, k: float, look: Figure
 # --- The breacher's ------------------------------------------------------------------------
 
 ## The breacher's blast collar on the neck joint `neck` (`k` times the colonist's size): a thick
-## curved ring of hull-mid blast armour (as the pauldrons' lames) standing round the back and the
+## curved ring of hull-mid blast armor (as the pauldrons' lames) standing round the back and the
 ## sides of the helmet's lower half up to the cheeks, open in front under the visor, the breacher's
 ## helmet mark: from the front it frames the visor like a heavy gorget, from behind it is a steel
 ## band between the helmet and the orange pauldrons.
@@ -378,7 +378,7 @@ static func _blast_collar(m: LowPolyMesh, neck: Transform3D, k: float) -> void:
 
 ## The lame under a pauldron (the colonist's pad at PAULDRON_SIZE) over the shoulder joint
 ## `shoulder` on side `side`: a wider, lower hull-mid dome under the pad's outer edge, so the
-## breacher's shoulder reads layered, heavy blast armour.
+## breacher's shoulder reads layered, heavy blast armor.
 static func _lame(m: LowPolyMesh, waist: Transform3D, shoulder: Vector3, k: float, side: float) -> void:
 	m.dome(0.086 * k, 0.03 * k, 10, 2, shoulder + waist.basis * Vector3(side * 0.04, -0.006, 0) * k, Figures.JOINT_LIMB,
 		UnitModels.euler(waist, Vector3(0, 0, -side * 40.0)))
@@ -398,17 +398,17 @@ static func _thigh_plate(m: LowPolyMesh, xf: Transform3D, k: float, look: Figure
 ## gloves.
 static func _charge(m: LowPolyMesh, right: Vector3, left: Vector3, xf: Transform3D, k: float) -> void:
 	var across := (left - right).normalized()
-	var centre := (left + right) * 0.5 + xf.basis * Vector3(0, 0, 0.012 * k)
+	var center := (left + right) * 0.5 + xf.basis * Vector3(0, 0, 0.012 * k)
 	var radius := 0.064 * k
 	var half := 0.09 * k
 	var turn := Parts.facing(across)
-	m.lathe(PackedVector2Array([Vector2(radius, 0), Vector2(radius, half * 2.0)]), 10, centre - across * half,
+	m.lathe(PackedVector2Array([Vector2(radius, 0), Vector2(radius, half * 2.0)]), 10, center - across * half,
 		HAZARD_YELLOW, turn)
 	m.lathe(PackedVector2Array([Vector2(radius + 0.004 * k, 0), Vector2(radius + 0.004 * k, 0.036 * k)]), 10,
-		centre - across * 0.018 * k, HAZARD_BAND, turn)
+		center - across * 0.018 * k, HAZARD_BAND, turn)
 	for end: float in [-1.0, 1.0]:
 		m.lathe(PackedVector2Array([Vector2(radius + 0.006 * k, 0), Vector2(0, 0.03 * k)]), 8,
-			centre + across * end * (half - 0.004 * k), Parts.GUNMETAL, Parts.facing(across * end))
+			center + across * end * (half - 0.004 * k), Parts.GUNMETAL, Parts.facing(across * end))
 
 
 ## The charge pack on the waist `xf`'s back (the torso `top` high): a gunmetal frame over the
@@ -443,7 +443,7 @@ static func _charge_pack(m: LowPolyMesh, xf: Transform3D, top: float, k: float) 
 ## tip past the nape, its helmet mark: a flyer's crest the eye finds from the front and the side.
 static func _fin_crest(m: LowPolyMesh, neck: Transform3D, k: float, look: Figures.Look) -> void:
 	var r := _helmet_radius(k)
-	var c := _helmet_centre(k)
+	var c := _helmet_center(k)
 	_slab(m, neck, PackedVector3Array([
 		c + Vector3(0, 0.93, 0.33) * r, c + Vector3(0, 1.04, 0.05) * r,
 		c + Vector3(0, 1.26, -1.1) * r, c + Vector3(0, 0.62, -0.8) * r,
@@ -536,29 +536,29 @@ static func _slab(m: LowPolyMesh, xf: Transform3D, corners: PackedVector3Array, 
 	for c: Vector3 in corners:
 		top.append(xf * (c + thick * 0.5))
 		under.append(xf * (c - thick * 0.5))
-	var centre := Vector3.ZERO
+	var center := Vector3.ZERO
 	for c: Vector3 in top:
-		centre += c
+		center += c
 	for c: Vector3 in under:
-		centre += c
-	centre /= float(n * 2)
-	_outward(m, top, centre, surface)
-	_outward(m, under, centre, surface)
+		center += c
+	center /= float(n * 2)
+	_outward(m, top, center, surface)
+	_outward(m, under, center, surface)
 	for i: int in n:
 		var a := (i + 1) % n
-		_outward(m, PackedVector3Array([top[i], top[a], under[a], under[i]]), centre, surface)
+		_outward(m, PackedVector3Array([top[i], top[a], under[a], under[i]]), center, surface)
 
 
-## The convex face `corners`, wound so it faces away from `centre`. A packed array is shared with
+## The convex face `corners`, wound so it faces away from `center`. A packed array is shared with
 ## the caller, so it is reversed on a copy, never in place.
-static func _outward(m: LowPolyMesh, corners: PackedVector3Array, centre: Vector3, surface: Surf) -> void:
+static func _outward(m: LowPolyMesh, corners: PackedVector3Array, center: Vector3, surface: Surf) -> void:
 	var normal := (corners[1] - corners[0]).cross(corners[2] - corners[0])
 	var middle := Vector3.ZERO
 	for c: Vector3 in corners:
 		middle += c
 	middle /= float(corners.size())
 	var face := corners
-	if normal.dot(middle - centre) < 0.0:
+	if normal.dot(middle - center) < 0.0:
 		face = corners.duplicate()
 		face.reverse()
 	m.polygon(face, surface)
@@ -566,7 +566,7 @@ static func _outward(m: LowPolyMesh, corners: PackedVector3Array, centre: Vector
 
 # --- The brawler's ------------------------------------------------------------------------
 
-## The girdle on the waist `xf`: a thick armour band of the tier's hull round the belly, under
+## The girdle on the waist `xf`: a thick armor band of the tier's hull round the belly, under
 ## the orange chest.
 static func _girdle(m: LowPolyMesh, xf: Transform3D, top: float, k: float, tier: int) -> void:
 	m.lathe(PackedVector2Array([

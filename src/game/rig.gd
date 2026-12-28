@@ -455,7 +455,7 @@ const TWITCH_SPAN := 0.16
 ## (TURN_TORSO) turned into the turn ahead of the body (radians at the full turn).
 const TURN_NECK := 0.6
 ## How far the head is lifted against the torso's lean in a walk or a run, beyond taking the lean
-## back (radians): its visor stays towards the play camera, which looks down on it.
+## back (radians): its visor stays toward the play camera, which looks down on it.
 const NECK_LIFT := 0.12
 const TURN_TORSO := 0.3
 ## The jet trooper: its legs' swing per drag (radians), their slow drift and its rate (a second),

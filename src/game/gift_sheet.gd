@@ -11,7 +11,7 @@ extends ColorRect
 ## with no answer, until it is known whether it was taken.
 
 signal chosen(units: Dictionary)
-signal cancelled
+signal canceled
 ## Pictures that are not there yet: ModelPreview's keys.
 signal wanted_pictures(keys: PackedStringArray)
 
@@ -99,7 +99,7 @@ func setup(catalog: Catalog, pictures: ModelPreview) -> void:
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_cancel = AlliancePanel.button(foot, "Cancel", ACTION_SIZE, &"BarButton")
-	_cancel.pressed.connect(func() -> void: cancelled.emit())
+	_cancel.pressed.connect(func() -> void: canceled.emit())
 	_give = AlliancePanel.button(foot, "Donate", DONATE_SIZE, &"CommitButton")
 	_give.pressed.connect(func() -> void:
 		_is_giving = true

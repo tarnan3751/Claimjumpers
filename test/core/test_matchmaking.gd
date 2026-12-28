@@ -70,15 +70,15 @@ func test_the_same_inputs_give_the_same_picks_whatever_their_order() -> void:
 	for i: int in 30:
 		cards.append(_card("p%02d" % i, 5, 480 + i))
 	var guards := _guards(cards)
-	var backwards := cards.duplicate()
-	backwards.reverse()
+	var backward := cards.duplicate()
+	backward.reverse()
 	var sets := {}
 	for seed_value: int in 50:
 		var picked := Matchmaking.pick(catalog, _card("me", 5, 500), cards, guards, ["p03", "p04"], seed_value, NOW)
 		assert_eq(picked.size(), 2)
 		assert_true(picked[0]["user_id"] != picked[1]["user_id"])
 		var text := JSON.stringify(picked)
-		assert_eq(JSON.stringify(Matchmaking.pick(catalog, _card("me", 5, 500), backwards, _guards(backwards),
+		assert_eq(JSON.stringify(Matchmaking.pick(catalog, _card("me", 5, 500), backward, _guards(backward),
 			["p04", "p03"], seed_value, NOW)), text)
 		var parsed: Array = JSON.parse_string(JSON.stringify([_card("me", 5, 500), cards, guards]))
 		assert_eq(JSON.stringify(Matchmaking.pick(catalog, parsed[0], parsed[1], parsed[2], ["p03", "p04"],
@@ -90,14 +90,14 @@ func test_the_same_inputs_give_the_same_picks_whatever_their_order() -> void:
 func test_a_player_listed_twice_is_offered_once() -> void:
 	var catalog := Fixtures.online_catalog()
 	var cards := [_card("a", 5, 500), _card("a", 5, 520), _card("a", 5, 500), _card("b", 5, 500)]
-	var backwards := cards.duplicate()
-	backwards.reverse()
+	var backward := cards.duplicate()
+	backward.reverse()
 	for seed_value: int in 40:
 		var picked := Matchmaking.pick(catalog, _card("me", 5, 500), cards, _guards(cards), [], seed_value, NOW)
 		var ids := _ids(picked)
 		ids.sort()
 		assert_eq(ids, ["a", "b"])
-		assert_eq(JSON.stringify(Matchmaking.pick(catalog, _card("me", 5, 500), backwards, _guards(cards), [],
+		assert_eq(JSON.stringify(Matchmaking.pick(catalog, _card("me", 5, 500), backward, _guards(cards), [],
 			seed_value, NOW)), JSON.stringify(picked), "the same card of a, whatever the order")
 
 
@@ -196,12 +196,12 @@ func test_who_raids_a_player() -> void:
 		online["matchmaking"]["min_cc"] = 2)
 	var me := _card("me", 5, 500)
 	var cards := [me, _card("a", 4, 590), _card("b", 6, 410), _card("c", 5, 601), _card("high", 7, 500), _card("low", 3, 500)]
-	var backwards := cards.duplicate()
-	backwards.reverse()
+	var backward := cards.duplicate()
+	backward.reverse()
 	var drawn := {}
 	for seed_value: int in 60:
 		var raider := Matchmaking.raider(catalog, me, 5, cards, seed_value)
-		assert_eq(Matchmaking.raider(catalog, me, 5, backwards, seed_value), raider, "whatever their order")
+		assert_eq(Matchmaking.raider(catalog, me, 5, backward, seed_value), raider, "whatever their order")
 		drawn[raider["user_id"]] = true
 	var seen := drawn.keys()
 	seen.sort()

@@ -11,7 +11,7 @@ extends HarnessScenario
 ## main thread's share against BUILD_BUDGET_MS, and checks that every planet a shot frames is on the
 ## screen. Its variety check (_check_variety) reads the plans of VARIETY_SEEDS seeds: each body and
 ## modifier at about its share, every body with every ring and moon count (but one), the base hues over the
-## wheel but the home planet's violet, every colour fair (out of the violet, never grey or grim), the
+## wheel but the home planet's violet, every color fair (out of the violet, never gray or grim), the
 ## radii, the moons' orbits, and how often two of a run of RUN consecutive seeds come out alike
 ## against chance. The clock is held (CLOCK), so two runs draw the same, but for the moon strip.
 ## Rendered, the screenshots:
@@ -168,7 +168,7 @@ func _describe(seed: int) -> String:
 		B.BODY_NAMES[plan.body], B.FAMILY_NAMES[plan.family], plan.size, plan.rings.size(),
 		", a belt" if plan.belt != Vector2.ZERO else "", plan.moons.size(),
 		", %d clouds" % plan.clouds if plan.clouds > 0 else "", ", caps" if plan.caps else "",
-		rad_to_deg(plan.tilt.get_rotation_quaternion().get_angle()), plan.colours[0].h]
+		rad_to_deg(plan.tilt.get_rotation_quaternion().get_angle()), plan.colors[0].h]
 
 
 func _ladder(main: MainScript) -> void:
@@ -254,8 +254,8 @@ func _check_periods() -> void:
 ## each modifier against their odds (within SHARE_SLACK; the clouds and caps of the bodies that may
 ## have them within twice it), every body with every ring count (none, a ring) and moon count (but
 ## CROWDED), the
-## base colours' hues in twelve bins (every bin with any hue outside HOME_HUES used, none holding
-## more than a quarter), every colour fair, the radii and the moons' orbits; then, over RUN
+## base colors' hues in twelve bins (every bin with any hue outside HOME_HUES used, none holding
+## more than a quarter), every color fair, the radii and the moons' orbits; then, over RUN
 ## consecutive seeds, how many pairs share body, family, ring bands and moons with radii within
 ## RADIUS_ALIKE, against what chance gives for those shares.
 func _check_variety() -> void:
@@ -293,11 +293,11 @@ func _check_variety() -> void:
 	for seed: int in range(1, VARIETY_SEEDS + 1):
 		var plan := B.plan(seed)
 		plans.append(plan)
-		var lit := plan.colours[0].get_luminance()
+		var lit := plan.colors[0].get_luminance()
 		if lit < darkest[plan.body]:
 			darkest[plan.body] = lit
-			darkest_at[plan.body] = "%s (seed %d)" % [plan.colours[0].to_html(false), seed]
-		if plan.body == B.Body.MOLTEN and plan.colours[3].get_luminance() < lit + B.LAVA_LEAD - 0.001:
+			darkest_at[plan.body] = "%s (seed %d)" % [plan.colors[0].to_html(false), seed]
+		if plan.body == B.Body.MOLTEN and plan.colors[3].get_luminance() < lit + B.LAVA_LEAD - 0.001:
 			cold_lava += 1
 		bodies[plan.body] += 1
 		families[plan.family] += 1
@@ -313,14 +313,14 @@ func _check_variety() -> void:
 			capped[1] += 1 if plan.caps else 0
 		var key := "%s:%d:%d" % [B.BODY_NAMES[plan.body], mini(plan.rings.size(), 1), plan.moons.size()]
 		combos[key] = combos.get(key, 0) + 1
-		hues[mini(int(plan.colours[0].h * 12.0), 11)] += 1
-		var colours: Array[Color] = []
-		colours.append_array(plan.colours)
-		colours.append_array(plan.ring_colours)
-		colours.append_array(plan.moon_colours)
-		for colour: Color in colours:
-			if not _fair(colour) and unfair.size() < 8:
-				unfair.append("seed %d %s" % [seed, colour.to_html(false)])
+		hues[mini(int(plan.colors[0].h * 12.0), 11)] += 1
+		var colors: Array[Color] = []
+		colors.append_array(plan.colors)
+		colors.append_array(plan.ring_colors)
+		colors.append_array(plan.moon_colors)
+		for color: Color in colors:
+			if not _fair(color) and unfair.size() < 8:
+				unfair.append("seed %d %s" % [seed, color.to_html(false)])
 		smallest = minf(smallest, plan.size)
 		largest = maxf(largest, plan.size)
 		total += plan.size
@@ -369,18 +369,18 @@ func _check_variety() -> void:
 			empty.append(str(bin))
 		if hues[bin] > VARIETY_SEEDS / 4:
 			crowded.append(str(bin))
-	say("variety: the base colours' hues in twelve bins from red: %s (bins %d to %d lie mostly in the home planet's violet, %.2f to %.2f)"
+	say("variety: the base colors' hues in twelve bins from red: %s (bins %d to %d lie mostly in the home planet's violet, %.2f to %.2f)"
 		% [hues, int(B.HOME_HUES.x * 12.0), int(B.HOME_HUES.y * 12.0), B.HOME_HUES.x, B.HOME_HUES.y])
 	check(empty.is_empty() and crowded.is_empty(), "the base hues cover the wheel outside the violet: empty bins %s, bins over a quarter %s"
 		% [empty, crowded])
-	check(unfair.is_empty(), "every colour of every plan out of the violet, never grey or grim: %s" % [unfair])
+	check(unfair.is_empty(), "every color of every plan out of the violet, never gray or grim: %s" % [unfair])
 	var lits := PackedStringArray()
 	var murky := 0
 	for body: int in darkest.size():
 		lits.append("%s %.3f %s" % [B.BODY_NAMES[body], darkest[body], darkest_at[body]])
 		murky += 1 if darkest[body] < B.LIT_LEAST - 0.001 else 0
-	say("variety: the darkest base colour (the lit band's dominant) by body, luminance: %s" % ", ".join(lits))
-	check(murky == 0 and cold_lava == 0, "every body's base colour at least %.2f in luminance (%d bodies under), every molten world's lava %.2f brighter than its crust (%d not)"
+	say("variety: the darkest base color (the lit band's dominant) by body, luminance: %s" % ", ".join(lits))
+	check(murky == 0 and cold_lava == 0, "every body's base color at least %.2f in luminance (%d bodies under), every molten world's lava %.2f brighter than its crust (%d not)"
 		% [B.LIT_LEAST, murky, B.LAVA_LEAD, cold_lava])
 	say("variety: radius %.3f to %.3f, mean %.3f; tilt at most %.1f degrees; moons %.3f to %.3f of the radius, the nearest orbit %.3f; reach at most %.3f of the radius"
 		% [smallest, largest, total / n, steepest, moon_sizes.x, moon_sizes.y, nearest_moon, furthest])
@@ -419,16 +419,16 @@ func _check_variety() -> void:
 		"no more alike pairs than chance allows: %d against %.1f" % [alike, expected])
 
 
-## A colour the planets may wear: out of the home planet's violet unless pale, never grey (VIVID
+## A color the planets may wear: out of the home planet's violet unless pale, never gray (VIVID
 ## unless BRIGHT), never grim (DEEPEST).
-func _fair(colour: Color) -> bool:
-	if colour.s > B.PALE + 0.001 and colour.h > B.HOME_HUES.x + 0.001 and colour.h < B.HOME_HUES.y - 0.001:
+func _fair(color: Color) -> bool:
+	if color.s > B.PALE + 0.001 and color.h > B.HOME_HUES.x + 0.001 and color.h < B.HOME_HUES.y - 0.001:
 		return false
-	return colour.v >= B.DEEPEST - 0.002 and (colour.s >= B.VIVID - 0.002 or colour.v >= B.BRIGHT - 0.002)
+	return color.v >= B.DEEPEST - 0.002 and (color.s >= B.VIVID - 0.002 or color.v >= B.BRIGHT - 0.002)
 
 
 ## The same arguments give the same planet: two builds of every body's first seed, cleared and live,
-## the same in every array of every surface (vertices, normals, UVs, flags, colours, the motion
+## the same in every array of every surface (vertices, normals, UVs, flags, colors, the motion
 ## channels), its reach and its tilt.
 func _check_repeats() -> void:
 	for body: int in B.Body.size():
@@ -453,7 +453,7 @@ func _check_repeats() -> void:
 		"the home planet at level 10 builds the same twice, every array")
 
 
-## `seeds` laid out row by row in `columns`, CELL apart, centred on the origin, each a live target of
+## `seeds` laid out row by row in `columns`, CELL apart, centered on the origin, each a live target of
 ## `band` at its own size; logged.
 func _grid(seeds: Array[int], columns: int, what: String, band: String = "even") -> Array[Node3D]:
 	var group: Array[Node3D] = []
@@ -739,13 +739,13 @@ func _check_backdrop(backdrop: Node3D) -> void:
 	say("backdrop: %d draws" % draws)
 	check(draws <= BACKDROP_DRAWS, "backdrop: %d draws (budget %d)" % [draws, BACKDROP_DRAWS])
 	for tones: Array in SpaceBackdrop.CLOUD_TONES:
-		for colour: Color in tones:
-			check(not _purple(colour) and colour.v <= PLATE_VALUE, "cloud tone %s: out of the violet, value %.2f" % [
-				colour.to_html(false), colour.v])
+		for color: Color in tones:
+			check(not _purple(color) and color.v <= PLATE_VALUE, "cloud tone %s: out of the violet, value %.2f" % [
+				color.to_html(false), color.v])
 
 
-func _purple(colour: Color) -> bool:
-	return colour.s > PURPLE_SATURATION and colour.h >= PURPLE_HUES.x and colour.h <= PURPLE_HUES.y
+func _purple(color: Color) -> bool:
+	return color.s > PURPLE_SATURATION and color.h >= PURPLE_HUES.x and color.h <= PURPLE_HUES.y
 
 
 func _log_draws(name: String) -> void:
@@ -762,8 +762,8 @@ func _drop(planets: Array[Node3D]) -> void:
 
 ## Shows `planets` alone over the backdrop, the camera looking down PITCH degrees at `target`:
 ## orthographic `size` units high, or with `perspective` FOV degrees from `size` units away; checks
-## every planet of `checked` (all of them by default) is whole on the screen, its centre and its
-## reach across the view (only its centre when not `whole`: a contact sheet's moons may run into
+## every planet of `checked` (all of them by default) is whole on the screen, its center and its
+## reach across the view (only its center when not `whole`: a contact sheet's moons may run into
 ## the next cell), and takes the screenshot `name`.
 func _shot(main: MainScript, planets: Array[Node3D], perspective: bool, target: Vector3, size: float, name: String,
 		checked: Array[Node3D] = [], may_repeat: bool = false, whole: bool = true) -> void:
@@ -796,7 +796,7 @@ func _shot(main: MainScript, planets: Array[Node3D], perspective: bool, target: 
 		_camera.near = away - 20.0
 		_camera.far = away + 30.0
 	await frames(SETTLE_FRAMES)
-	# Every checked planet whole on the screen: its centre and the four ends of its reach across the
+	# Every checked planet whole on the screen: its center and the four ends of its reach across the
 	# view.
 	var off := 0
 	var basis := _camera.global_transform.basis
@@ -807,5 +807,5 @@ func _shot(main: MainScript, planets: Array[Node3D], perspective: bool, target: 
 			if _camera.is_position_behind(point) or not screen.has_point(_camera.unproject_position(point)):
 				off += 1
 				break
-	check(off == 0, "%s: all %d planets %s on the screen" % [name, checked.size() - off, "whole" if whole else "centred"])
+	check(off == 0, "%s: all %d planets %s on the screen" % [name, checked.size() - off, "whole" if whole else "centered"])
 	await screenshot(name, may_repeat)

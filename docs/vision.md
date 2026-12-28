@@ -75,7 +75,7 @@ two autonomous; `docs/reference/data-format.md`), training as a timed queue per 
 housing as the sum of the Hangars' capacity and research in the lab are built in core
 (step 3, 2026-10-24; `docs/reference/core-economy.md`). The roster keeps its names;
 its numbers were set by the retune (step 6a, `docs/plans/retune.md`). Deployed units are spent
-(2026-10-24): Clash's model. Defences and traps
+(2026-10-24): Clash's model. Defenses and traps
 already carry `targets` (ground, air, both), so the roster's ground/air split is fixed by the
 data that exists.
 
@@ -89,7 +89,7 @@ chooses where along the edge to deploy and when to use an ability; everything el
   and commands give byte-identical results on every device.
 - **Units** path round walls or break through them, pick targets by their type's preference,
   and fight with the stats of their level. Ground units are stopped by walls; air units are not.
-- **Defences** fire at what they can target (`targets`) within `range_cells` every `fire_ms`,
+- **Defenses** fire at what they can target (`targets`) within `range_cells` every `fire_ms`,
   for `damage`. Buildings with range and no damage are status effects: the Shield Generator
   protects what is in range, the Gravity Well holds air units, the Grav Trap displaces. The
   Cloaked Sentry and every trap are `hidden` until they act. The exact rule of each is set in
@@ -109,11 +109,11 @@ generated from seeds, each with a difficulty band, a loot profile and a terrain.
 pay the expedition's cost, fight the battle, and the loot lands in the base through a command.
 
 - **The outpost generator** lays out a rival colony on a 48×48 field from a seed: buildings
-  from the player's own roster at levels set by the difficulty band, walls, defences and traps,
+  from the player's own roster at levels set by the difficulty band, walls, defenses and traps,
   plus loot deposits (destroyable caches that drop resources) and hazards that act as
-  defences. The field's terrain comes from the same seed.
+  defenses. The field's terrain comes from the same seed.
 - **The enemy** in Milestone 2 is rival colonies built from the player's roster with a faction
-  tint, so all 259 models and every defence stat are reused. A distinct alien or pirate faction
+  tint, so all 259 models and every defense stat are reused. A distinct alien or pirate faction
   with models of its own is a later content pass, after the online game.
 - **Difficulty** tracks the Command Center level, so a sector always offers fields the player
   can beat and fields that stretch them.
@@ -123,7 +123,7 @@ pay the expedition's cost, fight the battle, and the loot lands in the base thro
 ### 3.5 Attacks on players (Milestone 3)
 
 The same battle against another player's saved base, through the server: accounts, the base
-stored on the server, commands validated there, matchmaking, a defence log with replays,
+stored on the server, commands validated there, matchmaking, a defense log with replays,
 shields after a loss, revenge, a league ladder. The local save migrates to the account on first
 sign-in. Nothing in the sim changes; the defender's layout comes from the server instead of the
 generator.

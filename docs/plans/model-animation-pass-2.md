@@ -12,7 +12,7 @@ pass is `docs/plans/model-animation-pass.md`; how the models and the motion work
 
 - **Inventory.** A scout listed what there is to judge: 259 building models (every level of the 33
   catalog types: 28 buildings, the four traps and the wall), the 11 units, the figures and the
-  construction drone, the effects keyed by the weapon table (12 defences, 4 traps, 11 units), and
+  construction drone, the effects keyed by the weapon table (12 defenses, 4 traps, 11 units), and
   the budgets not to regress
   (1,600 draw calls, 2.1 million primitives, 6 ms of render CPU, eight mesh instances a building, ten
   at Crown, no instance uniforms, no allocation in `_process`, the triangle budgets by footprint and
@@ -25,10 +25,10 @@ pass is `docs/plans/model-animation-pass.md`; how the models and the motion work
   at the start zoom; a battle with 157 units 557 and 1.92 million, 91% of the primitive ceiling;
   every type and level's triangles, instances, reach and top), and a list of gaps: what exists in the
   game but no shot showed (no unit motion at the play camera or above Base, idle strips a third of
-  their cycle, one building fall, no fire strip at the top levels of six defences, and more).
+  their cycle, one building fall, no fire strip at the top levels of six defenses, and more).
 - **Six critiques**, each by an independent critic reading the images against the art-style rules,
   the comic style at every tier and the notes of earlier passes: units, figures and the drone (UN-01 to
-  13); defences, traps and walls (BD-01 to 15); defence fire and the battle's effects (FX-01 to 22);
+  13); defenses, traps and walls (BD-01 to 15); defense fire and the battle's effects (FX-01 to 22);
   core, resource and army buildings (BA-01 to 17); unit motion (UM-01 to 17, with five cross-cutting
   ideas); base idles and construction (ID-01 to 18). 102 findings in all, none asking for more
   geometry. The coordinator merged them into lanes by the files each touches.
@@ -44,7 +44,7 @@ pass is `docs/plans/model-animation-pass.md`; how the models and the motion work
 
 Before the evidence, and on the way, as the lanes found the tools blind:
 
-- **Hidden rendered runs** (`6a64370`..`0969926`, five commits): `run.sh --rendered` minimises the window by default and hands keyboard focus back to the
+- **Hidden rendered runs** (`6a64370`..`0969926`, five commits): `run.sh --rendered` minimizes the window by default and hands keyboard focus back to the
   person's app (`--show` and `--keep-focus` opt out); the driver forces a draw every frame
   (`RenderingServer.force_draw`), so a window that is not presented still renders what a shot reads;
   a shot that comes out black or blank fails the run (the driver's `BLANK_PROBES` grid).
@@ -69,17 +69,17 @@ Before the evidence, and on the way, as the lanes found the tools blind:
   sentry on the diagonal at 2.50 against a real 2.12). With the fix, all 259 type-levels pass; a
   reviewer's own probe agreed that no model had hidden an overage while the checks were blind.
 - **Per-type level rows** in the model gallery (every level of a type alone at the play camera) and
-  close shots for the traps, added by the defence, core and army lanes.
+  close shots for the traps, added by the defense, core and army lanes.
 - **`anim_units`** gained turn, stop, twin, hit, top-tier and play-camera strips, death strips that
   hold the unit, and the breacher's modes: a bunch of eight on a barrier wall with a turret, on the
   battle's clock at a fixed 1/60 s (`b40ff57`), checked every frame that no walking breacher is drawn
   pitched over 0.57 s, that every charge goes off at its dive's end and that a breacher killed while
   getting up dies with its dust; the loop at several fixed steps, under a 200 ms hitch and at uneven
   steps; and a crowd of forty on a wall checked for re-dives. It runs with `--timeout 900`, as does
-  `anim_defences`; `anim_cycles` with 1200.
+  `anim_defenses`; `anim_cycles` with 1200.
 - **`anim_effects`' crowds** (`3600d5d`): the old crowd reached 44 of the 128 pooled ground rings, so
   the pool's limit was never seen. Now a legal worst case at the top Command Center level built from
-  the catalog (every defence and trap at its maximum count, the Foundry's six abilities at every mix
+  the catalog (every defense and trap at its maximum count, the Foundry's six abilities at every mix
   of strikes and EMPs), checked to refuse nothing (the worst, six strikes, 67 of 128 rings and 12 of
   64 beams), and an overflow crowd beyond any legal attack, checked to fill the pool, keep its oldest
   rings, refuse the newest without an error and free as the strikes land.
@@ -88,13 +88,13 @@ Before the evidence, and on the way, as the lanes found the tools blind:
 
 | Lane | Commits | What changed for the player |
 | --- | --- | --- |
-| Defences, traps, walls, rubble | `3075e5e`..`6deef62` (16) | Rubble a soft violet-brown burn with leaning blocks, one in the fallen building's accent, two variants and a quarter turn per heap, in place of a grid of black squares; the laser turret rebuilt round one fat lensed emitter; the orbital cannon's top tiers calmed to its first level's parts; each defence keeps its glow and red part to the top tier; the railgun's rails pitch -10 to 45 degrees at aircraft on a yoke; coloured bodies for the small traps and a bomb for the mega mine; the gravity well a fat gold torus round a dark core; the cloaked sentry a teal pod with a fat gun; the flak cannon's braces thickened; wall levels 2 to 4 each a visible step; the shield's top orb in four broad claws; the defences' idles alive at the play camera |
+| Defenses, traps, walls, rubble | `3075e5e`..`6deef62` (16) | Rubble a soft violet-brown burn with leaning blocks, one in the fallen building's accent, two variants and a quarter turn per heap, in place of a grid of black squares; the laser turret rebuilt round one fat lensed emitter; the orbital cannon's top tiers calmed to its first level's parts; each defense keeps its glow and red part to the top tier; the railgun's rails pitch -10 to 45 degrees at aircraft on a yoke; colored bodies for the small traps and a bomb for the mega mine; the gravity well a fat gold torus round a dark core; the cloaked sentry a teal pod with a fat gun; the flak cannon's braces thickened; wall levels 2 to 4 each a visible step; the shield's top orb in four broad claws; the defenses' idles alive at the play camera |
 | Units, figures, drone | `4a410ae`..`07ce8f8` (20) | The tier on every infantry unit's helmet and shoulders; the ranger's comic blaster; the bomber, skimmer (its eye the weapon), brawler (a boxer's yoke and orange fists) and dune runner's gun reworked; the colonist's clean limbs and orange boots; pilots in framed cockpits, not on glass balls; bright Obsidian and Crown tiers (violet trim, hot magenta and white-hot glows); the construction drone's orange top; army orange held on top of every unit at every tier (the last commit) |
 | Shared motion | `e1c4d76`..`c7b523a` (6) | Each building on a clock of its own (an offset hashed from its cell, `Surf.SPREAD` and `anim_spread`, no instance uniform), so six radar dishes no longer turn as one; pulsing and blinking glows never fall dark (`PULSE_LOW` 0.78, `BLINK_LOW` 0.6); smoke eases up, swells and fans out; lightning arcs as bolts with a white-hot core, 3 px at the play camera where they were 1; `Parts.spin_marks` for spins that did not show |
 | Construction (shared motion's second series) | `c3929c6`..`8861954` (3) | The building being built stands on its site as a hologram of itself, solid from the ground up to the share built, an upgrade made in place over the standing level; a finish beat (flash, pop, ring); the drone's laser with a hot core, sparks with volume, cutting at the reveal line; the invalid placement ghost drawn over what blocks it |
-| Effects | `fe51e4b`..`8404124` (22) | Bolts with a white-hot core growing with the camera (to ×2.1); the Orbital Strike a showpiece (marker, countdown rings, a wide bolt, a column flash, an inked fireball, smoke); structured beams and the railgun's ringed streak; the repair swarm as a swarm; an EMP that reads at a glance; every blast a comic burst of its weapon's own; a soft lobed scorch; flickering arc lightning; the orbital cannon's comet; the sentry's cyan shot; shots growing with their defence's tier; flashes and kicks that read; a clear-crowned shield; mines that blink before they blow; a building flashed by how hard it was hit (a glint below a tenth of its hull); wrecks under their blast; comic smoke clouds; 40-sided rings; the EMP in the tower's yellow everywhere (the last commit) |
+| Effects | `fe51e4b`..`8404124` (22) | Bolts with a white-hot core growing with the camera (to ×2.1); the Orbital Strike a showpiece (marker, countdown rings, a wide bolt, a column flash, an inked fireball, smoke); structured beams and the railgun's ringed streak; the repair swarm as a swarm; an EMP that reads at a glance; every blast a comic burst of its weapon's own; a soft lobed scorch; flickering arc lightning; the orbital cannon's comet; the sentry's cyan shot; shots growing with their defense's tier; flashes and kicks that read; a clear-crowned shield; mines that blink before they blow; a building flashed by how hard it was hit (a glint below a tenth of its hull); wrecks under their blast; comic smoke clouds; 40-sided rings; the EMP in the tower's yellow everywhere (the last commit) |
 | Core and resources | `4da7fc9`..`38fe402` (11) | Every Command Center level a step the play camera shows, a chrome podium, two bold tower bands and a gold coronet at L10, two sentries of its own in place of the orbiting guard; a robot tailored to each storage (an inspector, a washer, a warden) and the ore hauler doubled, at least 0.6 across; the extractor, harvester, metal silo and crystal silo given a part of their own per level; the siphon's core the bright thing; the vault's door clear and lit; the drone bay's two drones out of step; the top tiers' bright-mass rule written down |
-| Army buildings | `98e392f`..`55d738c` (13) | The gallery fix first (§2); the fabricator rebuilt round the hover tank it builds a part a level, under a travelling crane; the hangar's Obsidian on its roofs; the heavy fabricator's arms orange, its two presses striking in turn with sparks on each strike and turning forge rings (the granted mover exception, §6); the research lab an observatory; the drydock's ship its progress bar; the academy one big simulator; the foundry's bubbles on open goo; the beacon's dish at the Command Center's rate; the ion beam's idle stub a glow at the lens; the shield's hover ring seen to turn |
+| Army buildings | `98e392f`..`55d738c` (13) | The gallery fix first (§2); the fabricator rebuilt round the hover tank it builds a part a level, under a traveling crane; the hangar's Obsidian on its roofs; the heavy fabricator's arms orange, its two presses striking in turn with sparks on each strike and turning forge rings (the granted mover exception, §6); the research lab an observatory; the drydock's ship its progress bar; the academy one big simulator; the foundry's bubbles on open goo; the beacon's dish at the Command Center's rate; the ion beam's idle stub a glow at the lens; the shield's hover ring seen to turn |
 | Unit motion | `7bbbbd6`..`e9a5787` (8), `09945ce`..`d6dccf6` (11) | A body layer computed on the CPU in `BattleUnits.draw` (no shader, draw or geometry cost): a kick per shot, a flinch per hit, a lunge per blow, a hover rock, a lean in flight; deaths in a pose, in place, gone under their own blast or dust instead of shrinking; strikes timed in seconds with a wind-up; the brawler's fist landing at the wall it punches; mechs walking on a planted foot; the breacher diving onto its wall, the blast on the sim's tick; a gait phase per unit; turn rates by class; the gunship and jet trooper pitched at their target, the jet trooper leaning into flight; breathing and bracing between shots; the dune runner's barrels kicking per round; the ranger's blaster at port arms; the Obsidian units' glows pulsing again |
 | Follow-up batch | `6d20dea`..`b40ff57` (7) | The grav trap's pull drawn to the units it throws (it had never been drawn: the sim had thrown them before the view looked); the Orbital Strike's bolt 1.3 across, about a silo tank at the play camera; a held beam ending when its unit dies or its target falls; the hover tank's wreck sized as the siege walker's; the crowds of §2; a breacher's dive timed from the sim's steps |
 
@@ -108,7 +108,7 @@ Before the evidence, and on the way, as the lanes found the tools blind:
   probe). Some models fell: the orbital cannon's L5 5,824 → 4,554 triangles. The units stayed within
   their budgets (`docs/reference/art-style.md`, **Units**).
 - **The maxed base** (the lanes' `template_base` runs, 1600×900, hidden): 622 and 556 draw calls
-  before the pass at sizes 44 and 24; 633 and 565 after the defence lane, with primitives down from
+  before the pass at sizes 44 and 24; 633 and 565 after the defense lane, with primitives down from
   1.55 to 1.51 million at 44 and 1.37 to 1.33 million at 24; the army lane took 633 to 621 and 565 to
   553 with the primitives level.
 - **A battle** (`battle_view`, size 44): 557 draw calls and 1.92 million primitives before; 567 and
@@ -149,7 +149,7 @@ Decisions of the pass that can be reversed:
 - **The units' draw cost accepted** at about 1.3 times the earlier cost, roughly 0.1 ms on a quiet
   Mac, rather than cutting the wind-up, the per-round kicks or the body layer at a distance.
 - **Grav trap pulls capped at 24 at once** (`MAX_PULLS`, the vortices' cap), so a trap in a dense
-  crowd leaves the beam pool to the defences' shots.
+  crowd leaves the beam pool to the defenses' shots.
 - **The extractor's L9 collar and the drone bay's rotors closed as not-spins**: the collar bobs and
   the rotors scroll (FLOW), so neither takes `Parts.spin_marks`.
 
@@ -191,7 +191,7 @@ Every lane went back at least once. The notable failures:
   that could not fail.
 - **Effects**: the mine's blast drawn 0.3 s after the sim's damage, a second EMP showing nothing
   while it extended a disable, a false heal ring on units deployed into a swarm, a ground-ring pool
-  that could run out, and the EMP colour commit not reverting alone.
+  that could run out, and the EMP color commit not reverting alone.
 - **Army buildings**: presses in unison, foundry bubbles invisible, levels that did not read as
   steps (lab, fabricator, drydock, heavy fabricator, beacon, hangar), rows under the HUD; and the
   gallery's blind checks (§2).
@@ -240,7 +240,7 @@ Accepted as partly done, or as limits:
 
 `tools/harness/run.sh model_gallery --rendered` (every level, with the level rows and the extent and
 height checks), `unit_gallery`, `anim_cycles --rendered --timeout 1200` (idles), `anim_units --rendered
---timeout 900` (unit motion and the breachers), `anim_defences --rendered --timeout 900`, `anim_effects
+--timeout 900` (unit motion and the breachers), `anim_defenses --rendered --timeout 900`, `anim_effects
 --rendered` (effects and the crowds), `construction_drone --rendered` (the site and the finish),
 `battle_view --rendered` and `template_base --rendered` (the cost lines). Rendered runs are hidden by
 default and take the machine-wide lock.

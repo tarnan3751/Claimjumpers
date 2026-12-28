@@ -5,7 +5,7 @@ extends TestCase
 const Fixtures := preload("res://test/support/fixtures.gd")
 
 
-func test_a_defence_earns_a_shield_by_stars() -> void:
+func test_a_defense_earns_a_shield_by_stars() -> void:
 	var catalog := Fixtures.online_catalog()
 	var earned: Array[int] = []
 	for stars: int in 4:

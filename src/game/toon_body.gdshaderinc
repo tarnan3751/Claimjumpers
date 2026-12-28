@@ -1,5 +1,5 @@
 // The body of every kit mesh (MaterialKit.toon): the layer of the kit each vertex names in
-// UV2.x, multiplied by its tint (the vertex colour, which vertex() and fragment() read as the
+// UV2.x, multiplied by its tint (the vertex color, which vertex() and fragment() read as the
 // stored sRGB value: no material of the kit converts it), lit by toon_common's light(). The texture's alpha is its emission
 // mask; an unlit surface (UV2.y 1) is pure emission. A placement ghost's material mixes
 // ghost_tint in by its alpha (MaterialKit.ghost_valid and ghost_invalid, and a building's hit
@@ -12,8 +12,8 @@
 //
 // The surface flags in UV2.y animate a part from anim_time, offset by its phase in COLOR.a
 // (effects.gdshaderinc), on the instance's clock (a building's own, SPREAD): the vertex moves
-// (MOVE, RIG, BOB, RISE, JITTER, FLICKER), the texture scrolls (FLOW, FLOW_U) and the colour,
-// emission included, brightens and dims (PULSE, BLINK); a lightning arc whitens towards the middle
+// (MOVE, RIG, BOB, RISE, JITTER, FLICKER), the texture scrolls (FLOW, FLOW_U) and the color,
+// emission included, brightens and dims (PULSE, BLINK); a lightning arc whitens toward the middle
 // of its ribbons (LIGHTNING with RIBBON).
 
 #include "res://src/game/toon_common.gdshaderinc"
@@ -38,7 +38,7 @@ void vertex() {
 	effect_rig(flags, CUSTOM1, CUSTOM2, CUSTOM0, CUSTOM3, INSTANCE_CUSTOM, clock, UV, VERTEX, NORMAL);
 	VERTEX = effect_vertex(effect_gait_of(flags, VERTEX, INSTANCE_CUSTOM, clock, MODEL_MATRIX[3].xyz), NORMAL, UV.y, move_after_flags(flags), phase,
 		MODEL_MATRIX, clock);
-	// A muzzle flash opens in the colour pass only: in the shadow pass it stays shut, casting nothing.
+	// A muzzle flash opens in the color pass only: in the shadow pass it stays shut, casting nothing.
 	if (has_flag(flags, FLAG_STAR) && !IN_SHADOW_PASS) {
 		VERTEX = effect_star(VERTEX, UV, INSTANCE_CUSTOM, clock, MODEL_MATRIX, INV_VIEW_MATRIX);
 	}
@@ -63,7 +63,7 @@ void fragment() {
 	int flags = surf_flags(UV2);
 	float phase = surf_phase(COLOR);
 	vec4 texel = texture(kit, vec3(effect_uv(UV, flags, phase, clock), UV2.x));
-	vec3 albedo = effect_colour(mix(texel.rgb * COLOR.rgb, ghost_tint.rgb, ghost_tint.a), flags, phase, clock);
+	vec3 albedo = effect_color(mix(texel.rgb * COLOR.rgb, ghost_tint.rgb, ghost_tint.a), flags, phase, clock);
 	if (has_flag(flags, FLAG_LIGHTNING) && has_flag(flags, FLAG_RIBBON)) {
 		float middle = 1.0 - abs(2.0 * UV.x - 1.0);
 		albedo = mix(albedo, vec3(1.0), LIGHTNING_CORE * middle * middle);

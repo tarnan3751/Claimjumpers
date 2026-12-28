@@ -5,7 +5,7 @@ extends Control
 ## Hud._build_meter so the theme styles it as it styles them: the slanted trough (`MeterTrough`,
 ## Hud.meter_trough), the drone icon standing over the trough's left end (Hud.meter_icon),
 ## and "free / all" right-aligned in `MeterText`. The trough is divided: in its left part a slanted
-## slot per drone with an ink border, free ones in the select cyan, busy ones in the panel's colour;
+## slot per drone with an ink border, free ones in the select cyan, busy ones in the panel's color;
 ## in its right part the count, in a room of its own that no slot reaches. The meter is as wide as the
 ## most drones the data allows need (most_drones), so the slots never narrow. The slots are one
 ## triangle array (`HudIcon.Pen`), redrawn only when set_counts changes a count, never per frame. It
@@ -171,7 +171,7 @@ func count_rect() -> Rect2:
 
 
 ## A slot per drone from SLOTS_LEFT, slanted as the trough is, each its one size: free ones cyan, busy
-## ones the panel's colour, each in its ink border.
+## ones the panel's color, each in its ink border.
 func _draw_slots() -> void:
 	var pen := HudIcon.Pen.new()
 	for i: int in _total:

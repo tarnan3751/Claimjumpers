@@ -23,10 +23,10 @@ extends RefCounted
 ## take the client's, rather than reproduce them.
 
 ## The home planet's radius, in world units, and its reach: how far its built ring and satellites
-## go from its centre (the planet models use the same numbers).
+## go from its center (the planet models use the same numbers).
 const HOME_RADIUS := 1.2
 const HOME_REACH := 1.92
-## No target's centre distance plus its reach lies beyond it, before the stretch; after it, every
+## No target's center distance plus its reach lies beyond it, before the stretch; after it, every
 ## target's reach lies inside the ellipse of semi-axes STRETCH * SYSTEM_RADIUS along x and
 ## SYSTEM_RADIUS along y (|x| <= 13.58, |y| <= 9.7). Only a sector too full for it goes past it,
 ## once its planets have shrunk to the smallest size (place_all).
@@ -44,7 +44,7 @@ const NAME_SALT := 0x0C010E5
 const STRETCH := 1.4
 ## The least room between two planets' reaches, the home planet's included.
 const GAP := 0.25
-## By band, the range a planet's centre distance from the home planet's is drawn from, before the
+## By band, the range a planet's center distance from the home planet's is drawn from, before the
 ## stretch (its far end held to what keeps its reach inside SYSTEM_RADIUS); a band not listed (a
 ## player's "") takes ANY_DISTANCE. They overlap widely: near or far hints at the band, no more.
 const DISTANCES := {"easy": Vector2(3.0, 6.0), "even": Vector2(3.4, 6.8), "hard": Vector2(4.2, 7.6)}
@@ -370,14 +370,14 @@ static func _search(targets: Array[RaidTarget], reaches: PackedFloat32Array, pla
 
 
 ## A place on the stretched plane at `angle` from the home planet as the screen shows it,
-## `distance` from the home planet's centre before the stretch.
+## `distance` from the home planet's center before the stretch.
 static func _at(distance: float, angle: float) -> Vector2:
 	var along := Vector2(cos(angle) / STRETCH, sin(angle)).normalized() * distance
 	return Vector2(along.x * STRETCH, along.y)
 
 
 ## Whether target i's reach (reaches[i]) lies at least GAP from the home planet's and from every
-## placed target's, and, `bounded`, its centre distance before the stretch plus its reach within
+## placed target's, and, `bounded`, its center distance before the stretch plus its reach within
 ## SYSTEM_RADIUS, so the reach lies inside the system's ellipse after it.
 static func _fits(targets: Array[RaidTarget], reaches: PackedFloat32Array, placed: PackedByteArray, i: int,
 		bounded: bool) -> bool:

@@ -1,9 +1,9 @@
 extends RefCounted
 ## Models of the resource buildings: the drone bay, the collectors and the storage, each on
-## the concrete foundation pad. Each carries its resource's colour (metal, crystal,
+## the concrete foundation pad. Each carries its resource's color (metal, crystal,
 ## antimatter) as its accent and its glow; the drone bay's is energy cyan, the HUD's drones.
 ##
-## The drone bay and the collectors are modelled to their top levels, the top one Crown tier
+## The drone bay and the collectors are modeled to their top levels, the top one Crown tier
 ## (BuildingModels.tier_of): from the Chrome tier their parts follow the level and their paint the
 ## tier, chrome with cyan strips, then obsidian with violet veins and a hovering element, then gold
 ## filigree, the antimatter core and a robot of their own as the fourth moving part, but for the
@@ -14,7 +14,7 @@ extends RefCounted
 ## BuildingModels calls one static build_<type>(p: Parts, level: int) per type.
 
 
-## The drone bay's glow is energy cyan, the HUD's colour for drones.
+## The drone bay's glow is energy cyan, the HUD's color for drones.
 static var BAY_GLOW := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.UNLIT, true)
 static var BAY_WINDOWS := Surf.make(MaterialKit.Layer.GLASS, MaterialKit.ENERGY, 2.0, Surf.GLOSSY)
 static var DECK_PLATE := Surf.make(MaterialKit.Layer.GRATING, MaterialKit.HULL_MID, 2.0)
@@ -206,7 +206,7 @@ static func _beacon(s: LowPolyMesh, glow: Surf) -> void:
 	s.prism(0.11, 0.08, 0.05, 12, Vector3(0, 0.19, 0), Parts.HULL_DARK_ROUND)
 
 
-## Each resource building's accent (a lit plate) and its emissive, in its resource's colour.
+## Each resource building's accent (a lit plate) and its emissive, in its resource's color.
 static var METAL_ACCENT := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.METAL)
 static var METAL_ACCENT_ROUND := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.METAL, 1.0, Surf.LIT, true)
 static var METAL_GLOW := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.METAL, 1.0, Surf.UNLIT, true)
@@ -230,15 +230,15 @@ static var CRYSTAL_BEAM := Surf.make(MaterialKit.Layer.GLOW, HOT_CRYSTAL, 1.0, S
 ## The sparks where the beam cuts, and the L4 pylons' lamps, which blink in a chase.
 static var CUT_SPARK := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.HAZARD, 1.0, Surf.UNLIT | Surf.FLICKER)
 static var CRYSTAL_LAMP := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.CRYSTAL, 1.0, Surf.UNLIT | Surf.BLINK, true)
-## The conveyor belt: grating running up towards the hopper.
+## The conveyor belt: grating running up toward the hopper.
 static var BELT := Surf.make(MaterialKit.Layer.GRATING, MaterialKit.GUNMETAL, 3.0, Surf.FLOW, false, true, 0.7)
 static var STACK := Surf.make(MaterialKit.Layer.PIPE, MaterialKit.HULL_LIGHT, 2.0, Surf.LIT, true)
 static var SOOT := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.INK)
 static var ENGINE_VENT := Surf.make(MaterialKit.Layer.VENT, MaterialKit.HULL_DARK, 2.0)
 static var ROCK := Surf.make(MaterialKit.Layer.ROCK, MaterialKit.ROCK_LIT)
 static var DRILL_BIT := Surf.make(MaterialKit.Layer.PIPE, MaterialKit.HULL_LIGHT, 3.0, Surf.LIT, true)
-static var ARMOUR := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.HULL_DARK)
-static var PYLON_ARMOUR := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.HULL_MID)
+static var ARMOR := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.HULL_DARK)
+static var PYLON_ARMOR := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.HULL_MID)
 
 ## The metal extractor's drill axis, through the middle of its drill housing, the main mass: a
 ## chamfered block HOUSING_WIDTH across, its height by level (from L6 taller each level: the rig grows
@@ -262,7 +262,7 @@ const LEG_TOP := 0.26
 const LEG_WIDTH := 0.22
 const DERRICK := 0.85
 const DERRICK_TALL := 1.2
-## The level from which the derrick stands DERRICK_TALL, a storey over the first levels'.
+## The level from which the derrick stands DERRICK_TALL, a story over the first levels'.
 const TALL_DERRICK_LEVEL := 3
 const CROWN_WIDTH := 0.8
 const CROWN_HEIGHT := 0.3
@@ -342,8 +342,8 @@ static var BRIGHT_CORE := Surf.make(MaterialKit.Layer.GLOW, CORE_LIGHT, 1.0, Sur
 ## string spinning out of the roof up into the crown, a conveyor running pulsing ore out of the
 ## housing up into one hopper whose whole top glows with ore, and one fat exhaust stack puffing
 ## smoke. Each Base level adds a big part of a different kind: L2 a second hopper on the corner to
-## the camera, fed by its own conveyor, and an armour skirt round the housing's foot, L3 the
-## derrick a storey taller and a winch on the crown, L4 a second, shorter stack, L5 gold caps on
+## the camera, fed by its own conveyor, and an armor skirt round the housing's foot, L3 the
+## derrick a story taller and a winch on the crown, L4 a second, shorter stack, L5 gold caps on
 ## the crown, the hoppers' rims and the stacks; the housing grows each level.
 ##
 ## L6 (Chrome): a taller housing in chrome, cyan strips up the legs, chrome stacks; the hoppers
@@ -387,7 +387,7 @@ static func build_metal_extractor(p: Parts, level: int) -> void:
 		m.box(Vector3(w + 0.04, 0.06, w + 0.04), belt + Vector3(0, belt_height * 0.5 - 0.03, 0), Parts.VEINS)
 	m.box(Vector3(0.04, 0.24, 0.46), housing + Vector3(w * 0.5, 0.12, 0.25), ENGINE_VENT)
 	if level >= 2:
-		m.box_chamfered(Vector3(w + 0.06, 0.18, w + 0.06), 0.04, housing, Parts.OBSIDIAN if obsidian else ARMOUR)
+		m.box_chamfered(Vector3(w + 0.06, 0.18, w + 0.06), 0.04, housing, Parts.OBSIDIAN if obsidian else ARMOR)
 	if level >= 8:
 		for k: int in 2:
 			m.prism(0.08, 0.08, 0.04, 4, housing + Vector3(-0.3 + 0.6 * k, housing_height * 0.82, w * 0.5 + 0.005),
@@ -480,7 +480,7 @@ static func build_metal_extractor(p: Parts, level: int) -> void:
 
 ## The L10 ore hauler: a squat hover-hauler shuttling (a slide) on a track from over the housing's
 ## front edge, where it loads, out over the hopper, where it tips; it lingers at either end,
-## as the slide eases. Built facing along its track towards the hopper: a chamfered hull banded in
+## as the slide eases. Built facing along its track toward the hopper: a chamfered hull banded in
 ## gold filigree under a glowing violet core lamp, an open gold-lipped bucket at its front heaped with
 ## glowing ore, and two thrusters glowing under it.
 static func _ore_hauler(p: Parts, roof: float) -> void:
@@ -525,9 +525,9 @@ static func _stack_surface(tier: int) -> Surf:
 	return STACK
 
 
-## The collectors' armour by tier: obsidian from the Obsidian tier, chrome at the Chrome tier,
+## The collectors' armor by tier: obsidian from the Obsidian tier, chrome at the Chrome tier,
 ## `below` under it.
-static func _rig_armour(tier: int, below: Surf) -> Surf:
+static func _rig_armor(tier: int, below: Surf) -> Surf:
 	if tier >= Parts.Tier.OBSIDIAN:
 		return Parts.OBSIDIAN
 	if tier >= Parts.Tier.CHROME:
@@ -550,7 +550,7 @@ static func _hopper(m: LowPolyMesh, pos: Vector3, gold: bool, level: int, tier: 
 	var bin := pos + Vector3(0, HOPPER_RIM - 0.4, 0)
 	m.lathe(PackedVector2Array([
 		Vector2(0.16, 0), Vector2(0.49, 0.28), Vector2(0.49, 0.4), Vector2(0.44, 0.4),
-	]), 4, bin, _rig_armour(tier, Parts.HULL_LIGHT), Vector3(0, 45, 0))
+	]), 4, bin, _rig_armor(tier, Parts.HULL_LIGHT), Vector3(0, 45, 0))
 	m.lathe(PackedVector2Array([Vector2(0.44, 0.36), Vector2(0, 0.36)]), 4, bin, ORE_GLOW, Vector3(0, 45, 0))
 	m.lathe(PackedVector2Array([Vector2(0.505, 0), Vector2(0.505, 0.12), Vector2(0.44, 0.12)]), 4,
 		bin + Vector3(0, 0.29, 0), Parts.GOLD_TRIM if gold else METAL_ACCENT, Vector3(0, 45, 0))
@@ -644,7 +644,7 @@ static func _drill(s: LowPolyMesh, length: float, drive_top: float, kelly: Surf,
 static func _pumpjack(p: Parts, tier: int) -> void:
 	var m := p.body
 	var yaw := Vector3(0, 135, 0)
-	var frame := _rig_armour(tier, Parts.HULL_MID)
+	var frame := _rig_armor(tier, Parts.HULL_MID)
 	var base := PUMPJACK + Vector3(0, Parts.PAD_HEIGHT, 0)
 	m.box_chamfered(Vector3(0.3, 0.08, 0.72), 0.03, base, Parts.HULL_DARK, yaw)
 	var pin := base + Vector3(0, PUMPJACK_PIN, 0)
@@ -704,7 +704,7 @@ const RING_THICKNESS := 0.04
 const STRUT_RADIUS := 0.03
 const RING_RATE := 1.0
 ## Where the emitters aim on the crystal they cut (the biggest shard, the mega-shard from L8): this
-## share of its height up, on its face towards each emitter, where the beam ends just inside its
+## share of its height up, on its face toward each emitter, where the beam ends just inside its
 ## surface (this share of its radius there); at L10 higher, over the mega-shard's gold collar.
 const AIM_SHARE := 0.62
 const CROWN_AIM_SHARE := 0.77
@@ -832,7 +832,7 @@ static func build_crystal_harvester(p: Parts, level: int) -> void:
 		for k: int in 4:
 			var post := Parts.around(0.92, 90 * k, ground)
 			var yaw := Vector3(0, -90 * k, 0)
-			m.box_chamfered(Vector3(0.14, post_height, 0.14), 0.03, post, _rig_armour(p.tier, Parts.HULL_LIGHT), yaw)
+			m.box_chamfered(Vector3(0.14, post_height, 0.14), 0.03, post, _rig_armor(p.tier, Parts.HULL_LIGHT), yaw)
 			if level >= 7:
 				# A light strip up the pylon's outer face.
 				m.box(Vector3(0.05, post_height - 0.16, 0.02), Parts.around(0.995, 90 * k, ground + 0.08), _rig_strip(p.tier), yaw)
@@ -850,7 +850,7 @@ static func build_crystal_harvester(p: Parts, level: int) -> void:
 		m.box_chamfered(Vector3(GANTRY_LEG, beam_y - ground, GANTRY_LEG), 0.06, foot, Parts.CHROME if chrome else Parts.HULL_LIGHT, yaw)
 		m.box_chamfered(Vector3(GANTRY_LEG + 0.03, 0.22, GANTRY_LEG + 0.03), 0.04, foot + Vector3(0, 0.36, 0), CRYSTAL_ACCENT, yaw)
 		if level >= 6:
-			# A light strip up the leg's face towards the camera.
+			# A light strip up the leg's face toward the camera.
 			m.box(Vector3(0.07, beam_y - ground - 0.75, 0.02), foot + LowPolyMesh.turn(Vector3(0, 0.62, GANTRY_LEG * 0.5 + 0.005), yaw),
 				_rig_strip(p.tier), yaw)
 		if level >= 8:
@@ -979,12 +979,12 @@ static func _shard(m: LowPolyMesh, foot: Vector3, height: float, radius: float, 
 ## glowing in the emitters' `lens` `drop` under the hub (over it where negative), just over the
 ## crystal's tip, on three thin struts in the tier's `trim` out from the hub (clear of the crystal
 ## and of the emitters' beams), and `count` emitters on its outside at opposite points, each aimed
-## down at `aim` (a point in the hub's space on the crystal's face towards an emitter at +X, turned
+## down at `aim` (a point in the hub's space on the crystal's face toward an emitter at +X, turned
 ## with the emitter), its beam ending there. The ring turns about the crystal's own axis, so every
 ## beam keeps on it.
 static func _laser_ring(s: LowPolyMesh, radius: float, drop: float, count: int, aim: Vector3, trim: Surf, gold: bool,
 		beam: Surf, lens: Surf) -> void:
-	# The ring glows in the lens's colour, pulsing.
+	# The ring glows in the lens's color, pulsing.
 	Parts.torus(s, radius, RING_THICKNESS, 24, 8, Vector3(0, -drop - RING_THICKNESS, 0),
 		Surf.make(lens.layer, lens.tint, lens.uv_scale, lens.flags | Surf.PULSE, lens.smooth, lens.outline))
 	s.prism(0.11, 0.11, 0.1, 16, Vector3(0, -0.05, 0), Parts.HULL_DARK_ROUND)
@@ -1056,7 +1056,7 @@ const COIL_WIDTH := 0.25
 const RAISED_CORES := [1.45, 1.55, 1.7, 1.8, 1.95]
 const CORE_RADII := [0.44, 0.46, 0.47, 0.47, 0.47]
 const PYLON_GROWTH := 0.4
-## The field pylons: their columns' width, how far their tops lean in towards the core (no further
+## The field pylons: their columns' width, how far their tops lean in toward the core (no further
 ## than keeps them clear of the torus's coils and the L3 ring turning inside them), and their
 ## emitter heads' width.
 const PYLON_WIDTH := 0.22
@@ -1066,7 +1066,7 @@ const EMITTER_HEAD := 0.3
 ## where its pipe meets the pedestal.
 const THIRD_CAPACITOR := Vector3(0.72, 0, -1.12)
 const THIRD_PIPE_END := Vector3(0.37, 0, -0.57)
-## The horizontal direction towards the camera (IsoCamera's yaw): the pylons' light strip goes on
+## The horizontal direction toward the camera (IsoCamera's yaw): the pylons' light strip goes on
 ## the face turned most to it.
 const TOWARD_CAMERA := Vector3(0.70710678, 0, 0.70710678)
 ## The L6 ring hovering over the core and the L8 halo over it: their heights over the core.
@@ -1083,7 +1083,7 @@ static var VIOLET_ARC := Parts.spark(Parts.CORE_GLOW_TINT)
 ## pedestal, wound with fat light field coils (cream, chrome from the Chrome tier) whose current
 ## flows, three chamfered field pylons leaning in, aiming fat emitter heads at it with arcs
 ## crackling from their tips to the core's upper half, a capacitor piped to the pedestal.
-## Unlocked at Command Center 4, so it looks advanced from L1. L2 adds pylon armour and
+## Unlocked at Command Center 4, so it looks advanced from L1. L2 adds pylon armor and
 ## a second capacitor; L3 a second, larger torus tilted round the first, and gold trim.
 ##
 ## From L4 the pylons grow PYLON_GROWTH a level, their heads aimed down at the core, which floats
@@ -1186,7 +1186,7 @@ static func build_antimatter_siphon(p: Parts, level: int) -> void:
 
 ## A field pylon on the pedestal's rim: a chamfered column PYLON_WIDTH across leaning in, its top
 ## PYLON_LEAN nearer the core, on a foot with an antimatter band, its emitter head EMITTER_HEAD
-## across leaning in towards the torus with a glowing tip. Returns the tip's centre.
+## across leaning in toward the torus with a glowing tip. Returns the tip's center.
 ## From L4 it grows PYLON_GROWTH a level and its head aims down at `core`; its column is chrome
 ## with a cyan strip up its outer face, from the Obsidian tier obsidian with a glowing violet vein
 ## panel on each face turned to the camera; from L5 two glowing rings round it (cyan, violet from
@@ -1208,7 +1208,7 @@ static func _field_pylon(m: LowPolyMesh, degrees: float, level: int, gold: bool,
 	m.box_chamfered(Vector3(w, height, w), 0.05, foot, column, lean)
 	m.box(Vector3(w + 0.03, 0.14, w + 0.03), foot + LowPolyMesh.turn(Vector3(0, height * 0.62, 0), lean), ANTIMATTER_ACCENT, lean)
 	if level >= 2:
-		m.box_chamfered(Vector3(w + 0.07, 0.42, w + 0.07), 0.04, foot + Vector3(0, 0.12, 0), _rig_armour(tier, PYLON_ARMOUR), lean)
+		m.box_chamfered(Vector3(w + 0.07, 0.42, w + 0.07), 0.04, foot + Vector3(0, 0.12, 0), _rig_armor(tier, PYLON_ARMOR), lean)
 	if level >= 4:
 		# One light strip up the face turned most to the camera: cyan, a violet vein from the
 		# Obsidian tier, never a whole violet column.
@@ -1246,7 +1246,7 @@ static func _field_pylon(m: LowPolyMesh, degrees: float, level: int, gold: bool,
 	return tip
 
 
-## A capacitor: an armoured cream block with a violet glass window and a glowing cap.
+## A capacitor: an armored cream block with a violet glass window and a glowing cap.
 static func _capacitor(m: LowPolyMesh, pos: Vector3, gold: bool) -> void:
 	m.box_chamfered(Vector3(0.38, 0.4, 0.38), 0.05, pos, Parts.HULL_LIGHT)
 	m.box(Vector3(0.24, 0.2, 0.4), pos + Vector3(0, 0.1, 0), ANTIMATTER_GLASS)
@@ -1287,7 +1287,7 @@ const SMALL_TANK_RADIUS := 0.3
 const SMALL_TANK_HEIGHT := 0.95
 const TWIN_TANKS := [Vector3(-0.56, 0, 0.56), Vector3(0.56, 0, -0.56)]
 ## From L6: the pump's housing on the pipe between the tanks (its middle), and its flywheel's
-## axis, towards the camera.
+## axis, toward the camera.
 const PUMP := Vector3(0.38, 0, 0.38)
 const PUMP_FACING := Vector3(0.70710678, 0, 0.70710678)
 const PUMP_HEIGHT := 0.56
@@ -1325,7 +1325,7 @@ const PLUNGER_PERIOD := 1.2
 ## metal accent, cyan level gauges up them beside the fill gauges, a chrome catwalk ring round each
 ## tank's top, and a chrome pump on the pipe, fed by the valves, cyan-lit, its flywheel spinning (a
 ## moving part); L7 lamps chasing along the catwalks and a chrome beacon mast on the deck between
-## the tanks, its cyan beacon pulsing; L8 obsidian armour bands veined violet and an obsidian collar
+## the tanks, its cyan beacon pulsing; L8 obsidian armor bands veined violet and an obsidian collar
 ## under each cap, veined risers up the tanks, metal-lit lenses on the gauges and an
 ## obsidian pump housing; L9 an obsidian gauge ring hovering over the deck between the tanks,
 ## turning; L10 gold filigree bands, gold rims and
@@ -1349,7 +1349,7 @@ static func build_metal_silo(p: Parts, level: int) -> void:
 	for k: int in TWIN_TANKS.size():
 		var spot: Vector3 = TWIN_TANKS[k]
 		_metal_tank(m, spot + Vector3(0, Parts.PAD_HEIGHT, 0), 0.66, height, level, p.tier, 0.5 * k)
-	# The pipe between the tanks, out of each at its side and looping towards the camera, clear
+	# The pipe between the tanks, out of each at its side and looping toward the camera, clear
 	# of the gauges and the ladders.
 	var a: Vector3 = TWIN_TANKS[0]
 	var b: Vector3 = TWIN_TANKS[1]
@@ -1393,7 +1393,7 @@ static func _metal_tank(m: LowPolyMesh, base: Vector3, radius: float, height: fl
 	var k := 0
 	while band_y < height - 0.2:
 		if level >= 8:
-			_armour_band(m, radius, shell + Vector3(0, band_y, 0), tier, k)
+			_armor_band(m, radius, shell + Vector3(0, band_y, 0), tier, k)
 		elif level >= 6:
 			_band(m, radius, shell + Vector3(0, band_y, 0), METAL_ACCENT_ROUND if k % 2 == 1 else Parts.HULL_MID_ROUND)
 		else:
@@ -1473,10 +1473,10 @@ static func _band(m: LowPolyMesh, radius: float, pos: Vector3, surf: Surf) -> vo
 	m.lathe(PackedVector2Array([Vector2(radius + 0.04, 0), Vector2(radius + 0.04, 0.08)]), 24, pos, surf)
 
 
-## An armour band round a tank from L8, the `k`th up it (every 0.6): a thick obsidian band with a
+## An armor band round a tank from L8, the `k`th up it (every 0.6): a thick obsidian band with a
 ## violet vein running round its middle; at the Crown tier every other band is gold filigree
 ## instead.
-static func _armour_band(m: LowPolyMesh, radius: float, pos: Vector3, tier: int, k: int) -> void:
+static func _armor_band(m: LowPolyMesh, radius: float, pos: Vector3, tier: int, k: int) -> void:
 	var filigree := tier >= Parts.Tier.CROWN and k % 2 == 1
 	m.lathe(PackedVector2Array([
 		Vector2(radius + 0.06, 0), Vector2(radius + 0.06, 0.14), Vector2(radius, 0.14),
@@ -1510,7 +1510,7 @@ static func _catwalk(m: LowPolyMesh, pos: Vector3, radius: float, level: int, ti
 
 ## The L10 inspector, in its own space about the middle of its travel: a round cream hover-pod
 ## INSPECTOR_RADIUS round under a gold lip, banded in the metal accent, a wide teal visor glowing
-## towards the camera and a teal ingot slung under it, glowing, rising and
+## toward the camera and a teal ingot slung under it, glowing, rising and
 ## falling at an even speed like a lift as it reads the pump's riser.
 static func _inspector(s: LowPolyMesh) -> void:
 	var r := INSPECTOR_RADIUS
@@ -1528,21 +1528,21 @@ static func _inspector(s: LowPolyMesh) -> void:
 	s.box_chamfered(Vector3(0.3, 0.1, 0.14), 0.03, Vector3(0, -0.21, 0), NUGGET, Vector3(0, 45, 0))
 
 
-## The pump on the liquid-metal pipe from L6, its housing's middle at `centre`, standing on a
-## chrome riser the valves feed: a fat gold housing (gold on a part, the tanks' lids' colour, at
-## every tier from Chrome), as wide as the gap between the tanks allows and deep towards the
+## The pump on the liquid-metal pipe from L6, its housing's middle at `center`, standing on a
+## chrome riser the valves feed: a fat gold housing (gold on a part, the tanks' lids' color, at
+## every tier from Chrome), as wide as the gap between the tanks allows and deep toward the
 ## camera, with a cyan belt round its top and a flywheel spinning on its face to the camera, chrome
 ## (gold at the Crown tier) round a cyan hub; at L10 the violet antimatter core glowing in a gold
 ## cage on its top.
-static func _metal_pump(p: Parts, centre: Vector3, level: int) -> void:
+static func _metal_pump(p: Parts, center: Vector3, level: int) -> void:
 	var m := p.body
 	var crown := p.tier >= Parts.Tier.CROWN
 	var yaw := Vector3(0, 45, 0)
-	var bottom := centre - Vector3(0, 0.22, 0)
-	m.prism(0.11, 0.11, bottom.y - Parts.PAD_HEIGHT, 16, Vector3(centre.x, Parts.PAD_HEIGHT, centre.z), Parts.CHROME_ROUND)
+	var bottom := center - Vector3(0, 0.22, 0)
+	m.prism(0.11, 0.11, bottom.y - Parts.PAD_HEIGHT, 16, Vector3(center.x, Parts.PAD_HEIGHT, center.z), Parts.CHROME_ROUND)
 	m.box_chamfered(Vector3(0.44, PUMP_HEIGHT, PUMP_DEPTH), 0.06, bottom, Parts.GOLD_TRIM, yaw)
 	m.box(Vector3(0.46, 0.08, PUMP_DEPTH + 0.02), bottom + Vector3(0, PUMP_HEIGHT - 0.14, 0), Parts.CYAN_STRIP, yaw)
-	var face := centre + PUMP_FACING * (PUMP_DEPTH * 0.5)
+	var face := center + PUMP_FACING * (PUMP_DEPTH * 0.5)
 	var wheel := p.moving(face, Motion.spin(PUMP_FACING, 1.6))
 	var rim := Parts.GOLD_ROUND if crown else Parts.CHROME_ROUND
 	Parts.torus(wheel, 0.15, 0.035, 12, 6, Vector3.ZERO, rim, Parts.facing(PUMP_FACING))
@@ -1564,7 +1564,7 @@ static func _metal_pump(p: Parts, centre: Vector3, level: int) -> void:
 ## The plunger pump on the near corner to L5, standing at `foot`: a dark skid, a barrel in the
 ## metal accent with a glowing sight, and a plunger bobbing in and out of it (a moving part): a rod
 ## under a cap, gold from the Gold tier, round a glowing metal lamp. A pipe runs from the barrel's
-## foot towards the tank. Few sides: the twin tanks at L4 and L5 leave it little budget.
+## foot toward the tank. Few sides: the twin tanks at L4 and L5 leave it little budget.
 static func _plunger_pump(p: Parts, foot: Vector3, gold: bool) -> void:
 	var m := p.body
 	var yaw := Vector3(0, 45, 0)
@@ -1580,11 +1580,11 @@ static func _plunger_pump(p: Parts, foot: Vector3, gold: bool) -> void:
 	plunger.orb(0.07, 10, 4, Vector3(0, 0.22, 0), GAUGE)
 
 
-## The gauge ring hovering over the deck between the tanks (L9), its middle at `centre`, turning:
+## The gauge ring hovering over the deck between the tanks (L9), its middle at `center`, turning:
 ## an obsidian ring of `radius` spanning both domes, a metal-lit dial on its top marked by six
 ## obsidian ticks, and a violet rim (gold at the Crown tier), all bobbing together.
-static func _gauge_ring(p: Parts, centre: Vector3, radius: float, tier: int) -> void:
-	var ring := p.moving(centre, Motion.spin(Vector3.UP, 0.3))
+static func _gauge_ring(p: Parts, center: Vector3, radius: float, tier: int) -> void:
+	var ring := p.moving(center, Motion.spin(Vector3.UP, 0.3))
 	ring.ring(radius - 0.08, radius + 0.1, 0.05, 24, Vector3.ZERO, GAUGE_RING)
 	ring.lathe(PackedVector2Array([Vector2(radius + 0.105, 0.008), Vector2(radius + 0.105, 0.042)]), 24, Vector3.ZERO,
 		GAUGE_GOLD_RIM if tier >= Parts.Tier.CROWN else GAUGE_RIM)
@@ -1622,7 +1622,7 @@ static var CROWN_GOLD_RING := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.CORE
 static var MEGA_SHELL := Surf.make(MaterialKit.Layer.CRYSTAL, MaterialKit.CRYSTAL, 1.0, Surf.HOLO)
 
 ## The crystal silo's hexagons are turned so a flat face looks at the camera; its container's
-## corner radius, the height of one storey of glass panels to L5, and the storeys by level (the
+## corner radius, the height of one story of glass panels to L5, and the stories by level (the
 ## height is the step: one more a level to L3, then a crystal cluster at L4 and the gold cap at L5).
 const HEXAGON := Vector3(0, -15, 0)
 const CRYSTAL_SILO_RADIUS := 0.86
@@ -1656,7 +1656,7 @@ const PANEL_FACE_PHASE := 0.07
 ## A tall hexagonal container of glass panels shimmering with the crystal inside, framed by cream
 ## corner posts and bands, roofed in the same glass round a cream cap smaller than it, so the glass
 ## shows from above too, a big crystal finial turning on the cap, on a hexagonal plinth with a feed
-## pump at its side: the glass is the building. To L3 it grows a storey of panels a level
+## pump at its side: the glass is the building. To L3 it grows a story of panels a level
 ## (EARLY_ROWS); L4 two crystals flank the finial, a cluster of three; L5 adds gold on the cap and
 ## the bands.
 ##
@@ -1728,7 +1728,7 @@ static func build_crystal_silo(p: Parts, level: int) -> void:
 
 
 ## The crystal silo from L6 (build_crystal_silo): the same container grown wider of bigger panels,
-## its frame, lid and pump in the tier's armour.
+## its frame, lid and pump in the tier's armor.
 static func _grown_crystal_silo(p: Parts, level: int) -> void:
 	var m := p.body
 	var tier := p.tier
@@ -1879,9 +1879,9 @@ static func _silo_strip(tier: int) -> Surf:
 	return Parts.CYAN_STRIP
 
 
-static var VAULT_ARMOUR := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.HULL_LIGHT)
+static var VAULT_ARMOR := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.HULL_LIGHT)
 ## From the Obsidian tier the cube and its lid polished in a pale antimatter lilac on the chrome
-## layer, the type's own colour made bright, so the vault is a light block on the violet ground
+## layer, the type's own color made bright, so the vault is a light block on the violet ground
 ## between its obsidian pylons and skirt.
 const VAULT_LILAC_TINT := Color("e4d6ff")
 static var VAULT_LILAC := Surf.make(MaterialKit.Layer.CHROME, VAULT_LILAC_TINT, 1.0, Surf.GLOSSY)
@@ -1914,8 +1914,8 @@ static var PYLON_INLAY := Surf.make(MaterialKit.Layer.CRYSTAL, MaterialKit.CRYST
 static var WARDEN_VISOR := Surf.make(MaterialKit.Layer.GLOW, Parts.CORE_GLOW_TINT, 1.0, Surf.UNLIT | Surf.PULSE | Surf.BOB, true,
 	true, Parts.GUARD_PHASE)
 
-## The antimatter vault's armoured cube, its glowing seams' width, its door's radius and the height
-## of the door's centre over the cube's foot, and its containment pylons' corners.
+## The antimatter vault's armored cube, its glowing seams' width, its door's radius and the height
+## of the door's center over the cube's foot, and its containment pylons' corners.
 const VAULT_SIZE := 1.7
 const VAULT_HEIGHT := 1.25
 const VAULT_CHAMFER := 0.14
@@ -1925,7 +1925,7 @@ const VAULT_DOOR_HEIGHT := 0.62
 const VAULT_CORNERS := [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]
 ## The containment pylons' corners in order round the vault, for the chase and the arcs: three,
 ## the corner to the camera left to a knee-high bollard (BOLLARD), so nothing stands in front of
-## the door; arcs run between neighbours along the left and back edges. The pylons grow to the
+## the door; arcs run between neighbors along the left and back edges. The pylons grow to the
 ## body's roof and no higher (their height by level), so the core and its rings own the top.
 const VAULT_ROUND := [Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)]
 const BOLLARD := Vector2(1, 1)
@@ -1957,11 +1957,11 @@ const CONTAINMENT_RATE := 1.0
 const OUTER_CONTAINMENT_RATE := -1.2
 
 
-## A heavy chamfered armoured cube on a skirt, violet glow seams with current flowing round it
+## A heavy chamfered armored cube on a skirt, violet glow seams with current flowing round it
 ## and up its corners, a round vault door with a handwheel facing the lit side, a control
 ## screen on the other, a containment pylon on three corners, their cells pulsing and their tips
 ## blinking in a chase, and a knee-high bollard on the corner to the camera, so the door is in the
-## clear; the pylons grow to the roof and no higher (VAULT_PYLON_HEIGHTS). L2 adds an armoured
+## clear; the pylons grow to the roof and no higher (VAULT_PYLON_HEIGHTS). L2 adds an armored
 ## domed lid and bigger pylons, L3 bigger pylons again, gold trim, and arcs crackling between the
 ## pylons' tips along the left and back edges.
 ##
@@ -1983,10 +1983,10 @@ static func build_antimatter_vault(p: Parts, level: int) -> void:
 	var crown := p.tier >= Parts.Tier.CROWN
 	Parts.foundation(m, 3)
 	var ground := Parts.PAD_HEIGHT
-	m.box_chamfered(Vector3(2.1, 0.14, 2.1), 0.05, Vector3(0, ground, 0), Parts.OBSIDIAN if obsidian else ARMOUR)
+	m.box_chamfered(Vector3(2.1, 0.14, 2.1), 0.05, Vector3(0, ground, 0), Parts.OBSIDIAN if obsidian else ARMOR)
 	var floor_y := ground + 0.14
 	var half := VAULT_SIZE * 0.5
-	var body := VAULT_ARMOUR
+	var body := VAULT_ARMOR
 	if obsidian:
 		body = VAULT_LILAC
 	elif p.tier >= Parts.Tier.CHROME:
@@ -2090,7 +2090,7 @@ static func build_antimatter_vault(p: Parts, level: int) -> void:
 static func _warden(s: LowPolyMesh) -> void:
 	var out := Vector3(0, 90, 0)
 	var at := func(offset: Vector3) -> Vector3: return LowPolyMesh.turn(offset, out)
-	s.box_chamfered(Vector3(0.62, 0.32, 0.3), 0.07, at.call(Vector3(0, -0.16, 0)), Parts.GUARD_ARMOUR, out)
+	s.box_chamfered(Vector3(0.62, 0.32, 0.3), 0.07, at.call(Vector3(0, -0.16, 0)), Parts.GUARD_ARMOR, out)
 	s.box_chamfered(Vector3(0.64, 0.045, 0.32), 0.015, at.call(Vector3(0, -0.15, 0)), Parts.GUARD_LIP, out)
 	s.box_chamfered(Vector3(0.36, 0.09, 0.03), 0.012, at.call(Vector3(0, -0.09, 0.15)), Parts.GUARD_CHEST, out)
 	s.box_chamfered(Vector3(0.52, 0.08, 0.03), 0.01, at.call(Vector3(0, 0.03, 0.15)), WARDEN_VISOR, out)
@@ -2100,7 +2100,7 @@ static func _warden(s: LowPolyMesh) -> void:
 
 
 ## The knee-high bollard on the vault's corner to the camera, standing on `foot`: a dark plinth, a
-## short armoured post and a pulsing containment cell on its top in a cap, gold from the Gold tier.
+## short armored post and a pulsing containment cell on its top in a cap, gold from the Gold tier.
 static func _bollard(m: LowPolyMesh, foot: Vector3, gold: bool) -> void:
 	m.box_chamfered(Vector3(0.36, 0.1, 0.36), 0.03, foot, Parts.HULL_DARK, Vector3(0, 45, 0))
 	m.box_chamfered(Vector3(0.22, 0.26, 0.22), 0.04, foot + Vector3(0, 0.1, 0), Parts.HULL_LIGHT, Vector3(0, 45, 0))
@@ -2140,15 +2140,15 @@ static func _containment_ring(p: Parts, core: Vector3, r: float, tilt: Vector3, 
 ## the bright third of the dark body), a gunmetal hub and three-spoke handwheel with a gold grip on
 ## it, working its lock (a moving part: a slow turn, a snap back and a hold, VAULT_WHEEL_SWING), and
 ## eight gold bolts round it.
-static func _vault_door(p: Parts, centre: Vector3, tier: int) -> void:
+static func _vault_door(p: Parts, center: Vector3, tier: int) -> void:
 	var m := p.body
 	var facing := Vector3(90, 0, 0)
 	var r := VAULT_DOOR_RADIUS
 	var bright := tier >= Parts.Tier.OBSIDIAN
-	m.tube(0, r, 0.06, 24, centre, BRIGHT_CORE if bright else ANTIMATTER_ACCENT_ROUND, facing)
+	m.tube(0, r, 0.06, 24, center, BRIGHT_CORE if bright else ANTIMATTER_ACCENT_ROUND, facing)
 	var rim := 0.06 if tier >= Parts.Tier.CROWN else 0.04
-	Parts.torus(m, r + rim - 0.02, rim, 24, 6, centre + Vector3(0, 0, -0.01), Parts.GOLD_ROUND if bright else Parts.GUNMETAL, facing)
-	var wheel := p.moving(centre + Vector3(0, 0, 0.06),
+	Parts.torus(m, r + rim - 0.02, rim, 24, 6, center + Vector3(0, 0, -0.01), Parts.GOLD_ROUND if bright else Parts.GUNMETAL, facing)
+	var wheel := p.moving(center + Vector3(0, 0, 0.06),
 		Motion.swing(Vector3.BACK, VAULT_WHEEL_SWING, VAULT_WHEEL_PERIOD, 0.0, Motion.Ease.HAMMER))
 	wheel.tube(0, 0.12, 0.1, 16, Vector3.ZERO, Parts.GUNMETAL, facing)
 	for k: int in 3:
@@ -2159,13 +2159,13 @@ static func _vault_door(p: Parts, centre: Vector3, tier: int) -> void:
 	for k: int in 8:
 		var angle := TAU * (k + 0.5) / 8
 		var turn := Vector3(0, 0, rad_to_deg(angle))
-		var bolt := centre + Vector3(cos(angle) * (r - 0.09), sin(angle) * (r - 0.09), 0.04)
+		var bolt := center + Vector3(cos(angle) * (r - 0.09), sin(angle) * (r - 0.09), 0.04)
 		m.box(Vector3(0.08, 0.08, 0.05), bolt - LowPolyMesh.turn(Vector3(0, 0.04, 0), turn), Parts.GOLD_TRIM, turn)
 
 
-## A containment pylon: an armoured column on a foot with its glowing containment cell bared
-## between two bars, under a cap whose emitter leans in towards the vault; its cell and its
-## tip on `phase`. Returns the tip's centre. From L4 its armour is the tier's (chrome, obsidian
+## A containment pylon: an armored column on a foot with its glowing containment cell bared
+## between two bars, under a cap whose emitter leans in toward the vault; its cell and its
+## tip on `phase`. Returns the tip's center. From L4 its armor is the tier's (chrome, obsidian
 ## from the Obsidian tier) with a light seam up each face of it (cyan, violet veins from the
 ## Obsidian tier); its cap gold from the Gold tier, obsidian on a gold lip from the Obsidian tier;
 ## from L6 crystal inlays stand on its foot; at the Crown a gold filigree band rings its head's

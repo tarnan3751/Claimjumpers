@@ -6,7 +6,7 @@ extends TestCase
 const World := preload("res://test/support/online_world.gd")
 const Between := preload("res://test/support/between.gd")
 const Loopback := preload("res://test/support/loopback.gd")
-const EMBLEM := {"shape": 1, "colour": 2}
+const EMBLEM := {"shape": 1, "color": 2}
 
 var world: World
 var ann: String
@@ -54,7 +54,7 @@ func _in_step(user: String, what: String = "") -> void:
 
 ## A device that has not heard of a gift is behind by one event, as after a raid: told so, never refused.
 func test_an_upload_from_before_a_gift_is_behind() -> void:
-	for event: Dictionary in [{"op": "defence_loss", "attack_id": "x", "loot": {"metal": 10}},
+	for event: Dictionary in [{"op": "defense_loss", "attack_id": "x", "loot": {"metal": 10}},
 			{"op": "reinforced", "from": "x", "units": {"melee": 3}},
 			{"op": "attack_settled", "attack_id": "x", "deployed": {"melee": 2}, "abilities_used": {}, "loot": {}, "reinforcements": {"melee": 2}}]:
 		_event(ann, event)
@@ -62,7 +62,7 @@ func test_an_upload_from_before_a_gift_is_behind() -> void:
 		_in_step(ann, event["op"])
 	assert_eq(world.bases[ann].reinforcements["melee"], 1)
 	_lend(ann, {"melee": 1})
-	_event(ann, {"op": "defence_loss", "attack_id": "y", "loot": {"metal": 10}})
+	_event(ann, {"op": "defense_loss", "attack_id": "y", "loot": {"metal": 10}})
 	_lend(ann, {"gunner": 2})
 	assert_eq(_status(ann), "events")
 	_in_step(ann, "three at once")

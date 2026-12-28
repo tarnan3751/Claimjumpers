@@ -5,7 +5,7 @@ extends TestCase
 
 const World := preload("res://test/support/online_world.gd")
 const Net := preload("res://test/support/net.gd")
-const EMBLEM := {"shape": 1, "colour": 2}
+const EMBLEM := {"shape": 1, "color": 2}
 
 var world: World
 var _asked: int = 0

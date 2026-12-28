@@ -1,14 +1,14 @@
 class_name BattleCombat
 extends RefCounted
-## The defender's side of a battle (docs/reference/battle.md, **Defences**): the defences'
+## The defender's side of a battle (docs/reference/battle.md, **Defenses**): the defenses'
 ## guns, shells in flight, shields, the gravity well, the EMP, the cloaked sentry and the traps.
 ## Pure logic.
 ##
 ## Every building's damage goes through damage_building, which drains the shields covering it
-## before its hull. The defence phase of a tick lands the shells due, then each defence in id
+## before its hull. The defense phase of a tick lands the shells due, then each defense in id
 ## order (a hidden one first checking whether a unit has come within its range), then each trap,
 ## then recharges the shields. What fell or was revealed is queued for BattleSim to pass on.
-## A defence an EMP burst has disabled (disable) skips its turn while the tick is below
+## A defense an EMP burst has disabled (disable) skips its turn while the tick is below
 ## disabled_until: it neither reveals itself nor fires, its cooldown and target held, and a
 ## disabled shield generator neither recharges nor counts its delay, though its pool still absorbs.
 
@@ -40,7 +40,7 @@ var revealed_count: int = 0
 
 var _layout: BattleLayout
 var _army: BattleArmy
-## The defences that act (they have targets), the traps and the shield generators, by index.
+## The defenses that act (they have targets), the traps and the shield generators, by index.
 var _guns: PackedInt32Array = PackedInt32Array()
 var _traps: PackedInt32Array = PackedInt32Array()
 var _shields: PackedInt32Array = PackedInt32Array()
@@ -74,7 +74,7 @@ func _init(layout: BattleLayout, army: BattleArmy) -> void:
 			_guns.append(b)
 		if layout.shield_max[b] > 0:
 			_shields.append(b)
-	# Each building's shields: the generators whose bubble holds its centre. A generator does
+	# Each building's shields: the generators whose bubble holds its center. A generator does
 	# not cover itself, and walls and traps are never shielded.
 	_covers.resize(n)
 	for b: int in n:
@@ -138,7 +138,7 @@ func shield_of(g: int) -> int:
 	return pool[g]
 
 
-## The defence phase of one tick.
+## The defense phase of one tick.
 func tick(now: int, events: BattleEvents) -> void:
 	_land_shells(now, events)
 	for i: int in _guns.size():
@@ -331,7 +331,7 @@ func _collect(cx: int, cy: int, reach: int, mask: int) -> void:
 		_found[j + 1] = v
 
 
-## Mixes everything of the defences that changes in a battle into a state hash
+## Mixes everything of the defenses that changes in a battle into a state hash
 ## (BattleSim.state_hash).
 func hash_into(h: int) -> int:
 	for b: int in _layout.count:

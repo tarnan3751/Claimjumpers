@@ -9,11 +9,11 @@ extends HarnessScenario
 ## tab on the academy that would finish soonest, selected in the world, its chooser listing every
 ## academy; a Ranger trained from the Train panel, then seen in that academy's own panel; a Breacher
 ## trained there, then seen in the Train panel (opened by a touch on Train beside the academy's info
-## panel, on its tab and that academy); the Breacher cancelled from the Train panel, gone from the
+## panel, on its tab and that academy); the Breacher canceled from the Train panel, gone from the
 ## building's panel; another academy chosen, then the close selecting the first again; the head
 ## trained while the Train panel shows it; the Foundry's tab the same for an ability, both ways; the
 ## chooser's default moving to an idle academy and a chip choosing another, selected in the world. Then
-## the info panel centred, clear of Expedition and of Build and Train beside it (compact at 16:9, full at
+## the info panel centered, clear of Expedition and of Build and Train beside it (compact at 16:9, full at
 ## 19.5:9; under a notch-like inset they hide under it), the Train panel's header inside the inset each
 ## time; a new base (Template base) closing a locked tab; and the cost of opening the Train panel
 ## against the build panel's (draw calls, the press's own time, and no objects made while it rests).
@@ -67,7 +67,7 @@ func _fresh(main: MainScript) -> void:
 	check(not hud.train_button().visible and not hud.build_button().visible, "placing hides Build and Train")
 	main.placement.cancel_place()
 	await frames(2)
-	check(hud.train_button().visible and hud.build_button().visible, "placing cancelled, Build and Train are back")
+	check(hud.train_button().visible and hud.build_button().visible, "placing canceled, Build and Train are back")
 	await open_build_menu(main)
 	check(not hud.train_button().visible, "the build panel open hides Train")
 	hud.close_button().pressed.emit()
@@ -148,10 +148,10 @@ func _fresh(main: MainScript) -> void:
 	# construction_drone's does.
 	for res: String in catalog.resources:
 		state.resources[res] = 1_000_000
-	var centre: BuildingState = state.buildings[_ids(state, "command_center")[0]]
-	main.placement.select(centre.id)
+	var center: BuildingState = state.buildings[_ids(state, "command_center")[0]]
+	main.placement.select(center.id)
 	main.placement.upgrade_selected()
-	advance(state.seconds_left(centre.id))
+	advance(state.seconds_left(center.id))
 	main.placement.begin_place(catalog.housing_type)
 	main.placement.confirm_place()
 	var hangar := main.placement.selected_id
@@ -241,7 +241,7 @@ func _two_doors(main: MainScript) -> void:
 	await frames(2)
 	check(state.queue_of(chosen) == PackedStringArray(["ranger"]) and hud.queue_shown() == PackedStringArray(["ranger"])
 		and hud.toast_text() == "Refunded" and state.resources["crystal"] >= crystal,
-		"the Breacher cancelled from the Train panel: %s" % ", ".join(state.queue_of(chosen)))
+		"the Breacher canceled from the Train panel: %s" % ", ".join(state.queue_of(chosen)))
 	# Another academy chosen, then closed: back to the academy selected when Train opened.
 	var other := academies[(academies.find(chosen) + 1) % academies.size()]
 	hud.train_choice(academies.find(other)).pressed.emit()
@@ -302,7 +302,7 @@ func _foundry(main: MainScript) -> void:
 	hud.train_button().pressed.emit()
 	await wait_seconds(main, Hud.MENU_OPEN_SECONDS)
 	check(hud.train_tab() == state.catalog.foundry_type and state.making_queue_of(foundry).is_empty()
-		and hud.queue_shown().is_empty(), "cancelled in its own panel, it is gone from the Train panel's")
+		and hud.queue_shown().is_empty(), "canceled in its own panel, it is gone from the Train panel's")
 	hud.army_close_button().pressed.emit()
 	await wait_seconds(main, Hud.MENU_CLOSE_SECONDS)
 
@@ -352,7 +352,7 @@ func _chooser(main: MainScript) -> void:
 
 ## The info panel and the Train panel's header at the phone's size (16:9) and under a notch-like inset
 ## (the info panel narrower), Build and Train compact beside the info panel, and on a 19.5:9 phone (the
-## window widened), the full pair beside it. The info panel is centred each time, all three buttons
+## window widened), the full pair beside it. The info panel is centered each time, all three buttons
 ## shown with it.
 func _layouts(main: MainScript) -> void:
 	var hud: Hud = main.hud
@@ -384,7 +384,7 @@ func _layouts(main: MainScript) -> void:
 			# Clear of the panel's hard shadow too.
 			clear = clear and info.end.x + Hud.SHADOW_PANEL.x < hud.build_button().get_global_rect().position.x
 			clear = clear and is_equal_approx(info.size.x, width)
-			check(clear, "at %s the %s's info panel (%.0f..%.0f, %.0f wide, centred) is clear of Expedition, Build and Train"
+			check(clear, "at %s the %s's info panel (%.0f..%.0f, %.0f wide, centered) is clear of Expedition, Build and Train"
 				% [where, type, info.position.x, info.end.x, info.size.x])
 			if type == "cadet_academy":
 				await screenshot("info-%s" % where.replace(":", "x"))

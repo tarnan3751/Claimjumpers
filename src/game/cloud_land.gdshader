@@ -2,17 +2,17 @@ shader_type canvas_item;
 render_mode blend_disabled;
 
 // The land's shadow on a gas giant's cloud, drawn once (CloudSea; docs/reference/art-style.md,
-// **Liquids**): for each point of the ground, how far towards the sun the land's edge lies (FAR
+// **Liquids**): for each point of the ground, how far toward the sun the land's edge lies (FAR
 // where none lies within 36, 144 steps: a shadow from further falls under every cloud), over the square `shore_reach` each way round the origin. The land is a
 // flat-topped block with sheer sides, as the mock-up's was, so a place on the cloud is in its shadow
 // when its ray to the sun is still under the land's level where it comes to the land's edge, and the
 // game finds that with one lookup of this. Kept in two 8-bit channels (split8 over FAR).
 
-#include "cloud_maths.gdshaderinc"
+#include "cloud_math.gdshaderinc"
 
 uniform sampler2D shore_map : filter_linear, repeat_disable;
 uniform float shore_reach = 128.0;
-// Towards the sun across the ground (unit).
+// Toward the sun across the ground (unit).
 uniform vec2 sun_ground = vec2(-0.5, 0.866);
 
 const float FAR = 64.0;

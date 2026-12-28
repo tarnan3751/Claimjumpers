@@ -1,4 +1,4 @@
-# Music licences
+# Music licenses
 
 Both tracks are from one OpenGameArt page, written by the composer as a pair: the calm version
 for the base, the action version for battle, meant to crossfade from the calm into the start of
@@ -8,7 +8,7 @@ the action.
 
 - **Composer:** vitalezzz
 - **Source:** https://opengameart.org/content/gravity-turn (file `gravity_turn_calm_0.flac`)
-- **Licence:** CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
+- **License:** CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
 - **Fetched:** 2026-10-29
 - **Credit:** optional under CC0; the page's attribution notice reads "Vitalezzz - Gravity Turn".
 - **Processing:** the composer's loop file kept whole (7,815,877 frames, 177.231 s: 96 bars at
@@ -21,7 +21,7 @@ the action.
 
 - **Composer:** vitalezzz
 - **Source:** https://opengameart.org/content/gravity-turn (file `gravity_turn_action.flac`)
-- **Licence:** CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
+- **License:** CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
 - **Fetched:** 2026-10-29
 - **Credit:** optional under CC0; the page's attribution notice reads "Vitalezzz - Gravity Turn".
 - **Processing:** the composer's loop file kept whole (14,329,108 frames, 324.923 s: 176 bars

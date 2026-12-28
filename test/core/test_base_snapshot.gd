@@ -324,7 +324,7 @@ func test_only_the_reinforcements_given_pass() -> void:
 
 
 ## None of it is a defender's or for a scout to see.
-func test_reinforcements_are_no_part_of_a_defence() -> void:
+func test_reinforcements_are_no_part_of_a_defense() -> void:
 	var state := _base()
 	var before := JSON.stringify(BaseSnapshot.defender_of(state))
 	state.reinforcements["walker"] = 3

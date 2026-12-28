@@ -16,7 +16,7 @@
 #                                                   play on the loopback server whose folder this is:
 #                                                   run_pair.sh's, which starts it
 #   tools/harness/run.sh <scenario> --rendered --show
-#                                                   keep the window open and on top, not minimised
+#                                                   keep the window open and on top, not minimized
 #   tools/harness/run.sh <scenario> --rendered --keep-focus
 #                                                   let Godot keep the keyboard focus it takes (below)
 # The save file is <out>/base.json, never user://base.json, and --no-cheats keeps a debug
@@ -24,7 +24,7 @@
 # directory is emptied first, so every run starts from a new base. Exits non-zero when a
 # check fails or Godot logs a script error.
 #
-# A rendered run's window is minimised as it opens (the driver's --hide-window) and the driver
+# A rendered run's window is minimized as it opens (the driver's --hide-window) and the driver
 # draws every frame itself while the window cannot be drawn, so screenshots do not need it seen;
 # --show keeps it open and on top instead. At most LOCK_SLOTS rendered runs happen on a machine at
 # once (two; HARNESS_RENDER_SLOTS sets another number): each holds one of that many lock

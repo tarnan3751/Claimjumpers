@@ -1,7 +1,7 @@
 extends HarnessScenario
 ## A raid's landscape on its target planet (docs/reference/art-style.md, **A planet's ground** and
 ## **A planet's land**; battle-view.md, **Expeditions**): a rival colony's field stands in the
-## landscape of its target's seed, in that planet's colours (GroundPalette.of_planet) and on its kind
+## landscape of its target's seed, in that planet's colors (GroundPalette.of_planet) and on its kind
 ## of land (Biome.of_planet), the base and the practice raid on the home's.
 ##
 ## Checked, headless too: the base's landscape and a practice raid's are drawn in the home's roles
@@ -9,10 +9,10 @@ extends HarnessScenario
 ## logged, to compare against an earlier build); a planet's palette over SCAN seeds keeps the
 ## battlefield readable (_check_rule: every ground role at least HULL_GAP under the hulls' lightness
 ## and INK_GAP over the ink's, the deploy mask's contrast, its red's sRGB distance from the field's
-## dust times the palette's mask_boost, at least MASK_SHARE of the home's; a grey planet colour
-## keeping the home's hues, GREY_HUE); no kind but the crater worlds with a bowl in its atlas
-## (_check_atlases); the same target's landscape built twice is the same, colours
-## included, and another target's differs in shape and colour, the base's landscape keeping its own;
+## dust times the palette's mask_boost, at least MASK_SHARE of the home's; a gray planet color
+## keeping the home's hues, GRAY_HUE); no kind but the crater worlds with a bowl in its atlas
+## (_check_atlases); the same target's landscape built twice is the same, colors
+## included, and another target's differs in shape and color, the base's landscape keeping its own;
 ## each kind's land over its first KIND_SEEDS seeds (_check_kinds: its biome the planet's kind, within
 ## LAND_TRIANGLES of the home's triangles, nothing on the field or its flat border, PROPS_PLACED of
 ## its props standing, its animated props' parts in PHASES_LEAST phases or more (a phase each copy),
@@ -59,8 +59,8 @@ const PITCH := 60.0
 const HULL_GAP := 0.08
 const INK_GAP := 0.12
 const MASK_SHARE := 0.35
-## How far a grey planet's field and rock hues may lie from the home's (OK-HSL turns).
-const GREY_HUE := 0.02
+## How far a gray planet's field and rock hues may lie from the home's (OK-HSL turns).
+const GRAY_HUE := 0.02
 ## The rival faction's green, for the greenest ground (OK-HSL hue).
 const RIVAL_GREEN_HUE := 0.40
 ## How much a planet's landscape and battle may differ from the home's: its landscape's median build
@@ -93,7 +93,7 @@ const PRIMITIVE_SLACK := 0.1
 ## The wide shot of a kind's land: the camera's size and focus.
 const LAND_ZOOM := 80.0
 const LAND_FOCUS := Vector3(-8.0, 0.0, -8.0)
-## The close shot of the field's ground at its far corner, the kerb and the land beyond it.
+## The close shot of the field's ground at its far corner, the curb and the land beyond it.
 const FIELD_ZOOM := 16.0
 const FIELD_FOCUS := Vector3(-19.0, 0.0, -19.0)
 ## The sheet's tiles: half the window, four to a row.
@@ -141,7 +141,7 @@ func run(main: MainScript) -> void:
 	error = main.open_battle(practice, BattleView.Mode.PRACTICE)
 	check(error == "" and main.battle != null and main.battle.field.palette.home
 		and main.battle.field.terrain.mesh.surface_get_material(0) == MaterialKit.terrain(),
-		"a practice raid stands in the home's colours: '%s'" % error)
+		"a practice raid stands in the home's colors: '%s'" % error)
 	if main.battle != null:
 		say("raid_terrain: practice landscape hash %d (seed %d)" % [_hash(main.battle.field), int(practice["seed"])])
 		check(main.battle.field.biome.kind == "home" and main.battle.field.liquid == null,
@@ -281,9 +281,9 @@ func _check_rule() -> void:
 			palette.terrain, palette.terrain_light, palette.terrain_dark, palette.rock, palette.rock_lit]
 		var lightest := 0.0
 		var darkest := 1.0
-		for colour: Color in ground:
-			lightest = maxf(lightest, colour.ok_hsl_l)
-			darkest = minf(darkest, colour.ok_hsl_l)
+		for color: Color in ground:
+			lightest = maxf(lightest, color.ok_hsl_l)
+			darkest = minf(darkest, color.ok_hsl_l)
 		low = minf(low, darkest)
 		high = maxf(high, lightest)
 		var share := GroundPalette.mask_gap(palette.field) * palette.mask_boost / mask
@@ -294,19 +294,19 @@ func _check_rule() -> void:
 		% [SCAN, PLAYER_HUES, low, high, MaterialKit.HULL_LIGHT.ok_hsl_l, MaterialKit.INK.ok_hsl_l, worst_mask])
 	check(bad.is_empty(), "every planet's ground reads under the hulls, over the ink and under the mask (%d fail: %s)"
 		% [bad.size(), ", ".join(bad.slice(0, 6))])
-	# A grey planet colour (none today) keeps the home's hues, not one of float noise.
-	var greys := PackedStringArray()
-	for grey: Color in [Color(0.5, 0.5, 0.5), Color(0.5, 0.5, 0.50001), Color(0.5, 0.50001, 0.5), Color.BLACK, Color.WHITE]:
-		var palette := GroundPalette.derive(grey, grey, Color.RED)
+	# A gray planet color (none today) keeps the home's hues, not one of float noise.
+	var grays := PackedStringArray()
+	for gray: Color in [Color(0.5, 0.5, 0.5), Color(0.5, 0.5, 0.50001), Color(0.5, 0.50001, 0.5), Color.BLACK, Color.WHITE]:
+		var palette := GroundPalette.derive(gray, gray, Color.RED)
 		var turned := absf(angle_difference(palette.field.ok_hsl_h * TAU, home.field.ok_hsl_h * TAU)) / TAU
 		var rock := absf(angle_difference(palette.rock.ok_hsl_h * TAU, home.rock.ok_hsl_h * TAU)) / TAU
-		if turned > GREY_HUE or rock > GREY_HUE:
-			greys.append("%s (%.3f, %.3f)" % [grey.to_html(false), turned, rock])
-	check(greys.is_empty(), "a grey planet's ground keeps the home's hues (off: %s)" % ", ".join(greys))
+		if turned > GRAY_HUE or rock > GRAY_HUE:
+			grays.append("%s (%.3f, %.3f)" % [gray.to_html(false), turned, rock])
+	check(grays.is_empty(), "a gray planet's ground keeps the home's hues (off: %s)" % ", ".join(grays))
 
 
-## The same target's landscape built twice is the same, colours included; another target's differs
-## in shape and colour; and building them leaves the base's landscape as it was.
+## The same target's landscape built twice is the same, colors included; another target's differs
+## in shape and color; and building them leaves the base's landscape as it was.
 func _check_stable(catalog: Catalog, seed_value: int, home: BaseView) -> void:
 	var before := _hash(home)
 	var other := (seed_value * 7 + 12345) & SeededRng.MASK_32
@@ -346,7 +346,7 @@ func _kind_seeds() -> Dictionary:
 
 ## Each kind's land over its KIND_SEEDS seeds: its biome the planet's kind; the land within
 ## LAND_TRIANGLES of the home's triangles; nothing on the field or its border (no scenery or liquid
-## vertex within the kerb's outer face, the ground flat out to TERRAIN_FLAT all round); and two
+## vertex within the curb's outer face, the ground flat out to TERRAIN_FLAT all round); and two
 ## planets of a kind standing on different land. Each kind's triangles and build time logged.
 func _check_kinds(catalog: Catalog, kinds: Dictionary, home_cost: Vector2i) -> void:
 	var half := Vector2(catalog.grid_size) * 0.5
@@ -412,7 +412,7 @@ func _check_kinds(catalog: Catalog, kinds: Dictionary, home_cost: Vector2i) -> v
 
 
 ## The vertices of `view`'s props' body that animate (BOB, PULSE, BLINK, FLICKER, JITTER), and how
-## many distinct phases (the colour's alpha byte) they carry, as (vertices, phases).
+## many distinct phases (the color's alpha byte) they carry, as (vertices, phases).
 static func _animated_phases(view: BaseView) -> Vector2i:
 	if view.props == null:
 		return Vector2i.ZERO
@@ -437,7 +437,7 @@ static func _asked(view: BaseView) -> int:
 
 
 ## Which of `view`'s rocks', outcrops', liquid's and props' vertices lie inside the rectangle `reach` either
-## way of the centre, "" when none does.
+## way of the center, "" when none does.
 func _inside(view: BaseView, reach: Vector2) -> String:
 	var names := ["rocks", "outcrops", "liquid", "props"]
 	var instances: Array[MeshInstance3D] = [view.rocks, view.outcrops, view.liquid, view.props]
@@ -464,7 +464,7 @@ func _picks(kinds: Dictionary) -> Array[Array]:
 		"greenest": [0, -1.0]}
 	var red := GroundPalette.MASK_RED.ok_hsl_h
 	for seed_value: int in range(1, SCAN + 1):
-		var ground: Color = PlanetModels.ground_colours(seed_value)[0]
+		var ground: Color = PlanetModels.ground_colors(seed_value)[0]
 		var near_red := 1.0 - absf(angle_difference(ground.ok_hsl_h * TAU, red * TAU)) / PI
 		var near_green := 1.0 - absf(angle_difference(ground.ok_hsl_h * TAU, RIVAL_GREEN_HUE * TAU)) / PI
 		var scores := {"reddest": near_red * near_red * ground.ok_hsl_s, "palest": ground.ok_hsl_l,
@@ -484,7 +484,7 @@ func _shoot(main: MainScript, catalog: Catalog, field: Dictionary, levels: Dicti
 	var what: String = pick[1]
 	var home := what == "home"
 	var setup := OutpostGenerator.battle_setup(field, ARMY, levels)
-	# The home's tile: the field's own seed as a practice raid, in the home's colours.
+	# The home's tile: the field's own seed as a practice raid, in the home's colors.
 	var seed_value: int = int(setup["seed"]) & SeededRng.MASK_32 if home else pick[0]
 	setup["seed"] = seed_value
 	var began := Time.get_ticks_usec()
@@ -505,10 +505,10 @@ func _shoot(main: MainScript, catalog: Catalog, field: Dictionary, levels: Dicti
 			n += 1
 	view.script_commands(commands)
 	view.select_unit("ranger")
-	var colours := PlanetModels.ground_colours(seed_value)
+	var colors := PlanetModels.ground_colors(seed_value)
 	say("raid_terrain: %s, seed %d, %s, opened in %.1f ms: ground %s, second %s, glow %s; field %s, terrain %s, rock %s, mask x%.2f"
 		% [what, seed_value, PlanetModels.Builders.BODY_NAMES[PlanetModels.Builders.plan(seed_value).body], opened,
-		colours[0].to_html(false), colours[1].to_html(false), colours[2].to_html(false),
+		colors[0].to_html(false), colors[1].to_html(false), colors[2].to_html(false),
 		view.field.palette.field.to_html(false), view.field.palette.terrain.to_html(false),
 		view.field.palette.rock.to_html(false), view.field.palette.mask_boost])
 	if home:
@@ -575,7 +575,7 @@ func _deploy_cell(view: BattleView, point: Vector2i, nth: int) -> Vector2i:
 
 
 ## The planet of `seed_value` (the home planet for -1) as the system screen draws it (PlanetModels.target, under its light
-## along PlanetModels.SUN, on space), in a SubViewport of its own world shown at INSET, labelled.
+## along PlanetModels.SUN, on space), in a SubViewport of its own world shown at INSET, labeled.
 func _inset(seed_value: int, label: String) -> CanvasLayer:
 	var layer := CanvasLayer.new()
 	layer.layer = 40
@@ -654,7 +654,7 @@ func _leave(main: MainScript) -> void:
 
 
 ## A hash of a landscape: its terrain's points, normals and tints, its rocks' and outcrops' meshes,
-## and the field's and terrain's colours.
+## and the field's and terrain's colors.
 func _hash(view: BaseView) -> int:
 	var parts := []
 	for instance: MeshInstance3D in [view.terrain, view.rocks, view.outcrops, view.liquid, view.props]:

@@ -9,7 +9,7 @@ extends HarnessScenario
 ## lists, none shared within a system (the names seen and those stepped on from a clash logged); its
 ## radius its planet's (PlanetModels.target_radius, or the smallest size where nothing had room);
 ## every planet's reach (PlanetModels.target_reach, the home planet's HOME_REACH) at least
-## RaidTargets.GAP from every other's and from the home planet's; its centre distance plus its reach
+## RaidTargets.GAP from every other's and from the home planet's; its center distance plus its reach
 ## within SYSTEM_RADIUS before the stretch, so its reach lies inside the system's ellipse after it;
 ## the same inputs giving the same places, and the next epoch others. The scatter is free, so the
 ## silhouettes of the real data's systems must vary: the widest empty angle about the home planet
@@ -375,7 +375,7 @@ func _check_scans(main: MainScript, catalog: Catalog, state: BaseState) -> void:
 			var across := PackedStringArray()
 			for k: int in map.planet_count():
 				var reach := map.planet_reach(k)
-				var disc := Rect2(map.planet_centre(k) - Vector2.ONE * reach, Vector2.ONE * 2.0 * reach)
+				var disc := Rect2(map.planet_center(k) - Vector2.ONE * reach, Vector2.ONE * 2.0 * reach)
 				if not room.encloses(disc):
 					strays.append("scan %d planet %d at %s" % [n, k, disc])
 				if k > 0:

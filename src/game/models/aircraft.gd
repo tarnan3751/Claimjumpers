@@ -40,7 +40,7 @@ static var BLADE := Surf.make(MaterialKit.Layer.HULL, MaterialKit.HULL_DARK, 1.0
 const SKIMMER_RADIUS := 0.35
 const SKIMMER_DECK := 0.21
 
-## The skimmer: a hover drone that hunts defences, a lens-shaped saucer, its underside the tier's
+## The skimmer: a hover drone that hunts defenses, a lens-shaped saucer, its underside the tier's
 ## hull and its top veined (UnitModels.veined), a rim of the tier's trim and a second trim ring round
 ## its crown, the crown inside it army orange at every tier, four glow slots round a glass sensor
 ## dome whose eye is its weapon: a fat lens barrel standing out of the dome's front, a collar of the
@@ -188,7 +188,7 @@ static func _rotor(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
 ## The bomber's fuselage: its radius and the height of its axis over its lowest point.
 const BOMBER_BODY := 0.19
 
-## Its bombs' surfaces: an army-orange body, the colour its dropped bomb falls in (Weapons), and a
+## Its bombs' surfaces: an army-orange body, the color its dropped bomb falls in (Weapons), and a
 ## hazard-yellow nose band, both on the flat layer (a bomb is under 0.12 across, where a layer's
 ## seams would cross it).
 static var BOMB := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.ARMY, 1.0, Surf.LIT, true)
@@ -257,9 +257,9 @@ static func _wing(m: LowPolyMesh, xf: Transform3D, side: float, tier: int) -> vo
 	m.box_chamfered(Vector3(0.76, 0.05, 0.06), 0.015, xf * Vector3(side * 0.38, 0.003, 0.17), edge, rot)
 
 
-## An engine on the pivot `xf`, its thrust along the pivot's +Y (backwards), on the wing's root: a
+## An engine on the pivot `xf`, its thrust along the pivot's +Y (backward), on the wing's root: a
 ## round nacelle of the tier's hull with a dark intake in a ring of the tier's trim facing forward
-## and a big glowing tail disc with a short flame cone facing back, its centre the socket `exhaust`.
+## and a big glowing tail disc with a short flame cone facing back, its center the socket `exhaust`.
 static func _engine(m: LowPolyMesh, xf: Transform3D, tier: int, exhaust: String) -> void:
 	var rot := UnitModels.euler(xf)
 	m.lathe(PackedVector2Array([

@@ -12,7 +12,7 @@ extends OnlineScenario
 
 func run(main: MainScript) -> void:
 	var other := await _meet(main)
-	main.online.found_alliance("Two Of Us", "", false, {"shape": 0, "colour": 0})
+	main.online.found_alliance("Two Of Us", "", false, {"shape": 0, "color": 0})
 	await _until(main, func() -> bool: return main.online.alliance.get("role", -1) == AllianceRules.LEADER, "founded")
 	await _in_step(main, "and paid for")
 	var id: String = main.online.alliance["alliance_id"]

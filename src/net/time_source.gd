@@ -12,7 +12,7 @@ extends RefCounted
 ## across the pause beyond the counter: a phone that slept wakes at the right time with or without a
 ## network.
 ##
-## It never runs backwards, as BaseState.advance_to never does. A server ahead moves it forward; a
+## It never runs backward, as BaseState.advance_to never does. A server ahead moves it forward; a
 ## server behind by HOLD_SECONDS or less holds it until the server catches up; behind by more, it
 ## holds too, and says which time the base would have to be moved back to (rebase_needed).
 
@@ -66,7 +66,7 @@ func start_from(time: int) -> void:
 
 
 ## Every time of the base's has been moved back so that it stands at `time`: the clock goes on from
-## there. The one way it ever runs backwards.
+## there. The one way it ever runs backward.
 func rebased(time: int) -> void:
 	_last = time
 

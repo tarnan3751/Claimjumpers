@@ -2,7 +2,7 @@ extends "res://tools/harness/scenarios/anim_units.gd"
 ## The human troops' animation (docs/reference/art-style.md, **The troops' rig**), the quick subset
 ## of anim_units for the ranger, the breacher and the jet trooper, built on its battles and helpers.
 ## Every strip runs on the battle's clock (BattleView.frame_step, so each frame is a fixed STEP of
-## battle however slow the capture), cropped to the window's centre half.
+## battle however slow the capture), cropped to the window's center half.
 ##
 ## For each troop, in a battle of its own against the silo (anim_units' TARGET), deployed down the
 ## screen of it, so it walks up the screen away from the camera, as the player sees an attack:
@@ -136,7 +136,7 @@ func _troop(main: MainScript, unit: String) -> void:
 	var from := view.sim.unit_position(1)
 	var speed := _catalog.unit_speed(unit) / 1000.0
 	var at := view.units.aim_point(1)
-	var goal := view.building_centre(1)
+	var goal := view.building_center(1)
 	var heading := Vector3(goal.x - at.x, 0.0, goal.z - at.z).normalized()
 	var cycle_guess := 2.0 * view.units.stride(1) / speed
 	frame_world(main, close * 1.6, at + heading * speed * clampf(2.0 * cycle_guess, WALK_FRAMES * STEP, 0.8) * 0.5)
@@ -203,7 +203,7 @@ func _from_front(main: MainScript, unit: String) -> void:
 	await _stepped(main, "", 40, false)
 	var speed := _catalog.unit_speed(unit) / 1000.0
 	var at := view.units.aim_point(1)
-	var goal := view.building_centre(1)
+	var goal := view.building_center(1)
 	var heading := Vector3(goal.x - at.x, 0.0, goal.z - at.z).normalized()
 	frame_world(main, _close_zoom(unit) * 1.4, at + heading * speed * STRIP_FRAMES * STEP)
 	await _stepped(main, "%s-front-run" % unit, STRIP_FRAMES * 2)
@@ -225,7 +225,7 @@ func _from_behind(main: MainScript, unit: String) -> void:
 	await _stepped(main, "", 40, false)
 	var speed := _catalog.unit_speed(unit) / 1000.0
 	var at := view.units.aim_point(1)
-	var goal := view.building_centre(1)
+	var goal := view.building_center(1)
 	var heading := Vector3(goal.x - at.x, 0.0, goal.z - at.z).normalized()
 	for size: float in [24.0, 10.0]:
 		frame_world(main, size, view.units.aim_point(1) + heading * speed * STRIP_FRAMES * STEP * 0.5)
@@ -259,7 +259,7 @@ func _charge_t(main: MainScript, unit: String) -> void:
 	var view := _view
 	await _until(view, func() -> bool: return _gap_units(view) < 1.1)
 	var at := view.units.aim_point(1)
-	var goal := view.building_centre(1)
+	var goal := view.building_center(1)
 	var heading := Vector3(goal.x - at.x, 0.0, goal.z - at.z).normalized()
 	frame_world(main, _close_zoom(unit) * 1.5, at + heading * 0.9)
 	var worst := [-INF]
@@ -295,8 +295,8 @@ func _slam_depth(view: BattleView, unit: String) -> float:
 		meshes.append(view.field.walls.body)
 	var xf := view.units.drawn_transform(1)
 	var origin := Vector3(xf.origin.x, 0.0, xf.origin.z)
-	var centre := view.building_centre(building)
-	var along := Vector3(centre.x - origin.x, 0.0, centre.z - origin.z).normalized()
+	var center := view.building_center(building)
+	var along := Vector3(center.x - origin.x, 0.0, center.z - origin.z).normalized()
 	var surface := INF
 	for instance: MeshInstance3D in meshes:
 		if instance == null or instance.mesh == null:
@@ -488,7 +488,7 @@ func _knocked(main: MainScript, unit: String, side: int) -> void:
 	await _stepped(main, "", ceili(view.units.death_seconds(1) / STEP) + 2, false)
 	var to := view.units.drawn_transform(1).origin
 	var across := Basis(Vector3.UP, deg_to_rad(IsoCamera.YAW_DEG)) * Vector3.RIGHT
-	var away := (from - view.building_centre(2)).dot(across)
+	var away := (from - view.building_center(2)).dot(across)
 	var went := (to - from).dot(across)
 	say("%s between the silo and the railgun on its %s (%.2f across from the railgun) fell %.3f across"
 		% [unit, where, away, went])

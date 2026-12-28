@@ -6,7 +6,7 @@ extends TestCase
 const Loopback := preload("res://test/support/loopback.gd")
 const World := preload("res://test/support/online_world.gd")
 const Net := preload("res://test/support/net.gd")
-const EMBLEM := {"shape": 1, "colour": 2}
+const EMBLEM := {"shape": 1, "color": 2}
 const LOSE := FaultPlan.Outcome.LOSE
 const FAIL := FaultPlan.Outcome.FAIL
 const NONE := FaultPlan.Outcome.NONE

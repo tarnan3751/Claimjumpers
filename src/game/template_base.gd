@@ -15,7 +15,7 @@ extends RefCounted
 ## each, the Orbital Cannon, a Railgun, a Plasma Mortar, a Shield Generator and a Drone Bay)
 ## inside a ring of eight rooms, each closed by walls of its own, the spokes between them turned
 ## like a pinwheel, so a breach opens one room; the silos against the core; the guns spread so no
-## Orbital Strike or EMP Burst takes more than two of the key defences and every stretch of the
+## Orbital Strike or EMP Burst takes more than two of the key defenses and every stretch of the
 ## outer wall is under two ground guns; the collectors and most army buildings outside the walls
 ## as a buffer ring, the Drone Bays and the Alliance Beacon inside; the traps where attackers were
 ## traced walking.
@@ -29,14 +29,14 @@ extends RefCounted
 ## In a band, the types in menu order run left to right from x 0, each type's copies side by side,
 ## GAP cells between footprints; one that would pass the field's right edge starts a new row GAP
 ## below the tallest footprint of the row before. The row under each band is a fence: walls, one
-## per cell from x 0 rightwards until they run out, and the next band starts on the row after
+## per cell from x 0 rightward until they run out, and the next band starts on the row after
 ## it, so buildings touch the fence on both sides. Walls left over once every band has its fence
 ## carry on in further rows below. A building that does not fit is left out, with an error naming
 ## the first, rather than overlap.
 
 ## The designed base, row 0 at the top (cell y 0), column 0 at the left (cell x 0); "." is open
 ## ground. The template_base scenario checks it: every room closed, what stands in the rooms and
-## what outside, no two defences of a type side by side, the open ground round the edge.
+## what outside, no two defenses of a type side by side, the open ground round the edge.
 const DESIGN: Array[String] = [
 	"................................................",
 	"................................................",
@@ -87,7 +87,7 @@ const DESIGN: Array[String] = [
 	"................................................",
 	"................................................",
 ]
-## DESIGN's characters: upper case the core and the storages, the army buildings and the defences;
+## DESIGN's characters: upper case the core and the storages, the army buildings and the defenses;
 ## lower case the collectors, the Drone Bay and the traps; "#" the wall.
 const LEGEND: Dictionary[String, String] = {
 	"C": "command_center", "M": "metal_silo", "K": "crystal_silo", "A": "antimatter_vault",

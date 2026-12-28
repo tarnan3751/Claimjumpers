@@ -1,8 +1,8 @@
 extends HarnessScenario
 ## The HUD icons' sheet (docs/reference/hud.md, **Icons**): every HudIcon kind in the set,
-## then the marks the HUD prints in one colour for their role, then the count's starburst; each row its
-## name in InfoTitle, then the kind large at 64, 48 and 36 px, small at 32, 24 and 20, then greyed as
-## a locked card greys it (locked.gdshader) at 48 and 24; ROWS_PER_COLUMN rows a column, two columns a
+## then the marks the HUD prints in one color for their role, then the count's starburst; each row its
+## name in InfoTitle, then the kind large at 64, 48 and 36 px, small at 32, 24 and 20, then grayed as
+## a locked card grays it (locked.gdshader) at 48 and 24; ROWS_PER_COLUMN rows a column, two columns a
 ## page, on a page per background, the panel's and the paper's (a build card's). Then a block of every
 ## kind at BLOCK_SIZE, the large drawing to set beside its tools/harness/out/ui-icons/svg/A-<name>.svg.
 ##
@@ -18,7 +18,7 @@ extends HarnessScenario
 ## that a row of every icon costs at most a draw call each (the Pen's one triangle array, **One draw
 ## call each**).
 
-## The kinds: each with its one colour for its role (transparent: its own colours) and its name on the
+## The kinds: each with its one color for its role (transparent: its own colors) and its name on the
 ## sheet, in the sheet's order.
 const KINDS := [
 	["metal", "", "metal"], ["crystal", "", "crystal"], ["antimatter", "", "antimatter"], ["drones", "", "drones"],
@@ -35,7 +35,7 @@ const KINDS := [
 ]
 const LARGE := [64, 48, 36]
 const SMALL := [32, 24, 20]
-const GREYED := [48, 24]
+const GRAYED := [48, 24]
 const ROWS_PER_COLUMN := 9
 const PER_PAGE := 18
 const ROW_HEIGHT := 76
@@ -178,7 +178,7 @@ func _quad(side: int) -> float:
 	return side * (1.0 + 2.0 * (HudIcon.EMBLEM_GROW_SMALL if side <= HudIcon.SMALL_SIZE else HudIcon.EMBLEM_GROW))
 
 
-## The triangles `kind` paints at `side` px, in its own colours or all in `tint` (hex, "" for none).
+## The triangles `kind` paints at `side` px, in its own colors or all in `tint` (hex, "" for none).
 func _triangles(kind: String, tint: String, side: int) -> int:
 	var pen := HudIcon.Pen.new()
 	HudIcon.paint(pen, kind, Rect2(0, 0, side, side), _tint(tint))
@@ -200,7 +200,7 @@ func _page(main: MainScript, layer: CanvasLayer, color: Color) -> Control:
 
 
 ## The kinds from `first`, PER_PAGE at most, in two columns, each row its name, the large sizes, the
-## small ones, then the greyed ones (`locked`); the names in ink on paper (`bright`).
+## small ones, then the grayed ones (`locked`); the names in ink on paper (`bright`).
 func _sheet(page: Control, bright: bool, first: int, locked: ShaderMaterial) -> void:
 	for k: int in range(first, mini(first + PER_PAGE, KINDS.size())):
 		var entry: Array = KINDS[k]
@@ -213,11 +213,11 @@ func _sheet(page: Control, bright: bool, first: int, locked: ShaderMaterial) -> 
 		label.position = at + Vector2(0, 16)
 		page.add_child(label)
 		var x := at.x + NAME_WIDTH
-		for sizes: Array in [LARGE, SMALL, GREYED]:
+		for sizes: Array in [LARGE, SMALL, GRAYED]:
 			for side: int in sizes:
 				var icon := _icon(page, entry[0], entry[1], side)
 				icon.position = Vector2(x, at.y + (64 - side) * 0.5)
-				if sizes == GREYED:
+				if sizes == GRAYED:
 					icon.material = locked
 				x += side + GAP
 			x += GAP * 2

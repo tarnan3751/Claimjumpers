@@ -7,7 +7,7 @@ extends HarnessScenario
 ## The abilities: a Laser Turret and a Metal Silo at SILO_LEVEL, two Hover Tanks attacking the
 ## silo from beside it inside the turret's range, one of each ability brought. "swarm-dome"
 ## (SWARM_FRAMES at SWARM_STEP_MS) from a Repair Swarm cast on the tanks; "emp-ring" (8 at 50 ms)
-## from an EMP Burst cast on the turret, then "emp-grey" (EMP_FRAMES at EMP_STEP_MS) over its
+## from an EMP Burst cast on the turret, then "emp-gray" (EMP_FRAMES at EMP_STEP_MS) over its
 ## stun and its waking, and "emp-wake" (WAKE_FRAMES at 50 ms, close) from just before it wakes from
 ## a second burst: its wake flash; "strike-marker" (8 at 100 ms) from an Orbital Strike cast on the silo,
 ## "strike-land" (LAND_FRAMES at 50 ms) from LAND_LEAD_TICKS before it lands, the bolt, the
@@ -25,15 +25,15 @@ extends HarnessScenario
 ##
 ## Last, the crowds, the ground rings' pool (BattleEffects.MAX_GROUND_RINGS) and the beams'
 ## (MAX_BEAMS) under the battle's own events. First the legal worst case at the top Command Center
-## level, built from the catalog (_legal_plan): every defence at its most (Catalog.max_count) packed
+## level, built from the catalog (_legal_plan): every defense at its most (Catalog.max_count) packed
 ## in a block, the mortars and the orbital cannon on its east face, firing at LEGAL_TARGETS hover
 ## tanks deployed beside it before the window opens (the cannon's shells each reserve a warning
 ## ring); every trap at its most, each sprung by a unit deployed on it (an air trap by a gunship);
 ## and the Foundry's stock of LEGAL_STOCK abilities, Orbital Strikes (eight rings each, reserved at
 ## the cast) and EMP Bursts (two rings each, then a beat ring a building they disable, each cast
-## where it disables the most defences), all in one frame, at every mix from six strikes to six EMPs
+## where it disables the most defenses), all in one frame, at every mix from six strikes to six EMPs
 ## ("crowd-legal-<s>s-<e>e-play"), the worst mix logged: no ground ring and no beam may be refused.
-## Then past the limit, beyond any legal attack: CROWD_DEFENCES laser turrets and CROWD_SHIELDS
+## Then past the limit, beyond any legal attack: CROWD_DEFENSES laser turrets and CROWD_SHIELDS
 ## shield generators, CROWD_EMPS EMP Bursts over them, CROWD_TRAPS grav traps (three rings each) and
 ## CROWD_MINES mega mines sprung by hover tanks, and CROWD_STRIKES Orbital Strikes round the block
 ## in the same frame ("crowd-emp-play"). Each is held CROWD_TICKS at the play camera and shot
@@ -45,7 +45,7 @@ extends HarnessScenario
 ## springs; and in a rendered run the most draw calls and primitives over the hold and its render
 ## CPU a frame on average (the frames round the screenshot left out) stay under the Cost ceilings
 ## (CROWD_DRAWS, CROWD_PRIMITIVES, CROWD_RENDER_MS), with at most one frame over CROWD_RENDER_MS
-## (the first-use compile frame). Logged: the defences disabled, the most rings and beams live and
+## (the first-use compile frame). Logged: the defenses disabled, the most rings and beams live and
 ## how many refused, every Timed list's refusals, and the frame's cost at the peak (its render CPU
 ## the most over the SHOT_AFTER frames after it, read a frame late) and over the hold. Last, the
 ## pull (_pull_crowd): PULL_CROWD rangers caught by one grav trap beside two ion beams and three
@@ -84,14 +84,14 @@ const FALL_CELL := Vector2i(24, 24)
 const FAR_CELL := Vector2i(4, 4)
 const SMOKE_DELAY_SECONDS := 2.0
 const WAIT_TICKS := 1200
-## The crowd: its defences (laser turrets, in rows of four from CROWD_CELL) and shield generators,
+## The crowd: its defenses (laser turrets, in rows of four from CROWD_CELL) and shield generators,
 ## the EMP Bursts cast over them (EMP_CELLS), the grav traps and mega mines the tanks are deployed on
 ## (TRAP_ROW, from its first cell, two cells apart), the strikes cast round it (the first at
 ## STRIKE_FROM, two cells apart in rows of eight), how long it is held, and the Cost ceilings
 ## (docs/reference/art-style.md, **Cost**).
 const CROWD_CELL := Vector2i(16, 16)
-const CROWD_DEFENCE := "laser_turret"
-const CROWD_DEFENCES := 16
+const CROWD_DEFENSE := "laser_turret"
+const CROWD_DEFENSES := 16
 const CROWD_SHIELDS := 3
 const CROWD_EMPS := 6
 const EMP_CELLS: Array[Vector2i] = [Vector2i(18, 18), Vector2i(24, 18), Vector2i(18, 24), Vector2i(24, 24),
@@ -104,13 +104,13 @@ const STRIKE_FROM := Vector2i(12, 34)
 const SHOT_AFTER := 3
 const CROWD_TICKS := 60
 const CROWD_DRAWS := 1600
-## The legal crowd, from the catalog at its top Command Center level: every defence at its most
+## The legal crowd, from the catalog at its top Command Center level: every defense at its most
 ## (Catalog.max_count), packed column by column from LEGAL_FROM, LEGAL_HEIGHT cells tall, the types
 ## in LEGAL_EAST last so they stand on the block's east face, in range of LEGAL_TARGETS hover tanks
 ## deployed LEGAL_ASIDE cells east of it; every trap at its most in rows of LEGAL_TRAP_ROW from
 ## LEGAL_TRAPS_FROM, LEGAL_TRAP_STEP apart, each sprung by a unit deployed on it (an air trap by a
 ## gunship); the Foundry's stock of LEGAL_STOCK abilities, EMP Bursts (each cast where it disables
-## the most defences not yet covered) and Orbital Strikes (from LEGAL_STRIKES_FROM, LEGAL_STRIKE_STEP
+## the most defenses not yet covered) and Orbital Strikes (from LEGAL_STRIKES_FROM, LEGAL_STRIKE_STEP
 ## apart), in every mix.
 const LEGAL_FROM := Vector2i(4, 4)
 const LEGAL_HEIGHT := 18
@@ -129,7 +129,7 @@ const LEGAL_SILO := Vector2i(42, 42)
 const PULL_CROWD := 100
 const PULL_FRAMES := 400
 const PULL_CELL := Vector2i(24, 24)
-const PULL_DEFENCES := {"ion_beam": [Vector2i(20, 21), Vector2i(20, 26)],
+const PULL_DEFENSES := {"ion_beam": [Vector2i(20, 21), Vector2i(20, 26)],
 	"railgun": [Vector2i(27, 20), Vector2i(27, 27), Vector2i(22, 29)]}
 const CROWD_PRIMITIVES := 2100000
 const CROWD_RENDER_MS := 6.0
@@ -183,8 +183,8 @@ func _abilities(main: MainScript, play: bool) -> void:
 	check(view.cast("repair_swarm", UNIT_CELLS[0]) == "", "the repair swarm is cast on the tanks")
 	await _battle_strip(main, view, "swarm-dome" + tail, SWARM_FRAMES, SWARM_STEP_MS)
 
-	# The EMP, on the turret: its ring, then the grey over the stun and the waking.
-	var turret := view.building_centre(2)
+	# The EMP, on the turret: its ring, then the gray over the stun and the waking.
+	var turret := view.building_center(2)
 	frame_world(main, PLAY_ZOOM if play else ZOOM, turret)
 	await frames(2)
 	check(view.cast("emp_burst", TURRET_CELL + Vector2i.ONE) == "", "the EMP burst is cast on the turret")
@@ -192,7 +192,7 @@ func _abilities(main: MainScript, play: bool) -> void:
 	await _until(view, func() -> bool: return view.is_shown_disabled(2))
 	check(view.is_shown_disabled(2), "the turret is shown disabled")
 	var wakes := view.sim.combat.disabled_until[view.sim.layout.index_of(2)]
-	await _battle_strip(main, view, "emp-grey" + tail, EMP_FRAMES, EMP_STEP_MS)
+	await _battle_strip(main, view, "emp-gray" + tail, EMP_FRAMES, EMP_STEP_MS)
 
 	# The EMP again, and the turret waking from it close up: its flash.
 	await _until(view, func() -> bool: return view.sim.tick > wakes + 2)
@@ -209,7 +209,7 @@ func _abilities(main: MainScript, play: bool) -> void:
 		check(not view.is_shown_disabled(2), "the turret woke on tick %d (the emp-wake strip ended on tick %d)" % [wakes, ended])
 
 	# The strike, on the silo: the marker, the landing, the smoke.
-	var silo := view.building_centre(1)
+	var silo := view.building_center(1)
 	frame_world(main, PLAY_ZOOM if play else WIDE_ZOOM, silo + Vector3(0.0, 1.5, 0.0))
 	await frames(2)
 	var hull := view.sim.building_hp(1)
@@ -237,7 +237,7 @@ func _shield(main: MainScript, play: bool) -> void:
 		return
 	var view: BattleView = main.battle
 	var damage := int(_catalog.unit_level_stats(UNIT, 1).get("damage", 0))
-	frame_world(main, PLAY_ZOOM if play else WIDE_ZOOM, (view.building_centre(1) + view.building_centre(2)) * 0.5)
+	frame_world(main, PLAY_ZOOM if play else WIDE_ZOOM, (view.building_center(1) + view.building_center(2)) * 0.5)
 	check(view.deploy(UNIT, UNIT_CELLS[0]) == "", "a hover tank deployed by the silo")
 	await _until(view, func() -> bool: return view.sim.shield_hp(2) < int(_catalog.level_stats(SHIELD, 1).get("shield_hp", 0)))
 	await _battle_strip(main, view, "shield-hit" + tail, 8, 100)
@@ -261,13 +261,13 @@ func _rubble(main: MainScript) -> void:
 	var view: BattleView = main.battle
 	var size := _catalog.size_of(FALL_TARGET)
 	check(view.deploy(UNIT, FALL_CELL + Vector2i(size + 1, -1)) == "", "a hover tank deployed by the drone bay")
-	var centre := view.building_centre(1)
-	frame_world(main, ZOOM, centre + Vector3(0.0, 0.5, 0.0))
+	var center := view.building_center(1)
+	frame_world(main, ZOOM, center + Vector3(0.0, 0.5, 0.0))
 	await _until(view, func() -> bool: return view.sim.is_destroyed(1))
 	check(view.sim.is_destroyed(1), "the drone bay fell")
 	await _battle_strip(main, view, "rubble-settle", 12, 100)
 	await main.get_tree().create_timer(SMOKE_DELAY_SECONDS).timeout
-	frame_world(main, ZOOM, centre + Vector3(0.0, 1.5, 0.0))
+	frame_world(main, ZOOM, center + Vector3(0.0, 1.5, 0.0))
 	await frames(2)
 	await _battle_strip(main, view, "smoke-column", 8, 150)
 	await _leave(main)
@@ -291,7 +291,7 @@ func _battle_strip(main: MainScript, view: BattleView, name: String, count: int,
 ## _crowd.
 func _legal_plan(strikes: int, emps: int) -> Dictionary:
 	var top := _catalog.max_cc_level()
-	var defences: Array[String] = []
+	var defenses: Array[String] = []
 	var east: Array[String] = []
 	var trap_types: Array[String] = []
 	for type: String in _catalog.types():
@@ -302,21 +302,21 @@ func _legal_plan(strikes: int, emps: int) -> Dictionary:
 					if LEGAL_EAST.has(type):
 						east.append(type)
 					else:
-						defences.append(type)
+						defenses.append(type)
 				Catalog.CLASS_TRAP:
 					trap_types.append(type)
-	defences.append_array(east)
+	defenses.append_array(east)
 	var buildings := []
-	var centres: Array[Vector2i] = []
+	var centers: Array[Vector2i] = []
 	var at := LEGAL_FROM
 	var column := 0
-	for type: String in defences:
+	for type: String in defenses:
 		var size := _catalog.size_of(type)
 		if at.y + size > LEGAL_FROM.y + LEGAL_HEIGHT:
 			at = Vector2i(at.x + column, LEGAL_FROM.y)
 			column = 0
 		buildings.append({"id": buildings.size() + 1, "type": type, "level": 1, "cell": [at.x, at.y]})
-		centres.append(at * 1000 + Vector2i.ONE * size * 500)
+		centers.append(at * 1000 + Vector2i.ONE * size * 500)
 		at.y += size
 		column = maxi(column, size)
 	var east_edge := at.x + column
@@ -332,7 +332,7 @@ func _legal_plan(strikes: int, emps: int) -> Dictionary:
 	var targets: Array[Vector2i] = []
 	for k: int in LEGAL_TARGETS:
 		targets.append(Vector2i(east_edge + LEGAL_ASIDE, LEGAL_FROM.y + 2 * k))
-	# Each EMP where it disables the most defences not yet covered (by their centres, as the sim).
+	# Each EMP where it disables the most defenses not yet covered (by their centers, as the sim).
 	var reach := float(_catalog.ability_radius("emp_burst"))
 	var covered: Dictionary[int, bool] = {}
 	var bursts: Array[Vector2i] = []
@@ -343,16 +343,16 @@ func _legal_plan(strikes: int, emps: int) -> Dictionary:
 			for y: int in range(LEGAL_FROM.y, LEGAL_FROM.y + LEGAL_HEIGHT):
 				var point := Vector2i(x, y) * 1000 + Vector2i.ONE * 500
 				var count := 0
-				for b: int in centres.size():
-					if not covered.has(b) and Vector2(centres[b] - point).length() <= reach:
+				for b: int in centers.size():
+					if not covered.has(b) and Vector2(centers[b] - point).length() <= reach:
 						count += 1
 				if count > gain:
 					gain = count
 					best = Vector2i(x, y)
 		bursts.append(best)
 		var hit := best * 1000 + Vector2i.ONE * 500
-		for b: int in centres.size():
-			if Vector2(centres[b] - hit).length() <= reach:
+		for b: int in centers.size():
+			if Vector2(centers[b] - hit).length() <= reach:
 				covered[b] = true
 	var strike_cells: Array[Vector2i] = []
 	for k: int in strikes:
@@ -361,15 +361,15 @@ func _legal_plan(strikes: int, emps: int) -> Dictionary:
 	return {"name": "the legal crowd at %d strikes and %d EMPs" % [strikes, emps], "shot": "crowd-legal-%ds-%de-play" % [strikes,
 		emps], "legal": true, "buildings": buildings, "guarded": guarded, "traps": traps, "springers": springers,
 		"targets": targets, "firing": _ids_of(buildings, LEGAL_EAST), "emps": bursts, "strikes": strike_cells, "army": army,
-		"covered": covered.size(), "centre": Vector2i((LEGAL_FROM.x + east_edge) / 2, LEGAL_FROM.y + LEGAL_HEIGHT)}
+		"covered": covered.size(), "center": Vector2i((LEGAL_FROM.x + east_edge) / 2, LEGAL_FROM.y + LEGAL_HEIGHT)}
 
 
 ## The crowd past the limit (the header's): its plan for _crowd.
 func _overflow_plan() -> Dictionary:
 	var buildings := []
-	for k: int in CROWD_DEFENCES:
+	for k: int in CROWD_DEFENSES:
 		var cell := CROWD_CELL + Vector2i(3 * (k % 4), 3 * (k / 4))
-		buildings.append({"id": buildings.size() + 1, "type": CROWD_DEFENCE, "level": 1, "cell": [cell.x, cell.y]})
+		buildings.append({"id": buildings.size() + 1, "type": CROWD_DEFENSE, "level": 1, "cell": [cell.x, cell.y]})
 	for k: int in CROWD_SHIELDS:
 		var cell := CROWD_CELL + Vector2i(3 * k, 12)
 		buildings.append({"id": buildings.size() + 1, "type": SHIELD, "level": 1, "cell": [cell.x, cell.y]})
@@ -389,7 +389,7 @@ func _overflow_plan() -> Dictionary:
 	var targets: Array[Vector2i] = []
 	return {"name": "the crowd", "shot": "crowd-emp-play", "legal": false, "buildings": buildings, "guarded": guarded,
 		"traps": traps, "springers": springers, "targets": targets, "firing": PackedInt32Array(), "emps": EMP_CELLS,
-		"strikes": strike_cells, "army": {UNIT: traps.size() + 1}, "covered": 0, "centre": CROWD_CELL + Vector2i(8, 8)}
+		"strikes": strike_cells, "army": {UNIT: traps.size() + 1}, "covered": 0, "center": CROWD_CELL + Vector2i(8, 8)}
 
 
 ## The ids in `buildings` of the types in `types`.
@@ -402,7 +402,7 @@ func _ids_of(buildings: Array, types: Array[String]) -> PackedInt32Array:
 
 
 ## The ground rings' pool under a crowd's `plan` (the header's): its targets deployed first and,
-## once the plan's firing defences have a target each, in one frame its EMP Bursts and its Orbital
+## once the plan's firing defenses have a target each, in one frame its EMP Bursts and its Orbital
 ## Strikes cast and a unit deployed on each trap; then held CROWD_TICKS. The legal crowd refuses no
 ## ground ring and no beam; past the limit nothing errors, the oldest rings stay and the newest are
 ## refused; either way the frame stays inside the Cost ceilings. Returns the most ground rings live.
@@ -424,7 +424,7 @@ func _crowd(main: MainScript, plan: Dictionary) -> int:
 		return 0
 	var view: BattleView = main.battle
 	var rings := view.effects._ground_rings
-	frame_world(main, PLAY_ZOOM, view.field.cell_to_world(plan["centre"], 1))
+	frame_world(main, PLAY_ZOOM, view.field.cell_to_world(plan["center"], 1))
 	var viewport_rid := main.get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(viewport_rid, true)
 	await frames(2)
@@ -567,13 +567,13 @@ func _crowd(main: MainScript, plan: Dictionary) -> int:
 
 
 ## One grav trap catching PULL_CROWD rangers deployed on it at once beside two ion beams and three
-## railguns (PULL_DEFENCES), watched PULL_FRAMES frames: its pulls (BattleEffects.MAX_PULLS at once)
-## must never make the beam pool refuse a defence's shot.
+## railguns (PULL_DEFENSES), watched PULL_FRAMES frames: its pulls (BattleEffects.MAX_PULLS at once)
+## must never make the beam pool refuse a defense's shot.
 func _pull_crowd(main: MainScript) -> void:
 	var buildings := [{"id": 1, "type": "grav_trap", "level": 1, "cell": [PULL_CELL.x, PULL_CELL.y]}]
 	var id := 2
-	for type: String in PULL_DEFENCES:
-		for cell: Vector2i in PULL_DEFENCES[type]:
+	for type: String in PULL_DEFENSES:
+		for cell: Vector2i in PULL_DEFENSES[type]:
 			buildings.append({"id": id, "type": type, "level": 1, "cell": [cell.x, cell.y]})
 			id += 1
 	buildings.append({"id": id, "type": SILO, "level": 1, "cell": [FAR_CELL.x, FAR_CELL.y]})

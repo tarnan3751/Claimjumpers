@@ -10,11 +10,11 @@ extends SceneTree
 ##
 ##   $GODOT --headless --path . -s res://tools/gen_textures.gd
 ##
-## Each layer is SIZE x SIZE RGBA8. RGB is the albedo: near-white greys (0.78 to 1.0, the bands
-## layer's ground 0.62; ink lines at the ink colour) for the layers a tint multiplies, real
-## colours for the fixed ones (hazard, solar). A is the emission mask: 0 on plain surfaces, up to
+## Each layer is SIZE x SIZE RGBA8. RGB is the albedo: near-white grays (0.78 to 1.0, the bands
+## layer's ground 0.62; ink lines at the ink color) for the layers a tint multiplies, real
+## colors for the fixed ones (hazard, solar). A is the emission mask: 0 on plain surfaces, up to
 ## 1 where the surface glows. The field texture is FIELD_SIZE square, an atlas of four tiles,
-## and holds weights, not colours (_draw_field); the rock texture is ROCK_SIZE square, a single
+## and holds weights, not colors (_draw_field); the rock texture is ROCK_SIZE square, a single
 ## tile in the same channels (_draw_terrain_rock); the space noise is NOISE_SIZE square, four
 ## octave sums of value noise, one a channel (_draw_space_noise).
 ##
@@ -146,7 +146,7 @@ const ROCK_SEED := SEED + 17
 const INK := Color("1b1a2e")
 const INK_WIDTH := 3.0
 const HAZARD_YELLOW := Color("ffd60a")
-## Towards the key light across the ground, in the ground's texture space (u along world x, v
+## Toward the key light across the ground, in the ground's texture space (u along world x, v
 ## along world z, so image y is world z): the rock's plates and the dust's pebbles are shaded from
 ## it. The field texture is not: the ground shader lights its lean.
 const SUN := Vector2(-0.5, 0.866)
@@ -214,7 +214,7 @@ func _save(path: String) -> bool:
 # --- Layers ------------------------------------------------------------------------
 
 func _draw_flat() -> void:
-	_fill(_grey(0.95))
+	_fill(_gray(0.95))
 	_grain(0.025, 32)
 	_grain(0.012, 1)
 
@@ -222,7 +222,7 @@ func _draw_flat() -> void:
 ## Large panels in two staggered rows, a lit and a shaded inner edge on each, ink seams and a
 ## rivet in each corner.
 func _draw_hull() -> void:
-	_fill(_grey(0.95))
+	_fill(_gray(0.95))
 	var rows: Array[PackedInt32Array] = [PackedInt32Array([0, 160]), PackedInt32Array([32, 96])]
 	for row: int in rows.size():
 		_panel_row(rows[row], row * 128, 128, 2, 8, true)
@@ -231,7 +231,7 @@ func _draw_hull() -> void:
 
 ## Smaller panels in four staggered rows, rivets on every corner and slotted vents on a few.
 func _draw_hull_dense() -> void:
-	_fill(_grey(0.94))
+	_fill(_gray(0.94))
 	for row: int in 4:
 		var offset := 32 * (row % 2) + 16 * (row / 2)
 		_panel_row(PackedInt32Array([offset, offset + 64, offset + 128, offset + 192]), row * 64, 64, 2, 6, true)
@@ -241,14 +241,14 @@ func _draw_hull_dense() -> void:
 		var y := 64 * row + 18
 		for slot: int in 4:
 			_rect(x, y + slot * 7, 32, 3, INK)
-			_rect(x, y + slot * 7 + 3, 32, 1, _grey(1.0))
+			_rect(x, y + slot * 7 + 3, 32, 1, _gray(1.0))
 	_grain(0.02, 32)
 
 
-## Bolted armour plates: a chamfer band lit along the top and left, shaded along the bottom and
+## Bolted armor plates: a chamfer band lit along the top and left, shaded along the bottom and
 ## right, ink seams and a bolt in each corner.
 func _draw_plate() -> void:
-	_fill(_grey(0.9))
+	_fill(_gray(0.9))
 	var k := 7.0
 	for py: int in 2:
 		for px: int in 2:
@@ -256,15 +256,15 @@ func _draw_plate() -> void:
 			var b := a + Vector2(128, 0)
 			var c := a + Vector2(128, 128)
 			var d := a + Vector2(0, 128)
-			_rect(int(a.x), int(a.y), 128, 128, _grey(0.88 + _rng.range_int(0, 6) / 100.0))
+			_rect(int(a.x), int(a.y), 128, 128, _gray(0.88 + _rng.range_int(0, 6) / 100.0))
 			var a2 := a + Vector2(k, k)
 			var b2 := b + Vector2(-k, k)
 			var c2 := c + Vector2(-k, -k)
 			var d2 := d + Vector2(k, -k)
-			_polygon(PackedVector2Array([a, b, b2, a2]), _grey(1.0))
-			_polygon(PackedVector2Array([a, a2, d2, d]), _grey(0.98))
-			_polygon(PackedVector2Array([d2, c2, c, d]), _grey(0.8))
-			_polygon(PackedVector2Array([b2, b, c, c2]), _grey(0.82))
+			_polygon(PackedVector2Array([a, b, b2, a2]), _gray(1.0))
+			_polygon(PackedVector2Array([a, a2, d2, d]), _gray(0.98))
+			_polygon(PackedVector2Array([d2, c2, c, d]), _gray(0.8))
+			_polygon(PackedVector2Array([b2, b, c, c2]), _gray(0.82))
 			for corner: Vector2 in [a2 + Vector2(9, 9), b2 + Vector2(-9, 9), c2 + Vector2(-9, -9), d2 + Vector2(9, -9)]:
 				_rivet(corner)
 	for i: int in 3:
@@ -273,33 +273,33 @@ func _draw_plate() -> void:
 	_grain(0.02, 32)
 
 
-## A louvred grille: slats lit along their top edge, an ink gap under each, a frame every half
+## A louvered grille: slats lit along their top edge, an ink gap under each, a frame every half
 ## unit.
 func _draw_vent() -> void:
-	_fill(_grey(0.9))
+	_fill(_gray(0.9))
 	for y: int in range(0, SIZE, 16):
 		for t: int in 10:
-			_rect(0, y + t, SIZE, 1, _grey(1.0 - 0.014 * t))
+			_rect(0, y + t, SIZE, 1, _gray(1.0 - 0.014 * t))
 		_rect(0, y + 10, SIZE, 3, INK)
-		_rect(0, y + 13, SIZE, 3, _grey(0.8))
+		_rect(0, y + 13, SIZE, 3, _gray(0.8))
 	for x: int in [0, 128]:
 		_rect(x - 1, 0, 3, SIZE, INK)
-		_rect(x + 2, 0, 2, SIZE, _grey(0.98))
+		_rect(x + 2, 0, 2, SIZE, _gray(0.98))
 
 
 ## Ribbed bands across V, so on a lathe (U around the axis) they wrap the cylinder.
 func _draw_pipe() -> void:
 	for y: int in range(0, SIZE, 64):
 		for t: int in 64:
-			_rect(0, y + t, SIZE, 1, _grey(0.98 - 0.12 * absf(t - 24.0) / 40.0))
+			_rect(0, y + t, SIZE, 1, _gray(0.98 - 0.12 * absf(t - 24.0) / 40.0))
 		_rect(0, y - 1, SIZE, 3, INK)
-		_rect(0, y + 2, SIZE, 3, _grey(1.0))
+		_rect(0, y + 2, SIZE, 3, _gray(1.0))
 	_grain(0.01, 16)
 
 
 ## Floor grating: staggered ink slots with a lit lip under each, a frame every half unit.
 func _draw_grating() -> void:
-	_fill(_grey(0.94))
+	_fill(_gray(0.94))
 	_grain(0.012, 32)
 	for row: int in 16:
 		var offset := 16 * (row % 2)
@@ -307,30 +307,30 @@ func _draw_grating() -> void:
 			var x := column * 32 + offset + 4
 			var y := row * 16 + 4
 			_rect(x, y, 24, 8, INK)
-			_rect(x, y + 8, 24, 1, _grey(1.0))
+			_rect(x, y + 8, 24, 1, _gray(1.0))
 	for i: int in 2:
-		_rect(128 * i - 2, 0, 4, SIZE, _grey(0.86))
-		_rect(0, 128 * i - 2, SIZE, 4, _grey(0.86))
+		_rect(128 * i - 2, 0, 4, SIZE, _gray(0.86))
+		_rect(0, 128 * i - 2, SIZE, 4, _gray(0.86))
 		_line(Vector2(128 * i - 3, 0), Vector2(128 * i - 3, SIZE), 1.5, INK)
 		_line(Vector2(0, 128 * i - 3), Vector2(SIZE, 128 * i - 3), 1.5, INK)
 
 
 ## A slab per unit: blotchy grit, a few hairline cracks, an ink expansion joint at the edge.
 func _draw_concrete() -> void:
-	_fill(_grey(0.9))
+	_fill(_gray(0.9))
 	_grain(0.035, 64)
 	_grain(0.02, 16)
 	_grain(0.012, 1)
 	for i: int in 500:
 		var spot := Vector2(_rng.range_int(0, SIZE - 1), _rng.range_int(0, SIZE - 1))
 		var light := _rng.range_int(0, 2) == 0
-		_disc(spot, _rng.range_int(5, 12) / 10.0, _grey(0.98 if light else 0.8 + _rng.range_int(0, 6) / 100.0))
+		_disc(spot, _rng.range_int(5, 12) / 10.0, _gray(0.98 if light else 0.8 + _rng.range_int(0, 6) / 100.0))
 	for i: int in 3:
-		_crack(Vector2(_rng.range_int(0, SIZE - 1), _rng.range_int(0, SIZE - 1)), 4, 1.2, _grey(0.78))
+		_crack(Vector2(_rng.range_int(0, SIZE - 1), _rng.range_int(0, SIZE - 1)), 4, 1.2, _gray(0.78))
 	_line(Vector2(0, 0), Vector2(SIZE, 0), INK_WIDTH, INK)
 	_line(Vector2(0, 0), Vector2(0, SIZE), INK_WIDTH, INK)
-	_rect(2, 2, SIZE - 2, 2, _grey(1.0))
-	_rect(2, 2, 2, SIZE - 2, _grey(1.0))
+	_rect(2, 2, SIZE - 2, 2, _gray(1.0))
+	_rect(2, 2, 2, SIZE - 2, _gray(1.0))
 
 
 ## Hazard yellow and ink stripes at 45 degrees, a period of a quarter unit.
@@ -347,7 +347,7 @@ func _draw_hazard() -> void:
 			_rgb[y * SIZE + x] = outside.lerp(inside, coverage)
 
 
-## Blue photovoltaic cells: ink gaps, two busbars a cell, an aluminium frame every half unit.
+## Blue photovoltaic cells: ink gaps, two busbars a cell, an aluminum frame every half unit.
 func _draw_solar() -> void:
 	_fill(INK)
 	for cy: int in 8:
@@ -366,21 +366,21 @@ func _draw_solar() -> void:
 
 ## Pale glass with a wide and a thin diagonal streak; the whole layer glows faintly.
 func _draw_glass() -> void:
-	_fill(_grey(0.88))
+	_fill(_gray(0.88))
 	for y: int in SIZE:
 		for x: int in SIZE:
 			var along := fposmod(float(x - y), float(SIZE))
 			var streak := _band(along, 40.0, 76.0) + _band(along, 90.0, 98.0)
 			var i := y * SIZE + x
-			_rgb[i] = _rgb[i].lerp(_grey(1.0), clampf(streak, 0.0, 1.0))
+			_rgb[i] = _rgb[i].lerp(_gray(1.0), clampf(streak, 0.0, 1.0))
 			_mask[i] = 0.3
 
 
 ## Fully emissive, with faint stripes across V.
 func _draw_glow() -> void:
-	_fill(_grey(0.92))
+	_fill(_gray(0.92))
 	for y: int in range(0, SIZE, 16):
-		_rect(0, y, SIZE, 4, _grey(1.0))
+		_rect(0, y, SIZE, 4, _gray(1.0))
 	_mask.fill(1.0)
 
 
@@ -393,7 +393,7 @@ func _draw_screen() -> void:
 		while x < SIZE - 8:
 			var length := _rng.range_int(8, 48)
 			length = mini(length, SIZE - 4 - x)
-			_rect(x, row + 2, length, 4, _grey(bright), bright)
+			_rect(x, row + 2, length, 4, _gray(bright), bright)
 			x += length + _rng.range_int(4, 16)
 	for y: int in range(1, SIZE, 2):
 		for x: int in SIZE:
@@ -402,7 +402,7 @@ func _draw_screen() -> void:
 
 
 ## Faceted shards: a wrapped Voronoi diagram, each facet shaded along its own direction, ink
-## along the facet edges, glowing towards each facet's middle.
+## along the facet edges, glowing toward each facet's middle.
 func _draw_crystal() -> void:
 	var seeds := PackedVector2Array()
 	var tones := PackedFloat32Array()
@@ -437,12 +437,12 @@ func _draw_crystal() -> void:
 			var edge := (to_second.length_squared() - to_near.length_squared()) / (2.0 * (to_second - to_near).length())
 			var tone := clampf(tones[nearest] - slopes[nearest].dot(to_near) * 40.0, 0.78, 1.0)
 			var i := y * SIZE + x
-			_rgb[i] = _grey(tone).lerp(INK, clampf(INK_WIDTH * 0.5 + 0.5 - edge, 0.0, 1.0))
+			_rgb[i] = _gray(tone).lerp(INK, clampf(INK_WIDTH * 0.5 + 0.5 - edge, 0.0, 1.0))
 			_mask[i] = 0.8 * smoothstep(5.0, 18.0, edge)
 
 
 ## Rock at the scale of the terrain's slopes and the scenery rocks: four big plates (a wrapped
-## Voronoi diagram) in three tones, each lighter towards the light, parted by faint seams, with
+## Voronoi diagram) in three tones, each lighter toward the light, parted by faint seams, with
 ## three bold ink cracks across them and a little dark grit.
 func _draw_rock() -> void:
 	var seeds := PackedVector2Array()
@@ -473,13 +473,13 @@ func _draw_rock() -> void:
 			# Distance from p to the bisector between the two nearest seeds.
 			var edge := (to_second.length_squared() - to_near.length_squared()) / (2.0 * (to_second - to_near).length())
 			var tone := clampf(tones[nearest] - 0.06 * to_near.dot(SUN) / 128.0, 0.8, 1.0)
-			_rgb[y * SIZE + x] = _grey(tone).lerp(_grey(0.76), clampf(1.25 - edge, 0.0, 1.0))
+			_rgb[y * SIZE + x] = _gray(tone).lerp(_gray(0.76), clampf(1.25 - edge, 0.0, 1.0))
 	_grain(0.02, 16)
 	_grain(0.012, 1)
 	for i: int in 3:
 		_crack(Vector2(_rng.range_int(0, SIZE - 1), _rng.range_int(0, SIZE - 1)), _rng.range_int(5, 8), 3.5, INK)
 	for i: int in 40:
-		_disc(Vector2(_rng.range_int(0, SIZE - 1), _rng.range_int(0, SIZE - 1)), 0.9, _grey(0.76))
+		_disc(Vector2(_rng.range_int(0, SIZE - 1), _rng.range_int(0, SIZE - 1)), 0.9, _gray(0.76))
 
 
 ## Dust for a large surface, a layer covering five to six units: large soft blobs in two tones
@@ -487,14 +487,14 @@ func _draw_rock() -> void:
 func _draw_regolith() -> void:
 	var noise := _noise_field([128, 64], [0.7, 0.3])
 	for i: int in noise.size():
-		_rgb[i] = _grey(lerpf(0.93, 1.0, smoothstep(0.45, 0.6, noise[i])))
+		_rgb[i] = _gray(lerpf(0.93, 1.0, smoothstep(0.45, 0.6, noise[i])))
 	_grain(0.012, 1)
 	for i: int in 2:
 		var spot := Vector2(_rng.range_int(0, SIZE - 1), _rng.range_int(0, SIZE - 1))
 		var radius := _rng.range_int(50, 80) / 10.0
-		_disc(spot - SUN * radius * 0.55, radius * 0.9, _grey(0.78))
-		_disc(spot, radius, _grey(0.88))
-		_disc(spot + SUN * radius * 0.3, radius * 0.5, _grey(1.0))
+		_disc(spot - SUN * radius * 0.55, radius * 0.9, _gray(0.78))
+		_disc(spot, radius, _gray(0.88))
+		_disc(spot + SUN * radius * 0.3, radius * 0.5, _gray(1.0))
 
 
 ## Polished chrome plating: near-white plates brushed in streaks along U, in bands two to four
@@ -502,30 +502,30 @@ func _draw_regolith() -> void:
 ## the closest zoom; a lit chamfer along each plate's top edge and a shaded one along its bottom,
 ## parted by ink seams, no rivets. Tinted pale cyan-white and GLOSSY, it reads polished.
 func _draw_chrome() -> void:
-	_fill(_grey(0.9))
+	_fill(_gray(0.9))
 	var top := 0
 	while top < SIZE:
 		var band := _rng.range_int(2, 4)
-		_rect(0, top, SIZE, band, _grey(0.86 + _rng.range_int(0, 14) / 100.0))
+		_rect(0, top, SIZE, band, _gray(0.86 + _rng.range_int(0, 14) / 100.0))
 		top += band
 	# Brushed strokes along U over the bands, half of them bright, half dark.
 	for i: int in 260:
 		var at := Vector2(_rng.range_int(0, SIZE - 1), _rng.range_int(0, SIZE - 1))
 		var light := _rng.range_int(0, 2) == 0
-		_line(at, at + Vector2(_rng.range_int(24, 110), 0), 1.5, _grey(1.0 if light else 0.76))
+		_line(at, at + Vector2(_rng.range_int(24, 110), 0), 1.5, _gray(1.0 if light else 0.76))
 	# Two rows of plates, the lower row's seams staggered.
 	for row: int in 2:
 		var y := row * 128
-		_rect(0, y + 2, SIZE, 4, _grey(1.0))
-		_rect(0, y + 122, SIZE, 4, _grey(0.76))
+		_rect(0, y + 2, SIZE, 4, _gray(1.0))
+		_rect(0, y + 122, SIZE, 4, _gray(0.76))
 		_line(Vector2(0, y), Vector2(SIZE, y), INK_WIDTH, INK)
 		for x: int in [0, 160] if row == 0 else [64, 192]:
 			_line(Vector2(x, y), Vector2(x, y + 128), INK_WIDTH, INK)
-			_rect(x + 2, y + 2, 3, 124, _grey(1.0))
+			_rect(x + 2, y + 2, 3, 124, _gray(1.0))
 	_grain(0.01, 1)
 
 
-## Obsidian armour: a dark glassy ground (about 0.38, so a tint stays dark) in large faint facets
+## Obsidian armor: a dark glassy ground (about 0.38, so a tint stays dark) in large faint facets
 ## (a wrapped Voronoi diagram, each facet a tone of its own, a pale glint along the edge facing the
 ## light), parted by hairline ink cracks. GLOSSY, it reads as volcanic glass.
 func _draw_obsidian() -> void:
@@ -558,7 +558,7 @@ func _draw_obsidian() -> void:
 			var edge := (to_second.length_squared() - to_near.length_squared()) / (2.0 * (to_second - to_near).length())
 			var glint := 0.18 * clampf(1.0 - absf(edge - 4.0) / 3.0, 0.0, 1.0) * clampf(-to_near.dot(SUN) / 40.0, 0.0, 1.0)
 			var tone := tones[nearest] + glint
-			_rgb[y * SIZE + x] = _grey(tone).lerp(INK, clampf(1.5 - edge, 0.0, 1.0))
+			_rgb[y * SIZE + x] = _gray(tone).lerp(INK, clampf(1.5 - edge, 0.0, 1.0))
 	_grain(0.015, 1)
 	for i: int in 5:
 		_crack(Vector2(_rng.range_int(0, SIZE - 1), _rng.range_int(0, SIZE - 1)), _rng.range_int(3, 6), 1.0, INK,
@@ -569,7 +569,7 @@ func _draw_obsidian() -> void:
 ## axis FLOW scrolls, their emission (A) beaded with pulses a quarter of the repeat apart, so a FLOW
 ## surface on it reads as energy running through the veins; the ground does not glow.
 func _draw_veins() -> void:
-	_fill(_grey(0.35))
+	_fill(_gray(0.35))
 	_grain(0.03, 32)
 	# Every run as (from, to, width), its ink rims drawn under all the cores so joints stay open.
 	var runs: Array[Array] = []
@@ -609,26 +609,26 @@ func _vein(from: Vector2, to: Vector2, width: float) -> void:
 			var p := Vector2(px + 0.5, py + 0.5)
 			var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, from, to))
 			var bead := 0.5 + 0.5 * cos(TAU * fposmod(p.y, 64.0) / 64.0)
-			_paint(px, py, _grey(lerpf(0.8, 1.0, bead)), half + 0.5 - d, lerpf(0.45, 1.0, bead))
+			_paint(px, py, _gray(lerpf(0.8, 1.0, bead)), half + 0.5 - d, lerpf(0.45, 1.0, bead))
 
 
 ## Broad bands across V for a flow to carry: each repeat a band a third of it at 1.0 on 0.62,
-## ink-edged on its leading side (its top: a FLOW at a phase below 0.5 carries the bands towards
-## smaller V), so a scrolling beam or conduit reads as pulses travelling. Fully emissive.
+## ink-edged on its leading side (its top: a FLOW at a phase below 0.5 carries the bands toward
+## smaller V), so a scrolling beam or conduit reads as pulses traveling. Fully emissive.
 func _draw_bands() -> void:
-	_fill(_grey(0.62))
-	_rect(0, 0, SIZE, SIZE / 3, _grey(1.0))
+	_fill(_gray(0.62))
+	_rect(0, 0, SIZE, SIZE / 3, _gray(1.0))
 	_rect(0, 0, SIZE, int(INK_WIDTH), INK)
 	_mask.fill(1.0)
 
 
 ## The ground's field texture: an atlas of four tiles (FIELD_TILES), TILE pixels square, which the
 ## ground shader picks from and turns per tile of the field (ground.gdshader), so the plain does
-## not repeat. Not colours but weights, so the tints stay MaterialKit roles, and no light is baked
+## not repeat. Not colors but weights, so the tints stay MaterialKit roles, and no light is baked
 ## in; away from the marks every channel is flat, so nothing shows where a tile ends:
 ## - R and G, lean: the way the surface's normal leans across the tile (x, y), 0.5 flat, 0 and 1 a
 ##   full lean of -1 and +1: out from a pebble's or a shard's middle, in down a crater's wall, out
-##   down its rim's outer slope. The shader lights the side leaning towards the sun and shades the
+##   down its rim's outer slope. The shader lights the side leaning toward the sun and shades the
 ##   side leaning away, however the tile is turned.
 ## - B, ink: crater and pit rims, pebble and shard outlines, cracks, the craters' ejecta stipple.
 ## - A, tone: 0.5 neutral; below it darker (crater and pit floors), above it lighter (pebbles,
@@ -642,7 +642,7 @@ func _draw_bands() -> void:
 ## 0.7, tone 0.6; a shard, the same as a jittered triangle of 8 to 14; a crack, 1.5 wide, 15 to 30
 ## long, or a long one, a run of 50 to 70 with two branches of 15 to 25. Marks never overlap and
 ## keep TILE_MARGIN clear of a tile's edges. The lean is drawn in R and G in its own pass, and tone
-## and ink in greys, each in its own pass, read off the red.
+## and ink in grays, each in its own pass, read off the red.
 func _draw_field() -> void:
 	# Craters and pits as (x, y, radius, rim width); pebbles' and shards' corners, and each one's
 	# (x, y, reach); short cracks as (x, y, heading), any way when the heading is negative; long
@@ -725,40 +725,40 @@ func _draw_field() -> void:
 
 	_fill(Color(0.5, 0.5, 0.0))
 	for bowl: Vector4 in bowls:
-		var centre := Vector2(bowl.x, bowl.y)
-		_lean(centre, bowl.z * 0.45, bowl.z, -0.8)
-		_lean(centre, bowl.z, bowl.z * 1.3, 0.45)
+		var center := Vector2(bowl.x, bowl.y)
+		_lean(center, bowl.z * 0.45, bowl.z, -0.8)
+		_lean(center, bowl.z, bowl.z * 1.3, 0.45)
 	for i: int in pebbles.size():
 		_lean(Vector2(pebble_spots[i].x, pebble_spots[i].y), 0.0, pebble_spots[i].z, 0.7, pebbles[i])
 	var lean := _rgb.duplicate()
 
-	_fill(_grey(0.5))
+	_fill(_gray(0.5))
 	for bowl: Vector4 in bowls:
-		_disc(Vector2(bowl.x, bowl.y), bowl.z * 0.45, _grey(0.35 if bowl.w > 2.0 else 0.4))
+		_disc(Vector2(bowl.x, bowl.y), bowl.z * 0.45, _gray(0.35 if bowl.w > 2.0 else 0.4))
 	for corners: PackedVector2Array in pebbles:
-		_polygon(corners, _grey(0.6))
+		_polygon(corners, _gray(0.6))
 	var tone := _channel()
 
-	_fill(_grey(0.0))
+	_fill(_gray(0.0))
 	for bowl: Vector4 in bowls:
-		_ring(Vector2(bowl.x, bowl.y), bowl.z, bowl.w, _grey(1.0))
+		_ring(Vector2(bowl.x, bowl.y), bowl.z, bowl.w, _gray(1.0))
 	for corners: PackedVector2Array in pebbles:
 		for k: int in corners.size():
-			_line(corners[k], corners[(k + 1) % corners.size()], 1.5, _grey(1.0))
+			_line(corners[k], corners[(k + 1) % corners.size()], 1.5, _gray(1.0))
 	for crack: Vector3 in cracks:
-		_crack(Vector2(crack.x, crack.y), 3, 1.5, _grey(1.0), Vector2i(5, 10), crack.z)
+		_crack(Vector2(crack.x, crack.y), 3, 1.5, _gray(1.0), Vector2i(5, 10), crack.z)
 	for crack: Vector3 in long_cracks:
 		# The run, then a branch from its second and its fourth corner, one to each side, setting off
 		# 55 to 80 degrees from the run's direction there.
-		var run := _crack(Vector2(crack.x, crack.y), 5, 1.5, _grey(1.0), Vector2i(10, 14), crack.z)
+		var run := _crack(Vector2(crack.x, crack.y), 5, 1.5, _gray(1.0), Vector2i(10, 14), crack.z)
 		for k: int in 2:
 			var at := 2 + k * 2
 			var along := ((run[at] - run[at - 1]).normalized() + (run[at + 1] - run[at]).normalized()).angle()
 			var side := 1.0 if k == 0 else -1.0
-			_crack(run[at], 2, 1.5, _grey(1.0), Vector2i(8, 12),
+			_crack(run[at], 2, 1.5, _gray(1.0), Vector2i(8, 12),
 				fposmod(along + side * deg_to_rad(_rng.range_int(55, 80)), TAU))
 	for dot: Vector2 in dots:
-		_disc(dot, 1.0, _grey(1.0))
+		_disc(dot, 1.0, _gray(1.0))
 	var ink := _channel()
 
 	for i: int in _rgb.size():
@@ -803,7 +803,7 @@ func _draw_liquid_marks() -> void:
 ## How far each pixel lies from the nearest edge between the cells round a `cells` x `cells` grid's
 ## jittered points, each kept with a chance of CAUSTIC_KEPT in a hundred so the cells run from one
 ## grid step across to two or three, over `fall` pixels (0 on an edge, 1 at `fall` or more): the
-## perpendicular distances to the bisectors with the neighbouring points, softly the least of them
+## perpendicular distances to the bisectors with the neighboring points, softly the least of them
 ## (over CAUSTIC_SOFT pixels), so the lines thicken where they join; the pixel's place bent first by
 ## two smooth noises (CAUSTIC_BEND pixels at most), so the edges wander. Wrapped, so it tiles.
 func _cell_edges(cells: int, fall: float) -> PackedFloat32Array:
@@ -941,35 +941,35 @@ func _draw_ground(tiles: Array) -> void:
 		_lean(Vector2(dot.x, dot.y), 0.0, dot.z, 0.6)
 	var lean := _rgb.duplicate()
 
-	_fill(_grey(0.5))
+	_fill(_gray(0.5))
 	for i: int in chunks.size():
-		_polygon(chunks[i], _grey(tones[i]))
+		_polygon(chunks[i], _gray(tones[i]))
 	for dot: Vector3 in dots:
-		_disc(Vector2(dot.x, dot.y), dot.z, _grey(0.7))
+		_disc(Vector2(dot.x, dot.y), dot.z, _gray(0.7))
 	for k: int in grains.size():
-		_disc(Vector2(grains[k].x, grains[k].y), grains[k].z, _grey(0.68 if k % 3 != 0 else 0.36))
+		_disc(Vector2(grains[k].x, grains[k].y), grains[k].z, _gray(0.68 if k % 3 != 0 else 0.36))
 	var tone := _channel()
 
-	_fill(_grey(0.0))
+	_fill(_gray(0.0))
 	for i: int in chunks.size():
 		var width := 2.5 if spots[i].z > 24.0 else 1.5
 		for k: int in chunks[i].size():
-			_line(chunks[i][k], chunks[i][(k + 1) % chunks[i].size()], width, _grey(1.0))
+			_line(chunks[i][k], chunks[i][(k + 1) % chunks[i].size()], width, _gray(1.0))
 	for rib: PackedVector2Array in ribs:
-		_line(rib[0], rib[1], 1.2, _grey(1.0))
+		_line(rib[0], rib[1], 1.2, _gray(1.0))
 	for i: int in lines.size():
 		var start := Vector2(lines[i].x, lines[i].y)
 		match kinds[i]:
 			0:
-				_crack(start, 3, 1.5, _grey(1.0), Vector2i(5, 10))
+				_crack(start, 3, 1.5, _gray(1.0), Vector2i(5, 10))
 			1:
-				var twig := _crack(start, 3, 2.2, _grey(1.0), Vector2i(8, 12))
-				_crack(twig[1], 2, 1.6, _grey(1.0), Vector2i(5, 8))
+				var twig := _crack(start, 3, 2.2, _gray(1.0), Vector2i(8, 12))
+				_crack(twig[1], 2, 1.6, _gray(1.0), Vector2i(5, 8))
 			_:
 				var rays := _rng.range_int(4, 6)
 				var turn := TAU * _rng.range_int(0, 359) / 360.0
 				for r: int in rays:
-					_crack(start, 3, 1.5, _grey(1.0), Vector2i(6, 11), fposmod(turn + TAU * r / rays, TAU))
+					_crack(start, 3, 1.5, _gray(1.0), Vector2i(6, 11), fposmod(turn + TAU * r / rays, TAU))
 	var ink := _channel()
 
 	for i: int in _rgb.size():
@@ -1046,7 +1046,7 @@ func _draw_terrain_rock() -> void:
 					band = k
 			bands[y * ROCK_SIZE + x] = band
 
-	# The lean, then the tone and the ink each in greys, read off the red.
+	# The lean, then the tone and the ink each in grays, read off the red.
 	for y: int in ROCK_SIZE:
 		for x: int in ROCK_SIZE:
 			var band := bands[y * ROCK_SIZE + x]
@@ -1060,22 +1060,22 @@ func _draw_terrain_rock() -> void:
 	var lean := _rgb.duplicate()
 
 	for i: int in _rgb.size():
-		_rgb[i] = _grey(tones[bands[i]])
+		_rgb[i] = _gray(tones[bands[i]])
 	for corners: PackedVector2Array in plates:
-		_polygon(corners, _grey(0.8))
+		_polygon(corners, _gray(0.8))
 	var tone := _channel()
 
-	_fill(_grey(0.0))
+	_fill(_gray(0.0))
 	for edge: PackedVector2Array in edges:
 		for k: int in edge.size() - 1:
-			_line(edge[k], edge[k + 1], INK_WIDTH, _grey(1.0))
+			_line(edge[k], edge[k + 1], INK_WIDTH, _gray(1.0))
 	for crack: PackedVector2Array in cracks:
 		for k: int in crack.size() - 1:
-			_line(crack[k], crack[k + 1], 2.0, _grey(1.0))
+			_line(crack[k], crack[k + 1], 2.0, _gray(1.0))
 	for corners: PackedVector2Array in plates:
-		_polygon(corners, _grey(0.0))
+		_polygon(corners, _gray(0.0))
 		for k: int in corners.size():
-			_line(corners[k], corners[(k + 1) % corners.size()], INK_WIDTH, _grey(1.0))
+			_line(corners[k], corners[(k + 1) % corners.size()], INK_WIDTH, _gray(1.0))
 	var ink := _channel()
 
 	for i: int in _rgb.size():
@@ -1134,11 +1134,11 @@ func _panel_row(seams: PackedInt32Array, y: int, height: int, edge: int, inset: 
 		if x1 <= x0:
 			x1 += SIZE
 		var width := x1 - x0
-		_rect(x0, y, width, height, _grey(0.9 + _rng.range_int(0, 8) / 100.0))
-		_rect(x0 + 2, y + 2, width - 4, edge, _grey(1.0))
-		_rect(x0 + 2, y + 2, edge, height - 4, _grey(1.0))
-		_rect(x0 + 2, y + height - 2 - edge, width - 4, edge, _grey(0.82))
-		_rect(x0 + width - 2 - edge, y + 2, edge, height - 4, _grey(0.82))
+		_rect(x0, y, width, height, _gray(0.9 + _rng.range_int(0, 8) / 100.0))
+		_rect(x0 + 2, y + 2, width - 4, edge, _gray(1.0))
+		_rect(x0 + 2, y + 2, edge, height - 4, _gray(1.0))
+		_rect(x0 + 2, y + height - 2 - edge, width - 4, edge, _gray(0.82))
+		_rect(x0 + width - 2 - edge, y + 2, edge, height - 4, _gray(0.82))
 		if rivets:
 			for corner: Vector2 in [
 				Vector2(x0 + inset, y + inset), Vector2(x1 - inset, y + inset),
@@ -1150,10 +1150,10 @@ func _panel_row(seams: PackedInt32Array, y: int, height: int, edge: int, inset: 
 		_line(Vector2(x, y), Vector2(x, y + height), INK_WIDTH, INK)
 
 
-## A 5 px rivet: a grey disc with a 1 px highlight up and to the left.
-func _rivet(centre: Vector2) -> void:
-	_disc(centre, 2.5, _grey(0.8))
-	_disc(centre - Vector2(0.8, 0.8), 0.6, _grey(1.0))
+## A 5 px rivet: a gray disc with a 1 px highlight up and to the left.
+func _rivet(center: Vector2) -> void:
+	_disc(center, 2.5, _gray(0.8))
+	_disc(center - Vector2(0.8, 0.8), 0.6, _gray(1.0))
 
 
 ## A spot for a mark reaching `radius` (x, y, radius) whose reach lies inside `within`, and inside
@@ -1177,7 +1177,7 @@ func _free_spot(taken: Array[Vector3], radius: float, within: Rect2, inside := V
 	return spot
 
 
-## The buffer's red channel: a channel of the field texture, drawn in greys.
+## The buffer's red channel: a channel of the field texture, drawn in grays.
 func _channel() -> PackedFloat32Array:
 	var channel := PackedFloat32Array()
 	channel.resize(_rgb.size())
@@ -1209,7 +1209,7 @@ func _crack(start: Vector2, segments: int, width: float, color: Color, steps := 
 
 # --- Primitives (all wrap modulo the image's size) ---------------------------------
 
-func _grey(value: float) -> Color:
+func _gray(value: float) -> Color:
 	return Color(value, value, value, 1.0)
 
 
@@ -1235,22 +1235,22 @@ func _rect(x: int, y: int, width: int, height: int, color: Color, mask: float = 
 
 
 ## An antialiased disc.
-func _disc(centre: Vector2, radius: float, color: Color, mask: float = -1.0) -> void:
-	for py: int in range(floori(centre.y - radius - 1), ceili(centre.y + radius + 1)):
-		for px: int in range(floori(centre.x - radius - 1), ceili(centre.x + radius + 1)):
-			var d := Vector2(px + 0.5, py + 0.5).distance_to(centre)
+func _disc(center: Vector2, radius: float, color: Color, mask: float = -1.0) -> void:
+	for py: int in range(floori(center.y - radius - 1), ceili(center.y + radius + 1)):
+		for px: int in range(floori(center.x - radius - 1), ceili(center.x + radius + 1)):
+			var d := Vector2(px + 0.5, py + 0.5).distance_to(center)
 			_paint(px, py, color, radius + 0.5 - d, mask)
 
 
 ## A lean brush, for the field texture: over the ring from `inner` to `outer` pixels round
-## `centre` (a disc when `inner` is 0), clipped to the polygon `clip` when it has corners, the
-## surface leans straight out from the centre by `strength` (in when negative), written into R and
+## `center` (a disc when `inner` is 0), clipped to the polygon `clip` when it has corners, the
+## surface leans straight out from the center by `strength` (in when negative), written into R and
 ## G as 0.5 plus half the lean, antialiased.
-func _lean(centre: Vector2, inner: float, outer: float, strength: float,
+func _lean(center: Vector2, inner: float, outer: float, strength: float,
 		clip: PackedVector2Array = PackedVector2Array()) -> void:
-	for py: int in range(floori(centre.y - outer - 1), ceili(centre.y + outer + 1)):
-		for px: int in range(floori(centre.x - outer - 1), ceili(centre.x + outer + 1)):
-			var offset := Vector2(px + 0.5, py + 0.5) - centre
+	for py: int in range(floori(center.y - outer - 1), ceili(center.y + outer + 1)):
+		for px: int in range(floori(center.x - outer - 1), ceili(center.x + outer + 1)):
+			var offset := Vector2(px + 0.5, py + 0.5) - center
 			var d := offset.length()
 			var coverage := clampf(outer + 0.5 - d, 0.0, 1.0)
 			if inner > 0.0:
@@ -1267,11 +1267,11 @@ func _lean(centre: Vector2, inner: float, outer: float, strength: float,
 
 
 ## An antialiased circle outline `width` pixels thick.
-func _ring(centre: Vector2, radius: float, width: float, color: Color) -> void:
+func _ring(center: Vector2, radius: float, width: float, color: Color) -> void:
 	var reach := radius + width
-	for py: int in range(floori(centre.y - reach - 1), ceili(centre.y + reach + 1)):
-		for px: int in range(floori(centre.x - reach - 1), ceili(centre.x + reach + 1)):
-			var d := Vector2(px + 0.5, py + 0.5).distance_to(centre)
+	for py: int in range(floori(center.y - reach - 1), ceili(center.y + reach + 1)):
+		for px: int in range(floori(center.x - reach - 1), ceili(center.x + reach + 1)):
+			var d := Vector2(px + 0.5, py + 0.5).distance_to(center)
 			_paint(px, py, color, width * 0.5 + 0.5 - absf(d - radius))
 
 

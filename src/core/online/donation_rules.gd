@@ -3,7 +3,7 @@ extends RefCounted
 ## Units given between members of an alliance (docs/reference/online-rules.md, **Donations**): asking for some,
 ## giving some, and what a member sees of a request, over online.json's `donations`. Pure logic, like all of
 ## src/core, in the shape of every online rule: the stored objects come in with `now`, and what comes out is
-##   {"error": "" or a code, "writes": [...], "events": [...], "request": the request as it is afterwards}
+##   {"error": "" or a code, "writes": [...], "events": [...], "request": the request as it is afterward}
 ## always all of them, an error with nothing in the others.
 ##
 ## A player's request is one object, `unit_request`, their own:

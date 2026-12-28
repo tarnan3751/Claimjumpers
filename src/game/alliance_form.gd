@@ -21,7 +21,7 @@ const WHO := "Join type"
 var _catalog: Catalog
 var _is_founding: bool
 var _open: bool = true
-var _emblem: Dictionary = {"shape": 0, "colour": 0}
+var _emblem: Dictionary = {"shape": 0, "color": 0}
 ## Why the base cannot found one, "" when it can; and the resources it is short of.
 var _why_not: String = ""
 var _short: Array = []
@@ -198,12 +198,12 @@ func _build_text() -> void:
 	_text_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 
-## The emblem, and a button each for its symbol and its colour, which go on to the next.
+## The emblem, and a button each for its symbol and its color, which go on to the next.
 func _build_emblem(parent: Control) -> void:
 	_picture = AllianceEmblem.new(EMBLEM)
 	_picture.emblem = _emblem
 	parent.add_child(_picture)
-	for part: Array in [["shape", "Symbol", "emblem_shapes"], ["colour", "Color", "emblem_colours"]]:
+	for part: Array in [["shape", "Symbol", "emblem_shapes"], ["color", "Color", "emblem_colors"]]:
 		var button := AlliancePanel.button(parent, part[1], Vector2(100, 56), &"TabButton")
 		button.pressed.connect(func() -> void:
 			_emblem[part[0]] = (int(_emblem[part[0]]) + 1) % int(_catalog.online["alliance"][part[2]])

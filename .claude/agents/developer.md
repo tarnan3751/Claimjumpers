@@ -1,6 +1,6 @@
 ---
 name: developer
-description: Implements a scoped change in the space-game codebase, in a git clone of its own. Plans first for a tier A brief (and after the coordinator approves, implements it), implements a tier B brief directly, runs the gate at every commit, verifies behaviour through the harness in its clone, updates the docs the change invalidates, and delivers a patch series with proof. Never writes to the main working tree.
+description: Implements a scoped change in the space-game codebase, in a git clone of its own. Plans first for a tier A brief (and after the coordinator approves, implements it), implements a tier B brief directly, runs the gate at every commit, verifies behavior through the harness in its clone, updates the docs the change invalidates, and delivers a patch series with proof. Never writes to the main working tree.
 model: opus
 ---
 
@@ -90,7 +90,7 @@ on an isolated save with no `SCRIPT ERROR` or `ERROR` line. Run it at each commi
 commit into your report. "It parses" is the floor, not proof. The gate writes `.godot/` and
 `*.uid` files in the tree it runs in, which is why it runs only in your clone.
 
-## Verifying behaviour
+## Verifying behavior
 
 When the change affects anything a player can observe, verify it in the running game, not by
 reading the code. The harness runs per tree: in your clone, `tools/harness/run.sh <scenario>`
@@ -107,7 +107,7 @@ itself. Headless runs, the gate and the tests need no display and run any time.
 ## Docs are part of the change
 
 If your change makes a statement in the map (`CLAUDE.md`) or in a reference file
-(`docs/reference/`) false (a command shape, an error code, a JSON field, a signal, a behaviour),
+(`docs/reference/`) false (a command shape, an error code, a JSON field, a signal, a behavior),
 update that statement in the same change. A harness or gate change updates
 `tools/harness/README.md` or the script's own header. Status is left to the overview: if your
 change moves a roadmap step or finishes one, update `docs/project_overview.md` (sections 2 and
@@ -130,7 +130,7 @@ the docs. Do not rewrite docs beyond what your change invalidates.
 
 - **What changed** — per file, in plain language.
 - **Gates** — the tail of `tools/gates.sh` per commit.
-- **Behaviour verified** — what you ran in the harness and what you observed (checks, log
+- **Behavior verified** — what you ran in the harness and what you observed (checks, log
   lines, screenshots). Say "not harness-verified" plainly if that is the case, and why.
 - **Adjacent changes** — anything outside the brief, each on its own line, or "none".
 - **Docs updated** — which statements you changed.

@@ -271,7 +271,7 @@ func test_the_receivers_base_stays_at_its_time() -> void:
 ## Whichever of a gift and a raid's loss the server has first, the base is the same.
 func test_a_gift_and_a_loss_commute() -> void:
 	var gift := {"op": "reinforced", "from": "bob", "units": {"walker": 1}}
-	var loss := {"op": "defence_loss", "attack_id": "x", "loot": {"metal": 70, "crystal": 90}}
+	var loss := {"op": "defense_loss", "attack_id": "x", "loot": {"metal": 70, "crystal": 90}}
 	for loss_at: int in [30, 400, 90000]:
 		var ends := []
 		for order: Array in [[gift, loss], [loss, gift]]:

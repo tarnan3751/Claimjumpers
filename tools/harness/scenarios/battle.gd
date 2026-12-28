@@ -1,7 +1,7 @@
 extends HarnessScenario
 ## The battle sim on the real data (docs/reference/battle.md): a scripted attack on the debug
 ## build's template base (TemplateBase: every type at its Command Center 10 count and top level,
-## every resource at its cap), with one Orbital Strike called on a defence two seconds in, run to
+## every resource at its cap), with one Orbital Strike called on a defense two seconds in, run to
 ## the end headless, with its duration, destruction, stars and loot logged, then run again to
 ## check the result and its hash repeat. The result is applied to a copy of the game's base given
 ## the attacking army and the strike, never to main.state, since no player action leads to a raid
@@ -18,7 +18,7 @@ extends HarnessScenario
 ## clamped).
 const ARMY := {"ranger": 100, "brawler": 40, "jet_trooper": 20, "hover_tank": 5, "gunship": 2}
 const LEVEL := 8
-## One Orbital Strike at its top level (clamped), called at tick 40 on the first defence.
+## One Orbital Strike at its top level (clamped), called at tick 40 on the first defense.
 const ABILITIES := {"orbital_strike": 1}
 const ABILITY_LEVEL := 5
 const STRIKE_TICK := 40

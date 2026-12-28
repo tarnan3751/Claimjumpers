@@ -5,11 +5,11 @@ extends Control
 ## abilities' effects are pictures of models (src/game/models/emblems.gd) from the emblems' sheet (EMBLEM_SHEET, baked by the
 ## bake_emblems scenario), each baked in several sizes and drawn from the one for the pixels it covers
 ## (EMBLEM_TIERS), each with its sticker's edge in the picture. The set's icons are chunky objects in
-## full colour, each part a
+## full color, each part a
 ## flat fill with its cel shading and an ink outline with round joins, cut out like a sticker, the
 ## whole silhouette under a paper keyline, an ink edge past it and the HUD's hard shadow. Each icon
-## has its own colours; a caller that prints a mark in one colour for its role (the paper cross on a
-## red close button) gives that colour (`tint`). Every icon is drawn twice over: the large drawing above
+## has its own colors; a caller that prints a mark in one color for its role (the paper cross on a
+## red close button) gives that color (`tint`). Every icon is drawn twice over: the large drawing above
 ## SMALL_SIZE px, the small one at it and under (no keyline, no shadow, a heavier outline, the fine
 ## details dropped, the strokes widened), picked by the size it is drawn at. The shapes are laid out
 ## on a 64-unit box (ICON_BOX), scaled to the rect they are painted into; the sticker's edge reaches
@@ -40,7 +40,7 @@ const DETAIL_OUTLINE := 0.7
 ## The most a sampled curve strays from the true one, in units: under a tenth of a pixel at 128 px.
 const CURVE_TOLERANCE := 0.04
 ## The most bytes the tessellated icons kept hold (_drawings), counted from their arrays (a point eight
-## bytes, a colour sixteen): past it the oldest are dropped.
+## bytes, a color sixteen): past it the oldest are dropped.
 const DRAWINGS_BYTES := 4 * 1024 * 1024
 ## How far a placed curve may stray from its sampled points when they are thinned (px).
 const THIN := 0.12
@@ -57,8 +57,8 @@ const BURST_OUTLINE := 2.5
 const BURST_SHADOW := Vector2(3, 3)
 ## The emblems' sheet (the bake_emblems scenario writes it): each emblem's picture in seven tiers, the
 ## abilities' in an eighth, in the order of EMBLEMS, a tier's pictures side by side in a row of cells from
-## its corner, each centred in
-## its cell, the rest of the cell clear so no mipmap reaches a neighbour; and a white block
+## its corner, each centered in
+## its cell, the rest of the cell clear so no mipmap reaches a neighbor; and a white block
 ## (EMBLEM_WHITE). Imported with its mipmaps, and preloaded (EMBLEM_TEXTURE), so it ships with the HUD.
 ## EMBLEM_SHEET_SIZE is the layout the bake writes; the pens map texels by the texture's own size, and the
 ## icon_sheet scenario checks the two agree and every tier's cells lie inside the sheet.
@@ -91,8 +91,8 @@ const EMBLEM_GROW_SMALL := 0.08
 ## "speaker", "muted", "scan" or "shield" (a player's, that nobody attacks); the info panel's stat marks, "hull", "damage", "range", "rate",
 ## "targets" or "hidden"; or "starburst", a count's badge. Anything else draws a plain gem.
 var kind: String = ""
-## The whole mark in one colour, its inner marks in ink or paper against it (a role's: the paper
-## cross on a red close button); transparent, the icon's own colours.
+## The whole mark in one color, its inner marks in ink or paper against it (a role's: the paper
+## cross on a red close button); transparent, the icon's own colors.
 var tint: Color = Color.TRANSPARENT
 
 ## Each kind's drawing, parsed once from the table (_table).
@@ -211,8 +211,8 @@ func show_icon(new_kind: String) -> void:
 
 
 ## Adds the `icon`, fitted to `rect`, to `pen`: the large drawing, or the small one at SMALL_SIZE and
-## under; in its own colours, or all in `tint` unless it is transparent. The icon is a square of the
-## rect's shorter side rounded to a whole pixel, centred in the rect (a rect that is not square
+## under; in its own colors, or all in `tint` unless it is transparent. The icon is a square of the
+## rect's shorter side rounded to a whole pixel, centered in the rect (a rect that is not square
 ## leaves room either side of it), at the rect's own position, fractions of a pixel included. Each
 ## kind at each side in each tint is tessellated once and kept (_drawings): painting it again only
 ## copies its triangles into the pen at the square's corner.
@@ -297,7 +297,7 @@ static func _grown(pen: Pen, part: Part, place: Transform2D, scale: float, grow:
 ## it: the same pixels as an outline stroked over them.
 static func _part(pen: Pen, def: IconDef, part: Part, place: Transform2D, scale: float, outline: float,
 		small: bool, tint: Color) -> void:
-	var color := _colour(def, part, tint)
+	var color := _color(def, part, tint)
 	var width := outline * (DETAIL_OUTLINE if part.detail() else 1.0)
 	if part.width > 0.0:
 		var half := part.width * scale * (SMALL_STROKE if small else 1.0) / 2.0
@@ -316,7 +316,7 @@ static func _part(pen: Pen, def: IconDef, part: Part, place: Transform2D, scale:
 	for shade: Part in part.shades:
 		if small and not shade.small:
 			continue
-		var shade_color := _colour(def, shade, tint)
+		var shade_color := _color(def, shade, tint)
 		var cut: Array[PackedVector2Array] = []
 		if shade.width > 0.0:
 			cut = _stroke(shade, place, shade.width * scale / 2.0)
@@ -334,10 +334,10 @@ static func _part(pen: Pen, def: IconDef, part: Part, place: Transform2D, scale:
 		_fill(pen, _within(cut, inner), shade_color)
 
 
-## A part's colour: its role's in the icon's three colours (the body's, its light's, its dark's), ink,
+## A part's color: its role's in the icon's three colors (the body's, its light's, its dark's), ink,
 ## paper or its accent's own; or, under a `tint`, the tint, its ink and paper marks in ink against a
 ## light tint and in paper against a dark one.
-static func _colour(def: IconDef, part: Part, tint: Color) -> Color:
+static func _color(def: IconDef, part: Part, tint: Color) -> Color:
 	if tint.a > 0.0:
 		if part.role == "ink" or part.role == "paper":
 			return Hud.INK if tint.get_luminance() > 0.5 else Hud.PAPER
@@ -460,17 +460,17 @@ static func _bounds(points: PackedVector2Array) -> Rect2:
 	return box
 
 
-## A starburst of BURST_POINTS points round the box's centre, its inner radius BURST_INNER of its
-## outer, turned BURST_TURN degrees: flat in the colour, in a BURST_OUTLINE ink outline over a
+## A starburst of BURST_POINTS points round the box's center, its inner radius BURST_INNER of its
+## outer, turned BURST_TURN degrees: flat in the color, in a BURST_OUTLINE ink outline over a
 ## BURST_SHADOW hard shadow, both in pixels whatever the burst's size.
 static func _starburst(pen: Pen, tint: Color) -> void:
-	var centre := Vector2(20, 20)
+	var center := Vector2(20, 20)
 	var points := PackedVector2Array()
 	var outer := 18.0
 	for k: int in BURST_POINTS * 2:
 		var radius := outer if k % 2 == 0 else outer * BURST_INNER
 		var angle := deg_to_rad(BURST_TURN) - PI / 2.0 + PI * k / BURST_POINTS
-		points.append(centre + Vector2.from_angle(angle) * radius)
+		points.append(center + Vector2.from_angle(angle) * radius)
 	if pen.shadow:
 		pen.add_fill(pen.place(points, BURST_SHADOW), Hud.INK, true)
 		return
@@ -479,19 +479,19 @@ static func _starburst(pen: Pen, tint: Color) -> void:
 
 
 ## An icon tessellated: its triangles, three points each and no indices, for a square at the origin,
-## and each point's colour. Shared: a pen copies them, never keeps them.
+## and each point's color. Shared: a pen copies them, never keeps them.
 class Drawing:
 	var points: PackedVector2Array
 	var colors: PackedColorArray
 
-	## What its arrays hold: a point is two floats, a colour four.
+	## What its arrays hold: a point is two floats, a color four.
 	func bytes() -> int:
 		return points.size() * 8 + colors.size() * 16
 
 
 # --- The set: every icon's parts on the 64-unit box ---------------------------------
 
-## One icon's drawing: its three colours (its body's, its light's and its dark's) and its parts, in
+## One icon's drawing: its three colors (its body's, its light's and its dark's) and its parts, in
 ## the order they are drawn.
 class IconDef:
 	var base: Color
@@ -507,8 +507,8 @@ class IconDef:
 
 
 ## A part of an icon: its lines on the box (the first is a filled part's outline; a stroked one has
-## any number), its role (which of the icon's colours it takes: "body", "light", "dark", "ink", "paper",
-## or "accent", in its own colour), a stroke's width (0 for a fill) and its ends, whether it belongs to
+## any number), its role (which of the icon's colors it takes: "body", "light", "dark", "ink", "paper",
+## or "accent", in its own color), a stroke's width (0 for a fill) and its ends, whether it belongs to
 ## the silhouette under the icon, whether the small drawing keeps it, and the shading drawn over its
 ## fill (parts too). Built by the table's helpers (_poly, _circ and so on) and these setters, which
 ## return the part.
@@ -573,7 +573,7 @@ class Part:
 		return not silhouette and (role == "ink" or role == "paper" or role == "accent")
 
 
-## Every icon (tools/harness/out/ui-icons/gen_icons.py's ICONS, set A): its colours and its parts.
+## Every icon (tools/harness/out/ui-icons/gen_icons.py's ICONS, set A): its colors and its parts.
 static func _table() -> Dictionary[String, IconDef]:
 	var speaker := [6, 24, 18, 24, 32, 11, 32, 53, 18, 40, 6, 40]
 	var icons: Dictionary[String, IconDef] = {
@@ -736,7 +736,7 @@ static func _circ(cx: float, cy: float, r: float) -> Part:
 	return _ell(cx, cy, r, r, 0.0)
 
 
-## An ellipse round (`cx`, `cy`), `rx` by `ry`, turned `degrees` about its centre.
+## An ellipse round (`cx`, `cy`), `rx` by `ry`, turned `degrees` about its center.
 static func _ell(cx: float, cy: float, rx: float, ry: float, degrees: float) -> Part:
 	var points := PackedVector2Array()
 	var steps := _steps(maxf(rx, ry), TAU)
@@ -849,7 +849,7 @@ static func _path(data: String) -> Part:
 
 
 ## Points along SVG's elliptical arc from `from` to `to`, radii `radii` turned `degrees`, after
-## the start: the centre found as SVG's implementation notes find it (F.6.5).
+## the start: the center found as SVG's implementation notes find it (F.6.5).
 static func _arc(from: Vector2, radii: Vector2, degrees: float, large: bool, sweep: bool, to: Vector2) -> PackedVector2Array:
 	if from.is_equal_approx(to):
 		return PackedVector2Array()
@@ -862,10 +862,10 @@ static func _arc(from: Vector2, radii: Vector2, degrees: float, large: bool, swe
 	var num := r.x * r.x * r.y * r.y - r.x * r.x * half.y * half.y - r.y * r.y * half.x * half.x
 	var den := r.x * r.x * half.y * half.y + r.y * r.y * half.x * half.x
 	var coef := sqrt(maxf(0.0, num / den)) * (-1.0 if large == sweep else 1.0)
-	var centre_turned := Vector2(coef * r.x * half.y / r.y, -coef * r.y * half.x / r.x)
-	var centre := centre_turned.rotated(turn) + (from + to) / 2.0
-	var u := (half - centre_turned) / r
-	var v := (-half - centre_turned) / r
+	var center_turned := Vector2(coef * r.x * half.y / r.y, -coef * r.y * half.x / r.x)
+	var center := center_turned.rotated(turn) + (from + to) / 2.0
+	var u := (half - center_turned) / r
+	var v := (-half - center_turned) / r
 	var start := u.angle()
 	var sweep_angle := u.angle_to(v)
 	if not sweep and sweep_angle > 0.0:
@@ -876,7 +876,7 @@ static func _arc(from: Vector2, radii: Vector2, degrees: float, large: bool, swe
 	var points := PackedVector2Array()
 	for i: int in range(1, steps + 1):
 		var angle := start + sweep_angle * i / steps
-		points.append(centre + (Vector2(cos(angle), sin(angle)) * r).rotated(turn))
+		points.append(center + (Vector2(cos(angle), sin(angle)) * r).rotated(turn))
 	return points
 
 
@@ -933,7 +933,7 @@ class Pen:
 	var _emblem_small: Array[bool] = []
 	var _emblem_widths: PackedFloat32Array = PackedFloat32Array()
 
-	## Maps the 40-unit box onto `rect`, centred, at the scale of its shorter side.
+	## Maps the 40-unit box onto `rect`, centered, at the scale of its shorter side.
 	func fit(rect: Rect2) -> void:
 		_scale = minf(rect.size.x, rect.size.y) / HudIcon.BOX
 		_origin = rect.position + (rect.size - Vector2.ONE * HudIcon.BOX * _scale) * 0.5
@@ -1001,7 +1001,7 @@ class Pen:
 			for lane: int in 3:
 				_quad(a + lane, a + lane + 1, b + lane + 1, b + lane)
 
-	## A convex polygon, in pixels, each point in its own colour, the colours blending across it.
+	## A convex polygon, in pixels, each point in its own color, the colors blending across it.
 	func add_shade(at: PackedVector2Array, shades: PackedColorArray) -> void:
 		var base := _points.size()
 		_points.append_array(at)
@@ -1010,17 +1010,17 @@ class Pen:
 			_indices.append_array(PackedInt32Array([base, base + i, base + i + 1]))
 
 	## A small round dot, in pixels, as a fan of DOT_SIDES with no feather: the halftone's.
-	func add_dot(centre: Vector2, radius: float, color: Color) -> void:
+	func add_dot(center: Vector2, radius: float, color: Color) -> void:
 		var base := _points.size()
-		_points.append(centre)
+		_points.append(center)
 		_colors.append(color)
 		for i: int in DOT_SIDES:
-			_points.append(centre + Vector2.from_angle(TAU * i / DOT_SIDES) * radius)
+			_points.append(center + Vector2.from_angle(TAU * i / DOT_SIDES) * radius)
 			_colors.append(color)
 		for i: int in DOT_SIDES:
 			_indices.append_array(PackedInt32Array([base, base + 1 + i, base + 1 + (i + 1) % DOT_SIDES]))
 
-	## Adds triangles three `points` at a time, each point in its colour, moved by `offset`: a kept
+	## Adds triangles three `points` at a time, each point in its color, moved by `offset`: a kept
 	## icon's (HudIcon.Drawing). The arrays are copied, never kept or changed.
 	func add_triangles(points: PackedVector2Array, colors: PackedColorArray, offset: Vector2) -> void:
 		_flush()
@@ -1028,7 +1028,7 @@ class Pen:
 		_flat_colors.append_array(colors)
 
 	## Emblem `emblem`'s picture, its small build's or its large one's, drawn over `at` (in canvas
-	## units): two triangles in white, the sheet's colours.
+	## units): two triangles in white, the sheet's colors.
 	func add_emblem(at: Rect2, emblem: int, small: bool) -> void:
 		_flush()
 		_emblem_starts.append(_flat_points.size())
@@ -1077,7 +1077,7 @@ class Pen:
 	## physical pixels a canvas unit: indexed, or with an icon copied in, three points a triangle. With
 	## an emblem added, the whole array is drawn through the emblems' sheet, still one draw call: the
 	## emblems' points on their pictures (each from the tier for the pixels it covers), every other point
-	## on the sheet's white block, which leaves its colour as it is.
+	## on the sheet's white block, which leaves its color as it is.
 	func draw_on(rid: RID, pixel_scale: float = 1.0) -> void:
 		if _flat_points.is_empty():
 			if not _indices.is_empty():

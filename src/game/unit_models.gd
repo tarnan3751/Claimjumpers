@@ -44,9 +44,9 @@ const MAX_MOVING := 0
 
 ## The glows' tint per tier: the kit's energy cyan to Chrome, then a hot magenta at Obsidian and a
 ## white-hot at Crown, steady (glow()), so the two top tiers' muzzles, lamps and rings read as light.
-## A near-white violet pulsing down to 0.55 read as grey paint, and the buildings' violets
+## A near-white violet pulsing down to 0.55 read as gray paint, and the buildings' violets
 ## (ANTIMATTER, the cores' C9A2FF) sink into the violet field and read as holes; a magenta parts
-## from the field's blue-violet by its hue. Crown's is a white just warmed towards gold, the
+## from the field's blue-violet by its hue. Crown's is a white just warmed toward gold, the
 ## hottest light of the ladder: a gold glow was the very yellow of Crown's gold trim, so a muzzle
 ## bell merged with the gold shroud or collar round it.
 const GLOW_TINTS: Array[Color] = [
@@ -72,17 +72,17 @@ static var VEINS_ROUND := Surf.make(MaterialKit.Layer.VEINS, VEIN_TINT, VEIN_REP
 const OBSIDIAN_REPEAT := 0.3
 static var OBSIDIAN := Surf.make(MaterialKit.Layer.OBSIDIAN, Parts.OBSIDIAN_TINT, OBSIDIAN_REPEAT, Surf.GLOSSY)
 static var OBSIDIAN_ROUND := Surf.make(MaterialKit.Layer.OBSIDIAN, Parts.OBSIDIAN_TINT, OBSIDIAN_REPEAT, Surf.GLOSSY, true)
-## The infantry's armour plates by tier (crew_look): gold, chrome, Obsidian's violet (the veins'
+## The infantry's armor plates by tier (crew_look): gold, chrome, Obsidian's violet (the veins'
 ## tint, lit, so the limbs it plates stay light), the obsidian of its helmet and Crown's gold filigree, smooth and solid shaded (Surf.SOLID) as the figures' limbs are, since the plates sit on
 ## them a few pixels wide. The crew's obsidian is not glossy: the specular disc on a dark helmet read
-## as a grey blotch.
+## as a gray blotch.
 static var CREW_GOLD := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.CORE_GOLD, 1.0, Surf.GLOSSY | Surf.SOLID, true)
 static var CREW_CHROME := Surf.make(MaterialKit.Layer.CHROME, Parts.CHROME_TINT, 1.0, Surf.GLOSSY | Surf.SOLID, true)
 static var CREW_OBSIDIAN := Surf.make(MaterialKit.Layer.OBSIDIAN, Parts.OBSIDIAN_TINT, OBSIDIAN_REPEAT, Surf.SOLID, true)
 static var CREW_VIOLET := Surf.make(MaterialKit.Layer.FLAT, VEIN_TINT, 1.0, Surf.SOLID, true)
 static var CREW_FILIGREE := Surf.make(MaterialKit.Layer.BANDS, MaterialKit.CORE_GOLD, 5.0, Surf.GLOSSY | Surf.SOLID, true)
 ## Obsidian's trim: a violet light strip, the glow layer in the veins' violet, unlit and steady, as
-## Chrome's cyan strip (Parts.CYAN_STRIP) is a light: chrome trim on obsidian read as grey.
+## Chrome's cyan strip (Parts.CYAN_STRIP) is a light: chrome trim on obsidian read as gray.
 static var OBSIDIAN_TRIM := Surf.make(MaterialKit.Layer.GLOW, VEIN_TINT, 1.0, Surf.UNLIT, true)
 
 ## The share of a deck plate's width its trim strip takes from Obsidian (deck()), and of a hull's
@@ -180,9 +180,9 @@ static func build(type: String, tier: int, detail: float = 1.0) -> Parts:
 # Base and Gold, chrome at Chrome, obsidian at Obsidian and Crown; its panels hull mid, then violet
 # veins from Obsidian; its trim hull mid, gold, cyan strips, violet strips on the obsidian, and gold
 # filigree at Crown. The pilots keep the colonist's paint; the infantry wear the tier on their
-# armour (crew_look).
+# armor (crew_look).
 
-## The main hull of `tier` (plates, chassis, fuselage, armour); `smooth` for the smooth version.
+## The main hull of `tier` (plates, chassis, fuselage, armor); `smooth` for the smooth version.
 static func hull(tier: int, smooth: bool = false) -> Surf:
 	if tier >= Parts.Tier.OBSIDIAN:
 		return OBSIDIAN_ROUND if smooth else OBSIDIAN
@@ -249,7 +249,7 @@ static func trim(tier: int, smooth: bool = false) -> Surf:
 	return Parts.HULL_MID_ROUND if smooth else Parts.HULL_MID
 
 
-## The tier piece of a colonist in the infantry (Figures.Look): its armour, the helmet, the stripe
+## The tier piece of a colonist in the infantry (Figures.Look): its armor, the helmet, the stripe
 ## over it, the plates (shoulder pads, knee plates, boots) and the edge round the pads, so the ladder
 ## reads on the whole figure at the play camera, not only its head; the cloth suit stays cream and
 ## the chest plate, gloves and packs army orange at every tier. Base keeps the colonist's cream
@@ -286,7 +286,7 @@ static func crew_look(tier: int) -> Figures.Look:
 ## A glow of `tier`: the glow layer in GLOW_TINTS[tier], unlit, smooth, with `flags` added (PULSE
 ## for flames, BLINK for a lamp) and PULSE at Chrome, so its cyan is livelier; at Obsidian its magenta
 ## pulses where the caller asks (its trough at 0.78 stays a saturated magenta); at Crown steady,
-## PULSE taken off, since its white-hot dipped reads as a grey-beige paint; not outlined unless
+## PULSE taken off, since its white-hot dipped reads as a gray-beige paint; not outlined unless
 ## `outline` (a glow under 0.06 across). Made once per look and shared.
 static func glow(tier: int, flags: int = 0, outline: bool = true) -> Surf:
 	var all := Surf.UNLIT | flags | (Surf.PULSE if tier == Parts.Tier.CHROME and (flags & Surf.BLINK) == 0 else 0)

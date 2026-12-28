@@ -198,8 +198,8 @@ func _suffer(main: MainScript, raid: Dictionary, what: String) -> void:
 	main.online.refresh_log()
 	await _until(main, func() -> bool: return not main.online._busy, "the log is read")
 	var row: Dictionary = main.online.battle_log[0] if not main.online.battle_log.is_empty() else {}
-	check(row.get("side") == "defence" and row.get("attack_id") == raid["attack_id"] and row["points"] == -int(raid["points"]),
-		"the log has the defence")
+	check(row.get("side") == "defense" and row.get("attack_id") == raid["attack_id"] and row["points"] == -int(raid["points"]),
+		"the log has the defense")
 
 
 ## A battle fetched back and run again: its hash.

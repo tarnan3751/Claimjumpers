@@ -16,14 +16,14 @@ extends Control
 ##
 ## A target is shown with its field (show_target), or before the field has been laid out, waiting:
 ## the minimap's ground alone, the tiles' figures WAITING and Attack disabled, until set_field
-## brings it. A cleared target shows cleared: its minimap greyed under the CLEARED stamp, Attack
+## brings it. A cleared target shows cleared: its minimap grayed under the CLEARED stamp, Attack
 ## disabled and CLEARED_LINE over the buttons.
 ##
 ## A player shows the same way, their base as scouted ({"defender": ...}) in the field's place: their
 ## name, their league's name where an outpost's band stands, in PLAYER_COLOR, and their league points on
 ## the fourth tile, where an outpost counts its unprotected storages (a player's are inside or
 ## outside their walls as they stand). Until the scout answers it waits (SCOUTING in the loot's place,
-## Attack disabled); a scout that fails (show_failed) shows why over Back, the minimap greyed and
+## Attack disabled); a scout that fails (show_failed) shows why over Back, the minimap grayed and
 ## Attack gone.
 ##
 ## Touch: the sheet is MOUSE_FILTER_STOP over its own rect, so no touch on it reaches what lies
@@ -35,9 +35,9 @@ extends Control
 signal attack_pressed(index: int, field: Dictionary)
 signal back_pressed
 
-## Each band's colour; a band not listed takes the HUD's accent.
-const BAND_COLORS := {"easy": MaterialKit.ENERGY, "even": MaterialKit.ARMY, "hard": MaterialKit.DEFENCE}
-## A player's colour, on their sheet, their label and their marker: a green no band wears.
+## Each band's color; a band not listed takes the HUD's accent.
+const BAND_COLORS := {"easy": MaterialKit.ENERGY, "even": MaterialKit.ARMY, "hard": MaterialKit.DEFENSE}
+## A player's color, on their sheet, their label and their marker: a green no band wears.
 const PLAYER_COLOR := MaterialKit.NANITE_GREEN
 ## The room between the columns, the minimap's side (at least BOLD's, so it keeps its chunky
 ## drawing; at most MINIMAP_MAX), the loot chips' icons, the legend's swatches, Back and Attack.
@@ -61,14 +61,14 @@ const NARROW_MINIMAP_MIN := 64.0
 const RIBBON_MIN := 130.0
 const PLAYER_RIBBON_MIN := 150.0
 const TAG_SKULL := 20.0
-## What the minimap draws, by the role of the building: its colour and its legend's word.
+## What the minimap draws, by the role of the building: its color and its legend's word.
 const WALL_COLOR := MaterialKit.HULL_MID
-const DEFENCE_COLOR := MaterialKit.DEFENCE
+const DEFENSE_COLOR := MaterialKit.DEFENSE
 const STORAGE_COLOR := Hud.GOLD
 const HQ_COLOR := MaterialKit.ANTIMATTER
 const OTHER_COLOR := MaterialKit.HULL_LIGHT
 const GROUND_COLOR := MaterialKit.FIELD_DARK
-const LEGEND := [["Command Center", HQ_COLOR], ["Defenses", DEFENCE_COLOR], ["Storages", STORAGE_COLOR],
+const LEGEND := [["Command Center", HQ_COLOR], ["Defenses", DEFENSE_COLOR], ["Storages", STORAGE_COLOR],
 	["Walls", WALL_COLOR], ["Other", OTHER_COLOR]]
 ## What each tile's figure says while the field is not laid out yet.
 const WAITING := "?"
@@ -118,9 +118,9 @@ var _no_loot: Label
 var _figures: Array[Label] = []
 var _words: Array[Label] = []
 var _legend: Control
-## The cleared state: the stamp over the minimap, the minimap's grey and the line over the buttons.
+## The cleared state: the stamp over the minimap, the minimap's gray and the line over the buttons.
 var _stamp_shown: Control
-var _greyed: ShaderMaterial
+var _grayed: ShaderMaterial
 var _cleared_line: Label
 ## What attacking does to the player's own shield, over the buttons: its row, its words.
 var _shield_row: Control
@@ -160,8 +160,8 @@ func setup(catalog: Catalog) -> void:
 	_minimap.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_minimap.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_left.add_child(_minimap)
-	_greyed = ShaderMaterial.new()
-	_greyed.shader = Hud.LOCKED_SHADER
+	_grayed = ShaderMaterial.new()
+	_grayed.shader = Hud.LOCKED_SHADER
 	_stamp_shown = _stamp(_minimap)
 	_minimap.resized.connect(_place_stamp)
 	_stamp_shown.minimum_size_changed.connect(_place_stamp)
@@ -289,7 +289,7 @@ func show_target(target: RaidTarget, field: Dictionary = {}) -> void:
 	_show_loot(field.is_empty())
 	_cleared_line.text = CLEARED_LINE
 	_stamp_shown.visible = target.cleared
-	_minimap.material = _greyed if target.cleared else null
+	_minimap.material = _grayed if target.cleared else null
 	_cleared_line.visible = target.cleared
 	_failed = false
 	_attack_button.visible = true
@@ -302,7 +302,7 @@ func show_target(target: RaidTarget, field: Dictionary = {}) -> void:
 func show_failed(reason: String) -> void:
 	_failed = true
 	_no_loot.text = NOT_SCOUTED
-	_minimap.material = _greyed
+	_minimap.material = _grayed
 	_cleared_line.text = OnlineText.reason(reason, SCOUT_FAILED).to_upper()
 	_cleared_line.visible = true
 	_attack_button.visible = false
@@ -371,7 +371,7 @@ func _is_player() -> bool:
 	return _target != null and _target.kind == RaidTarget.PLAYER
 
 
-## The colour `target` is shown in: its band's, a player's PLAYER_COLOR.
+## The color `target` is shown in: its band's, a player's PLAYER_COLOR.
 static func color_of(target: RaidTarget) -> Color:
 	return PLAYER_COLOR if target.kind == RaidTarget.PLAYER else BAND_COLORS.get(target.band, Hud.ACCENT)
 
@@ -469,7 +469,7 @@ func _fit() -> void:
 
 
 ## The target's band, or a player's league: on the minimap's strip, or, stacked with the minimap under RIBBON_MIN
-## (PLAYER_RIBBON_MIN), on the tag in the name's row (the minimap keeping the band's colour for its frame alone).
+## (PLAYER_RIBBON_MIN), on the tag in the name's row (the minimap keeping the band's color for its frame alone).
 func _show_band() -> void:
 	if _target == null:
 		return
@@ -521,7 +521,7 @@ func _cut_name() -> void:
 
 
 ## What a field holds, for the tiles (a building under its first construction, level 0, left out, as
-## the battle leaves it out), a figure and its word each: its defences, walls, storages
+## the battle leaves it out), a figure and its word each: its defenses, walls, storages
 ## and how many of the storages are unprotected (deposits, outside the walls; traps hidden); the
 ## figures WAITING for no field. A player's last is their league points, known from their card.
 func _holds(field: Dictionary) -> PackedStringArray:
@@ -529,7 +529,7 @@ func _holds(field: Dictionary) -> PackedStringArray:
 		else PackedStringArray([WAITING, "Unprotected Storages"])
 	if field.is_empty():
 		return PackedStringArray([WAITING, "Defenses", WAITING, "Walls", WAITING, "Storages"]) + last
-	var defences := 0
+	var defenses := 0
 	var storages := 0
 	var walls := 0
 	for entry: Variant in (field["defender"] as Dictionary)["buildings"]:
@@ -539,7 +539,7 @@ func _holds(field: Dictionary) -> PackedStringArray:
 		var type := str(building["type"])
 		match _catalog.battle_class(type):
 			Catalog.CLASS_DEFENSE:
-				defences += 1
+				defenses += 1
 			Catalog.CLASS_WALL:
 				walls += 1
 			Catalog.CLASS_RESOURCE:
@@ -549,19 +549,19 @@ func _holds(field: Dictionary) -> PackedStringArray:
 	if not _is_player():
 		var deposits := (field.get("deposits", []) as Array).size()
 		last = PackedStringArray([str(deposits), "Unprotected Storage" if deposits == 1 else "Unprotected Storages"])
-	return PackedStringArray([str(defences), "Defense" if defences == 1 else "Defenses",
+	return PackedStringArray([str(defenses), "Defense" if defenses == 1 else "Defenses",
 		str(walls), "Wall" if walls == 1 else "Walls",
 		str(storages), "Storage" if storages == 1 else "Storages"]) + last
 
 
 ## The cleared stamp, hidden until the field is cleared: "CLEARED" in ink on a yellow strip led by
-## a gold star, turned STAMP_TURN degrees, centred in a room of `body` that its owner puts over the
+## a gold star, turned STAMP_TURN degrees, centered in a room of `body` that its owner puts over the
 ## plate (_place_stamp), scaled down to fit inside it.
 static func _stamp(body: Control) -> Control:
 	# A plain room, not a container, which would undo the stamp's turn and scale.
-	var centre := Control.new()
-	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body.add_child(centre)
+	var center := Control.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_child(center)
 	var stamp := MarginContainer.new()
 	stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stamp.rotation_degrees = STAMP_TURN
@@ -572,7 +572,7 @@ static func _stamp(body: Control) -> Control:
 	stamp.add_theme_constant_override("margin_left", 20)
 	stamp.add_theme_constant_override("margin_right", 20 + int(Hud.SHADOW_SMALL.x))
 	stamp.add_theme_constant_override("margin_bottom", int(Hud.SHADOW_SMALL.y))
-	centre.add_child(stamp)
+	center.add_child(stamp)
 	var art := Art.new()
 	stamp.add_child(art)
 	var row := _row(stamp, 6)
@@ -583,7 +583,7 @@ static func _stamp(body: Control) -> Control:
 	return stamp
 
 
-## The stamp centred over the minimap, scaled down until its turned box lies STAMP_INSET inside it.
+## The stamp centered over the minimap, scaled down until its turned box lies STAMP_INSET inside it.
 func _place_stamp() -> void:
 	var room := _stamp_shown.get_parent() as Control
 	room.position = Vector2.ZERO
@@ -624,7 +624,7 @@ static func _label(parent: Control, text: String, variation: StringName) -> Labe
 	return label
 
 
-## A row in `parent`, its parts `separation` apart and centred down it.
+## A row in `parent`, its parts `separation` apart and centered down it.
 static func _row(parent: Control, separation: int) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -657,7 +657,7 @@ static func _chip(parent: Control, across: float) -> MarginContainer:
 class Art:
 	extends Hud.MarkArt
 
-	## Per box: its room, colour, border, shadow, padding round the room and slant.
+	## Per box: its room, color, border, shadow, padding round the room and slant.
 	var _rooms: Array[Control] = []
 	var _fills: PackedColorArray = PackedColorArray()
 	var _borders: PackedFloat32Array = PackedFloat32Array()
@@ -683,7 +683,7 @@ class Art:
 		_slants.append(slant)
 		_watch(room)
 
-	## HudIcon's `kind`, in its own colours or all in `tint`, filling `room`, over the boxes.
+	## HudIcon's `kind`, in its own colors or all in `tint`, filling `room`, over the boxes.
 	func add_icon(room: Control, kind: String, tint: Color = Color.TRANSPARENT) -> int:
 		_watch(room)
 		return super.add_icon(room, kind, tint)
@@ -730,14 +730,14 @@ class Art:
 ## drawn as the HUD's icons are (HudIcon.Pen), in one of two looks by its size, and built once per
 ## field (show_field) and drawn only then, on a resize and when its band changes: one triangle
 ## array. At a card's size (under BOLD_CELL pixels a cell) a scan plate: the field's ground in a
-## frame of its band's colour, a faint ink grid over it and a vignette darkening it towards the rim;
-## the walled compound as one polygon, the hull of the wall cells, in the walls' grey with an ink
-## line; the Command Center a violet diamond in an ink ring, each defence a red disc, each storage
+## frame of its band's color, a faint ink grid over it and a vignette darkening it toward the rim;
+## the walled compound as one polygon, the hull of the wall cells, in the walls' gray with an ink
+## line; the Command Center a violet diamond in an ink ring, each defense a red disc, each storage
 ## (a deposit is one) a gold square, nothing else. Larger (the detail's), the chunky drawing: the
 ## ground a rounded square with an ink outline and a flat shadow, each building a flat fill in its
-## role's colour with an ink outline and a shadow, walls a plain fill, traps not at all (they are
+## role's color with an ink outline and a shadow, walls a plain fill, traps not at all (they are
 ## hidden). Over the detail's, once the band is shown (show_band), the band's word on a slanted strip
-## of its colour across the top-left corner with a skull per step of difficulty on it (a card shows
+## of its color across the top-left corner with a skull per step of difficulty on it (a card shows
 ## its band on its header instead). An empty field ({}) draws the ground alone.
 class Minimap:
 	extends Control
@@ -764,7 +764,7 @@ class Minimap:
 	const HULL_LINE := 2.0
 	const HQ_MARK := 16.0
 	const HQ_RING := 2.0
-	const DEFENCE_MARK := 6.0
+	const DEFENSE_MARK := 6.0
 	const STORAGE_MARK := 7.0
 	## The band's strip: where its word sits (reaching past the tile's left edge), the room round
 	## the word, its border and shadow; its skulls' size and step.
@@ -775,7 +775,7 @@ class Minimap:
 	const SKULL := 24.0
 	const SKULL_STEP := 24.0
 
-	enum Role { HQ, DEFENCE, STORAGE, OTHER }
+	enum Role { HQ, DEFENSE, STORAGE, OTHER }
 
 	## The tile's hard shadow.
 	var cast: Vector2 = Hud.SHADOW_SMALL
@@ -788,7 +788,7 @@ class Minimap:
 	var _grid: Vector2i = Vector2i(48, 48)
 	## The field shown, so showing it again (its detail opened again) changes nothing.
 	var _shown: Dictionary = {}
-	## The band: its colour, its skulls and its word on the strip.
+	## The band: its color, its skulls and its word on the strip.
 	var _band_color: Color = Hud.ACCENT
 	var _skulls: int = 0
 	var _ribbon: Label
@@ -837,7 +837,7 @@ class Minimap:
 				Catalog.CLASS_HQ:
 					_roles.append(Role.HQ)
 				Catalog.CLASS_DEFENSE:
-					_roles.append(Role.DEFENCE)
+					_roles.append(Role.DEFENSE)
 				Catalog.CLASS_RESOURCE:
 					# A storage, as the generator's role has it; a deposit is one. A collector is
 					# the rest.
@@ -866,7 +866,7 @@ class Minimap:
 		return _ribbon.text
 
 	## The buildings laid out for drawing (walls and traps not counted; the plate shows the
-	## Command Center, the defences and the storages of them), and the walls.
+	## Command Center, the defenses and the storages of them), and the walls.
 	func drawn() -> int:
 		return _rects.size()
 
@@ -896,12 +896,12 @@ class Minimap:
 		pen.add_fill(InkBox.corners(plate), _band_color, false)
 		var inner := plate.grow(-EDGE - FRAME)
 		pen.add_fill(InkBox.corners(inner), GROUND_COLOR.darkened(PLATE_RIM), false)
-		var centre := inner.get_center()
+		var center := inner.get_center()
 		var half := minf(inner.size.x, inner.size.y) / 2.0
 		for step: Array in VIGNETTE:
 			var share: float = step[0]
 			var dark: float = step[1]
-			pen.add_fill(Hud._circle(centre, half * share, 48), GROUND_COLOR.darkened(dark), true)
+			pen.add_fill(Hud._circle(center, half * share, 48), GROUND_COLOR.darkened(dark), true)
 		for i: int in range(1, GRID_LINES):
 			var x := inner.position.x + inner.size.x * i / GRID_LINES
 			var y := inner.position.y + inner.size.y * i / GRID_LINES
@@ -914,15 +914,15 @@ class Minimap:
 				hull.append(inner.position + point * cell)
 			pen.add_fill(hull, HULL_FILL, false)
 			pen.add_stroke(hull, HULL_LINE, Hud.INK, true)
-		# The defences under the storages, the Command Center over both.
-		for role: int in [Role.DEFENCE, Role.STORAGE, Role.HQ]:
+		# The defenses under the storages, the Command Center over both.
+		for role: int in [Role.DEFENSE, Role.STORAGE, Role.HQ]:
 			for i: int in _rects.size():
 				if _roles[i] != role:
 					continue
 				var at := inner.position + _rects[i].get_center() * cell
 				match role:
-					Role.DEFENCE:
-						pen.add_fill(Hud._circle(at, DEFENCE_MARK / 2.0, 10), DEFENCE_COLOR, true)
+					Role.DEFENSE:
+						pen.add_fill(Hud._circle(at, DEFENSE_MARK / 2.0, 10), DEFENSE_COLOR, true)
 					Role.STORAGE:
 						var side := STORAGE_MARK / 2.0
 						pen.add_fill(PackedVector2Array([at + Vector2(-side, -side), at + Vector2(side, -side),
@@ -957,7 +957,7 @@ class Minimap:
 		pen.shadow = false
 
 	## The band's strip with its skulls, in pixels, over the drawing: a slanted box of the band's
-	## colour with an ink border and a hard shadow round the word and the skulls after it.
+	## color with an ink border and a hard shadow round the word and the skulls after it.
 	func _draw_band(pen: HudIcon.Pen) -> void:
 		if not _ribbon.visible:
 			return
@@ -974,8 +974,8 @@ class Minimap:
 		match role:
 			Role.HQ:
 				return HQ_COLOR
-			Role.DEFENCE:
-				return DEFENCE_COLOR
+			Role.DEFENSE:
+				return DEFENSE_COLOR
 			Role.STORAGE:
 				return STORAGE_COLOR
 		return OTHER_COLOR

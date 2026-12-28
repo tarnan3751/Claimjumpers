@@ -261,7 +261,7 @@ func test_cancel_refunds_the_level_paid() -> void:
 	assert_eq(state.army_count("grunt"), 0)
 
 
-func test_cancelling_the_head_starts_the_next_afresh() -> void:
+func test_canceling_the_head_starts_the_next_afresh() -> void:
 	var state := Fixtures.army_base()
 	state.apply(_train("grunt"), 30)
 	state.apply(_train("flyer"), 30)

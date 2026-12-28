@@ -1,13 +1,13 @@
 # Art style
 
 The comic style every model, the ground and the scenery are drawn in: the look, the light, the
-colours, the material kit, how `LowPolyMesh` paints a part, the ink outline, the modelling
+colors, the material kit, how `LowPolyMesh` paints a part, the ink outline, the modeling
 vocabulary and budgets, the animation, and the view states. Every model brief points here. The scene, the
 camera and the views' wiring are in `input-camera.md`.
 
 | File | What |
 | --- | --- |
-| `src/game/material_kit.gd` | `MaterialKit`: the kit's `Texture2DArray`, the colour roles, the shared materials |
+| `src/game/material_kit.gd` | `MaterialKit`: the kit's `Texture2DArray`, the color roles, the shared materials |
 | `src/game/surf.gd` | `Surf`: how a part is painted |
 | `src/game/low_poly_mesh.gd` | `LowPolyMesh`: parts, UVs, smoothing, the body and outline meshes |
 | `src/game/toon.gdshader`, `toon_move.gdshader`, `toon_body.gdshaderinc`, `toon_common.gdshaderinc` | the body shader (with and without the folded parts' hold, **Folded parts**) and the light it shares with the ground and the terrain |
@@ -20,7 +20,7 @@ camera and the views' wiring are in `input-camera.md`.
 | `src/game/terrain.gdshader` | the terrain ring's body: its marks, ripples and rock strata over the vertex tint |
 | `src/game/field_marks.gdshaderinc` | the field texture's tiles, the marks' light and the grain, shared by the ground and the terrain |
 | `src/game/base_view.gd` | builds the ground, the perimeter, the terrain ring, the rocks and the outcrops (**Environment**) |
-| `src/game/ground_palette.gd` | `GroundPalette`: the colours a landscape is drawn in, the home's or a target planet's (**Environment**, **A planet's ground**) |
+| `src/game/ground_palette.gd` | `GroundPalette`: the colors a landscape is drawn in, the home's or a target planet's (**Environment**, **A planet's ground**) |
 | `src/game/biome.gd` | `Biome`: what a landscape is made of, the home's or a target planet's by its kind (**A planet's land**) |
 | `src/game/ground_pattern.gdshaderinc`, `src/game/liquid.gdshader` | a planet's ground pattern (ripples, veins) and its liquid (**A planet's land**) |
 | `assets/textures/ground_grit.png`, `ground_litter.png`, `ground_fractures.png` | a planet's ground atlases, committed PNGs (**A planet's land**) |
@@ -41,12 +41,12 @@ camera and the views' wiring are in `input-camera.md`.
 
 ## The look
 
-A pulp science-fiction comic panel: every object has a dark ink outline, surfaces are coloured
+A pulp science-fiction comic panel: every object has a dark ink outline, surfaces are colored
 in three flat bands of light with hard edges, shadows lean cool (blue-violet) and lit sides lean
-warm, and the shadow band carries a faint halftone dot screen like printed paper. Colours are
-saturated and few, each building category owns an accent colour, and surface detail (panel
-seams, rivets, vents, hazard stripes) is drawn as ink lines in the textures, not modelled.
-Shapes are chunky and a little exaggerated: fat barrels, thick legs, oversized bolts, bevelled
+warm, and the shadow band carries a faint halftone dot screen like printed paper. Colors are
+saturated and few, each building category owns an accent color, and surface detail (panel
+seams, rivets, vents, hazard stripes) is drawn as ink lines in the textures, not modeled.
+Shapes are chunky and a little exaggerated: fat barrels, thick legs, oversized bolts, beveled
 edges on every box. Curved surfaces (cylinders, domes, dishes, pipes) are smooth shaded so the
 cel bands sweep across them in clean arcs; boxes and chamfers keep hard edges. Nothing reads as
 a faceted primitive.
@@ -92,7 +92,7 @@ light's pass separately, each already in sRGB, so even a little ambient lifts ev
 shadow band's whole tone and washes it blue; the cool side lives in the shadow band's tint
 instead. The environment's ambient still lights anything else (none of the scene today).
 
-`light()` in `toon_common.gdshaderinc` quantises the key light into three bands on `NdotL`, with
+`light()` in `toon_common.gdshaderinc` quantizes the key light into three bands on `NdotL`, with
 0.02-wide smoothstep edges, and lays the cast shadow over them as the shadow band (below, **The
 penumbra**):
 
@@ -103,9 +103,9 @@ penumbra**):
 | Shadow | below 0.15 | 0.55 in the cool tint (0.82, 0.84, 1.0), with the halftone | 0.40, 0.41, 0.49 |
 
 The constants are these tones raised to 2.2 (the shader works in linear), the shadow band's cool
-tint divided by the key light's warm colour so it stays cool, and the shadow band nudged up by
+tint divided by the key light's warm color so it stays cool, and the shadow band nudged up by
 eye to make up for its dots. The measured column is the rendered pixel over the tint on the flat
-layer, whose own grey is about 0.95; it holds for every tint but the darkest, where sRGB's linear
+layer, whose own gray is about 0.95; it holds for every tint but the darkest, where sRGB's linear
 toe makes the shadow a little darker.
 
 - **Halftone**: in the shadow band only, a dot grid turned 45°, period 4 px at a 720 px viewport
@@ -117,9 +117,9 @@ toe makes the shadow a little darker.
   `Surf.SOLID` (a figure's torso, limbs, hands, feet and their plates, **Figures**) takes no dots: its
   shadow band is the flat tone, and a cast shadow over it ramps in between 0.35 and 0.65 of the
   shadow's share (`SOLID_SHADE_LOW`, `_HIGH`) rather than through the dot screen, since on a part a
-  few pixels wide the 4 px dots and the shadow map's texels read as grey speckle.
+  few pixels wide the 4 px dots and the shadow map's texels read as gray speckle.
 - **The penumbra**: the cast shadow's filtered term (`ATTENUATION`) never scales `NdotL`, which
-  would grey its edge and fringe it with the mid band. Its complement, linearly between
+  would gray its edge and fringe it with the mid band. Its complement, linearly between
   `PENUMBRA_DARK` (0) and `PENUMBRA_LIT` (1), thresholds the halftone's own dot grid
   (`shadow_cover()`): the shadow band's dots grow from nothing to the whole cell across the
   penumbra, so a shadow's edge is drawn as a dot screen, the shadow band with its halftone
@@ -140,7 +140,7 @@ which already lifts every silhouette off what is behind it.
 **The sky** (`sky.gdshader`, a `ShaderMaterial` in the environment's `Sky`, background `BG_SKY`):
 deep space (`SPACE`, `0D0B1A`) with one faint band of nebula haze, `TERRAIN` violet at most 16 %
 over it, broken into clouds by two octaves of value noise, and a sparse field of small hard-edged
-stars, about 0.8 % of the sky, white and pale cyan (`ENERGY` mixed 55 % towards white): dots of two sizes and, the largest, four-pointed
+stars, about 0.8 % of the sky, white and pale cyan (`ENERGY` mixed 55 % toward white): dots of two sizes and, the largest, four-pointed
 comic sparkles. Nothing moves. The terrain
 ring hides it at every zoom on screens up to about 2.87:1, so it shows only beyond the ring on
 wider screens (**Environment**). The camera is orthographic, and for one the renderer hands the
@@ -148,7 +148,7 @@ sky shader the direction `basis * (x, y, -1)` at a point x, y world units from t
 so the shader draws the sky on the view's plane (`view_basis`, from `IsoCamera`'s fixed angle,
 turns the direction back into x and y): it lies still behind the panning ground like a sky at
 infinity and scales with the zoom, at which it shows only near the widest, a world unit about
-16 px. It lights nothing: the ambient light is a colour, reflections are off
+16 px. It lights nothing: the ambient light is a color, reflections are off
 (`REFLECTION_SOURCE_DISABLED`) and its radiance map is the smallest. It costs one hash, two value
 noises and a few dozen instructions per background pixel, and no texture.
 
@@ -191,7 +191,7 @@ that normal and draws the back faces in ink (`INK`, `1B1A2E`, never black):
 - Parts flagged FLICKER, JITTER or HOLO (`Surf.NO_OUTLINE`) are never outlined, whatever their
   `outline` says: a spark or an arc is too small and too quick for a line, and a hologram is
   see-through.
-- The outline mesh carries each part's UV2 (its flags) and colour (its phase in the alpha), and
+- The outline mesh carries each part's UV2 (its flags) and color (its phase in the alpha), and
   `ink.gdshader` moves each vertex as the body's shader does (BOB, JITTER, from
   `effects.gdshaderinc`) before the push, so an outline never comes off a bobbing part. It takes
   the instance's scale from the length of its basis's X axis, so a part tilted by a swing keeps
@@ -199,7 +199,7 @@ that normal and draws the back faces in ink (`INK`, `1B1A2E`, never black):
 - Interior lines (panel seams, hatches, plate edges) come from the textures. A part sitting on
   another gets an ink contact line where its outline shows against the part below.
 
-## Colour
+## Color
 
 Every value is sRGB; a tint multiplies a near-white layer. The constants are on `MaterialKit`.
 
@@ -217,7 +217,7 @@ Every value is sRGB; a tint multiplies a near-white layer. The constants are on 
 | Crystal (resource) | `E2A4FF` | `CRYSTAL` | crystal harvester and silo accents (the HUD's crystal is `d05cff`, `rules.json`) |
 | Antimatter | `B48CFF` | `ANTIMATTER` | siphon and vault accents (the HUD's antimatter is `6b5bff`, `rules.json`) |
 | Army orange | `FF7F11` | `ARMY` | army category accent |
-| Defence red | `E63946` | `DEFENCE` | defence category accent, the invalid ghost |
+| Defense red | `E63946` | `DEFENSE` | defense category accent, the invalid ghost |
 | Hazard yellow | `FFD60A` | `HAZARD` | traps, hazard stripes, warning lights |
 | Wall slate | `6B7FA3` | `WALL` | wall segments |
 | Energy cyan | `58E8FF` | `ENERGY` | shields, energy fields, wall tops at high level, the valid ghost |
@@ -227,9 +227,9 @@ Every value is sRGB; a tint multiplies a near-white layer. The constants are on 
 The field's and the terrain's roles, and rock, are in their own table below.
 
 A building uses hull light or hull mid for its main mass, gunmetal or hull dark for mechanical
-parts, its category accent on one or two surfaces, and one emissive element in its accent colour.
+parts, its category accent on one or two surfaces, and one emissive element in its accent color.
 From the Gold tier, the levels unlocked at Command Center 5 (**Tiers**), every type adds core gold
-trim (edges, rings, caps), so a building of that band reads as such from across the base. Under the warm key light every lit colour leans warm.
+trim (edges, rings, caps), so a building of that band reads as such from across the base. Under the warm key light every lit color leans warm.
 
 The field's and the terrain's roles are picked so that, under the warm key light and over their
 textures, they render as the art direction asks: each is bluer and more saturated than it shows.
@@ -239,19 +239,19 @@ grid is hidden outside building), over each quarter of it clear of the HUD and t
 the ring's flat dust. The field renders in the ring's shade, within 0.01 in L and 0.02 in S (the
 `environment` scenario checks it, rendered, each spot's average divided by the large value noise's
 factor there, which the field and the ring share but which lies darker at the field's four spots
-than at the ring's two): it reads as a plain of its own by its marks, and the kerb is its border,
+than at the ring's two): it reads as a plain of its own by its marks, and the curb is its border,
 not its tone. Where they meet there is no step: at the start zoom, focused 20 in from the field's
 far corner along each axis, half a cell inside the field's
 edge and half a unit outside it, along each of the two sides far from the camera, the ground's
-median colour (marks excluded) differs by under 3/255 in every channel (checked there too). The
+median color (marks excluded) differs by under 3/255 in every channel (checked there too). The
 buildings' hulls are the lightest things on screen.
 
 | Role | Constant | Value | Rendered | Where |
 | --- | --- | --- | --- | --- |
-| Field dust | `FIELD` | `4733C9` | the field: `5646AD` (L 0.47 to 0.48, S 0.42) with the value noise divided out; `5142A3` to `5545AB` at the four spots as drawn | the field's dust, covering the ground at 60 %; the most saturated, as the plate tint greys it |
+| Field dust | `FIELD` | `4733C9` | the field: `5646AD` (L 0.47 to 0.48, S 0.42) with the value noise divided out; `5142A3` to `5545AB` at the four spots as drawn | the field's dust, covering the ground at 60 %; the most saturated, as the plate tint grays it |
 | Field light | `FIELD_LIGHT` | `746CDB` | | the lit sides of the field's marks (crater walls, pebbles, shards), its light tones |
 | Field dark | `FIELD_DARK` | `443BA2` | | the shadow sides of the field's marks, its dark tones (crater and pit floors) |
-| Field plate | `FIELD_PLATE` | `6D6CC0` | | the levelled ground under the dust (a cooler grey-violet) |
+| Field plate | `FIELD_PLATE` | `6D6CC0` | | the leveled ground under the dust (a cooler gray-violet) |
 | Terrain | `TERRAIN` | `564AC5` | the ring's flats, marks and grain included: `5346A2` to `5747AE` (L 0.46 to 0.48, S 0.40 to 0.42) | the ring's dust |
 | Terrain light | `TERRAIN_LIGHT` | `7A73E3` | | the lit side of slopes over 25 degrees; the light sides and tones of the ring's marks, the lit sides of its ripples |
 | Terrain dark | `TERRAIN_DARK` | `3E388C` | | crater floors and the shadow side of slopes over 18 degrees; the dark sides and tones of the ring's marks, the shaded sides of its ripples, the strata's undersides |
@@ -265,19 +265,19 @@ Measured over the same four quarters and two flat stretches of the ring (`5646AC
 field now averages L 0.477, S 0.417 against the ring's L 0.478, S 0.420. The ring's row was re-measured when its
 surface was drawn (marks, ripples, strata): over the same three stretches of flat ring the
 untextured ring rendered `5547A6` to `5A4CA8` (L 0.46 to 0.48, S 0.38 to 0.40), and the field's
-four quarters rendered pixel for pixel as before. The field's darkening towards its edge (10 %
+four quarters rendered pixel for pixel as before. The field's darkening toward its edge (10 %
 from half way out) then left it darker than the ring's first unit, a step of 13/255 along the
 whole edge; with the darkening gone it was 6 to 7/255 lighter, as its roles had been matched to the
 ring's at spots where the value noise lies 3 % darker on the field. `FIELD` and `FIELD_PLATE` were
 scaled down to the ring's tone at the edge (within 1/255), which with the noise divided out is the
-ring's flats' shade as well (L 0.473 against 0.476). The perimeter's kerb is `CONCRETE`, its
+ring's flats' shade as well (L 0.473 against 0.476). The perimeter's curb is `CONCRETE`, its
 pylons `HULL_MID` with `ENERGY` lamps and `HAZARD` beacons, its fence `ENERGY`; the outcrops are
 `CRYSTAL`, `METAL` and `ANTIMATTER`.
 
 ## The material kit
 
-One `Texture2DArray` of twenty 256×256 RGBA8 layers. RGB is the albedo: near-white greys (0.78
-to 1.0; the bands layer's ground is 0.62, the obsidian's about 0.38 and the veins' 0.35) with ink-coloured lines for the layers a tint multiplies, real colours for the fixed ones,
+One `Texture2DArray` of twenty 256×256 RGBA8 layers. RGB is the albedo: near-white grays (0.78
+to 1.0; the bands layer's ground is 0.62, the obsidian's about 0.38 and the veins' 0.35) with ink-colored lines for the layers a tint multiplies, real colors for the fixed ones,
 which are tinted white. A is the emission mask. Ink lines are about 3 px; rivets are 5 px discs
 with a 1 px highlight. Every layer tiles seamlessly.
 
@@ -286,8 +286,8 @@ with a 1 px highlight. Every layer tiles seamlessly.
 | 0 | `flat` | plain, a hint of paper grain | yes |
 | 1 | `hull` | large panels, ink seams, a rivet in each corner | yes |
 | 2 | `hull_dense` | smaller panels, slotted vents, more rivets | yes |
-| 3 | `plate` | bolted armour plates with chamfer highlights | yes |
-| 4 | `vent` | louvred grille | yes |
+| 3 | `plate` | bolted armor plates with chamfer highlights | yes |
+| 4 | `vent` | louvered grille | yes |
 | 5 | `pipe` | ribbed bands across V, which wrap around a cylinder | yes |
 | 6 | `grating` | floor grating | yes |
 | 7 | `concrete` | slab with an expansion joint and grit | yes |
@@ -296,12 +296,12 @@ with a 1 px highlight. Every layer tiles seamlessly.
 | 10 | `glass` | pale glass with a diagonal streak; emission 0.3 | yes |
 | 11 | `glow` | emission 1.0 with faint stripes | yes |
 | 12 | `screen` | a display: ink with rows of lit segments, emission on the rows | yes |
-| 13 | `crystal` | faceted shards with a glow towards each facet's middle | yes |
+| 13 | `crystal` | faceted shards with a glow toward each facet's middle | yes |
 | 14 | `rock` | four big plates in three tones with faint seams, three bold ink cracks | yes |
 | 15 | `regolith` | dust: large soft blobs in two tones, two pebbles, no ink (unused since the terrain took its own shader) | yes |
-| 16 | `bands` | a broad band across V, a third of the repeat, at 1.0 on 0.62 (darker than the other layers' greys, so the band reads as a pulse), ink-edged on its leading side (towards smaller V, where a FLOW below 0.5 carries it); emission 1.0. For a beam or a conduit, where a flow reads as pulses travelling | yes |
+| 16 | `bands` | a broad band across V, a third of the repeat, at 1.0 on 0.62 (darker than the other layers' grays, so the band reads as a pulse), ink-edged on its leading side (toward smaller V, where a FLOW below 0.5 carries it); emission 1.0. For a beam or a conduit, where a flow reads as pulses traveling | yes |
 | 17 | `chrome` | polished plating: near-white (about 0.9) plates brushed in fine streaks along U, a lit chamfer along each plate's top and a shaded one along its bottom, ink seams, no rivets. GLOSSY, tinted white or pale cyan (`Parts.CHROME`) | yes |
-| 18 | `obsidian` | dark glassy armour (about 0.38, so a tint stays dark): large faint facets, each a tone of its own with a pale glint along its edge towards the light, hairline ink cracks. GLOSSY (`Parts.OBSIDIAN`) | yes |
+| 18 | `obsidian` | dark glassy armor (about 0.38, so a tint stays dark): large faint facets, each a tone of its own with a pale glint along its edge toward the light, hairline ink cracks. GLOSSY (`Parts.OBSIDIAN`) | yes |
 | 19 | `veins` | a dark ground (0.35) with bright branching channels running along V, ink-rimmed, their emission beaded with a pulse every quarter of the repeat, so a FLOW surface on it reads as energy running through the veins (`Parts.VEINS`); the ground does not glow | yes |
 
 At the default UV scale a layer covers one world unit. Large surfaces take `hull` or `plate`:
@@ -348,14 +348,14 @@ chase or sparks that flicker apart. A phase is stored at 1/254 steps (**Animatio
 `Parts` (`models/parts.gd`) names the common ones: `CONCRETE_PAD`, `HULL_LIGHT`, `HULL_MID`,
 `HULL_DARK`, `GUNMETAL` (smooth), `HAZARD`, `GOLD_TRIM` (glossy), `GLASS` (glossy, smooth),
 `ROD` (smooth and not outlined, for rods and wires under 0.06 thick: **Ink outlines**).
-`Parts.surf(name)` turns the colour names the first models were written with into kit surfaces
+`Parts.surf(name)` turns the color names the first models were written with into kit surfaces
 through its `SURFACES` table (hulls on the hull layer, metals on the plate layer, the glows unlit
-on the glow layer in their accent colour, hazard on the hazard layer); new models pass a `Surf`.
+on the glow layer in their accent color, hazard on the hazard layer); new models pass a `Surf`.
 
 ## `LowPolyMesh`
 
-`LowPolyMesh` builds a model's meshes out of parts. A part is placed by `pos`, the centre of its
-base (an orb's centre), and `rot`, Euler degrees applied Z, then X, then Y; its size arguments
+`LowPolyMesh` builds a model's meshes out of parts. A part is placed by `pos`, the center of its
+base (an orb's center), and `rot`, Euler degrees applied Z, then X, then Y; its size arguments
 scale it. Round parts are lathes, a profile of (radius, height) points spun around +Y. Bottom
 faces are left out of boxes and lathes, since the camera always looks down, and a triangle with no
 area (`DEGENERATE_AREA`: a part collapsed to a line) is never emitted, only counted in
@@ -365,7 +365,7 @@ camera sees, keeping them in the outline (**Unseen faces**): `upright`, `inner_u
 `buried`; a fourth, `zoom`, caps a round part's sides (**Side counts**). `flags`, like `ink`,
 is a member a caller sets for the parts it adds next and puts back after: flags added to every
 part's own (`Surf.flags`), none by default; a hovering unit sets `Surf.BOB` for its whole build,
-its figures' parts included (**Units**). `tint`, kept the same way, is a colour every part added
+its figures' parts included (**Units**). `tint`, kept the same way, is a color every part added
 takes in place of its own (`Surf.tint`) while its alpha is above 0, none by default: the academy's
 hologram cadet, a colonist built on `Surf.HOLO | Surf.BOB | Surf.MARCH` flags in `ENERGY` cyan. `detail`, set
 before the first part, builds a far version: below 1, every round part takes that share of its sides (at least `MIN_SIDES`, 6, never
@@ -392,17 +392,17 @@ on the body and the outline, in `format()`), and a mesh with no rigged part carr
 | --- | --- |
 | `triangle(a, b, c, surf)`, `polygon(corners, surf)` | single faces, counter-clockwise from the front |
 | `box(size, pos, surf, rot)` | a box on its base |
-| `box_chamfered(size, chamfer, pos, surf, rot)` | a box with its top and vertical edges bevelled; the bottom edges stay square, since a part stands on something (30 triangles) |
+| `box_chamfered(size, chamfer, pos, surf, rot)` | a box with its top and vertical edges beveled; the bottom edges stay square, since a part stands on something (30 triangles) |
 | `wedge(size, pos, surf, rot)` | a ramp, full height along −Z |
 | `strut(from, to, width, surf)` | a box from one point to another |
 | `prism(bottom_radius, top_radius, height, sides, pos, surf, rot, from_deg, to_deg)` | a cylinder or a tapered one, capped; the angles sweep part of it, as `lathe` does |
 | `cone`, `pyramid` | a cone, a four-sided cone |
 | `dome(radius, height, sides, rings, pos, surf, rot, from_deg, to_deg)` | a hemisphere squashed to `height`; the angles sweep part of it, as `lathe` does |
-| `orb(radius, sides, rings, pos, surf, rot)` | a sphere centred on `pos` |
+| `orb(radius, sides, rings, pos, surf, rot)` | a sphere centered on `pos` |
 | `ring(inner_radius, outer_radius, height, sides, pos, surf, rot, from_deg, to_deg)` | an annulus with walls, open underneath; the angles sweep part of it, as `lathe` does |
 | `tube(inner_radius, outer_radius, height, sides, pos, surf, rot, from_deg, to_deg)` | a hollow cylinder closed at both ends, for pipes and bores turned on their side; the angles sweep part of it, as `lathe` does |
 | `disc(radius, sides, pos, surf, rot)` | a flat polygon facing up |
-| `lathe(profile, sides, pos, surf, rot, from_deg = 0.0, to_deg = 360.0)` | the general round part; given angles less than a turn apart (degrees from +X towards +Z, as `Parts.around`), it sweeps only that arc, in the share of `sides` steps the arc spans, and closes each end with a flat face, outlined like the rest: the profile, closed through the axis when one of its ends is on it (keep that section convex). U still comes from the angle. A half-vault: a `prism` turned onto its side and swept over its upper half |
+| `lathe(profile, sides, pos, surf, rot, from_deg = 0.0, to_deg = 360.0)` | the general round part; given angles less than a turn apart (degrees from +X toward +Z, as `Parts.around`), it sweeps only that arc, in the share of `sides` steps the arc spans, and closes each end with a flat face, outlined like the rest: the profile, closed through the axis when one of its ends is on it (keep that section convex). U still comes from the angle. A half-vault: a `prism` turned onto its side and swept over its upper half |
 | `turn(offset, rot)` | an offset turned like a part, to place a part on a turned one |
 
 `sides` goes up to 24 and `rings` to 8 anywhere. `to_mesh()` is the body (VERTEX, NORMAL, UV, UV2,
@@ -418,7 +418,7 @@ when nothing is outlined), for a caller that merges meshes itself, as `WallMesh`
   dominant axis of its normal, times `uv_scale`. Round parts take U from the angle around their
   axis, a whole number of repeats around (about one per world unit at their widest radius), so
   bands wrap without a seam, and V from the distance along the profile; caps and discs are polar
-  (V the radius). UV2 is (layer, flags); the vertex colour is the tint, its alpha the phase;
+  (V the radius). UV2 is (layer, flags); the vertex color is the tint, its alpha the phase;
   CUSTOM0 and CUSTOM3, when a part moves, its pivot and motion; CUSTOM1 and CUSTOM2, when a part
   is rigged, its joints.
 - **Smoothing**: a smooth part's faces that meet at under 40° share normals, averaged by position
@@ -456,7 +456,7 @@ when nothing is outlined), for a caller that merges meshes itself, as `WallMesh`
 
 `BuildingModels.create(type, level, size, tier)` dispatches to one static `build_<type>(p: Parts,
 level: int)` in its category's file under `src/game/models/` (`core.gd`, `resources.gd`,
-`army.gd`, `defense.gd`, `traps.gd`), but for the wall, a defence type whose builder has a file
+`army.gd`, `defense.gd`, `traps.gd`), but for the wall, a defense type whose builder has a file
 of its own (`walls.gd`); `MODELS` gives each type the footprint its
 models are built for and its level count. `Parts` holds the model while it is built: `tier`, the
 level's theme (**Tiers**), set before the builder runs; `body` (a `LowPolyMesh`), up to three
@@ -477,7 +477,7 @@ every array of its meshes (the folding included) and `meshes_from(data)` makes t
 resource or node, so `ModelPreview` runs them on a worker thread (`hud.md`, **Pictures**); for that,
 `Parts`' named surfaces are all made when the script loads and `UnitModels.glow`'s table is
 guarded by a mutex. The contract any model keeps, built or imported:
-origin at the footprint centre on the ground, +Y up, fitting inside `size × size` cells.
+origin at the footprint center on the ground, +Y up, fitting inside `size × size` cells.
 
 The `model_gallery` harness scenario lays out every type and level and checks each, built for
 its level's tier: one body instance and up to `Parts.max_moving(tier)` more, each with its outline
@@ -500,8 +500,8 @@ requires k − 1 (its level 5, which requires 4, is Gold; its level 10 is Crown)
 | --- | --- | --- | --- |
 | Base | 1–4 | hull-light masses, the category accent, gunmetal machinery | — |
 | Gold | 5 | core-gold trim on rims, caps and crowns | gold trim |
-| Chrome | 6–7 | polished chrome plating with brushed highlights, cyan light strips; more mass, a second storey or mast; stronger emissives | chrome plates, cyan strips, a chrome cap on the signature element |
-| Obsidian | 8–9 | dark obsidian armour veined with violet antimatter energy (FLOW), crystal inlays; hovering parts (rings, plates) on HOLO or BOB; taller | obsidian plates, violet veins, one hovering element |
+| Chrome | 6–7 | polished chrome plating with brushed highlights, cyan light strips; more mass, a second story or mast; stronger emissives | chrome plates, cyan strips, a chrome cap on the signature element |
+| Obsidian | 8–9 | dark obsidian armor veined with violet antimatter energy (FLOW), crystal inlays; hovering parts (rings, plates) on HOLO or BOB; taller | obsidian plates, violet veins, one hovering element |
 | Crown | 10 | an obsidian base under gold filigree, a violet antimatter core glowing in the body, a crowning element (spire, halo, banner or beacon beam) and, where the building's story has one, a robot of its own as a fourth moving part | gold filigree, antimatter core, crown, a tailored robot where one belongs |
 
 The rule: **surfaces follow the tier, geometry follows the level.** A builder picks the tier's
@@ -516,24 +516,24 @@ require less than Command Center 5, are Base: the booth's roof is army orange an
 rings hull-mid casing there (the Drone Bay gained its gold again at its Crown level 3, in the
 collectors batch).
 The Command Center's gold ring round its dome is its signature at every level, not tier trim.
-Meshes are cached by type, level and tier, so a level above a type's modelled top, which shows
+Meshes are cached by type, level and tier, so a level above a type's modeled top, which shows
 its top model, is painted for its own tier.
 
 **The style at every tier** (`docs/plans/upgrade-pass.md`, §2a): every level is drawn in the
 comic style above, chunky readable masses, a few big shapes before many small ones, bold
 saturated accents, ink outlines and glows that pop. The tiers change the palette, never the
-style: **Chrome** is bright white with a cool cyan cast and cyan light strips, never grey or dull;
+style: **Chrome** is bright white with a cool cyan cast and cyan light strips, never gray or dull;
 **Obsidian** is ink-black glass kept vibrant by saturated violet veins, bright glints and gold or
 cyan accents, at least a third of a model's visible surface bright or glowing, never a muddy or
 realistic metal; **Crown** is the loudest, gold filigree, a violet core, a crown and, where one
 belongs, a robot of its own, bigger and bolder than anything below it. A level that reads grim,
-grey, realistic or cluttered fails its review whatever its budgets say; the rendered gallery
+gray, realistic or cluttered fails its review whatever its budgets say; the rendered gallery
 shots are judged for this first.
 
 **Bright on the violet ground.** The ground is saturated violet, and obsidian, the veins and the
-antimatter family are its colour family, so a top-tier level can melt into it. At the Obsidian and
+antimatter family are its color family, so a top-tier level can melt into it. At the Obsidian and
 Crown tiers the largest mass a model turns to the camera, or a band at least a third of it, is
-bright and not the ground's violet: the type's own colour (metal's teal, crystal's magenta, the
+bright and not the ground's violet: the type's own color (metal's teal, crystal's magenta, the
 antimatter core's light violet glowing, the core's cyan, the army's orange, the foundry's green),
 gold or chrome white. The resource
 buildings and the Command Center keep it so: the extractor's teal belt twice as broad on its
@@ -558,14 +558,14 @@ The shared elements are named once on `Parts`, for every model batch:
 | Obsidian | `VEINS` | the veins layer in `ANTIMATTER` violet, unlit, FLOW at 0.7: energy running through veins |
 | Crown | `FILIGREE` | the bands layer in core gold at 2 repeats a unit, glossy: gold filigree over the obsidian |
 | Crown | `CORE_GLOW` | the glow layer in `CORE_GLOW_TINT` (`9B5CFF`, a saturated violet), unlit, PULSE: the antimatter core |
-| Crown | `escort_drone(p, radius, height, rate, centre = Vector3.ZERO, scale = 1.0)` | a small quadrotor guard drone, a third the size of the drone bay's (about 0.12 across from its centre), its rotors unlit screen-layer blurs (FLOW_U, no hologram surface): 166 body triangles |
-| Crown | `escort_skiff(p, radius, height, rate, centre = Vector3.ZERO, scale = 1.0)` | a hover skiff: a chamfered hull, a glass canopy, two engine pods and a glowing underside (PULSE), every part bobbing together (about 0.3 from its centre to its engines' ends): 170 |
-| Crown | `escort_troopers(p, radius, height, rate, centre = Vector3.ZERO, scale = 1.0)` | two troopers, each the colonist (`Figures.colonist`, **Figures**) mid-stride at the primary proportion, `TROOPER_HEIGHT` (0.8) tall so it reads as a soldier at the gameplay zoom, one 0.5 behind the other on the round (each about 0.3 from its centre to its arms and boots): 2,912, two figures at the study budget instead of the escorts' 300 |
-| Crown | `escort_guard(p, radius, height, rate, centre = Vector3.ZERO, scale = 1.0)` | the security bot, a robust hover sentinel unlike the drone and the skiff: a chunky chamfered cream `HULL_LIGHT` body wider than tall (0.36 across its travel, 0.18 tall, 0.26 long), a `GOLD_TRIM` lip round its foot, a `HULL_DARK` chest plate under one wide red visor strip (the glow layer in `DEFENCE`, unlit, PULSE), two stubby chamfered `GUNMETAL` weapon pods on its shoulders with `ENERGY` glow tips, a short gunmetal antenna nub with a red tip and a thin `ENERGY` thruster skirt glowing round its lower edge under the lip (unlit, PULSE), where the 45° camera sees it; every part bobs together; no rotors, canopy, saucer or hazard bands (about 0.3 from its centre to its pods' ends): 274 |
+| Crown | `escort_drone(p, radius, height, rate, center = Vector3.ZERO, scale = 1.0)` | a small quadrotor guard drone, a third the size of the drone bay's (about 0.12 across from its center), its rotors unlit screen-layer blurs (FLOW_U, no hologram surface): 166 body triangles |
+| Crown | `escort_skiff(p, radius, height, rate, center = Vector3.ZERO, scale = 1.0)` | a hover skiff: a chamfered hull, a glass canopy, two engine pods and a glowing underside (PULSE), every part bobbing together (about 0.3 from its center to its engines' ends): 170 |
+| Crown | `escort_troopers(p, radius, height, rate, center = Vector3.ZERO, scale = 1.0)` | two troopers, each the colonist (`Figures.colonist`, **Figures**) mid-stride at the primary proportion, `TROOPER_HEIGHT` (0.8) tall so it reads as a soldier at the gameplay zoom, one 0.5 behind the other on the round (each about 0.3 from its center to its arms and boots): 2,912, two figures at the study budget instead of the escorts' 300 |
+| Crown | `escort_guard(p, radius, height, rate, center = Vector3.ZERO, scale = 1.0)` | the security bot, a robust hover sentinel unlike the drone and the skiff: a chunky chamfered cream `HULL_LIGHT` body wider than tall (0.36 across its travel, 0.18 tall, 0.26 long), a `GOLD_TRIM` lip round its foot, a `HULL_DARK` chest plate under one wide red visor strip (the glow layer in `DEFENSE`, unlit, PULSE), two stubby chamfered `GUNMETAL` weapon pods on its shoulders with `ENERGY` glow tips, a short gunmetal antenna nub with a red tip and a thin `ENERGY` thruster skirt glowing round its lower edge under the lip (unlit, PULSE), where the 45° camera sees it; every part bobs together; no rotors, canopy, saucer or hazard bands (about 0.3 from its center to its pods' ends): 274 |
 
 A robot is a moving part spent only where the building's story needs it, tailored to that
 building: its look, its motion and what it does belong there. A generic escort on a building is a
-review failure, two buildings never share a bot or its round, and no robot flies above a defence
+review failure, two buildings never share a bot or its round, and no robot flies above a defense
 building. A robot reads as what it is at the play camera (size 24): 0.6 across or more (18 pixels
 there), bold masses, one saturated accent and one glow, within 300 triangles; one that cannot is
 replaced by other life. The storages' are their own, each built in its model file: the metal
@@ -574,7 +574,7 @@ glass, the vault's warden pacing the side round the corner from the door; the Co
 sentries orbit its tower in the security bot's surfaces (`core.gd`, `_sentry`).
 `escort_guard` stays in `Parts` as the `kit_swatches` reference; no building carries it. Each
 escort is built in its own space, a Crown model's fourth moving part: it spins about +Y through
-the footprint's centre (or through `centre`, an optional point on the ground, where the building's
+the footprint's center (or through `center`, an optional point on the ground, where the building's
 round lies off its middle) at `rate` radians a second (a negative rate orbits the other way), its
 figure `radius` out and `height` up and `scale` times its own size (an optional factor, for a big
 building's escort), facing its heading, and is at most 300 body triangles (the troopers, two
@@ -598,24 +598,24 @@ job; a helper is added, never renamed, and removed only once no model calls it.
 | `pipe_run(m, points, radius, surf, sides = 16)` | a pipe through `points` with a ball elbow at each bend |
 | `beam(m, from, to, width, surf, chamfer = 0.03)` | a chamfered square beam between two points: girders, booms, legs, rails |
 | `tank(m, radius, height, pos, surf, chamfer = 0.06, sides = 16)` | a round tank whose top edge is chamfered into a flat lid |
-| `dish(m, radius, depth, pos, surf, rot)` | a dish opening along +Y before `rot`, the centre of its back on `pos`; 24 segments |
+| `dish(m, radius, depth, pos, surf, rot)` | a dish opening along +Y before `rot`, the center of its back on `pos`; 24 segments |
 | `DISH_RATE` | 1.6 radians a second: the rate every spinning radar dish turns at (`Motion.spin(Vector3.UP, Parts.DISH_RATE)`), so the base's dishes keep one speed, brisk enough to read in a second of play (**Animation**) |
 | `landing_light(m, pos, radius, lens, housing = GUNMETAL)` | a squat housing with a glowing lens dome |
 | `mast(m, foot, height, bulb_radius, bulb)` | a thin `ROD` pole ending in a bulb, which carries the outline the rod is too thin for (the older models'; new work uses the post family below) |
 | `STRUCTURAL_MIN` | 0.14: in new work and reworked models nothing structural is thinner across; under it a part reads as a scratch at the overview and as stacked ink close up |
 | `tapered_mast(m, foot, height, surface, bulb_radius = 0.0, bulb = null, sides = 12)` | the post family's mast: a lathe tapering from `MAST_FOOT_RADIUS` (0.09) to `MAST_TOP_RADIUS` (0.07) over a foot flared `MAST_FLARE` (0.03) wider, with an optional bulb on its top; 8 sides where a budget is tight; returns the top |
 | `dish_post(m, foot, height, surface, yaw = 0.0)` | the post family's dish post: a chamfered square column `DISH_POST_WIDTH` (0.16) across; returns its top, where a dish's turntable stands |
-| `drum(m, radius, height, chamfer, sides, pos, surf, rot)` | a cylinder whose top edge is bevelled `chamfer` wide, turnable: a turret ring, a tilted housing; with 8 sides and `OCTAGON`, an armoured octagon |
+| `drum(m, radius, height, chamfer, sides, pos, surf, rot)` | a cylinder whose top edge is beveled `chamfer` wide, turnable: a turret ring, a tilted housing; with 8 sides and `OCTAGON`, an armored octagon |
 | `torus(m, major, minor, sides, segments, pos, surf, rot)` | a closed ring of round section resting on `pos` (its bottom at `pos.y`): coils, coronas, gyro rings; 10 or more `segments` for a ring that shows |
 | `HULL_LIGHT_ROUND`, `HULL_MID_ROUND`, `HULL_DARK_ROUND`, `GOLD_ROUND` | the hull and gold surfaces smooth shaded, for drums, tanks, collars and caps |
 | `ladder(m, foot, height, width, yaw, surf)` | two rails and a rung every 0.16 up a wall, its face turned `yaw` degrees from +Z; on `ROD`, too thin to ink |
 | `dome_seam(m, radius, height, pos, degrees, surf)` | a seam up a dome of `radius` and `height` standing on `pos`, at `degrees` round it: a chain of thin struts just proud of the surface, from its foot to within 0.15 of the axis |
-| `on_sphere(radius, at)` | the point `radius` from a sphere's centre at `around()` angle `at.x` and elevation `at.y` (degrees) |
+| `on_sphere(radius, at)` | the point `radius` from a sphere's center at `around()` angle `at.x` and elevation `at.y` (degrees) |
 | `chase(k, count)` | the BLINK phase of lamp `k` of `count` lit in turn, lamp 0 first: a chase |
-| `spin_marks(m, centre, radius, size, surf)`, `SPIN_MARKS` | three studs of `size` round a circle of `radius` about `centre` on a part that spins about +Y, at 0, 105 and 225 degrees (`SPIN_MARKS`): no turn maps them onto themselves, so the spin shows (**Moving parts**) |
-| `spark(tint)`, `current(tint, phase)` | new surfaces: a crackling arc's (unlit glow, FLICKER and JITTER at the LIGHTNING rates, so never inked) and a current's (the pipe layer's bands, unlit, FLOW at `phase`: above 0.5 towards a pipe's far end) |
+| `spin_marks(m, center, radius, size, surf)`, `SPIN_MARKS` | three studs of `size` round a circle of `radius` about `center` on a part that spins about +Y, at 0, 105 and 225 degrees (`SPIN_MARKS`): no turn maps them onto themselves, so the spin shows (**Moving parts**) |
+| `spark(tint)`, `current(tint, phase)` | new surfaces: a crackling arc's (unlit glow, FLICKER and JITTER at the LIGHTNING rates, so never inked) and a current's (the pipe layer's bands, unlit, FLOW at `phase`: above 0.5 toward a pipe's far end) |
 | `arc(m, from, to, segments, kink, surf)` | a crackling bolt on a `spark` surface, tapering from `ARC_RADIUS` (0.05) at `from` to `ARC_TIP_RADIUS` (0.022) at `to` as the camera sees it (0.1 across at the root: about 3 px at the start zoom): `segments` straight runs, the corners between them kinked `kink` times `ARC_KINK` (1.5) to either side in turn, so JITTER has corners to shake, drawn as two flat ribbons crossed along it (`LowPolyMesh.ribbon`), each turned 45 degrees from facing the camera's fixed angle, so the camera, or a quarter turn round, sees its whole width; the toon shader whitens each across to a white-hot core (LIGHTNING). Four triangles a run (the three-sided tubes it was made of took six); give each arc its own phase |
-| `puffs(m, mouth, phase, count = 4, sides = 8, rings = 3, surface = SMOKE)`, `SMOKE` | rising smoke over a stack's `mouth`: `count` orbs of `sides` and `rings`, radii 0.07 up by 0.017 a puff, all starting 0.08 above the mouth on `surface` with RISE and SWELL added and their normals pointed out from their centres (`LowPolyMesh.round_normals`), phased `phase + k / count`, so the column is always full and each puff climbs 0.7, swells, drifts its own way (the column fans out at the top) and fades before it starts again (**Surface effects**). `SMOKE` is HOLO, RISE and SWELL, `HULL_LIGHT` a third of the way to white, so it parts from the violet ground; another `surface` should be a hologram too, or the restart shows |
+| `puffs(m, mouth, phase, count = 4, sides = 8, rings = 3, surface = SMOKE)`, `SMOKE` | rising smoke over a stack's `mouth`: `count` orbs of `sides` and `rings`, radii 0.07 up by 0.017 a puff, all starting 0.08 above the mouth on `surface` with RISE and SWELL added and their normals pointed out from their centers (`LowPolyMesh.round_normals`), phased `phase + k / count`, so the column is always full and each puff climbs 0.7, swells, drifts its own way (the column fans out at the top) and fades before it starts again (**Surface effects**). `SMOKE` is HOLO, RISE and SWELL, `HULL_LIGHT` a third of the way to white, so it parts from the violet ground; another `surface` should be a hologram too, or the restart shows |
 
 ### Model table
 
@@ -623,59 +623,59 @@ One line per type, in roster order: the signature element that names it from acr
 its animation (moving parts and surface effects, **Animation**), and its top level's body
 triangles as the gallery counts them.
 
-Every defence but the cloaked sentry and the wall stands on the family's plinth on its pad: an
+Every defense but the cloaked sentry and the wall stands on the family's plinth on its pad: an
 octagon of gunmetal plate (chrome, obsidian at the high tiers) whose upper third, its deck and
-chamfer, is plated in defence red at every tier, so the family reads red from across the base;
+chamfer, is plated in defense red at every tier, so the family reads red from across the base;
 from the Obsidian tier glowing violet vein panels on its faces the camera sees, under the deck,
-and at the Crown a filigree band 0.1 tall round its foot. Each defence also carries red on a
+and at the Crown a filigree band 0.1 tall round its foot. Each defense also carries red on a
 big part of its own at every tier (the laser turret's dome, the flak cannon's carriage, the railgun's
 housing, the missile pods' frames, the shield generator's pylon collars, the gravity well's rim,
 the cloaked sentry's band and eye). Masts and lamp posts are no thinner than 0.1 across
 (`_mast`, 0.14 at its top on a flared foot; `_lamp_post`, a post 0.1 across at its foot,
 tapering, with a bulb 0.12 across).
 
-The tiers change a defence's housing, never its weapon: each type keeps one glow colour at every
-tier, the colour it has at Base (laser red, the shield and the ion beam cyan, the arc tower arc
+The tiers change a defense's housing, never its weapon: each type keeps one glow color at every
+tier, the color it has at Base (laser red, the shield and the ion beam cyan, the arc tower arc
 blue, the plasma mortar lilac, the EMP tower yellow), and its big red part. The Crown's antimatter
 core glows in the body, not in the weapon (the railgun's and the orbital cannon's breech, round
-the shield generator's dome, the arc tower's drum, the EMP tower's storey, the ion beam's cowl).
-The Obsidian tier's hovering ring is kept for the defences where a ring means something: the
+the shield generator's dome, the arc tower's drum, the EMP tower's story, the ion beam's cowl).
+The Obsidian tier's hovering ring is kept for the defenses where a ring means something: the
 gravity well, the shield generator and the ion beam; the others show their top tiers on the body.
 
 | Type | Signature element | Animation | Top level, body triangles |
 | --- | --- | --- | --- |
-| `command_center` | glass dome ringed in gold on a tall drum, on a grey lower step (3.0) under a cream plinth 0.5 tall (2.6, its top gold from the Gold tier), well inside the pad, a hazard-striped hangar door; one big change a level, each showing at the play camera: L2 two wings (1.0 tall) flanking the drum, a broad lit window band along each and a glass skylight roof (gold from the Gold tier), L3 the drum a storey taller (1.65) with a broad lit band round the new storey, a ring of rooms at its foot and a hologram of the base's planet (a light violet globe of radius 0.38 round a solid core) over the dome, L4 four chunky hull-light buttresses (0.32 by 0.36) cladding the drum under glowing caps, the violet containment ring running through them, L5 gold and a beacon spire; from L6 the drum gives way to floors stepping in to the tower (by L9 two wide, A the rooms grown and B, and two mid, C the drum widened and D, each wider than the tower; each level keeps its height, the tower's storeys squeezed over them), the floors the tower's podium, chrome-white from L6 with one gold rim at its top, the dome riding a tower of storeys (chrome; obsidian from L8) carrying no more than two bold bands 0.26 tall: a broad band of light round the top storey under the dome's gold lip and the tier's band round the one under it (a row of windows at Chrome, violet veins at Obsidian, gold filigree at L10), from L7 the tower (1.27) and its floors (1.44 down to 1.3, stepping in less) widen on wider steps (3.4 and 2.9), so the building is the broad thing and the dome a cap on it: the dome with its gold ring, and from L8 the obsidian ring hovering just outside it (a collar 0.24 tall framing the dome's foot at L9, its rim a broad band of violet light; at L10 a gold coronet of eight points, tall and short in turn, standing on the lip in its place), never reaches past the gold lip of the storey it rides (`dome_fit`, checked by `model_gallery`), 1.05 to 1.1 times its first size from L7, the containment rings on the floors' roofs round C and D, tapered masts (on the lower step's ledge from L6), the dish's pylon a chrome column on the pad from L6 (from L7 on the wider lower step, squared to the plinth's edge just outside it), and the wings take armoured caps, up to a crown spire cupping a big light-violet core (r 0.22) with a hologram beam to 6.86 and two sentries of its own orbiting the tower outside the dish's pylon | spin: the comms dish on its pylon at `Parts.DISH_RATE` (carried up beside the lifted dome from L3); from L3 spin: the hologram's tilted HOLO ring, 1.0 rad/s, round its violet HOLO + BOB globe (no outline), the globe on the crystal layer turning (FLOW_U), every part of the hologram bobbing on its phase 0.6. BLINK: the door's four lamps (a chase), the masts' bulbs; FLOW: the wing and room screens; PULSE: the hologram's projector lens; L4 FLOW_U on the containment ring (crystal layer), PULSE on its nodes on the buttresses; L5 PULSE on the beacon. L6 spin: a second, smaller dish on a wing, the other way at `Parts.DISH_RATE`; BLINK: the landing lamps chase in two rings. L7 FLOW up the cyan conduits; three HOLO moons turn with the hologram's ring. L8 FLOW on the vein band and up the caps; PULSE on the crystal inlays and shards; BOB: an obsidian ring hovering over the dome's gold ring, FLOW on its veins and PULSE on its violet rim (the collar's at L9). L9 a second containment ring over the first, its FLOW_U the other way; UNLIT + FLICKER + JITTER arcs from the spire to the dome's gold ring, inside the collar; a HOLO station on the hologram's ring. L10 PULSE on the antimatter core (behind HOLO violet glass), the crown's core steady, a HOLO beam over it; spin: two sentries, the Command Center's own security bots (`SENTRIES`, its own, in the security bot's surfaces at 1.35 times its size: 0.49 across), facing out and orbiting the tower's axis the whole way round on r 1.91, outside the dish's pylon (their backs 0.02 clear of it, their pods' tips 2.14 from the axis, within the footprint's 2.15: the reach sets their size), one low at 3.02 over the wings at 0.5 rad/s and one high at 3.78 under the dish the other way at 0.4 rad/s, out of step (the third and fourth moving parts), the wing dish (on a dish post, its turntable at 2.1 at every level) built into the body and aimed at the camera, and the masts stopping at 2.5 | 8,307 |
+| `command_center` | glass dome ringed in gold on a tall drum, on a gray lower step (3.0) under a cream plinth 0.5 tall (2.6, its top gold from the Gold tier), well inside the pad, a hazard-striped hangar door; one big change a level, each showing at the play camera: L2 two wings (1.0 tall) flanking the drum, a broad lit window band along each and a glass skylight roof (gold from the Gold tier), L3 the drum a story taller (1.65) with a broad lit band round the new story, a ring of rooms at its foot and a hologram of the base's planet (a light violet globe of radius 0.38 round a solid core) over the dome, L4 four chunky hull-light buttresses (0.32 by 0.36) cladding the drum under glowing caps, the violet containment ring running through them, L5 gold and a beacon spire; from L6 the drum gives way to floors stepping in to the tower (by L9 two wide, A the rooms grown and B, and two mid, C the drum widened and D, each wider than the tower; each level keeps its height, the tower's stories squeezed over them), the floors the tower's podium, chrome-white from L6 with one gold rim at its top, the dome riding a tower of stories (chrome; obsidian from L8) carrying no more than two bold bands 0.26 tall: a broad band of light round the top story under the dome's gold lip and the tier's band round the one under it (a row of windows at Chrome, violet veins at Obsidian, gold filigree at L10), from L7 the tower (1.27) and its floors (1.44 down to 1.3, stepping in less) widen on wider steps (3.4 and 2.9), so the building is the broad thing and the dome a cap on it: the dome with its gold ring, and from L8 the obsidian ring hovering just outside it (a collar 0.24 tall framing the dome's foot at L9, its rim a broad band of violet light; at L10 a gold coronet of eight points, tall and short in turn, standing on the lip in its place), never reaches past the gold lip of the story it rides (`dome_fit`, checked by `model_gallery`), 1.05 to 1.1 times its first size from L7, the containment rings on the floors' roofs round C and D, tapered masts (on the lower step's ledge from L6), the dish's pylon a chrome column on the pad from L6 (from L7 on the wider lower step, squared to the plinth's edge just outside it), and the wings take armored caps, up to a crown spire cupping a big light-violet core (r 0.22) with a hologram beam to 6.86 and two sentries of its own orbiting the tower outside the dish's pylon | spin: the comms dish on its pylon at `Parts.DISH_RATE` (carried up beside the lifted dome from L3); from L3 spin: the hologram's tilted HOLO ring, 1.0 rad/s, round its violet HOLO + BOB globe (no outline), the globe on the crystal layer turning (FLOW_U), every part of the hologram bobbing on its phase 0.6. BLINK: the door's four lamps (a chase), the masts' bulbs; FLOW: the wing and room screens; PULSE: the hologram's projector lens; L4 FLOW_U on the containment ring (crystal layer), PULSE on its nodes on the buttresses; L5 PULSE on the beacon. L6 spin: a second, smaller dish on a wing, the other way at `Parts.DISH_RATE`; BLINK: the landing lamps chase in two rings. L7 FLOW up the cyan conduits; three HOLO moons turn with the hologram's ring. L8 FLOW on the vein band and up the caps; PULSE on the crystal inlays and shards; BOB: an obsidian ring hovering over the dome's gold ring, FLOW on its veins and PULSE on its violet rim (the collar's at L9). L9 a second containment ring over the first, its FLOW_U the other way; UNLIT + FLICKER + JITTER arcs from the spire to the dome's gold ring, inside the collar; a HOLO station on the hologram's ring. L10 PULSE on the antimatter core (behind HOLO violet glass), the crown's core steady, a HOLO beam over it; spin: two sentries, the Command Center's own security bots (`SENTRIES`, its own, in the security bot's surfaces at 1.35 times its size: 0.49 across), facing out and orbiting the tower's axis the whole way round on r 1.91, outside the dish's pylon (their backs 0.02 clear of it, their pods' tips 2.14 from the axis, within the footprint's 2.15: the reach sets their size), one low at 3.02 over the wings at 0.5 rad/s and one high at 3.78 under the dish the other way at 0.4 rad/s, out of step (the third and fourth moving parts), the wing dish (on a dish post, its turntable at 2.1 at every level) built into the body and aimed at the camera, and the masts stopping at 2.5 | 8,307 |
 | `drone_bay` | landing deck raised 0.25 on a chamfered army-orange skirt, in a hazard ring of cyan lights, the builder drone (**Construction drone**) parked over its cradle, its ducts army orange, a control booth with an army-orange roof (gold at the Gold tier); the drone's body, 0.42 across at 12 sides, is the one exception to the small-part side counts, and the deck lights take them (10 and 8) to keep the bay in its budget; L2 (Chrome) a chrome deck whose lights become landing strips, a raised chrome pad over the crates with a second cradle and a second parked drone (for show: builders stay one), the booth clad in chrome under a chrome roof; L3 (Crown) the deck edged in gold filigree, violet and gold strips, both drones gold-trimmed, the booth's column obsidian with a violet vein up it, a violet core on a gold mount over the beacon | spin: the beacon on the booth; slide: the parked drone, lifting off its cradle and settling, 0.12 either way (3 s). BLINK: the six deck lights (a chase); BOB: the whole drone, idling as it lifts; FLOW_U: its rotor blurs (screen layer, unlit, not holograms); FLOW: the booth's screen. L2 slide: the second drone, lifting off its cradle as the first does, 0.4 of a period out of step; BLINK: six landing strips round the rim (a chase); BOB and FLOW_U: the second drone; FLOW: a second screen on the cab; PULSE: the cyan strips across the deck and up the booth. L3 the strips BLINK violet, the beacon's lenses glow violet, PULSE on the core over it; BOB: the drones' gold trim; no escort (its own drones are its life) | 3,184 |
-| `metal_extractor` | a cream drill housing 1.2 across, the main mass, banded in the metal accent, a squat tripod derrick of cream legs 0.22 across on its roof under a solid crown block 0.8 across with a walking beam on a post, one hopper 0.7 across whose whole top glows teal, fed by a conveyor out of the housing, and one cream exhaust stack of radius 0.18 on its right; the housing grows each level (0.7 to 0.9 tall, 1.15 to 1.75 from L6, its belt 0.32 tall there), and each Base level adds a big part of its own kind: L2 a second hopper on the corner to the camera with its own conveyor, L3 the derrick a storey taller (0.85 to 1.2), L4 a second, shorter stack in front of the first, L5 gold caps on the crown, hoppers and stacks; from L6 chrome housing, legs, crown and stacks with cyan strips up the legs, chrome hoppers, the first tipping ore down a lit chute onto the second's heap, a pumpjack on the right corner from L7; from L8 an obsidian housing banded twice as broad (0.64) in the teal metal accent, the bright band the play camera sees, under a violet vein, obsidian stacks under their gold lips, crystal inlays on its front; L9 an obsidian collar hovering round the derrick; L10 gold filigree round the housing, the crown and the hopper, the antimatter core glowing steady and light violet on the crown and in a gold housing on the housing's roof, up to 3.84 | spin: the drill string out of the roof (a ribbed chuck, the kelly, a finned top drive), 4 rad/s; swing: the walking beam, ±18° about its pin, 1.6 s. FLOW: the belt (grating); PULSE: the ore nuggets, the hopper's glowing top and its ore; HOLO + RISE: three smoke puffs rising from each stack (four from L6), the second stack's half a cycle apart. L6 PULSE: the cyan strips and the chute's rails, the ore sliding down it onto the second hopper's heap. L7 swing: the pumpjack's walking beam, ±20°, 1.6 s, half a cycle out of step. L8 FLOW: the veins round the housing and up the legs and the kelly; PULSE: the crystal inlays; BOB + PULSE: an ore crystal hovering over each hopper. L9 BOB: the collar, FLOW on its veins, PULSE on its violet rim. L10 PULSE: a violet ring round the housing's core; slide: an ore hauler, a squat hover-hauler drawn at 2.0 times its size and 0.62 across its track, every part a plain block or a few sides (126 triangles), with a gold-lipped bucket of glowing ore and two PULSE thrusters, shuttling from over the housing's front edge, clear of the drill, out over the hopper, a round trip in 3.5 s (the escort) | 3,696 |
-| `crystal_harvester` | laser gantry of two cream legs 0.3 across banded in the crystal accent, a fat emitter head with a pink lens under its beam, over a cluster of glowing crystal shards (1.3 times their first size, growing to L7), the crystal the Base levels' step: L1 one shard at 55 % of its height, L2 the full shard, L3 a second, L4 the cluster of three, then two more a level to L7's eleven (7, 9, 11); from L6 a taller chrome gantry with cyan strips and twin emitters, chrome pylons (taller, with cyan strips, from L7); from L8 the shards a hot magenta (`HOT_MAGENTA`, pushed off the ground's violet), the containment ring in the crystal accent's magenta under a gold rim, set with crystal inlays, violet vein conduits up the legs and a mega-shard crowning the cluster; L9 an obsidian ring hovering over it; L10 the beam in gold trim (filigree's stripes read lemon on a long beam), gold-capped pylons, the mega-shard patterned and pulsing like the shards, with a core band and a gold collar over the hovering ring | spin: the laser ring, a ring 0.08 thick glowing in its emitters' colour (pink, cyan from L6, violet from L8) just over the aimed crystal's tip (1.1 of its height; radius 0.7, 0.8 from L6, 1.0 from L8), on three thin struts in the tier's trim from a hub turning on a post under the gantry's emitter head, 1.0 rad/s about the cluster's axis, the ring PULSEing; its focusing emitter on the ring's outside, above and outside the crystal, its beam angled down into the biggest shard at 0.62 of its height (0.77 at L10, over the gold collar), so it stays on it as the ring turns. UNLIT: the beam, a solid white-hot glow on the glow layer, thick enough to read; FLICKER: the sparks at its end; PULSE: every shard, each on its own phase; L4 BLINK: the pylon lamps (a chase). L6 two emitters at opposite points of a wider ring, their beams white-hot cyan (white-hot violet from L8, aimed at the mega-shard), each on the ring's outside; PULSE: the cyan strips. L8 FLOW: the vein conduits; PULSE: the inlays and the violet containment glow; BOB + PULSE: three crystal chips hovering round the mega-shard. L9 BOB: the hovering ring, FLOW on its veins, PULSE on its rim. L10 PULSE: the mega-shard's core band; spin: a collector, a hover-bot with a gold claw holding a cut shard, circling the mega-shard low under the beams the other way from the ring, BOB and PULSE on all of it (the escort) | 3,720 |
+| `metal_extractor` | a cream drill housing 1.2 across, the main mass, banded in the metal accent, a squat tripod derrick of cream legs 0.22 across on its roof under a solid crown block 0.8 across with a walking beam on a post, one hopper 0.7 across whose whole top glows teal, fed by a conveyor out of the housing, and one cream exhaust stack of radius 0.18 on its right; the housing grows each level (0.7 to 0.9 tall, 1.15 to 1.75 from L6, its belt 0.32 tall there), and each Base level adds a big part of its own kind: L2 a second hopper on the corner to the camera with its own conveyor, L3 the derrick a story taller (0.85 to 1.2), L4 a second, shorter stack in front of the first, L5 gold caps on the crown, hoppers and stacks; from L6 chrome housing, legs, crown and stacks with cyan strips up the legs, chrome hoppers, the first tipping ore down a lit chute onto the second's heap, a pumpjack on the right corner from L7; from L8 an obsidian housing banded twice as broad (0.64) in the teal metal accent, the bright band the play camera sees, under a violet vein, obsidian stacks under their gold lips, crystal inlays on its front; L9 an obsidian collar hovering round the derrick; L10 gold filigree round the housing, the crown and the hopper, the antimatter core glowing steady and light violet on the crown and in a gold housing on the housing's roof, up to 3.84 | spin: the drill string out of the roof (a ribbed chuck, the kelly, a finned top drive), 4 rad/s; swing: the walking beam, ±18° about its pin, 1.6 s. FLOW: the belt (grating); PULSE: the ore nuggets, the hopper's glowing top and its ore; HOLO + RISE: three smoke puffs rising from each stack (four from L6), the second stack's half a cycle apart. L6 PULSE: the cyan strips and the chute's rails, the ore sliding down it onto the second hopper's heap. L7 swing: the pumpjack's walking beam, ±20°, 1.6 s, half a cycle out of step. L8 FLOW: the veins round the housing and up the legs and the kelly; PULSE: the crystal inlays; BOB + PULSE: an ore crystal hovering over each hopper. L9 BOB: the collar, FLOW on its veins, PULSE on its violet rim. L10 PULSE: a violet ring round the housing's core; slide: an ore hauler, a squat hover-hauler drawn at 2.0 times its size and 0.62 across its track, every part a plain block or a few sides (126 triangles), with a gold-lipped bucket of glowing ore and two PULSE thrusters, shuttling from over the housing's front edge, clear of the drill, out over the hopper, a round trip in 3.5 s (the escort) | 3,696 |
+| `crystal_harvester` | laser gantry of two cream legs 0.3 across banded in the crystal accent, a fat emitter head with a pink lens under its beam, over a cluster of glowing crystal shards (1.3 times their first size, growing to L7), the crystal the Base levels' step: L1 one shard at 55 % of its height, L2 the full shard, L3 a second, L4 the cluster of three, then two more a level to L7's eleven (7, 9, 11); from L6 a taller chrome gantry with cyan strips and twin emitters, chrome pylons (taller, with cyan strips, from L7); from L8 the shards a hot magenta (`HOT_MAGENTA`, pushed off the ground's violet), the containment ring in the crystal accent's magenta under a gold rim, set with crystal inlays, violet vein conduits up the legs and a mega-shard crowning the cluster; L9 an obsidian ring hovering over it; L10 the beam in gold trim (filigree's stripes read lemon on a long beam), gold-capped pylons, the mega-shard patterned and pulsing like the shards, with a core band and a gold collar over the hovering ring | spin: the laser ring, a ring 0.08 thick glowing in its emitters' color (pink, cyan from L6, violet from L8) just over the aimed crystal's tip (1.1 of its height; radius 0.7, 0.8 from L6, 1.0 from L8), on three thin struts in the tier's trim from a hub turning on a post under the gantry's emitter head, 1.0 rad/s about the cluster's axis, the ring PULSEing; its focusing emitter on the ring's outside, above and outside the crystal, its beam angled down into the biggest shard at 0.62 of its height (0.77 at L10, over the gold collar), so it stays on it as the ring turns. UNLIT: the beam, a solid white-hot glow on the glow layer, thick enough to read; FLICKER: the sparks at its end; PULSE: every shard, each on its own phase; L4 BLINK: the pylon lamps (a chase). L6 two emitters at opposite points of a wider ring, their beams white-hot cyan (white-hot violet from L8, aimed at the mega-shard), each on the ring's outside; PULSE: the cyan strips. L8 FLOW: the vein conduits; PULSE: the inlays and the violet containment glow; BOB + PULSE: three crystal chips hovering round the mega-shard. L9 BOB: the hovering ring, FLOW on its veins, PULSE on its rim. L10 PULSE: the mega-shard's core band; spin: a collector, a hover-bot with a gold claw holding a cut shard, circling the mega-shard low under the beams the other way from the ring, BOB and PULSE on all of it (the escort) | 3,720 |
 | `antimatter_siphon` | a fat dark containment torus (major 0.72, minor 0.2; gunmetal, obsidian from L6) wound with fat light coil blocks 0.25 across (cream, chrome from L4), round a big core glowing light violet (`CORE_LIGHT`, 0.4, 0.44 to 0.47 from L4, inside the coils), the one bright violet thing on it, on a cream pedestal, chamfered field pylons 0.22 across leaning in with emitter heads 0.3 across; from L4 the pylons grow taller each level, their heads aimed down at a larger core floating higher, chrome, each with one cyan strip up its face turned most to the camera; L5 two glowing cyan rings round each pylon and a third capacitor; from L6 obsidian pylons, the strip a violet vein and the rings gold, never a violet column, and an obsidian ring hovering over the core, crystal inlays at their feet and crystal crowns on their heads from L7; L8 the tilted gold ring a band twice as broad (0.24 tall, reaching no further out, clear of the pylons) and a halo glowing over the core in a gold ring | spin: the torus and its coils. FLOW: the coils' current (screen layer); PULSE + BOB: the core; UNLIT + FLICKER + JITTER: an arc from each pylon's tip to the core's upper half, cyan from L4, violet from L6. L4 PULSE: the cyan strips (L5 the rings). L6 FLOW: the vein strips; BOB: the hovering ring, FLOW on its veins, PULSE on its rim. L7 PULSE: the inlays and the crystal crowns. L8 PULSE: the halo; two more arcs, from the pylons either side of the view to the halo (five bolts in all); no escort (its arcs and halo are its life) | 3,312 |
-| `metal_silo` | squat banded tank with a fill gauge of liquid metal and a ladder, its teal band glowing; L1 short (0.72), L2 full (1.15), L3 a small plain second tank on the right corner (r 0.3); twin tanks from L4, gold caps at L5; the caps tell the higher tiers apart, chrome under a cyan ring at Chrome, chrome over an obsidian collar under a violet vein ring at Obsidian (the tanks stay pale), gold again at the Crown; growing taller from L6 (their shells 1.9 to 3.0): chrome shells banded in the metal accent with cyan level gauges, a catwalk ring round each top, a fat gold pump block on the pipe between them and from L7 a tapered beacon mast on the deck between the tops; obsidian armour bands veined violet, veined risers and metal-lit gauge lenses from L8; gold filigree bands, rims and railings, gold-capped vents and the antimatter core in a gold cage on the pump at L10 | to L5 slide: a plunger pump's plunger on the near corner, 0.18 either way (1.2 s), under a cap 0.32 across. FLOW: the liquid metal rising up the fill gauge (the pipe layer's bands), PULSE: the tank's teal band (to L5), the gauge's top and the pump's sight and lamp; BLINK: a warning lamp on each lid; L4 FLOW: liquid metal in the pipe between the tanks. L6 spin: the pump's flywheel; PULSE: the cyan level gauges, the pump's cyan belt and hub. L7 BLINK: three lamps chasing along each catwalk's side to the camera; PULSE: the cyan beacon on a chrome mast between the tanks, which the L9 gauge ring turns round. L8 FLOW on the veins round the bands and up the risers; PULSE on the gauge lenses. L9 spin: an obsidian gauge ring hovering over the deck between the tanks, BOB on all of it, PULSE on its metal-lit dial and violet rim. L10 PULSE on the core; the ring's rim gold; slide: the inspector, the silo's own robot (a round cream hover-pod 0.6 across under a gold lip, banded in the metal accent, a wide teal visor glowing to the camera and a glowing teal ingot slung under it), rising and falling 0.32 either way at an even speed like a lift (LINEAR, 5 s) in front of the pump's riser between the tanks' feet, over the valves and under the pump | 5,814 |
-| `crystal_silo` | tall hexagonal tank of crystal-lit glass panels in a cream frame, the glass the building at every level: to L5 roofed in the same glass round a cream cap smaller than it (gold at L5), so the glass shows from above, a crystal finial twice the first models' size (0.86 tall), the container a storey of panels 0.3 tall taller a level to L3 (two storeys at L1), two crystals flanking the finial at L4, a cluster of three; from L6 a wider container of bigger panels in a chrome frame and lid with cyan light bars between the rows, obsidian veined violet with deeper pink panels and crystal inlays round the plinth from L8, a gold filigree frame with violet light bars at L10 under a mega crystal lit from within by the violet core, a gold finial on its tip | spin: the finial, 1.4 rad/s (in a chrome collar from L6; to L5 bobbing too). PULSE: the finial and every glass panel, the panels in a wave climbing the container (a fifth of a cycle a row). L6 PULSE: the cyan light bars. L7 PULSE: cyan strips up the posts and six lamps in a wave round the lid. L8 FLOW on the veins; PULSE on the inlays. L9 spin: a crystal crown hovering over the finial, counter-turning, BOB on its obsidian ring and shards, PULSE on the shards. L10 PULSE on the core inside the HOLO mega crystal and on the violet bars; the crown round the crystal on a gold ring; slide: the washer, the silo's own robot (a cream body 0.52 across under a gold lip with a pink visor, two gunmetal arms reaching back to a glowing cyan squeegee 0.7 wide and 0.24 tall on the glass, cyan so it parts from the pink panels, a cyan thruster under it), polishing up and down the face to the camera, 0.32 of the container's height either way (6 s) | 2,520 |
-| `antimatter_vault` | cream armoured chamfered cube 1.25 tall with a real round vault door of radius 0.55 in the antimatter accent (a gunmetal rim, hub and handwheel, eight gold bolts) on its lit face, violet seams 0.1 wide and a cream containment pylon on three corners, growing to the cube's roof (1.0 to 1.25) and no higher, so the core and its rings own the top, and on the corner to the camera a knee-high bollard holding a containment cell, so nothing stands in front of the door; from L4 chrome plating on the cube and the pylons with cyan seams up them, an antimatter core floating in a cradle on a chrome lid, the door and seams still violet; from L5 a chrome pedestal lifting the core 0.32 over the lid (gold and 0.5 at L8), at L5 in a broad glowing cyan ring; from L6 the cube and its lid a pale polished lilac (`VAULT_LILAC_TINT` on the chrome layer, the antimatter colour made bright), the door a glowing light-violet disc (`CORE_LIGHT`) in a gold rim, obsidian pylons (their caps obsidian on gold lips) and skirt, veins up them and the lid, crystal inlays at the pylons' feet and containment rings hovering round the core; at L8 a gold cornice round the roof, the door's gold rim twice as broad, gold filigree bands round the pylons' obsidian heads, their emitters' horns gold, and round the lid and a halo over the core | swing: the door's handwheel, a gold grip on one spoke, working its lock, ±60° over 4 s on HAMMER (a slow turn, a snap back, a hold). FLOW: the corner seams, FLOW_U: the seam band (screen layer); PULSE: the pylons' cells; BLINK: their tips (a chase); L3 UNLIT + FLICKER + JITTER: arcs between the neighbouring tips along the left and back edges. L4 PULSE + BOB: the core; PULSE: the cyan seams; the arcs cyan. L5 cyan arcs from each tip to the core. L6 the arcs violet; FLOW on the veins; PULSE on the inlays; spin: an obsidian containment ring round the core, tilted, BOB, FLOW on its veins and PULSE on its rim. L7 spin: a second, wider ring tilted the other way, counter-turning, so the pair reads as a gyroscope. L8 PULSE on the core, raised on a gold pedestal, in the violet core's glow, and on its halo, which bobs with it (five bolts in all, from twelve); slide: the warden, the vault's own robot (a squat cream body 0.62 across under a gold lip, a wide violet visor over a dark chest plate, two gold horns, a cyan thruster skirt, bobbing), pacing 0.24 either way along the cube's side to the camera's right, round the corner from the door so the door stays clear, low over the skirt and under its control screen, between the corner pylon and the bollard (4 s) | 4,948 |
+| `metal_silo` | squat banded tank with a fill gauge of liquid metal and a ladder, its teal band glowing; L1 short (0.72), L2 full (1.15), L3 a small plain second tank on the right corner (r 0.3); twin tanks from L4, gold caps at L5; the caps tell the higher tiers apart, chrome under a cyan ring at Chrome, chrome over an obsidian collar under a violet vein ring at Obsidian (the tanks stay pale), gold again at the Crown; growing taller from L6 (their shells 1.9 to 3.0): chrome shells banded in the metal accent with cyan level gauges, a catwalk ring round each top, a fat gold pump block on the pipe between them and from L7 a tapered beacon mast on the deck between the tops; obsidian armor bands veined violet, veined risers and metal-lit gauge lenses from L8; gold filigree bands, rims and railings, gold-capped vents and the antimatter core in a gold cage on the pump at L10 | to L5 slide: a plunger pump's plunger on the near corner, 0.18 either way (1.2 s), under a cap 0.32 across. FLOW: the liquid metal rising up the fill gauge (the pipe layer's bands), PULSE: the tank's teal band (to L5), the gauge's top and the pump's sight and lamp; BLINK: a warning lamp on each lid; L4 FLOW: liquid metal in the pipe between the tanks. L6 spin: the pump's flywheel; PULSE: the cyan level gauges, the pump's cyan belt and hub. L7 BLINK: three lamps chasing along each catwalk's side to the camera; PULSE: the cyan beacon on a chrome mast between the tanks, which the L9 gauge ring turns round. L8 FLOW on the veins round the bands and up the risers; PULSE on the gauge lenses. L9 spin: an obsidian gauge ring hovering over the deck between the tanks, BOB on all of it, PULSE on its metal-lit dial and violet rim. L10 PULSE on the core; the ring's rim gold; slide: the inspector, the silo's own robot (a round cream hover-pod 0.6 across under a gold lip, banded in the metal accent, a wide teal visor glowing to the camera and a glowing teal ingot slung under it), rising and falling 0.32 either way at an even speed like a lift (LINEAR, 5 s) in front of the pump's riser between the tanks' feet, over the valves and under the pump | 5,814 |
+| `crystal_silo` | tall hexagonal tank of crystal-lit glass panels in a cream frame, the glass the building at every level: to L5 roofed in the same glass round a cream cap smaller than it (gold at L5), so the glass shows from above, a crystal finial twice the first models' size (0.86 tall), the container a story of panels 0.3 tall taller a level to L3 (two stories at L1), two crystals flanking the finial at L4, a cluster of three; from L6 a wider container of bigger panels in a chrome frame and lid with cyan light bars between the rows, obsidian veined violet with deeper pink panels and crystal inlays round the plinth from L8, a gold filigree frame with violet light bars at L10 under a mega crystal lit from within by the violet core, a gold finial on its tip | spin: the finial, 1.4 rad/s (in a chrome collar from L6; to L5 bobbing too). PULSE: the finial and every glass panel, the panels in a wave climbing the container (a fifth of a cycle a row). L6 PULSE: the cyan light bars. L7 PULSE: cyan strips up the posts and six lamps in a wave round the lid. L8 FLOW on the veins; PULSE on the inlays. L9 spin: a crystal crown hovering over the finial, counter-turning, BOB on its obsidian ring and shards, PULSE on the shards. L10 PULSE on the core inside the HOLO mega crystal and on the violet bars; the crown round the crystal on a gold ring; slide: the washer, the silo's own robot (a cream body 0.52 across under a gold lip with a pink visor, two gunmetal arms reaching back to a glowing cyan squeegee 0.7 wide and 0.24 tall on the glass, cyan so it parts from the pink panels, a cyan thruster under it), polishing up and down the face to the camera, 0.32 of the container's height either way (6 s) | 2,520 |
+| `antimatter_vault` | cream armored chamfered cube 1.25 tall with a real round vault door of radius 0.55 in the antimatter accent (a gunmetal rim, hub and handwheel, eight gold bolts) on its lit face, violet seams 0.1 wide and a cream containment pylon on three corners, growing to the cube's roof (1.0 to 1.25) and no higher, so the core and its rings own the top, and on the corner to the camera a knee-high bollard holding a containment cell, so nothing stands in front of the door; from L4 chrome plating on the cube and the pylons with cyan seams up them, an antimatter core floating in a cradle on a chrome lid, the door and seams still violet; from L5 a chrome pedestal lifting the core 0.32 over the lid (gold and 0.5 at L8), at L5 in a broad glowing cyan ring; from L6 the cube and its lid a pale polished lilac (`VAULT_LILAC_TINT` on the chrome layer, the antimatter color made bright), the door a glowing light-violet disc (`CORE_LIGHT`) in a gold rim, obsidian pylons (their caps obsidian on gold lips) and skirt, veins up them and the lid, crystal inlays at the pylons' feet and containment rings hovering round the core; at L8 a gold cornice round the roof, the door's gold rim twice as broad, gold filigree bands round the pylons' obsidian heads, their emitters' horns gold, and round the lid and a halo over the core | swing: the door's handwheel, a gold grip on one spoke, working its lock, ±60° over 4 s on HAMMER (a slow turn, a snap back, a hold). FLOW: the corner seams, FLOW_U: the seam band (screen layer); PULSE: the pylons' cells; BLINK: their tips (a chase); L3 UNLIT + FLICKER + JITTER: arcs between the neighboring tips along the left and back edges. L4 PULSE + BOB: the core; PULSE: the cyan seams; the arcs cyan. L5 cyan arcs from each tip to the core. L6 the arcs violet; FLOW on the veins; PULSE on the inlays; spin: an obsidian containment ring round the core, tilted, BOB, FLOW on its veins and PULSE on its rim. L7 spin: a second, wider ring tilted the other way, counter-turning, so the pair reads as a gyroscope. L8 PULSE on the core, raised on a gold pedestal, in the violet core's glow, and on its halo, which bobs with it (five bolts in all, from twelve); slide: the warden, the vault's own robot (a squat cream body 0.62 across under a gold lip, a wide violet visor over a dark chest plate, two gold horns, a cyan thruster skirt, bobbing), pacing 0.24 either way along the cube's side to the camera's right, round the corner from the door so the door stays clear, low over the skirt and under its control screen, between the corner pylon and the bollard (4 s) | 4,948 |
 | `hangar` | barrel-vaulted bays with orange ribs and hazard-striped doors, a glass-cabbed control tower, its cream column banded orange under the cab, an orange apron deck ringed in hazard stripes across the front (an orange landing pad in the second bay's place to L2); from L6 the tower grows (its cab 2.2 to 3.4 up) and the apron's lamps stand in two rows before the main door: chrome roofs with cyan ribs, a chrome tower with cyan strips and a bigger radar dish, a skiff parked on a pad on the apron, a third, small bay on the apron and a gallery round the tower from L7; obsidian walls, roofs and tower and violet-veined doors, the ribs staying orange and broader (0.24) on the dark roofs, a violet vein along each roof's crest, crystal beacons on the apron and crystal inlays on the tower from L8, a broad landing ring (0.58 in radius) hovering over the skiff and a second gallery at L9; at L10 an obsidian roof under gold filigree ribs with the core glowing in broad light-violet bands along its crests, filigree banners on the gables and bands up the tower, a violet core beacon on a gold spire | slide: the main bay's door, up under a hood over its lit inside (FLOW), 3.5 s; swing: the big roof dish, its face turned to the camera on a post on an orange pedestal sunk into the roof, ±35° (4 s), at every level (the door's travel under its low hood is short); spin, from L4: a radar on the cab's roof, at `Parts.DISH_RATE`. spin, to L2: a trooper (`Figures.colonist` on the walking rig, its arms swinging, 0.64 tall at half its sides) patrolling the landing pad on a round 0.4 out, at `PATROL_RATE` (0.80 rad/s, a lap in 7.9 s), its legs marching on the clock (`MARCH`, **Rig**) at the round's ground speed (0.32 a second: 1.2 steps a second of 0.27, the sole's sweep 2 × 0.192 × sin 44° about the hip), so its feet do not slide. The apron lights BLINK in a chase, the cab's glass PULSEs. L6 the two rows of lamps chase apart (BLINK, orange and cyan), PULSE on the cyan ribs, strips and the skiff's nozzles. L8 FLOW on the veined doors and the tower's veins; PULSE on the crystal beacons (in a chase) and inlays. L9 BOB: the landing ring, PULSE on its violet rim, a HOLO ring over it. L10 PULSE on the banners' emblems and the beacon's core; swing: a marshaller bot (its own robot, drawn at 1.8 times its size: a hull-light body striped hazard over the shoulders, a cyan visor under an orange cap, two glowing orange wands held up and out) hovering on the apron before the main door, rocking ±20° about the vertical (2.5 s) as it waves ships in, BOB on all of it | 5,932 |
-| `cadet_academy` | a training ground for human cadets: a barracks hall 1.28 deep and 1.4 tall across the back under a broad orange roof band 0.25 deep (a gold course under it from the Gold tier), a big orange chevron on its front over the door, orange bunk windows on the front and down the side the camera sees, and a raised cream courtyard deck before it on an orange skirt with hazard stripes along its front, holding a hologram cadet, the colonist (`Figures.colonist` on the walking rig, its arms swinging, 0.8 tall) all in `ENERGY` cyan on HOLO at half detail, over the unlit cyan lens of an octagonal parade plinth, and a flagpole 0.1 across at its front left flying a stiff orange pennant 0.5 by 0.3; the roof band and chevron stay orange at every tier; a big gimballed flight-simulator pod (1.4 times its first size, cream on an orange base, in a chunky orange cage of two rings 0.06 thick at every tier) at the courtyard's back right, a lecture room on the roof and a stocky square watchtower rising from the hall's front right corner as it grows; from L6 the watchtower grows 0.15 a level: a chrome hall, plinth, lecture room and tower, a cyan band between the window rows; the hall a storey taller (1.8) with a broad window band from L7; an obsidian hall and tower, violet vein strips down its front and side, the band violet and crystal shards on the tower from L8; the lecture room raised into a glazed lecture hall twice its height (0.92) with light-violet glass across its front and round the corner the camera sees at L9; at L10 gold filigree on the trims and round the plinth, the band in the core's bright light violet, a gold ring round the cadet, and a violet core beacon on the tower | spin: the HOLO cadet about the vertical over the plinth, 1.6 rad/s (no outline), marching in place on the clock (`MARCH`, **Rig**); spin, from L2: the simulator's two gimbal rings about a tilted axis; swing, from L4: the tower's searchlight, ±25° (6 s), its HOLO beam aimed high over the pods and the cadet. The bunk windows PULSE each on its own phase, the cadet BOBs over the plinth's PULSE lens, the finial lamp BLINKs; L3 FLOW on the lecture room's board; L5 the pennant's crest PULSEs. L6 the searchlight's lens PULSEs cyan and its beam is cyan, PULSE on the cyan band and strips. L8 FLOW on the veins and the violet band; PULSE on the shards. L10 PULSE on the beacon | 3,442 |
-| `fabricator` | a factory hall 1.0 tall (1.38 from the Chrome tier, a band of light under the roof) under an orange sawtooth roof, gold along its ridges from the Gold tier and the trim's gold at Crown (filigree's stripes read as lemon on a slab), its orange roller door at every tier, two fat smokestacks r 0.2 on a furnace box, and across the front an assembly apron where the factory's product is built under an orange gantry crane whose bridge (gold from the Gold tier) spans the apron from the tank's jig to the loading dock: the hover tank, at about 2.5 times the first model's size, a part a level through the Base band, each in a colour of its own (an empty jig on orange rails at L1, the cream chassis L2, orange skirts glowing along their flanks and a turret ring L3, the hull L4, the orange turret on a gold ring and its gun L5); the stacks' mouths 1.37 at the Base and Gold tiers, 1.67 at the Chrome and 2.17 from the Obsidian, collared in chrome from L6: chrome walls, furnace and tank hull and cyan lamps along the conveyor at L6; the furnace box raised into a tall furnace house banded cyan at L7; obsidian walls under the orange roof and door, an obsidian parapet over a violet band and a veined furnace at L8; a control storey on the roof behind the sawtooth, a violet window band across it under a gold cap, at L9; at L10 the gold sawtooth, the door raised on the antimatter core glowing inside, a gold turret on the tank and the core a bright light-violet orb between gold prongs on the storey's roof, up to 2.56 | slide: the crane's cab along its bridge, 0.6 either way (4 s), from over the jig to over the dock, a crate hanging on its hook clear of the tank, a lamp on the cab's roof BLINKing. The roof windows PULSE orange, a lamp over the door PULSEs, the dock lamp BLINKs, HOLO smoke rises and fades (RISE, `Parts.puffs`) over every stack; L3 PULSE on the tank's skirts. L6 BLINK: the conveyor's cyan lamps in a chase; PULSE: the band under the roof and the tank's strip. L8 FLOW on the furnace's veins, PULSE on the violet bands; the smoke crystal pink. L9 FLOW on the storey's violet window band. L10 PULSE on the ring round the steady core | 3,378 |
-| `heavy_fabricator` | cream hall (a storey taller, 1.4, from the Chrome tier) and roof block, cream armour slabs, a broad orange band round the hall's top, fat press arms reading orange (orange turrets, booms and ram cylinders, the joints small and gunmetal) over black anvils 0.86 across, wider than the heads, their hazard bands trimmed to their outline, a glowing furnace mouth with a hot core 0.5 wide; one arm at L1, two from L2, a cluster of three stacks at L3; from L4 the stacks taller with chrome collars: a chrome hall and roof block, cyan strips up the furnace's posts, chrome press heads and slab caps; at L5 a forge standing out from the hall's front under an orange hood, its mouth twice as big, a fourth stack and a cyan band round the roof block; an obsidian hall under chrome slabs, violet veins and a violet band under the orange one, the pour crystal pink from L6; a forge ring hovering over the front press's head at L7, over the back press's too at L8; at L8 the roof block gold (the trim's gold, not filigree's lemon on a slab), filigree along the orange band, the antimatter core glowing in a crowned gold ring on the block and a glowing light-violet ingot on each anvil for the heads to strike | slide (HAMMER): each press's head, 0.22 either way, a strike every 1.5 s, the two presses half a cycle apart so they strike in turn; slide (RECOIL): each press's sparks, fat cones 0.26 long sunk inside its anvil at rest, bursting 0.48 up round its head as it lands (phase 0.2 on from its head, where HAMMER's fall ends) and sinking back over the next second, FLICKERing as they go. Every one of these parts and the forge rings folds into the body, so with two presses and two rings the type goes past `Parts.max_moving` (`Parts.extra_moving`, an exception made for this one model) while its instances stay two. The furnace mouth PULSEs, the molten pour FLOWs, HOLO smoke rises and fades (RISE, `Parts.puffs`) over every stack. L4 PULSE on the cyan strips. L6 FLOW on the veins and the crystal pour, PULSE on the violet band; the smoke crystal pink. L7 spin: the front forge ring, 1.0 rad/s, BOB on it, PULSE on its violet rims and three crystal studs unevenly round its top (`Parts.spin_marks`), so its turn shows; L8 a second over the back press, the other way. L8 the sparks violet; PULSE on the core | 4,306 |
-| `research_lab` | an observatory: a lab ring with screens round a drum and dome, the dome cut by a glowing slit across it to the camera and a fat telescope barrel out of the slit to the right of the view (45 degrees up; 37 at L10, nodding ±10°, so it clears the core and the dome's rings), an orange collar near its mouth and a cyan lens, the silhouette the Command Center has not; a radar dish on a chamfered dish post 0.16 across on the ring's rim to the front left, no loose masts; a second ring storey at L2, a hologram floating over the dome at L3, the telescope at full size (0.22 in radius, 1.1 long) at L4, gold at L5 (the whole telescope barrel, the collar, the dish, the orb on the dome's crown); from L6 the observatory rises as a tower, a wider chrome storey on its drum a storey taller each level (0.45, 0.8, 1.05, 1.3, 1.5) under a bigger chrome dome, its telescope fatter (0.27) and longer (1.4), cyan screens all round the ring under a band of light, the radar's post taller; obsidian rings with violet vein panels between the screens, a crystal lens in the telescope and a violet hologram from L8; a ring of rings hovering round the hologram at L9, obsidian rimmed in violet, the hologram raised so it clears the telescope's nod; at L10 gold filigree bands on the rings and the storey and seams on the dome, the antimatter core a bright light-violet orb in gold prongs on the dome's crown, the hologram's rings gold, up to 4.76 | spin: the radar dish on its post, at `Parts.DISH_RATE`; swing: the telescope along the slit, ±16° (4 s). The screens FLOW at their own speeds, the slit glows and PULSEs, the lens PULSEs; from L3 a HOLO orb 0.3 in radius on the crystal layer, turning (FLOW_U), round a solid PULSE core, in two rings, BOBs over the dome, all on phase 0.6. L6 FLOW: the cyan screens; PULSE: the cyan bands and the storey's window slits; BLINK: the radar's cyan feed. L8 FLOW: the violet panels and veins; PULSE: the crystal lens, the slits violet. L9 spin: the ring of rings round the hologram, counter-turning, BOB on it, PULSE on its violet rings and on three crystal studs unevenly round its top, so its turn shows. L10 PULSE on the violet ring round the steady core; BOB: the hologram's gold rings | 4,116 |
+| `cadet_academy` | a training ground for human cadets: a barracks hall 1.28 deep and 1.4 tall across the back under a broad orange roof band 0.25 deep (a gold course under it from the Gold tier), a big orange chevron on its front over the door, orange bunk windows on the front and down the side the camera sees, and a raised cream courtyard deck before it on an orange skirt with hazard stripes along its front, holding a hologram cadet, the colonist (`Figures.colonist` on the walking rig, its arms swinging, 0.8 tall) all in `ENERGY` cyan on HOLO at half detail, over the unlit cyan lens of an octagonal parade plinth, and a flagpole 0.1 across at its front left flying a stiff orange pennant 0.5 by 0.3; the roof band and chevron stay orange at every tier; a big gimbaled flight-simulator pod (1.4 times its first size, cream on an orange base, in a chunky orange cage of two rings 0.06 thick at every tier) at the courtyard's back right, a lecture room on the roof and a stocky square watchtower rising from the hall's front right corner as it grows; from L6 the watchtower grows 0.15 a level: a chrome hall, plinth, lecture room and tower, a cyan band between the window rows; the hall a story taller (1.8) with a broad window band from L7; an obsidian hall and tower, violet vein strips down its front and side, the band violet and crystal shards on the tower from L8; the lecture room raised into a glazed lecture hall twice its height (0.92) with light-violet glass across its front and round the corner the camera sees at L9; at L10 gold filigree on the trims and round the plinth, the band in the core's bright light violet, a gold ring round the cadet, and a violet core beacon on the tower | spin: the HOLO cadet about the vertical over the plinth, 1.6 rad/s (no outline), marching in place on the clock (`MARCH`, **Rig**); spin, from L2: the simulator's two gimbal rings about a tilted axis; swing, from L4: the tower's searchlight, ±25° (6 s), its HOLO beam aimed high over the pods and the cadet. The bunk windows PULSE each on its own phase, the cadet BOBs over the plinth's PULSE lens, the finial lamp BLINKs; L3 FLOW on the lecture room's board; L5 the pennant's crest PULSEs. L6 the searchlight's lens PULSEs cyan and its beam is cyan, PULSE on the cyan band and strips. L8 FLOW on the veins and the violet band; PULSE on the shards. L10 PULSE on the beacon | 3,442 |
+| `fabricator` | a factory hall 1.0 tall (1.38 from the Chrome tier, a band of light under the roof) under an orange sawtooth roof, gold along its ridges from the Gold tier and the trim's gold at Crown (filigree's stripes read as lemon on a slab), its orange roller door at every tier, two fat smokestacks r 0.2 on a furnace box, and across the front an assembly apron where the factory's product is built under an orange gantry crane whose bridge (gold from the Gold tier) spans the apron from the tank's jig to the loading dock: the hover tank, at about 2.5 times the first model's size, a part a level through the Base band, each in a color of its own (an empty jig on orange rails at L1, the cream chassis L2, orange skirts glowing along their flanks and a turret ring L3, the hull L4, the orange turret on a gold ring and its gun L5); the stacks' mouths 1.37 at the Base and Gold tiers, 1.67 at the Chrome and 2.17 from the Obsidian, collared in chrome from L6: chrome walls, furnace and tank hull and cyan lamps along the conveyor at L6; the furnace box raised into a tall furnace house banded cyan at L7; obsidian walls under the orange roof and door, an obsidian parapet over a violet band and a veined furnace at L8; a control story on the roof behind the sawtooth, a violet window band across it under a gold cap, at L9; at L10 the gold sawtooth, the door raised on the antimatter core glowing inside, a gold turret on the tank and the core a bright light-violet orb between gold prongs on the story's roof, up to 2.56 | slide: the crane's cab along its bridge, 0.6 either way (4 s), from over the jig to over the dock, a crate hanging on its hook clear of the tank, a lamp on the cab's roof BLINKing. The roof windows PULSE orange, a lamp over the door PULSEs, the dock lamp BLINKs, HOLO smoke rises and fades (RISE, `Parts.puffs`) over every stack; L3 PULSE on the tank's skirts. L6 BLINK: the conveyor's cyan lamps in a chase; PULSE: the band under the roof and the tank's strip. L8 FLOW on the furnace's veins, PULSE on the violet bands; the smoke crystal pink. L9 FLOW on the story's violet window band. L10 PULSE on the ring round the steady core | 3,378 |
+| `heavy_fabricator` | cream hall (a story taller, 1.4, from the Chrome tier) and roof block, cream armor slabs, a broad orange band round the hall's top, fat press arms reading orange (orange turrets, booms and ram cylinders, the joints small and gunmetal) over black anvils 0.86 across, wider than the heads, their hazard bands trimmed to their outline, a glowing furnace mouth with a hot core 0.5 wide; one arm at L1, two from L2, a cluster of three stacks at L3; from L4 the stacks taller with chrome collars: a chrome hall and roof block, cyan strips up the furnace's posts, chrome press heads and slab caps; at L5 a forge standing out from the hall's front under an orange hood, its mouth twice as big, a fourth stack and a cyan band round the roof block; an obsidian hall under chrome slabs, violet veins and a violet band under the orange one, the pour crystal pink from L6; a forge ring hovering over the front press's head at L7, over the back press's too at L8; at L8 the roof block gold (the trim's gold, not filigree's lemon on a slab), filigree along the orange band, the antimatter core glowing in a crowned gold ring on the block and a glowing light-violet ingot on each anvil for the heads to strike | slide (HAMMER): each press's head, 0.22 either way, a strike every 1.5 s, the two presses half a cycle apart so they strike in turn; slide (RECOIL): each press's sparks, fat cones 0.26 long sunk inside its anvil at rest, bursting 0.48 up round its head as it lands (phase 0.2 on from its head, where HAMMER's fall ends) and sinking back over the next second, FLICKERing as they go. Every one of these parts and the forge rings folds into the body, so with two presses and two rings the type goes past `Parts.max_moving` (`Parts.extra_moving`, an exception made for this one model) while its instances stay two. The furnace mouth PULSEs, the molten pour FLOWs, HOLO smoke rises and fades (RISE, `Parts.puffs`) over every stack. L4 PULSE on the cyan strips. L6 FLOW on the veins and the crystal pour, PULSE on the violet band; the smoke crystal pink. L7 spin: the front forge ring, 1.0 rad/s, BOB on it, PULSE on its violet rims and three crystal studs unevenly round its top (`Parts.spin_marks`), so its turn shows; L8 a second over the back press, the other way. L8 the sparks violet; PULSE on the core | 4,306 |
+| `research_lab` | an observatory: a lab ring with screens round a drum and dome, the dome cut by a glowing slit across it to the camera and a fat telescope barrel out of the slit to the right of the view (45 degrees up; 37 at L10, nodding ±10°, so it clears the core and the dome's rings), an orange collar near its mouth and a cyan lens, the silhouette the Command Center has not; a radar dish on a chamfered dish post 0.16 across on the ring's rim to the front left, no loose masts; a second ring story at L2, a hologram floating over the dome at L3, the telescope at full size (0.22 in radius, 1.1 long) at L4, gold at L5 (the whole telescope barrel, the collar, the dish, the orb on the dome's crown); from L6 the observatory rises as a tower, a wider chrome story on its drum a story taller each level (0.45, 0.8, 1.05, 1.3, 1.5) under a bigger chrome dome, its telescope fatter (0.27) and longer (1.4), cyan screens all round the ring under a band of light, the radar's post taller; obsidian rings with violet vein panels between the screens, a crystal lens in the telescope and a violet hologram from L8; a ring of rings hovering round the hologram at L9, obsidian rimmed in violet, the hologram raised so it clears the telescope's nod; at L10 gold filigree bands on the rings and the story and seams on the dome, the antimatter core a bright light-violet orb in gold prongs on the dome's crown, the hologram's rings gold, up to 4.76 | spin: the radar dish on its post, at `Parts.DISH_RATE`; swing: the telescope along the slit, ±16° (4 s). The screens FLOW at their own speeds, the slit glows and PULSEs, the lens PULSEs; from L3 a HOLO orb 0.3 in radius on the crystal layer, turning (FLOW_U), round a solid PULSE core, in two rings, BOBs over the dome, all on phase 0.6. L6 FLOW: the cyan screens; PULSE: the cyan bands and the story's window slits; BLINK: the radar's cyan feed. L8 FLOW: the violet panels and veins; PULSE: the crystal lens, the slits violet. L9 spin: the ring of rings round the hologram, counter-turning, BOB on it, PULSE on its violet rings and on three crystal studs unevenly round its top, so its turn shows. L10 PULSE on the violet ring round the steady core; BOB: the hologram's gold rings | 4,116 |
 | `nanite_foundry` | vats with bands of glowing nanite-green goo under a bright meniscus, piped with ball elbows; the big vat, 0.62 in radius, the main mass, open 0.5 in radius over swirling goo; from L5 the vats taller each level (to 1.65 times) round a chrome pump tower with goo screens: chrome vats with cyan rims and cyan pipes, a sixth vat from L6, a tall column on the right; obsidian vats veined violet with violet rims, crystal elbows on the pipes, the goo brighter in taller glass and a stirrer ring hovering over the big vat from L7; at L8 gold filigree rims, gold caps and the antimatter core, a bright light-violet orb in gold prongs, on the pump tower | spin: the stirrer in the big vat, 2.4 rad/s. The goo laps slowly round every vat (FLOW_U, 0.16 to 0.36 repeats a second) under an unlit meniscus band standing just proud of it, FLOW_U and PULSE round the open top, three bubbles up to 0.1 in radius, the goo's green deep and shaded and inked so they read on the bright goo, BOB up out of the big vat's open goo on its side to the camera, between the stirrer's paddles and the rim, clear of the lip, and sink under it again, out of step, the pipes and the pump's screens FLOW. L5 FLOW: the cyan pipes; PULSE: the cyan rims and the tower's band. L7 FLOW: the veins; PULSE: the violet rims and the crystal elbows; spin: the stirrer ring, counter-turning, BOB on it, PULSE on its violet rim and three crystal vanes unevenly round it, so its turn shows. L8 PULSE on the violet ring round the steady core | 5,166 |
 | `drydock` | a ship under construction (its girth 1.35 to 1.55 times the first models', 3.63 long) in a cradle of orange chocks under slim orange cantilever gantries on braced posts 0.22 across at the back, their beams gold, an orange crane cab on the first, chunky orange welding arms reaching down from them to gunmetal welding heads over the hull, each weld a flashing glow under one fat spark, and two chunky orange cradle arms holding the hull's flank on the camera's side from feet on the pad; the ship is the building's progress bar, wearing the tier: its keel and three ribs inside a cyan hologram of the hull to come, the reactor glowing in them, at L1; its lower half plated under the hologram's upper half and engine bells on its stern at L2; from L3 the gantries taller each level (their beams 2.45 to 3.15 up) and the ship lifted higher in its cradle (0.1 to 0.3): the hull complete in chrome, the reactor glowing through a port on the near flank, the gantries' posts with strips up their faces to the camera (cyan, violet from the Obsidian tier), a chrome booth in the back corner; the engine bank of three bells ringed in cyan on the stern and a fourth gantry at L4; the hull's top in three obsidian plates with violet veins glowing in their seams, a violet band along the chrome flank below them, the gantries' posts obsidian and crystal arcs off the welds at L5; a bridge pod on the hull's near flank under an orange cap, its window band to the camera, where the gantries' beams do not hide it and a welder bot working low along the near flank at L6; at L7 gold rings round the prow and stern, gold fins, gold caps on the gantries' posts and beams' ends, the antimatter reactor glowing light violet in the port, in the band along the near flank, in a band round the stern and in a blister on its top in a gold ring | slide: the first gantry along its rails, 0.3 either way (4 s). The welds BLINK, their fat sparks FLICKER and JITTER, the reactor PULSEs (in the bare ribs to L2, in the port on the near flank from L3, where at L7 it glows steady in the core's light violet; the engines' bells from L2). L3 the sparks cyan; PULSE: the cyan strips. L4 PULSE: the bells' rings. L5 FLOW: the seams' veins and the posts' strips; PULSE: the flank's violet band; UNLIT + FLICKER + JITTER: crystal arcs and sparks off each weld. L6 FLOW on the bridge pod's window band; slide: a welder bot of its own (drawn at 1.9 times its first size, about 0.6 across: a cream body banded hazard with orange shoulders, a big cyan PULSE lens eye, two gunmetal arms with nozzles, a short cyan beam to a fat FLICKER spark on the hull) along the hull's flank to the camera, low with its torch up, 0.6 either way every 6 s, standing off the hull so only its torch reaches it. L7 slide: a second, high with its torch down, half a period apart so the two always move in opposite directions | 4,796 |
-| `alliance_beacon` | transmitter tower on legs 0.16 across, unbraced, a storey (0.35) taller at each Base level, over a cream base block banded orange, with rings of light 0.1 tall, bands that read, in cream housings 0.12 thick, a big dish and a big emitter orb (1.4 times the first models') under a halo sized to it; from L4 the tower climbs faster (to 3.0 at L7) and the dish's collar sits half way between two rings: chrome legs, base and ring housings, the rings' lights cyan; a bigger dish and a broad band of light under each ring from L5; army-orange legs with violet vein strips (the dark tower's bright mass on the violet ground), an obsidian base banded violet, a crystal emitter orb and an obsidian ring hovering round the tower's upper reach at L6; at L7 gold legs (the trim's warm gold, filigree reads as lemon on thin beams), the orb the antimatter core's bright light violet under a gold halo, a short violet hologram beam rising from it, up to 4.97 | spin: the big dish on a collar, circling the tower at `Parts.DISH_RATE`, the Command Center's. The rings BLINK in a chase up it, the orb PULSEs and BOBs with its spike, a HOLO halo BOBs over them. L4 the chase cyan. L5 PULSE: the broad bands, in turn up the tower. L6 the chase orange again, so the dark tower keeps bright bands on the violet ground, the bands violet; FLOW on the leg veins and the base's band; PULSE + BOB: the crystal orb; spin: the hovering ring, counter-turning, BOB on it, PULSE on its violet rim and three crystal studs unevenly round it, so its turn shows. L7 the orb steady on BOB under the gold halo bobbing out of step, a HOLO beam over it | 4,018 |
+| `alliance_beacon` | transmitter tower on legs 0.16 across, unbraced, a story (0.35) taller at each Base level, over a cream base block banded orange, with rings of light 0.1 tall, bands that read, in cream housings 0.12 thick, a big dish and a big emitter orb (1.4 times the first models') under a halo sized to it; from L4 the tower climbs faster (to 3.0 at L7) and the dish's collar sits half way between two rings: chrome legs, base and ring housings, the rings' lights cyan; a bigger dish and a broad band of light under each ring from L5; army-orange legs with violet vein strips (the dark tower's bright mass on the violet ground), an obsidian base banded violet, a crystal emitter orb and an obsidian ring hovering round the tower's upper reach at L6; at L7 gold legs (the trim's warm gold, filigree reads as lemon on thin beams), the orb the antimatter core's bright light violet under a gold halo, a short violet hologram beam rising from it, up to 4.97 | spin: the big dish on a collar, circling the tower at `Parts.DISH_RATE`, the Command Center's. The rings BLINK in a chase up it, the orb PULSEs and BOBs with its spike, a HOLO halo BOBs over them. L4 the chase cyan. L5 PULSE: the broad bands, in turn up the tower. L6 the chase orange again, so the dark tower keeps bright bands on the violet ground, the bands violet; FLOW on the leg veins and the base's band; PULSE + BOB: the crystal orb; spin: the hovering ring, counter-turning, BOB on it, PULSE on its violet rim and three crystal studs unevenly round it, so its turn shows. L7 the orb steady on BOB under the gold halo bobbing out of step, a HOLO beam over it | 4,018 |
 | `laser_turret` | a fat laser emitter on trunnion cheeks out of a slot in a big red dome (red at every tier), ending in a big lens glowing laser red in a collar: to L5 a red dome (r 0.68) on a cream drum (gold at L5), one fat gunmetal barrel r 0.2 (0.86 long, 1.1 from L2) banded where it leaves the dome, a second beside it from L3, a big hull-light scope (0.28 by 0.62) with a laser-red lens on a post over them at L4, gold lens collars from the Gold tier; from L6 the head rides a mount that lifts it higher each level on a taller plinth, the barrels giving way to a red shroud holding a cluster of lenses in a trim face plate, two at L6 and three from L7 in a bigger shroud: chrome plinth, mount, drum and cheeks with cyan strips along the shroud, a much taller mount with a broad glowing band under the head from L7; obsidian plinth, mount, drum and cheeks from L8, glowing violet vein panels on the plinth's faces the camera sees, veins round the deck, the mount and the drum, crystal inlays at the mount's foot; a big capacitor (r 0.25, 0.9 long) glowing laser red across the head's back at L9; gold filigree round the plinth and the drum and a big gold crown on a stem over the dome holding the antimatter core up at L10 | swing: the head scans ±45° (6 s); in battle it aims, pitches its emitters between the cheeks and kicks back on each shot (**Moving parts**, **Pitching barrels**), its muzzle sockets on the lenses. The pad's cells pulse, the red deck's plates creep round it (FLOW_U), the lenses glow steady. L6 PULSE: the cyan strips and the band under the head (broad from L7). L8 FLOW on the vein panels and the deck's veins; PULSE on the inlays. L10 PULSE on the core | 4,058 |
-| `missile_battery` | tilted box launcher of red-tipped tubes (4, 6 at L3, 9 at L4), each pod's face framed in red armour at every tier, a hazard-striped plate on its top from L2; from L6 a radar mast rises through the launcher's centre with a dish on top and the pods stand either side of it, their tubes closer set: one chrome pod of twelve tubes at L6 on chrome arms, plinth and ring, a second rack of eight at L7 and the mast much taller with a bigger dish and a second glowing band; obsidian from L8 on a taller plinth, the plinth's faces and the pods' faces and sides glowing violet, the the missiles' red noses kept, crystal inlays on the deck; the mast's biggest dish at L9; gold filigree round the plinth and the deck, the pods' faces still framed in red, the mast gold with a gold crown over the racks holding the antimatter core up clear of the pods at L10, up to 4.22 | swing: the launcher, arms and tubes, scans ±25° (7 s), from L6, at the extent's edge, ±15° over a brisker 4 s; in battle it aims, pitches its barrels and kicks back on each shot (**Moving parts**, **Pitching barrels**), yaw only, a muzzle socket on every tube's mouth. The red tips glow steady (the battery's red identity never blinks dark), the mast lamp (L2) pulses. L6 spin: the radar dish on the central mast; BLINK: three cyan loading lights chasing up the arm the camera sees; PULSE: the cyan band and the dish's lamp (a second band from L7). L8 FLOW on the vein panels and the deck's veins; PULSE on the inlays; the loading lights blink violet. L10 PULSE on the core | 3,916 |
+| `missile_battery` | tilted box launcher of red-tipped tubes (4, 6 at L3, 9 at L4), each pod's face framed in red armor at every tier, a hazard-striped plate on its top from L2; from L6 a radar mast rises through the launcher's center with a dish on top and the pods stand either side of it, their tubes closer set: one chrome pod of twelve tubes at L6 on chrome arms, plinth and ring, a second rack of eight at L7 and the mast much taller with a bigger dish and a second glowing band; obsidian from L8 on a taller plinth, the plinth's faces and the pods' faces and sides glowing violet, the the missiles' red noses kept, crystal inlays on the deck; the mast's biggest dish at L9; gold filigree round the plinth and the deck, the pods' faces still framed in red, the mast gold with a gold crown over the racks holding the antimatter core up clear of the pods at L10, up to 4.22 | swing: the launcher, arms and tubes, scans ±25° (7 s), from L6, at the extent's edge, ±15° over a brisker 4 s; in battle it aims, pitches its barrels and kicks back on each shot (**Moving parts**, **Pitching barrels**), yaw only, a muzzle socket on every tube's mouth. The red tips glow steady (the battery's red identity never blinks dark), the mast lamp (L2) pulses. L6 spin: the radar dish on the central mast; BLINK: three cyan loading lights chasing up the arm the camera sees; PULSE: the cyan band and the dish's lamp (a second band from L7). L8 FLOW on the vein panels and the deck's veins; PULSE on the inlays; the loading lights blink violet. L10 PULSE on the core | 3,916 |
 | `plasma_mortar` | fat short barrel rising from a caged ball of violet plasma on a heavy ring: a glowing core, soft tongues licking out of it and a translucent violet-pink swirl shell round it; from L5 a bigger bowl stands on a pedestal that lifts it more each level: chrome plinth, pedestal, bowl and barrel with cyan plasma coils round the breech, a third coil and a chrome loader arm on the near corner from L6, standing as tall as the bowl's rise, its long boom holding a plasma canister over the bowl; obsidian at L7 on a taller, wider plinth with glowing violet vein panels, veins round the breech and across the bowl's flank, the coils violet, a violet plasma pool on the bowl round the chamber's foot, a heavy charge collar round the muzzle (obsidian) banded in glowing plasma; gold filigree round the plinth and the pedestal, the charge collar gold, the pool the antimatter core with a core ring round the chamber, a plain gold ring round the bowl's rim and an ammunition rack on the near corner at L8: an obsidian octagonal pedestal, gold-topped and banded in filigree, where the loader arm stands taller, beside it three upright plasma canisters banded gold in a gunmetal cradle, up to 4.92 | swing: the barrel and its cheeks scan ±12° (6 s) over the chamber, which stays on the body; in battle it aims, pitches its barrels and kicks back on each shot (**Moving parts**, **Pitching barrels**), a muzzle socket at the bore. spin: a cooling fan on the heavy ring's flank. The chamber pulses, bubbles swell on it between the cage's ribs and tongues at its rim, its swirl shell (HOLO) crawls round it (FLOW_U), the bore's lining flows up out of the muzzle. L5 PULSE: the cyan strip and coils. L6 swing: the loader arm, ±12° (5 s), PULSE on its canister and strips. L7 FLOW on the vein panels; PULSE on the pool, the violet coils and the charge collar's plasma band. L8 PULSE on the core and its ring and on the rack's three canisters, phased apart | 5,920 |
 | `shield_generator` | cyan energy orb held over an emitter dome by three arms, each a chamfered pylon 0.2 across collared in red at its foot and a glowing conduit to its tip (the L3 short arms pylons 0.16 across); from L5 the orb floats higher every level and the pylons stand taller with it: chrome plinth, drum, dome and pylons, cyan strips up the pylons, a bigger orb in a cyan field ring at L5; obsidian from L6 on a taller plinth with glowing violet vein panels, violet seams up the dome, crystal inlays on the deck, the three arms and their short pylons giving way to four broad claws (0.32 across, their bends blocks, no balls), a current strip along each claw's upper reach; a second collar on every claw at L7; gold filigree round the plinth and the pylons, the antimatter core glowing round the dome's foot, a gold halo over the orb and a gold field ring outside the cyan one at L8; the orb, its conduits, emitters, arcs, hologram band and field ring cyan at every tier, up to 4.79 | spin: a hologram band round the orb, tilted off its axis so it wobbles as it turns. The orb bobs and pulses, current flows up the arms, arcs jump from the arm tips to the orb. L5 PULSE: the cyan strips and the field ring. L6 FLOW on the vein panels and the deck's veins; PULSE on the inlays, the dome seams and the violet strips. L7 spin: a field ring hovering round the orb's lower half, BOB on all of it, PULSE on its violet top and three red studs unevenly round it (`Parts.spin_marks`), so its turn shows, FLOW on its veined rim. L8 the core round the dome's foot steady and light violet; a gold halo bobbing with the orb; the ring's rim gold | 3,769 |
-| `flak_cannon` | barrels angled at the sky on a tall cream bell mount, the mount growing each level to L4, braced from L2 by three gunmetal pipes 0.2 across, the ammo belts 0.18 across: to L6 a red carriage (the tier's plate from L5) between armour packs, cream to the Gold tier and red above, two fat barrels (r 0.11) with muzzle brakes 0.16 round, gold from the Gold tier, angled 50° up, four from L3, and a radar 1.1 times the size (1.3 from L6) on a mast on the carriage's back, turning with the head; from L5 chrome plinth, mount, carriage and barrels and a glowing ammo belt into the drum from the crate, a second crate on the near corner with its belt into the drum and a bigger chrome radar at L6; obsidian at L7 on a taller plinth with glowing violet vein panels on its faces, the carriage's side and the mount's neck, four barrels a side in two rows of two, still tipped with red shells, the belts violet; gold filigree round the plinth and the mount's foot, the antimatter core round the mount's foot and in a gold housing on its near side, and a gold crown on the radar at L8, up to 3.39 | swing: the head (the carriage, its packs, the barrels and the radar on its back) scans ±25° (7 s) on the drum; in battle it aims, pitches its barrels and kicks back on each shot (**Moving parts**, **Pitching barrels**), a muzzle socket at every barrel's end, the sides in turn; spin: the radar dish, riding the head (**Moving parts**). The muzzles blink, the radar lamp pulses. L5 FLOW: the current along the cyan belt into the drum. L7 FLOW on the vein panels and the violet belts. L8 PULSE on the core | 3,716 |
+| `flak_cannon` | barrels angled at the sky on a tall cream bell mount, the mount growing each level to L4, braced from L2 by three gunmetal pipes 0.2 across, the ammo belts 0.18 across: to L6 a red carriage (the tier's plate from L5) between armor packs, cream to the Gold tier and red above, two fat barrels (r 0.11) with muzzle brakes 0.16 round, gold from the Gold tier, angled 50° up, four from L3, and a radar 1.1 times the size (1.3 from L6) on a mast on the carriage's back, turning with the head; from L5 chrome plinth, mount, carriage and barrels and a glowing ammo belt into the drum from the crate, a second crate on the near corner with its belt into the drum and a bigger chrome radar at L6; obsidian at L7 on a taller plinth with glowing violet vein panels on its faces, the carriage's side and the mount's neck, four barrels a side in two rows of two, still tipped with red shells, the belts violet; gold filigree round the plinth and the mount's foot, the antimatter core round the mount's foot and in a gold housing on its near side, and a gold crown on the radar at L8, up to 3.39 | swing: the head (the carriage, its packs, the barrels and the radar on its back) scans ±25° (7 s) on the drum; in battle it aims, pitches its barrels and kicks back on each shot (**Moving parts**, **Pitching barrels**), a muzzle socket at every barrel's end, the sides in turn; spin: the radar dish, riding the head (**Moving parts**). The muzzles blink, the radar lamp pulses. L5 FLOW: the current along the cyan belt into the drum. L7 FLOW on the vein panels and the violet belts. L8 PULSE on the core | 3,716 |
 | `arc_tower` | tesla coil of white insulator skirts round a glowing core under an arc-blue sphere; twin coils at L4; from L5 the coil stands taller every level, more skirts up it, the twin coils growing: chrome plinth, drum and skirts, cyan crests along the gold coronas and a cyan band over a red one round the drum at L5, a second twin coil on the right in the third cell's place at L6; obsidian at L7 on a taller plinth with glowing violet vein panels, the drum and skirts obsidian with a violet band round every second skirt's lip, violet crystal crests; gold filigree round the plinth and the same skirts' lips, the sphere in a gold corona ring and the antimatter core glowing in a broad band round the drum at L8; the sphere and every arc arc blue at every tier, up to 4.42 | none to L6. Arcs climb the coil from skirt to skirt and leap from the corona to the sphere, an arc jumps between the twin spheres (L4), the core's current flows up, the spheres and the cells (L3) pulse, the corona's spike tips (L2) blink in a chase. L5 PULSE: the cyan crests and band; the arcs zigzag up the front of the taller coil. L6 a second twin's arc to the sphere. L7 PULSE on the violet bands and crystal crests, FLOW on the vein panels and the drum's veins. L8 the drum's core band steady and light violet | 4,696 |
-| `cloaked_sentry` | hexagonal pod 0.44 tall in deep teal (stealthy by its shape, not by black) under a defence-red lid, a red band 0.1 tall round it, a red lens eye 0.14 across on the face towards the camera and a glowing cyan skirt 0.1 tall round its foot (a steady glow, so it shows in build mode); on the lid one stubby fat gun to L4, its barrel r 0.12 in a muzzle brake (gold from the Gold tier), a third of the pod's width, behind a broad hull-light gun shield from L2; from L4 an armoured hex skirt banded in defence red lifts the pod higher every level: a chrome skirt, lid and gun heads with chrome barrels, cyan seams up the pod's corners and round its shoulder, a cyan hologram cloak over its walls at L4; two slimmer, longer guns (r 0.085) and a broad chrome mantlet bridging their heads on two cheeks either side of them, raised so the heads pitch up between the cheeks under it, with a glowing cyan sensor dome on it at L5; obsidian at L6, glowing violet vein panels on the shoulder and the skirt, veins round the lid, the mantlet's edge and dome violet; gold filigree round the lid and the skirt, the antimatter core held up big in one gold crown on a stem behind the guns at L7; the eye and the sights red and the cloak cyan at every tier, up to 1.59 | swing: the lid gun scans ±30° (5 s); in battle it aims, pitches its barrels and kicks back on each shot (**Moving parts**, **Pitching barrels**), its muzzle sockets on the barrels' ends; revealed in battle it fades in (`battle-view.md`, **Aim and muzzles**). The foot ring pulses and the L2 shimmer ring is a hologram, the pod's lamp and the lamp post (L3) blink, the eye pulses. L4 HOLO: the cloak over the walls; PULSE: the cyan seams. L5 PULSE: the mantlet's cyan edge and dome, which turn with the guns. L6 FLOW on the vein panels and the lid's veins; PULSE on the violet seams and the mantlet's violet edge and dome. L7 the core steady and light violet in its crown, turning with the guns | 1,480 |
+| `cloaked_sentry` | hexagonal pod 0.44 tall in deep teal (stealthy by its shape, not by black) under a defense-red lid, a red band 0.1 tall round it, a red lens eye 0.14 across on the face toward the camera and a glowing cyan skirt 0.1 tall round its foot (a steady glow, so it shows in build mode); on the lid one stubby fat gun to L4, its barrel r 0.12 in a muzzle brake (gold from the Gold tier), a third of the pod's width, behind a broad hull-light gun shield from L2; from L4 an armored hex skirt banded in defense red lifts the pod higher every level: a chrome skirt, lid and gun heads with chrome barrels, cyan seams up the pod's corners and round its shoulder, a cyan hologram cloak over its walls at L4; two slimmer, longer guns (r 0.085) and a broad chrome mantlet bridging their heads on two cheeks either side of them, raised so the heads pitch up between the cheeks under it, with a glowing cyan sensor dome on it at L5; obsidian at L6, glowing violet vein panels on the shoulder and the skirt, veins round the lid, the mantlet's edge and dome violet; gold filigree round the lid and the skirt, the antimatter core held up big in one gold crown on a stem behind the guns at L7; the eye and the sights red and the cloak cyan at every tier, up to 1.59 | swing: the lid gun scans ±30° (5 s); in battle it aims, pitches its barrels and kicks back on each shot (**Moving parts**, **Pitching barrels**), its muzzle sockets on the barrels' ends; revealed in battle it fades in (`battle-view.md`, **Aim and muzzles**). The foot ring pulses and the L2 shimmer ring is a hologram, the pod's lamp and the lamp post (L3) blink, the eye pulses. L4 HOLO: the cloak over the walls; PULSE: the cyan seams. L5 PULSE: the mantlet's cyan edge and dome, which turn with the guns. L6 FLOW on the vein panels and the lid's veins; PULSE on the violet seams and the mantlet's violet edge and dome. L7 the core steady and light violet in its crown, turning with the guns | 1,480 |
 | `gravity_well` | one heavy shape over a violet well in a fat red rim: a fat torus (major 0.62, minor 0.14; gold to L3) on three stout pylons standing in red shoes, a big dark core (r 0.26) hanging in it with a bright lilac rim glowing round it as the camera sees it; three emitter horns rising off the torus over the pylons, their tips glowing lilac, and a gyro ring 0.09 thick between the core and the torus at L2; a lilac band glowing across the torus's top and a lilac hologram pull column rising from the well to the core at L3; from L4 the core floats higher over the well every level, the pylons growing with it and a housing ring joining them low over the well: chrome plinth, pylons, housing and torus, cyan strips up the pylons, a lilac band round the torus's inner face, a red band round the housing at L4; obsidian at L5 on a taller plinth with glowing violet vein panels, violet strips up the pylons, veins round the housing; gold filigree round the plinth and the housing, the torus and the gyro ring gold, the torus's inner band the antimatter core at L6; the core dark with its lilac rim at every tier, up to 2.45 | spin: the gyro ring tumbling about X (L2). The core and its rim bob, the core pulses, the well's swirl turns and draws in (FLOW and FLOW_U on the crystal layer), the pull column pulses (L3). L4 PULSE: the cyan strips and the torus's lilac band. L5 FLOW on the vein panels and the housing's veins; PULSE on the violet strips; spin: a ring hovering round the pylons under the torus, BOB on all of it, PULSE on its violet top and three red sights, FLOW on its veined rim. L6 the torus's core band steady and light violet; the ring's rim gold | 2,420 |
-| `emp_tower` | big yellow core (r 0.34 at every level) in a bar cage over a pair of fat coil rings glowing steady yellow (r 0.6, wider than the cage) round its neck, atop a stepped tower ringed by capacitor cans banded in blinking bands 0.1 tall; from L4 a storey between the blocks, taller every level, red armour plates on its corners, and a third can on each stack: chrome blocks, storey and cans, cyan bands round the storey's top and each stack's foot at L4; obsidian at L5 on a taller plinth with glowing violet vein panels on the plinth's and the tower's faces the camera sees, obsidian cans tipped with crystals; gold filigree round the plinth and the storey, the antimatter core glowing round the storey's top and a gold crown on the cage's ring at L6; the core, the cans' bands and the arcs EMP yellow at every tier, the core no bigger than 0.34, so the cage's bars show round it, up to 4.16 | none to L4. The core bobs and pulses, the cans' bands blink in a chase round the ring, arcs crackle between the cage bars, the coil rings glow steady, the lamp post blinks. L4 PULSE: the cyan bands. L5 FLOW on the vein panels and the stacks' veins; PULSE on the crystal tips and the storey's violet band. L6 the storey's core band steady and light violet | 3,352 |
-| `railgun` | two long rails across the screen with a cyan strip between them on a red housing (red at every tier), a mount lifting the gun over its capacitor banks higher each level and on it a yoke, two cheeks with trunnion caps (gold from the Gold tier) holding the short housing (0.7 deep) through its middle, 0.3 over the mount's top, so it pitches to 45° and clears the mount and the cans' tops at every level and heading: the rails thick, the cyan slot glowing between them along their whole length (the bore the bright line), forked past its end into capped tips, three wide clamps: to L3 a wide barrel of two cream rails 0.2 wide on a gunmetal spine, red clamps and gold rail tips, ribbed cream cans banded in cyan (a bank at L1, two at L2, a rear row at L3); from L4 chrome plinth, drum, mount, rails and clamps, rails 0.16 wide with cyan strips down them, a cyan band under the gun, a longer barrel and taller ribbed chrome capacitors banded in cyan, a third bank on the plinth's front under the barrel and a broad band from L5; obsidian at L6 on a taller plinth with glowing violet vein panels on its faces the camera sees, veins up the mount, round the drum and across its top and the housing's top, crystal inlays, the capacitors' caps blinking violet; gold filigree round the plinth and the mount, gold clamps, the breech the antimatter core glowing light violet in gold rings at L7, up to 3.18 | swing: the yoke, a moving part on the mount's axis, scans ±15° (8 s), its rails' tips within the extent, and the rail assembly (the housing, the rails and all on them) rides it, pitching about the trunnion; in battle the yoke aims, the rails pitch and kick back on each shot (**Moving parts**, **Pitching barrels**), a muzzle socket at the rails' end. A bright band runs down the slot from the breech to the muzzle about every two seconds (FLOW at 0.62), the capacitors blink in a charging sequence towards it, the muzzle's emitter pulses. L4 PULSE: the cyan strips, bands and can bands; the charge runs from the rear row through the banks to the front bank (L5). L6 the caps blink violet in the charging sequence; FLOW on the vein panels and veins; PULSE on the inlays. L7 the breech steady and the brightest thing on it | 3,842 |
+| `emp_tower` | big yellow core (r 0.34 at every level) in a bar cage over a pair of fat coil rings glowing steady yellow (r 0.6, wider than the cage) round its neck, atop a stepped tower ringed by capacitor cans banded in blinking bands 0.1 tall; from L4 a story between the blocks, taller every level, red armor plates on its corners, and a third can on each stack: chrome blocks, story and cans, cyan bands round the story's top and each stack's foot at L4; obsidian at L5 on a taller plinth with glowing violet vein panels on the plinth's and the tower's faces the camera sees, obsidian cans tipped with crystals; gold filigree round the plinth and the story, the antimatter core glowing round the story's top and a gold crown on the cage's ring at L6; the core, the cans' bands and the arcs EMP yellow at every tier, the core no bigger than 0.34, so the cage's bars show round it, up to 4.16 | none to L4. The core bobs and pulses, the cans' bands blink in a chase round the ring, arcs crackle between the cage bars, the coil rings glow steady, the lamp post blinks. L4 PULSE: the cyan bands. L5 FLOW on the vein panels and the stacks' veins; PULSE on the crystal tips and the story's violet band. L6 the story's core band steady and light violet | 3,352 |
+| `railgun` | two long rails across the screen with a cyan strip between them on a red housing (red at every tier), a mount lifting the gun over its capacitor banks higher each level and on it a yoke, two cheeks with trunnion caps (gold from the Gold tier) holding the short housing (0.7 deep) through its middle, 0.3 over the mount's top, so it pitches to 45° and clears the mount and the cans' tops at every level and heading: the rails thick, the cyan slot glowing between them along their whole length (the bore the bright line), forked past its end into capped tips, three wide clamps: to L3 a wide barrel of two cream rails 0.2 wide on a gunmetal spine, red clamps and gold rail tips, ribbed cream cans banded in cyan (a bank at L1, two at L2, a rear row at L3); from L4 chrome plinth, drum, mount, rails and clamps, rails 0.16 wide with cyan strips down them, a cyan band under the gun, a longer barrel and taller ribbed chrome capacitors banded in cyan, a third bank on the plinth's front under the barrel and a broad band from L5; obsidian at L6 on a taller plinth with glowing violet vein panels on its faces the camera sees, veins up the mount, round the drum and across its top and the housing's top, crystal inlays, the capacitors' caps blinking violet; gold filigree round the plinth and the mount, gold clamps, the breech the antimatter core glowing light violet in gold rings at L7, up to 3.18 | swing: the yoke, a moving part on the mount's axis, scans ±15° (8 s), its rails' tips within the extent, and the rail assembly (the housing, the rails and all on them) rides it, pitching about the trunnion; in battle the yoke aims, the rails pitch and kick back on each shot (**Moving parts**, **Pitching barrels**), a muzzle socket at the rails' end. A bright band runs down the slot from the breech to the muzzle about every two seconds (FLOW at 0.62), the capacitors blink in a charging sequence toward it, the muzzle's emitter pulses. L4 PULSE: the cyan strips, bands and can bands; the charge runs from the rear row through the banks to the front bank (L5). L6 the caps blink violet in the charging sequence; FLOW on the vein panels and veins; PULSE on the inlays. L7 the breech steady and the brightest thing on it | 3,842 |
 | `ion_beam` | big crystal lens in a fat housing (r 0.39) banded in red, gold at the Gold tier, and focusing rings on a tripod of glowing conduits r 0.08, a short cone of hologram light leaving the lens inside the rings (a glow, never a stuck beam); from L3 the emitter stands higher each level: chrome plinth, feet, housing and rings, a chrome cowl banded in cyan, the lens glowing cyan, the conduits brighter and a ribbed chrome power cell on the near corner; obsidian at L4 on a taller plinth with glowing violet vein panels, the cowl's band violet, veins round the plinth's top, crystal inlays on the feet, a focusing array of three violet crystal points round the lens and violet crystal studs on the rings; gold filigree round the plinth and on the cowl, a gold crown round the lens, and the antimatter core glowing light violet in a broad band round the cowl where the camera sees it at L6; the lens and the conduits cyan at every tier, up to 3.47 | swing: the emitter (the housing, the lens, the cowl and the lens's glow) scans ±20° (7 s) over the tripod; in battle it aims, pitches its barrels and kicks back on each shot (**Moving parts**, **Pitching barrels**), a muzzle socket at the lens; spin: two, the focusing rings riding the emitter and turning about the beam in opposite directions, each ring with two glowing studs. The lens and the emitter pulse, current flows up the conduits. L3 PULSE: the lens, the cowl's band and the cell's cap and band. L4 FLOW: the vein panels; PULSE: the inlays, the crystal points and the studs. L5 a focus ring hovering round the beam, turning about it on the second focusing ring's moving part, BOB on all of it, PULSE on its face and sights, FLOW on its rim. L6 the cowl's band steady; the focus ring's rim gold | 2,872 |
 | `orbital_cannon` | massive gunmetal barrel aimed at the sky, leaning to the right of the screen, with cyan coils, on a two-tier bunker, a fire-control spire on the bunker behind the breech, turning with the gun so the barrel never faces it: a tower of three square steps with trim lips, the top one glowing, a big glowing targeting lens in a gold rim, in a chunky housing on top facing the camera, a halo of three short pointed red vanes round the lens; the weapon's glow (coils, rings, lens, lamps, cell caps) cyan at every tier, and L1's parts list kept to the top: from L3 the barrel longer and steeper each level, one clean mass with two bold accelerator rings tight round it in place of the coils, each a broad collar under a fat cyan band: chrome plinth, bunker, breech and barrel, the rings chrome, the pad's cells ribbed chrome; obsidian at L4 on a taller plinth with glowing violet vein panels, veins round the plinth's top and the bunker, crystal inlays on the plinth's corners; the spire chrome from L3 up, a bright mark on the dark bunker; gold filigree round the plinth and on the rings' collars, the antimatter core glowing light violet in a gold rim on the breech's back, and the muzzle's bell one heavy gold collar at L5, up to 4.82 | swing: the gun elevates ±8° about its trunnion (6 s) between the cheeks; in battle the mount (the cheeks) turns about +Y to aim, carrying the gun, which pitches by range and kicks back on each shot, and the spire behind it (**Moving parts**, **Pitching barrels**), a muzzle socket at the bore; spin at the Crown: the spire's halo, slowly, riding the spire (below the Crown the parts' budget holds it still). The coils pulse one after another up the barrel, the spire's lens and top lip pulse, a hologram ring glows at the muzzle, the bore ripples, the bunker's lights blink in a chase, the cells pulse. L3 the coils give way to the two accelerator rings, their cyan bands swelling one after the other up the barrel. L4 FLOW on the vein panels and veins; PULSE on the inlays. L5 the breech's core steady | 4,554 |
-| `proximity_mine` | a defence-red domed cap on a hazard rim 0.08 tall, fat spikes round its crown (four, a spike more at L2 and L3) and a yellow warning light r 0.1 on its top; from L4 a wider, taller dome, a spike more a level and six lamps round the rim: L4 a chrome dome banded in cyan with chrome spikes and a chrome cap round the light, L5 an obsidian dome with glowing violet vein panels on the faces the camera sees, glowing crystal spikes and a violet warning ring hovering round the dome at mid-height, L6 the dome banded in gold filigree, gold spikes, a big light-violet core lens in place of the red light under a small gold crown | none moving. Blink: the warning light (and the rim light at L3, half a cycle apart). Its L3 requires Command Center 4, so it is Base tier: the ring round the light is hull-mid casing. L4 BLINK: six lamps chasing round the rim (cyan, violet at L5, gold and violet at L6); PULSE: the cyan band. L5 FLOW: the vein panels; PULSE: the crystal spikes and the violet band; PULSE + BOB: the hovering ring. L6 PULSE: the core lens | 998 |
-| `grav_trap` | a pale lavender ring emitter round a funnel glowing saturated violet down to a dark throat half its width, dark swirl strips streaming in over the glow (to L2), on a hazard rim 0.08 tall, a red warning lamp r 0.1 on the coil towards the camera to L2; from L3 a wider, taller emitter, six swirl strips, round coils banded in light, the strut ring higher: L3 chrome with a cyan lip and a cyan vortex, L4 an obsidian funnel with glowing violet vein panels, the vortex violet, crystals on the coils and a crystal ring with crystal shards hovering round the emitter outside the coils, L5 a gold filigree rim, a violet core at the funnel's bottom, the hovering ring gold with violet shards | pulse: the emitter's violet lip, and the hovering ring from L2; flow: the vortex's throat and swirl strips stream inward. Its L2 requires Command Center 4, so it is Base tier: the hovering ring's outer band is hull-mid casing. L3 PULSE: the cyan lip, the coils' bands in turn. L4 FLOW: the vein panels; PULSE: the crystals; spin: the hovering ring and its shards (the one moving part), BOB and PULSE on all of it. L5 PULSE: the core and the coils' violet bands | 1,234 |
+| `proximity_mine` | a defense-red domed cap on a hazard rim 0.08 tall, fat spikes round its crown (four, a spike more at L2 and L3) and a yellow warning light r 0.1 on its top; from L4 a wider, taller dome, a spike more a level and six lamps round the rim: L4 a chrome dome banded in cyan with chrome spikes and a chrome cap round the light, L5 an obsidian dome with glowing violet vein panels on the faces the camera sees, glowing crystal spikes and a violet warning ring hovering round the dome at mid-height, L6 the dome banded in gold filigree, gold spikes, a big light-violet core lens in place of the red light under a small gold crown | none moving. Blink: the warning light (and the rim light at L3, half a cycle apart). Its L3 requires Command Center 4, so it is Base tier: the ring round the light is hull-mid casing. L4 BLINK: six lamps chasing round the rim (cyan, violet at L5, gold and violet at L6); PULSE: the cyan band. L5 FLOW: the vein panels; PULSE: the crystal spikes and the violet band; PULSE + BOB: the hovering ring. L6 PULSE: the core lens | 998 |
+| `grav_trap` | a pale lavender ring emitter round a funnel glowing saturated violet down to a dark throat half its width, dark swirl strips streaming in over the glow (to L2), on a hazard rim 0.08 tall, a red warning lamp r 0.1 on the coil toward the camera to L2; from L3 a wider, taller emitter, six swirl strips, round coils banded in light, the strut ring higher: L3 chrome with a cyan lip and a cyan vortex, L4 an obsidian funnel with glowing violet vein panels, the vortex violet, crystals on the coils and a crystal ring with crystal shards hovering round the emitter outside the coils, L5 a gold filigree rim, a violet core at the funnel's bottom, the hovering ring gold with violet shards | pulse: the emitter's violet lip, and the hovering ring from L2; flow: the vortex's throat and swirl strips stream inward. Its L2 requires Command Center 4, so it is Base tier: the hovering ring's outer band is hull-mid casing. L3 PULSE: the cyan lip, the coils' bands in turn. L4 FLOW: the vein panels; PULSE: the crystals; spin: the hovering ring and its shards (the one moving part), BOB and PULSE on all of it. L5 PULSE: the core and the coils' violet bands | 1,234 |
 | `flak_mine` | hazard-banded pod (the band 0.08 tall), cream to L3, fat gunmetal tubes standing 0.4 tall out of it, taller than the pod is wide, their mouths glowing orange, round a lens r 0.1 (three tubes at L1, a tube more a level); from L4 a wider, taller pod, a barrel more a level, a bigger lens raised on a collar over the barrels and four lamps round the pod: L4 a chrome pod banded in cyan with chrome barrels and cyan bores, L5 an obsidian pod banded in gold filigree with glowing violet vein panels, gold barrels with violet bores, a taller gold collar raising a big light-violet core lens under a small gold crown | none moving. Pulse: the tubes' orange mouths, phased in turn; blink: the sensor lens. L4 BLINK: the pod's lamps in turn (cyan, gold and violet at L5); PULSE: the cyan band. L5 FLOW: the vein panels; PULSE: the core lens | 882 |
-| `mega_mine` | big bomb dome on a hazard band, defence red to L2, ringed with big red lights (r 0.09), hazard-yellow seams up the dome between them, a big red fuse light r 0.16 on its crown; from L3 a wider, taller dome, eight lights, a bigger fuse cap with a sensor mast: L3 a chrome dome with cyan seams and a chrome cap round the red fuse light, L4 an obsidian dome with violet vein seams and glowing violet vein panels, a crystal fuse glowing light violet and an obsidian ring hovering round the dome's waist, L5 gold filigree seams and band, a violet core fuse under a gold crown on a gold cap, the hovering ring's rim gold | blink: the band's lights in a chase; pulse: the seams, faintly and in turn, and the fuse light. L3 the lights and the mast's bulb cyan, the seams cyan, pulsing in turn. L4 the lights violet; FLOW: the vein panels; UNLIT: the crystal fuse, steady; spin: the hovering ring with four crystal studs (the one moving part), BOB on all of it, PULSE on its violet rim and studs. L5 the lights gold and violet in turn; PULSE: the core fuse | 2,244 |
+| `mega_mine` | big bomb dome on a hazard band, defense red to L2, ringed with big red lights (r 0.09), hazard-yellow seams up the dome between them, a big red fuse light r 0.16 on its crown; from L3 a wider, taller dome, eight lights, a bigger fuse cap with a sensor mast: L3 a chrome dome with cyan seams and a chrome cap round the red fuse light, L4 an obsidian dome with violet vein seams and glowing violet vein panels, a crystal fuse glowing light violet and an obsidian ring hovering round the dome's waist, L5 gold filigree seams and band, a violet core fuse under a gold crown on a gold cap, the hovering ring's rim gold | blink: the band's lights in a chase; pulse: the seams, faintly and in turn, and the fuse light. L3 the lights and the mast's bulb cyan, the seams cyan, pulsing in turn. L4 the lights violet; FLOW: the vein panels; UNLIT: the crystal fuse, steady; spin: the hovering ring with four crystal studs (the one moving part), BOB on all of it, PULSE on its violet rim and studs. L5 the lights gold and violet in turn; PULSE: the core fuse | 2,244 |
 | `barrier_wall` | posts joined by thick segments on a shared curb (**Walls**): hull-light posts and slate segments to level 5, under a cap course at levels 1 (hull-light) and 2 (hull-mid), a cyan strip and field from level 3, chrome with cyan strips at 6–7 (a cyan lens on the post and strips along the sides at 7), obsidian with glowing violet fields, vein strips and crystal shards at 8–9, gold filigree rails and a crown cup holding a violet core at 10 | none moving. FLOW: the strips along the top and sides, the fields; PULSE: level 5's field, the lamp bands, level 7's lens, the shards and inlays, the core bead | the lone post 198, the full cross 390 |
 
 ### Construction drone
@@ -693,13 +693,13 @@ While a building is constructed or upgraded, a builder drone works over it
   saucer's top is army orange on the flat layer (`DroneModels.TOP`), its ducts' hazard bands are
   twice as bold (0.03 wide, 0.04 tall) and a dark disc closes each duct under its blur disc, so
   the player's builder is findable at a glance over a cream building; parked, it keeps the cream
-  top and thin bands. It is built round its own centre
+  top and thin bands. It is built round its own center
   at the bay's size and shown 1.4 times larger (`SCALE`), so it reads at the starting zoom.
   `BuildingModels.create_drone()` builds and caches it like a model: a body, one opaque surface,
   and its outline. Its emitter lens is 0.06 (`LENS`; the parked drone's 0.03), glowing and pulsing
   (`EMITTER_GLOW`), where the beam leaves the arm.
 - **The flight** (constants on `ConstructionDrone`): it descends over 0.8 s, easing out, from 3.5
-  above the orbit's height over the footprint's centre, then cycles. It orbits the centre at
+  above the orbit's height over the footprint's center, then cycles. It orbits the center at
   half the footprint plus 0.45, 1.4 high (higher over a tall site: the same clearance as the
   hover, below), bobbing 0.08 (period 1.8 s), at 0.9 units a second, facing its motion and banked
   12 degrees into the turn. After 2.2 s it picks a work point, flies to it easing in and out,
@@ -719,7 +719,7 @@ While a building is constructed or upgraded, a builder drone works over it
   line, it takes one whose crossing is at least 0.6 (`LONG_SHARE`) of the longest, so it works the
   model's main masses rather than a small part at the footprint's edge, and a point along the
   crossing, both from a hash of the building's id and the shot count, so a run repeats; early in a
-  build the line is at the pad, whose edge towards the camera it works. It hovers 0.9 above the point, nudged 0.3
+  build the line is at the pad, whose edge toward the camera it works. It hovers 0.9 above the point, nudged 0.3
   outward along the face's horizontal normal, with its lowest point (tilted to fire, at the bottom
   of its bob) held at least 0.3 above the site's top; the beam slants down to the point. The
   highest it reaches at work, on the orbit or over the site's top, at the top of its bob and
@@ -734,7 +734,7 @@ fight), solid from the ground up to the height built so far and a cyan hologram 
 bright scan line where it is being made. The height is the share of the build's time gone (its
 `build_seconds` and the seconds left, from `BaseView.sync`) times the top of everything the model
 draws (its body, its folded parts' sweep and its moving parts' nodes, so a dish or a mast over the
-static body turns solid by the end with the rest), eased towards
+static body turns solid by the end with the rest), eased toward
 the build's share at 3 a second (`SITE_EASE`) and set in 64 steps (`SITE_STEPS`), so the
 materials change only on a step.
 
@@ -807,7 +807,7 @@ materials change only on a step.
 
 The humans and humanoid robots of the army (`docs/vision.md` §2, §4), built by `Figures`
 (`src/game/models/figures.gd`) as a design study, settled before any unit was
-modelled on them: the **colonist**, the human crew in a spacesuit, and the **automaton**, the
+modeled on them: the **colonist**, the human crew in a spacesuit, and the **automaton**, the
 humanoid robot on the same skeleton. The `figures` harness scenario (`tools/harness/README.md`)
 renders them. They replace the all-box trooper and cadet, which read as a blocky toy: a few boxes at
 even proportions with no neck, no joints, no taper and no hands or feet.
@@ -823,7 +823,7 @@ even proportions with no neck, no joints, no taper and no hands or feet.
   under the budget.
 - **Legible from the waist down**: the limbs, hands and feet are light or orange, never dark, and
   thick enough to show at camera size 24 against the violet field, where dark gloves, boots and
-  knees matched the pads' shadow and a figure read as a torso on grey sticks. Gunmetal stays on
+  knees matched the pads' shadow and a figure read as a torso on gray sticks. Gunmetal stays on
   the joints, belts and weapons, where it reads as ink.
 - **Scale**: one cell is one unit; the colonist stands 0.8 (`COLONIST_HEIGHT`) to its helmet's
   top, the automaton 0.9 (`AUTOMATON_HEIGHT`) to its head's top, its antenna about 0.1 above: a
@@ -883,18 +883,18 @@ and four joints a vertex (**The troops' rig**). Without a
   cream knee orb inside the limbs filling the bend, a curved knee plate over the knee's front (a
   sector standing proud of the limbs, 100 degrees round, not an orb through them), and a shin
   swelling to a calf (0.05) and in to the boot; hull-mid elbow orbs; big orange mitts (0.06);
-  chunky boots, one clear shape: a dark sole band 0.018 tall, a shaft of the armour's plate rising
+  chunky boots, one clear shape: a dark sole band 0.018 tall, a shaft of the armor's plate rising
   0.056 over the ankle round the shin, its top edge drawn in under the shin's surface so no open
   ring shows (the greave), and a cream domed toe cap (0.07), so the figure
   has feet at camera size 24; a `HULL_MID` backpack with a gunmetal tank lying across its top,
   capped orange at both ends, so the figure reads from behind. The suit is `HULL_LIGHT`: its
   masses (the helmet's orb, the torso) on the hull layer, the torso solid shaded
-  (`Figures.SUIT_TORSO`, `Surf.SOLID`: with the dots it read as a grey mesh beside the clean limbs
+  (`Figures.SUIT_TORSO`, `Surf.SOLID`: with the dots it read as a gray mesh beside the clean limbs
   at camera size 4, from the side most of all, and the same as without them at 10 and 24), the
   helmet, the biggest mass, keeping the dots; its limbs, hands and feet and their plates solid
   shaded on the flat layer (`Figures.SUIT_LIMB`, `JOINT_LIMB`, `ARMY_LIMB`, `SOLE`, each
   `Surf.SOLID`): a limb is a few pixels wide at the play camera, where the hull layer's seams and
-  the halftone's dots read as dirt and grey speckle. The small orange parts on the masses (the
+  the halftone's dots read as dirt and gray speckle. The small orange parts on the masses (the
   chest plate, the stripe, the tank's caps) are the army orange on the flat layer too, since the
   plate layer's panel seams cut a part that size into quarters (at one repeat a seam crossed it
   through the middle, at three a cross did); `ARMY_PLATE`, the plate layer, is the machines'.
@@ -959,7 +959,7 @@ sockets (**Sockets**), which the battle fires its shots from.
   takes the band (`BuildingModels.tier_for_cc`) of the Command Center level that the Research Lab
   level it requires (`requires_lab`) requires. The palette, each with a smooth version:
 
-  | Tier | `hull(tier)`: plates, chassis, fuselage, armour | `panel(tier)`: thighs, wings, a dash | `trim(tier)`: rims, caps, collars, edges | `glow(tier)` |
+  | Tier | `hull(tier)`: plates, chassis, fuselage, armor | `panel(tier)`: thighs, wings, a dash | `trim(tier)`: rims, caps, collars, edges | `glow(tier)` |
   | --- | --- | --- | --- | --- |
   | Base | `HULL_LIGHT` (cream) | `HULL_MID` | `HULL_MID` | `ENERGY` cyan |
   | Gold | cream | `HULL_MID` | `GOLD_TRIM` | cyan |
@@ -979,15 +979,15 @@ sockets (**Sockets**), which the battle fires its shots from.
   walker's hull and the block behind its pilot, the titan's bridge and cannon housings, the
   gunship's fuselage, and every deck plate. `OBSIDIAN_TRIM` is the glow layer in the veins'
   violet, unlit and steady, Obsidian's light strip as `CYAN_STRIP` is Chrome's (chrome trim on
-  the obsidian read as grey). `CROWN_TRIM` is gold filigree on the bands layer at five repeats a
+  the obsidian read as gray). `CROWN_TRIM` is gold filigree on the bands layer at five repeats a
   unit, finer than the buildings' so a small plate still shows a band. The two top tiers' glows
   are saturated, Crown's steady (`glow()` takes PULSE off at Crown, whatever the caller asks, since
-  its white-hot at PULSE's trough, 0.78, reads as a grey-beige; Obsidian's magenta pulses where the
+  its white-hot at PULSE's trough, 0.78, reads as a gray-beige; Obsidian's magenta pulses where the
   caller asks, its trough still a saturated magenta):
   a hot magenta at Obsidian, which parts from the field's blue-violet by its hue, and a white-hot
-  just warmed towards gold at Crown, the hottest light of the ladder (a gold glow was the very
+  just warmed toward gold at Crown, the hottest light of the ladder (a gold glow was the very
   yellow of Crown's gold trim, so a muzzle bell merged with the gold shroud or collar round it). The near-white violets they
-  replace (`DCC4FF`, `EAD6FF`), dimmed to 0.55 by PULSE, read as grey paint on a muzzle, and the
+  replace (`DCC4FF`, `EAD6FF`), dimmed to 0.55 by PULSE, read as gray paint on a muzzle, and the
   buildings' violets (`ANTIMATTER`, `C9A2FF`) sink into the field and read as holes. Chrome's cyan
   glows pulse. A flame adds PULSE (at Crown it stays steady), a lamp BLINK.
   **The deck rule:** every machine carries one camera-facing top plate,
@@ -1008,21 +1008,21 @@ sockets (**Sockets**), which the battle fires its shots from.
   edged in the tier's trim over its round body, and the titan keeps its trim cap.
   The small army-orange plates on the machines (under 0.4 across: a bonnet, a mantlet, a pod's top
   plate, a walker's chest band and thigh plates) are `ARMY` on the flat layer
-  (`VehicleModels.ORANGE_FINE`): a part's UVs start from its centre, so the plate layer's seams
+  (`VehicleModels.ORANGE_FINE`): a part's UVs start from its center, so the plate layer's seams
   cross its middle at any repeat; the titan's leg plates keep the plate layer at two repeats a
   unit, where the seams read as panels. The paint every tier keeps: hull dark,
   `GUNMETAL` weapons and joints, `GLASS` windscreens, the army-orange `ARMY` accent on one or two
   surfaces (`Parts.surf("orange")`, `Figures.ARMY_PLATE`), and the crews' paint: the colonists'
   suits stay cream. **The tier piece:** every unit shows its tier on one bold part the play
   camera sees, so the ladder reads at camera size 24 on the infantry too, which have no hull. A
-  colonist in the infantry wears `UnitModels.crew_look(tier)` (a `Figures.Look`), its armour, so
+  colonist in the infantry wears `UnitModels.crew_look(tier)` (a `Figures.Look`), its armor, so
   the tier reads on the whole figure and not only its head; the cloth suit stays cream and the
   chest plate, the gloves and the packs army orange at every tier. Base: the colonist's cream
   helmet under the orange stripe, orange plates (pads, knee plates, boots), no edge. Gold: a gold
   helmet (`GOLD_ROUND`) under the orange stripe, gold plates (`CREW_GOLD`). Chrome: a chrome
   helmet, its stripe `CYAN_STRIP`, chrome plates (`CREW_CHROME`) with the pads edged `CYAN_STRIP`.
   Obsidian: a helmet of the crew's obsidian (`CREW_OBSIDIAN`: the obsidian layer at
-  `OBSIDIAN_REPEAT`, not glossy, since the specular disc on a dark helmet read as a grey blotch)
+  `OBSIDIAN_REPEAT`, not glossy, since the specular disc on a dark helmet read as a gray blotch)
   under an `OBSIDIAN_TRIM` stripe, violet plates (`CREW_VIOLET`, the veins' `C9A2FF` lit on the
   flat layer, so the limbs they plate stay light) edged in the obsidian. Crown: an obsidian helmet
   under a gold stripe, gold filigree plates (`CREW_FILIGREE`) edged in the obsidian. The plates
@@ -1105,17 +1105,17 @@ sockets (**Sockets**), which the battle fires its shots from.
 
 | Type | Model | Size (world units) | Triangles |
 | --- | --- | --- | --- |
-| `ranger` | the light trooper: the colonist at `RANGER_SCALE` (0.9 tall) in its own light armour (the tier's pads, knee plates and boots), rigged (`neutral` with the arms carrying the blaster across the chest: the right hand at the grip in front of the chest, its elbow bent hard, the left forearm across the chest beside it), a fat comic blaster carried at port arms, up across the chest to the left, 61° over level (`PORT_ARMS`), shouldered level to aim, with a gun's parts in order, at the colonist's size times the scale, the second thing the eye finds after the helmet: a hull-mid stock (0.12 behind the grip, lighter than the belt and glove), a gunmetal receiver (0.11) with a sight block on top (cream at Base, the tier's trim above) and a dark magazine under it, a chunky shroud 0.13 across (cream on the flat layer at Base, apart from the orange gloves, the tier's trim above) with a band of the tier's glow round it, a 0.045 gunmetal barrel and a flared muzzle 0.11 across its mouth in the tier's glow (under half the helmet), its `muzzle` socket 0.32 from the grip; its helmet's mark, a comms pod of the tier's plate on the helmet's left with a stub antenna (0.13 long, 0.024 thick) ending in an orange bulb; a pack over the backpack, army orange at every tier, carrying across its back a power cell glowing `ENERGY` cyan at every tier (pulsing, in gunmetal end caps), the ranger's bright mark from behind; on the troops' rig (**Rig**, **The troops' rig**): in battle it runs with its whole body, the blaster bobbing at port arms in both hands; to aim it braces with its left foot forward, turned side-on, and shoulders the blaster with both elbows bent, pointing straight ahead; each shot kicks the blaster and its arms up and rocks it back, and a muzzle flash opens on the muzzle (`LowPolyMesh.star`, `RANGER_FLASH` 0.24 at the colonist's size) | 0.90 tall, 0.97 to the antenna's bulb | 1,774 (1,814 from Chrome); far 1,094 (1,118) |
-| `breacher` | the heavy trooper: the colonist at `BREACHER_SCALE` (0.96 tall) in heavy blast armour of the tier's plate: its helmet's mark, a blast collar of hull-mid armour round the back and sides of the helmet's lower half up to the cheeks, open in front, framing the visor; pauldrons 1.4 times the colonist's pads (`Look.pad_size`) over hull-mid lames, wider and lower, and curved plates down the fronts of its thighs (on the hip channels, walking with them); a fat hazard-yellow charge with one black band round its middle and gunmetal end cones, held across in both hands in front; on its back (the suit's backpack left out) a gunmetal frame carrying two upright charge canisters side by side, hazard yellow (smooth) with a black band and gunmetal domed caps, their tops at the shoulders, under the helmet, so the helmet and the pauldrons show over and beside them from behind, and on the right one a red fuse lamp on a short mast (`FF1408`, blinking at every tier: the pack is live; lit, BLINK's white makes it a hot pink-red, and its off phase is the shared BLINK floor, a dark red); posed on `neutral` with both arms alike (`_carry`), on the troops' rig: it lugs the charge in a heavy waddle, breaks into a bounding run on its target and dives on it (crouch, launch, a stretched leap with the charge thrust ahead), its hands on the charge throughout; no socket | 0.96 tall | 1,864 (1,904 from Chrome); far 1,044 (1,068) |
+| `ranger` | the light trooper: the colonist at `RANGER_SCALE` (0.9 tall) in its own light armor (the tier's pads, knee plates and boots), rigged (`neutral` with the arms carrying the blaster across the chest: the right hand at the grip in front of the chest, its elbow bent hard, the left forearm across the chest beside it), a fat comic blaster carried at port arms, up across the chest to the left, 61° over level (`PORT_ARMS`), shouldered level to aim, with a gun's parts in order, at the colonist's size times the scale, the second thing the eye finds after the helmet: a hull-mid stock (0.12 behind the grip, lighter than the belt and glove), a gunmetal receiver (0.11) with a sight block on top (cream at Base, the tier's trim above) and a dark magazine under it, a chunky shroud 0.13 across (cream on the flat layer at Base, apart from the orange gloves, the tier's trim above) with a band of the tier's glow round it, a 0.045 gunmetal barrel and a flared muzzle 0.11 across its mouth in the tier's glow (under half the helmet), its `muzzle` socket 0.32 from the grip; its helmet's mark, a comms pod of the tier's plate on the helmet's left with a stub antenna (0.13 long, 0.024 thick) ending in an orange bulb; a pack over the backpack, army orange at every tier, carrying across its back a power cell glowing `ENERGY` cyan at every tier (pulsing, in gunmetal end caps), the ranger's bright mark from behind; on the troops' rig (**Rig**, **The troops' rig**): in battle it runs with its whole body, the blaster bobbing at port arms in both hands; to aim it braces with its left foot forward, turned side-on, and shoulders the blaster with both elbows bent, pointing straight ahead; each shot kicks the blaster and its arms up and rocks it back, and a muzzle flash opens on the muzzle (`LowPolyMesh.star`, `RANGER_FLASH` 0.24 at the colonist's size) | 0.90 tall, 0.97 to the antenna's bulb | 1,774 (1,814 from Chrome); far 1,094 (1,118) |
+| `breacher` | the heavy trooper: the colonist at `BREACHER_SCALE` (0.96 tall) in heavy blast armor of the tier's plate: its helmet's mark, a blast collar of hull-mid armor round the back and sides of the helmet's lower half up to the cheeks, open in front, framing the visor; pauldrons 1.4 times the colonist's pads (`Look.pad_size`) over hull-mid lames, wider and lower, and curved plates down the fronts of its thighs (on the hip channels, walking with them); a fat hazard-yellow charge with one black band round its middle and gunmetal end cones, held across in both hands in front; on its back (the suit's backpack left out) a gunmetal frame carrying two upright charge canisters side by side, hazard yellow (smooth) with a black band and gunmetal domed caps, their tops at the shoulders, under the helmet, so the helmet and the pauldrons show over and beside them from behind, and on the right one a red fuse lamp on a short mast (`FF1408`, blinking at every tier: the pack is live; lit, BLINK's white makes it a hot pink-red, and its off phase is the shared BLINK floor, a dark red); posed on `neutral` with both arms alike (`_carry`), on the troops' rig: it lugs the charge in a heavy waddle, breaks into a bounding run on its target and dives on it (crouch, launch, a stretched leap with the charge thrust ahead), its hands on the charge throughout; no socket | 0.96 tall | 1,864 (1,904 from Chrome); far 1,044 (1,068) |
 | `jet_trooper` | the colonist at `JET_SCALE` (0.9 tall) flying in a flight harness, leaning in with the legs trailing and the toes pointed: its helmet's mark, a swept fin crest of the tier's plate along the stripe, low over the visor and raked past the nape; its right hand forward with a one-handed carbine pointing `CARBINE_TILT` (12°) down from the forearm's line, so the arm breaks at the fist (a gunmetal receiver over the glove, a short gunmetal stock, a dark magazine out under it ahead of the fist, a shroud cream at Base and the tier's trim above, a 0.02 barrel and a flared muzzle in the tier's glow, its `muzzle` socket); a jetpack (army orange at every tier; the suit's backpack left out) with two swept, tapered wings of the tier's plate out of its sides at the shoulder blades (root chord 0.18, tip 0.09, 0.22 out, tilted up 6° and pitched back `WING_PITCH`, 16°, against the lean so they lie near level and frame the shoulders, the far one not standing up behind the head from the front), and two gunmetal nozzles tucked under the pack's outer corners, splayed 16°, blowing flames 0.056 across and 0.24 long at the colonist's size (a fifth under a leg), the same at every tier (a white-hot band at the mouth, then an `ENERGY` cyan cone, unlit, PULSE, not inked), both showing from behind; every part bobs; on the troops' rig its legs swing with its flight (trailing as it sets off, swinging forward as it brakes, out with its bank, drifting slowly), its free arm balances, it settles into a hover to fire with the carbine raised and kicked by each round, a muzzle flash on the muzzle (`JET_FLASH` 0.2 at the colonist's size), its flames (`Rig.TJ_THRUST` about the nozzles' mouths, its `exhaust` and `exhaust_2` sockets) flickering, growing as it sets off or brakes, shorter as it hovers, sputtering out as it falls; the battle banks it as a whole | 0.96 tall from its flames' tips, 0.70 across the wings, flames to 0.42 up | 1,626 (1,666 from Chrome); far 986 (1,010) |
 | `brawler` | the automaton at 1.08 scale crouched with its guard up: big army-orange fists at every tier (0.088 across at 1.0, nearly twice its hands) with knuckle bands cream at Base and of the tier's trim above, a boxer's yoke of broad shoulder plates (0.22 by 0.2), hull mid at Base (apart from the orange fists) and the tier's trim above, each edged with an orange strip, a thick girdle of the tier's hull round its middle; the legs alike, walking (`walk_rig`), the arms counter-swinging and punching in turn (`swing_arms`), the fists' fronts its `muzzle` (left) and `muzzle_2` (right) | 1.06 tall | 1,668 |
-| `dune_runner` | an open buggy: a cream chamfered hull, deck plates on a long fender along each side over the wheels and round the engine block, an orange bonnet, a bumper of the tier's trim with two warm white headlamps (`FFF1C4`, unlit, at every tier), an engine block of the tier's panels with two glowing exhausts behind, four chunky dark tyres (`RUNNER_WHEEL` 0.15) with broad flat hub caps of the tier's trim, an orange bar across each cap, rolling on `WHEEL`, the colonist driver seated behind the dash at a steering wheel, an orange roll cage carrying a pintle twin gun (a gunmetal receiver, an ammo drum of the tier's trim on its left, a gun shield cream at Base and the tier's trim above, both barrels in one long gunmetal shroud, one gun mass, their short ends past its mouth with dark bores that do not glow, so the pair never reads as two eyes; `muzzle` the left, `muzzle_2` the right) | 0.90 long, 0.64 wide, 0.80 tall | 1,994 (2,024 from Gold) |
+| `dune_runner` | an open buggy: a cream chamfered hull, deck plates on a long fender along each side over the wheels and round the engine block, an orange bonnet, a bumper of the tier's trim with two warm white headlamps (`FFF1C4`, unlit, at every tier), an engine block of the tier's panels with two glowing exhausts behind, four chunky dark tires (`RUNNER_WHEEL` 0.15) with broad flat hub caps of the tier's trim, an orange bar across each cap, rolling on `WHEEL`, the colonist driver seated behind the dash at a steering wheel, an orange roll cage carrying a pintle twin gun (a gunmetal receiver, an ammo drum of the tier's trim on its left, a gun shield cream at Base and the tier's trim above, both barrels in one long gunmetal shroud, one gun mass, their short ends past its mouth with dark bores that do not glow, so the pair never reads as two eyes; `muzzle` the left, `muzzle_2` the right) | 0.90 long, 0.64 wide, 0.80 tall | 1,994 (2,024 from Gold) |
 | `skimmer` | a lens-shaped saucer 0.7 across, its underside the tier's hull and its top `veined`, a rim of the tier's trim and a second trim ring round its crown, the crown inside it army orange, four glow slots round a glass sensor dome whose eye is its weapon (a fat gunmetal lens barrel 0.07 in radius out of the dome's front, a collar of the tier's trim and a dark iris round its mouth, the pupil glowing in its bore), a tall orange heading fin, and a glowing ring under it (PULSE); its lowest point 0.62 up, bobbing and banking; the pupil `eye`, where its beam leaves (it has no `muzzle`), the ring's rear `exhaust` (right) and `exhaust_2` | 0.70 across | 764 |
 | `siege_walker` | a cream chamfered hull with an orange chest band at every tier on two digitigrade legs (gunmetal hip joints under orange caps, thighs of the tier's panels with orange plates, knee joints with caps of the tier's trim, cream shins, hull-mid feet with toe caps of the tier's trim), two big gun arms (a cream pod with an orange top plate, twin 0.042 gunmetal barrels out of a shared shroud, muzzles in the tier's glow), the colonist pilot sunk behind a glass windscreen and a dashboard, an orange block behind it carrying the deck plate (orange under the tier's strip), a mast with a lamp of the tier's glow blinking; the legs step on the heavy hip and knee channels, each gun pod recoils 0.15 in turn (`SLIDE_L`, `SLIDE_R`), the socket between its muzzles `muzzle` on the left arm and `muzzle_2` on the right | 1.50 tall, 0.98 wide | 2,408 (2,448 from Gold) |
 | `hover_tank` | a cream hull 0.8 by 1.2 floating 0.22 up over a glowing underside, its deck plate round the turret, army orange under the tier's strip, orange skirts 0.14 tall flared 20° out with three glowing vents each (PULSE), their lowest edge 0.18 up, two gunmetal thrusters on the rear corners angled out with glowing mouths; a tall army-orange turret (a drum 0.25 tall) on a ring of the tier's trim with a cap of the tier's trim, an orange mantlet, one fat barrel (0.09) with collars of the tier's trim at its middle and muzzle and a glowing bore, and a hatch (0.13) with the pilot sunk behind a small windscreen of the same radius; it bobs and banks, the barrel and mantlet recoil 0.25 (`SLIDE`), the bore its `muzzle`, the thrusters' mouths `exhaust` and `exhaust_2` | 1.42 long, 0.98 wide, 0.95 tall | 1,838 (1,878 from Gold) |
 | `titan` | a giant biped: hull-mid thighs and cream shins under orange plates (the plate layer at two repeats a unit), gunmetal knee joints with caps of the tier's trim, big dark feet with toe caps of the tier's trim; a cream bridge with an orange rear block capped cream at Base and in the tier's trim above, two colonists seated behind a wide glass windscreen and a gunmetal dashboard, two huge cannon arms (cream housings with orange top plates, fat gunmetal barrels, collars of the tier's trim, glowing bores) and an antenna mast with a lamp of the tier's glow blinking; the legs step on the heavy channels, the cannons recoil 0.25 in turn (`SLIDE_L`, `SLIDE_R`), the bores `muzzle` (left) and `muzzle_2` | 2.46 tall, 1.82 wide | 3,672 (3,702 from Gold) |
 | `gunship` | a cream chamfered fuselage with a dark belly band and its deck plate across the whole roof, army orange under the tier's strip, a nose with the pilot sunk behind a glass windscreen, a gunmetal twin chin gun (two 0.04 barrels, glowing muzzles), orange stub wings carrying a cream nacelle at each tip with a band of the tier's glow and a cap of the tier's trim, a tail boom (the hull, the tier's trim from Obsidian) with orange fins; two counter-rotating rotors (`LowPolyMesh.set_motion`, 9 radians a second), each a sunk gunmetal hub under a trim cap, three dark blades and a glowing ring round their tips; its lowest point 1.22 up, bobbing and banking; the chin gun's muzzles `muzzle` (left) and `muzzle_2`, the nacelles' backs `exhaust` (right) and `exhaust_2` | 1.60 across the rotors, 1.40 long | 2,088 (2,128 from Gold) |
-| `bomber` | two masses at two heights: a deep round fuselage of the tier's hull (`BOMBER_BODY` 0.19 in radius, twice the old slab's depth) tapering to its tail, with an orange nose cone; above it a thin shoulder wing swept 30° each side (`veined`), its outer third orange and its leading edge `HULL_DARK` at Base and the tier's trim above; two round nacelles of the tier's hull sitting proud on the wing roots, dark intakes in rings of the tier's trim facing forward and big tail discs (0.088) and short flame cones in the tier's glow facing back, so it shows two bright circles from behind; two fat bombs along each wing's top, sunk a little into it, where the camera sees them, each army orange (the colour its dropped bomb falls in) with a hazard-yellow band behind its nose and crossed fins; an orange tail fin; the pilot sunk behind a small windscreen on the fuselage's top; two bay doors of the tier's hull closed flat under the belly, swinging down to hang open as it aims (`BAY_L`, `BAY_R`); its lowest point 1.58 up, bobbing and banking; `bay` under the belly between the doors, `exhaust` and `exhaust_2` at the tail discs | 1.70 span, 1.02 long | 2,170 |
+| `bomber` | two masses at two heights: a deep round fuselage of the tier's hull (`BOMBER_BODY` 0.19 in radius, twice the old slab's depth) tapering to its tail, with an orange nose cone; above it a thin shoulder wing swept 30° each side (`veined`), its outer third orange and its leading edge `HULL_DARK` at Base and the tier's trim above; two round nacelles of the tier's hull sitting proud on the wing roots, dark intakes in rings of the tier's trim facing forward and big tail discs (0.088) and short flame cones in the tier's glow facing back, so it shows two bright circles from behind; two fat bombs along each wing's top, sunk a little into it, where the camera sees them, each army orange (the color its dropped bomb falls in) with a hazard-yellow band behind its nose and crossed fins; an orange tail fin; the pilot sunk behind a small windscreen on the fuselage's top; two bay doors of the tier's hull closed flat under the belly, swinging down to hang open as it aims (`BAY_L`, `BAY_R`); its lowest point 1.58 up, bobbing and banking; `bay` under the belly between the doors, `exhaust` and `exhaust_2` at the tail discs | 1.70 span, 1.02 long | 2,170 |
 
 "Cream" in the table is the tier's hull (`hull()`), "hull mid" its panels (`panel()`). The counts
 are the body's triangles as `unit_gallery` logs them, the unseen faces left out (**`LowPolyMesh`**),
@@ -1167,7 +1167,7 @@ not a HUD picture), and the shaders run such a vertex's effects and folded moves
 plus an offset, its building's share of `anim_spread` seconds (`Motion.SPREAD_SECONDS`, 32; a
 second global `main.gd` sets when `Motion.spread()` changes). The share is one of 128 buckets
 (`Motion.SPREAD_BUCKETS`), the building's bucket: from the cell under the building's origin (the
-floor of x and z plus a quarter, so a footprint's centre, on a whole or a half unit, is never on a
+floor of x and z plus a quarter, so a footprint's center, on a whole or a half unit, is never on a
 cell's edge) through an integer hash on 32-bit words (`spread_bucket` in `effects.gdshaderinc`),
 which `Motion.spread_bucket` mirrors exactly. A building's body and outline stand over that cell. A
 moving part's node does not always (a rider, a marching figure's round, a head whose kick or pitch
@@ -1181,8 +1181,8 @@ stands, runs on the building's clock, the clock `BuildingView` poses it at (`Mot
 other. No instance uniform: the offset comes from the instance's own transform. A building being
 dragged changes cell, and so clock, at every step: its folded parts and nodes hold while it is
 lifted (**Folded parts**), and its surface effects and a placement ghost's take the new cell's
-clock as they move. In battle a building only shakes (at most 0.075 from its centre, under the
-quarter that keeps a centre off a cell's edge) and sinks and tilts as it falls, so its clock never
+clock as they move. In battle a building only shakes (at most 0.075 from its center, under the
+quarter that keeps a center off a cell's edge) and sinks and tilts as it falls, so its clock never
 jumps. Units, battle effects, the construction drone and HUD pictures carry no `SPREAD` and run on
 `anim_time`. While the harness holds the clock, `Motion.spread()` is 0, so a fixed clock draws every
 building at that very moment and `anim_identity` compares two trees exactly; `anim_cycles`'s rows
@@ -1202,7 +1202,7 @@ hangar's patrolling trooper and the academy's hologram cadet.
 A part's flags (UV2.y, `Surf.flags`) are bits; `effects.gdshaderinc` holds the effects and their
 constants, shared by `toon.gdshader`, `ink.gdshader` and `holo.gdshader`, so an outline follows
 its part and a hologram moves like any other part. A part's phase (`Surf.phase`, 0 to 1) offsets
-its cycle by phase times the period. It is stored in the vertex colour's alpha, 8 bits, in 1/254
+its cycle by phase times the period. It is stored in the vertex color's alpha, 8 bits, in 1/254
 steps: `LowPolyMesh` writes (round(phase × 254) + 0.25) / 255, the same byte whether the store
 rounds or truncates, and `surf_phase()` in `effects.gdshaderinc` reads round(alpha × 255) / 254,
 so 0.5 (a FLOW part standing still) is exact. There are no per-instance uniforms (a held building
@@ -1230,24 +1230,24 @@ development Mac by the `battle_view` scenario's shots).
 | --- | --- | --- |
 | `UNLIT` | 1 | pure emission (**Surfaces**) |
 | `GLOSSY` | 2 | the cel specular disc |
-| `PULSE` | 4 | the colour, emission included, swells between 0.78 (`PULSE_LOW`) and 1.0 on a sine of period 1.6 s, and towards the top of the swell up to 12 % white is mixed in (`PULSE_WHITE`, by the swell squared): the trough stays the part's own colour, never a dull, switched-off one, and the peak flares. Cores, lenses, beacons |
-| `BLINK` | 8 | lit 0.2 s of every 1.2 s with 30 % white mixed in (`BLINK_WHITE`), at 0.6 (`BLINK_LOW`) the rest: dimmed, still its colour; lamps with phases k/n chase round a ring |
+| `PULSE` | 4 | the color, emission included, swells between 0.78 (`PULSE_LOW`) and 1.0 on a sine of period 1.6 s, and toward the top of the swell up to 12 % white is mixed in (`PULSE_WHITE`, by the swell squared): the trough stays the part's own color, never a dull, switched-off one, and the peak flares. Cores, lenses, beacons |
+| `BLINK` | 8 | lit 0.2 s of every 1.2 s with 30 % white mixed in (`BLINK_WHITE`), at 0.6 (`BLINK_LOW`) the rest: dimmed, still its color; lamps with phases k/n chase round a ring |
 | `FLICKER` | 16 | on or off at random 24 times a second (a hash of the time step and the phase), on about 40 % of the time; while off the vertex shader collapses the part to a point, so it draws nothing (no `discard`, which would cost the shared toon material its early depth test): sparks, welding arcs |
 | `FLOW` | 32 | the texture scrolls along V at (phase - 0.5) × 4 repeats a second: 0.5 still, 0.75 one repeat a second forward, 0.25 back. Liquids in pipes (the pipe layer's bands), conveyors (grating), screens; the glow layer's stripes are too faint to show a scroll and run along U, so FLOW_U shows nothing on it: currents and bands use the bands, screen, pipe or crystal layer |
 | `FLOW_U` | 64 | the same along U: discs, rings. It shows only on a layer that varies along U: not the glow layer, whose stripes run along it |
 | `BOB` | 128 | the part rises and falls 0.08 along world Y on a sine of period 2.4 s: floating cores, holograms |
 | `JITTER` | 256 | each vertex jumps up to 0.04 in a pseudo-random direction (a hash of its position and the time step; on a lightning arc's ribbon, LIGHTNING with RIBBON, of its texture V and its phase instead), 20 times a second; corners shared by faces move together. With UNLIT and FLICKER, a crackling arc: build it of short segments so there are corners to shake |
 | `HOLO` | 512 | a hologram (below) |
-| `LIGHTNING` | 1024 | with FLICKER and JITTER, a lightning arc's slow crackle, one speed on every arc: on or off 7 times a second (`LIGHTNING_FLICKER_RATE`), on about 60 % of the time (`LIGHTNING_ON`), and a new shake 5 times a second (`LIGHTNING_JITTER_RATE`) instead of a spark's 24 and 20. On an arc's ribbons (`RIBBON`, below) its shake is keyed on the vertex's texture V (the length along the arc) and the part's phase, so every vertex at one corner of the ribbons moves together, and across the ribbons (U, 0 to 1) the toon shader whitens it towards the middle by up to 85 % (`LIGHTNING_CORE`, by the square of the nearness to the middle): a white-hot core in a sheath of its colour; any other lightning part (a battle's bolt of pipes, weld sparks) shakes by its vertices' positions as JITTER does and is not whitened. `Parts.spark()` carries it, so every arc built on it crackles alike; point sparks (welding, cutting, flares, grids, the construction drone's) are made without it and keep the fast rates |
+| `LIGHTNING` | 1024 | with FLICKER and JITTER, a lightning arc's slow crackle, one speed on every arc: on or off 7 times a second (`LIGHTNING_FLICKER_RATE`), on about 60 % of the time (`LIGHTNING_ON`), and a new shake 5 times a second (`LIGHTNING_JITTER_RATE`) instead of a spark's 24 and 20. On an arc's ribbons (`RIBBON`, below) its shake is keyed on the vertex's texture V (the length along the arc) and the part's phase, so every vertex at one corner of the ribbons moves together, and across the ribbons (U, 0 to 1) the toon shader whitens it toward the middle by up to 85 % (`LIGHTNING_CORE`, by the square of the nearness to the middle): a white-hot core in a sheath of its color; any other lightning part (a battle's bolt of pipes, weld sparks) shakes by its vertices' positions as JITTER does and is not whitened. `Parts.spark()` carries it, so every arc built on it crackles alike; point sparks (welding, cutting, flares, grids, the construction drone's) are made without it and keep the fast rates |
 | `RIBBON` | 131072 | the part is a lightning arc's ribbon (`LowPolyMesh.ribbon`, which only `Parts.arc` makes): with LIGHTNING, its shake keyed on its texture V and a white-hot core across it (the LIGHTNING row); set by `ribbon()`, never by a `Surf` |
 | `SPREAD` | 32768 | the part is a building's: its effects and its folded moves run on its building's own clock (**A clock per building**); stamped on a building's model, never set by a `Surf` |
 | `MOVE` | 4096 | the part moves about its pivot as its `Motion` says, on the clock or at its instance's hold: it spins, swings or slides, eased, its pivot and motion per vertex in `CUSTOM0` and `CUSTOM3` (**Folded parts**), exactly as `Motion.transform_at` poses a node; its normals turn with it. A part of the model's one mesh, so it costs no draw: a building's idle parts, the gunship's rotors |
 | `RIG` | 8192 | the part turns with a rig channel about its joints, both per vertex in `CUSTOM1` and `CUSTOM2` (`LowPolyMesh.rig`), by the battle instance's state (**Rig**); its normals turn with it. A part of the model's one mesh, so it costs no draw: the brawler's limbs, the machines' wheels, legs, guns and banks |
 | `RIG_DEEP` | 524288 | a human troop's part (`LowPolyMesh.deep`): with `RIG`, four joints a vertex, its last two in `CUSTOM0` and `CUSTOM3` (**The troops' rig**), and the gait's hop and sway leave it alone; set by `LowPolyMesh`, never by a `Surf` |
-| `STAR` | 1048576 | a muzzle flash on a troop's gun (`LowPolyMesh.star`): its corners put on its centre, posed with its part and opened facing the camera by the shot's flash (`Rig.flash_amount`), nothing between shots; set by `star()`, never by a `Surf` |
+| `STAR` | 1048576 | a muzzle flash on a troop's gun (`LowPolyMesh.star`): its corners put on its center, posed with its part and opened facing the camera by the shot's flash (`Rig.flash_amount`), nothing between shots; set by `star()`, never by a `Surf` |
 | `MARCH` | 16384 | with `RIG`, at a zero instance state (a building's model, the gallery, a card): the rig walks on the clock instead, as at the gait's x = 2 fract(`MARCH_RATE` 0.6 × `anim_time`) and y = 1, a full stride of 1.2 steps a second; under a battle's instance state it does nothing (**Rig**). The hangar's patrolling trooper and the academy's hologram cadet |
 | `RISE` | 2048 | the part climbs 0.7 along world Y (`RISE_HEIGHT`) over 3 s (`RISE_PERIOD`) from its phase, eased out (the climb is 1 − (1 − t)², fast off the mouth and hanging at the top), drifting (0.12, 0, 0.08) world units sideways by the top (`RISE_DRIFT`) along a straight line, then starts again. A hologram-surface effect: on HOLO, `holo.gdshader` fades the part in over the first 12 % of the climb and out over its top half, so the restart never shows; the toon shader has no transparency, so on an opaque part the snap back shows. Rising smoke (`Parts.puffs`, with SWELL), the nanite foundry's bubbles |
-| `SWELL` | 65536 | with RISE, smoke: the part swells as it climbs, each vertex pushed out along its normal by up to 0.1 world units (`SWELL_GROW`) with the climb (a puff, whose normals `Parts.puffs` points out from its centre, grows round itself as one ball: one of 0.07 to about 2.4 times), and instead of `RISE_DRIFT` drifts 0.16 (`SWELL_DRIFT`) by the top in a direction of its own, turned about Y by its phase times 2.4 turns (`SWELL_TURN`), growing with the climb squared, so the puffs of one stack fan out at the top. On HOLO it is denser than a hologram, at 0.65 (`SMOKE_ALPHA` in `holo.gdshader`), fading in over the first 8 % of the climb and out over its top 40 %. `Parts.puffs` adds it |
+| `SWELL` | 65536 | with RISE, smoke: the part swells as it climbs, each vertex pushed out along its normal by up to 0.1 world units (`SWELL_GROW`) with the climb (a puff, whose normals `Parts.puffs` points out from its center, grows round itself as one ball: one of 0.07 to about 2.4 times), and instead of `RISE_DRIFT` drifts 0.16 (`SWELL_DRIFT`) by the top in a direction of its own, turned about Y by its phase times 2.4 turns (`SWELL_TURN`), growing with the climb squared, so the puffs of one stack fan out at the top. On HOLO it is denser than a hologram, at 0.65 (`SMOKE_ALPHA` in `holo.gdshader`), fading in over the first 8 % of the climb and out over its top 40 %. `Parts.puffs` adds it |
 
 Effects compose: UNLIT + PULSE, UNLIT + FLICKER + JITTER, FLOW + PULSE. `anim_time` wraps every
 hour (**One clock**, above); BLINK, PULSE, BOB and RISE cycle evenly into the hour, FLOW and the
@@ -1281,7 +1281,7 @@ and its two forge rings: up to six parts at Crown, still two instances). `Motion
 
 **A spin must show.** A part that turns with nothing to break its symmetry (a plain hover ring, a
 six-spoked wheel, four sights evenly round a ring) looks still as it spins, or strobes against the
-frame rate: give it a mark no turn maps onto itself, a saturated accent off its own colour
+frame rate: give it a mark no turn maps onto itself, a saturated accent off its own color
 (`Parts.spin_marks`, three studs unevenly apart), or a SWING with an ease instead of the spin (a
 lock wheel's quarter turn, snap and hold).
 
@@ -1320,7 +1320,7 @@ the meshes are made from its arrays on the main thread (`meshes_from`).
   LINEAR, SMOOTH, HAMMER, RECOIL); `CUSTOM3` is (axis × magnitude, period): a spin's radians a
   second, a swing's amplitude in radians, a slide's in units, and the swing's or slide's period in
   seconds. Both are full floats (`ARRAY_CUSTOM_RGBA_FLOAT`); `Motion.channel0`, `channel3` and
-  `from_channels` encode and decode them. The vertex colour's alpha stays the surface phase.
+  `from_channels` encode and decode them. The vertex color's alpha stays the surface phase.
   `effect_move` ports `Motion.wave`, `Motion.recoil` included, and turns as Godot's `Basis(axis,
   angle)` turns, so a folded part stands where its node would at the same clock (the
   `anim_identity` scenario compares two trees' shots at fixed clocks). A part's FLICKER and JITTER
@@ -1336,11 +1336,11 @@ the meshes are made from its arrays on the main thread (`meshes_from`).
   its `*_move` twin defines `MOVE_HELD` first, which declares `move_hold` (`effects.gdshaderinc`);
   the plain shaders, which every unheld instance wears, move the folded parts on the clock alone.
   `MaterialKit.moving(material, hold)` makes a copy of a kit material (the plain body, ink and
-  hologram materials and every state's: flash, grey, reveal, rival, selected ink) on its move
+  hologram materials and every state's: flash, gray, reveal, rival, selected ink) on its move
   shader with `move_hold` set. `BuildingView` holds by putting such copies on its model's own body
   (every surface, the hologram's included) and outline, of the materials its state gives them, as
   the building starts to hold (`_update_hold`, `_tint_folded`, `_ink_outlines`) and again, with the
-  same hold, when its state changes while it holds (a hit's flash over an EMP's grey); the hold is
+  same hold, when its state changes while it holds (a hit's flash over an EMP's gray); the hold is
   the building's own clock (**A clock per building**) as it starts to hold; on release it
   puts the shared plain materials back and the copies are freed with their last reference.
   `BuildingModels.held_at(root)` reads the hold back from the worn material, for the harness. The
@@ -1516,7 +1516,7 @@ scenario reads back against `Rig`'s numbers).
 - **The upper body** walking (`SWAY_WALK` per style): the torso twists against the hips, sways over
   the planted foot, leans forward and dips at each footfall; the head takes back most of the twist
   and the sway and all of the lean and the dip, lifted `NECK_LIFT` more, so it stays steadier than the
-  torso and its visor stays towards the play camera, which looks down on it; it leads a turn, the
+  torso and its visor stays toward the play camera, which looks down on it; it leads a turn, the
   head (`TURN_NECK`) and the torso (`TURN_TORSO`) turned into it by the turn lead in w; the arms bounce twice a cycle (the ranger's
   blaster at port arms, the breacher's charge, lugged with its elbows); the breacher waddles, its
   hips swinging out. Running in, the breacher leans into it (`RUN_LEAN`), raises the charge to its
@@ -1579,11 +1579,11 @@ part, with the rig stamps current when it was added, so a muzzle on a rigged arm
 (`Rig.posed`) and one on a turning head with the head. `BuildingModels` keeps the sockets on its
 `Meshes` and `Moving` records and sets them on the model's root and each moving part's node
 (`SOCKETS_META`); `BuildingView.socket_point` and `socket_direction` give one in the world. A
-defence whose `muzzle` is on a moving part aims that part in battle (`battle-view.md`, **Aim and
+defense whose `muzzle` is on a moving part aims that part in battle (`battle-view.md`, **Aim and
 muzzles**); one whose `muzzle` is on its body fires from it without aiming. Sockets today: every
 unit's weapons (`muzzle`, and `muzzle_2` for a second barrel or arm, the left one first; the
 brawler's fists), the skimmer's `eye`, the bomber's `bay`, the jet trooper's, the hover tank's, the
-skimmer's, the gunship's and the bomber's `exhaust` and `exhaust_2` (**Units**); on the defences' aiming parts, the laser
+skimmer's, the gunship's and the bomber's `exhaust` and `exhaust_2` (**Units**); on the defenses' aiming parts, the laser
 turret's lenses (`muzzle`; `muzzle_2` from level 3; `muzzle_3` from level 7), every missile
 tube's mouth (numbered in a chase snaking along the rows, on from one pod to the next), the plasma
 mortar's bore, every flak barrel's end (the sides in turn), the cloaked sentry's barrel ends (the
@@ -1599,19 +1599,19 @@ saturated like the models, built in code with `LowPolyMesh` on the kit's surface
 
 - **Glows** are unlit (`Surf.UNLIT` on the glow layer), so they read at any light: bolt cores,
   tracers, beams (with FLOW), flames, muzzle stars, ring flashes, sparks, pulses. A bolt's soft
-  edge is a hologram sheath round its core; colours come from `MaterialKit` (defence red, energy
-  cyan, hazard yellow, arc blue, the antimatter violet, army orange) and the named colours in
+  edge is a hologram sheath round its core; colors come from `MaterialKit` (defense red, energy
+  cyan, hazard yellow, arc blue, the antimatter violet, army orange) and the named colors in
   `Weapons` (the plasma violet, the flak yellow, the ion white, the flame orange, the blast's core
-  cream and rim orange, smoke greys, dust).
+  cream and rim orange, smoke grays, dust).
 - **Blasts** are opaque unlit domes: a cream core popping, an orange one inside it showing as the
   core shrinks, so an explosion cools from white-hot to orange; rings and sparks round it.
 - **Smoke and dust** are soft unlit discs facing the camera, opaque in the middle and gone at the
   rim, tinted per instance and fading as they rise and swell: no rim light, no scan bands.
-- **Debris** is lit plate in the hull's dark greys, gunmetal, orange or the walls' colour.
-- **Light** is faked: an additive glow decal on the ground under a flash or a blast, its colour
-  the weapon's warmed towards the blast's core; no light node.
+- **Debris** is lit plate in the hull's dark grays, gunmetal, orange or the walls' color.
+- **Light** is faked: an additive glow decal on the ground under a flash or a blast, its color
+  the weapon's warmed toward the blast's core; no light node.
 - **The gravity well's vortex** is a soft violet tube round a double helix banded lilac and
-  violet, its bands scrolling towards the well, with bold violet rings sliding down it: a pull,
+  violet, its bands scrolling toward the well, with bold violet rings sliding down it: a pull,
   not a flat line.
 - **Missiles and bombs** are small models: a white hull with a red nose and gunmetal fins, an
   orange casing with a hazard band.
@@ -1621,13 +1621,13 @@ saturated like the models, built in code with `LowPolyMesh` on the kit's surface
 A building is at most eight instances, ten at Crown: the body, its outline, and up to three
 moving parts (four at Crown) with their outlines; a folded moving part adds none. The `model_gallery` scenario checks every model
 against it (**Models**), and a
-moving part's reach over its whole motion against the extent (**Modelling vocabulary and
+moving part's reach over its whole motion against the extent (**Modeling vocabulary and
 budgets**): a spin's circle about its axis, its radius added to the pivot's x and to its z in
-turn (the extent is per axis, so a round off the centre along a diagonal is not over-counted), a
+turn (the extent is per axis, so a round off the center along a diagonal is not over-counted), a
 swing's bounds every 5 degrees from -amplitude to +amplitude, both ends included, a slide's at both
 ends, a folded part's decoded from its vertices' `CUSTOM0` and `CUSTOM3`; a rider's with its carrier at rest, and an aiming part's for its idle Motion only (in battle
 a long barrel turned onto an axis may reach past its footprint). It also checks, per type and level, the body triangles against the footprint's and the tier's
-budget (**Modelling vocabulary and budgets**) and the model's top, the body's bounds and every
+budget (**Modeling vocabulary and budgets**) and the model's top, the body's bounds and every
 moving part's over its whole motion, against the height cap, 7 units for the Command Center and
 5 for every other type. The `model_clash` scenario checks the clash rule (**The clash rule**).
 
@@ -1635,7 +1635,7 @@ The `effects` harness scenario (`tools/harness/README.md`) is the rig: a part fo
 every kind of motion, in two rows on the field, checked headless and screenshotted at 0.0, 0.3 and
 0.9 seconds rendered. Try a new effect combination there first.
 
-## Modelling vocabulary and budgets
+## Modeling vocabulary and budgets
 
 - **Budgets**, body triangles (outlines repeat them and are not counted), by footprint and tier
   (**Tiers**). They are mobile ceilings, not targets: spend triangles where a silhouette or a
@@ -1678,7 +1678,7 @@ every kind of motion, in two rows on the field, checked headless and screenshott
   secondary masses, three to six greebles (vents, pipes, lights, antennas, hatches, tanks,
   ladders), one signature element that names the type from across the base, one accent surface
   and one emissive element.
-- Levels: each adds mass or height within the footprint, more armour (the plate layer), one more
+- Levels: each adds mass or height within the footprint, more armor (the plate layer), one more
   greeble and a stronger emissive; its tier sets its theme (**Tiers**): gold trim from the Gold
   tier, then the Chrome, Obsidian and Crown looks. Every level of a type reads as one building
   growing, never as separate buildings.
@@ -1689,11 +1689,11 @@ every kind of motion, in two rows on the field, checked headless and screenshott
   height, Obsidian 1.6 and Crown 2; the height caps above govern (7 units for the Command Center,
   5 for every other type). The Command Center is the one type given more than the guidance, since
   verticality belongs there: 4.44, 4.96, 5.53, 6.34 and 6.73 at levels 6–10. Verticality goes to the Command Center (stacked
-  storeys, and a spire from 8), the Alliance Beacon, the Research Lab, the Hangar's control tower,
+  stories, and a spire from 8), the Alliance Beacon, the Research Lab, the Hangar's control tower,
   the Antimatter Siphon's pylons, the Metal Silo, the Railgun, the Shield Generator, the Orbital
   Cannon and the Drydock's gantry; the rest grow in mass and detail.
-- Walls connect: a post plus a half-segment towards each orthogonal neighbour that is also a
-  wall, meeting at the cell boundary, so neighbours of different levels each draw their own
+- Walls connect: a post plus a half-segment toward each orthogonal neighbor that is also a
+  wall, meeting at the cell boundary, so neighbors of different levels each draw their own
   (**Walls**).
 
 ### The visibility rule
@@ -1702,12 +1702,12 @@ What the upgrade pass's batch reviews taught, for every level a model adds. A st
 show at gameplay zoom (camera size 24) is not a step.
 
 - **Where the camera lands.** Every addition is placed where the camera sees it: the camera looks
-  down at 45° yaw, so the faces towards it and the tops show, and what stands behind a mass, or
+  down at 45° yaw, so the faces toward it and the tops show, and what stands behind a mass, or
   stacked along the camera's line of sight, does not read.
 - **Robots.** A building's robot moves outside its masses, never through smoke, arcs or parts,
   scaled so it reads at size 24 (about 0.6 across or more: the drydock's welders at 1.9 times their
   first size, the hangar's marshaller at 1.8), and tailored to the building; no robot flies above
-  a defence building (`docs/plans/model-feedback.md`).
+  a defense building (`docs/plans/model-feedback.md`).
 - **Cores and halos** sit on top or on the face the camera sees, in the bright light-violet unlit
   surface the model files call `BRIGHT_CORE` (`C9A2FF` on the glow layer).
 - **Veins** go on the faces that show, as glowing violet panels.
@@ -1748,16 +1748,16 @@ hall. The model audit lists such contacts as `projection`, never flagged.
 
 ## Walls
 
-`models/walls.gd` builds the wall pieces, one per level and neighbour mask, and `WallMesh`
+`models/walls.gd` builds the wall pieces, one per level and neighbor mask, and `WallMesh`
 (`input-camera.md`, **Walls**) merges the pieces of every finished wall into one mesh. A piece is
-a post on the cell centre and, for each neighbour in its mask, a half-segment from the post to
+a post on the cell center and, for each neighbor in its mask, a half-segment from the post to
 that cell edge, lower than the post; two adjacent walls meet on their shared edge, each in its own
 level's style.
 
-The mask has one bit per orthogonal neighbour in cell space, where cell (x, y) is world (x, z);
-`NEIGHBOURS` lists the offsets in bit order:
+The mask has one bit per orthogonal neighbor in cell space, where cell (x, y) is world (x, z);
+`NEIGHBORS` lists the offsets in bit order:
 
-| Bit | Constant | Neighbour |
+| Bit | Constant | Neighbor |
 | --- | --- | --- |
 | 1 | `PLUS_X` | cell (x + 1, y), world +x |
 | 2 | `MINUS_X` | cell (x - 1, y), world -x |
@@ -1777,7 +1777,7 @@ post's top, cap included (the shards and the crown cup above levels 6 to 10's ca
 | Level | Post | Segments |
 | --- | --- | --- |
 | 1 | 0.71 | Slate plates under a hull-light cap course 0.1 tall, the segment 0.6 tall, so a run reads as a wall on the violet ground |
-| 2 | 0.75, gunmetal cap | Riveted slate armour with a band, under a hull-mid cap course |
+| 2 | 0.75, gunmetal cap | Riveted slate armor with a band, under a hull-mid cap course |
 | 3 | Ribbed (the `pipe` layer), 0.8, gunmetal cap | Ribbed slate, an energy cyan strip 0.05 tall along the top, a current flowing along it |
 | 4 | A plated pylon with wide chamfers, 0.87, gunmetal cap | Double plated: a sloped riveted skirt under a hull-light plated panel, so the run reads light apart from level 3's slate, a brighter strip 0.22 wide, its current a little faster |
 | 5 | The level 4 post with a gold crown, 0.92 | A low riveted base under an energy field panel, shimmering upward as it pulses |
@@ -1793,7 +1793,7 @@ part, and no part is HOLO, BOB or JITTER (below).
 The strips and the field are unlit on the `glow` layer at a third of its scale (`FLOW_SCALE`), so
 its stripes are coarse enough to see move, and, being thin, have no ink. A strip is a box built
 along its own z and turned onto world +x or +z, so its top's stripes cross it on every segment and
-its FLOW (0.6; 0.65 on level 4 and on the cyan strips of levels 6 and 7) carries them towards +x
+its FLOW (0.6; 0.65 on level 4 and on the cyan strips of levels 6 and 7) carries them toward +x
 or +z on both halves of a segment: the
 current runs on along a run, from wall to wall, a half-segment being about two whole stripes long.
 From the Obsidian tier the strip is on the `veins` layer at full scale instead, unlit and not
@@ -1809,7 +1809,7 @@ the top of a level's solid segment, the segment itself (rails included) on level
 0.60 to 0.74) and 6 to 10 (0.82, 0.87, 0.92, 0.98, 1.0), and on level 5 the low slab under its
 unoutlined field (about 0.35), so a level 5 wall is the lowest and every other level steps down
 to it, and otherwise of two adjacent levels the higher steps down to the lower. A piece takes a second mask, `lower_mask`, of
-the neighbours whose solid top is lower (the same bits, a subset of the mask). Only the outline
+the neighbors whose solid top is lower (the same bits, a subset of the mask). Only the outline
 differs; the body is the same whatever `lower_mask` says (each cap keeps its segment's paint
 and phase). The step's ink edge shows where its
 end stands above the lower wall; beside a post nearly as high as the step (an L4 segment next
@@ -1826,12 +1826,12 @@ levels 1 to 10 are 180, 242, 218, 250, 240, 260, 294, 310, 348 and 390 triangles
 its lower mask, and the merged outline against its pieces' with their steps). `build_barrier_wall`, which `BuildingModels.create("barrier_wall", level, 1, tier)` dispatches
 to, is the lone post (mask 0): the paint brush, a lifted wall and the gallery show it.
 
-The merged mesh keeps each piece's UV2 and colour, so PULSE, BLINK and FLOW work on wall pieces.
+The merged mesh keeps each piece's UV2 and color, so PULSE, BLINK and FLOW work on wall pieces.
 It takes a piece's opaque surface only, so a HOLO part is not allowed in a wall piece. The
-merged outline carries each piece's UV (its ink thinning), UV2 and colour as well, since
+merged outline carries each piece's UV (its ink thinning), UV2 and color as well, since
 `to_outline_arrays` writes all three, so a moving flag would move a piece's outline with its
 body; BOB and JITTER stay out of wall pieces all the same, because joined pieces must not move
-against their neighbours.
+against their neighbors.
 
 ## View states
 
@@ -1846,10 +1846,10 @@ surface wears a held copy of the hologram material, unchanged but for the hold.
 | State | What changes |
 | --- | --- |
 | Selected (`set_footprint(SELECTED)`) or lifted (`set_lifted(true)`, while dragged) | the outline instances take `ink_selected` (core gold); the footprint tile shows as before |
-| Placement ghost (`set_ghost(valid)`, from `PlacementController` as its spot is checked) | the body instances take `ghost_valid` or `ghost_invalid`: the toon shader with energy cyan or defence red mixed in at 0.65; the outline stays plain ink, though the ghost is lifted. `ghost_invalid` is on `toon_ghost.gdshader` and its outline on `ink_ghost.gdshader` (`MaterialKit.ink_over`) (`GHOST_OVER`): drawn 2.5 (`GHOST_LIFT`) nearer the camera along the view, which the orthographic camera does not see but the depth test does, so the ghost shows over the building that blocks it as one object, its faces hiding each other and its outline on it; and the red `INVALID` footprint tile is a shared material with no depth test (`MaterialKit.footprint_over`, made once at boot) (ID-15) |
+| Placement ghost (`set_ghost(valid)`, from `PlacementController` as its spot is checked) | the body instances take `ghost_valid` or `ghost_invalid`: the toon shader with energy cyan or defense red mixed in at 0.65; the outline stays plain ink, though the ghost is lifted. `ghost_invalid` is on `toon_ghost.gdshader` and its outline on `ink_ghost.gdshader` (`MaterialKit.ink_over`) (`GHOST_OVER`): drawn 2.5 (`GHOST_LIFT`) nearer the camera along the view, which the orthographic camera does not see but the depth test does, so the ghost shows over the building that blocks it as one object, its faces hiding each other and its outline on it; and the red `INVALID` footprint tile is a shared material with no depth test (`MaterialKit.footprint_over`, made once at boot) (ID-15) |
 | Under construction, first build or upgrade | the scaffold's pad and posts, and on them the site: the model of the level being built, solid up to the height built so far and a hologram above it, on its own site copies of its materials (**Construction site**); a construction drone works over it (**Construction drone**) |
 | Hit in battle (`set_flash(strength)`, from `BattleView` for a moment after a hit, by its share of the hull) | a heavy hit's (2): the body instances take `hit_flash`, the toon shader with white mixed in at 0.6 (`HIT_FLASH_MIX`); a light hit's (1): `hit_glint`, white at 0.22 (`HIT_GLINT_MIX`); the outlines stay plain ink |
-| Disabled in battle (`set_disabled(on)`, from `BattleView` while an EMP burst has the building disabled) | the body instances take `disabled`: the toon shader with grey (`DISABLED_GREY`) mixed in at 0.5; a hit's flash shows over it; the outlines stay plain ink |
+| Disabled in battle (`set_disabled(on)`, from `BattleView` while an EMP burst has the building disabled) | the body instances take `disabled`: the toon shader with gray (`DISABLED_GRAY`) mixed in at 0.5; a hit's flash shows over it; the outlines stay plain ink |
 
 A wall drawn by the merged wall mesh hides its own model, outlines included (`set_merged`), so a
 selected merged wall shows its footprint tile and no gold, and the merged outline stays plain ink.
@@ -1858,16 +1858,16 @@ building; the paint brush is a ghost and keeps plain ink.
 
 ## Environment
 
-The ground and everything round it, drawn in the buildings' language: a levelled, lit landing
+The ground and everything round it, drawn in the buildings' language: a leveled, lit landing
 plain inside a wilder landscape of the same ground, so the base reads as a settlement. `BaseView.setup`
 builds it all once; the terrain, the rocks and the outcrops come from `SeededRng` on
 `SCENERY_SEED` (7), so every base sits in the same landscape (`input-camera.md`, **BaseView**); a
 battle's field is the same landscape drawn from the battle's seed, and on a target planet one of its
-kind's (**A planet's land**). Its colours are a `GroundPalette`
+kind's (**A planet's land**). Its colors are a `GroundPalette`
 (`BaseView.palette`, given to `setup`): the home's, the roles below, for the base, the practice raid
 and any battle with no planet; a target planet's for a raid on one (**A planet's ground**, below).
 
-**The field** (`ground.gdshader`, on the 48×48 `PlaneMesh` at y = 0): one seamless levelled plain
+**The field** (`ground.gdshader`, on the 48×48 `PlaneMesh` at y = 0): one seamless leveled plain
 of regolith with natural marks scattered over it. Everywhere the ground is the plate tint covered
 at 60 % by the dust, with a fine grain drawn by the shader in world space, so it runs on unbroken
 across the field: two octaves of value noise at 6 and 12 repeats a cell, each 3.5 % either way, each
@@ -1882,14 +1882,14 @@ lighting live in `field_marks.gdshaderinc`, which the terrain shader shares.
 
 The marks come from the field texture, `assets/textures/field.png` (1024×1024, the image importer
 like the kit), an atlas of four tiles, 512 pixels square (128 a cell), tile q at column q % 2 and
-row q / 2. It holds weights, not colours, so the tints stay `MaterialKit` roles, and no light is
+row q / 2. It holds weights, not colors, so the tints stay `MaterialKit` roles, and no light is
 baked in:
 
 - R and G, the lean: the way the surface's normal leans across the tile, along its x and y, 0.5
   flat and 0 and 1 a full lean of −1 and +1. A dome leans out from its middle; a crater's wall
-  leans in, towards its centre.
+  leans in, toward its center.
 - B, ink.
-- A, tone: 0.5 neutral; below it mixes towards `FIELD_DARK` and above it towards `FIELD_LIGHT`,
+- A, tone: 0.5 neutral; below it mixes toward `FIELD_DARK` and above it toward `FIELD_LIGHT`,
   each in full at 0 and 1.
 
 Away from the marks every channel is flat, and marks keep 8 pixels clear of a tile's edges, so
@@ -1935,29 +1935,29 @@ their sides. The shader
 turns the tile's own coordinates into the variant's about its middle and samples the atlas with
 the gradients of the unturned coordinates, so the mipmap does not jump where tiles meet. It turns
 the stored lean back into the field's axes (the turn's transpose) and lights it from `sun_across`
-(`BaseView.SUN_ACROSS`, the key light's direction across the ground): where the lean towards the
-sun passes 0.25 it mixes towards `FIELD_LIGHT`, in full by 0.4, and away from it towards
+(`BaseView.SUN_ACROSS`, the key light's direction across the ground): where the lean toward the
+sun passes 0.25 it mixes toward `FIELD_LIGHT`, in full by 0.4, and away from it toward
 `FIELD_DARK` the same way. So however a tile lies, a crater's wall is lit on the side away from
-the sun and a pebble on the side towards it. Then the tone, then the ink. The tiles are only what
+the sun and a pebble on the side toward it. Then the tone, then the ink. The tiles are only what
 keeps the plain from repeating: there is no seam between them, no tint of their own, no grain of
 their own, and no made thing (patch, bolt or joint) among the marks.
 
 **The perimeter** (`boundary`, `_build_boundary`): a fence round the field in the buildings'
 language, with no gate.
 
-- **The kerb**: a concrete band (`CONCRETE_PAD`) 0.25 high and 0.35 wide, 1.1 outside the field's
-  edge (`CURB_GAP`), its top edges chamfered 0.05 and its corners cut at 45 degrees. The kerb stands
+- **The curb**: a concrete band (`CONCRETE_PAD`) 0.25 high and 0.35 wide, 1.1 outside the field's
+  edge (`CURB_GAP`), its top edges chamfered 0.05 and its corners cut at 45 degrees. The curb stands
   that far out so that from the camera no pylon covers a field cell at any zoom. The camera looks
   down 35 degrees along the view's diagonal, so a point h up hides the ground 1.43 h (h / tan 35)
   beyond it along the diagonal, 1.01 h across a side. A side pylon's cap, 0.98 up and 0.23 from the
-  pylon's middle to its edge, reaches 0.23 + 1.01 × 0.98 = 1.22 inwards, 1.25 with its ink line at
-  the closest zoom, which the pylons' middle line (`CURB_GAP` + half the kerb's width, 1.275)
+  pylon's middle to its edge, reaches 0.23 + 1.01 × 0.98 = 1.22 inward, 1.25 with its ink line at
+  the closest zoom, which the pylons' middle line (`CURB_GAP` + half the curb's width, 1.275)
   clears. At the corner nearest the camera the reach is along the diagonal: the corner beacon, 1.44
   up and 0.12 in radius, reaches 0.12 + 1.43 × 1.44 + 0.03 = 2.21 (the corner cap 2.09), while the
-  middle of the kerb's corner cut lies 1.31 from the field's corner, so each corner pylon stands 0.9
+  middle of the curb's corner cut lies 1.31 from the field's corner, so each corner pylon stands 0.9
   further out along the diagonal (`CORNER_PYLON_OUT`) on a chamfered concrete footing, 0.6 wide,
   that runs out to it from the cut.
-- **Pylons**: on the kerb's middle line, one every four cells along each side (where the field
+- **Pylons**: on the curb's middle line, one every four cells along each side (where the field
   texture's tiles meet) and one at each corner, on its footing out from the middle of the cut, 48
   on the 48×48 field (12 plates a side): a
   chamfered post 0.4 square and 0.9 tall on the plate layer in `HULL_MID`, a hazard-striped band
@@ -1965,14 +1965,14 @@ language, with no gate.
   the pylon's place round the loop over the count, so the pulse travels round the perimeter. The
   corner pylons stand 1.2 tall, turned across the cut, and carry a hazard yellow beacon (unlit,
   BLINK) in place of the lamp; at phases a quarter apart they flash in turn.
-- **The fence**: between each pylon and the next, following the kerb round its corners, a
+- **The fence**: between each pylon and the next, following the curb round its corners, a
   gunmetal rail (`ROD`, radius 0.03, not outlined) 0.75 up, below the pylons' caps, with a ball
-  joint of its radius at each of the kerb's eight bends, and under it, from the kerb's top to the
+  joint of its radius at each of the curb's eight bends, and under it, from the curb's top to the
   rail, an energy panel 0.5 tall: HOLO quads in `ENERGY` on the glow layer, built as a face each
   way since the hologram culls back faces, its scan bands drifting up and its dip phased a quarter apart from
   one side to the next. It is folded half way up into a shallow V in section (`FENCE_LEAN`): its
-  lower half leans 20 degrees in towards the field and its upper half 20 degrees out, the fold
-  mitred round the bends, so on every side one half faces the camera and the panel reads, where
+  lower half leans 20 degrees in toward the field and its upper half 20 degrees out, the fold
+  mitered round the bends, so on every side one half faces the camera and the panel reads, where
   a flat one would be seen nearly edge-on on the two sides nearest it. It is low and see-through,
   so the field's edge cells show through and over it.
 
@@ -1981,10 +1981,10 @@ and its outline. The body casts a shadow (the pylons are real masses; the transp
 none); the outline does not.
 
 **The terrain ring**: one indexed mesh from the field's edge to ±104, on a lattice of points 1
-unit apart within 54 of the centre and 2 apart beyond: 80 and 30 beyond the field's edge. A cell beside smaller ones fans out from
+unit apart within 54 of the center and 2 apart beyond: 80 and 30 beyond the field's edge. A cell beside smaller ones fans out from
 the point in the middle of its edge, so no point lies on another cell's edge. Its
-height function is flat out to 2.4 (`TERRAIN_FLAT`), about a unit past the kerb's outer face (1.45
-out), so the ground under the kerb and the corner footings is flat. From there
+height function is flat out to 2.4 (`TERRAIN_FLAT`), about a unit past the curb's outer face (1.45
+out), so the ground under the curb and the corner footings is flat. From there
 the relief rises to its full height by a distance out that wanders along the edge between 4 and
 11 units (`TERRAIN_BLEND_NEAR`, `TERRAIN_BLEND_FAR`, on a noise whose lattice is 4 units across), so no
 ramp, and no band of slope or shadow, runs straight along a side; and rubble, a noise 0.12 either
@@ -1999,11 +1999,11 @@ shapes:
   four drawn place today, at −33, 47 and 153 degrees round the field (on the 40×40 field the third
   lay at 140 degrees: the wider fine reach of the 48×48 field admits the 153-degree candidate the
   smaller one refused, which then crowds the 140-degree one out);
-- two irregular flat-topped mesas towards the far edge of the view, 4 to 6 above the dunes' crests,
+- two irregular flat-topped mesas toward the far edge of the view, 4 to 6 above the dunes' crests,
   with jagged rims, rough steep walls and feet that run out into the ground (below);
 - a meandering dry channel running out from near the field, away from the mesas.
 
-Each point's normal comes once from its lattice neighbours' heights, so the ring is smooth shaded
+Each point's normal comes once from its lattice neighbors' heights, so the ring is smooth shaded
 and the cel bands sweep across the dunes. The lattice runs on under the mesas, on the ground
 without them, and leaves out the cells a quarter unit or more inside the outer edge of a mesa's
 fillet.
@@ -2051,8 +2051,8 @@ sunk). The `environment` scenario checks that every point of the mesas' own geom
 sunk edge, and four points inside each triangle, lie on it within 0.02, that the geometry has no
 open edge but that edge and no degenerate triangle, and that the rim stays within 0.3 of the
 top. Each point is tinted by slope and place: `TERRAIN`,
-blended towards `TERRAIN_DARK` on crater floors and the shadow side of slopes over 18 degrees,
-towards `TERRAIN_LIGHT` on the lit side of slopes over 25 degrees, and towards `ROCK` on slopes
+blended toward `TERRAIN_DARK` on crater floors and the shadow side of slopes over 18 degrees,
+toward `TERRAIN_LIGHT` on the lit side of slopes over 25 degrees, and toward `ROCK` on slopes
 over 35 degrees (crater walls, mesa sides). The blends are soft over a few points, so the patches
 are rounded, not triangles; the mesas' walls are rock and their tops the plain tint. Its ink
 outline is a second mesh on the same points and normals, with the mesas' rim fins, so it inks the
@@ -2065,7 +2065,7 @@ space, by the slope of the smooth normal:
 
 - **Grain**: the field's, the same two octaves of value noise at 6 and 12 repeats a unit (3.5 %
   either way, each fading as its lattice falls under a pixel) and its 12-unit value noise at ±6 %,
-  on the field's own cells carried outwards, so the grain runs on unbroken under the curb.
+  on the field's own cells carried outward, so the grain runs on unbroken under the curb.
 - **Marks**, on flats and dunes: the field texture's atlas, projected from above in tiles 6 units
   square (the field's are 4), in `TERRAIN_LIGHT` and `TERRAIN_DARK`, lit by its lean against
   `sun_across` exactly as on the field. A tile's variant and whether it is mirrored come from its
@@ -2079,9 +2079,9 @@ space, by the slope of the smooth normal:
   along the height's contours, so they run across the slope, perpendicular to its fall. Each
   period (0.6 units on a 22-degree slope, about 0.75 at 16 degrees and 0.4 at 28, wandering by up
   to three and a half ripples either way on a value noise 5 units across) is a gentle side leaning
-  0.3 towards the fall and a steep side, the last 30 %, leaning 0.9 against it; a side leaning
-  towards the sun (as on the field's marks) mixes towards `TERRAIN_LIGHT`, one leaning away
-  towards `TERRAIN_DARK`, at 0.8. A thin ink line (1 px at a 720 px viewport height, at 60 % of
+  0.3 toward the fall and a steep side, the last 30 %, leaning 0.9 against it; a side leaning
+  toward the sun (as on the field's marks) mixes toward `TERRAIN_LIGHT`, one leaning away
+  toward `TERRAIN_DARK`, at 0.8. A thin ink line (1 px at a 720 px viewport height, at 60 % of
   the marks' ink) runs along the crest on its shaded side, broken into strokes on a value noise of
   each ripple's own. They fade out where a period falls under 3 px.
 - **Rock strata**, on steep faces (mesa and crater walls): the marks give way to them from 28
@@ -2095,7 +2095,7 @@ space, by the slope of the smooth normal:
   under 0.1), image y down the face, 4 units a tile. Its lean is lit from the sun in three
   dimensions (the key light 55 degrees up), so a band's top edge is lit (`ROCK_LIT`) and its
   underside shaded in `TERRAIN_DARK` (the faces' own tint is already `ROCK`, so a darker role
-  shows the underside); tone over 0.5 mixes towards `ROCK_LIT`.
+  shows the underside); tone over 0.5 mixes toward `ROCK_LIT`.
 
 The noise-chosen dust drifts the tint once had are gone: they were soft single-tone blobs.
 
@@ -2121,13 +2121,13 @@ where the rays pass under the ring's raised outer edge.
   between 2.4 and 7.4 units outside the field (`Biome.rubble`, `RUBBLE_ROCK_RADIUS`,
   `RUBBLE_ROCK_OUT`), eleven along each side, each in a stretch of the side of its own at a random
   distance out, so they spread evenly, form no line, and none comes within about half a unit of
-  the curb's outer face, the nearest centres about a unit past it. Each keeps clear of the craters,
+  the curb's outer face, the nearest centers about a unit past it. Each keeps clear of the craters,
   the mesas, the channel, the other rocks and the outcrops, and rests on the lowest ground under it, sunk by a fifth of its radius. They are in
   the rocks' mesh, and draw from the seed after the outcrops, so the rocks and the outcrops keep
   their places.
 - **Crystal outcrops**: six to ten clusters of three to seven shards, each a six-sided crystal 0.6
   to 2 units long leaning out from the cluster's middle, on the crystal layer, unlit, in the
-  palette's three shard colours (the home's: `CRYSTAL`, `METAL` and `ANTIMATTER`) in turn from a
+  palette's three shard colors (the home's: `CRYSTAL`, `METAL` and `ANTIMATTER`) in turn from a
   seeded start, outlined. No part of one comes
   within 4 units of the field; they keep off the mesas and out of the craters' bowls. One mesh with
   its outline; the body casts shadows.
@@ -2148,19 +2148,19 @@ unmeasured. Nothing runs per frame beyond the shaders.
 
 **A planet's ground.** A raid on a target planet (an expedition's battle, `BattleView.rival`) stands
 in the landscape of its target's seed, the planet's own (`RaidTarget.seed`, the setup's `seed`),
-drawn in that planet's colours: `GroundPalette.of_planet(seed)`, which asks the planet's plan for its
-ground colours (`PlanetModels.ground_colours(seed)`, **Planets**) and derives the landscape's roles
+drawn in that planet's colors: `GroundPalette.of_planet(seed)`, which asks the planet's plan for its
+ground colors (`PlanetModels.ground_colors(seed)`, **Planets**) and derives the landscape's roles
 from them by rule, so a replay of the setup stands on the same ground. Its shape, its ground's
 pattern and its scenery follow the planet's kind (**A planet's land**, below). An ocean world's
-field stands on its land, its second colour, and its sea, its base colour, is the liquid round it.
+field stands on its land, its second color, and its sea, its base color, is the liquid round it.
 The rule (`GroundPalette.derive`), in OKLCh (Oklab's lightness, chroma and hue):
 
 - every role keeps its place relative to the home's: the field's four roles and the terrain's three
-  move with the planet's ground colour against `TERRAIN`, the rocks' two (the scenery rocks, the
-  terrain's steep tint and its strata's lit edges) with its second colour against `ROCK`;
-- the hue turns by the planet colour's from the reference's; a ground hue within 0.07 turns of the
+  move with the planet's ground color against `TERRAIN`, the rocks' two (the scenery rocks, the
+  terrain's steep tint and its strata's lit edges) with its second color against `ROCK`;
+- the hue turns by the planet color's from the reference's; a ground hue within 0.07 turns of the
   deploy mask's red is first turned out to 0.07, to the side its own hue lies on, pink or coral
-  (`MASK_TURN`), and one within 15 degrees of yellow (OK hue 110) 18 degrees towards amber, eased out
+  (`MASK_TURN`), and one within 15 degrees of yellow (OK hue 110) 18 degrees toward amber, eased out
   by 30 (`YELLOW`, `YELLOW_WARM`), since yellow at a battlefield's lightness reads olive: a cream
   world gives warm sand, a yellow one gold;
 - the chroma scales by theirs, held to 0.4 to 0.6 of the role's (`C_SHARE`): a pale world's ground
@@ -2174,30 +2174,30 @@ The rule (`GroundPalette.derive`), in OKLCh (Oklab's lightness, chroma and hue):
   brings its contrast, the red's sRGB distance from the field's dust times the strength, to 0.6 of
   the home's, 1.6 times the home's strength at most (`MASK_CONTRAST`, `MASK_BOOST_MOST`); about 1.5
   on a pink or orange world, none on the home's;
-- the field's and the terrain's light tones lean 30 % towards the lit rock (`MARK_ACCENT`), so the
-  marks' lit sides carry a little of the second colour;
-- the outcrops glow in the planet's glow colour, held to OK-HSL saturation 0.55 to 0.9 and lightness
-  0.62 to 0.8, the same turned 0.06 round the hue, and the second colour lit.
+- the field's and the terrain's light tones lean 30 % toward the lit rock (`MARK_ACCENT`), so the
+  marks' lit sides carry a little of the second color;
+- the outcrops glow in the planet's glow color, held to OK-HSL saturation 0.55 to 0.9 and lightness
+  0.62 to 0.8, the same turned 0.06 round the hue, and the second color lit.
 
-A planet colour with no chroma to speak of (under 0.002: a grey, black or white; no plan makes one
-today) keeps the reference's hue (`GREY_CHROMA`), not one of float noise. A colour out of the
+A planet color with no chroma to speak of (under 0.002: a gray, black or white; no plan makes one
+today) keeps the reference's hue (`GRAY_CHROMA`), not one of float noise. A color out of the
 screen's gamut loses chroma until it fits. A planet's terrain takes a copy of the
-kit's terrain material with its three colours set (the base's landscape, kept while a battle runs,
-keeps the shared one); the rest are vertex tints and the ground's uniforms. A liquid's colours: a
-water's (a sea, a stream, a spore pool; `GroundPalette._water`) open sea is the colour it takes (the
+kit's terrain material with its three colors set (the base's landscape, kept while a battle runs,
+keeps the shared one); the rest are vertex tints and the ground's uniforms. A liquid's colors: a
+water's (a sea, a stream, a spore pool; `GroundPalette._water`) open sea is the color it takes (the
 planet's sea), its Oklab lightness held within 0.6 to 0.74 and its chroma at least 0.11
-(`SEA_LIGHTNESS`, `SEA_CHROMA`), so no sea reads as earth however dark or grey the planet's; its mid
+(`SEA_LIGHTNESS`, `SEA_CHROMA`), so no sea reads as earth however dark or gray the planet's; its mid
 water 0.06 lighter and its shallows 0.15 lighter, their chroma held (the shallows' 85 % of it), their
-hue turned 0.12 and 0.24 radians towards green-cyan (`SEA_TURN_TO`): depth told by a modest step in
-lightness and a small turn of hue, never by losing chroma; its foam the shallows 75 % towards white;
-lava the glow at OK-HSL lightness 0.68 at the shore and 0.84 out in it; a cloud sea's clouds in the mock-up's four colours, related to the
+hue turned 0.12 and 0.24 radians toward green-cyan (`SEA_TURN_TO`): depth told by a modest step in
+lightness and a small turn of hue, never by losing chroma; its foam the shallows 75 % toward white;
+lava the glow at OK-HSL lightness 0.68 at the shore and 0.84 out in it; a cloud sea's clouds in the mock-up's four colors, related to the
 planet's ground as its palettes' were (`CloudSea.setup`): the lightest the field's light tone 60 %
-towards white (`CLOUD_PALE`) and then 35 % more, the top clouds' body the terrain's light tone 10 %
-towards white, the lower layer's the field's own ground tone, and the darkest that tone half way to
+toward white (`CLOUD_PALE`) and then 35 % more, the top clouds' body the terrain's light tone 10 %
+toward white, the lower layer's the field's own ground tone, and the darkest that tone half way to
 the ink; every tone of the two layers is mixed from those four as the mock-up mixed it
-(`cloud_walk.gdshader`'s `paint_top` and `paint_lower`); its deep in the giant's own two colours at
+(`cloud_walk.gdshader`'s `paint_top` and `paint_lower`); its deep in the giant's own two colors at
 Oklab lightness 0.72 and 0.62, their chroma at least 0.08, a fifth of the way to the top's tone
-(`CLOUD_BANDS`, `CLOUD_HAZE`), then 60 % towards the land's dark (`CloudSea.DEEP_DARK`). Over 3,000 seeds
+(`CLOUD_BANDS`, `CLOUD_HAZE`), then 60 % toward the land's dark (`CloudSea.DEEP_DARK`). Over 3,000 seeds
 the ground roles run
 L 0.28 to 0.80 in OK-HSL (the hulls 0.91, the ink 0.13), and the mask keeps at least 0.47 of its
 contrast at home.
@@ -2205,14 +2205,14 @@ The sky's haze beyond the ring stays the home's violet.
 
 Another player's planet has no target's plan, only its hue, so a battle on it takes
 `GroundPalette.of_player(hue)`: the same rule from the planet's own dust and rock
-(`PlanetModels.player_colours(hue)`, `Builders.player_ground`'s), with the outcrops in the three
-resource colours, as they stand on the planet and on the home's land.
+(`PlanetModels.player_colors(hue)`, `Builders.player_ground`'s), with the outcrops in the three
+resource colors, as they stand on the planet and on the home's land.
 
 **A planet's land.** The land of a raid on a target planet follows the planet's kind
 (`PlanetModels.body_kind(seed)`, the ten bodies of **Planets**) in its shape, its ground's pattern
 and its scenery: a `Biome` (`src/game/biome.gd`) describes it, `Biome.of_planet(seed)` from the kind's
 rule with the rule's numbers (heights, spacings, the wind's direction, counts) drawn from the seed on
-a stream of its own, so two planets of a kind differ in more than colour and the same planet always
+a stream of its own, so two planets of a kind differ in more than color and the same planet always
 gives the same land. `Biome.new()` is the home's: the numbers the base's landscape has always been
 drawn with, its draws from `SCENERY_SEED` unchanged, so the base and the practice raid are what they
 were (the `raid_terrain` scenario logs their landscapes' hashes, the same as before). `BaseView.setup`
@@ -2236,12 +2236,12 @@ and outline as at home. What differs, by kind (`_relief`, the features, `_beyond
 | jungle | hills 8 to 11 high cut into terraces of real steps 1.9 to 2.5 high, each riser the last 14 % of its step (`TERRACE_TREAD`), steep enough to show a face; two or three gullies 3.4 wide carved down to a stream's bed 0.6 under the water's surface at −0.6 (`CHANNEL_BED`) | litter, 4 a tile: leaves, twigs, spores; root veins in the ink | 10 rocks |
 | giant | the field on a shelf of cloud: soft billows round it (two octaves of rounded puffs), the shelf's edge wandering 4 to 20 out, its cliffs falling 46 (`shore_drop`) through a cloud sea (**Liquids**) round −0.8, with islets of cloud | grit, the marks at 35 %; broad soft streaks 2.6 to 3.6 apart | none |
 | ice | glacier plates in steps of 1 to 1.5 (the tread 85 % of a step), crevasses cut 1.8 to 2.6 deep along one noise's zero lines from 5 out, their walls in the ice's own deep shade (below), pressure ridges 1 to 1.5 high along another's; a mesa or none | fractures (`ground_fractures.png`): plates, crack stars; crack veins in the ink | 15 rocks, no crystals |
-| molten | basalt plates in steps of 0.7 to 1 sunk 1.7 (`BASALT_SINK`) where the relief is full, the lowest under a lava sea at −0.5; pools sunk under it; two or three lava channels carved to a bed under it; two or three cones with craters (`_cone_profile`) | fractures; seams glowing in the lava's colour (veins lit from within, half as strong on the field) | 30 rocks |
-| crystal | geode terraces: five real steps 1.3 to 1.6 high rising outward in rings round the field, wobbling, each riser the last 20 % of its step (`GEODE_TREAD`), steep enough to show a face, the crystal clusters on the treads (the ground rising under 0.5 under one, `OUTCROP_TREAD`); two to four faceted pits (`Biome.faceted`, `_pit_profile`): six-sided, turned by a phase of their own, walls stepping down in three ledges to a flat floor 0.3 radii deep, no rim, their walls in the crystal colour (the steep tint), a glow pooled in their floors at −1 | fractures; light facet veins | 15 rocks, 10 to 14 crystal clusters 1.4 times the home's |
+| molten | basalt plates in steps of 0.7 to 1 sunk 1.7 (`BASALT_SINK`) where the relief is full, the lowest under a lava sea at −0.5; pools sunk under it; two or three lava channels carved to a bed under it; two or three cones with craters (`_cone_profile`) | fractures; seams glowing in the lava's color (veins lit from within, half as strong on the field) | 30 rocks |
+| crystal | geode terraces: five real steps 1.3 to 1.6 high rising outward in rings round the field, wobbling, each riser the last 20 % of its step (`GEODE_TREAD`), steep enough to show a face, the crystal clusters on the treads (the ground rising under 0.5 under one, `OUTCROP_TREAD`); two to four faceted pits (`Biome.faceted`, `_pit_profile`): six-sided, turned by a phase of their own, walls stepping down in three ledges to a flat floor 0.3 radii deep, no rim, their walls in the crystal color (the steep tint), a glow pooled in their floors at −1 | fractures; light facet veins | 15 rocks, 10 to 14 crystal clusters 1.4 times the home's |
 | shattered | blocks broken at faults into ledges (steps 1.6 to 2.4, the riser the last 7 %), chasms cut 3 to 4 deep from 5 out, two to four craters, one or two broken mesas | the home's craters; crack veins in the ink | 60 rocks |
 | fungal | fat swollen mounds 2.6 to 3.4 high with soft flanks, bulging ridges like something growing under the ground, sunken hollows with a soft rim round them, their floors under spore pools at −0.5; no strata on any face (`strata_strength` 0), so nothing reads as eroded rock | litter, 4 a tile; broad light mycelium veins, 5 to 6.5 across | none |
 
-An ice world's steep faces take its ice's own deep shade, not its second colour: its ground 0.18
+An ice world's steep faces take its ice's own deep shade, not its second color: its ground 0.18
 darker in Oklab L, at least 0.06 in chroma, its hue turned half way to blue (`ICE_DEEP`, `ICE_BLUE`),
 so a crevasse reads as a deep step of the ice under a pale lip. A land with a liquid carves its
 channels after its relief, down to a bed `CHANNEL_BED` under the surface (`_carved`): a jungle's
@@ -2275,14 +2275,14 @@ prop may stand wet, on a slope only if it may, clear of the mesas, the craters, 
 channels (but for a shore's or a lava edge's), the rocks, the outcrops and the props so far; and no
 landmark or mid prop stands in the field's corner nearest the camera within `NEAR_CORNER` (16), so
 nothing tall comes between the camera and the field. Each is one of the prop's three variants, built
-once a battle at scale 1 in the palette's colours (`SceneryModels.colours_from`), then turned about
+once a battle at scale 1 in the palette's colors (`SceneryModels.colors_from`), then turned about
 +Y (an arch with its span square to the camera's view, within 15 degrees, `_across_view`, so it reads
 as an arch and not a pillar), scaled by its role (`PROP_SCALE`: a landmark 1.3 to 1.8, a mid 1.1 to
 1.5, a small 1.3 to 1.5, a low
 1 to 1.4) and stood on the lowest ground under it; every prop's arrays are merged into one body (it
 casts shadows) and one outline: two draws for all of a land's props. Merged at one origin, the copies
 would share one `Surf.SPREAD` clock and, a variant's parts sharing their phases, bob, pulse and
-flicker in step; so each copy's parts take a phase shift of its own (the colour's alpha byte moved a
+flicker in step; so each copy's parts take a phase shift of its own (the color's alpha byte moved a
 random number of the 254 steps round its cycle, `PHASE_STEPS`). `prop_spots` keeps each one's (x, z,
 footprint, its index in the kind's props) and `prop_phases` its shift.
 
@@ -2293,10 +2293,10 @@ and shattered worlds, the three new atlases holding none: grit is grains, pebble
 cracks, litter leaves, twigs and spores, fractures three- to five-cornered plates, crack stars and
 shards; the three new atlases are the field texture's layout and
 channels, `tools/gen_textures.gd`'s `_draw_ground`), at `marks_strength` (the home's 1). Over them,
-on the field's cells carried outward so they run on under the kerb: ripples, crests across the wind
+on the field's cells carried outward so they run on under the curb: ripples, crests across the wind
 `ripple.y` apart, a dark band `ripple.z` of the period wide and a light one after it, wandering
 `ripple.w` periods on a value noise and broken into strokes; and veins, the zero lines of two value
-noises thickened to a share of their range, in the ink, a light tone (the field's light 35 % towards
+noises thickened to a share of their range, in the ink, a light tone (the field's light 35 % toward
 white) or the glow, lit from within (`EMISSION`) when they glow. Both fade out before their lines fall
 under a pixel or two.
 
@@ -2304,7 +2304,7 @@ under a pixel or two.
 the field: a sea (ocean, giant) has a flat square ring from the field's flat border out to
 `TERRAIN_EXTENT`, all of it deep, and over it, a hundredth higher, a strip on the terrain's own lattice
 cells wherever part of a cell is under the surface and part within 1.7 of it (`LIQUID_SHALLOW`), each
-point carrying how deep the ground lies under it in its colour's alpha (3 units at 1, lava's 2:
+point carrying how deep the ground lies under it in its color's alpha (3 units at 1, lava's 2:
 `LIQUID_DEPTH_RANGE`, `LAVA_DEPTH_RANGE`), so the depth's bands and the shore follow the land exactly; a
 liquid only in hollows (lava, a jungle's streams, a fungal world's spore pools, a crystal world's
 glowing pit floors) has the strip alone, on every wet cell. Lit by the toon's `light()`, its bands and
@@ -2316,11 +2316,11 @@ the lines thicken where they join), B the foam's scallops (a round bump a cell),
 A gas giant's cloud sea is no sheet at the liquid's level: it is drawn over the view from pictures of
 its own (below).
 
-- **Water** (a sea, a stream, a spore pool): the sea's own colour, in flat bands by depth that follow
+- **Water** (a sea, a stream, a spore pool): the sea's own color, in flat bands by depth that follow
   every shore, islet and stack as contours: a foam line about 0.1 deep, its outer edge scalloped
   (the marks' bumps, 20 units a tile) and lapping in and out on the clock, with a thin ink edge where
   it meets the land; pale shallows to 0.55, a lighter mid to 1.5, the open sea beyond; two or three
-  foam rings, depth contours 0.22 apart, running in towards the shore out to 0.75 deep; over it all
+  foam rings, depth contours 0.22 apart, running in toward the shore out to 0.75 deep; over it all
   the caustic net, thin pale lines joining into cells of varied size, about 2 to 6 units across (28
   units a tile), in two layers at different scales that drift against each other and bend on one slow
   noise, under a pixel wide at the widest zoom; its strength varies in broad patches on that noise
@@ -2332,7 +2332,7 @@ its own (below).
   of Cumulus Sea over the darker lower layer of Drawn Wind, the lower layer rising and falling. The
   rule for it: the reference mock-up is the specification, its method included. So the
   clouds' shapes and light are the mock-up's own arithmetic (a solid a ray is walked through, lit by
-  six looks round the place it meets, a look ahead for a crease and steps towards the sun for a
+  six looks round the place it meets, a look ahead for a crease and steps toward the sun for a
   shadow), and what is the game's own is when it is worked out: once, when the planet is built,
   into pictures, so that a frame only looks things up. The camera never turns and the clouds' sun
   never moves, which is what lets a view of them be kept.
@@ -2374,7 +2374,7 @@ its own (below).
     other); the top clouds' shadow on themselves and
     on the lower layer (one picture, 1024², the second taken at 16 under the zero and slid along
     the sun's ray to the place); the lower layer's shadow on itself (1024²), which darkens its
-    troughs and dips; and how far towards the sun the land's edge lies from every point (512²),
+    troughs and dips; and how far toward the sun the land's edge lies from every point (512²),
     which gives the land's shadow on both layers with one read. (The lower layer's own shadow was
     worked out by every build and shown by none until a comparison with it off and on showed it
     missing: on the development Mac the renderer hands a canvas shader eight textures and no more, a
@@ -2386,7 +2386,7 @@ its own (below).
     lies past the shelf's edge (`BaseView.shore_out`, 192 cells a side over 128 units each way).
   - **How the pictures are kept** (`CloudSea._drawn`, `_advance`): 8 bits a channel, every one. A
     height takes two channels, whole steps and what is left of a step (`split8` in
-    `cloud_maths.gdshaderinc`), so a smooth lookup still adds up; a view's heights, read a texel at
+    `cloud_math.gdshaderinc`), so a smooth lookup still adds up; a view's heights, read a texel at
     a time, are packed exactly (`packed16`). Each picture is drawn in a SubViewport of its own,
     read back, and kept as a plain texture of only the channels it fills, the SubViewport freed:
     the renderer gives every SubViewport a depth buffer, a third to a half of its memory, which a
@@ -2410,9 +2410,9 @@ its own (below).
     its facing and crease are taken there by the mock-up's looks (a gentle slope's from the rise's
     picture, above), its shadows read. A ray that
     misses the top clouds meets the lower layer the same way, its light and crease read from its
-    sheet. The colours are the mock-up's tones, flat steps with one-pixel edges. `cloud_draw.gdshader`
+    sheet. The colors are the mock-up's tones, flat steps with one-pixel edges. `cloud_draw.gdshader`
     then puts the picture on the screen as one quad over the whole view: the mock-up's ink, a line
-    where the height the rays met breaks between a pixel and its neighbours (strong round the top
+    where the height the rays met breaks between a pixel and its neighbors (strong round the top
     clouds, faint on the lower layer), and each pixel at the depth its ray met the cloud, so the
     land, the buildings and the troops stand in front of it wherever they are nearer.
   - **Light**: the clouds are lit by the mock-up's sun (`CloudSea.SUN_BY_SCREEN`, 40 degrees up,
@@ -2422,7 +2422,7 @@ its own (below).
   - **Motion**: the top clouds slide along the wind 0.45 units a second and the lower layer 0.15.
     Nothing changes shape: the mock-up's slow boil was given up for the cost.
   - **The deep** (`BaseView._build_deep`; liquid.gdshader's mode 2): a flat ring 29 under the
-    liquid's level (`DEEP_DROP`) in the giant's two colours in long soft bands streaming with the
+    liquid's level (`DEEP_DROP`) in the giant's two colors in long soft bands streaming with the
     wind and wound round two eddies; one texture tap. The lower layer has no holes, so it shows only
     for the three frames in which the pictures are made (and at the widest zoom the sky shows past
     its far corners for those frames; a battle opens nearer). The camera keeps the sea's depth in view: a
@@ -2491,18 +2491,18 @@ say what a planet will be without building it:
 | `target(seed, radius, band, kind, cleared)` | a raid target's planet of `radius` (the screen passes `target_radius(seed)`; clamped to `TARGET_RADII`, 0.4 to 1.3, the range the kit is drawn for, everything on it, the colony included, keeping its proportion to the radius across it), its look from `seed`, fortified by `band` (`"easy"`, `"even"`, `"hard"`), dark and smoking when `cleared`; `kind` names the node. What it holds is not drawn: its label and sheet say it |
 | `player_data(seed, radius, cc, hue)` | another player's planet of `radius` at their Command Center (**Another player's planet**), as arrays for `node(data)`; any thread. `player_reach(radius)` is its reach |
 | `target_radius(seed)` | the radius the seed's planet is drawn at, world units, 0.45 to 1.25 (`TARGET_SIZES`) |
-| `target_reach(seed, radius)` | how far anything of that planet at `radius` reaches from its centre over its whole motion, world units (below) |
-| `ground_colours(seed)` | that planet's ground colours, [ground, second, glow], from its plan alone (`Builders.ground_colours`): its base colour; its second colour (an ice, molten or crystal world, which has no second ground, its feature colour); its feature colour. A raid on it draws its landscape from them (**A planet's ground**) |
+| `target_reach(seed, radius)` | how far anything of that planet at `radius` reaches from its center over its whole motion, world units (below) |
+| `ground_colors(seed)` | that planet's ground colors, [ground, second, glow], from its plan alone (`Builders.ground_colors`): its base color; its second color (an ice, molten or crystal world, which has no second ground, its feature color); its feature color. A raid on it draws its landscape from them (**A planet's ground**) |
 | `SpaceBackdrop.make(seed, extent)` | the sky of `seed` behind the system (**The backdrop**, below), on a quad `SpaceBackdrop.DEPTH` (6) below the system's plane, `extent` units from the origin each way along x and z |
 
 `SUN` is the direction the system's one light shines along (0.55, −0.60, −0.58): from the upper left
 of a camera looking down from +Z and from behind it, so the side of a planet the camera sees is lit,
 its pole in the lit band, and its terminator a crescent of the mid and shadow bands down its right
-side, the shadow band's halftone in it. `SpaceBackdrop.SPACE` (`27234F`) is the colour of empty space, the
+side, the shadow band's halftone in it. `SpaceBackdrop.SPACE` (`27234F`) is the color of empty space, the
 backdrop's and the one the system view clears to.
 
-**Reach.** Every node carries `REACH_META`, how far from its centre anything of it reaches over its
-whole motion, worked out from its vertices (every part turns about the centre; a bobbing part, the
+**Reach.** Every node carries `REACH_META`, how far from its center anything of it reaches over its
+whole motion, worked out from its vertices (every part turns about the center; a bobbing part, the
 halo, counts its 0.08 rise). Placement spaces planets by their reach: a target's is
 `target_reach(seed, radius)`, worked out from the seed's plan alone (below) as a share of the radius
 (the body's features, its colony and smoke, its ring or belt, its moons' orbits; about 1.3 to 2
@@ -2521,7 +2521,7 @@ choice comes from `SeededRng` on the seed (the home planet's on a fixed seed of 
 **The shell.** A planet is a geodesic shell: the icosahedron's twenty faces cut into `frequency`²
 triangles each and pushed onto the sphere (frequency 6 at home, 720 faces; 5 on a target, 500; 2 on
 a moon, 80; 1, the bare icosahedron, on a shattered world's chunk), each face painted on its own on
-the flat layer from the body's palette by the features over its middle, so colours meet along facet
+the flat layer from the body's palette by the features over its middle, so colors meet along facet
 edges: the geometric comic look, flat-shaded,
 a normal a facet. A rocky shell's corners are pushed in and out a few hundredths of its radius by a
 field of a few plane waves from the seed, the same for every face sharing a corner, so it stays
@@ -2541,7 +2541,7 @@ and its arrays scaled to `HOME_RADIUS`.
 **The home planet.** Its ground is the base's: the shell in `TERRAIN` with patches of `FIELD_LIGHT`
 and `FIELD_DARK`, craters with `TERRAIN_DARK` floors pressed in and `TERRAIN_LIGHT` rims, mesas in
 `ROCK` and `ROCK_LIT` raised, and the base's three outcrops (crystal, metal and antimatter shards)
-out on the plains; it alone wears the violet as its body colour, and only it and another player's
+out on the plains; it alone wears the violet as its body color, and only it and another player's
 planet have a built ring.
 Round its pole the colony, in the tier of its Command Center level (`BuildingModels.tier_for_cc`),
 and round it what it has built; each level adds a step that reads when the planet is small:
@@ -2574,9 +2574,9 @@ triangles, 1.51 to 1.59 of the radius out, outside the built ring, facing the sy
 and what does not show at a target's size is left out: the lamps, the sheds, the tubes, the mast and
 the cannon. Its ground is one hue (`Builders.player_ground`): bright and saturated (saturation 0.68 and
 value 0.96 before `_lit`), its light and dark tones a few hundredths of the wheel either way, its rock
-paler, all under the planets' two colour rules, so none is violet, grey or grim. The hue comes from the
+paler, all under the planets' two color rules, so none is violet, gray or grim. The hue comes from the
 user id (`hud.md`, **Players**), and the seed, made from it too, lays out the craters, mesas, plains and
-outcrops, so two players' worlds differ in more than colour. It is drawn at a target's size (0.9,
+outcrops, so two players' worlds differ in more than color. It is drawn at a target's size (0.9,
 against the home planet's 1.2). Its reach is the home planet's in proportion and the halo's bob, 1.6
 times its radius and 0.08.
 
@@ -2593,7 +2593,7 @@ seeds a level (the `player_targets` scenario):
 | Triangles | 590 | 636 | 696 | 746 | 854 | 946 | 1,026 | 1,058 | 1,064 | 1,086 |
 
 **Target planets.** A target's seed, mixed (`Sector.mix` with `PLAN_SALT`) and run on four draws so
-neighbouring seeds part at once, gives its **plan** first (`Builders.plan`): its body, its size, its
+neighboring seeds part at once, gives its **plan** first (`Builders.plan`): its body, its size, its
 palette, its tilt and its modifiers, each drawn on its own so they multiply; then the build draws its
 colony, its orbiters, its shell and its features from the same stream. `target_radius` and
 `target_reach` replay only the plan. Ten bodies, a tenth of the seeds each, each with its own seeded
@@ -2601,35 +2601,35 @@ counts, sizes and places of its features:
 
 | Body | Size | Ground | Standout features |
 | --- | --- | --- | --- |
-| Rock | 0.45 to 0.8 | patched in its three tones, relief | three to six craters, a raised rim round a pool glowing in the feature colour (some floored in the second colour), two to four small dry ones |
-| Desert | 0.6 to 1.0 | five to nine wavering bands of its tones and second colour, canyons pressed in along a ridged field | two to four flat-topped mesas, up to two oases glowing in a ring of the second colour |
-| Ocean | 0.7 to 1.1 | a glossy sea in its base, deeper in its dark, continents and islands of its second colour rising from it, beaches in its light, the colony on land | one to three atolls, a glossy reef round a glowing lagoon |
-| Jungle | 0.65 to 1.05 | patched in its tones, glossy swamps of its second colour | four to seven clumps of two or three round tree tops, shaded smooth |
-| Giant | 0.9 to 1.25 | seven to eleven wavering bands of its tones and second colour, no relief | its storm eye, a great storm glowing in a rim of its dark or second colour, up to two smaller |
-| Ice | 0.55 to 1.0 | glossy pale ground, polar caps, cracks in its dark | four to six clusters of two or three ice shards in the feature colour |
-| Molten | 0.55 to 0.95 | a dark crust of its tones cracked with lava seams and small seas glowing in the feature colour | two to four volcanoes, calderas glowing and plumes in the second colour over them, one or two lava lakes |
-| Crystal | 0.55 to 0.95 | rock of its tones veined in its dark | three to six clusters of three or four spires in the feature colour (or mixed with the second) |
-| Shattered | 0.45 to 0.75 | rock split by glowing faults in the feature colour along dark chasms pressed in, corners pushed far in and out | broken open: a hole in its shell 68 to 74 degrees from the pole on the side the camera sees (the world does not turn), rimmed in its dark, shows its core glowing in the feature colour, and the chunk that broke away (0.16 to 0.2 of the radius) floats out over one side of the hole, clear of the rim all round, so the hole glows beside it, its broken face glowing, a fragment or two over the other side |
-| Fungal | 0.6 to 1.05 | pale ground spotted with big polka dots of its second colour rimmed in its light | three to five giant mushrooms, stalks in its light under caps in the feature colour |
+| Rock | 0.45 to 0.8 | patched in its three tones, relief | three to six craters, a raised rim round a pool glowing in the feature color (some floored in the second color), two to four small dry ones |
+| Desert | 0.6 to 1.0 | five to nine wavering bands of its tones and second color, canyons pressed in along a ridged field | two to four flat-topped mesas, up to two oases glowing in a ring of the second color |
+| Ocean | 0.7 to 1.1 | a glossy sea in its base, deeper in its dark, continents and islands of its second color rising from it, beaches in its light, the colony on land | one to three atolls, a glossy reef round a glowing lagoon |
+| Jungle | 0.65 to 1.05 | patched in its tones, glossy swamps of its second color | four to seven clumps of two or three round tree tops, shaded smooth |
+| Giant | 0.9 to 1.25 | seven to eleven wavering bands of its tones and second color, no relief | its storm eye, a great storm glowing in a rim of its dark or second color, up to two smaller |
+| Ice | 0.55 to 1.0 | glossy pale ground, polar caps, cracks in its dark | four to six clusters of two or three ice shards in the feature color |
+| Molten | 0.55 to 0.95 | a dark crust of its tones cracked with lava seams and small seas glowing in the feature color | two to four volcanoes, calderas glowing and plumes in the second color over them, one or two lava lakes |
+| Crystal | 0.55 to 0.95 | rock of its tones veined in its dark | three to six clusters of three or four spires in the feature color (or mixed with the second) |
+| Shattered | 0.45 to 0.75 | rock split by glowing faults in the feature color along dark chasms pressed in, corners pushed far in and out | broken open: a hole in its shell 68 to 74 degrees from the pole on the side the camera sees (the world does not turn), rimmed in its dark, shows its core glowing in the feature color, and the chunk that broke away (0.16 to 0.2 of the radius) floats out over one side of the hole, clear of the rim all round, so the hole glows beside it, its broken face glowing, a fragment or two over the other side |
+| Fungal | 0.6 to 1.05 | pale ground spotted with big polka dots of its second color rimmed in its light | three to five giant mushrooms, stalks in its light under caps in the feature color |
 
 The sizes are world units (`BODY_SIZES`), drawn evenly: giants large, rocks and shattered worlds
 small, a wide overlap, the mean of all 0.79 (`target_radius`). Every body's features stand within its
 `BODY_TOP` (1.07 to 1.32 of the radius, a shattered world's chunk 1.48), which the `planet_budget`
 scenario checks over 5,000 seeds; what orbits starts outside it.
 
-**Colour is variety.** A target's palette comes from its seed, not its loot (its label and sheet say
+**Color is variety.** A target's palette comes from its seed, not its loot (its label and sheet say
 what it holds): a hue anywhere round the wheel but the home planet's violet, the body's own range of
 saturation and value for its base (`BODY_TONES`: pale and bright for ice, deep for a molten crust,
 pastel for a giant or a fungal world), a light and a dark tone of it, and one of five families
-(`FAMILY_HUES`: complement, split, triad, square, analogous) setting the hues of its feature colour,
-saturated and bright, and its second colour, which paint its standout features, its second ground and
-its rings. Two rules hold every colour (`_tone`): none more saturated than 0.18 takes a hue between
+(`FAMILY_HUES`: complement, split, triad, square, analogous) setting the hues of its feature color,
+saturated and bright, and its second color, which paint its standout features, its second ground and
+its rings. Two rules hold every color (`_tone`): none more saturated than 0.18 takes a hue between
 0.60 and 0.82 (`HOME_HUES`, round the home planet's 0.62 to 0.69; one landing there is pushed to the
-nearer edge), so no target is taken for the home planet; and none is grim or grey, at least 0.32 in
-value and, darker than 0.88, at least 0.3 in saturation. A body's base colour, the one its lit band
+nearer edge), so no target is taken for the home planet; and none is grim or gray, at least 0.32 in
+value and, darker than 0.88, at least 0.3 in saturation. A body's base color, the one its lit band
 shows most, is at least 0.3 in luminance (`LIT_LEAST`; `_lit` raises its value, then pales it, so a
 blue or a slate never makes a murky planet: the darkest of 2,000 are saturated crimsons and
-raspberries, `AF2D63` at 0.30), and a molten world's lava, its feature colour, outshines its crust
+raspberries, `AF2D63` at 0.30), and a molten world's lava, its feature color, outshines its crust
 by at least 0.25 in luminance (`_hot` takes it to full value and pales it, white-hot, where it does
 not). Over 2,000 seeds the base hues fill every
 twelfth of the wheel outside the violet, none more than 12 % (the `planet_gallery` scenario).
@@ -2638,11 +2638,11 @@ twelfth of the wheel outside the violet, none more than 12 % (the `planet_galler
 
 | Modifier | Odds | What |
 | --- | --- | --- |
-| Ring | 25 % | one band (half of them) or two with a gap, natural dust and ice in two of its light, second, softened feature and lightened base colours, glossy, from just past its features to at most about 1.9 radii, tilted 18 to 40 degrees (26 at most over clouds) away from the camera's side so it shows as a ring, not a halo; drifting |
+| Ring | 25 % | one band (half of them) or two with a gap, natural dust and ice in two of its light, second, softened feature and lightened base colors, glossy, from just past its features to at most about 1.9 radii, tilted 18 to 40 degrees (26 at most over clouds) away from the camera's side so it shows as a ring, not a halo; drifting |
 | Debris belt | 12 % of those without a ring | nine to thirteen tumbling rocks in its tones on the ring's plane, drifting |
-| Moons | none 55 %, one 30 %, two 15 % | each 0.16 to 0.32 of the radius alone (0.24 at most in a pair; the least larger on small planets), a small shell of its own colour (any hue but the violet) with one or two big dark craters rimmed in its light, inked, on an orbit tilted up to 25 degrees, 1.5 to 2.19 radii out, clear of a ring and of the other moon, a lap in 20 to 60 s, the inner one faster, one in four the other way; where a ring leaves too little room the ring narrows, then the moons shrink, and a pair that would shrink under 0.12 keeps one |
+| Moons | none 55 %, one 30 %, two 15 % | each 0.16 to 0.32 of the radius alone (0.24 at most in a pair; the least larger on small planets), a small shell of its own color (any hue but the violet) with one or two big dark craters rimmed in its light, inked, on an orbit tilted up to 25 degrees, 1.5 to 2.19 radii out, clear of a ring and of the other moon, a lap in 20 to 60 s, the inner one faster, one in four the other way; where a ring leaves too little room the ring narrows, then the moons shrink, and a pair that would shrink under 0.12 keeps one |
 | Clouds | 40 % of rocks, deserts, oceans and jungles | three to five streaks of two or three flat, faceted, inked near-white lenses along their latitude, between 36 and 52 degrees from the pole just over its features, drifting round faster than it turns |
-| Polar caps | 35 % of all but giants, ice and molten worlds | pale caps of the feature colour's hue, 22 to 38 degrees, ragged |
+| Polar caps | 35 % of all but giants, ice and molten worlds | pale caps of the feature color's hue, 22 to 38 degrees, ragged |
 | Tilt | every target | its whole body leans up to 25 degrees any way, its colony still on the lit side the camera sees |
 
 The variety check of the `planet_gallery` scenario reads 2,000 plans: every body at 9.0 to 10.6 %,
@@ -2654,7 +2654,7 @@ of the 19,900 pairs of seeds 1 to 200, 15 share body, family, ring bands, moons 
 **The rival colony** stands round a target's pole (on a planet under 0.55 it spreads no further round
 the pole than on one of 0.55): on an easy target two domes, a mast and two sheds;
 on an even one three domes, the tower with the gold ring, the sheds, a landing pad and a turret; on a
-hard one three red turrets and a hazard-striped defence ring round them as well. It is built in the
+hard one three red turrets and a hazard-striped defense ring round them as well. It is built in the
 Base tier's paint (orange domes on cream drums) in the body mesh's second surface on
 `MaterialKit.rival()`, which tints it the rival faction's teal and verdigris as the outposts wear it.
 Cleared, it is dark (hull dark domes, gunmetal drums, its lamps gone) under a scorched cap, with two
@@ -2701,7 +2701,7 @@ from the core out flat steps of 100, 75 and 50 % of its densest (`GAS_STEPS`, ea
 density, their edges antialiased), then a halftone of the thinnest step out to nothing
 (`GAS_STIPPLE`), so the stars and the layers behind show through its middle band and faintly through
 the core of a thin one. Where the gas is thin its tones show lighter (`GAS_LIFT`), so a dark cloud's
-veil keeps its colour rather than vanishing. A cloud's size, place and clear circle are given for the middle plane and scaled by its own
+veil keeps its color rather than vanishing. A cloud's size, place and clear circle are given for the middle plane and scaled by its own
 plane's `PLANE_SCALE`, so the clouds look alike in size on the screen whatever their depth. At the
 opening framing they change 10 to 24 % of the screen (their halftone edges let most of it through).
 
@@ -2712,9 +2712,9 @@ in `src/game/models/sky_features.gd`, photographed once by the `bake_sky_feature
 none is ever drawn in the world or costs a frame but its picture. Each is seen from the system
 camera's angle under the system's light (`PlanetModels.SUN`, `SystemView.SUN_ENERGY`, the world's
 ambient), orthographic, at four times its cell's size with MSAA, its ink line 2.6 px of the final
-picture (a far world's faded 55 % towards the sky), and scaled down; the render is premultiplied (its
-edge resolved against the clear black), so the bake divides its colour by its alpha into the straight
-alpha the sky blends with, and carries its edge colours six texels out into its clear texels (the rest
+picture (a far world's faded 55 % toward the sky), and scaled down; the render is premultiplied (its
+edge resolved against the clear black), so the bake divides its color by its alpha into the straight
+alpha the sky blends with, and carries its edge colors six texels out into its clear texels (the rest
 `SPACE`), so neither the blend nor the mipmaps darken its edge. The animation clock is held at
 `BAKE_CLOCK` (0 s) while the pictures are taken, so a world's spin and its ring's drift are
 photographed at the same phase by every bake (two bakes agree texel for texel); the worlds' cells in
@@ -2729,9 +2729,9 @@ eighth never blend one picture into the next; no picture touches its cell's bord
 
 | Feature | Pictures | What |
 | --- | --- | --- |
-| Ringed world | 8 (`WORLD_SEEDS`) | a target planet of the system's own kit (`PlanetModels.world_data`: the target's builder without its colony), each a seed whose plan has a ring and no moon, a different body each (giant, molten, ocean, ice, fungal, desert, rock, crystal), framed `WORLD_FRAME` (2.1) of its radius each way, its ink faded towards the sky |
-| Spiral galaxy | 8 (`GALAXIES`) | a disc of radius 1 leaned back from the view (8 to 42 degrees) and turned about the camera's line of sight (-30 to 34 degrees, so its long axis slopes), each family twice at other turns, tilts and arm counts: a glow of two flat lifted tones; a domed nucleus (`NUCLEUS_RADIUS` 0.2) in three unlit steps of its glow, each a dome a little taller, smaller and shifted towards the system's light (`NUCLEUS_STEPS`: the bulge, the bulge going half way to the heart, the pale heart, each in the glow's own hue and brighter than the one under it), so the heart lies where the light falls and every step's edge is a smooth curve; round it a round halo (`HALO_RADIUS` 0.27) going from the bulge towards the pale; two to four arms as raised ridges, each rooted under the nucleus, narrow, widening out of it along its curve (`ROOT_WIDTH` to its whole by `WIDE_AT`) and flared where it leaves the halo (`ROOT_FLARE`), so its edges meet the halo's rim along a curve, in the halo's colour over the halo (so no line, edge or step marks where arm and core meet), then in `BLEND_STEPS` unlit steps from the halo's colour to its own lit and shaded tones, then its own faces, which take a lit or a shaded tone by the system's light, its ink line growing in after the glow; it keeps its width over most of its length and tapers over its outer third (`TAPER`) to a sharp wedge, its ink thinning out over the last stretch (none where it would be thinner than `INK_LEAST`, as a line of no width fights its face), so the point is the arm's colour; a bright crest along each ridge's inner part and a dark dust lane beside it, each swelling and narrowing to nothing, star knots along it; cool blue-violet, warm gold-rose, teal and lilac; framed `GALAXY_FRAME` (1.06) |
-| Comet | 6 (`COMET_COUNT`; `tools/gen_comets.gd`'s `COMETS`: three colours, blue, mint and amber (`LOOKS`), by two ice caps, each with a rock of its own rolled from its seed) | not a model and not baked: `tools/gen_comets.gd` works every pixel of its picture out by the arithmetic of the reference mock-up, and writes it into its cell of the sheet (`$GODOT --headless --path . -s res://tools/gen_comets.gd`, a few seconds, byte for byte the same every run; a bake carries the comets' cells over as they stand). In its cell (480×112, the head's middle at 422, 52, the head 17 pixels round): the outer cloud, in the comet's deeper colour, which starts `OUTER_FRONT` (1.55) head radii in front of the head with a rounded nose, `OUTER_HALF` (1.3) head radii each side at the head, widens to about 2.55 by the tail's end and fades to nothing along it; the bright cloud round the head, white-hot, reaching about 1.55 head radii ahead of the head's middle, 2.6 behind and 1.5 across; the inner cloud, white-hot at the head turning to the comet's light colour, `INNER_HALF` (0.9) of the head's radius where it leaves the head, tapering to a point over the look's `inner` share of the tail, at full strength over its first 30 %, then fading smoothly to its tip, solid through its middle 40 % and soft to its edges; the tail about 23 head radii long, bending gently; the head, a round-ish rock, the space inside `ROCK_CUTS` (46) flat cuts whose facings are spread evenly over a sphere and jittered, each at its own distance, squashed a little and turned to the camera, so its sides are uneven polygons and its outline stays round, in four flat steps of the look's three rock tones by a sun ahead and above, its back lit by the bright cloud; over it the ice, a shell `ICE_THICK` proud of the rock kept inside a ring of slanted cuts round `CAP_AXIS` (the cap) and inside smaller rings leaning out from it (its tongues), chipped into facets that take white, a pale and a mid tint by a side light: cap A with three tongues, cap B heavier with four; a thin ink line round the head and where ice meets bare rock; and the bright cloud once more over the head at `VEIL` (0.7), strong over the head, so the head sits inside the light. The clouds are sampled once a pixel and the head's box sixteen times, since only the head has hard edges; a clear texel takes the outer cloud's colour. The rolls come from `SeededRng`. Its head is `COMET_HEAD_AT` (0.88) of the way along its picture, which spans `COMET_FRAME` (0.6) of the comet's length each way |
+| Ringed world | 8 (`WORLD_SEEDS`) | a target planet of the system's own kit (`PlanetModels.world_data`: the target's builder without its colony), each a seed whose plan has a ring and no moon, a different body each (giant, molten, ocean, ice, fungal, desert, rock, crystal), framed `WORLD_FRAME` (2.1) of its radius each way, its ink faded toward the sky |
+| Spiral galaxy | 8 (`GALAXIES`) | a disc of radius 1 leaned back from the view (8 to 42 degrees) and turned about the camera's line of sight (-30 to 34 degrees, so its long axis slopes), each family twice at other turns, tilts and arm counts: a glow of two flat lifted tones; a domed nucleus (`NUCLEUS_RADIUS` 0.2) in three unlit steps of its glow, each a dome a little taller, smaller and shifted toward the system's light (`NUCLEUS_STEPS`: the bulge, the bulge going half way to the heart, the pale heart, each in the glow's own hue and brighter than the one under it), so the heart lies where the light falls and every step's edge is a smooth curve; round it a round halo (`HALO_RADIUS` 0.27) going from the bulge toward the pale; two to four arms as raised ridges, each rooted under the nucleus, narrow, widening out of it along its curve (`ROOT_WIDTH` to its whole by `WIDE_AT`) and flared where it leaves the halo (`ROOT_FLARE`), so its edges meet the halo's rim along a curve, in the halo's color over the halo (so no line, edge or step marks where arm and core meet), then in `BLEND_STEPS` unlit steps from the halo's color to its own lit and shaded tones, then its own faces, which take a lit or a shaded tone by the system's light, its ink line growing in after the glow; it keeps its width over most of its length and tapers over its outer third (`TAPER`) to a sharp wedge, its ink thinning out over the last stretch (none where it would be thinner than `INK_LEAST`, as a line of no width fights its face), so the point is the arm's color; a bright crest along each ridge's inner part and a dark dust lane beside it, each swelling and narrowing to nothing, star knots along it; cool blue-violet, warm gold-rose, teal and lilac; framed `GALAXY_FRAME` (1.06) |
+| Comet | 6 (`COMET_COUNT`; `tools/gen_comets.gd`'s `COMETS`: three colors, blue, mint and amber (`LOOKS`), by two ice caps, each with a rock of its own rolled from its seed) | not a model and not baked: `tools/gen_comets.gd` works every pixel of its picture out by the arithmetic of the reference mock-up, and writes it into its cell of the sheet (`$GODOT --headless --path . -s res://tools/gen_comets.gd`, a few seconds, byte for byte the same every run; a bake carries the comets' cells over as they stand). In its cell (480×112, the head's middle at 422, 52, the head 17 pixels round): the outer cloud, in the comet's deeper color, which starts `OUTER_FRONT` (1.55) head radii in front of the head with a rounded nose, `OUTER_HALF` (1.3) head radii each side at the head, widens to about 2.55 by the tail's end and fades to nothing along it; the bright cloud round the head, white-hot, reaching about 1.55 head radii ahead of the head's middle, 2.6 behind and 1.5 across; the inner cloud, white-hot at the head turning to the comet's light color, `INNER_HALF` (0.9) of the head's radius where it leaves the head, tapering to a point over the look's `inner` share of the tail, at full strength over its first 30 %, then fading smoothly to its tip, solid through its middle 40 % and soft to its edges; the tail about 23 head radii long, bending gently; the head, a round-ish rock, the space inside `ROCK_CUTS` (46) flat cuts whose facings are spread evenly over a sphere and jittered, each at its own distance, squashed a little and turned to the camera, so its sides are uneven polygons and its outline stays round, in four flat steps of the look's three rock tones by a sun ahead and above, its back lit by the bright cloud; over it the ice, a shell `ICE_THICK` proud of the rock kept inside a ring of slanted cuts round `CAP_AXIS` (the cap) and inside smaller rings leaning out from it (its tongues), chipped into facets that take white, a pale and a mid tint by a side light: cap A with three tongues, cap B heavier with four; a thin ink line round the head and where ice meets bare rock; and the bright cloud once more over the head at `VEIL` (0.7), strong over the head, so the head sits inside the light. The clouds are sampled once a pixel and the head's box sixteen times, since only the head has hard edges; a clear texel takes the outer cloud's color. The rolls come from `SeededRng`. Its head is `COMET_HEAD_AT` (0.88) of the way along its picture, which spans `COMET_FRAME` (0.6) of the comet's length each way |
 
 The sky draws up to four (`features`: the galaxies, the ringed world, the comet), each on the far
 plane, so with the far plane's parallax: its picture upright on the screen round its middle's point
@@ -2740,11 +2740,11 @@ on the far plane projected, half its width `GALAXY_FRAME` or `WORLD_FRAME` times
 it was baked at, so its lit faces agree with the scene's light, and the comet along its tail. Its
 middle on the screen, its scale there (a far unit's pixels at its middle) and its turn are worked out
 once a vertex (flat varyings), not a pixel; each pixel inside its box samples it with its gradients
-worked out (a pixel's step, no derivative under the box test). Its colours go a fifth of the way to
-their grey and 38 % of the way to `SPACE` (half that at their brightest, so a core and a head still
+worked out (a pixel's step, no derivative under the box test). Its colors go a fifth of the way to
+their gray and 38 % of the way to `SPACE` (half that at their brightest, so a core and a head still
 glow), so it sits behind the targets; the far world takes `WORLD_HAZE` (0.18) more of both and a cool
 cast (`HAZE_COOL`). The comet is spared the muting (`feature_plain`): it is drawn in its picture's own
-colours, as its reference mock-up draws it. No star of any plane, nor the bright
+colors, as its reference mock-up draws it. No star of any plane, nor the bright
 krackle, draws over one; clouds pass over the galaxies and the world, and the comet is laid over the
 clouds once more, so nothing covers it. A comet heading left (its picture turned past upright) is drawn
 mirrored, its rows flipped, not turned over, so its ice cap stays on top whichever way it heads. Which picture each shows is drawn from the seed after
@@ -2808,7 +2808,7 @@ octave sums, a channel each, made by `tools/gen_textures.gd` and loaded as an im
 mipmaps: one read for the far plane and one for each cloud plane (the wisps' only on a sky with
 wisps), three or four a pixel; everything else is arithmetic.
 
-Everything that differs from sky to sky (the clouds' count, kinds, places, shapes and colours, the
+Everything that differs from sky to sky (the clouds' count, kinds, places, shapes and colors, the
 river, the far features, the comet, the shift of every layer's stars and noise) comes from a seed
 through `SeededRng`; the same seed and opening view always give the same sky. `make(seed, extent)` builds it;
 `set_seed(backdrop, seed, eye, planets, blocked, screen, show_features, smallest)` turns a backdrop to
@@ -2836,14 +2836,14 @@ scenario); `INKED` (`LOOK`) is the chosen one and every call's default, a traili
 of `home`, `target`, `home_data` and `target_data` the study passes its variants by, so nothing a
 worker thread runs reads mutable state for it: the facets above with the full line (the parts on
 the planet at 0.7 of it). `HEAVY` has fewer and larger facets (home 4, target 3) and a line 1.8 times
-as heavy; `SMOOTH` the same facets of paint shaded as a smooth sphere (normals out from the centre),
+as heavy; `SMOOTH` the same facets of paint shaded as a smooth sphere (normals out from the center),
 a thinner line (0.75), a clean curved terminator. The home planet's cache is per look.
 
 **Under a perspective camera** the toon light and the halftone hold as they are: the bands come from
 the normals and the light, the dots are screen space at 4 px whatever the depth (nothing in
 `toon_common.gdshaderinc`, `toon_body.gdshaderinc` or `effects.gdshaderinc` reads the projection;
 the toon body reads only the inverse view's directions, to face a muzzle flash to the camera and lift
-an invalid ghost towards it, both the same under either projection). The ink outline did not: its
+an invalid ghost toward it, both the same under either projection). The ink outline did not: its
 width was the orthographic one, at one unit from a perspective camera, so at the system's distances
 the line all but vanished; it now scales with depth (**Ink outlines**) and keeps its 2.2 px. The
 orthographic views draw pixel for pixel as before.
@@ -2887,7 +2887,7 @@ scenario's cap is the planets' worst case from these budgets, for the most targe
 
 What stands on a target planet's land round a battlefield, by the kind of planet it is
 (`SceneryModels`, `src/game/models/scenery.gd`; added 2026-12-23, so that a raid's land
-differs from the home's in its features as well as its colours). The ten kinds are the target planets'
+differs from the home's in its features as well as its colors). The ten kinds are the target planets'
 bodies (`PlanetModels.body_kind(seed)`, the body's name from its plan), and each has three or four
 props in different roles, so its land has rhythm: a **landmark** the eye finds first, a **mid** prop
 repeated, a **small** one scattered, and a fourth, **low** on the ground or a second mid:
@@ -2908,10 +2908,10 @@ repeated, a **small** one scattered, and a fourth, **low** on the ground or a se
 A rock world keeps the home's family (chamfered boulders in the rock roles, a pale mineral seam in
 the split monolith), and only a crystal world has crystal outcrops: a giant's floating islands carry
 crags of rock and tufts of cloud, and ice is ice, not crystal. Everywhere the props say which planet
-this is, and nothing reads as a building, a defence, a trap or a wreck: no regular polygon, collar or
+this is, and nothing reads as a building, a defense, a trap or a wreck: no regular polygon, collar or
 orb on a post, glowing pools irregular, and the shattered world's debris sharp chips of the planet's
 own rock with a pale fresh break, never a fallen building's scorch, hull slabs and embers. `build(prop, variant,
-colours, seed, scale)` makes one: three shapes a prop (`VARIANTS`; the variant picks the build, a
+colors, seed, scale)` makes one: three shapes a prop (`VARIANTS`; the variant picks the build, a
 leaning monolith or three stones, an umbrella canopy or a crown of drooping leaves), the seed varies
 each part's size and turn, and `scale` scales it; the same arguments always give the same prop
 (`SeededRng` on the prop, the variant and the seed). It returns a `Prop`: the body's and the
@@ -2919,12 +2919,12 @@ outline's surface arrays, its body triangles, and its measures from its vertices
 radius, its height, its lowest point, whether a part floats), with its role and whether it may stand
 on a slope or in shallow liquid (`INFO`, which also states each prop's largest radius and height).
 
-- **Colours** come from the landscape's palette by rule (`colours_of(seed)`, through
+- **Colors** come from the landscape's palette by rule (`colors_of(seed)`, through
   `GroundPalette.of_planet`), never hard-coded, so two jungles are two jungles: the palette's terrain,
   rock and glow roles, and in OK HSL `life` (foliage, coral, caps: the ground's hue at saturation
   0.82, lightness 0.7) and `life_dark` (0.7, 0.5), `accent` (flowers, spots: the rocks' hue at 0.85,
   0.68), `pale` (bone, snow, shells, stalks: the ground's hue at 0.32, 0.9), `deep` (basalt, bark,
-  cables: the rocks' hue at 0.42, 0.34, dark but never grey), `ice` (pale blue-white whatever the
+  cables: the rocks' hue at 0.42, 0.34, dark but never gray), `ice` (pale blue-white whatever the
   planet, `ICE_HUE` 0.66 at 0.45, 0.9) and `ice_shade` under it (a third of the way to the ground's
   hue), `lava` (the first glow's hue at full saturation, lightness 0.62) and `hot` (its white-hot
   heart, saturation 0.75, lightness 0.95): a molten world's lava may be any hue, so it reads hot by
@@ -2940,7 +2940,7 @@ on a slope or in shallow liquid (`INFO`, which also states each prop's largest r
   lava, a wide flat bright body (`lava`) with a flat near-white core half as wide (`hot`) in every
   crack, throat, run, pool and flow, the crust only a dark skirt at a flow's edges (`_lava_strip`). A glowing crack in
   the ground is a zigzag strip of light, unlit and not outlined, never a cut-out.
-- **One mesh**: a prop is one body on the kit's toon material, its colours in its vertex data, and
+- **One mesh**: a prop is one body on the kit's toon material, its colors in its vertex data, and
   its ink outline, `upright` (only ever turned about +Y and scaled evenly), so a MultiMesh of it or its
   arrays merged draw it as built. Its origin is on the ground at its middle; its grounded parts reach
   `SINK` (0.12) below it, and nothing lower (a tilted slab's buried corner is raised to it), so it
@@ -2975,7 +2975,7 @@ asset file, but for the emblems of the resources and the drones (**Emblems**), w
 of models. The meters' stripes drift, a soft glint
 crosses each fill in turn every 8 s and a change flashes it, all from `anim_time`
 (`meter.gdshader`, `hud.md`, **Top bar**). The build cards carry their category's accent from
-**Colour** as the header block their picture stands on.
+**Color** as the header block their picture stands on.
 
 ### Emblems
 
@@ -3006,11 +3006,11 @@ continuous line round each picture.
 | drones | the construction drone of `drone.gd` simplified: its saucer 1.35 times as large, army-orange top and canopy, a big cyan lens (unlit) on its nose with a white glint, four rotors on struts at the diagonals in plain cream guards round pale cyan blur discs (no hazard bands, which turn to noise at meter size, no tool arm); turned 45 degrees so the lens faces the camera | fewer sides, the guards fatter, no glint | 584, 416 |
 | swarm | the repair swarm: a chunky six-sided nanite (the plate layer, `4FD63A`) turned three quarters to the camera, its face lighter (`NANITE_GREEN`) and a white cross (unlit) standing proud of it, and four smaller nanites tumbling round it at their own leans | the nanite larger, two nanites round it | 200, 128 |
 | emp | the EMP burst, a solid charge seen three-quarter on, standing on its shock wave: a chunky electric blue canister (`2F80FF`, glossy) between light blue steel caps (`A9BFE8`, glossy), wound with two thin copper coil bands (`E2793A`), a big glowing cyan cap (`78E4FF`, unlit) with a white-hot heart, three thick lightning bolts (the old icon's zigzag as slabs, faces white-hot `F2FDFF`, sides electric cyan `2AA8FF`, unlit and turned so their thickness shows): one big one up off the cap and a small one out of each side, none crossing another, all on a blue shock disc (`3A76FF`) ringed twice in yellow lying on the ground, as the strike stands over its marker; the charge on its shock wave chosen over two other rendered candidates (the charge alone, a coil pylon), the bolts' white and cyan over yellow because they stand clear on the tray's yellow card | one coil band, one ring, the big bolt alone | 588, 420 |
-| strike | the orbital strike: a long cream warhead (hull layer) with a red band and a red ogive nose and white-hot tip, clearly down and forward, diving at the ground, four swept fins (solid triangles in the nose's defence red, matt, their edges a darker red) at its tail and a big flame licking back behind them, wider than the body, in three unlit bands (`FF5A1A`, `FF8A1F`, a yellow core with a white heart, each inner band standing towards the camera so it shows) with three tongues, over the strike marker (a red disc ringed in white round a white bull's-eye, unlit) lying flat a clear drop under the nose; no speed streaks and no loose sparks | no band, the flame without its tongues | 552, 450 |
+| strike | the orbital strike: a long cream warhead (hull layer) with a red band and a red ogive nose and white-hot tip, clearly down and forward, diving at the ground, four swept fins (solid triangles in the nose's defense red, matt, their edges a darker red) at its tail and a big flame licking back behind them, wider than the body, in three unlit bands (`FF5A1A`, `FF8A1F`, a yellow core with a white heart, each inner band standing toward the camera so it shows) with three tongues, over the strike marker (a red disc ringed in white round a white bull's-eye, unlit) lying flat a clear drop under the nose; no speed streaks and no loose sparks | no band, the flame without its tongues | 552, 450 |
 
-The abilities' emblems are what each ability does, in the colours the battle shows it in
+The abilities' emblems are what each ability does, in the colors the battle shows it in
 (`battle-view.md`, `ABILITY`), each standing out of the header block its card gives its effect (nanite
-green, hazard yellow, the defence red) by a contrasting body and the sticker's paper keyline.
+green, hazard yellow, the defense red) by a contrasting body and the sticker's paper keyline.
 
 The drones' emblem is built in `emblems.gd` from `drone.gd`'s constants and surfaces rather than by
 `add_drone`, for its picture's simpler read, its budget (the world's drone is 876 triangles) and its
@@ -3025,13 +3025,13 @@ base is 49 draw calls with the HUD's build panel closed (48 before the UI pass's
 hologram fence and its shadow; earlier, 63 with the always-visible build bar it replaced, 57 of
 those before the environment's curb, terrain outline and outcrops). The panel costs only while
 it is open: a fresh base with it open is 101 to 109 draw calls on a full tab (resources, army,
-defence: one more for each locked card's padlock) and 91 on traps, the cards' pictures included (103
+defense: one more for each locked card's padlock) and 91 on traps, the cards' pictures included (103
 and 87 before the UI pass's cards, whose drawn parts are one triangle array each; 110, 94 and 73 on a walls tab while it had five
 tabs; 100, 86 and 68 before the pictures). The pictures cost one 160×160 render per type, built off
 the main thread, in the base's idle frames after boot or the first time the panel opens, each read back into a 100 KB texture (about 3 MB for
 today's menu), and nothing per frame once every type is cached and the preview's viewport is
 freed (`hud.md`, **Pictures**). The model gallery lays out the 259 models (every level of every
-type, each modelled) over two pages of the 48×48 field, whose overviews are 1,097 and 946 draw
+type, each modeled) over two pages of the 48×48 field, whose overviews are 1,097 and 946 draw
 calls with every type animated (124 and 135 models at once); on the 40×40 field, over three pages
 and before most of the upgrade pass's batches, it was 527, 680 and 566 (76, 83 and 100 models);
 with two pages and 121 models it was 552 and 275 (565 and 217 before the Cadet Academy's
@@ -3081,7 +3081,7 @@ texture and the rock texture) and takes three texture reads a fragment (the fiel
 the rock texture along x and along z), with five value noises. A rigged vertex (**Rig**) carries
 two more vec4 attributes (32 bytes), a troop's four (64 bytes; the three troops' near and far meshes
 and their outlines: **The troops' rig**), and costs two axis turns in `vertex()` (a troop's four
-three-angle turns, its drive worked out once a vertex), in the colour pass, the shadow pass and the outline's, and no
+three-angle turns, its drive worked out once a vertex), in the color pass, the shadow pass and the outline's, and no
 draw; every other vertex of the shared materials pays one flag test. Keep `_process` free of
 allocation, and keep every building to its eight instances, ten at Crown (**Animation**); a busy building adds
 its construction drone's four. The shader effects cost a few integer tests and a sine or two a

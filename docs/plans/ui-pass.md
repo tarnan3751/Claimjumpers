@@ -33,8 +33,8 @@ Reviewed and landed on main in this order:
 
 1. **The expedition tint check** (`e4cf51a`): found on the way. One defender body counted as plain in
    `expedition_flow`: an EMP-disabled shield generator wearing a held material copy that carries the
-   rival tint correctly; the check now recognises held copies. The game was right.
-2. **The icons** (`7494ae8`): a coin backing any `HudIcon` can wear (a disc at the colour's capped value,
+   rival tint correctly; the check now recognizes held copies. The game was right.
+2. **The icons** (`7494ae8`): a coin backing any `HudIcon` can wear (a disc at the color's capped value,
    a 3 px ink ring, a light band over its upper 40 %, a drop shadow); the three ability glyphs redrawn as
    emblems with mass on their own coins (three nanite blobs with a white cross on green; three arcs and
    a white bolt on arc blue; a white crosshair broken by a hazard bolt on red); the unit glyphs on the
@@ -42,13 +42,13 @@ Reviewed and landed on main in this order:
    later `cross`; one triangle array per icon, so one draw each; the `icon_sheet` scenario.
 3. **The theme foundation and the skins** (`f9a3ac8`): a type scale with nothing under 17 px; ink
    outlines only over bright fills or the world; touch sizes (tabs 160×56, close 56, Build 136×72,
-   Expedition 184×72, place bar 170×72); colour roles (gold spends, army orange raids, cyan only selects);
+   Expedition 184×72, place bar 170×72); color roles (gold spends, army orange raids, cyan only selects);
    a light inner line and a lighter top band on the panels; pressed = +15 % fill and a 4 px sink; the
    meters as 240×44 pills with the icon on a 48 px coin, deeper fills, 20 px outlined digits, a gold full
    state, the glint kept at half alpha every 8 s, on one shared strip; the build cards 200×200 with a
-   112 px picture on a category plinth, a count chip, cost rows with resource-coloured coins, the build
+   112 px picture on a category plinth, a count chip, cost rows with resource-colored coins, the build
    time with the clock mark, locked cards desaturated (`locked.gdshader`) with a lock chip and never a
-   55 % fade; the debug row demoted to grey chips under "DEV"; the Expedition badge 36 px centred on the
+   55 % fade; the debug row demoted to gray chips under "DEV"; the Expedition badge 36 px centered on the
    corner; skins B (9-slice `StyleBoxTexture`s generated into `assets/textures/kit/hud_*.png`) and C
    (cream menus, ink text, a torn-edge tray, trading-card cards) behind `Hud.Look` with A the default and
    `set_skin` for the harness; the `hud_directions` scenario (fifteen shots).
@@ -58,24 +58,24 @@ Reviewed and landed on main in this order:
    through the same helpers; the `drone_meter` scenario.
 5. **The attack HUD** (`f423d64`): stars as the `star` mark at 36 px (hull-dark until won, gold won;
    `BattleHud.Star`'s three draws each gone), time and "41%" in Bangers 28; speed 96×64 and End
-   140×64 in defence red; the loot as one pill across the top centre; deploy card names 17 and counts
+   140×64 in defense red; the loot as one pill across the top center; deploy card names 17 and counts
    22 with a 3 px ink ring on the selected card; the confirm dialog at 55 % dim with 72 px buttons; the
    result a ceremony (a gold or red banner in Bangers 48, 80 px stars, "41%" at 40, loot rows with "+",
    64 px unit pictures and 48 px emblems with count chips, Return gold 240×72) anchored under the loot
-   pill with a middle that scrolls only when every type was deployed; toast kinds with a coloured
+   pill with a middle that scrolls only when every type was deployed; toast kinds with a colored
    edge; battle-only theme variations so the attack HUD stays the dark in-field family under every
    skin. The attack HUD's own draws fell (mid-battle about 69 → 54, the result 82 → 60 on a full army).
 6. **The sector map** (`519a75a`): the cards' thumbnails as 160 px scan plates drawn as one triangle
    array each (the ground with a faint grid and vignette, the walled compound as one polygon, the
-   Command Center a violet diamond, defences a red halo of discs, storages gold squares, a band-coloured
+   Command Center a violet diamond, defenses a red halo of discs, storages gold squares, a band-colored
    frame, a ribbon with the band word and one to three skulls, a "CC N" chip); loot rows on
-   resource-coloured coins; the grid flows to two columns only when a safe-area inset narrows it (under
+   resource-colored coins; the grid flows to two columns only when a safe-area inset narrows it (under
    `aspect` `expand` the width never drops below 1,280); SCAN 190×56, Back 140×72, Attack 240×72 gold;
    the detail's right column filled (loot rows at 22, a holdings table, the legend on coins); the
    plates, minimap, stamps and summaries kept across opens: the opening frame about 13.4 → 6.7 ms,
    `open()` 2.7 → 0.3 ms.
 7. **The army panel, queue, info panel and toasts** (`6eb69ab`): the build cards' drawn parts
-   generalised for any card; army cards 200×184 with a 96 px picture (a 64 px emblem for abilities) on
+   generalized for any card; army cards 200×184 with a 96 px picture (a 64 px emblem for abilities) on
    the category plinth, "Lv N" and "Housed N" / "In stock N" chips, the cost with its coin, the time
    with the clock, locked cards like locked build cards; the housing line a 220×32 meter with the gold
    full state; the queue's entries 220×56 with the glyph on its coin, a progress fill on the head
@@ -101,7 +101,7 @@ Reviewed and landed on main in this order:
 
 ## 4. Decisions
 
-Recorded in `docs/project_overview.md` §3.1: the colour roles; the outline rule; the type and touch
+Recorded in `docs/project_overview.md` §3.1: the color roles; the outline rule; the type and touch
 floors; the meters as pill and coin on a strip; the drone meter as the pill with slots; emblems on
 coins rather than rendered stills of the effects; the sector thumbnails as scan plates (a rendered
 outpost picture only for the detail view, later); the attack HUD's own variations; the skins behind

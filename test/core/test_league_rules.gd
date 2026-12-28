@@ -48,7 +48,7 @@ func test_points_never_fall_below_zero_and_only_move() -> void:
 
 ## With the shift as large as a defeat's cost, failed attacks lift a defender no higher than the raider's points and
 ## the gap at which a defeat costs nothing.
-func test_what_defences_gain_dies_out_with_the_gap() -> void:
+func test_what_defenses_gain_dies_out_with_the_gap() -> void:
 	var catalog := Fixtures.online_catalog(func(online: Dictionary) -> void: online["league"]["max_shift"] = 20)
 	assert_eq(LeagueRules.points_for(catalog, 500, 699, 0), -1)
 	assert_eq(LeagueRules.points_for(catalog, 500, 700, 0), 0)

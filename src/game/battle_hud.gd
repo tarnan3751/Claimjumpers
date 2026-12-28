@@ -5,8 +5,8 @@ extends CanvasLayer
 ## (BattleView and its sim) and reports presses to the view; it never changes the sim itself.
 ##
 ## - Top left, a slanted caption box: the time left (seconds_left), the destruction and the three
-##   stars, yellow once won and in the trough's colour until.
-## - Top centre, a paper chip per resource: the loot taken so far, after its icon.
+##   stars, yellow once won and in the trough's color until.
+## - Top center, a paper chip per resource: the loot taken so far, after its icon.
 ## - Top right: the speed button (1x, 2x: BattleView.speed) and End, which asks before it
 ##   surrenders.
 ## - Along the bottom, the deploy tray, docked across the screen's whole width: a card per unit type
@@ -16,7 +16,7 @@ extends CanvasLayer
 ##   strip and how many are left on a yellow chip, and, of units that other players lent, how many of those are
 ##   left on a paper chip over its top edge until they are spent, the first of their type to go; a press selects it (BattleView.select_unit,
 ##   select_ability) or, pressed again, lets it go. The first type is selected at the start, raised
-##   with a cyan border and a cyan name strip; a type run out is let go and its card turns grey.
+##   with a cyan border and a cyan name strip; a type run out is let go and its card turns gray.
 ## - When the battle ends, the result over the battle dimmed with ink: a banner, yellow for a
 ##   victory and red for a defeat, the stars, the destruction, the loot (kept on a defeat), a tile
 ##   per unit type deployed and per ability used, each with its count on a chip, and Return, which
@@ -29,7 +29,7 @@ extends CanvasLayer
 ## the same places, and call_off() takes the result back when the attack does not count.
 ##
 ## A replay's HUD (BattleView.Mode.REPLAY) has no tray and asks nothing: Exit in End's place leaves at
-## once, a paper plate at the bottom centre says REPLAY, the result carries the same plate on its
+## once, a paper plate at the bottom center says REPLAY, the result carries the same plate on its
 ## banner's corner, and its one button reads Back; one that did not end as its battle did says so
 ## under the stars (DIFFERS_TEXT).
 ##
@@ -113,7 +113,7 @@ const TILE_CHIP_REACH := Vector2(8, 8)
 const RESULT_GAP := 10
 const LINES_GAP := 8
 const RETURN_SIZE := Vector2(300, 72)
-## A replay's plate: its mark, how far up it stands from the safe area's bottom, and where its centre
+## A replay's plate: its mark, how far up it stands from the safe area's bottom, and where its center
 ## lies from the result banner's top left corner.
 const REPLAY_MARK := Vector2(30, 30)
 const REPLAY_BOTTOM := 20.0
@@ -168,12 +168,12 @@ var _fade: Hud.StripFade
 var _cards: Dictionary[String, DeployCard] = {}
 ## Each type's picture key (ModelPreview.unit_key).
 var _keys: Dictionary[String, String] = {}
-## A replay's plate at the bottom centre; null in any other battle.
+## A replay's plate at the bottom center; null in any other battle.
 var _replay_plate: Control
 ## The abilities' part of the tray: the divider and their cards.
 var _ability_bar: HBoxContainer
 var _ability_cards: Dictionary[String, DeployCard] = {}
-## A spent card's picture or emblem: greyed (the locked build cards' shader).
+## A spent card's picture or emblem: grayed (the locked build cards' shader).
 var _locked: ShaderMaterial
 var _confirm: PanelContainer
 var _confirm_backdrop: ColorRect
@@ -228,7 +228,7 @@ class DeployCard:
 	var lent_left: Label
 	var brought: int = 0
 	var lent: int = 0
-	## Its header's colour and which way it turns (0 or 1).
+	## Its header's color and which way it turns (0 or 1).
 	var tint: Color
 	var alternate: int = 0
 	var left: int = -1
@@ -299,9 +299,9 @@ class ResultStars:
 		for k: int in 3:
 			var across := side * (BattleHud.STAR_SCALE if k == 1 else 1.0)
 			var lift := BattleHud.STAR_RISE if k == 1 else 0.0
-			var centre := Vector2(left + side / 2.0 + k * (side + BattleHud.STAR_GAP_PX),
+			var center := Vector2(left + side / 2.0 + k * (side + BattleHud.STAR_GAP_PX),
 				size.y / 2.0 + BattleHud.STAR_RISE / 2.0 - lift)
-			var rect := Rect2(centre - Vector2.ONE * across / 2.0, Vector2.ONE * across)
+			var rect := Rect2(center - Vector2.ONE * across / 2.0, Vector2.ONE * across)
 			HudIcon.paint(pen, "star", rect, Color.TRANSPARENT if k < won else BattleHud.UNWON)
 		pen.draw(self)
 
@@ -407,7 +407,7 @@ func card_picture(unit: String) -> Texture2D:
 
 
 ## Whether a unit type's or an ability's card shows selected (raised, cyan), and whether spent
-## (grey, none left).
+## (gray, none left).
 func is_card_selected(id: String) -> bool:
 	return _card_of(id).selected
 
@@ -425,7 +425,7 @@ func destruction_text() -> String:
 	return _destruction.text
 
 
-## Stars won in the top panel: those in their own colours, as a star not won is tinted.
+## Stars won in the top panel: those in their own colors, as a star not won is tinted.
 func stars_lit() -> int:
 	var lit := 0
 	for star: HudIcon in _stars:
@@ -501,7 +501,7 @@ func return_button() -> Button:
 	return _return_button
 
 
-## A replay's plate at the bottom centre, null in any other battle.
+## A replay's plate at the bottom center, null in any other battle.
 func replay_plate() -> Control:
 	return _replay_plate
 
@@ -533,7 +533,7 @@ func toast_text() -> String:
 # --- Building -----------------------------------------------------------------------
 
 ## The time, destruction and stars in a caption box at the top left; the loot's chips at the top
-## centre; speed and End at the top right.
+## center; speed and End at the top right.
 func _build_top() -> void:
 	var left := PanelContainer.new()
 	left.theme_type_variation = &"BattlePanel"
@@ -701,7 +701,7 @@ func _build_tray() -> void:
 
 
 ## A deploy card in `row`, turned one way or, `alternate`, the other: a button CARD_SIZE calling
-## `pressed`, `picture` `picture_size` big centred on its header block of `tint`, its name on a
+## `pressed`, `picture` `picture_size` big centered on its header block of `tint`, its name on a
 ## strip across the block's foot (in the widest of NAME_FITS that fits) and its count on a chip at
 ## the lower right; what it draws over the picture is one DeployArt. PASS, as the HUD's cards, so a
 ## drag on a card scrolls the strip; its content takes no touch and sinks with the card.
@@ -797,7 +797,7 @@ func _text_width(text: String, variation: StringName) -> float:
 		theme.get_font_size("font_size", variation)).x
 
 
-## End's question on the floating panel, centred: Keep fighting or End battle.
+## End's question on the floating panel, centered: Keep fighting or End battle.
 func _build_confirm() -> void:
 	# Over the whole screen, not the safe area's root, so no touch beside the panel reaches the
 	# field: a tap there would deploy, a drag smear or pan.
@@ -829,7 +829,7 @@ func _build_confirm() -> void:
 
 
 ## The result, shown when the battle ends (_show_result): the dim over the whole screen, which takes
-## every touch, and on it, centred in the safe area, the floating panel: the banner, what
+## every touch, and on it, centered in the safe area, the floating panel: the banner, what
 ## _show_result fills, and Return at its foot.
 func _build_result() -> void:
 	_result_dim = ColorRect.new()
@@ -881,7 +881,7 @@ func _build_result() -> void:
 	column.add_child(_return_button)
 
 
-## Top centre, under the top bar's parts: the base's toast, a yellow caption box with its kind's
+## Top center, under the top bar's parts: the base's toast, a yellow caption box with its kind's
 ## mark; it takes no touch and hides once faded.
 func _build_toast() -> void:
 	_toast = PanelContainer.new()
@@ -957,7 +957,7 @@ func _refresh() -> void:
 				_select_ability("")
 
 
-## A card's count left: its chip's text, and the grey look once none is.
+## A card's count left: its chip's text, and the gray look once none is.
 func _set_left(card: DeployCard, left: int) -> void:
 	var spent := left == 0 or card.left == 0
 	card.left = left
@@ -972,8 +972,8 @@ func _set_left(card: DeployCard, left: int) -> void:
 		_show_card(card)
 
 
-## A card's look for its state: its variation (ready, selected and raised, or spent and grey), its
-## content raised with it, its picture greyed when spent, its name strip's colour and its name's.
+## A card's look for its state: its variation (ready, selected and raised, or spent and gray), its
+## content raised with it, its picture grayed when spent, its name strip's color and its name's.
 func _show_card(card: DeployCard) -> void:
 	var spent := card.left == 0
 	var state := SPENT if spent else (SELECTED if card.selected else READY)
@@ -1111,7 +1111,7 @@ func _show_called_off() -> void:
 	_set_note(_called_off, &"AlertNote")
 
 
-## A centred heading in the result.
+## A centered heading in the result.
 func _heading(text: String) -> Label:
 	return _label(_row(_result_lines, 0), text, &"BattleHeading")
 
@@ -1174,7 +1174,7 @@ func _army_tiles(deployed: Dictionary, used: Dictionary) -> Control:
 	return stack
 
 
-## A tile in `flow` for `id`: `picture` `picture_size` big at its centre, turned TILE_TURNS[`turn`],
+## A tile in `flow` for `id`: `picture` `picture_size` big at its center, turned TILE_TURNS[`turn`],
 ## and its count on a chip at its lower right corner; returns the turned tile, whose box TileArt
 ## draws.
 func _tile(flow: Control, id: String, picture: Control, picture_size: Vector2, count: int, turn: int) -> Control:
@@ -1360,7 +1360,7 @@ func _button(text: String, min_size: Vector2, variation: StringName = &"") -> Bu
 	return button
 
 
-## A centred row of `separation` under `parent`.
+## A centered row of `separation` under `parent`.
 func _row(parent: Control, separation: int) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1370,7 +1370,7 @@ func _row(parent: Control, separation: int) -> HBoxContainer:
 	return row
 
 
-## A loot chip in `parent`: a slanted paper chip (BattleLootChip) holding `res`'s icon in full colour,
+## A loot chip in `parent`: a slanted paper chip (BattleLootChip) holding `res`'s icon in full color,
 ## `icon_size` big, and `text` in `variation`; returns the label. It stops a touch, as the HUD's
 ## opaque parts do.
 func _loot_chip(parent: Control, res: String, text: String, icon_size: Vector2, variation: StringName) -> Label:

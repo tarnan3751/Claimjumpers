@@ -19,7 +19,7 @@ A non-whole number stays a float and fails validation wherever an int is require
   "categories": [
     { "id": "resources", "name": "Resources" },
     { "id": "army", "name": "Army" },
-    { "id": "defense", "name": "Defence" },
+    { "id": "defense", "name": "Defense" },
     { "id": "traps", "name": "Traps" }
   ],
   "grid": { "width": 48, "height": 48 },
@@ -60,12 +60,12 @@ A non-whole number stays a float and fails validation wherever an int is require
 
 | Field | What |
 | --- | --- |
-| `resources` | The resources, in the order production is paid out and the HUD shows them. Each is `{ "id", "name", "color" }`: the id that costs, rates and saves use; the display name (defaults to the id); and the HUD colour as a hex string without `#` (optional; the HUD falls back to its text colour). Must not be empty. |
+| `resources` | The resources, in the order production is paid out and the HUD shows them. Each is `{ "id", "name", "color" }`: the id that costs, rates and saves use; the display name (defaults to the id); and the HUD color as a hex string without `#` (optional; the HUD falls back to its text color). Must not be empty. |
 | `categories` | The build-menu categories in tab order, each `{ "id", "name" }` (the name defaults to the id). Every type but the Command Center belongs to one. `core`, the Command Center's category, is never listed. |
 | `grid` | `width` and `height` in cells, both positive. |
 | `army` | `housing`: the building type whose `capacity` houses the army; `research`: the building type that researches unit and ability levels; `foundry`: the building type that makes the abilities, whose `capacity` caps their stock. Each names a type in `buildings.json`; `housing` and `research` are required once `units.json` lists a unit, `foundry` once `abilities.json` lists an ability. |
 | `battle` | Optional; the battle sim's rules (`battle.md`). `seconds`: the battle's length, at least 1. `loot_pct`: `{resource: percent}`, 0–100, of the defender's stored amount a raid can take (a resource left out gives none). `wall`: the wall type, the `wall` class. `trap_category`: the category whose types are traps, the `trap` class. `wall_cost_units`: the extra path cost, in field units, of walking into a wall cell, which decides when a ground unit breaks through a wall rather than walk round it; at most 100,000 (`Catalog.MAX_WALL_COST_UNITS`, the outposts' trap search keeping a bucket per hundred). `search_cells`: the cells the ground units' path searches may settle in a tick between them, at least 1; a search it cuts short goes on next tick (`battle.md`, **Pathing**). Without the section the catalog has no battle rules and a battle refuses to set up. |
-| `expedition` | Optional; the sector and the outpost generator (`expeditions.md`). `scan_seconds` (whole): the cooldown from one scan to the next. `margin` (at least 1, and less than half the grid): the free cells between every outpost footprint and the field's edge. `jitter`: how far the outpost's centre may move on each axis. `spacing`: the free cells kept between footprints outside the compound. `wall_gap_cells` (at least 1): one gap's width in a wall ring. `slack_pct` (at least 100): the compound's and the middle band's area as a percent of what their buildings take. `fields_min` (whole, at least 1) to `fields_max` (whole, at least `fields_min`): an epoch's field count, drawn per epoch from the sector's seed and dealt among the bands (`expeditions.md`). `bands`, in field order, each `{ "id", "fields_min", "fields_max", "cc_offset", "level_offset", "density_pct", "loot_pct", "wall_gaps", "deposits", "hazards", "wall_pct", "forward_pct", "designs" }`: from `fields_min` (whole, 0 or more) to `fields_max` (whole, at least 1 and at least `fields_min`) of an epoch's fields are in the band; the bands' minima must add up to no more than the epoch's `fields_min` and their maxima to at least its `fields_max` (a lone `fields` is refused); the outpost's Command Center is the player's plus `cc_offset` (any whole number, clamped to the levels); its levels are the highest its Command Center allows plus `level_offset` (0 or less); `density_pct` of each type's `max_count`, rounded half up; `loot_pct` of the player's storage capacity as the loot target; `wall_gaps` openings in the outpost's hull (its outer wall; the rooms inside are closed); `deposits` storages outside the walls, with `hazards` defences each; `wall_pct` (a whole percent, 0-100) of the wall's `max_count`, rounded half up, the outpost's walls (`density_pct` sets every other type); `forward_pct` (a whole percent, 0-100) of the defences meant for inside the walls set forward of them instead, the shortest-ranged first; `designs`, an object weighing the outpost designs (`fort`, `keep`, `horseshoe`, `twin`, `citadel`, `pinwheel`, `bastions`, `courtyard`; `Catalog.OUTPOST_DESIGNS`) with whole numbers up to 100 (`Catalog.MAX_DESIGN_WEIGHT`), a design left out weighing 0 and one at least above 0, from which each field's design is drawn. The shipped bands are easy (Command Center −1, levels −1, 60%, 15% loot, two gaps, two deposits, no hazards), even (+0, 55%, 25%, one gap, one deposit, one hazard) and hard (+1, 70%, 40%, closed, one deposit, two hazards), one to three fields each, of five to seven a scan; their `wall_pct` is 100, 80 and 100, their `forward_pct` 50, 34 and 15, easy and even weigh the eight designs alike, hard the citadel at half the others. Without the section the catalog has no fields. A block with any error is reported and not kept. |
+| `expedition` | Optional; the sector and the outpost generator (`expeditions.md`). `scan_seconds` (whole): the cooldown from one scan to the next. `margin` (at least 1, and less than half the grid): the free cells between every outpost footprint and the field's edge. `jitter`: how far the outpost's center may move on each axis. `spacing`: the free cells kept between footprints outside the compound. `wall_gap_cells` (at least 1): one gap's width in a wall ring. `slack_pct` (at least 100): the compound's and the middle band's area as a percent of what their buildings take. `fields_min` (whole, at least 1) to `fields_max` (whole, at least `fields_min`): an epoch's field count, drawn per epoch from the sector's seed and dealt among the bands (`expeditions.md`). `bands`, in field order, each `{ "id", "fields_min", "fields_max", "cc_offset", "level_offset", "density_pct", "loot_pct", "wall_gaps", "deposits", "hazards", "wall_pct", "forward_pct", "designs" }`: from `fields_min` (whole, 0 or more) to `fields_max` (whole, at least 1 and at least `fields_min`) of an epoch's fields are in the band; the bands' minima must add up to no more than the epoch's `fields_min` and their maxima to at least its `fields_max` (a lone `fields` is refused); the outpost's Command Center is the player's plus `cc_offset` (any whole number, clamped to the levels); its levels are the highest its Command Center allows plus `level_offset` (0 or less); `density_pct` of each type's `max_count`, rounded half up; `loot_pct` of the player's storage capacity as the loot target; `wall_gaps` openings in the outpost's hull (its outer wall; the rooms inside are closed); `deposits` storages outside the walls, with `hazards` defenses each; `wall_pct` (a whole percent, 0-100) of the wall's `max_count`, rounded half up, the outpost's walls (`density_pct` sets every other type); `forward_pct` (a whole percent, 0-100) of the defenses meant for inside the walls set forward of them instead, the shortest-ranged first; `designs`, an object weighing the outpost designs (`fort`, `keep`, `horseshoe`, `twin`, `citadel`, `pinwheel`, `bastions`, `courtyard`; `Catalog.OUTPOST_DESIGNS`) with whole numbers up to 100 (`Catalog.MAX_DESIGN_WEIGHT`), a design left out weighing 0 and one at least above 0, from which each field's design is drawn. The shipped bands are easy (Command Center −1, levels −1, 60%, 15% loot, two gaps, two deposits, no hazards), even (+0, 55%, 25%, one gap, one deposit, one hazard) and hard (+1, 70%, 40%, closed, one deposit, two hazards), one to three fields each, of five to seven a scan; their `wall_pct` is 100, 80 and 100, their `forward_pct` 50, 34 and 15, easy and even weigh the eight designs alike, hard the citadel at half the others. Without the section the catalog has no fields. A block with any error is reported and not kept. |
 | `premium` | Reserved, and read by no code: the premium currency's id and how many minutes of a timer one unit of it would skip. The retune's timers were chosen with that price in mind (the longest, the Command Center's 66 hours to level 10, is 396 at 10 minutes a unit); nothing is sold until PvP exists (`docs/vision.md` §5). |
 | `menu_order` | The build menu's types in order: every type except `command_center`, exactly once. Within a category, this is the order the HUD lists them. |
 | `start.resources` | Starting amounts; each is capped at the starting base's capacity. A resource left out starts at 0. |
@@ -99,8 +99,8 @@ An object keyed by building type. Each type:
 | `name` | Display name. Defaults to the type key. |
 | `size` | Footprint side in cells, 1 to 8. Buildings are square. |
 | `category` | Required. One of `rules.categories`; `core` for `command_center`, and only for it. |
-| `hidden` | Optional, default `false`. Hidden from an attacker until it triggers: the traps and the Cloaked Sentry. In battle, a hidden defence is not targeted until a unit comes within its range (`battle.md`). |
-| `targets` | Optional: `"ground"`, `"air"` or `"both"`, on the defences and traps that attack: which unit class they hit. |
+| `hidden` | Optional, default `false`. Hidden from an attacker until it triggers: the traps and the Cloaked Sentry. In battle, a hidden defense is not targeted until a unit comes within its range (`battle.md`). |
+| `targets` | Optional: `"ground"`, `"air"` or `"both"`, on the defenses and traps that attack: which unit class they hit. |
 | `max_count` | How many a base may own at each Command Center level: exactly one whole, non-negative entry per Command Center level (entry 0 is level 1). It is 0 below the type's unlock level (level 1's `requires_cc`) and above 0 at it. |
 | `levels` | One entry per level, level 1 first. Must not be empty; its length is the type's max level. |
 
@@ -116,7 +116,7 @@ Per level:
 | `builders` | core | Builders (drones) this level supplies. |
 | `capacity` | core | The army's housing on the Hangar (`rules.army.housing`), the ability stock's cap on the Nanite Foundry (`rules.army.foundry`), and, on the Alliance Beacon, the room for the units other members give (`online-rules.md`, **Donations**); the HUD shows it as "Capacity". Unrelated to `BaseState.capacity(res)`, which is storage. Reserved for the army. |
 | `hp` | HUD, battle | Shown as "Hull". The building's hull in battle; every type but the traps has it at every level. |
-| `damage`, `range_cells` | HUD, battle | Shown as "Damage N   Range N", each part when the level has it. `range_cells` is the reach in cells from the building's centre, a trap's trigger and blast radius, or the Shield Generator's bubble radius. |
+| `damage`, `range_cells` | HUD, battle | Shown as "Damage N   Range N", each part when the level has it. `range_cells` is the reach in cells from the building's center, a trap's trigger and blast radius, or the Shield Generator's bubble radius. |
 | `fire_ms` | HUD, battle | Milliseconds between shots, shown as "Fires every N s". |
 | `splash_units`, `shell_ms` | battle | The Plasma Mortar's and the Orbital Cannon's shell: it lands `shell_ms` after the shot at the point aimed at and hits every unit of its class within `splash_units`. |
 | `shield_hp`, `shield_regen`, `shield_delay_ms` | battle | The Shield Generator's pool, which absorbs damage to the buildings in its bubble; it recharges `shield_regen` a second once `shield_delay_ms` have passed without damage. |
@@ -174,7 +174,7 @@ An object keyed by unit type; its order is the training menu's order. Each type:
 | `name` | HUD | Display name. Defaults to the type key. |
 | `producer` | core | Required. The building type that trains it. |
 | `producer_level` | core | The level a producer building needs to train it, 1 to the producer's level count. Default 1. |
-| `class` | battle | Required. `ground` or `air`: walls stop ground units, and a defence's `targets` says which it can hit. |
+| `class` | battle | Required. `ground` or `air`: walls stop ground units, and a defense's `targets` says which it can hit. |
 | `crew` | models | Required. `human` (a colonist on foot), `piloted` (a machine with a colonist at the controls) or `autonomous` (a robot or drone). Display and models only. |
 | `housing` | core | Required, at least 1. Housing units one takes in the Hangars. |
 | `train_seconds` | core | Required, at least 1. Seconds one takes to train, at every level. |
@@ -225,7 +225,7 @@ Foundry (`core-economy.md`, **The Foundry**). Each:
 | `effect` | battle | Required. `swarm`, `emp` or `strike`: the rule the battle sim runs, so the sim never keys on an id. |
 | `make_seconds` | core | Required, at least 1. Seconds one takes to make, at every level. |
 | `requires_foundry` | core | The Foundry's finished level that unlocks it, 1 to the Foundry's level count. Default 1. |
-| `radius_units` | battle | Required, whole. The effect's radius in field units round the cell's centre. |
+| `radius_units` | battle | Required, whole. The effect's radius in field units round the cell's center. |
 | `levels` | core | One entry per level, level 1 first. Must not be empty. |
 
 Per level:
@@ -234,7 +234,7 @@ Per level:
 | --- | --- | --- |
 | `make_cost` | core | `{resource: int}` paid when one is queued at this level. |
 | `heal_per_second`, `duration_ms` | battle | `swarm` only, required there: hull healed a second to each unit in the radius, and for how long. |
-| `stun_ms` | battle | `emp` only, required there: how long each defence in the radius is disabled. |
+| `stun_ms` | battle | `emp` only, required there: how long each defense in the radius is disabled. |
 | `damage`, `delay_ms` | battle | `strike` only, required there: the damage to everything in the radius, and the delay from the use to the landing. |
 | `research_cost`, `research_seconds`, `requires_lab` | core | Levels 2 and up only, as in `units.json`: the price, the time, and the research building's level needed. |
 
@@ -260,7 +260,7 @@ decision still open, and the file exists so that settling one is a data change.
              "kinds": 3 },
   "alliance": { "building": "alliance_beacon", "building_level": 1, "cost": { "metal": 4000, "crystal": 2000 },
                 "members": 30, "name_min": 3, "name_max": 20, "name_symbols": "-'.!&", "description_max": 200,
-                "refused_words": [], "emblem_shapes": 12, "emblem_colours": 8,
+                "refused_words": [], "emblem_shapes": 12, "emblem_colors": 8,
                 "requests_player": 5, "requests_alliance": 50 },
   "chat": { "line_max": 160, "lines": 5, "seconds": 15, "symbols": "ıŁłŒœŠšŸŽž…" },
   "donations": { "wait_seconds": 1800, "open_seconds": 28800, "giver_housing": 25 },
@@ -281,10 +281,10 @@ decision still open, and the file exists so that settling one is a data change.
 | `matchmaking.offer_seconds` | How long a set of targets may be scouted and attacked from; more than `refresh_seconds`, so a set still held is good until a new one is free. |
 | `matchmaking.seen_seconds` | A player seen less than this long ago cannot be attacked. |
 | `attack.grace_seconds` | At least 1. An attack expires at the battle's length (`rules.battle.seconds`) plus this after it begins. |
-| `shield.stars_seconds` | The shield a defence earns, by the attacker's stars, 0 to 3: four numbers, none below the one before. |
+| `shield.stars_seconds` | The shield a defense earns, by the attacker's stars, 0 to 3: four numbers, none below the one before. |
 | `shield.attack_cost_seconds` | What beginning an attack takes off the attacker's own shield. |
 | `shield.new_player_seconds` | A new player's shield. |
-| `revenge.open_seconds` | How long after an attack on a player they may avenge it; more than the longest shield a defence earns, since a target's shield is waited for. |
+| `revenge.open_seconds` | How long after an attack on a player they may avenge it; more than the longest shield a defense earns, since a target's shield is waited for. |
 | `raids.per_absence` | The most raids by simulated players in one absence of a player's; 0 for none ever. |
 | `raids.wait_seconds` | How long after a player was last seen, or after the last raid ended, the next may fall, at the soonest and once no shield stands; at least `matchmaking.seen_seconds`. |
 | `raids.spread_seconds` | How much later than that it may fall, drawn. |
@@ -296,7 +296,7 @@ decision still open, and the file exists so that settling one is a data change.
 | `alliance.name_min`, `name_max`, `name_symbols` | A name's length in characters (`name_max` at most 100), and what it may hold beside ASCII letters, digits and spaces. |
 | `alliance.description_max` | A description's length in characters. |
 | `alliance.refused_words` | Words neither may hold, in lower case. Empty: which ones is open. |
-| `alliance.emblem_shapes`, `emblem_colours` | How many shapes and colours an emblem is chosen from; it is kept as two indices from 0. |
+| `alliance.emblem_shapes`, `emblem_colors` | How many shapes and colors an emblem is chosen from; it is kept as two indices from 0. |
 | `alliance.requests_player`, `requests_alliance` | The most requests to join a player may have open, and an alliance. |
 | `chat.line_max` | The longest line of an alliance's chat, in characters, 400 at most (`Catalog.MAX_CHAT_LINE`), so one message of a server's socket holds it whatever is in it. |
 | `chat.lines`, `seconds` | How many lines a player may say in how long. |
@@ -306,7 +306,7 @@ decision still open, and the file exists so that settling one is a data change.
 | `donations.giver_housing` | The most housing one member gives for one request; the shipped value is the largest unit's, so every unit can be given. |
 | `league.start_points` | A new player's points. An attack only moves points between two players, so without a start above 0 there would be none to move. |
 | `league.win_points`, `loss_points` | What the attacker gains for a three-star win and loses for a defeat, between players of equal points. |
-| `league.gap_per_point`, `max_shift` | Each `gap_per_point` (at least 1) points the defender stands above the attacker adds one to a win and takes one off a loss, up to `max_shift`; below, the reverse. `max_shift` is at most `win_points` and `loss_points`; in the shipped file it is `loss_points` (`test_catalog.gd` holds it to that), so that a defence's gain dies out with the gap (`online-rules.md`, **League points**). |
+| `league.gap_per_point`, `max_shift` | Each `gap_per_point` (at least 1) points the defender stands above the attacker adds one to a win and takes one off a loss, up to `max_shift`; below, the reverse. `max_shift` is at most `win_points` and `loss_points`; in the shipped file it is `loss_points` (`test_catalog.gd` holds it to that), so that a defense's gain dies out with the gap (`online-rules.md`, **League points**). |
 | `league.stars_pct` | The percent of the win's points and of the win bonus each count of stars earns, 0 to 3: four numbers from 0, none below the one before, at most 100. |
 | `league.tiers` | The tiers, lowest first, each `{ "name", "points", "bonus_pct" }`: its name; the points it starts at (rising, the first 0) and the win bonus as a percent of the attacker's own storage capacity. Tiers are numbered from 1; a player reads the name. |
 
@@ -326,7 +326,7 @@ reported and not kept.
   each start entry, and each `cost`, `produces` and `storage` must be objects; a start entry's
   `cell` must be `[x, y]`; a starting amount must be whole and non-negative.
 - `rules.resources` empty; a `rules.resources` or `rules.categories` entry without an id, or an
-  id listed twice; a resource `color` that is not a hex colour; `rules.categories` listing
+  id listed twice; a resource `color` that is not a hex color; `rules.categories` listing
   `core`; `rules.grid` without a positive width and height.
 - No `command_center` in `buildings.json`.
 - A `menu_order` entry naming an unknown type, `command_center`, or a type twice; a type other
@@ -431,17 +431,17 @@ The curve, which `test_catalog.gd` checks for affordability and for never going 
   95% of the storage reachable at that level (itself rounded to two figures) and never below the
   level before. Collectors and storages cost the other main resource
   (the Extractor and the Siphon crystal, the Harvester and the Vault metal, each silo the other
-  silo's resource, the Drone Bay metal); army and defences cost metal plus about a quarter as
+  silo's resource, the Drone Bay metal); army and defenses cost metal plus about a quarter as
   much crystal; traps and walls cost metal. The Command Center costs 1,500 metal to reach
   level 2, rising to 25,000 metal and 10,000 crystal for level 5, then 60,000/25,000,
   150,000/60,000, 350,000/150,000 + 1,000 antimatter, 800,000/350,000 + 3,000 and
   2,000,000/800,000 + 10,000 (metal/crystal) for levels 6 to 10 (the retune left them).
 - **Antimatter, by tier**, as built (the retune's cost factors above then scaled it with the
-  rest). It first appears on the levels that require Command Center 5 of army, defence and
+  rest). It first appears on the levels that require Command Center 5 of army, defense and
   trap types, and on the Siphon's and the Vault's top levels there: 20 to
   300. A type that pays it keeps paying it, at least as much each level. The Siphon and the
   Vault carry it ×2.2 a level, uncapped (up to 2,400 and 3,500 at Command Center 9). Army and
-  defence types carry it ×2.2 too, but their Obsidian levels (requiring Command Center 8–9)
+  defense types carry it ×2.2 too, but their Obsidian levels (requiring Command Center 8–9)
   are held to 200–2,000, at least a thousandth of their metal, so the cap flattens the top of
   that band; every Crown level (requiring Command Center 10) pays 2,000 to 19,000, at least a
   two-hundredth of its main price. Traps pay 100–500 on Obsidian and 500–2,000 on Crown
@@ -491,7 +491,7 @@ pilots and two autonomous ones. The ids are provisional.
 | `brawler` | Brawler | Fabricator 1 (2) | ground | autonomous | 2 | 48 | any | 8 | melee robot |
 | `dune_runner` | Dune Runner | Fabricator 3 (3) | ground | piloted | 2 | 48 | resource | 7 | fast buggy, ×2 against resource buildings |
 | `skimmer` | Skimmer | Fabricator 6 (6) | air | autonomous | 2 | 72 | defense | 5 | hover drone |
-| `siege_walker` | Siege Walker | Heavy Fabricator 1 (4) | ground | piloted | 6 | 180 | defense | 7 | armoured biped |
+| `siege_walker` | Siege Walker | Heavy Fabricator 1 (4) | ground | piloted | 6 | 180 | defense | 7 | armored biped |
 | `hover_tank` | Hover Tank | Heavy Fabricator 3 (5) | ground | piloted | 8 | 270 | any | 6 | range 4.5 cells, splash |
 | `titan` | Titan | Heavy Fabricator 5 (7) | ground | piloted | 25 | 720 | defense | 4 | giant walker, splash |
 | `gunship` | Gunship | Drydock 1 (5) | air | piloted | 10 | 360 | any | 6 | splash |
@@ -527,7 +527,7 @@ and 6 at its levels 1 to 8. Each has five levels, the last needing lab 10.
 | Ability | Name | Effect | Unlock: Foundry (CC) | Make (s) | Radius | Level 1 → 5 | Make cost, level 1 → 5 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `repair_swarm` | Repair Swarm | swarm | 1 (3) | 180 | 3.5 cells | 30 → 75 hp a second for 6 s | 900 → 9,500 crystal, 12 antimatter at 4, 38 at 5 |
-| `emp_burst` | EMP Burst | emp | 3 (4) | 300 | 3 cells | defences off 3 → 5 s | 1,800 → 13,000 crystal, 12 → 66 antimatter from 3 |
+| `emp_burst` | EMP Burst | emp | 3 (4) | 300 | 3 cells | defenses off 3 → 5 s | 1,800 → 13,000 crystal, 12 → 66 antimatter from 3 |
 | `orbital_strike` | Orbital Strike | strike | 5 (6) | 360 | 2 cells | 600 → 1,300 damage after 1.5 s | 3,200 → 21,000 crystal, 16 → 170 antimatter |
 
 - **Research** of each level sits on the units' price at the same lab level (40,000 crystal at
@@ -556,7 +556,7 @@ metal storage), `siphon` (1×1, 50 crystal, instant, 3600 antimatter/h, stores 1
 `hangar` (2×2, `capacity` 20 then 30), `academy` (1×1, instant at level 1, 10 s to level 2, up to
 two), `foundry` (1×1, instant at level 1, `capacity` 2 then 3, 10 s to level 2, one), `lab` (2×2, locked until Command Center 2, two levels), `mine` (1×1, hidden, targets ground)
 and `wall` (1×1, instant, up to 25). Every type but the traps has an `hp`, and nine more 1×1
-types serve the battle tests: seven defences (`turret`, `tower`, `mortar`, `shield`, `well`,
+types serve the battle tests: seven defenses (`turret`, `tower`, `mortar`, `shield`, `well`,
 `emp`, `sentry`, in the army category) and two traps (`air_mine`, `throw_trap`); their numbers
 are listed in `fixtures.gd`. `rules.army` names the hangar, the lab and the foundry; `rules.battle` is 60 s,
 50% loot of each resource, `wall` the wall, the traps category, a wall cost of 8,000. Its
@@ -631,7 +631,7 @@ cooldown in flight finishes at its saved time, and the new times apply from the 
 `grid` is the field the base was laid out on (`rules.json`'s `grid`), from version 2. A version
 1 save has none: every version 1 save was laid out on the 40×40 field, so `BaseState.from_dict`
 moves its buildings by half the field's growth since (floored at zero), (4, 4) on 48×48, and the
-base stays centred. A save with no `version` reads as version 1.
+base stays centered. A save with no `version` reads as version 1.
 
 `army` (housed units per type), `unit_levels` (each type's level), `research` (the unit being
 researched and when it completes, `{}` when none) and `training` (each producer's queue: the

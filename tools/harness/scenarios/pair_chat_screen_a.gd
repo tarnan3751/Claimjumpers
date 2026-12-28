@@ -8,7 +8,7 @@ const Page := AlliancePanel.Page
 
 func run(main: MainScript) -> void:
 	await _meet(main)
-	main.online.found_alliance("Two On Screen", "", true, {"shape": 1, "colour": 1})
+	main.online.found_alliance("Two On Screen", "", true, {"shape": 1, "color": 1})
 	await _until(main, func() -> bool: return main.online.chat.is_open(), "founded, and in its room")
 	await _opens(main)
 	check(main.hud.alliance().chat().message() == ChatPage.EMPTY, "nobody has said anything")

@@ -49,7 +49,7 @@ alliance's lists that open something.
 The look is style B, **Ink and Action** (decided 2026-12-07, from four rendered
 directions): the shapes of a comic page, slanted boxes with hard black offset shadows, a two-tone cel
 band on the bright fills, halftone dots, starburst badges, paper-white cards on a dark indigo panel.
-One `Theme`, built in `_make_theme`, styles every part: its fonts, sizes, colours and `InkBox`es.
+One `Theme`, built in `_make_theme`, styles every part: its fonts, sizes, colors and `InkBox`es.
 Controls take their style from it by type variation (`theme_type_variation`: `BuildButton`,
 `TabButton`, `MeterText` and so on), not by overrides of their own; only a shortfall's cost number
 takes the shortfall red as an override, and a full meter its digits' yellow. The buttons take no
@@ -98,8 +98,8 @@ space every other text, the building view's timer label included, wider.
 | Stat green `STAT_FILL` | `6FE06A` | the one fill of the info panel's stats' bars (the mock-up's green) |
 | Yellow `GOLD` and its band `GOLD_BAND` | `FFE135`, `FFF48F` | commit and spend: Build, Place, the upgrade button, Attack, the battle's Return; the toast, the bursts, the lock strips, the deploy cards' and the result tiles' count chips, a full meter's digits and line, the cleared stamp, won stars, a victory's banner, the result's destruction; the info panel's name, a next level's value and its gain's stripes |
 | Select cyan `ACCENT` and its band `ACCENT_BAND` | `3EDCFF`, `A8F3FF` | the selected and the safe only: the selected tab, Done, Train, Make and Research, the Train button, the Train panel's chosen chip, Scan, Keep fighting, the Battle log's Replay, free drones |
-| Raid orange `RAID` and its band `RAID_BAND` | `FF4A2E`, `FF9166` | the Expedition button, a Battle log card's header block (an attack on another player's is the players' green, a defence's the shield's blue) |
-| Shield blue `SHIELD` | `3E8BFF` | the player's shield (its mark), a defence's header block in the Battle log |
+| Raid orange `RAID` and its band `RAID_BAND` | `FF4A2E`, `FF9166` | the Expedition button, a Battle log card's header block (an attack on another player's is the players' green, a defense's the shield's blue) |
+| Shield blue `SHIELD` | `3E8BFF` | the player's shield (its mark), a defense's header block in the Battle log |
 | Alert red `ALERT` | `FF3B5C` | the close buttons, a shortfall's strip and every other reason a build card gives, a refused Replay's reason, a refusal's toast mark; in battle End and End battle, a replay's Exit, a defeat's banner and the slab behind a victory's |
 | Shortfall `SHORT` | `E3183D` | a cost number the base cannot pay |
 | Text `TEXT`, dim `TEXT_DIM` | `FFFDF3`, `D5CDFA` | text on the dark panel |
@@ -107,12 +107,12 @@ space every other text, the building view's timer label included, wider.
 | Locked `LOCKED_CARD`, `LOCKED_BLOCK`, `DARK_STRIP` | `CFCBD8`, `8B86A0`, `4A4560` | a locked build card's face, its header block and its name strip; `DARK_STRIP` also a maxed card's "Max built"; `LOCKED_CARD` a locked Train tab (`TabLocked`, its words `INK_DIM`) |
 | Disabled `DISABLED_FILL` | `8B86A0` | a button that cannot be pressed now, without its band, its text at 55 % |
 | Card `CARD`, `CARD_DISABLED` | `3B3670`, `2E2B55` | `CARD` no surface's since the sector map's restyle (the icon sheet's card page); `CARD_DISABLED` the debug row's chips |
-| Resource colours | `rules.json`, `Catalog.resource_color`: metal `7FB2EE`, crystal `D05CFF`, antimatter `6B5BFF`, the set's own (**Icons**) | the meters' fills (the icons have their own colours) |
-| Category colours `CATEGORY_STRIPE` | `MaterialKit` roles: resources `ENERGY`, army `ARMY`, defense `DEFENCE`, traps `HAZARD` | a build card's header block (its band the colour 45 % towards white); a category not listed takes `ACCENT` |
-| Army accent | `MaterialKit.ARMY`, `FF7F11` | the army category's colour (`CATEGORY_STRIPE`): the unit cards' header blocks and tiles; the training header's housing meter's fill, the training queue's head fill |
+| Resource colors | `rules.json`, `Catalog.resource_color`: metal `7FB2EE`, crystal `D05CFF`, antimatter `6B5BFF`, the set's own (**Icons**) | the meters' fills (the icons have their own colors) |
+| Category colors `CATEGORY_STRIPE` | `MaterialKit` roles: resources `ENERGY`, army `ARMY`, defense `DEFENSE`, traps `HAZARD` | a build card's header block (its band the color 45 % toward white); a category not listed takes `ACCENT` |
+| Army accent | `MaterialKit.ARMY`, `FF7F11` | the army category's color (`CATEGORY_STRIPE`): the unit cards' header blocks and tiles; the training header's housing meter's fill, the training queue's head fill |
 | Nanite green | `MaterialKit.NANITE_GREEN` | the abilities' cards' header blocks and tiles (`ABILITIES`), the making queue's head fill |
 
-**Colour roles.** Gold commits a spend (Build, Place, Upgrade, Attack), raid orange starts a raid
+**Color roles.** Gold commits a spend (Build, Place, Upgrade, Attack), raid orange starts a raid
 (Expedition), cyan is the selected or the safe choice only (the selected tab, Done, Keep fighting);
 each carries ink text but Expedition, whose paper label is outlined in ink. Alert red closes (every
 close button) and refuses (a shortfall's strip, a refusal's mark); in battle it ends (End, End
@@ -127,8 +127,8 @@ down and right (`SHADOW_BIG` 8 on the big buttons, `SHADOW_CARD` 7 on the build 
 the troughs and the dark cards, `SHADOW_PANEL` 10 on a floating panel); a slant like italics (CSS's
 skewX: `SLANT` -8 degrees on the buttons, the gear, the toast, the strips and chips; `SLANT_TAB` -10 on
 the tabs and the close buttons; `SLANT_METER` -14 on the meters' troughs and slots), with the
-control's text and icons left upright, since only the box is drawn slanted; a turn about its centre
-(the build cards'); the cel band, a bright fill's lighter colour over the left 30 % of the box, cut
+control's text and icons left upright, since only the box is drawn slanted; a turn about its center
+(the build cards'); the cel band, a bright fill's lighter color over the left 30 % of the box, cut
 on a 112-degree diagonal (`InkBox.BAND_SHARE`, `BAND_ANGLE`); on a panel, ink halftone dots (a 2.5 px
 dot every 12 px at 50 %) in its top-right corner fading out along 205 degrees to nothing 58 % of the
 way across (`InkBox.dots`, `corner_fade`); on a build card, its header block. A docked bottom panel
@@ -177,7 +177,7 @@ fighting 220×72 and End battle 200×72, Return 300×72, the deploy cards 112×1
 need more.
 
 The `hud_directions` scenario is the HUD's gallery: the top bar, the info panel at a top level, on a
-defence and on a producer below its top, the build panel, the training page, a held card and the locked cards in eight shots
+defense and on a producer below its top, the build panel, the training page, a held card and the locked cards in eight shots
 (`tools/harness/README.md`).
 
 ## Layout
@@ -189,11 +189,11 @@ area**), every other part. The root comes after the panel, so its parts draw ove
 | Part | Where | Contents |
 | --- | --- | --- |
 | Top bar | top, `MARGIN` (16) in, a column across the width | First row, from the left: a meter per resource in catalog order, then the drone meter (**Top bar**). The army's housing is not here: it shows in the training facilities' UI (**Info panel**, **Army panel**). |
-| Train button | bottom right, `MARGIN` from the safe area's corner, 176×72 (`TRAIN_SIZE`) | "TRAIN" in Bangers 38, ink on cyan with its band (`TrainButton`: Build's shape, the cyan of the info panel's Train, the selected and the safe), after the army's sticker (`HudIcon` "army", 40 across, 18 in from its left, sinking with the button); a starburst as Expedition's centred 21 px in from its top right corner (`TRAIN_BADGE_AT`, so it keeps inside the margin) counting the units and abilities queued in every producer and the Foundry, hidden at none. Opens the army panel as the Train panel (**Train panel**). Shown and hidden with Build (`_show_buttons`). Compact where the full pair leaves the info panel no room (**Info panel**): 112×72, `TrainCompact`, 12 px round its word, no sticker, the badge kept. |
+| Train button | bottom right, `MARGIN` from the safe area's corner, 176×72 (`TRAIN_SIZE`) | "TRAIN" in Bangers 38, ink on cyan with its band (`TrainButton`: Build's shape, the cyan of the info panel's Train, the selected and the safe), after the army's sticker (`HudIcon` "army", 40 across, 18 in from its left, sinking with the button); a starburst as Expedition's centered 21 px in from its top right corner (`TRAIN_BADGE_AT`, so it keeps inside the margin) counting the units and abilities queued in every producer and the Foundry, hidden at none. Opens the army panel as the Train panel (**Train panel**). Shown and hidden with Build (`_show_buttons`). Compact where the full pair leaves the info panel no room (**Info panel**): 112×72, `TrainCompact`, 12 px round its word, no sticker, the badge kept. |
 | Build button | bottom right, left of Train, 16 px between them (`BAR_GAP`), 150×72 | "BUILD" in Bangers 38, ink on yellow with its band; opens the build panel (**Build panel**). Hidden while placing or painting, and while the build panel or the army panel is open. Compact with Train: 108×72, `BuildCompact`, 12 px from Train (`COMPACT_GAP`). |
-| Expedition button | bottom left, `MARGIN` from the safe area's corner, 220×72 | "EXPEDITION" in Bangers 38, paper outlined in ink (5 px) on raid orange with its band, with a starburst 54 across (`HudIcon` "starburst", yellow) centred on its top right corner: the open fields' count in `BadgeText` (Bangers 24, ink), turned 8 degrees, hidden at none. Emits `expedition_pressed`. Hidden while placing and while the build panel or the army panel is open across its corner (`_show_expedition`). |
+| Expedition button | bottom left, `MARGIN` from the safe area's corner, 220×72 | "EXPEDITION" in Bangers 38, paper outlined in ink (5 px) on raid orange with its band, with a starburst 54 across (`HudIcon` "starburst", yellow) centered on its top right corner: the open fields' count in `BadgeText` (Bangers 24, ink), turned 8 degrees, hidden at none. Emits `expedition_pressed`. Hidden while placing and while the build panel or the army panel is open across its corner (`_show_expedition`). |
 | Build panel | bottom, the screen's full width | Slides up over the bottom of the screen (**Build panel**). |
-| Place bar | bottom centre | The floating panel holding `Cancel` (paper) and `Place` (170×72); `Place`, yellow, is disabled unless the ghost is valid. While walls are painted it reads `Done`, cyan, and is always enabled: there is nothing to confirm. |
+| Place bar | bottom center | The floating panel holding `Cancel` (paper) and `Place` (170×72); `Place`, yellow, is disabled unless the ghost is valid. While walls are painted it reads `Done`, cyan, and is always enabled: there is nothing to confirm. |
 | Info panel | bottom, 716 wide, between Expedition and Build | The building's picture on its tile, its name, its level's chip and the close button; a row per stat with its mark and bar; Upgrade (or its progress while busy, or "MAX LEVEL"), Train, Make or Research, and Move (**Info panel**). |
 | Battle log button | top right, under the gear, 16 px below it (`LOG_GAP`), 124×56 (`LOG_SIZE`) | "LOG" in Bangers 27 in ink on paper (`LogButton`, slanted, a 5 px shadow), a secondary button, after the `damage` mark, a blast, 34 across, sinking with it. Opens the Battle log (**Battle log**). It stands there because the bottom corners are full at a phone's measure (on a 16:9 screen Build and Train are already compact beside the info panel) and the top left is the meters' and the debug row's, while the column under the gear is empty, inside the thumb's reach and clear of every panel but the settings, which open over it. Hidden while Expedition is. |
 | League button | top right, under the Log button, 14 px below it (`LEAGUE_GAP`), the same size and look | The league's mark (the gold chevron turned up, 28 across) and the player's points in Bangers 27, "1,000", compact from 100,000 on ("101K"). Opens the league (**League**). Hidden with Log, and while there is no card of the player's from a server: with no backend, before the first sync, and once the sync has stopped. |
@@ -201,12 +201,12 @@ area**), every other part. The root comes after the panel, so its parts draw ove
 | League | the middle of the screen, over the dimmed base | The player's league and the board (**League**). |
 | Alliance button | bottom left, above Expedition, 20 px over it (`ALLIANCE_GAP`), 190×56 | "ALLIANCE" on paper as Log is, an emblem's plate at its left, and a starburst counting those who ask to join for a leader or officer to answer, and the chat's unread lines. Opens the alliance (**Alliance**). There with Expedition, but hidden while online play is off; with no session it opens all the same, and the panel says why. It stands here because the top right column, with the league and the shield, would have had it wider than all the rest and its burst on the league's points. |
 | Alliance | the middle of the screen, over the dimmed base | The player's alliance, or how to come into one (**Alliance**). |
-| Defence report | the middle of the screen, over the dimmed base | What happened while the player was away (**Defence report**). |
+| Defense report | the middle of the screen, over the dimmed base | What happened while the player was away (**Defense report**). |
 | Battle log | bottom, the screen's full width | Slides up in the build panel's place: the battles kept, a card each, with Replay (**Battle log**). |
 | Army panel | bottom, the screen's full width | Slides up in the build panel's place: a producer's training, the Foundry's making or the lab's research, its cards beside a queue column (**Army panel**); opened by Train, the Train panel, a tab per training building type (**Train panel**). |
-| Toast | top centre, 96 down (`TOAST_TOP`), clear of the top bar; while the system map is open, in its header (**Messages**) | A yellow caption box with its kind's mark and a line (**Messages**), that fades out after 1.8 s over 0.6 s, then hides. |
+| Toast | top center, 96 down (`TOAST_TOP`), clear of the top bar; while the system map is open, in its header (**Messages**) | A yellow caption box with its kind's mark and a line (**Messages**), that fades out after 1.8 s over 0.6 s, then hides. |
 | Settings gear | top right, `MARGIN` from the safe area's corner, 56×56 | The gear (`HudIcon`'s `gear` mark, 36 px, in ink) on paper (`GearButton`, slanted, a 5 px shadow); toggles the settings panel under it (**Settings**). |
-| Debug row | debug builds only (`OS.is_debug_build()`): under the top bar's row, at the left | A "DEV" label (Lilita One 14, dim, outlined over the world) over three grey chips, 132×40 (`DEBUG_SIZE`; `CARD_DISABLED`, a 2 px ink border, dim Lilita One 16), 10 apart: Practice raid, which emits `practice_pressed`, Template base, which emits `template_pressed`, Reset base, which emits `reset_pressed`, and, on the in-process fake alone (`main.gd` shows it), Raid me, which emits `raid_pressed`. Demoted so a tester never takes them for the game's; the only text under 17 px. |
+| Debug row | debug builds only (`OS.is_debug_build()`): under the top bar's row, at the left | A "DEV" label (Lilita One 14, dim, outlined over the world) over three gray chips, 132×40 (`DEBUG_SIZE`; `CARD_DISABLED`, a 2 px ink border, dim Lilita One 16), 10 apart: Practice raid, which emits `practice_pressed`, Template base, which emits `template_pressed`, Reset base, which emits `reset_pressed`, and, on the in-process fake alone (`main.gd` shows it), Raid me, which emits `raid_pressed`. Demoted so a tester never takes them for the game's; the only text under 17 px. |
 
 The army panel is built after the build panel and before the root, outside it like the build
 panel, and so is the Battle log. `add_screen(control)` adds a full screen (the sector
@@ -226,15 +226,15 @@ is 1280×960), one wider grows wider. Only the safe area takes width away; the s
 **Meters.** One per resource, 236×48 (`METER_SIZE`), hidden while the resource's capacity
 (`state.capacities()`, **Refresh**) is 0, so antimatter appears once something stores it. Each meter
 stands on its own, 18 px from the next (`METER_GAP`), with no strip behind them; the drone meter ends
-the row. A meter's trough (`MeterTrough`: the trough's colour, a 4 px ink border, a 5 px hard shadow,
+the row. A meter's trough (`MeterTrough`: the trough's color, a 4 px ink border, a 5 px hard shadow,
 slanted -14 degrees; `Hud.meter_trough`) runs from 22 px in (`METER_TROUGH_LEFT`) to the meter's right
 end, 5 px in from its top and bottom (`METER_TROUGH_INSET`), under the resource's icon, a sticker
 standing alone at the meter's left (`Hud.meter_icon`, `METER_ICON`; **Icons**), over the trough's
 left end. Inside the trough's border a fill grows from the left to `amount / capacity` of
 the track (full at the cap), resized only on `refresh`: the meters' stripes (`Hud.Fill`, **Army
 panel**, "Progress fills"), a `TextureRect` tiling an 18×18 mask (a 45-degree band 9 wide, built
-once, `_make_stripe`) through `meter.gdshader`, which mixes the resource's colour and a lighter tint
-of it (60 % towards white, `METER_LIGHT`) by the mask, cuts the stripes to the trough's slanted sides
+once, `_make_stripe`) through `meter.gdshader`, which mixes the resource's color and a lighter tint
+of it (60 % toward white, `METER_LIGHT`) by the mask, cuts the stripes to the trough's slanted sides
 and to the fill's width, and ends the fill in a 4 px ink line. So nothing clips the fill and no
 second border is drawn over it. The amount, `"750 / 1,000"` (`Format.short`: in full below a
 million, then `"1.2M"`, `"4M"`, `"12.5M"` and from a thousand million `"1.2B"`, one decimal cut and
@@ -252,7 +252,7 @@ meter (its tint, its phase, the track's size, the fill's width, the full state),
 animation clock, `anim_time` (`art-style.md`, **Animation**, "One clock"), so nothing animates them
 per frame in GDScript. The stripes drift along the bar, one tile (18 px) every 4 s. Once every 8 s
 a glint sweeps across the filled part from left to right in 0.6 s: a hard-edged band 26 px wide,
-leaning right at the top, in the paper colour at 35 % with a 6 px core at 50 %, each
+leaning right at the top, in the paper color at 35 % with a 6 px core at 50 %, each
 with a 1 px soft edge (the motion is kept, at half its old strength and less
 often, for a value that changes once an hour). Each meter's glint comes a third of the period
 after the one before it (`GLINT_STAGGER`), so they never flash together. When a refresh finds a
@@ -260,7 +260,7 @@ meter's amount dropped (a purchase), or
 risen (a payout, an offline catch-up, loot) by more than 1.5 times what the resource produces in
 the seconds the state advanced since the last refresh, counted as at least one and at most five
 (`FLASH_RISE_TICKS`, `FLASH_MAX_SECONDS`) and rounded up to a whole unit, since a slow trickle
-still rises a whole unit at a time, its whole fill flashes once, brightening 45 % towards white
+still rises a whole unit at a time, its whole fill flashes once, brightening 45 % toward white
 and fading back over 0.25 s (`flash_time`, set to `Motion.clock()`). The per-tick trickle, a
 stalled tick's included, never flashes; a longer gap's catch-up does. The first refresh only records the
 amounts, and under the cheats, whose meters read `∞`, nothing flashes. The glint and the flash
@@ -272,9 +272,9 @@ drift's and the glint's periods both divide the clock's hour. The shader adds no
 resources and the drones are **emblems**: pictures of models, not drawings (below). Every other icon
 is vector, from no asset file: set A, "Sticker" (decided 2026-12-07, from three rendered sets; the
 board and the specification, `gen_icons.py`'s table and `svg/A-<name>.svg`, are kept outside git
-under `tools/harness/out/ui-icons/`). Each icon is a chunky object in full colour, laid out on a
+under `tools/harness/out/ui-icons/`). Each icon is a chunky object in full color, laid out on a
 64-unit box (`ICON_BOX`) fitted to the rect it is painted into: each part a flat fill in one of the
-icon's three colours (its body's, its light's and its dark's), or ink, paper or an accent of its own,
+icon's three colors (its body's, its light's and its dark's), or ink, paper or an accent of its own,
 with its cel shading over it and a 3-unit ink outline with round joins (a mark inside a part, not on
 its silhouette, 0.7 of that); a stroked part over a stroke of ink as much wider. Under the whole icon
 its silhouette three times: in ink grown 1.6 units past a 2.6-unit paper keyline, in paper, and the
@@ -288,15 +288,15 @@ the part shrunk half its width (`Geometry2D.offset_polygon`, round joins), its s
 same pixels as an outline stroked over them. The sticker's edge and shadow reach past the rect by up
 to about a tenth of its side (`HudIcon.extent_of`, `drawn_rect()`).
 
-An icon has its own colours: a caller passes none. **A role's one colour** (`tint`, `paint`'s
-`tint`; transparent, the default, for none) prints the whole mark in one colour, its ink and paper
+An icon has its own colors: a caller passes none. **A role's one color** (`tint`, `paint`'s
+`tint`; transparent, the default, for none) prints the whole mark in one color, its ink and paper
 marks in ink against a light tint and in paper against a dark one: the cross in paper on every red
 close button and queue cancel (`Hud.add_cross`), the gear in ink on its paper button, the Mute
 button's speaker in ink on paper and its muted speaker in paper on the alert red, the padlock in
 paper (with an ink shackle and keyhole) on a card's yellow lock strip, and a star not won in the
-trough's violet (the battle's status) or the result's dim violet (`BattleHud.UNWON`). **Greyed**, an
+trough's violet (the battle's status) or the result's dim violet (`BattleHud.UNWON`). **Grayed**, an
 icon takes the locked cards' shader (`locked.gdshader`, as its control's material): a locked army
-card's ability emblem, a spent deploy card's, the icon sheet's greyed column. Nothing in the HUD
+card's ability emblem, a spent deploy card's, the icon sheet's grayed column. Nothing in the HUD
 stands on a coin or a disc.
 
 **Emblems.** The kinds **metal**, **crystal**, **antimatter** and **drones**, and the abilities' effects
@@ -354,9 +354,9 @@ keeps the pictures picked until the control redraws. Each is sharpened a little 
 icon's square grown 15 % of its side each way (`EMBLEM_GROW`; a small tier's 8 %, `EMBLEM_GROW_SMALL`,
 so a cost row's digits keep clear of it: the picture holds its edge and some room inside its square),
 sampled through its mipmaps (a `CanvasTexture` with `LINEAR_WITH_MIPMAPS`); its transparent texels
-carry the ink's colour, so neither filtering nor a mipmap fringes its edge. What it covers, for the
+carry the ink's color, so neither filtering nor a mipmap fringes its edge. What it covers, for the
 layout checks, is its picture's used part (`extent_of`, read from the sheet once). An emblem takes no
-`tint`; greyed, it takes `locked.gdshader` as any icon. The flat drawings the set had for them are gone.
+`tint`; grayed, it takes `locked.gdshader` as any icon. The flat drawings the set had for them are gone.
 
 The set's kinds, by the set's names where the HUD's differ: **army** (the set's "housing") a figure in orange, a head with a cyan visor over its shoulders;
 **clock** a paper face with a shaded half and an ink hand; **lock** a yellow padlock, a paper shackle,
@@ -375,7 +375,7 @@ unit's own picture, **Pictures**): **human** an orange helmet with a cyan visor,
 tank, a cyan window on its turret, three paper wheels, **autonomous** an orange robot head, cyan eyes on
 an ink visor, an antenna. An ability's picture is its effect's emblem (**Emblems**, above;
 `catalog.ability_effect`, set by `Hud.show_ability_glyph`), on the making and research cards, the making
-queue's entries and the battle's deploy tray and result; a spent or locked card greys it with
+queue's entries and the battle's deploy tray and result; a spent or locked card grays it with
 `locked.gdshader` as any icon.
 Any other kind draws a cyan gem. **starburst** is a count's badge, not an icon of the set: a
 12-point burst, its inner radius 74 % of its outer (`BURST_INNER`), turned 10 degrees, flat yellow in a
@@ -387,7 +387,7 @@ On a meter the resource's icon stands alone at the meter's left, 52 px (`METER_I
 it (`METER_ICON_LEFT`), over the trough's left end, a little larger than the 48 px room it keeps clear
 (`METER_DISC`): its edge and shadow end before the amount's digits and before the drone meter's first
 slot (`hud_layout`, `drone_meter`). The resource icons are bare at 24 px in a build card's cost row,
-told apart there by shape (the ingot, the shards, the crossed orbits) as much as colour. **army**, on the
+told apart there by shape (the ingot, the shards, the crossed orbits) as much as color. **army**, on the
 training header's housing meter (**Army panel**), stands alone at 40 px (`HOUSING_ICON`) over the
 trough's end.
 
@@ -395,28 +395,28 @@ trough's end.
 its own, so an icon drawn with them would cost a draw call per part. `HudIcon.Pen` builds a whole
 icon, the drone meter's slots, a card's drawn parts (its cost row's emblems among them) or an `InkBox`
 as one triangle array instead
-(`RenderingServer.canvas_item_add_triangle_array`, per-vertex colours; `draw_on` for a style box's
-canvas item): fills triangulated with `Geometry2D.triangulate_polygon`, strokes as quads with mitred
+(`RenderingServer.canvas_item_add_triangle_array`, per-vertex colors; `draw_on` for a style box's
+canvas item): fills triangulated with `Geometry2D.triangulate_polygon`, strokes as quads with mitered
 corners (capped at three times their width), and in place of the renderer's antialiasing a 1 px
 feather that fades to nothing along every stroke and shadow. Fills are left hard, since their
 outlines cover their edges; the halftone's dots are six-sided fans with no feather (`add_dot`), and
-a shade blends a colour per point across a convex polygon (`add_shade`, the strip's fade).
+a shade blends a color per point across a convex polygon (`add_shade`, the strip's fade).
 An emblem is two triangles over its picture (`Pen.add_emblem`, never kept, nothing to tessellate): a
 pen holding one draws its whole array through the emblems' sheet, each emblem's points on its
 picture's texels and every other point on the sheet's white block (`EMBLEM_WHITE`), whose white leaves
-a point's colour as it is, so a card with three resources in its cost row is still one draw call.
+a point's color as it is, so a card with three resources in its cost row is still one draw call.
 An icon of the set adds its parts as filled regions only (`HudIcon._fill`): every outline, stroke
 and silhouette is a polygon from Geometry2D's offsets (round joins), a region with a hole cut in two
 across it, each filled shrunk half a pixel and feathered a pixel out, so every edge is antialiased.
 **Each icon is tessellated once.** `HudIcon.paint` keeps every kind it has drawn at each side in each
 tint (`_drawings`, keyed "kind:side:tint"): its triangles three points at a time, no indices, for a
-square at the origin, and their colours. The side is the rect's shorter side rounded to a whole
-pixel; a rect that is not square takes that square centred in it, and a rect at a fraction of a pixel
+square at the origin, and their colors. The side is the rect's shorter side rounded to a whole
+pixel; a rect that is not square takes that square centered in it, and a rect at a fraction of a pixel
 puts the square there, fraction and all. Painting a kept icon only copies its arrays into the pen,
 moved to the square's corner (`Pen.add_triangles`: one native transform and two appends; the kept
 arrays are copied, never handed out or changed), and a pen holding one draws unindexed, what was
 added before it moved over in order (`_flush`). The kept drawings are bounded by bytes
-(`DRAWINGS_BYTES`, 4 MB: a point eight bytes, a colour sixteen), the oldest dropped first past it; a
+(`DRAWINGS_BYTES`, 4 MB: a point eight bytes, a color sixteen), the oldest dropped first past it; a
 walk through the base's panels and the battle's tray keeps about thirty-five, 1.3 MB (every kind at four
 sides would already fill the limit, so a new size for every icon is not free). On the Mac a kept icon paints in
 about 0.003 ms at 24 px and 0.006 at 48; tessellating one, the first time, 0.2 ms at 24 px on average
@@ -434,7 +434,7 @@ over the trough's left end (`Hud.meter_icon`), its edge and shadow ending before
 right-aligned 18 px in from the end in `MeterText`. The trough is divided: the slots fill its left
 part and the count has its right part to itself, so no slot is ever drawn under a digit. From 62 px
 in, a slanted slot per drone (-14 degrees, as the trough), 15 px wide and 4 apart, 22 tall, in a 2 px
-ink border (`InkBox.slab`): free slots in the select cyan, busy ones in the panel's colour; at a low
+ink border (`InkBox.slab`): free slots in the select cyan, busy ones in the panel's color; at a low
 count they keep their size and stay left. The count's room is as wide as the widest count up to the
 most drones the data allows, measured in `MeterText` when the theme reaches the meter (52 px for five:
 "5 / 5" is as wide as any), 12 px (`COUNT_GAP`, the outline reaching 5 into it) clear of the last
@@ -524,7 +524,7 @@ sides, so the card strip runs to the safe area's edges.
 
 **Tabs.** The top row, 18 px in from either side: one toggle button (56 tall, at least 110 wide,
 Bangers 27 in ink on paper, slanted -10 degrees, a 5 px shadow) per `catalog.categories` id, in that
-order, labelled with `catalog.category_name`, in one `ButtonGroup`; then, at the right, the close
+order, labeled with `catalog.category_name`, in one `ButtonGroup`; then, at the right, the close
 button (56×56, alert red with the `cross` mark in paper, slanted -10 degrees, a 5 px shadow,
 `add_cross`: the one close button every panel has). An unselected tab is paper (`TabButton`); the
 selected one is cyan with its band, raised 5 px (`TabSelected`). The first is selected when the HUD
@@ -538,16 +538,16 @@ selecting another tab stops; the tab stays selected.
 **Cards.** Under the tabs, a horizontal `ScrollContainer` of cards across the panel's whole width,
 scrolled by a drag, with no visible scroll bar (`SCROLL_MODE_SHOW_NEVER`): the cards 18 apart
 (`CARD_GAP`), with room round them for the bursts above and the shadows and turns below and at the
-end (`STRIP_ROOM`). Where more cards lie beyond an edge, the strip fades into the panel's colour over
+end (`STRIP_ROOM`). Where more cards lie beyond an edge, the strip fades into the panel's color over
 its last 96 px at that edge (`StripFade`, `FADE_WIDTH`): an overlay that takes no touch and draws,
-as one triangle array, a shade from clear to the panel's colour and the panel's own halftone dots
+as one triangle array, a shade from clear to the panel's color and the panel's own halftone dots
 carried on over it at the fade's strength, so no card is cut off hard mid-picture; it redraws only
 when a scroll or a change of the shown cards shows or hides a fade, never on each step of a drag. Every menu type gets a card when the HUD is built; a
 tab only shows or hides them. A card is 204×224 (`CARD_SIZE`): paper with a 4 px ink border and a 7
 px shadow, turned -1.1 degrees, or every second card in its tab +0.9 and 3 px lower (`CARD_TURNS`,
 `CARD_DROP`); its content turns with it. Its shape (a `card_variation`, an `InkBox` per category and
-turn) draws its header block, 120 tall across its top (`CARD_HEADER`): the category's colour with its
-lighter band (the colour 45 % towards white over 44 % of the block, on a 118-degree cut) and ink
+turn) draws its header block, 120 tall across its top (`CARD_HEADER`): the category's color with its
+lighter band (the color 45 % toward white over 44 % of the block, on a 118-degree cut) and ink
 halftone dots (a 2.35 px dot every 10 px at 30 %), a 4 px ink line under it. On it:
 
 - the building's picture (**Pictures**) filling the block: the part of its 160 px texture from 10 px
@@ -557,18 +557,18 @@ halftone dots (a 2.35 px dot every 10 px at 30 %), a 4 px ink line under it. On 
 - the display name on an ink strip (Bangers 23 in paper, `InkCardName`; the strip 14 px wider either
   side, slanted -8 degrees, turned -2) across the block's foot, overlapping it by 16 px; a name wider
   than 172 px (`NAME_MAX`) is cut with an ellipsis;
-- its count in a yellow starburst 62 across (`HudIcon` "starburst") centred on the card's top right
+- its count in a yellow starburst 62 across (`HudIcon` "starburst") centered on the card's top right
   corner, overlapping it, `"0/2"` (`BurstText`, Bangers 21 in ink, turned 10 degrees): the buildings
   of its type, counted once for every card by `_refresh_entries`, over
   `catalog.max_count(type, state.cc_level())`;
 - under the strip, the level 1 cost: each amount (Lilita One 22 in ink, `InkCardCost`) after its
-  resource's icon, bare in full colour at 24 px, or "Free"; a cost the base cannot pay has its number
+  resource's icon, bare in full color at 24 px, or "Free"; a cost the base cannot pay has its number
   in the shortfall red (`SHORT`). The row always fits inside the card's border, on one row, the card
   never resized: measured with the theme's fonts when the card is built (`_cost_fit`), it takes the
   first of `COST_FITS` that fits, full numbers at 22 with 24 px icons, then numbers at 19
   (`InkCardCostSmall`) with 20 px icons and less room between, then those with the compact numbers
   (`Format.compact`: "250", "2.5K", "10K", "1.2M", rounded up to the next tenth, so 1,050 reads "1.1K"
-and a cost never reads cheaper than it is), never under 17 px; the three-cost Defence and
+and a cost never reads cheaper than it is), never under 17 px; the three-cost Defense and
   Army cards take the last;
 - then the build time, level 1's `build_seconds` through `Format.duration` (the dev cheats' times
   show as they do everywhere else) after the `clock` mark (`InkCardTime`, 17 px, `INK_DIM`), or in its
@@ -591,19 +591,19 @@ but not dimmed, and its last line gives the reason:
 
 **Locked.** A type the Command Center has not unlocked (`max_count` 0 at the current level) is
 still listed, in the locked variation: the card `CFCBD8`, the block `8B86A0` with its halftone and
-no band, the name strip `4A4560`, its picture at full alpha but greyed half way towards a violet grey
+no band, the name strip `4A4560`, its picture at full alpha but grayed half way toward a violet gray
 (`locked.gdshader`, one material shared by every locked card), and over the block a yellow strip with
 the `lock` mark (a paper body, an ink shackle) and the Command Center level it needs, "CC 4" (`InkLockText`, Bangers 21 in
 ink; a 4 px border and shadow, slanted -8 and turned -3 degrees); no count, and its cost never shown
-short; its last line keeps the build time. Only the picture greys (and an army card's ability
-emblem): the cost row's icons and the clock stay in full colour, so the cost reads. Nothing on a card
+short; its last line keeps the build time. Only the picture grays (and an army card's ability
+emblem): the cost row's icons and the clock stay in full color, so the cost reads. Nothing on a card
 fades. `entry_status(type)` keeps the
 card's state in words: `"built / max"`, or "Needs Command Center N" (N is level 1's `requires_cc`) or
 the reason above.
 
 Pressing a card closes the panel and emits `build_pressed(type)`; a drag across the strip scrolls it
 and presses nothing; a held card sinks onto its shadow with its content (`SHADOW_CARD`). The Barrier
-Wall, the Defence tab's last card, is a card like any other, and placement paints it
+Wall, the Defense tab's last card, is a card like any other, and placement paints it
 (`input-camera.md`).
 
 **Pictures.** `ModelPreview` renders each type's level 1 model into a 160×160 texture once and
@@ -622,7 +622,7 @@ arrays (`meshes_from`, the kit's materials) and the nodes. The pictures come out
 main-thread build makes them. It owns one `SubViewport` with a world of its
 own (`own_world_3d`), a transparent background and 4× MSAA: an orthographic camera at the world's
 angle (`IsoCamera.PITCH_DEG`, `YAW_DEG`) framing the model's bounds with 7.5 % to spare on each
-side (`MARGIN`, room for the sticker's edge), the key light from `main.gd`'s direction and colour with no shadow, and an environment with
+side (`MARGIN`, room for the sticker's edge), the key light from `main.gd`'s direction and color with no shadow, and an environment with
 no ambient and linear tonemapping. The models keep the world's toon materials; their outlines take
 a copy of the ink material whose `ink_px` is scaled by 720 / 160, so the line is as many pixels on
 the texture as it is on a 720p screen. A moving part stands where `Motion.transform_at(0)` puts
@@ -660,14 +660,14 @@ column for the distance there, 15 at the shadow's offset, one for the model) tak
 distances across and down, the distance to the model, lays each edge over its last pixel, antialiased,
 and writes the layers with blending off, straight alpha; that frame is what is read back. 46 taps a
 texel in all (it was 675 in one pass). So a picture costs nothing per frame after, and a locked card's
-grey (`locked.gdshader`) greys the edge with the picture. The bake adds two frames to each picture and
+gray (`locked.gdshader`) grays the edge with the picture. The bake adds two frames to each picture and
 a readback of 0.1 to 0.2 ms on the Mac. The `model_preview` scenario erodes the edge off before it
 compares two silhouettes, and checks every picture carries its keyline.
 
 **No ground slab.** A picture's model is built bare (`BuildingModels.parts_of`'s `pad` false, which
 sets `LowPolyMesh.bare` on the body): `Parts.foundation` adds no concrete pad, so the picture is the
-building and is framed on it, not on a grey diamond. The world's models keep their pads. A pad a
-model builds itself (a defence's own platform, the Hangar's apron) is part of its design and stays.
+building and is framed on it, not on a gray diamond. The world's models keep their pads. A pad a
+model builds itself (a defense's own platform, the Hangar's apron) is part of its design and stays.
 
 Units' pictures are keyed `ModelPreview.unit_key(unit, tier)` and rendered from
 `UnitModels.build(unit, tier)` the same way, on the same worker thread (the task also works out the
@@ -694,7 +694,7 @@ panel opens.
 ## Info panel
 
 The selected building's panel, the floating panel (`PanelContainer`'s shape, the halftone in its
-corner) at the bottom centre, `MARGIN` up from the safe area's bottom, between Expedition and Build,
+corner) at the bottom center, `MARGIN` up from the safe area's bottom, between Expedition and Build,
 which stay shown, and Train. **One width for every building**: 716 px (`INFO_WIDTH`), narrower only
 where the safe area leaves less than that between 274 px (`INFO_CLEAR`: Expedition, its burst and some
 room) in from either side of it (`apply_safe_area`). The room it leaves at its right holds Build and
@@ -706,10 +706,10 @@ sticker; 270 px with the room, `INFO_CLEAR_COMPACT`), which always fits, as the 
 mock-up's `ref-building-selected.png`.
 
 **Header.** At the left the picture's tile, 104 px square (`INFO_TILE`), its block in the building's
-category's colour with its band and halftone as a build card's header block is, a 4 px ink border
+category's color with its band and halftone as a build card's header block is, a 4 px ink border
 over a 5 px shadow, turned -3 degrees (`PictureTile_<key>_<side>`, `tile_variation(key, side)`: a
 variation per category and the abilities' at each tile's side, 104 here, 76 and 44 in the army
-panel's queue; the Command Center's category, which has no colour, takes the accent), showing **the building at its current
+panel's queue; the Command Center's category, which has no color, takes the accent), showing **the building at its current
 level** (level 1's while it is first constructed) turned with it: `ModelPreview.building_key(catalog,
 type, level)`'s picture (keyed by the model that level shows, **Pictures**), the part of its texture from 8 px in on every side (`TILE_CROP`). The tile is never
 blank: until the picture is made its block shows alone, and the picture is set when it comes
@@ -726,7 +726,7 @@ it is first constructed), only when the level has it, 28 tall (`STAT_HEIGHT`): i
 right-aligned in 172 px (`STAT_VALUE`): the value and, where the next level changes it, a yellow
 `chevron` and the next value in yellow (`InfoNext`), then what follows it ("/h", "s"). Once built and
 below its top level the next level's value shows; while first built, level 1's alone. A **bar** is a
-slanted trough (the trough's colour, a 3 px ink border, slanted -14 degrees, 18 tall) whose fill, in
+slanted trough (the trough's color, a 3 px ink border, slanted -14 degrees, 18 tall) whose fill, in
 the one stat green (`STAT_FILL`, `6FE06A`, the mock-up's), is the value's share of the stat's value at
 the type's top level, and the next level's gain after it a yellow segment crossed by 3 px ink bands
 every 8 px at 45 degrees (`HAZARD_INK`, `HAZARD_PERIOD`); at the top level the fill alone. A value
@@ -750,7 +750,7 @@ chevron, `_stat_drawn`; a mark's kind redraws through `set_icon`): not on a busy
 | Stock | `swarm` | no | the Nanite Foundry: `stock_total()` / `foundry_capacity()` |
 | Damage | `damage` | yes | `damage` |
 | Range | `range` | yes | `range_cells` |
-| Fires every | `rate` | no | `fire_ms` in seconds: shorter is better, so a bar would read backwards |
+| Fires every | `rate` | no | `fire_ms` in seconds: shorter is better, so a bar would read backward |
 | Targets | `targets` | no | `catalog.targets_of(type)`: "Ground", "Air", "Air and ground" |
 | Hidden from attackers | `hidden` | no | `catalog.is_hidden(type)`: the words alone |
 
@@ -836,7 +836,7 @@ scrolled back to its start when the panel opens.
 
 **Cards.** Every unit and ability card is a **build card**, made by the same builder
 (`_build_card`, **Build panel**, **Cards**): 204×224, paper, turned one way or the other, the header
-block in its colour with its band and halftone (a unit's its producer's category's, the army
+block in its color with its band and halftone (a unit's its producer's category's, the army
 orange; an ability's the Foundry's nanite green, the `abilities` variations), the unit's picture
 filling the block (`ModelPreview.unit_key` at its researched level's tier, `UnitModels.tier_of`,
 cropped as a building's) or an ability's emblem filling the same room, as large as a unit's picture,
@@ -847,7 +847,7 @@ housing after the army's icon, in `InkCardTime` (17 px, ink dim). Added to a bui
 level on a paper chip at the top left ("LV 1", `LevelText` on a slanted paper strip with a 3 px ink
 border and a 4 px shadow, drawn by the card's `BuildArt`), and the count in the yellow starburst at
 the top right ("×12", the units housed or the abilities in stock), hidden at none. A card the
-building cannot serve yet is **locked**: the locked look (grey, the picture or emblem greyed) with
+building cannot serve yet is **locked**: the locked look (gray, the picture or emblem grayed) with
 the yellow lock strip saying what it needs, the last word of that building's name and its level
 ("ACADEMY 2", "LAB 2", "FOUNDRY 3"). Any other reason the card cannot be used now is on the alert-red
 strip in its last line's place, as a build card gives its reason; such a card still takes a tap,
@@ -860,7 +860,7 @@ with no scroll bar: where more entries lie above or below, the column fades into
 its last 40 px there (`StripFade`, `vertical`, `QUEUE_FADE`), the panel's halftone carried on over
 it, as a card strip does at its ends; "Nothing queued" (`CardCount`) when there are
 none. Each entry is a paper card (`QueueCard`: a 3 px ink border, a 4 px shadow) holding a picture's
-tile (the info panel's tile in small, `tile_variation`: the block in the unit's colour, turned, the
+tile (the info panel's tile in small, `tile_variation`: the block in the unit's color, turned, the
 **unit's or ability's own picture**: a unit's `ModelPreview` picture at its tier, an ability's emblem),
 its name and its cancel: a red slanted square 40 across with the paper cross in a 56×56 touch target
 (`QueueCancel`, `QueueCancelBox`, `CANCEL_SIZE`). The entry in progress is drawn large: a 76 px tile,
@@ -879,8 +879,8 @@ text and pictures, each picture only when its key changed, and nothing is alloca
 **Progress fills.** The top bar's meters, the housing meter, the queue's head (and the research's),
 and the info panel's busy building's meter share one piece, `Hud.Fill`: a `Control` (`clip`, whose
 width is the fill's, for the harness; it clips nothing) over a `TextureRect` of the meters' stripe mask
-drawn through `meter.gdshader` (the two colours, the drift, the glint, the cut to the track's slanted
-sides and the fill's ink end; **Top bar**), in its colour and that colour's lighter tint
+drawn through `meter.gdshader` (the two colors, the drift, the glint, the cut to the track's slanted
+sides and the fill's ink end; **Top bar**), in its color and that color's lighter tint
 (`_tint_meter`). Its sides lean as its trough does (-14 degrees), so the stripes reach a little past
 either end of the track (`pad`) for the shader to cut. Setting its fraction sizes `clip` and sets the
 shader's `fill_width`, and only when the width in pixels changed; nothing is built. Its shader is kept
@@ -946,7 +946,7 @@ border and a 7 px shadow, turned one way or the other with its content as the bu
 
 - a header block 72 tall in the raid orange with its band and halftone, or in the players' green
   (`TargetSheet.PLAYER_COLOR`, `PlayerLogCard0` and `1`) for an attack on another player, or in the shield's
-  blue (`SHIELD`, `DefenceLogCard0` and `1`) for a defence against one's: the attacker's three stars at 46 px, won
+  blue (`SHIELD`, `DefenseLogCard0` and `1`) for a defense against one's: the attacker's three stars at 46 px, won
   in their yellow, the rest in the result's dim violet (`BattleHud.UNWON`), and at the right the
   destruction, "63%", over "destroyed";
 - the name of what was attacked, or of who attacked, on an ink strip across the block's foot (`InkCardName`, cut with an
@@ -954,25 +954,25 @@ border and a 7 px shadow, turned one way or the other with its content as the bu
 - who that is, "Rival colony · CC 9", at the left and how long ago at the right (`InkCardTime`):
   `Format.ago`, "Just now", "5m ago", "3h ago", "2d ago";
 - the loot, each resource taken after its emblem at 24 px, compact (`Format.compact`,
-  `InkCardCostSmall`), or "No loot"; a defence's as what was lost, "-28K", or "Nothing lost". Where the row would pass
+  `InkCardCostSmall`), or "No loot"; a defense's as what was lost, "-28K", or "Nothing lost". Where the row would pass
   the card's sides the emblems go to 20 px, then the figures to 17 (`LOOT_FITS`, `LogLootSmall`), which holds three of
   "-999.9K", and last the emblems to 16, for three of the widest there are, "-999.9M";
 - **Replay**, cyan, 56 tall and the card's width. A battle that cannot be replayed keeps the button,
   disabled and 124 wide, with the reason beside it in two lines on an alert red strip; a tap on it
   buzzes, as on a refused build card.
-- **Revenge**, on a defence that can be avenged (`RevengeRules.check`): beside Replay, which is 124 wide then, 9 px apart
+- **Revenge**, on a defense that can be avenged (`RevengeRules.check`): beside Replay, which is 124 wide then, 9 px apart
   and as tall, in the raid orange with Expedition's outlined word (`RevengeButton`). While its raider is looked at it reads
   "LOADING", disabled (`set_looking(attack_id)`). Avenged, the card has "REVENGE USED" in ink on a yellow strip in its place; once
-  its time is up, or on a defence against a revenge, Replay has the width again. Where the battle is too old to replay
-  as well, Revenge stands beside the greyed Replay; once there is no Revenge, avenged or not, the reason stands there and
-  never "REVENGE USED", since the greyed button is what needs explaining.
+  its time is up, or on a defense against a revenge, Replay has the width again. Where the battle is too old to replay
+  as well, Revenge stands beside the grayed Replay; once there is no Revenge, avenged or not, the reason stands there and
+  never "REVENGE USED", since the grayed button is what needs explaining.
 
 The marks and strips of a card are one triangle array (`TargetSheet.Art`). With no battle the strip
 gives way to "NO BATTLES YET" and "Your attacks and defenses will show up here".
 
 **Rows.** The panel shows `BattleLogRow`s (`battle_log_row.gd`) and does not know what made them:
 plain values, `title`, `subtitle`, `stars`, `destruction`, `loot` by resource, `at` (unix seconds),
-`replayable` and the `reason` when it is not, `kind` (`RAID`, `ATTACK` or `DEFENCE`), and `index`, the raid's place in `BaseState.raids`, or
+`replayable` and the `reason` when it is not, `kind` (`RAID`, `ATTACK` or `DEFENSE`), and `index`, the raid's place in `BaseState.raids`, or
 `attack_id`, a battle's with another player, with `opponent`, their user id; and `revenge` (`NONE`, `OPEN` or `TAKEN`) with
 `revenge_until`, when an open one is over.
 `show_rows(rows, now)` builds the cards and `tick(now)` moves the "ago" words; a Replay emits
@@ -982,7 +982,7 @@ them in one list, newest first.
 `BattleLogRow.of_battles(catalog, battles, battle_rules, now)` gives this player's battles with others, from the server's log
 (`OnlineClient.battle_log`, handed over by `Hud.set_online_battles` when `log_changed`): the opponent's
 name, "Attack · +30 points" for an attack, "Defense · -20 points" or "Revenge · +30 points" for either side of one, and what came home, the league's bonus in the loot,
-or what a defence lost. Its Replay asks the server for the battle and reads "LOADING",
+or what a defense lost. Its Replay asks the server for the battle and reads "LOADING",
 disabled, until it comes (`set_fetching(attack_id)`); then the replay opens on the player's planet, if
 the log is still open and no battle is on, and a failure is toasted. A row carries the stamp of the rules
 its battle was fought by, so one of older rules, or with no stamp, has its Replay refused on the card as
@@ -1011,9 +1011,9 @@ the players offered, in the place of one of them where the map would have more t
 player, the attack beginning as the revenge. Leaving the map comes back to the log, and ends it. An answer that comes
 once the player has closed the log or gone elsewhere opens nothing.
 
-## Defence report
+## Defense report
 
-`DefenceReport` (`defence_report.gd`): what happened to the base while the player was away, a floating panel
+`DefenseReport` (`defense_report.gd`): what happened to the base while the player was away, a floating panel
 640 wide in the middle of the safe area over the dimmed screen (`BattleHud.BACKDROP`; the dimmer is a
 `STOP`, so nothing under it is touched). From the top: "WHILE YOU WERE AWAY" in the panels' name style
 (`InfoName`); "Your base was attacked twice" (`BattleHeading`); what this base lost in all (`lost`,
@@ -1023,16 +1023,16 @@ league points moved on a yellow strip (`ReplayNote`); while a shield stands, "Sh
 its mark on a paper strip (`ShieldNote`), counted down each second; then Close (paper) and Battle log
 (cyan), 72 tall, which opens the log in its place.
 
-`Hud.set_defences(rows)` gives it the defences to tell of (`OnlineClient.untold_defences`), all of them together. It shows
+`Hud.set_defenses(rows)` gives it the defenses to tell of (`OnlineClient.untold_defenses`), all of them together. It shows
 at the first refresh with the base in view, no panel, placing or selected building, and no battle or map
 (`_show_report`), so it covers nothing; it is one of the base's own parts, so a map that comes back after a battle hides it and
-it is there again when the map closes; `defences_shown(rows)` then says which the player
-has been told of. It waits behind the league and the alliance too. A row with a part it cannot read (`DefenceReport.readable`) is neither shown nor told. Queries: `Hud.report()`, whose own are `card()`, `lines()`, `log_button()` and `close_button()`.
+it is there again when the map closes; `defenses_shown(rows)` then says which the player
+has been told of. It waits behind the league and the alliance too. A row with a part it cannot read (`DefenseReport.readable`) is neither shown nor told. Queries: `Hud.report()`, whose own are `card()`, `lines()`, `log_button()` and `close_button()`.
 
 ## League
 
 `LeaguePanel` (`league_panel.gd`): a floating panel, 1080×620 (`SIZE`), in the middle of the safe area over the dimmed screen,
-which stops every touch, as the defence report does. The League button opens it, the cross closes it.
+which stops every touch, as the defense report does. The League button opens it, the cross closes it.
 
 **The player's standing**, at the left, 300 wide, from their card (`Hud.set_league`, `OnlineClient.player`): "LEAGUE"; the
 league's mark and its name in yellow (`InfoName`); their points (`BattleFigure`); a slanted meter filled in yellow
@@ -1070,7 +1070,7 @@ two lines that say so, and that a Beacon is needed while there is none. At its r
 | --- | --- | --- |
 | Find | in none | A field and Search; the alliances of that name, or all, a row each: emblem, name, members, "Open", "Request only", "Full" or "Requested", and points. The next page is asked for as the list nears its end. |
 | Requests | in none | Those the player has asked to join, their number on the tab. |
-| Create | in none | The form: name, description, emblem (a button each for its symbol and its colour), the join type ("Open" or "Request only"), the cost, and Create. |
+| Create | in none | The form: name, description, emblem (a button each for its symbol and its color), the join type ("Open" or "Request only"), the cost, and Create. |
 | Members | a member | The roster: role, name, Command Center, points; the player's own row in yellow. A row with something to be done to it has a chevron and opens it under itself: Promote, Demote, Make leader, Kick. |
 | Chat | a member | The alliance's room (**Chat**, below), its unread lines' number on the tab. The panel opens here when there are any. |
 | Requests | an officer, the leader | Those who ask, their number on the tab, each with Decline and Accept. |
@@ -1147,7 +1147,7 @@ A full room of the longest lines opens in 5 to 6 ms; the frames after, until all
 
 Twenty cards are 280 nodes and 67 draw calls, their first 15 built in 4 to 6 ms on the development Mac; a second's countdown on all of them takes 0.2 ms.
 
-**The emblem** (`AllianceEmblem`): a plate in one of eight colours with one of twelve marks in paper, drawn by the icons' `Pen`
+**The emblem** (`AllianceEmblem`): a plate in one of eight colors with one of twelve marks in paper, drawn by the icons' `Pen`
 in one draw call.
 
 **The link** (`AllianceLink`, a child of the client): hands the panel `alliance`, `alliance_requests`, the views and the search as the client's
@@ -1177,7 +1177,7 @@ its display name in Bangers 27, `ui_tab`), the one shown `TabSelected`, raised c
 button, which closes the panel and selects again what was selected when Train opened it (`_train_from`):
 that building, whose info panel comes back, as the building's own panel's close goes back to its info
 panel, or nothing (`select_pressed`). A tab whose type the base has
-none of is **locked**: grey (`TabLocked`: `LOCKED_CARD`, its words `INK_DIM`) with the `lock` sticker,
+none of is **locked**: gray (`TabLocked`: `LOCKED_CARD`, its words `INK_DIM`) with the `lock` sticker,
 24 across, on its top right corner (`LOCK_MARK_AT`), and the padlock stays while it is the one shown.
 The housing meter moves from the header to the queue column's heading, at its right, on the
 training tabs.
@@ -1234,7 +1234,7 @@ place or give it back.
 | Header | A row 76 tall (`HEADER_HEIGHT`), `MARGIN` in from the safe area's top, left and right: "SYSTEM" in Bangers 42 (2 px spread) in ink (`SectorTitle`) on a slanted paper slab (`SectorTitleBox`: paper, a 4 px ink border, a 5 px hard shadow, -8 degrees, the box turned -2 degrees, `TITLE_TURN`; 16 px of room at the text's sides and 4 above and below its line, so the caps sit clear of the border all round), which reads on the dark of space; then, at the right, **Scan** (`ScanButton`: `ConfirmButton`'s cyan with its band, 56 tall and at least 200 wide, its width fixed at the first open for its widest countdown, each digit tried at every digit, so the header never re-sorts as it counts down, `_fit_scan`; its text 72 px in from its left) with the `scan` sticker (34 px, 30 in from its left, sinking with the button): "SCAN" while a scan is allowed (the first always), else disabled and counting down, "SCAN  3h 00m" (`scan_seconds_left`, `Format.duration`), the mark at 55 % with the text; hidden while the sheet shows; and the close button, the cross (`CloseButton`, `Hud.add_cross`), which leaves the map the way it came. While the sheet shows the header ends left of it. The room between the title and the first button showing is the toast's while the map is open (**Messages**). |
 | Status | A paper chip after the title (`SectorStatus`: a 4 px ink border, a 5 px shadow, slanted; the information mark at 26 px and Bangers 22 in ink) that says why no other players are on the map: "Offline", or why when there is more to say ("Check your device's date and time"), "Connecting...", why the sync stopped and that the game goes on ("Signed in on another device. Playing offline", `OnlineText.STOPPED`), "Reach CC 3 to attack players", "New players in 14m 55s" until the next set is due, "Finding players..." (asked for again every 30 s, `main.PLAYERS_RETRY`) (`OnlineText.no_players`; `set_status(text)`, counted down each second). It is absent while players are offered, in a build with no backend, and while the sheet shows, as Scan is. While it shows, the toast has a row of its own under the header instead of the header's room (`_place_toast`). |
 | Hint | "Scan to refresh: your Command Center has grown" in Bangers 22 in ink (`SectorHintText`) on a yellow caption strip (`SectorHint`: a 4 px ink border, a 5 px shadow, slanted -8 degrees, the box turned -1 degree), under the title at the left, while the sector's snapshot is of a lower Command Center than the base's (`state.sector.cc < state.cc_level()`). |
-| Planets | The scene: the home planet at the centre, a planet a target at its place (**Places**, below), the backdrop behind; panned by a drag, zoomed by a pinch or the wheel about its point (`SystemCamera`). Once the camera rests on a new set's whole framing (or, after the screen is resized or turned, wherever it rests) and the labels have settled round it, the map hands the labels' rectangles and the header's band to `SystemView.fit_sky`, which places the sky's far features clear of them and of the planets as the camera then sees them and fades them in; if the camera has not come to rest on the whole framing `SKY_FIT_WAIT` (0.6 s) after the labels were first laid, they are fitted wherever it rests, and fitted again when it comes back to rest on the whole framing; the map tries the fit every frame it shows (`art-style.md`, **Planets**: the far features). |
+| Planets | The scene: the home planet at the center, a planet a target at its place (**Places**, below), the backdrop behind; panned by a drag, zoomed by a pinch or the wheel about its point (`SystemCamera`). Once the camera rests on a new set's whole framing (or, after the screen is resized or turned, wherever it rests) and the labels have settled round it, the map hands the labels' rectangles and the header's band to `SystemView.fit_sky`, which places the sky's far features clear of them and of the planets as the camera then sees them and fades them in; if the camera has not come to rest on the whole framing `SKY_FIT_WAIT` (0.6 s) after the labels were first laid, they are fitted wherever it rests, and fitted again when it comes back to rest on the whole framing; the map tries the fit every frame it shows (`art-style.md`, **Planets**: the far features). |
 | Labels | A label a planet, following it (below). |
 | Sheet | The selected target's `TargetSheet` (**Target sheet**, below) on a `ScreenPanel` docked at the right, `SHEET_SHARE` (40 %) of the width, `MARGIN` in from the right, the safe area's full height: its panel 8 px from the safe area's top and bottom with 14/8/14/12 px inside it, or on a safe area under 700 px tall (`SHEET_TALL`) flush with 12/4/12/10, so the sheet fits whole on the harness's notched 1280×720 phone, open (its minimap 109 px) or cleared (73 px); it sits in a `ScrollContainer` (its bar hidden) that scrolls only under `SHEET_FLOOR`, 584 px of sheet (620 cleared), about a 600 px safe area, shown at its bottom so Back and Attack show. |
 
@@ -1243,7 +1243,7 @@ over it like a projected map. Opening (`open(state)`, 0.8 s, `SWITCH_IN`), with 
 0 (the base) to 1 (the system), on a screen 720 px tall (every size scales with the screen's height,
 `MOCK_HEIGHT`): the base and its HUD stay where they are and dim under the HUD's ink, up to 0.7
 (`DIM`), smoothstepped over p 0 to 0.35 (`DIM_UNTIL`); a bright line 6 px tall (`LINE`) grows from the
-screen's centre to its full width, ease-out cubic over p 0 to 0.32 (`LINE_GROWS`); from p 0.26
+screen's center to its full width, ease-out cubic over p 0 to 0.32 (`LINE_GROWS`); from p 0.26
 (`OPENS_AT`) over 0.6 of p (`OPENS`), ease in-out cubic, it opens symmetrically into the whole screen.
 Inside the opening is the system screen, clipped, not squashed (its world, its labels and its
 header), under a tint of the HUD's cyan (`ACCENT`, 0.45) and ink scanlines (2 px every 4, 0.22,
@@ -1255,7 +1255,7 @@ system takes the base's place (`world_swapped(true)`) on the first frame, at the
 framing, its labels and header placed afresh, while the base shows as a still picture of the screen's
 last frame (a `SubViewport` the screen's size that draws the screen's texture once, on the GPU, freed
 with the way in). Leaving (the close button, a tap on the home planet, the device's back,
-`NOTIFICATION_WM_GO_BACK_REQUEST`) plays it backwards (0.8 s, `SWITCH_OUT`): the base and the HUD's
+`NOTIFICATION_WM_GO_BACK_REQUEST`) plays it backward (0.8 s, `SWITCH_OUT`): the base and the HUD's
 base parts come back at once (`world_swapped(false)`), live under the dim, and the system is the still
 picture, its header and labels hidden. On the way in, leaving turns it back where it is, the base
 still the picture until the end, when the live base takes over: its idle animations jump by the
@@ -1286,10 +1286,10 @@ screen's size changed (`SystemCamera.revision`) or a label or the marker is stil
 the camera has moved that frame (the screen's `process_priority` is 1, the camera's 0), so a label
 never trails its planet through a glide or an ease; it allocates nothing but a look's column shown
 again. HUD controls, IGNORE, their screen size the same at every zoom. A target's label is **far** while its planet is
-under 90 px across (`NEAR_PX`): a chip in its band's colour (a 3 px ink border, a 3 px shadow,
+under 90 px across (`NEAR_PX`): a chip in its band's color (a 3 px ink border, a 3 px shadow,
 slanted) with the band's skulls (20 px) and the total loot in short, "2M" (`Format.compact`,
 `BadgeText`): every target of a scan holds the same mix of resources, so one coin would say nothing.
-**Near**, an ink box with a 3 px border in the band's colour round three short lines: the colony's
+**Near**, an ink box with a 3 px border in the band's color round three short lines: the colony's
 name (`InkCardName`), "Rival colony · CC 9" (`BattleDim`, 17) with the skulls, and each resource's
 coin (22 px) with its amount in short (`InfoDetail`, 19), at most about 280 px across. A cleared
 target's label has the CLEARED stamp under it (the star and "CLEARED" in ink on a gold strip). The
@@ -1304,7 +1304,7 @@ system, takes the one that covers one least, so a player is not left without a n
 is left out like any other, as it would seem to name the planet it covers. The
 selected planet's label hides while the sheet shows the same. Nothing on a label is under 17 px.
 
-**Labels in motion.** A label is drawn at its planet's centre as projected that frame plus an offset,
+**Labels in motion.** A label is drawn at its planet's center as projected that frame plus an offset,
 and only the offset eases, so however fast the view moves a label never lags its planet. It keeps its
 side while that side still fits and changes only when it no longer does, then glides round its planet
 to the new side over 0.2 s (`GLIDE_SECONDS`, an ease out, the angle the shorter way round). It shows
@@ -1326,7 +1326,7 @@ runs on while any label rests or is held, so none is left held once the view sto
 appears only
 where it will stay a while: its place 6 px clear of other labels (`ROOM_MARGIN`, more than the none a
 showing label needs) and clear of the room's edges and of the planets by 24 px (`EDGE_ROOM`) and by how
-far its planet moves in 0.4 s at the speed its centre and reach move on screen now, its planet's centre
+far its planet moves in 0.4 s at the speed its center and reach move on screen now, its planet's center
 as far inside the screen, and not while the camera eases (a selection's framing, a relax; a player's
 needs only the hard limits once the view is still); so a label
 drifting off an edge does not fade in only to fade out. At a speed whose margin leaves no room in the
@@ -1346,19 +1346,19 @@ heads for), `label_side(k)` (0 below, 1 right, 2 left, 3 above, a player's also 
 
 **Picking.** A tap (the scene's `WorldInput`, so a drag never picks) picks the planet whose screen
 disc, grown to 72 px across (`TAP_MIN`), holds it, a label showing or fading in counting as its planet
-where it is drawn, scaled as it fades in (one fading out does not), the nearest centre
+where it is drawn, scaled as it fades in (one fading out does not), the nearest center
 of several (`pick`). The home planet leaves the map. A target is selected (`select(i)`): the sheet
 shows at once, waiting for the field until `OutpostLayouts` says it is laid out (`field_ready`), or
-in its cleared state, `field_open` plays, and the camera eases (0.45 s) to frame the planet centred
+in its cleared state, `field_open` plays, and the camera eases (0.45 s) to frame the planet centered
 in the room the sheet leaves (left of it, under the title's row), `SELECT_SHARE` (55 %) of the room's
 tighter side across, or less where its reach (a moon's orbit reaches 2.2 radii) would not then lie
 inside the room, nearer than the closest zoom where a small planet
 needs it (the zoom's range and the pan's bounds then take the framing in; `_select_framing`). Nothing
-steps back for the neighbours: what falls behind the sheet is hidden by it, and one poking into the
-room or behind the title or the close button is no matter; centred, the selected planet is always
+steps back for the neighbors: what falls behind the sheet is hidden by it, and one poking into the
+room or behind the title or the close button is no matter; centered, the selected planet is always
 what the room is about. From the tap, through the ease and while the sheet shows, the **selection
 marker** (`SystemMap.SelectionMarker`) frames it: four comic corner brackets, each a 9 px paper keyline
-under a 4.5 px stroke of the band's colour (it reads on space and on a nebula plate), round a square 10 px outside the planet's reach
+under a 4.5 px stroke of the band's color (it reads on space and on a nebula plate), round a square 10 px outside the planet's reach
 (`MARKER_GAP`), drawn in code and placed by the labels' loop: it fades in over 0.15 s closing in from
 120 % of its size (`MARKER_SCALE`), fades out over 0.12 s where it was when the selection ends, and
 when another target is selected fades out where it is and then in at the new planet (a glide
@@ -1399,17 +1399,17 @@ is harmless as they are presentation and never saved (a server would send the pl
 client's). A target's radius is its planet's (`PlanetModels.target_radius` of its seed, 0.45 to
 1.25) and it is spaced by its **reach**, the circle its rings and moons stay inside
 (`PlanetModels.target_reach(seed, radius)`, about 1.3 to 2 times its radius without moons, up to 2.2
-with them); the home planet's reach is 1.92 world units from its centre (`HOME_REACH`; its radius is
+with them); the home planet's reach is 1.92 world units from its center (`HOME_REACH`; its radius is
 `HOME_RADIUS`, 1.2, the planet models' two numbers). The targets are placed widest reach first (ties by list order), so the big ones
 find room before the small fill in. Target i's own stream (`PLACE_SALT`, the seed, the epoch, i)
 draws up to 40 tries (`TRIES`) of an angle anywhere round the home planet and a distance from its
-centre in a range its band pulls on only softly, before the stretch (`DISTANCES`: easy 3.0 to 6.0,
+center in a range its band pulls on only softly, before the stretch (`DISTANCES`: easy 3.0 to 6.0,
 even 3.4 to 6.8, hard 4.2 to 7.6, the far end held to what keeps the reach inside the bound; another
 band, a player's, 3.0 to 7.6, `ANY_DISTANCE`): near hints at easy and far at hard, no more, so
 a system may be lopsided, pair planets or leave a wide gap, and no two scans share a silhouette. The
 plane is stretched 1.4 along x (`STRETCH`), the screen's width, and the angle is the one the
 stretched place shows. A try is kept when the planet's reach lies at least 0.25 (`GAP`) from the
-home planet's and from every planet placed, measured after the stretch, and its centre distance
+home planet's and from every planet placed, measured after the stretch, and its center distance
 before the stretch plus its reach lies within `SYSTEM_RADIUS`, so after it the reach lies inside
 the system's ellipse (`SYSTEM_RADIUS` 9.7: semi-axes 13.58 along x and 9.7 along y).
 With none kept, a deterministic search: its range at eight distances by 72 angles from a drawn angle
@@ -1456,7 +1456,7 @@ the full size. `RaidTarget.reach()` is a target's reach, whichever its kind.
 
 A player's `hue`, their planet's ground (`art-style.md`, **Another player's planet**), is the user id's
 alone, drawn from the arc of the wheel that leaves out the home planet's violet (`HUE_ARC`, 0.87 round
-to 0.55), so a player has the same colour in every scan and beside anyone. It may be near an outpost's or
+to 0.55), so a player has the same color in every scan and beside anyone. It may be near an outpost's or
 another player's: the built ring, the colony and the label tell them apart.
 
 The map takes the players from outside and knows nothing of where they come from (`main._show_players`
@@ -1495,15 +1495,15 @@ alliance, which is what `not_found` means there; `news(kind, name)` words a noti
 The wording's record, every line before and after, is `docs/plans/wording-pass.md`.
 
 **Target sheet.** `TargetSheet` (`target_sheet.gd`, a `Control`) is the detail's content and
-behaviour on its own, for any screen to show: `setup(catalog)`, then `show_target(target, field = {})`
+behavior on its own, for any screen to show: `setup(catalog)`, then `show_target(target, field = {})`
 fills it from a `RaidTarget` (the band's strip, the name, the Command Center, the loot) and its laid-out
-field (`OutpostGenerator.generate`'s shape: the minimap and the four tiles, its defences, walls,
+field (`OutpostGenerator.generate`'s shape: the minimap and the four tiles, its defenses, walls,
 storages and unprotected storages, the deposits outside its walls); with no field yet it shows
 the **waiting** state, the minimap's ground alone, every tile's figure "?" (`WAITING`) and Attack
 disabled, until `set_field(field)` brings it (or `show_target` again with the field). A **cleared**
-target (`target.cleared`) shows cleared, with or without its field: its minimap greyed half way by the
+target (`target.cleared`) shows cleared, with or without its field: its minimap grayed half way by the
 locked cards' shader under the cards' CLEARED stamp (the `star` and "CLEARED" on a yellow strip turned
--8 degrees, `TargetSheet._stamp`; centred and scaled down until it lies
+-8 degrees, `TargetSheet._stamp`; centered and scaled down until it lies
 6 px inside the minimap), "CLEARED. A SCAN BRINGS NEW TARGETS" (`CLEARED_LINE`, `SectorHeading`,
 wrapping) over the buttons, and Attack disabled. It emits `back_pressed` and `attack_pressed(index,
 field)`, the target's index (-1 for a target that is not an outpost) and the field shown; Attack does
@@ -1518,7 +1518,7 @@ the unprotected storages. A building under its first construction (level 0) is n
 drawn, as the battle leaves it out. Waiting, "SCOUTING..." stands in the loot's place. `show_failed(reason)`
 shows a scout that failed: why, in words for every code of `online-rules.md` and
 `online.md` (**Online words**, in capitals; for any other "CAN'T SCOUT THIS BASE"), on the cleared line's place over
-Back, the minimap greyed, "Unknown" for the loot and no Attack. Its `audio` plays Back's and Attack's taps (the system map
+Back, the minimap grayed, "Unknown" for the loot and no Attack. Its `audio` plays Back's and Attack's taps (the system map
 hands it its own; without one they are silent). `set_field` takes no index, so a host that hears
 `OutpostLayouts.field_ready(index)` checks that index against the shown target's before calling it.
 While the player's own shield stands, a line over the buttons says what attacking does to it, after the
@@ -1526,8 +1526,8 @@ shield's mark: "Attacking cuts your shield by 3h 00m", or "Attacking ends your s
 (`set_shield_cost(text)`, the words `OnlineText.shield_cost`'s, by the rule itself; `main.gd` hands them on as the map opens and each second). The
 sheet of an outpost, or of a player who cannot be scouted, has no such line.
 Queries: `shield_cost()`, `target()`, `field()`, `is_waiting()`, `minimap()`, `stamp()`, `cleared_line()`,
-`attack_button()`, `back_button()`, `has_failed()`, `name_label()`, `loot_line()`, `tile_texts()`; `TargetSheet.color_of(target)` gives a target's colour, `TargetSheet.band_skulls(catalog)` gives each band's skulls, and
-`BAND_COLORS` each band's colour. The sheet is `MOUSE_FILTER_STOP` over its own
+`attack_button()`, `back_button()`, `has_failed()`, `name_label()`, `loot_line()`, `tile_texts()`; `TargetSheet.color_of(target)` gives a target's color, `TargetSheet.band_skulls(catalog)` gives each band's skulls, and
+`BAND_COLORS` each band's color. The sheet is `MOUSE_FILTER_STOP` over its own
 rect, so no touch on it reaches what lies under it, and its containers are IGNORE; it plays its own
 buttons' taps in any host, and its host the sound of its opening (the system map's `field_open`).
 **Wide** (820 px or more) it is the sector map's detail as it was, two columns (the minimap also no
@@ -1540,8 +1540,8 @@ or cleared, in the system map; under about 300 it takes the scan plate's look), 
 rest (`NARROW_GAP`); under it the right column as one, the name cut with an ellipsis where it would
 run past the width with the chip at the right end, and Attack taking the width Back leaves. Stacked
 with the minimap under 130 px (`RIBBON_MIN`: the notched phone's, open or cleared; 150 for a player, `PLAYER_RIBBON_MIN`, as the longest league's name needs), the band's strip would cover much of the plan, so it
-leaves the minimap (which keeps the band's colour in its frame) for a tag in the name's row: the
-band's word in ink and its skulls (20 px) on a slanted box of its colour with a 3 px ink border and
+leaves the minimap (which keeps the band's color in its frame) for a tag in the name's row: the
+band's word in ink and its skulls (20 px) on a slanted box of its color with a 3 px ink border and
 shadow (`band_tag()`). Measured
 on the template base's hard field (loot chips in two rows): at 420 px across it holds without
 clipping from 720 px tall (minimap 201 px) down to 640 (688: 169 px; 642, the harness's notched phone:
@@ -1564,20 +1564,20 @@ shows or hides builds it again.
 on a trough tile (`TROUGH`, a 4 px ink border, a hard shadow: 7 px),
 the field 10 px in from the tile's edge (`TILE_INSET`), in one of two looks by its size. Under 6 px a
 cell (`BOLD_CELL`: a narrow sheet's small minimap) it is a **scan plate**: the field's ground (`FIELD_DARK`) in a 4 px
-frame of the band's colour inside a 2 px ink edge, square cornered; a stepped vignette, three discs
-darkening it towards the rim; a faint 6×6 ink grid (10 %); the walled compound as one polygon, the
-convex hull of the wall cells, in the walls' grey (`HULL_MID`) at 40 % with a 2 px ink line; then every
-defence a 6 px red disc with no outline (on a hard field they cluster into a red ring inside the
+frame of the band's color inside a 2 px ink edge, square cornered; a stepped vignette, three discs
+darkening it toward the rim; a faint 6×6 ink grid (10 %); the walled compound as one polygon, the
+convex hull of the wall cells, in the walls' gray (`HULL_MID`) at 40 % with a 2 px ink line; then every
+defense a 6 px red disc with no outline (on a hard field they cluster into a red ring inside the
 compound), every storage (a deposit is one) a 7 px gold square, and the Command Center a 16 px violet
 (`ANTIMATTER`) diamond in a 2 px ink ring, drawn over both; nothing else. At the detail's size it keeps
 the **chunky drawing**: the field (48×48 cells and one cell of margin) as a field-dark rounded square
-with an ink outline and a shadow, every building but the traps a flat fill in its role's colour inset a
-little from its footprint, with an ink outline and a shadow: the Command Center violet, defences red,
-storages gold, other buildings cream (`HULL_LIGHT`), walls a plain grey fill. `show_band(word, color,
-skulls)` sets the band's colour (the plate's frame) and, given a word, the band's strip over the
-top-left corner (the detail's): a slanted box of the band's colour with a 3 px ink border and a 4 px
+with an ink outline and a shadow, every building but the traps a flat fill in its role's color inset a
+little from its footprint, with an ink outline and a shadow: the Command Center violet, defenses red,
+storages gold, other buildings cream (`HULL_LIGHT`), walls a plain gray fill. `show_band(word, color,
+skulls)` sets the band's color (the plate's frame) and, given a word, the band's strip over the
+top-left corner (the detail's): a slanted box of the band's color with a 3 px ink border and a 4 px
 shadow round the word in Bangers 26 in ink (`SectorRibbon`) and a skull (24 px, the set's paper skull) per step of
-difficulty; without a word it takes the colour alone. Its drawing is
+difficulty; without a word it takes the color alone. Its drawing is
 kept (**Known cost**).
 
 **Layouts.** The fields are laid out (`OutpostGenerator.generate_field`, up to 25 ms for a hard
@@ -1643,7 +1643,7 @@ under way), `phase()` (`SystemMap.Phase`), `finish_transition()`, `instant`; `vi
 `finish_change()`); `show_whole()`, the whole system at once; `select(i)`, `deselect()`, `selected()`
 (-1 for none), `selected_field()`, `pick(screen_point)` (0 the home planet, i + 1 target i, -1
 none); `is_sheet_open()`, `sheet()` (the `TargetSheet`), `sheet_panel()`; `planet_count()`,
-`planet_centre(k)`, `planet_radius(k)`, `planet_reach(k)` (screen pixels, at the last layout; k 0 the home planet);
+`planet_center(k)`, `planet_radius(k)`, `planet_reach(k)` (screen pixels, at the last layout; k 0 the home planet);
 `label(k)`, `label_shown(k)`, `label_rect(k)`, `label_near(k)`, `label_cleared(k)`, `label_lines(k)`
 (the name, the owner's line, "N skulls" and the far chip's total; the home planet's two lines);
 `whole_framing()`, `room(with_sheet)`; `scan_button()`, `close_button()`, `header_controls()` (the
@@ -1656,7 +1656,7 @@ panel shape (`PanelContainer`'s, the floating panel with its halftone), 360 wide
 (`InfoTitle`) beside its close button, the cross (`CloseButton`, 56×56); a row "Music" and a row "Sound",
 each its name (`SettingsLabel`, Lilita One 22, 90 wide) and an `HSlider` 0 to 100 in steps of 1,
 56 tall, filling the rest, so the whole row's height takes the finger: the meters' trough (an `InkBox`
-in the trough's colour, 24 thick, a 4 px ink border and a 5 px shadow, slanted -14 degrees) that a
+in the trough's color, 24 thick, a 4 px ink border and a 5 px shadow, slanted -14 degrees) that a
 yellow fill with its band (the same shape, no shadow) fills up to the knob, a square of paper 34 on a
 side slanted as the trough, in a 4 px ink border over a 4 px hard ink shadow, and
 under the finger sunk onto its shadow, still paper (cyan is only the selected and the safe), both
@@ -1726,20 +1726,20 @@ the Ink and Action look (**Theme**), its parts the theme's `InkBox`es.
 
 | Part | Where | What |
 | --- | --- | --- |
-| Status | top left | a slanted caption box (`BattlePanel`: the panel's fill, a 4 px ink border, a 6 px hard shadow, slanted -8 degrees): the time left as `m:ss` (`seconds_left`) and the destruction as "41%" (`destruction_pct`), both Bangers 30 in paper (`BattleFigure`), "destruction" dim beside it at 17, and the three stars, `HudIcon`'s `star` at 34 px: the yellow sticker once won, in the trough's colour (`tint`) until |
-| Loot | top centre, 14 apart | a paper chip per resource (`BattleLootChip`: paper, a 4 px ink border, a 5 px shadow, slanted -8 degrees): the resource's icon in full colour at 28 px and the amount taken so far (`loot()`, `Format.short`) in ink at 22 |
+| Status | top left | a slanted caption box (`BattlePanel`: the panel's fill, a 4 px ink border, a 6 px hard shadow, slanted -8 degrees): the time left as `m:ss` (`seconds_left`) and the destruction as "41%" (`destruction_pct`), both Bangers 30 in paper (`BattleFigure`), "destruction" dim beside it at 17, and the three stars, `HudIcon`'s `star` at 34 px: the yellow sticker once won, in the trough's color (`tint`) until |
+| Loot | top center, 14 apart | a paper chip per resource (`BattleLootChip`: paper, a 4 px ink border, a 5 px shadow, slanted -8 degrees): the resource's icon in full color at 28 px and the amount taken so far (`loot()`, `Format.short`) in ink at 22 |
 | Speed and End | top right, 24 apart | speed 96×64, a paper secondary button (`BattleBarButton`), `1x`/`2x` toggling `BattleView.speed` through `SPEEDS`; End 140×64 in alert red with paper text outlined in ink (`EndButton`), which opens the confirmation; both Bangers 32 with a 5 px border and an 8 px shadow, slanted; both disabled once the battle ends |
 | Deploy tray | docked along the bottom across the screen's whole width, its content padded into the safe area | the docked panel (`BattleBar`: the panel's fill, a 6 px ink line along its top, the halftone, as the build panel) holding one strip that scrolls sideways with no scroll bar: a card per unit type brought, in sorted order, then a 4 px ink divider and a card per ability brought (above 0), in the catalog's order. Where more cards lie beyond an edge the strip fades into the panel there (`Hud.StripFade`, the build panel's), so no card is cut hard. On an attack on a player, a type of which other players lent some has a paper chip over its card's top left corner, reaching into the gap before the card so that it covers no more than a corner of the picture's head, "3 ALLIED" (`DeployLent`, 17 px in ink): how many of the count are lent and left. Those go first, and the chip with the last of them. It is drawn with the card's other chips, so it costs its text's draw alone, and is touched only when the count changes. Cards PASS, so a drag on one scrolls the strip; the panel stops every touch on it |
-| Confirmation | centred, over the ink at 55 % across the whole screen that takes every touch while it is open, so no tap or drag beside the panel reaches the field | the floating panel (`PanelContainer`'s): "End the battle?" (Bangers 30), Keep fighting (cyan, the safe choice, `ConfirmButton`, 220×72) and End battle (`EndButton`, 200×72), which surrenders (`BattleView.surrender`) |
-| Result | on `ended`, over the ink at 55 % across the whole screen that takes every touch; the panel centred in the safe area | below |
-| Toast | top centre, 96 down | the base's toast (**Messages**: `ToastPanel`, its mark and `ToastText`), with the refusal's mark: a refused cast (`cast_failed`): "Can't cast there" (`blocked`, off the field), "None of those left" (`none_left`); a refused deploy (`deploy_failed`): "Can't deploy there" (`blocked`), "None of those left" (`none_left`: a tap never meets it, since a card run out is let go at once, but a smear can when a frame steps several ticks and the type runs out between two); faded after a second. `ToastKind` (the show function's argument, `INFO` by default) picks the mark: the alert for a refusal, as every toast here is, the information mark for anything else |
+| Confirmation | centered, over the ink at 55 % across the whole screen that takes every touch while it is open, so no tap or drag beside the panel reaches the field | the floating panel (`PanelContainer`'s): "End the battle?" (Bangers 30), Keep fighting (cyan, the safe choice, `ConfirmButton`, 220×72) and End battle (`EndButton`, 200×72), which surrenders (`BattleView.surrender`) |
+| Result | on `ended`, over the ink at 55 % across the whole screen that takes every touch; the panel centered in the safe area | below |
+| Toast | top center, 96 down | the base's toast (**Messages**: `ToastPanel`, its mark and `ToastText`), with the refusal's mark: a refused cast (`cast_failed`): "Can't cast there" (`blocked`, off the field), "None of those left" (`none_left`); a refused deploy (`deploy_failed`): "Can't deploy there" (`blocked`), "None of those left" (`none_left`: a tap never meets it, since a card run out is let go at once, but a smear can when a frame steps several ticks and the type runs out between two); faded after a second. `ToastKind` (the show function's argument, `INFO` by default) picks the mark: the alert for a refusal, as every toast here is, the information mark for anything else |
 
 **Deploy cards.** 112×132 (`CARD_SIZE`), the build cards' language small: paper with a 4 px ink
 border and a 7 px shadow, turned -1.1 degrees, or every second card in the strip +0.9 and 3 px
-lower; a header block 80 tall (`CARD_HEADER`) in the card's colour with its lighter band and the
+lower; a header block 80 tall (`CARD_HEADER`) in the card's color with its lighter band and the
 halftone, a 4 px ink line under it: the army's orange (`MaterialKit.ARMY`) for a unit, the ability's
-effect's colour (`Hud.ABILITY_COLORS`) for an ability. Their variations are
-`Hud.deploy_variation(tint, state, alternate)`, built for each of those colours in the theme. On the
+effect's color (`Hud.ABILITY_COLORS`) for an ability. Their variations are
+`Hud.deploy_variation(tint, state, alternate)`, built for each of those colors in the theme. On the
 block the unit's picture (70×70, at its attacker's level's tier) or the ability's emblem at the same
 size (**Icons**); across the block's foot the name on a slanted ink strip, turned -2
 degrees, in Bangers 19 in paper with its letters spread 1 px (`DeployName`), or, when that is wider
@@ -1757,7 +1757,7 @@ or its labels change. The states:
   so the red zone hides (a unit card's press does the reverse); a tap on the field then casts it at
   the cell, anywhere on the field (`BattleView.cast`); a drag pans.
 - **Spent** (none left): the locked build card's look, the card `LOCKED_CARD`, the block
-  `LOCKED_BLOCK` with no band, the name strip `DARK_STRIP`, the picture or emblem greyed
+  `LOCKED_BLOCK` with no band, the name strip `DARK_STRIP`, the picture or emblem grayed
   (`locked.gdshader`), its chip reading "×0". A type run out is let go.
 - **Pressed**: lighter and sunk onto its shadow with its content, as every card.
 
@@ -1785,7 +1785,7 @@ unit's picture, which `battle_view` checks), and the
   count "×40" in Bangers 20 in ink on a yellow chip reaching 8 px past the tile's lower right corner;
   the tiles 14 apart, in rows that wrap: eleven unit types and three abilities take two rows and fit
   at 1280×720 with nothing scrolled;
-- Return, "RETURN TO BASE" (`CommitButton`, yellow, 300×72), centred at the foot, under the content,
+- Return, "RETURN TO BASE" (`CommitButton`, yellow, 300×72), centered at the foot, under the content,
   which leaves the battle (`BattleView.leave`).
 
 The tray hides and Speed and End are disabled. The result's sting plays with the banner and each
@@ -1808,7 +1808,7 @@ mid-battle `call_off` ends the battle, and the card comes up in the last state.
 
 **A replay** (`BattleView.Mode.REPLAY`, `battle-view.md`, **Replays**) has no tray and no
 confirmation to answer: in End's place **Exit**, the same alert red button, leaves at once, since a
-replay costs nothing to leave. Where the tray would be, 20 px up from the safe area's bottom centre, a
+replay costs nothing to leave. Where the tray would be, 20 px up from the safe area's bottom center, a
 plate says what this is: "REPLAY" in Bangers 30 in ink (`ReplayText`) after the clock at 30 px, on a
 paper caption box (`ReplayPlate`: a 4 px ink border, a 6 px shadow, slanted -8 and turned -2 degrees;
 it takes no touch). The time, the destruction, the stars, the loot and speed are as in a battle. At
@@ -1867,7 +1867,7 @@ shows at that edge), `toast_text()`.
 | `revenge_pressed(row)` | a Battle log card's Revenge | `main._on_revenge_pressed` (**Battle log**) |
 | `league_asked` | the league as it opens, and its Retry | `online.refresh_board` (**League**) |
 | `alliance().asked`, `wanted_view`, `wanted_search`, `wanted_more`, `wanted_session` | the alliance's panel | `AllianceLink`, which asks the client (**Alliance**) |
-| `defences_shown(rows)` | the defence report, as it shows | `online.told_defences` (**Defence report**) |
+| `defenses_shown(rows)` | the defense report, as it shows | `online.told_defenses` (**Defense report**) |
 | `raid_pressed` | Raid me | `online.raid_me` (`online.md`, **Raids while a player is away**) |
 
 ## Queries for the harness
@@ -1923,7 +1923,7 @@ chooser's buildings in its order, `train_choice(index)` a chip's button and `tra
 its words, "Lv 10, 2 queued". The system map's own queries are under **System map**.
 `MENU_OPEN_SECONDS` and `MENU_CLOSE_SECONDS` say how long to wait for a slide.
 `shield_chip()` and `shield_text()` the shield's chip and its words; `raid_button()` the debug row's Raid me.
-`is_panel_open()` whether the build, army or settings panel, the Battle log, the defence report, the league or the alliance is open or opening. The
+`is_panel_open()` whether the build, army or settings panel, the Battle log, the defense report, the league or the alliance is open or opening. The
 Battle log: `log_button()`, `is_log_open()` (open or opening) and `battle_log()`, the panel, whose own are
 `rows()`, `card(index)`, `replay_button(index)`, `revenge_button(index)` (null for none), `loot_row(index)`, `loot_fits(index)` (inside the card's sides), `card_lines(index)` (every text on a card, in order),
 `close_button()`, `is_empty()` and `strip()`. The settings:
@@ -1939,13 +1939,13 @@ HUD shows, for news nobody asked for: an attack settled as an expedition ends is
 expedition's own toast. Cut short, by a `show_message` or a battle that hides the HUD, it waits again and is
 shown anew, so it is not lost. The toast is a yellow caption box (`ToastPanel`: a 4 px ink
 border, a 6 px shadow, slanted -8 degrees) turned -1.5 degrees (`TOAST_TURN`), its words in Bangers 25
-in ink (`ToastText`) after a 30 px mark for its kind (`TOAST_MARKS`, in the set's own colours): the
+in ink (`ToastText`) after a 30 px mark for its kind (`TOAST_MARKS`, in the set's own colors): the
 red disc with a paper "!" (`alert`) for a `REFUSAL`, the indigo disc with a paper "i" (`info`) for
 `INFO`, the yellow star for a `REWARD`. It sits 96 px down (`TOAST_TOP`), clear of the top bar, and draws over the panels. While the
 system map is open it shows in the map's header instead, so it never covers the header's controls,
 the planets' labels or the sheet: the map gives it the header's room between the title and its first button
 (`toast_zone_changed`, emitted when the header is laid out and again, with no area, when the map
-closes) and `place_toast(zone)` centres it there, its line wrapping to the room's width when it
+closes) and `place_toast(zone)` centers it there, its line wrapping to the room's width when it
 would run past it (`_wrap_toast`). There it never takes more than two lines: where its words would
 wrap to a third, its type steps down from 25 to 21, then 17 px (`TOAST_SIZES`, the floor), its mark
 with it, until they fit in two; only past 17 does it take a third. The header is 76 tall, room for a

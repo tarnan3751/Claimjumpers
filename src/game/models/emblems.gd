@@ -32,7 +32,7 @@ const POSES := {
 }
 
 ## The metal: the rules' steel blue (7fb2ee) on the chrome layer (brushed), its ends darker, its top lighter
-## and a near-white bevel round it, so it reads as metal and not as a grey box; the small build on the
+## and a near-white bevel round it, so it reads as metal and not as a gray box; the small build on the
 ## flat layer, whose cel bands alone carry it, a step lighter so it never reads as a dark blob.
 static var INGOT_SIDE := _pair(MaterialKit.Layer.CHROME, Color("5f9ef0"), Surf.GLOSSY, 1.0, false, Color("7db9ff"))
 static var INGOT_END := _pair(MaterialKit.Layer.CHROME, Color("3f74d2"), Surf.GLOSSY, 1.0, false, Color("5a93ec"))
@@ -76,15 +76,15 @@ static var CHARGE_GLOW := Surf.make(MaterialKit.Layer.FLAT, Color("78e4ff"), 1.0
 static var CHARGE_HOT := Surf.make(MaterialKit.Layer.FLAT, Color("f2feff"), 1.0, Surf.UNLIT, true)
 static var SHOCK := Surf.make(MaterialKit.Layer.FLAT, Color("3a76ff"), 1.0, Surf.UNLIT, true)
 static var PULSE_RING := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HAZARD, 1.0, Surf.UNLIT, true)
-## The orbital strike: a cream warhead banded and nosed in the defence red, a white-hot tip, an orange and
+## The orbital strike: a cream warhead banded and nosed in the defense red, a white-hot tip, an orange and
 ## yellow flame, unlit, and the strike marker's red ring.
 static var WARHEAD := Surf.make(MaterialKit.Layer.HULL, MaterialKit.HULL_LIGHT, 1.0, Surf.GLOSSY, true)
-static var WARHEAD_BAND := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.DEFENCE, 1.0, Surf.GLOSSY, true)
+static var WARHEAD_BAND := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.DEFENSE, 1.0, Surf.GLOSSY, true)
 static var HOT := Surf.make(MaterialKit.Layer.FLAT, Color("fff6d8"), 1.0, Surf.UNLIT, true)
 static var FLAME := Surf.make(MaterialKit.Layer.FLAT, Color("ff8a1f"), 1.0, Surf.UNLIT, true)
 static var FLAME_CORE := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HAZARD, 1.0, Surf.UNLIT, true)
-## The fins: the nose's defence red, matt so no highlight washes them pink, a darker red on their edges.
-static var FIN := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.DEFENCE, 1.0, Surf.LIT)
+## The fins: the nose's defense red, matt so no highlight washes them pink, a darker red on their edges.
+static var FIN := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.DEFENSE, 1.0, Surf.LIT)
 static var FIN_SIDE := Surf.make(MaterialKit.Layer.FLAT, Color("a3182b"), 1.0, Surf.LIT)
 static var TARGET := Surf.make(MaterialKit.Layer.FLAT, Color("ff3b5c"), 1.0, Surf.UNLIT, true)
 static var MARK_RING := Surf.make(MaterialKit.Layer.FLAT, Color("fff4f6"), 1.0, Surf.UNLIT, true)
@@ -150,14 +150,14 @@ static func _ingot(m: LowPolyMesh, foot: Vector3, size: Vector3, s: int, stamped
 		for corner: Vector2 in [Vector2(-hx, -hz), Vector2(hx, -hz), Vector2(hx, hz), Vector2(-hx, hz)]:
 			ring.append(foot + Vector3(corner.x, y, corner.y))
 		rings.append(ring)
-	var centre := foot + Vector3(0, size.y * 0.5, 0)
+	var center := foot + Vector3(0, size.y * 0.5, 0)
 	for k: int in 4:
 		var j := (k + 1) % 4
 		# Corners 1-2 and 3-0 are the ends, across X.
 		var side: Surf = (INGOT_END if k % 2 == 1 else INGOT_SIDE)[s]
-		_face(m, PackedVector3Array([rings[0][k], rings[0][j], rings[1][j], rings[1][k]]), centre, side)
-		_face(m, PackedVector3Array([rings[1][k], rings[1][j], rings[2][j], rings[2][k]]), centre, INGOT_BEVEL[s])
-	_face(m, rings[2], centre, INGOT_TOP[s])
+		_face(m, PackedVector3Array([rings[0][k], rings[0][j], rings[1][j], rings[1][k]]), center, side)
+		_face(m, PackedVector3Array([rings[1][k], rings[1][j], rings[2][j], rings[2][k]]), center, INGOT_BEVEL[s])
+	_face(m, rings[2], center, INGOT_TOP[s])
 	if stamped:
 		var top := foot + Vector3(0, size.y + 0.004, 0)
 		var half := Vector2(size.x * 0.16, size.z * 0.09)
@@ -165,17 +165,17 @@ static func _ingot(m: LowPolyMesh, foot: Vector3, size: Vector3, s: int, stamped
 		for corner: Vector2 in [Vector2(-half.x, -half.y), Vector2(half.x, -half.y), Vector2(half.x, half.y),
 				Vector2(-half.x, half.y)]:
 			stamp.append(top + Vector3(corner.x, 0, corner.y))
-		_face(m, stamp, centre, INGOT_STAMP)
+		_face(m, stamp, center, INGOT_STAMP)
 
 
-## A flat face facing away from `centre`, whatever the order of its corners.
-static func _face(m: LowPolyMesh, corners: PackedVector3Array, centre: Vector3, surf: Surf) -> void:
+## A flat face facing away from `center`, whatever the order of its corners.
+static func _face(m: LowPolyMesh, corners: PackedVector3Array, center: Vector3, surf: Surf) -> void:
 	var middle := Vector3.ZERO
 	for corner: Vector3 in corners:
 		middle += corner
 	middle /= corners.size()
 	var normal := (corners[1] - corners[0]).cross(corners[2] - corners[0])
-	if normal.dot(middle - centre) < 0.0:
+	if normal.dot(middle - center) < 0.0:
 		corners.reverse()
 	m.polygon(corners, surf)
 
@@ -220,23 +220,23 @@ const ORBIT_LEANS: Array[float] = [45.0, -45.0]
 ## a yellow electron on each; small, the core larger, the rings fatter, no electrons.
 static func _antimatter(m: LowPolyMesh, small: bool) -> void:
 	var view := Basis.from_euler(Vector3(deg_to_rad(IsoCamera.PITCH_DEG), deg_to_rad(IsoCamera.YAW_DEG), 0.0))
-	var centre := Vector3(0, 0.5, 0)
+	var center := Vector3(0, 0.5, 0)
 	var core := 0.38 if small else 0.3
 	var radius := 0.5
 	var thick := 0.07 if small else 0.06
-	m.orb(core, 12, 7, centre, CORE)
+	m.orb(core, 12, 7, center, CORE)
 	for k: int in ORBIT_LEANS.size():
 		var lean := deg_to_rad(ORBIT_LEANS[k] + 90.0)
 		var across := view.x * cos(lean) + view.y * sin(lean)
 		var axis := (view.z * ORBIT_OPEN + across * sqrt(1.0 - ORBIT_OPEN * ORBIT_OPEN)).normalized()
 		var right := axis.cross(view.z).normalized()
 		var turn := Basis(right, axis, right.cross(axis))
-		Parts.torus(m, radius, thick, 16, 5, centre - axis * thick, RING, turn.get_euler() * (180.0 / PI))
+		Parts.torus(m, radius, thick, 16, 5, center - axis * thick, RING, turn.get_euler() * (180.0 / PI))
 		if not small:
-			m.orb(0.07, 8, 4, centre + turn * Parts.around(radius, 110.0 + 180.0 * k, 0.0), ELECTRON)
+			m.orb(0.07, 8, 4, center + turn * Parts.around(radius, 110.0 + 180.0 * k, 0.0), ELECTRON)
 	if not small:
 		var light := (view.z * 0.6 + view.y * 0.55 - view.x * 0.55).normalized()
-		m.orb(0.06, 6, 3, centre + light * core, HIGHLIGHT)
+		m.orb(0.06, 6, 3, center + light * core, HIGHLIGHT)
 
 
 ## The construction drone (drone.gd), simplified for its picture: a larger saucer under its army-orange
@@ -267,7 +267,7 @@ static func _drone(m: LowPolyMesh, small: bool) -> void:
 
 
 ## The abilities (data/abilities.json, by their effect, the HudIcon kinds "swarm", "emp", "strike"),
-## each what the ability does, in the colours the battle shows it in (battle-view.md, `ABILITY`).
+## each what the ability does, in the colors the battle shows it in (battle-view.md, `ABILITY`).
 
 
 ## The camera's basis: the world's angle (IsoCamera), which the abilities face their faces to.
@@ -275,10 +275,10 @@ static func _view() -> Basis:
 	return Basis.from_euler(Vector3(deg_to_rad(IsoCamera.PITCH_DEG), deg_to_rad(IsoCamera.YAW_DEG), 0.0))
 
 
-## A point `at` (x right, y up) in the plane facing the camera through `centre`.
-static func _on_screen(centre: Vector3, at: Vector2) -> Vector3:
+## A point `at` (x right, y up) in the plane facing the camera through `center`.
+static func _on_screen(center: Vector3, at: Vector2) -> Vector3:
 	var view := _view()
-	return centre + view.x * at.x + view.y * at.y
+	return center + view.x * at.x + view.y * at.y
 
 
 ## The swarm's smaller nanites: [where on the screen round the big one, its size, its lean (_tilted)];
@@ -292,15 +292,15 @@ const SMALL_MOTES := [[Vector2(0.52, 0.4), 0.17, Vector2(-0.6, 0.3)], [Vector2(-
 ## cross on its face, and smaller nanites tumbling round it, the swarm; small, the nanite larger and two
 ## round it.
 static func _swarm(m: LowPolyMesh, small: bool) -> void:
-	var centre := Vector3(0, 0.5, 0)
+	var center := Vector3(0, 0.5, 0)
 	var big := 0.42 if small else 0.36
-	_nanite(m, centre, big, _tilted(0.5, 0.35), true)
+	_nanite(m, center, big, _tilted(0.5, 0.35), true)
 	for mote: Array in (SMALL_MOTES if small else MOTES):
 		var lean: Vector2 = mote[2]
-		_nanite(m, _on_screen(centre, mote[0]), float(mote[1]), _tilted(lean.x, lean.y), false)
+		_nanite(m, _on_screen(center, mote[0]), float(mote[1]), _tilted(lean.x, lean.y), false)
 
 
-## A direction from the camera's view leant `x` to the right and `y` up (shares of a unit): a part
+## A direction from the camera's view leaned `x` to the right and `y` up (shares of a unit): a part
 ## facing it turns that much of its side to the camera.
 static func _tilted(x: float, y: float) -> Vector3:
 	var view := _view()
@@ -328,7 +328,7 @@ static func _nanite(m: LowPolyMesh, at: Vector3, radius: float, facing: Vector3,
 const BOLT := [Vector2(-0.06, 0.62), Vector2(0.3, 0.62), Vector2(0.08, 0.14), Vector2(0.28, 0.14),
 	Vector2(-0.22, -0.64), Vector2(-0.04, -0.06), Vector2(-0.26, -0.06)]
 ## The bolts leaping off the EMP's cap, and the small build's. Each: [where it leaves the cap, across the screen from the cap's middle; its direction in degrees, from
-## the right, anticlockwise; its length]: one hero bolt straight up off the cap and two small ones out of
+## the right, counterclockwise; its length]: one hero bolt straight up off the cap and two small ones out of
 ## its sides, each with clear air round it.
 const EMP_BOLTS := [[0.0, 80.0, 0.95], [-0.24, 165.0, 0.46], [0.24, 15.0, 0.42]]
 const SMALL_EMP_BOLTS := [[0.0, 80.0, 0.95]]
@@ -365,8 +365,8 @@ static func _emp(m: LowPolyMesh, small: bool) -> void:
 		_bolt(m, from, float(bolt[1]), length, 0.2 if length > 0.6 else 0.14)
 
 
-## A thick lightning bolt leaping out of `from`, `length` long, towards `degrees` on the screen (from the
-## right, anticlockwise): the old icon's zigzag (BOLT) as a slab `depth` thick, turned off the camera so
+## A thick lightning bolt leaping out of `from`, `length` long, toward `degrees` on the screen (from the
+## right, counterclockwise): the old icon's zigzag (BOLT) as a slab `depth` thick, turned off the camera so
 ## its thickness shows, its root at `from` and its tip outward.
 static func _bolt(m: LowPolyMesh, from: Vector3, degrees: float, length: float, depth: float) -> void:
 	var view := _view()
@@ -383,7 +383,7 @@ static func _bolt(m: LowPolyMesh, from: Vector3, degrees: float, length: float, 
 
 
 ## A flat shape extruded `depth` thick: `outline` (any simple polygon, in `right` and `up`, round `at`),
-## its face towards right × up's normal in `face`, its back and its sides in `side`.
+## its face toward right × up's normal in `face`, its back and its sides in `side`.
 static func _slab(m: LowPolyMesh, outline: PackedVector2Array, at: Vector3, right: Vector3, up: Vector3,
 		depth: float, face: Surf, side: Surf) -> void:
 	var normal := right.cross(up).normalized()
@@ -448,13 +448,13 @@ static func _strike(m: LowPolyMesh, small: bool) -> void:
 
 ## The strike's exhaust out of the tail at `tail`, blowing along `back`: a big flame flaring wider than
 ## the body and licking back in tongues, in three bands (red-orange, orange, a yellow core with a hot
-## white heart), the inner bands standing towards the camera so each shows; small, the flame and its core
+## white heart), the inner bands standing toward the camera so each shows; small, the flame and its core
 ## alone. No loose sparks: a tiny separate bit takes its own ring of the sticker's edge.
 static func _exhaust(m: LowPolyMesh, tail: Vector3, back: Vector3, r: float, view: Basis, small: bool) -> void:
 	var turn := Parts.facing(back)
 	m.lathe(PackedVector2Array([Vector2(0.0, 0.0), Vector2(r * 1.25, 0.06), Vector2(r * 1.55, 0.2),
 		Vector2(r * 1.1, 0.42), Vector2(r * 0.5, 0.58), Vector2(0.0, 0.66)]), 10, tail, FLAME_OUTER, turn)
-	# The inner bands stand a little towards the camera, so each shows inside the one round it.
+	# The inner bands stand a little toward the camera, so each shows inside the one round it.
 	m.lathe(PackedVector2Array([Vector2(0.0, 0.0), Vector2(r * 1.05, 0.06), Vector2(r * 1.15, 0.2),
 		Vector2(r * 0.7, 0.42), Vector2(0.0, 0.54)]), 10, tail + back * 0.02 + view.z * r * 0.55, FLAME, turn)
 	m.lathe(PackedVector2Array([Vector2(0.0, 0.0), Vector2(r * 0.7, 0.05), Vector2(r * 0.55, 0.2),

@@ -33,7 +33,7 @@ recipe's `seed`), so a run writes byte-identical files. Floating-point `sin` may
 bit on another CPU; the files are committed, so only a regeneration on one machine is compared.
 
 **The `.import` file** is written whole, in the importer's own format: PCM (`compress/mode=0`, not
-the default QOA), no trim or normalise, `edit/loop_mode=1` (disabled) for a one-shot or `2`
+the default QOA), no trim or normalize, `edit/loop_mode=1` (disabled) for a one-shot or `2`
 (forward) with the loop over the whole file for a loop, the imported path
 `res://.godot/imported/<file>-<md5 of the res:// path>.sample`, and the uid the file had (or
 `ResourceUID.create_id_for_path`). The editor's import, the gate's first step included, leaves it
@@ -59,7 +59,7 @@ it changes:
 | `chorus` | `{ms, depth_ms, rate, mix}`: one delayed copy, its delay swinging | none (`12, 3, 0.8, 0.4`) |
 | `echo` | `{ms, feedback, mix}`: decaying taps, a little room | none (`120, 0.3, 0.25`) |
 | `drive` | tanh saturation, 0 to 1 | 0 |
-| `peak_db` | the peak the normalisation never passes | -3 |
+| `peak_db` | the peak the normalization never passes | -3 |
 | `rms_db`, `min`, `max`, `priority`, `cooldown`, `bus` | the category's, overridden | the category's |
 | `quiet` | the peak may sit down to -30 dBFS (a soft bed) | false |
 | `loop` | a loop: no fades, its tail crossfaded into its head (30 ms), looped by the importer | false |
@@ -81,7 +81,7 @@ it changes:
 | `db` | the layer's gain | 0 |
 
 **The master chain**, after the layers are summed: chorus, echo, drive; DC removal (a one-pole
-high-pass at 20 Hz, then what mean is left); normalisation to the category's loudness (the loudest
+high-pass at 20 Hz, then what mean is left); normalization to the category's loudness (the loudest
 50 ms window's RMS) capped so the peak stays at `peak_db`; then, for a one-shot, the trim (silence
 under -60 dBFS cut at both ends, 2 ms kept) and the fades (a raised cosine in over 2 ms and out over
 5 ms to exactly zero), or for a loop the crossfade; then 16 bits.
@@ -98,7 +98,7 @@ Every file, read back with `AudioStreamWAV.load_from_file`:
   loop's wrap, last sample to first, no bigger than 1.5 times its largest step inside;
 - **silence**: no run under -60 dBFS longer than 50 ms inside a one-shot;
 - **length**: within the recipe's bounds (its category's unless it sets `min` or `max`);
-- **loudness**: the loudest 50 ms window's RMS within 3 dB of the target; normalisation aims at it,
+- **loudness**: the loudest 50 ms window's RMS within 3 dB of the target; normalization aims at it,
   so a miss is a recipe so peaky that the peak cap held it down (give it more body, or its own
   `rms_db`).
 
@@ -215,7 +215,7 @@ one `audio.play(&"<key>")` at the event; commit the WAV and its `.import`.
 Two tracks by vitalezzz, CC0 1.0 from OpenGameArt (https://opengameart.org/content/gravity-turn):
 written as a pair, the calm version for the base and the action version for
 battle, "to crossfade from any point of calm version to the beginning of the action version",
-which is why a battle's music starts from its beginning. Their source, licence and processing
+which is why a battle's music starts from its beginning. Their source, license and processing
 are recorded in `assets/audio/music/LICENSES.md`, which ships beside them.
 
 | Key | Track | Length | Loudness | True peak | Size |
@@ -274,7 +274,7 @@ burst's later shots) sounds over the result or the base after Return.
 | A unit dying, its death's effect | by `DEATH`, `DEATH_END` | `BattleView._death`, `_finish_deaths` |
 | A trap springing; a unit thrown | by `TRAP_SPRING`, `TRAP`; `unit_thrown` | `BattleView._spring`; the `THROW` arm |
 | A shield up (from none: at setup, and when its pool comes back), a shot absorbed, the dome gone | `shield_up`, `shield_hit`, `shield_down` | `BattleEffects.set_shield` |
-| The EMP burst; each defence waking | `emp_burst`; `emp_wake` (cooldown 80 ms) | `BattleView._ability_used`, `_woke` |
+| The EMP burst; each defense waking | `emp_burst`; `emp_wake` (cooldown 80 ms) | `BattleView._ability_used`, `_woke` |
 | The repair swarm cast; the strike landing | `swarm_cast`; `strike_land` (with `strike_bolt` before it) | `BattleView._ability_used`, the `STRIKE_LAND` arm |
 | A unit deployed (a tap, a smear, a script), by its class | `deploy_ground`, `deploy_air`, pitch varied 10% | `BattleUnits.after_step` |
 | A star won (several at once 0.15 s apart); the loot rising; each of the last ten seconds; the speed toggled; End asking; a refused deploy's or cast's toast | `star_earned`, `loot_tick` (cooldown 120 ms), `timer_warning`, `speed_toggle`, `confirm_open`, `ui_denied` | `BattleHud._refresh`, `_on_speed`, `_on_end`, `_show_toast` |
@@ -290,7 +290,7 @@ timed on the clock, stopped when it is up):
 | `air_bed` | while any air unit lives (`BattleUnits.air_alive()`) |
 | `shield_hum` | while any shield generator's pool is up |
 | `vortex_hum` | while a gravity well holds a unit, for its `hold_ms` from each pull |
-| `emp_hold` | while any defence an EMP burst disabled is still out |
+| `emp_hold` | while any defense an EMP burst disabled is still out |
 | `swarm_hum` | for a repair swarm's seconds |
 | `strike_marker` | from a strike's cast until it lands |
 | `grav_whoosh` | from a grav trap's spring until its funnel stops (`TRAP_POP` + `FUNNEL_SECONDS`) |
@@ -316,7 +316,7 @@ The queries: `recent_plays()` (the last `RECENT`, 32, keys, oldest first) and `r
 beside it (`Time.get_ticks_msec()`), `play_count(key)` since boot, `playing_count()` (the pool's
 voices sounding), `scheduled_count()`, `keys()`, `stream(key)`, `current_music()`, `music_playing()`. The `sounds` scenario checks the files, the buses, the
 cooldown, the cap, a loop, scheduled plays, the music, the settings and every hook; `sounds_battle` the
-battle's: the maps' coverage and a battle with every defence, trap, unit and ability, each of their
+battle's: the maps' coverage and a battle with every defense, trap, unit and ability, each of their
 sounds heard, every loop held and none after Return (`tools/harness/README.md`). A loop is not a
 play, so `BattleView.loop_starts(key)` and `loops_held()` say which the view held.
 

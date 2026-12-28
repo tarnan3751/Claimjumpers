@@ -46,7 +46,7 @@ const LOOK := Look.INKED
 ## target_radius() gives.
 const TARGET_RADII := Vector2(0.4, 1.3)
 const TARGET_SIZES := Vector2(0.45, 1.25)
-## On every planet's node: how far from its centre anything of it reaches over its whole motion
+## On every planet's node: how far from its center anything of it reaches over its whole motion
 ## (its rings, its moons' and satellites' orbits, a bobbing halo), world units, worked out from its
 ## vertices: at most target_reach() for a target (never past MAX_TARGET_REACH times its radius) and
 ## HOME_REACH for the home planet, which placement spaces planets by.
@@ -54,7 +54,7 @@ const REACH_META := "reach"
 const MAX_TARGET_REACH := Builders.MAX_TARGET_REACH
 ## How far out the lime orbit round a player's planet goes, as a share of its radius.
 const PLAYER_ORBIT := Builders.MARK_RADII.y
-## The home planet's radius, and how far its ring and satellites reach from its centre, world units:
+## The home planet's radius, and how far its ring and satellites reach from its center, world units:
 ## it is built at radius 1 (Builders.HOME_REACH 1.6 at that scale) and scaled up.
 const HOME_RADIUS := 1.2
 const HOME_REACH := Builders.HOME_REACH * HOME_RADIUS
@@ -137,7 +137,7 @@ static func player_data(seed: int, radius: float, cc: int, hue: float) -> Planet
 	return _data("Player", Builders.build_player(clampi(cc, 1, 10), style(), seed, Builders.player_ground(hue)), radius)
 
 
-## How far from its centre anything of a player's planet of `radius` reaches, world units: the home
+## How far from its center anything of a player's planet of `radius` reaches, world units: the home
 ## planet's reach in proportion, and the halo's bob, which does not shrink with the planet.
 static func player_reach(radius: float) -> float:
 	return Builders.HOME_REACH * radius + BOB_HEIGHT
@@ -159,16 +159,16 @@ static func target_radius(seed: int) -> float:
 	return Builders.plan(seed).size
 
 
-## The colours of `seed`'s target planet's ground, [ground, second, glow] (Builders.ground_colours):
+## The colors of `seed`'s target planet's ground, [ground, second, glow] (Builders.ground_colors):
 ## what a battle on it draws its landscape from (GroundPalette.of_planet). Replays the seed's plan,
 ## builds nothing: any thread.
-static func ground_colours(seed: int) -> PackedColorArray:
-	return Builders.ground_colours(Builders.plan(seed))
+static func ground_colors(seed: int) -> PackedColorArray:
+	return Builders.ground_colors(Builders.plan(seed))
 
 
-## The colours of another player's planet's ground of `hue` (player_data), [ground, second], for the
+## The colors of another player's planet's ground of `hue` (player_data), [ground, second], for the
 ## landscape of a battle on it (GroundPalette.of_player). Builds nothing: any thread.
-static func player_colours(hue: float) -> PackedColorArray:
+static func player_colors(hue: float) -> PackedColorArray:
 	var ground := Builders.player_ground(hue)
 	return PackedColorArray([ground[Builders.Ground.DUST].tint, ground[Builders.Ground.ROCK].tint])
 
@@ -180,7 +180,7 @@ static func body_kind(seed: int) -> String:
 	return Builders.BODY_NAMES[Builders.plan(seed).body]
 
 
-## How far from its centre anything of `seed`'s target planet at `radius` reaches over its whole
+## How far from its center anything of `seed`'s target planet at `radius` reaches over its whole
 ## motion, world units (its rings or belt, its moons' orbits, its colony): about 1.3 to 2 times the
 ## radius without moons, up to MAX_TARGET_REACH times it with them. The node's REACH_META never
 ## exceeds it. Replays the seed's plan once and keeps its share, so after the first call a seed costs
@@ -238,8 +238,8 @@ static func _data(name: String, built: Builders.Built, scale: float = 1.0) -> Pl
 	return data
 
 
-## Scales surface arrays' vertices about the centre by `scale`, in place (copies, as the arrays may
-## share their buffers with the mesh that made them): every part's pivot is the centre, so its motion
+## Scales surface arrays' vertices about the center by `scale`, in place (copies, as the arrays may
+## share their buffers with the mesh that made them): every part's pivot is the center, so its motion
 ## needs nothing more.
 static func _scale(arrays: Array, scale: float) -> void:
 	if arrays.is_empty():
@@ -250,8 +250,8 @@ static func _scale(arrays: Array, scale: float) -> void:
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 
 
-## How far from the centre the vertices of `arrays` lie, at most: every part of a planet turns about
-## its centre, so that is its reach over its whole motion, but for a bobbing part, which rises
+## How far from the center the vertices of `arrays` lie, at most: every part of a planet turns about
+## its center, so that is its reach over its whole motion, but for a bobbing part, which rises
 ## effects.gdshaderinc's BOB height (0.08) more.
 static func _reach(arrays: Array) -> float:
 	if arrays.is_empty():
@@ -290,7 +290,7 @@ static func _surface(mesh: ArrayMesh, arrays: Array, material: Material) -> void
 	mesh.surface_set_material(mesh.get_surface_count() - 1, material)
 
 
-## The culling box of a planet whose parts reach `reach` from its centre: a cube round that sphere
+## The culling box of a planet whose parts reach `reach` from its center: a cube round that sphere
 ## BOX_MARGIN wider, for the ink line pushed out past the body.
 static func bounds_of(reach: float) -> AABB:
 	return AABB(-Vector3.ONE * (reach + BOX_MARGIN), Vector3.ONE * (reach + BOX_MARGIN) * 2.0)

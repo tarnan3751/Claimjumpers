@@ -6,13 +6,13 @@ extends RefCounted
 ##   {"error": "" or a code, "writes": [...], "events": [...],
 ##    "notices": [{"user_id", "kind", "content"}, ...], what others are to be told, or, with "withdrawn"
 ##       true, what one of them need not be told any more,
-##    "alliance": the alliance as it is afterwards, {} for none}
+##    "alliance": the alliance as it is afterward, {} for none}
 ## always all of them, an error with nothing in the others. A write may say "delete": true, for an object
 ## that is gone.
 ##
 ## The objects:
 ##   `alliance`, by its id, nobody's: {"alliance_id", "name", "description", "open", "emblem": {"shape",
-##     "colour"}, "creator_id", "created_at", "points": the members' added up, "members": [{"user_id",
+##     "color"}, "creator_id", "created_at", "points": the members' added up, "members": [{"user_id",
 ##     "role", "joined_at", "points"}] in the order they came, "requests": [{"user_id", "at"}] oldest first}
 ##   `alliance_name`, by the name as names are compared (folded), nobody's: {"alliance_id"}. Written only
 ##     where there is none, it is what makes a name one alliance's.
@@ -152,7 +152,7 @@ static func _is_alphanumeric(character: int) -> bool:
 
 static func _is_emblem(catalog: Catalog, emblem: Dictionary) -> bool:
 	var rules: Dictionary = catalog.online["alliance"]
-	for part: Array in [["shape", "emblem_shapes"], ["colour", "emblem_colours"]]:
+	for part: Array in [["shape", "emblem_shapes"], ["color", "emblem_colors"]]:
 		var index := BaseState.bounded_whole(emblem.get(part[0]))
 		if index < 0 or index >= int(rules[part[1]]):
 			return false
@@ -484,7 +484,7 @@ static func _new_alliance(wanted: Dictionary, alliance_id: String, creator: Stri
 	var emblem: Dictionary = wanted["emblem"]
 	return {
 		"alliance_id": alliance_id, "name": trimmed(wanted["name"]), "description": wanted["description"],
-		"open": wanted["open"], "emblem": {"shape": int(emblem["shape"]), "colour": int(emblem["colour"])},
+		"open": wanted["open"], "emblem": {"shape": int(emblem["shape"]), "color": int(emblem["color"])},
 		"creator_id": creator, "created_at": now, "points": 0, "members": [], "requests": [],
 	}
 

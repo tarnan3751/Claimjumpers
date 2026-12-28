@@ -18,10 +18,10 @@ render_mode blend_disabled;
 // found as the mock-up found them: the facing from six looks round the place,
 // the crease from a look ahead.
 
-#include "cloud_maths.gdshaderinc"
+#include "cloud_math.gdshaderinc"
 
 uniform int seed = 0;
-// Towards the sun (x across the screen, y into it, z up).
+// Toward the sun (x across the screen, y into it, z up).
 uniform vec3 SUN = vec3(-0.3833, 0.6633, 0.643);
 // The larger forms: the broad billows' and the middling ones' heights (a share of their cells).
 uniform float billow_height = 0.36;
@@ -159,7 +159,7 @@ vec2 sheet(vec2 g) {
 	middle = middle * middle * middling * middle_height;
 	float mass = smax(billow, middle, 0.8);
 	// The lumps. The mock-up's two sizes are here, each lump's own size now running further down
-	// (so neighbours differ more), and over them two larger sizes, the great ones few: every size
+	// (so neighbors differ more), and over them two larger sizes, the great ones few: every size
 	// has its own places where it is thick and where it fails, so the sizes mix differently from
 	// place to place. The larger a lump, the more it is a form the smaller ride on.
 	float great = SPAN / float(GREAT_CELLS);

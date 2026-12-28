@@ -27,7 +27,7 @@ const WAVE_GAP_TICKS := 100
 ## The commands of an attack on `setup` (BattleSim's; any commands it holds are ignored), in tick
 ## order: the units, in the army's key order, spread over the strategy's deploy points, each at a
 ## tick in the first three seconds of its wave; then each ability at a tick from 3 to 8 seconds, a
-## swarm on a deploy point, a burst or a strike on a defence. The abilities are drawn after the
+## swarm on a deploy point, a burst or a strike on a defense. The abilities are drawn after the
 ## deploys, so bringing some does not change the deploys. Empty when the strategy is unknown, the
 ## sim refuses the setup or no cell is open to a deploy.
 static func commands(catalog: Catalog, setup: Dictionary, strategy: String, seed_value: int) -> Array:
@@ -43,10 +43,10 @@ static func commands(catalog: Catalog, setup: Dictionary, strategy: String, seed
 				cells.append(Vector2i(x, y))
 	if cells.is_empty():
 		return []
-	var defences: Array[Vector2i] = []
+	var defenses: Array[Vector2i] = []
 	for b: int in probe.layout.count:
 		if probe.layout.classes[b] == BattleLayout.DEFENSE:
-			defences.append(Vector2i(probe.layout.cell_x[b], probe.layout.cell_y[b]))
+			defenses.append(Vector2i(probe.layout.cell_x[b], probe.layout.cell_y[b]))
 	var attacker: Dictionary = setup.get("attacker", {})
 	var army: Dictionary = attacker.get("army", {})
 	var levels: Dictionary = attacker.get("unit_levels", {})
@@ -72,8 +72,8 @@ static func commands(catalog: Catalog, setup: Dictionary, strategy: String, seed
 		for k: int in int(abilities[ability]):
 			var tick := rng.range_int(60, 160)
 			var cell := points[rng.range_int(0, points.size() - 1)]
-			if catalog.ability_effect(ability) != Catalog.EFFECT_SWARM and not defences.is_empty():
-				cell = defences[rng.range_int(0, defences.size() - 1)]
+			if catalog.ability_effect(ability) != Catalog.EFFECT_SWARM and not defenses.is_empty():
+				cell = defenses[rng.range_int(0, defenses.size() - 1)]
 			by_tick[tick].append({"op": "ability", "ability": ability, "cell": [cell.x, cell.y]})
 	var drawn := []
 	for tick: int in by_tick.size():

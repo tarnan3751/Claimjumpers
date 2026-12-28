@@ -1,8 +1,8 @@
 extends RefCounted
-## Models of the defences (docs/reference/art-style.md). Every defence stands on the family's
-## squat armoured plinth, an octagon of gunmetal plate on its concrete pad whose upper third, its
-## deck, is plated in defence red, and glows in its weapon's own colour: laser red, plasma violet, arc electric blue, ion
-## and railgun cyan, EMP yellow. Levels add barrels, armour, coils or capacitors to the same
+## Models of the defenses (docs/reference/art-style.md). Every defense stands on the family's
+## squat armored plinth, an octagon of gunmetal plate on its concrete pad whose upper third, its
+## deck, is plated in defense red, and glows in its weapon's own color: laser red, plasma violet, arc electric blue, ion
+## and railgun cyan, EMP yellow. Levels add barrels, armor, coils or capacitors to the same
 ## weapon; the Gold tier (Parts.tier) adds gold trim. The laser turret, the missile battery, the
 ## plasma mortar, the flak cannon, the shield generator, the arc tower, the cloaked sentry, the
 ## gravity well, the EMP tower, the railgun, the ion beam and the orbital cannon go on to their
@@ -10,11 +10,11 @@ extends RefCounted
 ## panels on the faces the camera sees, then gold filigree, the antimatter
 ## core and a crown; the plinth keeps its octagon and its red deck over the tier's chrome or
 ## obsidian plate (the cloaked sentry, which has no plinth, rises on a hex skirt banded in
-## red). The tiers change a defence's housing, never its weapon's glow: each type keeps its one
-## glow colour at every tier (laser red, shield and ion cyan, arc blue, plasma lilac, EMP yellow),
+## red). The tiers change a defense's housing, never its weapon's glow: each type keeps its one
+## glow color at every tier (laser red, shield and ion cyan, arc blue, plasma lilac, EMP yellow),
 ## and its one big red part. The antimatter core glows steady and light violet in the body at the
 ## Crown (BRIGHT_CORE): in the railgun's and the orbital cannon's breech, round the shield's dome,
-## the arc tower's drum, the EMP's storey and the ion beam's cowl. A ring hovers over only the
+## the arc tower's drum, the EMP's story and the ion beam's cowl. A ring hovers over only the
 ## gravity well, the shield generator and the ion beam, where a ring means something.
 ##
 ## They animate (docs/reference/art-style.md, **Animation**): heads scan and barrels recoil as
@@ -22,9 +22,9 @@ extends RefCounted
 ## crackle where a weapon holds its charge (Parts.arc).
 ##
 ## BuildingModels calls one static build_<type>(p: Parts, level: int) per type. A part's
-## heading is a yaw in degrees from +Z towards +X: the camera looks from the +X+Z corner, so
+## heading is a yaw in degrees from +Z toward +X: the camera looks from the +X+Z corner, so
 ## yaw 45 faces the viewer and SCREEN_RIGHT runs across the screen, where a barrel shows its
-## whole length. Parts.around() angles run the other way, from +X towards +Z.
+## whole length. Parts.around() angles run the other way, from +X toward +Z.
 
 ## The yaw that runs a part to the right of the screen.
 const SCREEN_RIGHT := 135.0
@@ -35,8 +35,8 @@ static var SHELL_DARK := Surf.make(MaterialKit.Layer.HULL, MaterialKit.HULL_DARK
 static var DENSE := Surf.make(MaterialKit.Layer.HULL_DENSE, MaterialKit.HULL_MID)
 static var VENT := Surf.make(MaterialKit.Layer.VENT, MaterialKit.HULL_DARK)
 static var POD := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.HULL_DARK)
-static var ARMOUR := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.DEFENCE)
-static var ARMOUR_ROUND := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.DEFENCE, 1.0, Surf.LIT, true)
+static var ARMOR := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.DEFENSE)
+static var ARMOR_ROUND := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.DEFENSE, 1.0, Surf.LIT, true)
 static var BARREL := Surf.make(MaterialKit.Layer.PIPE, MaterialKit.GUNMETAL, 1.0, Surf.LIT, true)
 static var RIBBED := Surf.make(MaterialKit.Layer.PIPE, MaterialKit.HULL_MID, 2.0, Surf.LIT, true)
 static var RIBBED_LIGHT := Surf.make(MaterialKit.Layer.PIPE, MaterialKit.HULL_LIGHT, 2.0, Surf.LIT, true)
@@ -50,7 +50,7 @@ static var CORE := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.ANTIMATTER.dark
 static var WELL_RIM := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ANTIMATTER.lightened(0.35), 1.0, Surf.UNLIT | Surf.BOB, true)
 static var WELL_BAND := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ANTIMATTER.lightened(0.2), 1.0, Surf.UNLIT, true, false)
 static var PULL := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ANTIMATTER.lightened(0.3), 1.0, Surf.HOLO | Surf.PULSE, true)
-static var LASER := _glow(MaterialKit.DEFENCE)
+static var LASER := _glow(MaterialKit.DEFENSE)
 static var PLASMA := _glow(MaterialKit.ANTIMATTER)
 static var ION := _glow(MaterialKit.ENERGY)
 ## The cloaked sentry's shimmer: a hologram, phasing; its pod to L5, a deep teal, stealthy by its
@@ -58,9 +58,9 @@ static var ION := _glow(MaterialKit.ENERGY)
 static var SENTRY_SHELL := Surf.make(MaterialKit.Layer.PLATE, Color("2f7189"), 1.0, Surf.LIT, true)
 static var SHIMMER := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.HOLO)
 ## The laser turret's red deck, its plates creeping round it.
-static var BELT := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.DEFENCE, 1.0, Surf.FLOW_U, false, true, 0.6)
-static var LASER_PULSE := _glow(MaterialKit.DEFENCE, Surf.PULSE)
-static var LASER_BLINK := _glow(MaterialKit.DEFENCE, Surf.BLINK)
+static var BELT := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.DEFENSE, 1.0, Surf.FLOW_U, false, true, 0.6)
+static var LASER_PULSE := _glow(MaterialKit.DEFENSE, Surf.PULSE)
+static var LASER_BLINK := _glow(MaterialKit.DEFENSE, Surf.BLINK)
 static var PLASMA_PULSE := _glow(MaterialKit.ANTIMATTER, Surf.PULSE)
 ## Bubbles surfacing on the plasma chamber: a paler violet, swelling, so they stay lighter than
 ## the chamber.
@@ -77,7 +77,7 @@ static var PLASMA_TONGUE := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ANTIMA
 static var BORE := Parts.current(MaterialKit.ANTIMATTER, 0.3)
 ## The shield generator's orb, floating and swelling.
 static var ION_ORB := _glow(MaterialKit.ENERGY, Surf.PULSE | Surf.BOB)
-## Current running along a conduit towards where its pipe ends (Parts.pipe's `to`).
+## Current running along a conduit toward where its pipe ends (Parts.pipe's `to`).
 static var ION_CURRENT := Parts.current(MaterialKit.ENERGY, 0.8)
 static var ION_ARC := Parts.spark(MaterialKit.ENERGY)
 static var ION_HOLO := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.HOLO)
@@ -87,7 +87,7 @@ static var ARC_SPARK := Parts.spark(MaterialKit.ARC_BLUE.lightened(0.35))
 ## The tesla coil's core, its current climbing between the skirts.
 static var ARC_CURRENT := Parts.current(MaterialKit.ARC_BLUE, 0.8)
 ## The gravity well's swirl: crystal facets, which vary along U, turning round the disc and
-## drawn in towards its middle.
+## drawn in toward its middle.
 static var SWIRL := Surf.make(MaterialKit.Layer.CRYSTAL, MaterialKit.ANTIMATTER, 1.0,
 	Surf.UNLIT | Surf.FLOW | Surf.FLOW_U, false, true, 0.62)
 static var EMP_CORE := _glow(MaterialKit.HAZARD, Surf.PULSE | Surf.BOB)
@@ -118,7 +118,7 @@ static var HOVER_VEINS := Surf.make(MaterialKit.Layer.VEINS, MaterialKit.ANTIMAT
 	0.7)
 static var HOVER_RIM := Surf.make(MaterialKit.Layer.GLOW, Parts.CORE_GLOW_TINT, 1.0, Surf.UNLIT | Surf.PULSE | Surf.BOB, true, true,
 	0.7)
-static var HOVER_SIGHT := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.DEFENCE, 1.0, Surf.UNLIT | Surf.PULSE | Surf.BOB, true, true,
+static var HOVER_SIGHT := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.DEFENSE, 1.0, Surf.UNLIT | Surf.PULSE | Surf.BOB, true, true,
 	0.7)
 static var HOVER_GOLD := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.CORE_GOLD, 1.0, Surf.GLOSSY | Surf.BOB, true, true, 0.7)
 ## Lamps blinking violet.
@@ -126,7 +126,7 @@ static var CORE_BLINK := _glow(Parts.CORE_GLOW_TINT, Surf.BLINK)
 ## Current running violet along an ammo belt.
 static var VIOLET_CURRENT := Parts.current(Parts.CORE_GLOW_TINT, 0.8)
 ## The Crown's antimatter core in the body (the railgun's breech, round the shield's dome, the arc
-## tower's drum, the EMP's storey, the ion beam's cowl, the gravity well's torus): a light violet,
+## tower's drum, the EMP's story, the ion beam's cowl, the gravity well's torus): a light violet,
 ## unlit and steady, so it is the brightest thing on the model where CORE_GLOW's pulse would dim it
 ## (as the collectors' BRIGHT_CORE in resources.gd). The Crown's gold halo, floating with the orb
 ## under it; chrome and obsidian capacitor cans.
@@ -138,10 +138,10 @@ static var OBSIDIAN_RIBBED := Surf.make(MaterialKit.Layer.PIPE, Parts.OBSIDIAN_T
 ## The ion beam's lens from L3: cyan crystal glowing unlit, swelling.
 static var ION_LENS := Surf.make(MaterialKit.Layer.CRYSTAL, MaterialKit.ENERGY, 2.0, Surf.UNLIT | Surf.PULSE, true)
 
-## The horizontal direction towards the camera (IsoCamera's yaw): vein panels go on the faces
+## The horizontal direction toward the camera (IsoCamera's yaw): vein panels go on the faces
 ## turned to it.
 const TOWARD_CAMERA := Vector3(0.70710678, 0, 0.70710678)
-## The armoured octagon plinth's faces the camera sees, by the Parts.around() angle of each face's
+## The armored octagon plinth's faces the camera sees, by the Parts.around() angle of each face's
 ## normal: the vein panels' and the filigree's places.
 const PLINTH_FACES := [0.0, 45.0, 90.0]
 ## The Crown's filigree band round a plinth's foot: tall enough for its pattern to read.
@@ -203,7 +203,7 @@ const MORTAR_CANISTER_HEIGHT := 0.52
 const FLAK_RISE := 0.65
 const FLAK_RADAR_RAISE := 0.25
 ## The flak cannon's radar mast on the head: its foot's height on the carriage's top and how far
-## back of the head's centre, and how tall it stands before FLAK_RADAR_RAISE.
+## back of the head's center, and how tall it stands before FLAK_RADAR_RAISE.
 const FLAK_MAST_FOOT := 0.37
 const FLAK_MAST_BACK := 0.3
 const FLAK_MAST := 0.2
@@ -216,7 +216,7 @@ const FLAK_ROW := 0.22
 const FLAK_TRUNNION := Vector3(0, 0.4, 0.05)
 ## The shield generator from L5, by level from L5: the plinth's height, and how much higher the orb
 ## floats, the pylons growing with it; the field ring's and the L7 hovering ring's distance out
-## from the orb, and the hovering ring's drop under its centre.
+## from the orb, and the hovering ring's drop under its center.
 const SHIELD_PLINTHS := [0.36, 0.55, 0.58, 0.62]
 const SHIELD_LIFTS := [0.5, 0.8, 1.05, 1.3]
 const SHIELD_FIELD := 0.42
@@ -229,10 +229,10 @@ const SHIELD_CLAW := 0.32
 const ARC_PLINTHS := [0.36, 0.4, 0.56, 0.6]
 const ARC_HEIGHTS := [1.85, 2.05, 2.3, 2.5]
 const ARC_TWINS := [0.85, 1.0, 1.1, 1.2]
-## The cloaked sentry's pod's height, and the radius of the red lens eye on its face towards the camera.
+## The cloaked sentry's pod's height, and the radius of the red lens eye on its face toward the camera.
 const SENTRY_POD := 0.44
 const SENTRY_EYE := 0.07
-## The cloaked sentry from L4, by level from L4: how high its armoured hex skirt lifts the pod; the
+## The cloaked sentry from L4, by level from L4: how high its armored hex skirt lifts the pod; the
 ## L5 mantlet's size; the L7 crown's distance behind the guns.
 const SENTRY_RISES := [0.15, 0.24, 0.38, 0.5]
 const SENTRY_MANTLET := Vector3(0.78, 0.08, 0.36)
@@ -263,7 +263,7 @@ const WELL_RING_OUTER := 1.03
 const WELL_RING_DROP := 0.6
 ## The EMP tower's core's radius at every level.
 const EMP_CORE_RADIUS := 0.34
-## The EMP tower from L4, by level from L4: the plinth's height and the storey it gains between
+## The EMP tower from L4, by level from L4: the plinth's height and the story it gains between
 ## its two blocks.
 const EMP_PLINTHS := [0.36, 0.55, 0.6]
 const EMP_RISES := [0.45, 0.9, 1.2]
@@ -322,7 +322,7 @@ const ORBITAL_SPIRE := 2.2
 const ORBITAL_SPIRE_AT := 1.15
 const ORBITAL_HALO := 0.45
 const ORBITAL_VANE := 0.2
-## The way the spire's lens faces: towards the camera, tilted up to meet its 35-degree look down.
+## The way the spire's lens faces: toward the camera, tilted up to meet its 35-degree look down.
 const TOWARD_LENS := Vector3(0.5792, 0.5736, 0.5792)
 
 
@@ -356,7 +356,7 @@ static func build_laser_turret(p: Parts, level: int) -> void:
 		_cell(m, Parts.around(1.42, 45.0, Parts.PAD_HEIGHT), 0.38, LASER_PULSE.phased(2 / 3.0))
 	if level >= 4:
 		for degrees: float in [0.0, 90.0]:
-			m.box_chamfered(Vector3(0.62, 0.22, 0.08), 0.02, Parts.around(1.1, degrees, Parts.PAD_HEIGHT + 0.06), ARMOUR,
+			m.box_chamfered(Vector3(0.62, 0.22, 0.08), 0.02, Parts.around(1.1, degrees, Parts.PAD_HEIGHT + 0.06), ARMOR,
 				Vector3(0, 90.0 - degrees, 0))
 	var foot := top + 0.12
 	if level >= 6:
@@ -364,7 +364,7 @@ static func build_laser_turret(p: Parts, level: int) -> void:
 		# (cyan, violet from the Obsidian tier) under the head.
 		m.lathe(PackedVector2Array([Vector2(0.74, 0), Vector2(0.74, 0.05), Vector2(0.6, 0.13), Vector2(0.6, lift)]), 24,
 			Vector3(0, foot, 0), _by_tier(p.tier, SHELL_MID, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
-		m.ring(0.59, 0.64, 0.07, 24, Vector3(0, foot + 0.15, 0), ARMOUR_ROUND)
+		m.ring(0.59, 0.64, 0.07, 24, Vector3(0, foot + 0.15, 0), ARMOR_ROUND)
 		var band := 0.06 if level < 7 else 0.16
 		m.ring(0.59, 0.625, band, 24, Vector3(0, foot + lift - 0.04 - band, 0), glow)
 	if level >= 8:
@@ -388,8 +388,8 @@ static func build_laser_turret(p: Parts, level: int) -> void:
 	var radius := LASER_DOME.x if low else 0.62
 	Parts.drum(head, radius, 0.32, 0.05, 20, Vector3.ZERO, Parts.GOLD_ROUND if level == 5 else shell)
 	# The red dome at every tier: the turret's big red part.
-	head.dome(radius, LASER_DOME.y if low else 0.32, 20, 6, Vector3(0, 0.32, 0), ARMOUR_ROUND)
-	var collar := GOLD if p.tier >= Parts.Tier.GOLD else ARMOUR_ROUND
+	head.dome(radius, LASER_DOME.y if low else 0.32, 20, 6, Vector3(0, 0.32, 0), ARMOR_ROUND)
+	var collar := GOLD if p.tier >= Parts.Tier.GOLD else ARMOR_ROUND
 	# The emitters pitch on their own part riding the head, about a trunnion between the cheeks at
 	# the dome's front, so the dome stays level while they dip at a unit close in or rise at a far one.
 	var trunnion := LowPolyMesh.turn(LASER_TRUNNION if low else LASER_TRUNNION_HIGH, heading)
@@ -426,10 +426,10 @@ static func build_laser_turret(p: Parts, level: int) -> void:
 		lenses = [Vector2(-0.17, 0), Vector2(0.17, 0)]
 		if level >= 7:
 			lenses = [Vector2(-0.17, -0.12), Vector2(0.17, -0.12), Vector2(0, 0.17)]
-		# The shroud: a red armoured box from inside the dome out past its front, its face a plate in
+		# The shroud: a red armored box from inside the dome out past its front, its face a plate in
 		# the tier's trim holding the lenses.
 		guns.box_chamfered(shroud, 0.07, LowPolyMesh.turn(Vector3(0, -shroud.y * 0.5, reach - shroud.z * 0.5 - 0.06), heading),
-			ARMOUR, heading)
+			ARMOR, heading)
 		guns.box_chamfered(Vector3(shroud.x - 0.08, shroud.y - 0.08, 0.05), 0.02,
 			LowPolyMesh.turn(Vector3(0, -(shroud.y - 0.08) * 0.5, reach - 0.06), heading), shell, heading)
 		for side: float in [-1.0, 1.0]:
@@ -450,15 +450,15 @@ static func build_laser_turret(p: Parts, level: int) -> void:
 	# has something to turn in.
 	var cheek_surf := _by_tier(p.tier, SHELL, Parts.CHROME, Parts.OBSIDIAN)
 	var cheek := Vector3(0.12, 0.38 if low else 0.5, 0.4)
-	var centre := LASER_TRUNNION if low else LASER_TRUNNION_HIGH
+	var center := LASER_TRUNNION if low else LASER_TRUNNION_HIGH
 	for side: float in [-1.0, 1.0]:
-		var at := LowPolyMesh.turn(Vector3(side * (cheek_out + cheek.x * 0.5), centre.y - cheek.y * 0.5, centre.z - 0.04), heading)
+		var at := LowPolyMesh.turn(Vector3(side * (cheek_out + cheek.x * 0.5), center.y - cheek.y * 0.5, center.z - 0.04), heading)
 		head.box_chamfered(cheek, 0.04, at, cheek_surf, heading)
-		head.prism(0.11, 0.11, 0.05, 16, LowPolyMesh.turn(Vector3(side * (cheek_out + cheek.x), centre.y, centre.z), heading),
+		head.prism(0.11, 0.11, 0.05, 16, LowPolyMesh.turn(Vector3(side * (cheek_out + cheek.x), center.y, center.z), heading),
 			collar, heading + Vector3(0, 0, -90 * side))
 		if level >= 8 and LowPolyMesh.turn(Vector3(side, 0, 0), heading).dot(TOWARD_CAMERA) > 0.2:
 			head.box(Vector3(0.02, cheek.y - 0.16, cheek.z - 0.16),
-				LowPolyMesh.turn(Vector3(side * (cheek_out + cheek.x + 0.01), centre.y - cheek.y * 0.5 + 0.08, centre.z - 0.04),
+				LowPolyMesh.turn(Vector3(side * (cheek_out + cheek.x + 0.01), center.y - cheek.y * 0.5 + 0.08, center.z - 0.04),
 					heading), VEIN_PANEL, heading)
 	if level >= 6:
 		Parts.torus(head, radius + 0.01, 0.035, 24, 10, Vector3(0, 0.27, 0), GOLD)
@@ -480,7 +480,7 @@ static func build_laser_turret(p: Parts, level: int) -> void:
 		head.orb(0.21, 16, 6, Vector3(0, 1.22, 0), Parts.CORE_GLOW)
 
 
-## From L6 a chrome radar mast rises through the launcher's centre with a dish turning on top, and
+## From L6 a chrome radar mast rises through the launcher's center with a dish turning on top, and
 ## the launcher's pods stand either side of it, their tubes closer set. L6 (Chrome): chrome plinth,
 ## turret ring, arms and pods, one pod of twelve tubes left of the mast, cyan loading lights
 ## blinking up the arm the camera sees. L7 a second rack, a pod of eight tubes right of the mast,
@@ -493,7 +493,7 @@ static func build_laser_turret(p: Parts, level: int) -> void:
 static func build_missile_battery(p: Parts, level: int) -> void:
 	var m := p.body
 	var plinth := 0.36 if level < 8 else (0.56 if level < 10 else 0.62)
-	var top := _plinth(m, 3, 1.2, plinth, ARMOUR, _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
+	var top := _plinth(m, 3, 1.2, plinth, ARMOR, _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
 	Parts.drum(m, 0.8, 0.2, 0.05, 24, Vector3(0, top, 0), _by_tier(p.tier, SHELL_MID, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
 	var deck := top + 0.2
 	_crate(m, Parts.around(1.42, 315.0, Parts.PAD_HEIGHT))
@@ -520,7 +520,7 @@ static func build_missile_battery(p: Parts, level: int) -> void:
 	var yaw := 100.0
 	var heading := Vector3(0, yaw, 0)
 	var aim := Vector3(-32, yaw, 0)
-	# The launcher scans on the deck: its arms, the pods and their tubes, built about the deck's centre.
+	# The launcher scans on the deck: its arms, the pods and their tubes, built about the deck's center.
 	# It scans 25 degrees either way over 7 s to L5; the wider launcher from L6, at the extent's edge,
 	# 15 over a brisker 4 s.
 	var launcher := p.moving(Vector3(0, deck, 0), Motion.swing(Vector3.UP, 25.0, 7.0) if level < 6 else Motion.swing(Vector3.UP,
@@ -563,7 +563,7 @@ static func build_missile_battery(p: Parts, level: int) -> void:
 	if level >= 10:
 		_plinth_filigree(m, 1.2)
 		m.ring(0.86, 1.1, 0.02, 8, Vector3(0, top, 0), Parts.FILIGREE, Parts.OCTAGON)
-	# The radar mast up the launcher's centre, through the slot between its pods.
+	# The radar mast up the launcher's center, through the slot between its pods.
 	var dish_y: float = deck + trunnion.y + float(MISSILE_DISH_LIFTS[level - 6])
 	var mast := Parts.GOLD_ROUND if p.tier >= Parts.Tier.CROWN else _by_tier(p.tier, BARREL, Parts.CHROME_ROUND, Parts.CHROME_ROUND)
 	m.prism(0.08, 0.07, dish_y - deck, 16, Vector3(0, deck, 0), mast)
@@ -589,8 +589,8 @@ static func build_missile_battery(p: Parts, level: int) -> void:
 	radar.orb(0.055 * dish, 12, 6, feed, Parts.CORE_GLOW if p.tier >= Parts.Tier.OBSIDIAN else Parts.CYAN_STRIP)
 
 
-## A missile pod on the launcher, `columns` by `rows` tubes `spacing` apart, centred `x` across
-## the trunnion: a box (chrome or obsidian at the high tiers) in a red armour frame round its face,
+## A missile pod on the launcher, `columns` by `rows` tubes `spacing` apart, centered `x` across
+## the trunnion: a box (chrome or obsidian at the high tiers) in a red armor frame round its face,
 ## so the dark tubes stand out on it at every tier, red-tipped tubes
 ## with steady red tips at every tier; from L2 a hazard
 ## striped plate on its top, from L5 a gold plate
@@ -608,7 +608,7 @@ static func _pod(s: LowPolyMesh, trunnion: Vector3, aim: Vector3, x: float, colu
 	s.box_chamfered(Vector3(width, height, depth), 0.06, _at(trunnion, Vector3(x, -height * 0.5, 0), aim),
 		_by_tier(tier, SHELL, Parts.CHROME, Parts.OBSIDIAN), aim)
 	s.box_chamfered(Vector3(width + 0.04, height + 0.04, 0.16), 0.03,
-		_at(trunnion, Vector3(x, -height * 0.5 - 0.02, depth * 0.5 - 0.22), aim), ARMOUR, aim)
+		_at(trunnion, Vector3(x, -height * 0.5 - 0.02, depth * 0.5 - 0.22), aim), ARMOR, aim)
 	var tube_aim := aim + Vector3(90, 0, 0)
 	for row: int in rows:
 		for column: int in columns:
@@ -658,7 +658,7 @@ static func build_plasma_mortar(p: Parts, level: int) -> void:
 	var plinth := 0.3 if level < 5 else float(MORTAR_PLINTHS[level - 5])
 	var rise := 0.0 if level < 5 else float(MORTAR_RISES[level - 5])
 	var radius := 1.25 if level < 7 else MORTAR_WIDE
-	var top := _plinth(m, 3, radius, plinth, ARMOUR, _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
+	var top := _plinth(m, 3, radius, plinth, ARMOR, _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
 	if level >= 5:
 		# The pedestal, flaring out under the bowl.
 		m.lathe(PackedVector2Array([Vector2(0.88, 0), Vector2(0.88, rise - 0.1), Vector2(1.1, rise)]), 20, Vector3(0, top, 0),
@@ -684,7 +684,7 @@ static func build_plasma_mortar(p: Parts, level: int) -> void:
 		m.lathe(PackedVector2Array([
 			Vector2(0.86, 0), Vector2(0.86, 0.14), Vector2(0.78, 0.2), Vector2(0.6, 0.2),
 			Vector2(0.54, 0.12), Vector2(0.54, 0),
-		]), 20, Vector3(0, seat, 0), ARMOUR_ROUND)
+		]), 20, Vector3(0, seat, 0), ARMOR_ROUND)
 		seat += 0.2
 	# The plasma chamber: a glowing sphere sitting up on the ring, the barrel rising out of its
 	# far side, so its near side shows over the cradle's low cheeks at every level.
@@ -742,9 +742,9 @@ static func build_plasma_mortar(p: Parts, level: int) -> void:
 	# The bore's lining glows, its bands running up and out of the muzzle.
 	gun.lathe(PackedVector2Array([Vector2(0.32, muzzle - 0.04), Vector2(0.32, muzzle - 0.3)]), 20, mouth, BORE, tilt)
 	gun.disc(0.32, 20, _at(mouth, Vector3(0, muzzle - 0.3, 0), tilt), PLASMA_PULSE.phased(0.5), tilt)
-	gun.tube(0.44, 0.47, 0.12, 20, _at(mouth, Vector3(0, 0.22, 0), tilt), ARMOUR_ROUND, tilt)
+	gun.tube(0.44, 0.47, 0.12, 20, _at(mouth, Vector3(0, 0.22, 0), tilt), ARMOR_ROUND, tilt)
 	gun.socket("muzzle", _at(mouth, Vector3(0, muzzle, 0), tilt), LowPolyMesh.turn(Vector3.UP, tilt))
-	# The barrel pitches about the chamber's centre, steeper for a closer target.
+	# The barrel pitches about the chamber's center, steeper for a closer target.
 	gun.socket("trunnion", breech, Vector3.UP)
 	if level < 5:
 		return
@@ -762,7 +762,7 @@ static func build_plasma_mortar(p: Parts, level: int) -> void:
 		gun.lathe(PackedVector2Array([Vector2(0.446, 0.02), Vector2(0.446, 0.2)]), 20, mouth, VEIN_PANEL, tilt)
 		m.lathe(PackedVector2Array([Vector2(1.068 * bowl, 0.07), Vector2(1.068 * bowl, 0.17)]), 20, Vector3(0, base, 0), VEIN_PANEL,
 			Vector3.ZERO, -5.0, 80.0)
-		# The plasma pool on the armour ring round the chamber's foot, the antimatter core at the Crown.
+		# The plasma pool on the armor ring round the chamber's foot, the antimatter core at the Crown.
 		m.lathe(PackedVector2Array([Vector2(0.775, 0.205), Vector2(0.58, 0.205)]), 20, Vector3(0, seat - 0.2, 0),
 			Parts.CORE_GLOW if p.tier >= Parts.Tier.CROWN else PLASMA_PULSE)
 		# The charge collar: a heavy band round the muzzle in the tier's plate (gold at the Crown), a
@@ -834,7 +834,7 @@ static func _loader_arm(p: Parts, foot: Vector3, reach: Vector3, tier: int, shou
 ## Each arm is a chamfered pylon 0.2 across, collared in red at its foot, and a glowing conduit
 ## up to its tip by the orb. From L5 the orb floats higher every level and the pylons stand
 ## taller, growing with it. L5 (Chrome): chrome plinth, drum, dome and pylons, a cyan strip up each
-## pylon's outer face over a red armour collar, a bigger orb and a cyan field ring round it. L6
+## pylon's outer face over a red armor collar, a bigger orb and a cyan field ring round it. L6
 ## (Obsidian): a taller plinth with glowing violet vein panels on its faces the camera sees, the
 ## dome, drum and pylons obsidian, veins round the deck, up the dome and the pylons, crystal
 ## inlays on the deck, and four broad claws in place of the three arms and their short pylons. L7 a
@@ -847,7 +847,7 @@ static func build_shield_generator(p: Parts, level: int) -> void:
 	var plinth := 0.3 if level < 5 else float(SHIELD_PLINTHS[level - 5])
 	var lift := 0.0 if level < 5 else float(SHIELD_LIFTS[level - 5])
 	var obsidian := p.tier >= Parts.Tier.OBSIDIAN
-	var top := _plinth(m, 3, 1.15, plinth, ARMOUR, _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
+	var top := _plinth(m, 3, 1.15, plinth, ARMOR, _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
 	Parts.drum(m, 0.9, 0.16, 0.04, 24, Vector3(0, top, 0), _by_tier(p.tier, SHELL_MID, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
 	var foot := top + 0.16
 	m.dome(0.84, 0.55, 20, 6, Vector3(0, foot, 0), _by_tier(p.tier, SHELL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
@@ -857,7 +857,7 @@ static func build_shield_generator(p: Parts, level: int) -> void:
 	m.inner_unseen = false
 	var orb_radius := 0.3 + 0.05 * level
 	var orb := Vector3(0, top + 1.45 + 0.05 * level + lift, 0)
-	var knuckle := GOLD if p.tier >= Parts.Tier.GOLD else ARMOUR_ROUND
+	var knuckle := GOLD if p.tier >= Parts.Tier.GOLD else ARMOR_ROUND
 	var pylon := _by_tier(p.tier, SHELL_DARK, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND)
 	# From L6 four broad claws in place of the three arms and their short pylons, no balls at their
 	# bends.
@@ -873,7 +873,7 @@ static func build_shield_generator(p: Parts, level: int) -> void:
 		var toward := (Parts.around(0.44, degrees, orb.y - orb_radius * 0.75) - orb).normalized()
 		var tip := orb + toward * (orb_radius + 0.3)
 		# A chamfered pylon and a glowing conduit meeting under the knuckle, which hides the bend;
-		# current runs up the conduit to the tip. A red armour collar round the pylon's foot. A claw's
+		# current runs up the conduit to the tip. A red armor collar round the pylon's foot. A claw's
 		# upper reach is a broad beam too, a current strip along its outer face, its bend a block.
 		var up := Parts.facing(elbow - root)
 		Parts.beam(m, root, elbow, width, pylon, 0.04)
@@ -886,7 +886,7 @@ static func build_shield_generator(p: Parts, level: int) -> void:
 		else:
 			Parts.pipe_run(m, PackedVector3Array([elbow, tip]), 0.09, ION_CURRENT)
 			m.orb(0.15, 12, 5, elbow, knuckle)
-		m.box_chamfered(collar, 0.03, root.lerp(elbow, 0.08), ARMOUR, up)
+		m.box_chamfered(collar, 0.03, root.lerp(elbow, 0.08), ARMOR, up)
 		m.cone(0.11, 0.18, 16, tip, ION, Parts.facing(orb - tip))
 		Parts.arc(m, orb + toward * (orb_radius + 0.12), orb + toward * (orb_radius - 0.02), 3, 0.03, ION_ARC.phased(k / float(arms)))
 		if level >= 2 and not claws:
@@ -904,7 +904,7 @@ static func build_shield_generator(p: Parts, level: int) -> void:
 			Parts.beam(m, root.lerp(elbow, 0.2) + out * (width * 0.5 + 0.01), elbow.lerp(root, 0.12) + out * (width * 0.5 + 0.01), 0.05,
 				Parts.CORE_GLOW if obsidian else Parts.CYAN_STRIP, 0.01)
 			if level >= 7:
-				m.box_chamfered(collar, 0.03, elbow.lerp(root, 0.2), ARMOUR, up)
+				m.box_chamfered(collar, 0.03, elbow.lerp(root, 0.2), ARMOR, up)
 			if level >= 8:
 				m.box_chamfered(collar - Vector3(0.04, 0.05, 0.04), 0.02, root.lerp(elbow, 0.35), Parts.FILIGREE, up)
 	m.orb(orb_radius, 20, 8, orb, ION_ORB)
@@ -944,7 +944,7 @@ static func build_shield_generator(p: Parts, level: int) -> void:
 
 ## The head stands high on a bell mount that grows taller each level to L4, braced by three fat
 ## pipes (0.2 across) from the plinth, so it never towers over the orbital cannon: to L6 a red
-## carriage (the tier's plate from L5) between armour packs, cream to the Gold tier and red above,
+## carriage (the tier's plate from L5) between armor packs, cream to the Gold tier and red above,
 ## with fat barrels angled 50 degrees up, one a side and two a side from L3, each with a muzzle
 ## brake (gold from the Gold tier), and a big radar on a fat mast on the carriage's back. The
 ## carriage, its packs, barrels and radar turn on the drum as one head. L5 (Chrome): chrome
@@ -958,7 +958,7 @@ static func build_shield_generator(p: Parts, level: int) -> void:
 static func build_flak_cannon(p: Parts, level: int) -> void:
 	var m := p.body
 	var plinth := 0.35 if level < 7 else (0.55 if level < 8 else 0.6)
-	var top := _plinth(m, 3, 1.15, plinth, ARMOUR, _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
+	var top := _plinth(m, 3, 1.15, plinth, ARMOR, _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
 	var rise := FLAK_RISE + 0.12 * mini(level, 4)
 	m.lathe(PackedVector2Array([
 		Vector2(0.62, 0), Vector2(0.62, 0.12), Vector2(0.4, 0.26), Vector2(0.3, rise), Vector2(0, rise),
@@ -974,16 +974,16 @@ static func build_flak_cannon(p: Parts, level: int) -> void:
 	# To L6 two fat barrels, or four, angled 50 degrees up; from L7 the quad's thinner barrels.
 	var fat := level < 7
 	var tilt := Vector3(40.0 if fat else 38.0, yaw, 0)
-	var centre := Vector3(0, deck, 0)
-	Parts.drum(m, 0.44, 0.1, 0.03, 20, centre, Parts.GUNMETAL)
-	# The head turns on the drum: the carriage, its armour packs, the barrels and the radar on its
-	# back, one moving part built about the drum's centre. It scans slowly and aims in battle
+	var center := Vector3(0, deck, 0)
+	Parts.drum(m, 0.44, 0.1, 0.03, 20, center, Parts.GUNMETAL)
+	# The head turns on the drum: the carriage, its armor packs, the barrels and the radar on its
+	# back, one moving part built about the drum's center. It scans slowly and aims in battle
 	# (BuildingView), each shot kicking it back along its barrels; a muzzle socket at every barrel's
 	# end, the sides in turn.
-	var head := p.moving(centre, Motion.swing(Vector3.UP, 25.0, 7.0))
-	# The carriage: red to the Gold tier, between cream armour packs; the tier's plate above, between
+	var head := p.moving(center, Motion.swing(Vector3.UP, 25.0, 7.0))
+	# The carriage: red to the Gold tier, between cream armor packs; the tier's plate above, between
 	# red ones.
-	head.box_chamfered(Vector3(0.66, 0.54, 0.8), 0.07, Vector3(0, 0.1, 0), _by_tier(p.tier, ARMOUR, Parts.CHROME, Parts.OBSIDIAN),
+	head.box_chamfered(Vector3(0.66, 0.54, 0.8), 0.07, Vector3(0, 0.1, 0), _by_tier(p.tier, ARMOR, Parts.CHROME, Parts.OBSIDIAN),
 		heading)
 	head.box(Vector3(0.36, 0.05, 0.02), LowPolyMesh.turn(Vector3(0, 0.5, 0.401), heading), _by_tier(p.tier, ION, LASER, LASER), heading)
 	if level >= 4:
@@ -1003,11 +1003,11 @@ static func build_flak_cannon(p: Parts, level: int) -> void:
 	# The barrels pitch on their own part riding the head, about a trunnion through their roots, so
 	# the carriage and the radar stay level while they rise at an aircraft.
 	var trunnion := LowPolyMesh.turn(FLAK_TRUNNION, heading)
-	var guns := p.riding(head, centre + trunnion, Motion.swing(Vector3.UP, 0.0, 1.0))
+	var guns := p.riding(head, center + trunnion, Motion.swing(Vector3.UP, 0.0, 1.0))
 	guns.socket("trunnion", Vector3.ZERO, Vector3.UP)
 	for side: float in [-1.0, 1.0]:
 		head.box_chamfered(Vector3(pack, 0.38 + FLAK_ROW * (rows - 1), 0.56), 0.04,
-			LowPolyMesh.turn(Vector3(side * (0.33 + pack * 0.5), 0.12, 0), heading), _by_tier(p.tier, SHELL, ARMOUR, ARMOUR), heading)
+			LowPolyMesh.turn(Vector3(side * (0.33 + pack * 0.5), 0.12, 0), heading), _by_tier(p.tier, SHELL, ARMOR, ARMOR), heading)
 		for k: int in per_side:
 			var root := LowPolyMesh.turn(Vector3(side * (first + spacing * (k % columns)), 0.4 + FLAK_ROW * (k / columns), 0.05),
 				heading) - trunnion
@@ -1030,7 +1030,7 @@ static func build_flak_cannon(p: Parts, level: int) -> void:
 	var mast_foot := LowPolyMesh.turn(Vector3(0, FLAK_MAST_FOOT, -FLAK_MAST_BACK), heading)
 	var mast := FLAK_MAST + FLAK_RADAR_RAISE
 	_mast(head, mast_foot, mast, _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME_ROUND, Parts.CHROME_ROUND))
-	var radar := p.riding(head, centre + mast_foot + Vector3(0, mast, 0), Motion.spin(Vector3.UP, Parts.DISH_RATE))
+	var radar := p.riding(head, center + mast_foot + Vector3(0, mast, 0), Motion.spin(Vector3.UP, Parts.DISH_RATE))
 	var face := Vector3(70, 0, 0)
 	var dish := 1.1 if level < 6 else 1.3
 	radar.lathe(PackedVector2Array([
@@ -1072,7 +1072,7 @@ static func build_flak_cannon(p: Parts, level: int) -> void:
 
 
 ## A glowing ammo belt from a crate's lid `from` over the plinth's edge at `over` to `to` on the
-## guns: a pipe of `surf` (a current running towards the guns), its ends tucked in.
+## guns: a pipe of `surf` (a current running toward the guns), its ends tucked in.
 static func _belt(m: LowPolyMesh, from: Vector3, over: Vector3, to: Vector3, surf: Surf) -> void:
 	Parts.pipe_run(m, PackedVector3Array([from + Vector3(0, 0.04, 0), over, to]), 0.09, surf, 10)
 
@@ -1096,16 +1096,16 @@ static func build_arc_tower(p: Parts, level: int) -> void:
 	var obsidian := p.tier >= Parts.Tier.OBSIDIAN
 	var plate := _by_tier(p.tier, SHELL_MID, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND)
 	var skirt := _by_tier(p.tier, SHELL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND)
-	var top := _plinth(m, 3, 1.1, plinth, ARMOUR, _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
+	var top := _plinth(m, 3, 1.1, plinth, ARMOR, _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
 	Parts.drum(m, 0.62, 0.24, 0.06, 20, Vector3(0, top, 0), plate)
 	var height := 0.85 + 0.2 * mini(level, 3) if level < 5 else float(ARC_HEIGHTS[level - 5])
 	var foot := Vector3(0, top + 0.24, 0)
 	var crown := _coil(m, foot, height, 0.5, p.tier >= Parts.Tier.GOLD, skirt)
 	var sphere := 0.28 + 0.03 * level
-	var centre := crown + Vector3(0, sphere * 0.85, 0)
-	m.orb(sphere, 16, 8, centre, ARC_PULSE)
-	# Where its lightning leaves: the sphere's centre, on the body (the tower never aims).
-	m.socket("muzzle", centre, Vector3.UP)
+	var center := crown + Vector3(0, sphere * 0.85, 0)
+	m.orb(sphere, 16, 8, center, ARC_PULSE)
+	# Where its lightning leaves: the sphere's center, on the body (the tower never aims).
+	m.socket("muzzle", center, Vector3.UP)
 	# Arcs climb the coil from skirt to skirt on the side facing the viewer, then leap from the
 	# corona to the sphere. From L5 they zigzag over the front, so the taller coil's arcs show.
 	var skirts := _skirts(height)
@@ -1117,7 +1117,7 @@ static func build_arc_tower(p: Parts, level: int) -> void:
 		strip += 1
 	for degrees: float in [30.0, 95.0]:
 		Parts.arc(m, crown + Parts.around(0.48, degrees, 0.06),
-			centre + Parts.on_sphere(sphere - 0.02, Vector2(degrees + 15.0, 38.0)), 3, 0.04, ARC_SPARK.phased(strip / 6.0))
+			center + Parts.on_sphere(sphere - 0.02, Vector2(degrees + 15.0, 38.0)), 3, 0.04, ARC_SPARK.phased(strip / 6.0))
 		strip += 1
 	if level >= 2:
 		for k: int in 4:
@@ -1142,25 +1142,25 @@ static func build_arc_tower(p: Parts, level: int) -> void:
 			var twin := Parts.around(1.38, twins[k], Parts.PAD_HEIGHT)
 			Parts.drum(m, 0.26, 0.16, 0.04, 16, twin, plate)
 			var twin_crown := _coil(m, twin + Vector3(0, 0.16, 0), twin_height, 0.26, true, skirt)
-			var twin_centre := twin_crown + Vector3(0, 0.17, 0)
-			m.orb(0.2, 16, 8, twin_centre, ARC_PULSE.phased(0.5 + 0.25 * k))
+			var twin_center := twin_crown + Vector3(0, 0.17, 0)
+			m.orb(0.2, 16, 8, twin_center, ARC_PULSE.phased(0.5 + 0.25 * k))
 			# An arc jumps between the twin spheres.
-			var jump := (centre - twin_centre).normalized()
-			Parts.arc(m, twin_centre + jump * 0.18, centre - jump * (sphere - 0.02), 6 if level < 5 else 8, 0.07,
+			var jump := (center - twin_center).normalized()
+			Parts.arc(m, twin_center + jump * 0.18, center - jump * (sphere - 0.02), 6 if level < 5 else 8, 0.07,
 				ARC_SPARK.phased(0.95 - 0.4 * k))
 			if level >= 5:
 				Parts.torus(m, 0.2, 0.025, 12, 4, twin_crown + Vector3(0, 0.01, 0), crest)
 	if level < 5:
 		return
 	Parts.torus(m, 0.4, 0.03, 20, 6, crown + Vector3(0, 0.05, 0), crest)
-	# Round the drum, a glowing band over a red armour band: outer walls only, the drum behind them;
+	# Round the drum, a glowing band over a red armor band: outer walls only, the drum behind them;
 	# at the Crown the band is the antimatter core, broad.
 	if level >= 8:
 		m.lathe(PackedVector2Array([Vector2(0.632, 0), Vector2(0.632, 0.12)]), 20, Vector3(0, top + 0.09, 0), BRIGHT_CORE)
 	else:
 		m.lathe(PackedVector2Array([Vector2(0.632, 0), Vector2(0.632, 0.06)]), 20, Vector3(0, top + 0.1, 0),
 			Parts.VEINS if obsidian else Parts.CYAN_STRIP)
-	m.lathe(PackedVector2Array([Vector2(0.635, 0), Vector2(0.635, 0.07)]), 20, Vector3(0, top + 0.01, 0), ARMOUR_ROUND)
+	m.lathe(PackedVector2Array([Vector2(0.635, 0), Vector2(0.635, 0.07)]), 20, Vector3(0, top + 0.01, 0), ARMOR_ROUND)
 	if level >= 7:
 		_plinth_panels(m, 1.1, plinth)
 		# A violet band round every second skirt's lip (gold filigree at the Crown): a band on each
@@ -1172,14 +1172,14 @@ static func build_arc_tower(p: Parts, level: int) -> void:
 				foot + Vector3(0, height * t + 0.065, 0), Parts.FILIGREE if level >= 8 else Parts.CORE_GLOW)
 	if level >= 8:
 		_plinth_filigree(m, 1.1)
-		Parts.torus(m, sphere - 0.01, 0.035, 20, 6, centre - Vector3(0, 0.035, 0), Parts.GOLD_ROUND)
+		Parts.torus(m, sphere - 0.01, 0.035, 20, 6, center - Vector3(0, 0.035, 0), Parts.GOLD_ROUND)
 
 
 ## A tall hex pod in deep teal, stealthy by its shape, not by black, with a red lens eye on the face
-## towards the camera, a red band round it, a red lid and a glowing cyan skirt round its foot; on
-## the lid one stubby fat gun, a third of the pod's width, two slimmer guns from L5. From L4 an armoured hex skirt lifts the pod higher every
+## toward the camera, a red band round it, a red lid and a glowing cyan skirt round its foot; on
+## the lid one stubby fat gun, a third of the pod's width, two slimmer guns from L5. From L4 an armored hex skirt lifts the pod higher every
 ## level. L4 (Chrome): a chrome skirt
-## banded in defence red, a chrome lid and gun heads with chrome barrels, cyan seams up the pod's
+## banded in defense red, a chrome lid and gun heads with chrome barrels, cyan seams up the pod's
 ## corners the camera sees and round its shoulder, and a cyan cloak shimmering over the pod's
 ## walls (a hologram). L5 a broad chrome mantlet bridging the gun heads, raised over them so they
 ## pitch up under it, its front edge and a
@@ -1195,11 +1195,11 @@ static func build_cloaked_sentry(p: Parts, level: int) -> void:
 	var obsidian := p.tier >= Parts.Tier.OBSIDIAN
 	var base := Vector3(0, Parts.PAD_HEIGHT + rise, 0)
 	if level >= 4:
-		# The armoured hex skirt the pod stands on, banded in defence red.
+		# The armored hex skirt the pod stands on, banded in defense red.
 		var ground := Vector3(0, Parts.PAD_HEIGHT, 0)
 		m.lathe(PackedVector2Array([Vector2(0.78, 0), Vector2(0.78, rise - 0.03), Vector2(0.75, rise), Vector2(0, rise)]), 6,
 			ground, _by_tier(p.tier, POD, Parts.CHROME, Parts.OBSIDIAN))
-		m.lathe(PackedVector2Array([Vector2(0.79, 0), Vector2(0.79, 0.05)]), 6, ground + Vector3(0, rise * 0.4 - 0.025, 0), ARMOUR)
+		m.lathe(PackedVector2Array([Vector2(0.79, 0), Vector2(0.79, 0.05)]), 6, ground + Vector3(0, rise * 0.4 - 0.025, 0), ARMOR)
 	# The glowing skirt round the pod's foot: a steady cyan glow, so it shows in build mode too.
 	m.ring(0.745, 0.84, 0.1, 6, base, ION_PULSE)
 	var pod := SENTRY_SHELL if level < 6 else Parts.OBSIDIAN
@@ -1207,12 +1207,12 @@ static func build_cloaked_sentry(p: Parts, level: int) -> void:
 	m.lathe(PackedVector2Array([
 		Vector2(0.74, 0), Vector2(0.74, top - 0.14), Vector2(0.58, top), Vector2(0, top),
 	]), 6, base, pod)
-	m.ring(0.72, 0.77, 0.1, 6, base + Vector3(0, 0.1, 0), ARMOUR)
-	# The red lens eye on the face towards the camera.
+	m.ring(0.72, 0.77, 0.1, 6, base + Vector3(0, 0.1, 0), ARMOR)
+	# The red lens eye on the face toward the camera.
 	var eye := Parts.around(1.0, 30.0, 0.0)
 	m.dome(SENTRY_EYE, 0.05, 12, 3, eye * 0.645 + base + Vector3(0, 0.28, 0), LASER_PULSE, Parts.facing(eye))
-	# The lid in defence red at every tier, the sentry's big red part.
-	Parts.drum(m, 0.5, 0.05, 0.02, 6, base + Vector3(0, top, 0), ARMOUR)
+	# The lid in defense red at every tier, the sentry's big red part.
+	Parts.drum(m, 0.5, 0.05, 0.02, 6, base + Vector3(0, top, 0), ARMOR)
 	if level >= 3:
 		m.ring(0.49, 0.53, 0.1, 6, base + Vector3(0, top - 0.04, 0), GOLD if p.tier >= Parts.Tier.GOLD else Parts.HULL_DARK)
 	# The lid gun scans, turning about the pod's axis.
@@ -1233,7 +1233,7 @@ static func build_cloaked_sentry(p: Parts, level: int) -> void:
 	for k: int in guns.size():
 		_sentry_gun(heads, LowPolyMesh.turn(Vector3(guns[k], 0, 0), Vector3(0, yaw, 0)) - shift, yaw, level, p.tier, k)
 	if level >= 5:
-		# A broad armoured mantlet bridging the two gun heads, standing on two cheeks either side of
+		# A broad armored mantlet bridging the two gun heads, standing on two cheeks either side of
 		# them, high enough that they pitch up under it; its front edge and a sensor dome on it lit
 		# (cyan, violet from the Obsidian tier).
 		var heading := Vector3(0, yaw, 0)
@@ -1305,9 +1305,9 @@ static func build_gravity_well(p: Parts, level: int) -> void:
 	var lift := 0.0 if level < 4 else float(WELL_LIFTS[level - 4])
 	var obsidian := p.tier >= Parts.Tier.OBSIDIAN
 	var crown := p.tier >= Parts.Tier.CROWN
-	var top := _plinth(m, 2, 0.8, plinth, ARMOUR, _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
+	var top := _plinth(m, 2, 0.8, plinth, ARMOR, _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
 	# The well's rim, a fat red ring at every tier.
-	Parts.torus(m, 0.5, 0.08, 16, 10, Vector3(0, top, 0), ARMOUR_ROUND)
+	Parts.torus(m, 0.5, 0.08, 16, 10, Vector3(0, top, 0), ARMOR_ROUND)
 	m.disc(0.44, 20, Vector3(0, top + 0.01, 0), SWIRL)
 	var core := Vector3(0, top + WELL_FLOAT + lift, 0)
 	# The torus round the core's middle, on the pylons.
@@ -1319,7 +1319,7 @@ static func build_gravity_well(p: Parts, level: int) -> void:
 		var foot := Parts.around(WELL_TORUS.x, degrees, top)
 		m.box_chamfered(Vector3(WELL_PYLON.x, torus_foot - top + 0.06, WELL_PYLON.z), 0.05, foot, pylon_surf, turn)
 		# Its red shoe.
-		m.box_chamfered(Vector3(WELL_PYLON.x + 0.1, 0.14, WELL_PYLON.z + 0.1), 0.04, foot, ARMOUR, turn)
+		m.box_chamfered(Vector3(WELL_PYLON.x + 0.1, 0.14, WELL_PYLON.z + 0.1), 0.04, foot, ARMOR, turn)
 		if level >= 4:
 			# A strip up the pylon's outer face: cyan, violet from the Obsidian tier.
 			m.box(Vector3(0.08, torus_foot - top - 0.3, 0.02), Parts.around(WELL_TORUS.x + WELL_PYLON.z * 0.5 + 0.005, degrees,
@@ -1334,7 +1334,7 @@ static func build_gravity_well(p: Parts, level: int) -> void:
 	# The dark core, and its lilac rim: a ring round it turned to the camera, bobbing with it.
 	m.orb(WELL_CORE, 16, 8, core, CORE)
 	Parts.torus(m, WELL_CORE + 0.015, 0.03, 24, 6, core - TOWARD_LENS * 0.03, WELL_RIM, Parts.facing(TOWARD_LENS))
-	# Where its pull leaves: the core's centre, on the body (the well never aims).
+	# Where its pull leaves: the core's center, on the body (the well never aims).
 	m.socket("muzzle", core, Vector3.UP)
 	if level >= 2:
 		# The gyro ring tumbles about the core, lying across the axis it turns about.
@@ -1351,16 +1351,16 @@ static func build_gravity_well(p: Parts, level: int) -> void:
 			m.cone(0.07, foot.distance_to(tip) * 0.45, 12, foot.lerp(tip, 0.55), PLASMA_PULSE.phased(k / 3.0), Parts.facing(tip - foot))
 	if level >= 3:
 		# A lilac band glowing across the torus's top, and the pull column: a lilac hologram rising
-		# from the well's middle towards the core, under the gyro ring's tumble.
+		# from the well's middle toward the core, under the gyro ring's tumble.
 		m.lathe(PackedVector2Array([Vector2(WELL_TORUS.x + 0.1, 0), Vector2(WELL_TORUS.x - 0.1, 0)]), 24,
 			Vector3(0, core.y + WELL_TORUS.y + 0.006, 0), WELL_BAND)
 		m.prism(0.36, 0.2, core.y - WELL_GYRO.x - WELL_GYRO.y - top - 0.06, 16, Vector3(0, top + 0.02, 0), PULL)
 	if level >= 4:
-		# The housing ring joining the pylons low over the well, a red armour band round it.
+		# The housing ring joining the pylons low over the well, a red armor band round it.
 		var housing := Vector3(0, top + 0.2, 0)
 		m.ring(0.5, 0.76, 0.1, 24, housing, _by_tier(p.tier, SHELL_MID, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
 		m.lathe(PackedVector2Array([Vector2(0.765, 0), Vector2(0.765, 0.05)]), 24, housing + Vector3(0, 0.025, 0),
-			Parts.FILIGREE if crown else (Parts.VEINS if obsidian else ARMOUR_ROUND))
+			Parts.FILIGREE if crown else (Parts.VEINS if obsidian else ARMOR_ROUND))
 	if level < 5:
 		return
 	_plinth_panels(m, 0.8, plinth)
@@ -1381,13 +1381,13 @@ static func build_gravity_well(p: Parts, level: int) -> void:
 
 
 ## A big yellow core in a bar cage atop a stepped tower ringed by capacitor cans banded in broad
-## blinking bands. From L4 the tower gains a storey between its blocks, taller every level, and its capacitor
-## stacks a third can. L4 (Chrome): chrome plinth, blocks, storey and cans, the cans' bands
-## still blinking yellow in their chase, a cyan band round each stack's foot and round the storey's
-## top, red armour plates on the storey's corners. L5 (Obsidian): a taller plinth with glowing
+## blinking bands. From L4 the tower gains a story between its blocks, taller every level, and its capacitor
+## stacks a third can. L4 (Chrome): chrome plinth, blocks, story and cans, the cans' bands
+## still blinking yellow in their chase, a cyan band round each stack's foot and round the story's
+## top, red armor plates on the story's corners. L5 (Obsidian): a taller plinth with glowing
 ## violet vein panels on its faces the camera sees, the tower and the cans obsidian with vein panels
 ## on the faces the camera sees, crystal tips on the cans. L6 (Crown): gold filigree round the
-## plinth and the storey, the antimatter core glowing round the storey's top and a gold crown on
+## plinth and the story, the antimatter core glowing round the story's top and a gold crown on
 ## the cage's ring over the core. The core, the cans' bands and the arcs stay EMP yellow at every
 ## tier.
 static func build_emp_tower(p: Parts, level: int) -> void:
@@ -1396,18 +1396,18 @@ static func build_emp_tower(p: Parts, level: int) -> void:
 	var rise := 0.0 if level < 4 else float(EMP_RISES[level - 4])
 	var obsidian := p.tier >= Parts.Tier.OBSIDIAN
 	var crown := p.tier >= Parts.Tier.CROWN
-	var top := _plinth(m, 3, 1.2, plinth, ARMOUR, _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
+	var top := _plinth(m, 3, 1.2, plinth, ARMOR, _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
 	var block := _by_tier(p.tier, Parts.HULL_LIGHT, Parts.CHROME, Parts.OBSIDIAN)
 	m.box_chamfered(Vector3(0.9, 0.56, 0.9), 0.07, Vector3(0, top, 0), block)
 	# Low enough that its bevel never shares the block's.
 	m.box_chamfered(Vector3(0.94, 0.12, 0.94), 0.03, Vector3(0, top + 0.36, 0), HAZARD_FINE)
 	if level >= 4:
-		# The storey between the blocks, red armour plates on its corners and a glowing band round
+		# The story between the blocks, red armor plates on its corners and a glowing band round
 		# its top.
 		m.box_chamfered(Vector3(0.82, rise, 0.82), 0.06, Vector3(0, top + 0.56, 0), block)
 		for k: int in 4:
 			# Their tops a step under the band's.
-			m.box_chamfered(Vector3(0.12, rise - 0.13, 0.12), 0.03, Parts.around(0.56, 45.0 + 90.0 * k, top + 0.61), ARMOUR,
+			m.box_chamfered(Vector3(0.12, rise - 0.13, 0.12), 0.03, Parts.around(0.56, 45.0 + 90.0 * k, top + 0.61), ARMOR,
 				Vector3(0, 45.0 - 90.0 * k, 0))
 		m.box(Vector3(0.84, 0.05, 0.84), Vector3(0, top + 0.56 + rise - 0.1, 0),
 			BRIGHT_CORE if crown else (Parts.CORE_GLOW if obsidian else Parts.CYAN_STRIP))
@@ -1423,7 +1423,7 @@ static func build_emp_tower(p: Parts, level: int) -> void:
 	Parts.drum(m, 0.46, 0.08, 0.02, 16, cage, Parts.GUNMETAL)
 	# The core is 0.34 from L1, as big as the cage's bars (at 0.4) let it be and still show round it.
 	m.orb(EMP_CORE_RADIUS, 16, 6, cage + Vector3(0, 0.34, 0), EMP_CORE)
-	# Where its pulse leaves: the core's centre, on the body (the tower never aims).
+	# Where its pulse leaves: the core's center, on the body (the tower never aims).
 	m.socket("muzzle", cage + Vector3(0, 0.34, 0), Vector3.UP)
 	for k: int in 8:
 		m.box(Vector3(0.05, 0.56, 0.05), Parts.around(0.4, 22.5 + 45.0 * k, cage.y + 0.08), Parts.ROD,
@@ -1461,7 +1461,7 @@ static func build_emp_tower(p: Parts, level: int) -> void:
 	if level < 5:
 		return
 	_plinth_panels(m, 1.2, plinth)
-	# Vein panels on the tower's faces the camera sees (+X and +Z), the storey's and the upper block's.
+	# Vein panels on the tower's faces the camera sees (+X and +Z), the story's and the upper block's.
 	for face: float in [0.0, 90.0]:
 		m.box(Vector3(0.5, rise - 0.3, 0.02), Parts.around(0.415, face, top + 0.68), VEIN_PANEL, Vector3(0, 90.0 - face, 0))
 		m.box(Vector3(0.44, 0.3, 0.02), Parts.around(0.365, face, top + 0.66 + rise), VEIN_PANEL, Vector3(0, 90.0 - face, 0))
@@ -1494,7 +1494,7 @@ static func build_railgun(p: Parts, level: int) -> void:
 	# To L3 the barrel is wider: cream rails on a gunmetal spine, a red housing under it.
 	var low := level < 4
 	var glow := Parts.CORE_GLOW if p.tier >= Parts.Tier.OBSIDIAN else Parts.CYAN_STRIP
-	var top := _plinth(m, 3, 1.2, plinth, ARMOUR, _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
+	var top := _plinth(m, 3, 1.2, plinth, ARMOR, _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
 	Parts.drum(m, 0.86, 0.14, 0.04, 24, Vector3(0, top, 0), _by_tier(p.tier, SHELL_MID, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
 	var lower := Vector3(0, top + 0.14, 0)
 	var deck := lower + Vector3(0, lift, 0)
@@ -1508,7 +1508,7 @@ static func build_railgun(p: Parts, level: int) -> void:
 		24, foot, _by_tier(p.tier, SHELL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
 	# The mount fills the ring: no camera sees its inner wall (LowPolyMesh.inner_unseen).
 	m.inner_unseen = true
-	m.ring(0.35, 0.4, 0.07, 24, foot + Vector3(0, 0.16, 0), ARMOUR_ROUND)
+	m.ring(0.35, 0.4, 0.07, 24, foot + Vector3(0, 0.16, 0), ARMOR_ROUND)
 	m.inner_unseen = false
 	var band := 0.08 if level < 5 else 0.16
 	m.ring(0.35, 0.385, band, 24, foot + Vector3(0, lift - 0.04 - band, 0), glow)
@@ -1534,7 +1534,7 @@ static func build_railgun(p: Parts, level: int) -> void:
 	gun.socket("trunnion", Vector3.ZERO, Vector3.UP)
 	# The housing's foot, in the gun's space, over the mount's axis.
 	var base := Vector3(0, RAIL_YOKE - RAIL_TRUNNION, 0)
-	gun.box_chamfered(Vector3(0.95, 0.46, RAIL_HOUSING), 0.08, base, ARMOUR, heading)
+	gun.box_chamfered(Vector3(0.95, 0.46, RAIL_HOUSING), 0.08, base, ARMOR, heading)
 	gun.box_chamfered(Vector3(0.7, 0.3, 0.34), 0.05, _at(base, Vector3(0, 0.46, -0.2), heading), VENT, heading)
 	gun.box_chamfered(Vector3(0.6, 0.06, 0.22), 0.02, _at(base, Vector3(0, 0.46, 0.15), heading), HAZARD_FINE, heading)
 	var length: float = RAIL_LENGTHS[level - 1] if low else RAIL_LENGTH
@@ -1553,7 +1553,7 @@ static func build_railgun(p: Parts, level: int) -> void:
 		gun.box_chamfered(Vector3(rail.x, rail.y, length - 0.02), 0.04, _at(root, Vector3(side * across, 0, length * 0.5 - 0.01), aim),
 			_by_tier(p.tier, Parts.HULL_LIGHT if low else Parts.GUNMETAL, Parts.CHROME, Parts.OBSIDIAN), aim)
 		gun.box_chamfered(Vector3(rail.z, rail.y + 0.02, 0.16), 0.04, _at(root, Vector3(side * across, -0.01, length - 0.08), aim),
-			GOLD if p.tier >= Parts.Tier.GOLD else ARMOUR, aim)
+			GOLD if p.tier >= Parts.Tier.GOLD else ARMOR, aim)
 		if level >= 4:
 			# A light strip down the rail's outer face.
 			gun.box(Vector3(0.02, 0.08, length - 0.6), _at(root, Vector3(side * (across + rail.x * 0.5 + 0.005), 0.1, length * 0.5), aim),
@@ -1561,10 +1561,10 @@ static func build_railgun(p: Parts, level: int) -> void:
 	gun.box(Vector3(gap, 0.2, length - 0.4), _at(root, Vector3(0, 0.06, length * 0.5 - 0.1), aim), RAIL_CURRENT, aim)
 	gun.box(Vector3(gap, 0.22, 0.06), _at(root, Vector3(0, 0.05, length - 0.15), aim), ION_PULSE, aim)
 	gun.socket("muzzle", _at(root, Vector3(0, 0.15, length + 0.02), aim), LowPolyMesh.turn(Vector3.BACK, aim))
-	# Three wide clamps along the barrel ahead of the housing, in defence red to L3 so pale rails
+	# Three wide clamps along the barrel ahead of the housing, in defense red to L3 so pale rails
 	# and dark clamps never read as a ladder, the tier's plate above, gold at the Crown.
 	var pitch := (length - 1.3) / 2.0
-	var collar := GOLD if p.tier >= Parts.Tier.CROWN else _by_tier(p.tier, ARMOUR, Parts.CHROME, Parts.OBSIDIAN)
+	var collar := GOLD if p.tier >= Parts.Tier.CROWN else _by_tier(p.tier, ARMOR, Parts.CHROME, Parts.OBSIDIAN)
 	for i: int in 3:
 		gun.box_chamfered(Vector3(0.74, 0.44, 0.24) if low else Vector3(0.66, 0.42, 0.24), 0.04,
 			_at(root, Vector3(0, -0.12 if low else -0.06, 1.0 + pitch * i), aim), collar, aim)
@@ -1625,7 +1625,7 @@ static func build_ion_beam(p: Parts, level: int) -> void:
 	var m := p.body
 	var plinth := 0.2 if level < 3 else float(ION_PLINTHS[level - 3])
 	var rise := 0.0 if level < 3 else float(ION_RISES[level - 3])
-	var top := _plinth(m, 2, 0.78, plinth, ARMOUR, _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
+	var top := _plinth(m, 2, 0.78, plinth, ARMOR, _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
 	var head := Vector3(0, top + 0.85 + rise, 0)
 	var conduit := CONDUIT if level < 3 else ION_CURRENT
 	for k: int in 3:
@@ -1648,7 +1648,7 @@ static func build_ion_beam(p: Parts, level: int) -> void:
 	var shell := Parts.GOLD_ROUND if p.tier == Parts.Tier.GOLD else _by_tier(p.tier, SHELL, Parts.CHROME_ROUND,
 		Parts.OBSIDIAN_ROUND)
 	Parts.drum(gun, ION_HOUSING, 0.34, 0.05, 20, housing, shell, aim)
-	gun.tube(ION_HOUSING - 0.05, ION_HOUSING + 0.05, 0.08, 20, _at(housing, Vector3(0, 0.08, 0), aim), ARMOUR_ROUND, aim)
+	gun.tube(ION_HOUSING - 0.05, ION_HOUSING + 0.05, 0.08, 20, _at(housing, Vector3(0, 0.08, 0), aim), ARMOR_ROUND, aim)
 	var lens := _at(housing, Vector3(0, 0.3, 0), aim)
 	var lens_surf := LENS_PULSE if level < 3 else ION_LENS
 	gun.lathe(PackedVector2Array([
@@ -1733,7 +1733,7 @@ static func build_ion_beam(p: Parts, level: int) -> void:
 static func build_orbital_cannon(p: Parts, level: int) -> void:
 	var m := p.body
 	var plinth := 0.32 if level < 3 else float(ORBITAL_PLINTHS[level - 3])
-	var top := _plinth(m, 4, 1.78, plinth, ARMOUR, _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
+	var top := _plinth(m, 4, 1.78, plinth, ARMOR, _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
 	Parts.drum(m, 1.38, 0.24, 0.07, 8, Vector3(0, top, 0), _by_tier(p.tier, DENSE, Parts.CHROME, Parts.OBSIDIAN), Parts.OCTAGON)
 	m.ring(1.34, 1.42, 0.07, 8, Vector3(0, top, 0), HAZARD_FINE, Parts.OCTAGON)
 	var bunker := top + 0.24
@@ -1750,7 +1750,7 @@ static func build_orbital_cannon(p: Parts, level: int) -> void:
 	var mount := p.moving(trunnion, Motion.swing(Vector3.UP, 0.0, 1.0))
 	for side: float in [-1.0, 1.0]:
 		var cheek := LowPolyMesh.turn(Vector3(side * 0.6, 0, 0), heading)
-		mount.box_chamfered(Vector3(0.2, 0.78, 1.15), 0.06, Vector3(cheek.x, deck - trunnion.y, cheek.z), ARMOUR, heading)
+		mount.box_chamfered(Vector3(0.2, 0.78, 1.15), 0.06, Vector3(cheek.x, deck - trunnion.y, cheek.z), ARMOR, heading)
 		mount.prism(0.22, 0.22, 0.1, 20, LowPolyMesh.turn(Vector3(side * 0.7, 0, 0), heading),
 			GOLD if p.tier >= Parts.Tier.GOLD else Parts.GUNMETAL, heading + Vector3(0, 0, -90 * side))
 	# The gun elevates slowly about its trunnion between the cheeks: the breech block, the barrel and
@@ -1773,7 +1773,7 @@ static func build_orbital_cannon(p: Parts, level: int) -> void:
 	gun.socket("muzzle", _at(barrel, Vector3(0, length + 0.38, 0), aim), LowPolyMesh.turn(Vector3.UP, aim))
 	# In battle the gun pitches about its trunnion by its target's range, in place of its slow swing.
 	gun.socket("trunnion", Vector3.ZERO, Vector3.UP)
-	gun.tube(0.42, 0.44, 0.08, 24, _at(barrel, Vector3(0, length + 0.12, 0), aim), GOLD if p.tier >= Parts.Tier.GOLD else ARMOUR_ROUND,
+	gun.tube(0.42, 0.44, 0.08, 24, _at(barrel, Vector3(0, length + 0.12, 0), aim), GOLD if p.tier >= Parts.Tier.GOLD else ARMOR_ROUND,
 		aim)
 	gun.ring(0.5, 0.53, 0.1, 24, _at(barrel, Vector3(0, length + 0.44, 0), aim), ION_HOLO, aim)
 	# The coils swell one after another up the barrel: the current running to the muzzle. From L3
@@ -1817,7 +1817,7 @@ static func build_orbital_cannon(p: Parts, level: int) -> void:
 				lens_glow if k == ORBITAL_STEPS.size() - 2 else trim)
 	var lens := Vector3(0, ORBITAL_SPIRE, 0)
 	var lens_aim := Parts.facing(TOWARD_LENS)
-	Parts.drum(tower, 0.48, 0.2, 0.05, 16, lens - TOWARD_LENS * 0.14, _by_tier(p.tier, ARMOUR_ROUND, Parts.CHROME_ROUND,
+	Parts.drum(tower, 0.48, 0.2, 0.05, 16, lens - TOWARD_LENS * 0.14, _by_tier(p.tier, ARMOR_ROUND, Parts.CHROME_ROUND,
 		Parts.CHROME_ROUND), lens_aim)
 	tower.tube(0.4, 0.47, 0.05, 16, lens + TOWARD_LENS * 0.06, trim, lens_aim)
 	tower.disc(0.4, 16, lens + TOWARD_LENS * 0.065, lens_glow, lens_aim)
@@ -1833,7 +1833,7 @@ static func build_orbital_cannon(p: Parts, level: int) -> void:
 	for k: int in 3:
 		var degrees := 120.0 * k + 30.0
 		_vane(halo, halo_at + Parts.around(ORBITAL_HALO, degrees, 0.0),
-			halo_at + Parts.around(ORBITAL_HALO + ORBITAL_VANE, degrees + 28.0, 0.2), 0.26, 0.1, ARMOUR)
+			halo_at + Parts.around(ORBITAL_HALO + ORBITAL_VANE, degrees + 28.0, 0.2), 0.26, 0.1, ARMOR)
 	# Lights round the bunker's lower tier blink in a chase.
 	for k: int in 8:
 		m.orb(0.07, 8, 3, Parts.around(1.2, 22.5 + 45.0 * k, bunker + 0.01), ION_BLINK.phased(Parts.chase(k, 8)))
@@ -1875,11 +1875,11 @@ static func build_orbital_cannon(p: Parts, level: int) -> void:
 
 # --- Shared parts --------------------------------------------------------------------
 
-## The family's plinth on its pad: an armoured octagon of gunmetal plate (`plate`: chrome or
+## The family's plinth on its pad: an armored octagon of gunmetal plate (`plate`: chrome or
 ## obsidian at the high tiers), `radius` to its corners and `height` tall, its upper third, deck
-## and chamfer, plated in defence red (`belt_surf`) at every tier, so the family reads red from
+## and chamfer, plated in defense red (`belt_surf`) at every tier, so the family reads red from
 ## across the base. Returns the height of its top.
-static func _plinth(m: LowPolyMesh, size: int, radius: float, height: float, belt_surf: Surf = ARMOUR,
+static func _plinth(m: LowPolyMesh, size: int, radius: float, height: float, belt_surf: Surf = ARMOR,
 		plate: Surf = Parts.GUNMETAL) -> float:
 	Parts.foundation(m, size)
 	var base := Vector3(0, Parts.PAD_HEIGHT, 0)
@@ -1935,7 +1935,7 @@ static func _crown(m: LowPolyMesh, pos: Vector3, radius: float, points: int, spi
 		m.cone(spike * 0.35, spike, 8, pos + Parts.around(radius - 0.0175, 360.0 * k / points + 90.0, 0.06), Parts.GOLD_ROUND)
 
 
-## A ring hovering round a weapon (the shield generator's), built about its own centre on a moving
+## A ring hovering round a weapon (the shield generator's), built about its own center on a moving
 ## part: obsidian between `inner` and `outer`, glowing violet across its top, veins round its rim
 ## (gold at the Crown) and three red studs unevenly round its top (Parts.spin_marks), so its turn
 ## shows, all bobbing together.
@@ -2001,7 +2001,7 @@ static func _rail_cell(m: LowPolyMesh, pos: Vector3, height: float, step: int, t
 	Parts.drum(m, 0.075, 0.07, 0.02, 12, pos + Vector3(0, height, 0),
 		(CORE_BLINK if tier >= Parts.Tier.OBSIDIAN else ION_BLINK).phased(phase))
 
-## A hovering ring centred on `at` (its part's pivot by default) and turned by `rot` so it rings a
+## A hovering ring centered on `at` (its part's pivot by default) and turned by `rot` so it rings a
 ## beam (the ion beam's focus ring from L5):
 ## _hover_ring's obsidian, its glowing violet face, its veined rim (gold at the Crown) and four red
 ## sights round its inner edge, bobbing together.
@@ -2073,7 +2073,7 @@ static func _sentry_gun(m: LowPolyMesh, pos: Vector3, yaw: float, level: int, ti
 
 ## A tesla coil standing on `base`: a dark column `height` tall stacked with white insulator
 ## skirts `flare` wide at the foot (`skirt`: chrome or obsidian at the high tiers), crowned with a
-## corona ring. Returns the crown's centre.
+## corona ring. Returns the crown's center.
 static func _coil(m: LowPolyMesh, base: Vector3, height: float, flare: float, gold: bool,
 		skirt: Surf = SHELL) -> Vector3:
 	m.prism(flare * 0.4, flare * 0.28, height, 16, base, ARC_CURRENT)
@@ -2105,9 +2105,9 @@ static func _skirt_rim(height: float, flare: float, i: int, degrees: float) -> V
 	return Parts.around(lerpf(flare, flare * 0.62, t) + 0.03, degrees, height * t + 0.06 + 0.05)
 
 
-## A ring round the gravity well's core, tilted by `rot`, centred on `centre`.
-static func _gyro(m: LowPolyMesh, centre: Vector3, major: float, minor: float, rot: Vector3, surf: Surf) -> void:
-	Parts.torus(m, major, minor, 16, 10, centre - LowPolyMesh.turn(Vector3(0, minor, 0), rot), surf, rot)
+## A ring round the gravity well's core, tilted by `rot`, centered on `center`.
+static func _gyro(m: LowPolyMesh, center: Vector3, major: float, minor: float, rot: Vector3, surf: Surf) -> void:
+	Parts.torus(m, major, minor, 16, 10, center - LowPolyMesh.turn(Vector3(0, minor, 0), rot), surf, rot)
 
 
 ## `origin` plus `local` turned by `rot`: a point on a turned part.

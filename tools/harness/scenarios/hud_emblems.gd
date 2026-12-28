@@ -15,9 +15,9 @@ extends HarnessScenario
 ## screen in that frame: hiding the cards' pictures for a frame changes at least PICTURE_TEXELS texels
 ## of what they cover. Last, one ability cast, its last in stock: its card turns spent (a shot of it).
 
-## The fewest texels near the paper's colour a 52 px emblem's keyline shows.
+## The fewest texels near the paper's color a 52 px emblem's keyline shows.
 const KEYLINE_PIXELS := 60
-## How near the paper's colour a texel must be (the largest channel's difference).
+## How near the paper's color a texel must be (the largest channel's difference).
 const NEAR := 0.07
 ## The fewest texels an ability's picture changes when it is hidden, and by how much a texel must change
 ## (the largest channel's difference) to count.
@@ -71,7 +71,7 @@ func run(main: MainScript) -> void:
 		cards[ability] = main.battle_hud.ability_card(ability)
 	await _check_abilities(main, cards, "the battle's first frame", true)
 	await screenshot("tray")
-	# One ability cast, its last in stock: its card turns spent and keeps its picture, greyed.
+	# One ability cast, its last in stock: its card turns spent and keeps its picture, grayed.
 	var spent: String = catalog.ability_types()[0]
 	var cast_error := main.battle.cast(spent, catalog.grid_size / 2)
 	# The cast lands on the sim's next step; the tray reads it then.

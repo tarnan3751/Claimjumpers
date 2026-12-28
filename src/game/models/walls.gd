@@ -1,6 +1,6 @@
 extends RefCounted
-## Wall models, one piece per level and neighbour mask. A piece is a post on the cell centre
-## and, for each neighbour in its mask, a half-segment from the post to that cell edge, lower
+## Wall models, one piece per level and neighbor mask. A piece is a post on the cell center
+## and, for each neighbor in its mask, a half-segment from the post to that cell edge, lower
 ## than the post, so two adjacent walls meet on their shared edge and each draws its own
 ## level's style. WallMesh merges the pieces of every finished wall into one mesh;
 ## BuildingModels.create("barrier_wall", level, 1, tier) is the lone post (mask 0), which the
@@ -8,15 +8,15 @@ extends RefCounted
 ## (BuildingModels.tier_of), which paints level 5's crown gold from the Gold tier and levels 6
 ## to 10 from their tier's palette (PALETTES).
 ##
-## The mask has one bit per orthogonal neighbour in cell space, where cell (x, y) is world
+## The mask has one bit per orthogonal neighbor in cell space, where cell (x, y) is world
 ## (x, z): PLUS_X the cell at x + 1, MINUS_X at x - 1, PLUS_Z at y + 1 (world +z), MINUS_Z at
-## y - 1. NEIGHBOURS lists the offsets in bit order: bit i is the cell at NEIGHBOURS[i].
+## y - 1. NEIGHBORS lists the offsets in bit order: bit i is the cell at NEIGHBORS[i].
 ##
 ## The look (docs/reference/art-style.md, **Walls**): a slim hull-light post on a concrete footing,
 ## and slate segments 0.4 of the cell thick and 0.85 of the post's height on a concrete curb
 ## that runs on from one wall to the next, so a run reads as one thick slab with the posts
 ## standing just proud as joints. Each level adds to the same wall: L1 slate plates under a
-## hull-light cap course; L2 riveted armour with a band under a hull-mid cap course, and a taller post
+## hull-light cap course; L2 riveted armor with a band under a hull-mid cap course, and a taller post
 ## with a gunmetal cap; L3 ribbed
 ## segments with a tall energy strip along the top, and a ribbed post; L4 a chamfered pylon post and
 ## double-plated segments, a hull-light plated panel over a riveted skirt, with a broad brighter strip; L5 a crown on the cap and an energy field
@@ -26,13 +26,13 @@ extends RefCounted
 ## crystal shards, L10 obsidian railed in gold filigree under a gold crown cup holding a violet core
 ## (_tier_post, _tier_segments). Caps are never wider than their post. Every segment ends on the cell
 ## edge in a cap left out of the ink outline, so two segments that meet there draw one unbroken
-## outline, except towards a wall whose solid segment is lower (`lower_mask`, the same bits;
+## outline, except toward a wall whose solid segment is lower (`lower_mask`, the same bits;
 ## solid_top() says how high each level's stands, level 5's being the low slab under its field,
 ## the lowest): there the taller segment's end is a step, and its caps are outlined. Every level
 ## shares the curb, whose cap is never outlined, so mixed levels still meet at the base.
 ##
 ## The energy is animated by its surfaces (**Animation**): the strips of L3 and L4 carry a current
-## that runs along the wall, towards world +x or +z whichever way the segment points, so it runs on
+## that runs along the wall, toward world +x or +z whichever way the segment points, so it runs on
 ## unbroken along a straight run, as do the strips of L6 to L10; L5's field shimmers upward and
 ## pulses; the violet fields of L8 to L10 rise without pulsing.
 
@@ -40,13 +40,13 @@ const PLUS_X := 1
 const MINUS_X := 2
 const PLUS_Z := 4
 const MINUS_Z := 8
-const NEIGHBOURS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+const NEIGHBORS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 ## The levels with a look of their own; a higher level shows the top one.
 const LEVELS := 10
 ## The Gold tier's level: a crown on its cap, and its segment an energy field over a low slab,
 ## the lowest solid top of any level.
 const FIELD_LEVEL := 5
-## Where a segment starts, inside the post, measured from the cell centre.
+## Where a segment starts, inside the post, measured from the cell center.
 const SEGMENT_FROM := 0.12
 ## A segment is this share of its post's height, so the post stands just proud as a joint...
 const SEGMENT_SHARE := 0.85
@@ -140,7 +140,7 @@ class Piece:
 
 
 ## The piece for `level`, built for its `tier` (BuildingModels.tier_of), and `mask`, its
-## segments towards the neighbours in `lower_mask` (walls whose solid_top() is lower, a subset of
+## segments toward the neighbors in `lower_mask` (walls whose solid_top() is lower, a subset of
 ## `mask`) ending in an outlined step; built on first use and kept, by tier, level and masks. The
 ## body is the same whatever `lower_mask` says: only the outline differs.
 static func piece(level: int, tier: int, mask: int, lower_mask: int = 0) -> Piece:
@@ -164,7 +164,7 @@ static func build_barrier_wall(p: Parts, level: int) -> void:
 
 static func _add_piece(m: LowPolyMesh, level: int, tier: int, mask: int, lower_mask: int = 0) -> void:
 	_post(m, level, tier)
-	for bit: int in NEIGHBOURS.size():
+	for bit: int in NEIGHBORS.size():
 		if mask & (1 << bit) != 0:
 			_segments(m, level, tier, bit, lower_mask & (1 << bit) != 0)
 
@@ -255,7 +255,7 @@ static func _palette(tier: int) -> Array:
 
 ## How high the solid part of a level's segment stands: the segment's top, or on level 5 the
 ## top of the low slab under its unoutlined field. A wall's segment steps down to a
-## neighbour whose solid top is lower (WallMesh's lower mask).
+## neighbor whose solid top is lower (WallMesh's lower mask).
 static func solid_top(level: int) -> float:
 	var shown := clampi(level, 1, LEVELS)
 	var top := SEGMENT_SHARE * _post_height(shown)
@@ -264,8 +264,8 @@ static func solid_top(level: int) -> float:
 	return CURB_TOP.y + SLAB_SHARE * (top - CURB_TOP.y)
 
 
-## The half-segment toward neighbour `bit`, in the level's style, on the shared curb. A `step`
-## (the neighbour's solid segment is lower) outlines its end caps but the curb's.
+## The half-segment toward neighbor `bit`, in the level's style, on the shared curb. A `step`
+## (the neighbor's solid segment is lower) outlines its end caps but the curb's.
 static func _segments(m: LowPolyMesh, level: int, tier: int, bit: int, step: bool) -> void:
 	_sweep(m, bit, _trapezoid(CURB_FOOT, CURB_TOP), 0.0, CONCRETE, false)
 	var base := CURB_TOP.y
@@ -345,13 +345,13 @@ static func _tier_segments(m: LowPolyMesh, level: int, tier: int, bit: int, step
 	_strip(m, bit, 0.24 if level == 8 else 0.3, top, strip)
 
 
-## An energy strip `width` wide and `height` high on the half-segment toward neighbour `bit`, its
+## An energy strip `width` wide and `height` high on the half-segment toward neighbor `bit`, its
 ## foot at height `y`: a box built along its own z and turned onto world +x or +z, so its top's texture
 ## V runs along the wall the same way on both halves of every segment and a FLOW current runs on
 ## from one wall to the next. (A swept face takes its UVs in the piece's space, where a strip
 ## along x would have its glow stripes running along it, and its flow across.)
 static func _strip(m: LowPolyMesh, bit: int, width: float, y: float, surf: Surf, height: float = 0.025) -> void:
-	var along := Vector3(NEIGHBOURS[bit].x, 0, NEIGHBOURS[bit].y)
+	var along := Vector3(NEIGHBORS[bit].x, 0, NEIGHBORS[bit].y)
 	var length := 0.5 - SEGMENT_FROM
 	var yaw := 90.0 if along.x != 0.0 else 0.0
 	m.box(Vector3(width, height, length), along * (SEGMENT_FROM + 0.5) * 0.5 + Vector3(0, y, 0), surf,
@@ -382,13 +382,13 @@ static func _trapezoid(foot: Vector2, top: Vector2) -> PackedVector2Array:
 
 
 ## Sweeps `profile`, a convex cross-section of (across, height) points from one bottom corner
-## over the top to the other, from SEGMENT_FROM to the cell edge toward neighbour `bit`, lifted
+## over the top to the other, from SEGMENT_FROM to the cell edge toward neighbor `bit`, lifted
 ## by `y`. The bottom and the end inside the post are left out; the end on the cell edge is a
 ## cap in the same paint and phase, left out of the outline unless it is `inked` (a step down to
 ## a lower wall) and the segment is outlined.
 static func _sweep(m: LowPolyMesh, bit: int, profile: PackedVector2Array, y: float, surf: Surf,
 		inked: bool) -> void:
-	var along := Vector3(NEIGHBOURS[bit].x, 0, NEIGHBOURS[bit].y)
+	var along := Vector3(NEIGHBORS[bit].x, 0, NEIGHBORS[bit].y)
 	var across := Vector3(along.z, 0, -along.x)
 	var inner := PackedVector3Array()
 	var outer := PackedVector3Array()

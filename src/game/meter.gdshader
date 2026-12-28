@@ -1,7 +1,7 @@
 shader_type canvas_item;
 
 // A meter's stripes (Hud._build_meter, Hud.Fill; docs/reference/hud.md, **Top bar**): diagonal
-// stripes of the fill's colour and a lighter tint of it, drifting along the bar, cut to the slanted
+// stripes of the fill's color and a lighter tint of it, drifting along the bar, cut to the slanted
 // trough's inside and to the amount, the fill ending in an ink line; a glint sweeping across the
 // filled part now and then; a flash of the whole fill when the amount changes; and, at the cap, a
 // gold line inside the trough. Drawn on the stripes' TextureRect, which spans the whole track and
@@ -12,7 +12,7 @@ shader_type canvas_item;
 
 global uniform float anim_time;
 
-// The stripes' two colours: the fill's, where the stripe tile is dark, and its lighter tint.
+// The stripes' two colors: the fill's, where the stripe tile is dark, and its lighter tint.
 uniform vec4 tint = vec4(1.0);
 uniform vec4 light = vec4(1.0);
 // 0 to 1: where in the glint's period this meter is at time 0, so the meters glint in turn.
@@ -45,7 +45,7 @@ const float SLANT = 0.5;
 const float GLINT_ALPHA = 0.35;
 const float CORE_ALPHA = 0.5;
 const vec3 GLINT = vec3(1.0, 0.992, 0.953);
-// The flash: the fill brightens towards white by FLASH at once, then back over FLASH_SECONDS.
+// The flash: the fill brightens toward white by FLASH at once, then back over FLASH_SECONDS.
 const float FLASH = 0.45;
 const float FLASH_SECONDS = 0.25;
 const float FULL_LINE = 2.0;
@@ -54,7 +54,7 @@ const float END_LINE = 4.0;
 const vec3 INK = vec3(0.051, 0.039, 0.102);
 
 varying vec2 local;
-// The vertex colour, the item's modulate in it; the fragment's COLOR has the texture at the item's
+// The vertex color, the item's modulate in it; the fragment's COLOR has the texture at the item's
 // own UV in it too, which the drifted stripes replace.
 varying vec4 modulate;
 
@@ -71,10 +71,10 @@ void fragment() {
 
 	float since = mod(anim_time - phase * PERIOD_SECONDS, PERIOD_SECONDS);
 	if (since < SWEEP_SECONDS) {
-		// The band's centre line at mid-height runs from wholly left of the fill to wholly right.
+		// The band's center line at mid-height runs from wholly left of the fill to wholly right.
 		float reach = WIDTH * 0.5 + SLANT * track_height * 0.5;
-		float centre = mix(-reach, fill_width + reach, since / SWEEP_SECONDS);
-		float off = abs(along - centre + SLANT * (local.y - track_height * 0.5));
+		float center = mix(-reach, fill_width + reach, since / SWEEP_SECONDS);
+		float off = abs(along - center + SLANT * (local.y - track_height * 0.5));
 		float glint = max(GLINT_ALPHA * clamp(WIDTH * 0.5 + 0.5 - off, 0.0, 1.0),
 				CORE_ALPHA * clamp(CORE * 0.5 + 0.5 - off, 0.0, 1.0));
 		color = mix(color, GLINT, glint);

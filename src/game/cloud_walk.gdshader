@@ -15,13 +15,13 @@ render_mode blend_disabled;
 // is the land's and nothing is worked out for it (the land a flat-topped block with sheer sides, as
 // the mock-up's was).
 // The pictures looked up are all 8 bits a channel, their heights kept in two channels each
-// (cloud_maths.gdshaderinc: split8 where a lookup is smoothed, packed16 where a texel is read).
-// Drawn into a half-float picture the size of the view: rgb the colour (as the mock-up mixed it,
+// (cloud_math.gdshaderinc: split8 where a lookup is smoothed, packed16 where a texel is read).
+// Drawn into a half-float picture the size of the view: rgb the color (as the mock-up mixed it,
 // in display values), with twice a code added to red (1 the lower layer, 2 the top clouds, 3 land,
 // which the game's own land covers), and alpha the height the ray met its surface at, over BOTTOM.
 // cloud_draw.gdshader inks it and puts it on the screen.
 
-#include "cloud_maths.gdshaderinc"
+#include "cloud_math.gdshaderinc"
 
 global uniform float anim_time;
 
@@ -35,9 +35,9 @@ uniform vec2 ACROSS = vec2(0.7071, 0.7071);
 uniform vec2 AWAY = vec2(-0.7071, 0.7071);
 uniform float u_sin = 0.5;
 uniform float u_cot = 1.732;
-// Towards the sun (x and y on the ground, z up).
+// Toward the sun (x and y on the ground, z up).
 uniform vec3 SUN = vec3(-0.740, 0.198, 0.643);
-// The gas giant's colours: LO and HI its two band colours (HI the lighter), PALE the lightest tone,
+// The gas giant's colors: LO and HI its two band colors (HI the lighter), PALE the lightest tone,
 // DEEP the darkest.
 uniform vec3 LO = vec3(0.227, 0.663, 0.541);
 uniform vec3 HI = vec3(0.624, 0.847, 0.706);
@@ -46,7 +46,7 @@ uniform vec3 DEEP = vec3(0.071, 0.369, 0.4);
 // The wind.
 uniform vec2 WIND = vec2(0.8, 0.6);
 // The land: how far each point lies past the shelf's edge (negative under the land), over the square
-// `shore_reach` each way round the origin; and how far towards the sun the land's edge lies from
+// `shore_reach` each way round the origin; and how far toward the sun the land's edge lies from
 // each point (cloud_land.gdshader), over the same square.
 uniform sampler2D shore_map : filter_linear, repeat_disable;
 uniform float shore_reach = 128.0;
@@ -68,7 +68,7 @@ uniform sampler2D low_shade : filter_linear, repeat_enable;
 // bound, and nothing says so.)
 uniform sampler2D views : filter_nearest, repeat_disable;
 uniform float sink = 0.7;
-// Towards the sun by the top clouds' pictures' axes (x across the screen, y into it, z up).
+// Toward the sun by the top clouds' pictures' axes (x across the screen, y into it, z up).
 uniform vec3 SUN_VIEW = vec3(-0.3833, 0.6633, 0.643);
 
 // The mock-up's world: x and y lie on the ground, z is up, the gas lies below z = 0. The land's top
@@ -110,7 +110,7 @@ float shore(vec2 p) {
 struct Hit {
 	float light;  // n . SUN, -1..1: how squarely it faces the sun
 	float lit;    // 1 in the sun, 0 in a cast shadow (another cloud's, or the land's)
-	float crease; // 0 on an open surface, towards 1 down in a crease between lumps
+	float crease; // 0 on an open surface, toward 1 down in a crease between lumps
 };
 
 // Drawn Wind's lower layer: dim, few tones, no ink.
@@ -320,8 +320,8 @@ void fragment() {
 				h.light = dot(n, SUN_VIEW);
 				h.lit = cut(textureLod(top_shades, qv.xy / SPAN, 0.0).r, 0.5) * land_sun(q);
 				h.crease = clamp(1.0 + top_cloud(qv + n * 0.9) / 0.9, 0.0, 1.0);
-				vec3 colour = paint_top(h);
-				COLOR = vec4(colour.r + 4.0, colour.g, colour.b, met - BOTTOM);
+				vec3 color = paint_top(h);
+				COLOR = vec4(color.r + 4.0, color.g, color.b, met - BOTTOM);
 			}
 		} else {
 			// The lower layer: the place, then its facing and crease as its sheet kept them.
@@ -340,8 +340,8 @@ void fragment() {
 				h.light = kept.b * 2.0 - 1.0;
 				h.lit = cut(textureLod(low_shade, at, 0.0).r, 0.5) * top_shadow * land_sun(q);
 				h.crease = kept.a;
-				vec3 colour = paint_lower(h);
-				COLOR = vec4(colour.r + 2.0, colour.g, colour.b, lz - BOTTOM);
+				vec3 color = paint_lower(h);
+				COLOR = vec4(color.r + 2.0, color.g, color.b, lz - BOTTOM);
 			}
 		}
 	}

@@ -10,7 +10,7 @@ The attack HUD, `BattleHud`, is in `hud.md`, **Battle HUD**.
 | --- | --- |
 | `src/game/battle_view.gd` | `BattleView`: the sim, its clock, the field and the buildings, the events read into effects, the input |
 | `src/game/battle_units.gd` | `BattleUnits`: every unit of a type from one MultiMesh pair, interpolated, with the gait, the aim, the flash and the death, and its shots from its muzzle |
-| `src/game/weapons.gd` | `Weapons`: how each defence, trap and unit attacks and dies, one record a type id (**Weapons**) |
+| `src/game/weapons.gd` | `Weapons`: how each defense, trap and unit attacks and dies, one record a type id (**Weapons**) |
 | `src/game/battle_effects.gd` | `BattleEffects`: each weapon's projectile, flash and impact (`fire`, `land`), and the primitives under them (bolts, missiles, bombs, pulses, beams, lightning, ring flashes, sparks, debris, smoke puffs, glow decals, stun crackles, blasts), impacts, scorch marks, fallen walls' strips, health bars and shield domes, each kind batched |
 | `src/game/models/rubble.gd` | the heap a fallen building leaves (per footprint size, accent and variant) and a fallen wall's strip |
 
@@ -51,7 +51,7 @@ HUD's debug row, `hud.md`): `practice_setup()` is the template base (`TemplateBa
 `battle` harness scenario builds it) defending with its resources, the Hangars' army at its
 researched levels attacking with the Foundry's stock (`attacker.abilities`, every ability above 0)
 at its levels (`attacker.ability_levels`), and a seed from the clock, so each practice stands in a landscape of
-its own, in the home's colours. With no units it is refused ("Train some units first"). Its result is never applied:
+its own, in the home's colors. With no units it is refused ("Train some units first"). Its result is never applied:
 `finished` returns to the base with the toast "Practice: nothing applied", and the save and the
 real base are untouched.
 
@@ -68,7 +68,7 @@ mode `EXPEDITION` with `expedition` `{"epoch": state.sector.epoch, "index": inde
 (`hud.show_error`) and the map opens again, straight into the system. The setup's seed is the field's, so
 the field stands in the landscape of its seed (`BaseView.setup(size, seed, palette)`), and the view is made
 with `rival` set, which draws the defender as a rival colony (**The faction tint**) and the field in
-the colours and on the land of the planet tapped, whose seed it is (`GroundPalette.of_planet(seed)`,
+the colors and on the land of the planet tapped, whose seed it is (`GroundPalette.of_planet(seed)`,
 `Biome.of_planet(seed)`, `art-style.md`, **A planet's ground** and **A planet's land**). On `finished`
 the base comes back as after any battle, then `_apply_expedition` applies the result once through
 `PlacementController.raid_result(setup, result, expedition)` (the check lays the field out again,
@@ -92,7 +92,7 @@ type are left of them (`hud.md`, **Battle HUD**). With them alone, and no unit i
 
 The defender is drawn as a rival colony (**The faction tint**) on their own planet: `world_hue`, the hue of
 the planet the map shows (`RaidTargets.player_hue(user_id)`), set before `setup`, gives the field that
-planet's colours (`GroundPalette.of_player`) and one of the dry kinds of land (`Biome.of_player`, from the
+planet's colors (`GroundPalette.of_player`) and one of the dry kinds of land (`Biome.of_player`, from the
 setup's seed, which is the player's own; `art-style.md`, **A planet's ground**, **A planet's land**).
 
 ## Replays
@@ -133,10 +133,10 @@ over a saturation floor; the hues are of the tint as the shader reads it, the st
 | Army orange (`ARMY`, the orange plates and glows) | 0.078 | 0.012, gone by 0.025; saturation from 0.5 | teal: hue 0.47 at 0.8 of its value |
 | Core gold (`CORE_GOLD`: the Gold tier's trim, the Crown's filigree, the gold glows) | 0.110 | 0.010, gone by 0.020; saturation from 0.5 | verdigris green-gold: hue 0.24, 0.75 of its saturation and value |
 | The violets (`ANTIMATTER`, the veins, the antimatter core's `CORE_GLOW_TINT`, the bright cores) | 0.72 to 0.74 | round 0.728: 0.018, gone by 0.032; saturation from 0.22 | emerald: hue 0.40, 1.5 times its saturation (at most 0.9), 0.9 of its value; a glow stays unlit and bright |
-| The warm cream hull (`HULL_LIGHT`) | about 0.12, faintly coloured | warm, saturation 0.02 to 0.3, light | cooled a little, times `0.92, 0.97, 1.07` |
+| The warm cream hull (`HULL_LIGHT`) | about 0.12, faintly colored | warm, saturation 0.02 to 0.3, light | cooled a little, times `0.92, 0.97, 1.07` |
 
-What lies just outside the windows keeps its colour: hazard yellow (0.139, the traps' lights; the
-hazard stripes are a white-tinted layer), defence red (0.988), crystal (0.78), the cool greys and
+What lies just outside the windows keeps its color: hazard yellow (0.139, the traps' lights; the
+hazard stripes are a white-tinted layer), defense red (0.988), crystal (0.78), the cool grays and
 the energy cyan. So do three layers whatever their tint, glass, chrome and obsidian (which is
 violet-tinted, at 0.715), and the outlines (`ink.gdshader`), the holograms (`holo.gdshader`) and
 the ground, which have no such uniform. The `expedition_flow` scenario measures it: at Command
@@ -144,13 +144,13 @@ Center 10, the share of the middle of the screen in the green band (hue 0.17 to 
 is about 0.24 over a tinted outpost against under 0.01 over the template base.
 
 `MaterialKit.rival()`, `hit_flash_rival()` and `disabled_rival()` are three shared materials made
-once, the toon's, the hit flash's and the EMP's grey's with `rival` 1: the grey and the white are
+once, the toon's, the hit flash's and the EMP's gray's with `rival` 1: the gray and the white are
 mixed in after the tint, so a disabled or flashing rival building shows both. A `BattleView` given
 `rival` before `setup` calls `BuildingView.set_rival(true)` on every defender building;
-`BuildingView._apply_tint` then picks its toon bodies' surface 0 from the flash over the grey over
+`BuildingView._apply_tint` then picks its toon bodies' surface 0 from the flash over the gray over
 the plain body, each in its rival version, `rival()` being the plain body's, so a flash or a wake
 never clears the tint. A third variant costs one more shared material and no per-building state;
-the alternative, the grey as a per-instance shader parameter, would need instance uniforms on
+the alternative, the gray as a per-instance shader parameter, would need instance uniforms on
 every body for the few seconds an EMP lasts; the merged walls' body
 takes `rival()` as its material override (`GeometryInstance3D.material_override`), which, unlike a
 surface's, survives the mesh being rebuilt as walls fall. A building that holds its folded parts
@@ -185,8 +185,8 @@ The view stays on the field after the end, its last effects finishing, until `le
 
 - **The field** is a `BaseView` of the view's own, built with the battle's seed
   (`BaseView.setup(size, seed, palette)`, `input-camera.md`), the grid off: the base's landscape when the
-  seed is `SCENERY_SEED`, another for any other; in the home's colours on the home's kind of land, or
-  with `rival` set in the colours and on the land of the target planet of that seed
+  seed is `SCENERY_SEED`, another for any other; in the home's colors on the home's kind of land, or
+  with `rival` set in the colors and on the land of the target planet of that seed
   (`GroundPalette.of_planet`, `Biome.of_planet`), so whatever replays the setup as a rival battle
   stands on the same ground.
 - **Walls** are the field's merged `WallMesh`, built from the standing walls' levels by cell
@@ -211,13 +211,13 @@ The view stays on the field after the end, its last effects finishing, until `le
   straight edge, so fallen buildings never tile into a grid of squares; three big broken blocks
   and wedges leaning in (a toned hull-light, the hull's mid and dark) and lying on top of them in
   the middle, where the camera sees it at any turn, the biggest piece, a broken wedge in the fallen
-  building's accent (`RubbleModels.accent_of`: defence red, the army's orange, a collector's or
-  store's resource colour, the Command Center's gold), the heap's brightest; a gunmetal girder; two to four embers r 0.09 to 0.135)
+  building's accent (`RubbleModels.accent_of`: defense red, the army's orange, a collector's or
+  store's resource color, the Command Center's gold), the heap's brightest; a gunmetal girder; two to four embers r 0.09 to 0.135)
   pops up from `RUBBLE_FROM` (0.6) of its size over `RUBBLE_POP` (0.15 s), four to six debris
   chunks thrown out and a column of dark smoke rising for `SMOKE_COLUMN_SECONDS` (4 s,
   `BattleEffects.smoke_column`; the heap has no smoke of its own). Each heap's variant (of
   `RubbleModels.VARIANTS`, 2) and a quarter turn are drawn from the view's own `SeededRng`, seeded
-  from the battle's seed, so neighbouring heaps differ and a replay lays them the same. No tier:
+  from the battle's seed, so neighboring heaps differ and a replay lays them the same. No tier:
   a heap reads the same whatever level stood there. A wall that
   breaks throws three chunks and two puffs of dust over its strip.
 - **Hidden** buildings: the cloaked sentry is drawn once `is_revealed`, with a shimmer of energy
@@ -233,10 +233,10 @@ The view stays on the field after the end, its last effects finishing, until `le
   (`BattleEffects.canister`); a grav trap's funnel spinning for
   `FUNNEL_SECONDS` (0.6 s) in a violet ring as it throws, then sinking away, pulling each unit it
   catches with a vortex from its mouth on the ground for `GRAV_PULL` (all) of that, and inside it
-  a beam in the trap's colour round a white-hot core, `PULL_WIDTH` (0.6) of the record's width and
+  a beam in the trap's color round a white-hot core, `PULL_WIDTH` (0.6) of the record's width and
   growing with the camera as the shots do, its slugs running from the unit into the trap
   (`BattleEffects.pull`; `MAX_PULLS`, the vortices' 24, at once, so a trap catching a dense crowd
-  leaves the beam pool's other places to the defences' shots), both their ends following the unit
+  leaves the beam pool's other places to the defenses' shots), both their ends following the unit
   as it is drawn on its throw
   (`BattleEffects.follow_vortices`, `follow_beams`); the units caught are the ones its `THROW`
   events name, since the sim has already moved them to where they land when the view reads them; and
@@ -253,7 +253,7 @@ The view stays on the field after the end, its last effects finishing, until `le
 ## Units
 
 `BattleUnits` draws every unit of a type from one MultiMesh of its body and one of its outline
-(`UnitModels.meshes(type, tier)`, in the tier of the attacker's level), with colours and custom
+(`UnitModels.meshes(type, tier)`, in the tier of the attacker's level), with colors and custom
 data, sized to the type's count in the army; units not yet deployed or gone are left out with
 `visible_instance_count`. Each frame it writes one buffer a type and hands it to both, while the
 type draws a unit or drew one the frame before (that last hand-over empties it): a type with none
@@ -264,8 +264,8 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
 
 - **Transform**: the interpolated position, the heading turned smoothly (`TURN_RATE` per type: the
   infantry 12, the dune runner 9, the skimmer and the jet trooper 8, the gunship 6, the hover tank
-  and the siege walker 5, the bomber 4, the titan 3.5, as an exponential rate) towards the
-  last move (`unit_heading`) or, while attacking, towards the target's centre; a walker turning on
+  and the siege walker 5, the bomber 4, the titan 3.5, as an exponential rate) toward the
+  last move (`unit_heading`) or, while attacking, toward the target's center; a walker turning on
   the spot faster than `TURN_STEPPING` steps through the turn (its phase moves by the arc its hips
   turn through) and aims only once it faces its target. Every unit is
   deployed facing `DEPLOY_YAW` and turns onto its course from there. While a unit aims, a type whose
@@ -284,7 +284,7 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   does not slide, and its body's lift on the instance (its ground tables: over a gait cycle, walking
   and running, and aimed) stands its planted sole on the ground, so it bobs with its stride; the
   breacher's y is its walk's share, and once that is full 1 plus its run-in's (`_run_shown`: `_run`,
-  eased at `RUN_EASE` towards its lean's share as it closes on its target), so what the shaders
+  eased at `RUN_EASE` toward its lean's share as it closes on its target), so what the shaders
   decode (walk up to 1, run over 1) is what its lift and its step use; it runs in on a longer,
   bounding stride; the jet
   trooper's y in flight is its drag (its moving share and how far that lags its moving), which swings
@@ -304,7 +304,7 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   flight from the zero state of a model outside a battle, and a flame flickers only in battle): its
   drawn heading's turn rate times `BANK_GAIN` (0.2), at most `BANK_MAX` (25 degrees) in the air and
   `BANK_MAX_GROUND` (12) for a ground unit hovering low, eased at `BANK_EASE` (10) a second. A hit
-  (a defence's shot arriving, a lightning strike) whitens it over the first 0.12 s of its hit in z. A rigged
+  (a defense's shot arriving, a lightning strike) whitens it over the first 0.12 s of its hit in z. A rigged
   type walks with its legs while the gait shows (the hip and knee channels read x and y as above). A
   type whose mesh carries a channel that reads the aim (`Rig.AIMING`: the ranger's and the jet
   trooper's arms, the ranger's gun on its grip, the brawler's punch, a slide's recoil (the dune
@@ -349,7 +349,7 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   reach at a punch's full stretch short of it and `STAND_INSET` in: a view-side offset (at most
   `STAND_OFF`), stepped in, its legs walking it, over the last `STAND_RAMP` of its way to its reach
   and eased (`STAND_EASE`) when its target changes, carried into its aim point; the sim's place is
-  untouched. The stand-off a brawler eases towards, and a breacher's way still to go to its reach
+  untouched. The stand-off a brawler eases toward, and a breacher's way still to go to its reach
   and its lean's share, are worked out once a sim step (`_step_near`, in `after_step`), from its
   place in the sim and its target, not in the draw.
 - **Deaths**: a death plays over its class's seconds, `death_seconds(id)`, until the body is gone:
@@ -362,7 +362,7 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   together: a figure is knocked back `KNOCK_BACK` as it topples (`TOPPLE`, 80 degrees) along the
   screen's width (the battle camera's fixed yaw), on the side behind it, so it lies across the
   screen, and bounces as it lands; a troop falls by its persona's death, as its rig poses it
-  (mod 3), every one along the screen's width so it lies across the screen, away from the defence
+  (mod 3), every one along the screen's width so it lies across the screen, away from the defense
   whose shot or shell last came at it within `KNOCK_FRESH` (1.5 s) of its death (`_knock`, read
   from the step's `SHOT` and `SHELL` events), or with none in that window (one killed later by a
   trap or a splash, or a death staged through `die`) on the side behind it: turned as it falls so
@@ -403,8 +403,8 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   the wall the player sees: each frame its gap to the building's drawn outline (`_wall_gap`: how far
   out along its line in the furthest drawn part inside the corridor its body sweeps,
   `SLAM_HALF_WIDTH` either side, stands; the outline is the furthest of the building's drawn
-  vertices 0.25 to 1.0 up in each of 64 sectors round its centre, a sector with none taking its
-  nearest neighbour's, made for every building as the battle opens when the army brings a charging
+  vertices 0.25 to 1.0 up in each of 64 sectors round its center, a sector with none taking its
+  nearest neighbor's, made for every building as the battle opens when the army brings a charging
   unit (none otherwise), `prepare_outlines`, from its view, or for a wall from the merged walls' mesh
   over its cell, the views' kept by type and level across battles: about 65 ms on the maxed base as
   its first such battle opens, about 17 ms of it the walls' pass, which each such battle pays again;
@@ -459,7 +459,7 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   (the gallery, the cards) nothing is lifted. The sim is 2D and untouched.
 - **Throws**: a unit a grav trap throws flies from where it stood to where it landed on an arc
   `THROW_HEIGHT` high over `THROW_SECONDS`.
-- **Health bars**: a damaged unit carries a cyan bar over its head, its fill easing towards the
+- **Health bars**: a damaged unit carries a cyan bar over its head, its fill easing toward the
   hull left.
 - **The far version**: from camera size `FAR_ZOOM` (20) out, the MultiMeshes draw each type's far
   version (`UnitModels.meshes(type, tier, true)`: the model built at `LowPolyMesh.detail` 0.5, its
@@ -486,22 +486,22 @@ flickers or fades and once more after:
 
 | Event | Drawn as |
 | --- | --- |
-| `UNIT_HIT` | by the unit's record: a blow (the brawler's), landing `PUNCH_DELAY` (60 ms) later at the fist that throws it (`muzzle`, or `muzzle_2` on an odd blow by its drawn state's parity, `BattleUnits.socket_point`): a ring `PUNCH_RING` (1.5) times its record's impact size, sparks, a short white flash and dust, the building flashed and shaken; the breacher's charge going off at the building's near face on the sim's tick, its dive onto it timed from the sim's steps to end on that tick (**Units**), so its walls fall with its blast, its fireball standing off it by its radius (its record's blast, with debris); any other a shot through `BattleUnits.shoot` (**Units**) aimed at the building's near face (`HIT_FACE`, 0.48 of its footprint from its centre towards the unit, `HIT_HEIGHT` up; a bomb lower), flashing and shaking the building when it arrives |
-| `SHOT` | the defence's record's projectile from its next muzzle socket, held until its head faces the unit (**Aim and muzzles**), or from its centre `MUZZLE_SHARE` of its height up when it has no socket, to the unit, flashing it on arrival; a shot that stuns (the EMP tower's) leaves the unit crackling yellow for the defence's `stun_ms` from when its pulse arrives |
+| `UNIT_HIT` | by the unit's record: a blow (the brawler's), landing `PUNCH_DELAY` (60 ms) later at the fist that throws it (`muzzle`, or `muzzle_2` on an odd blow by its drawn state's parity, `BattleUnits.socket_point`): a ring `PUNCH_RING` (1.5) times its record's impact size, sparks, a short white flash and dust, the building flashed and shaken; the breacher's charge going off at the building's near face on the sim's tick, its dive onto it timed from the sim's steps to end on that tick (**Units**), so its walls fall with its blast, its fireball standing off it by its radius (its record's blast, with debris); any other a shot through `BattleUnits.shoot` (**Units**) aimed at the building's near face (`HIT_FACE`, 0.48 of its footprint from its center toward the unit, `HIT_HEIGHT` up; a bomb lower), flashing and shaking the building when it arrives |
+| `SHOT` | the defense's record's projectile from its next muzzle socket, held until its head faces the unit (**Aim and muzzles**), or from its center `MUZZLE_SHARE` of its height up when it has no socket, to the unit, flashing it on arrival; a shot that stuns (the EMP tower's) leaves the unit crackling yellow for the defense's `stun_ms` from when its pulse arrives |
 | `SHELL`, `SHELL_LAND` | the record's projectile (the mortar's plasma, the orbital cannon's comet) on an arc landing where the sim aimed it when it lands; its impact as wide as the splash |
 | `HOLD` | a violet pull round the gravity well, half its range but no wider than twice its plinth's glow, and its vortex from it to each unit of its targets' class in its reach, held `hold_ms` (**Vortices**) |
 | `DETONATE`, `THROW` | the trap sprung (**The field and the buildings**); the thrown units' flights |
 | `REVEAL` | the sentry shown, fading in over 0.3 s (**Aim and muzzles**), in a shimmer of energy rings and wisps |
 | `FALL` | the building's collapse and rubble, or the wall's strip with chunks and dust |
 | `DEATH` | the unit's fade, and its record's death: a wreck, a crash or a blast (**Weapons**) |
-| `ABILITY` | by the ability's effect (`catalog.ability_effect`, the event's source its place in `ability_types()` plus one): a **swarm** (`BattleEffects.swarm`) a faint nanite-green energy dome over its radius (`DOME_HEIGHT` of it high; `DOME_SHADER`: clear at the crown, denser at the skirt, a rim where the view grazes it, 40 sides) fading out until its `land_tick`, a brighter ring on the ground at its radius swelling to it every `SWARM_PULSE_STEP` (0.5 s) and nanite crosses rising inside it (one every `SWARM_MOTE_STEP`, 0.1 s, each `SWARM_MOTE_SECONDS`, 0.8 s, Timed's MOTE), both emitted as it goes while it is on (`_draw_swarms`, at most `MAX_SWARMS`, 8), never reserved ahead, and, while it is on, a green ring round each unit whose hull rose since the last step, every `HEAL_STEP` (0.4 s) at most (`BattleView._show_heals`; a unit deployed meanwhile is read as it first shows); an **EMP** (`BattleEffects.emp_burst`) two rings swelling out to its radius one `EMP_SECOND_RING` (0.08 s) after the other over a disc and its light, in hazard yellow (`EMP_RING`: the EMP's colour everywhere, the tower's pulse and the stun's crackle too), and every drawn defence the sim now has disabled (`building_disabled`) crackling for as long as the sim holds it disabled (a second burst's extension too): every `EMP_PULSE_STEP` (0.6 s) a beat (`BattleEffects.disabled_beat`, driven from the state each step, never reserved ahead) of the stun crackle reaching `EMP_CRACKLE` (0.6) of its footprint, a bright ring swelling round it and a yellow light under it the whole step, all ended as it wakes or falls (`disabled_ended`) and dimmed grey (`BuildingView.set_disabled`, the shared `MaterialKit.disabled`, under a hit's flash), its moving parts frozen (the nodes left unposed, the parts folded into its body held by copies of its materials with the hold set, `MaterialKit.moving`, `art-style.md`, **Folded parts**), until a step finds it awake or fallen, when it flashes awake (an energy star and ring over it and a glow on the ground); a **strike** a pulsing ring on the ground in a lightened red (`STRIKE_MARKER`, an unlit glow) as wide as its radius or wider than the footprint under it, the same crosshair standing up facing the camera over the top of the tallest building it will hit, a ring closing on it every `STRIKE_COUNT_STEP` (0.4 s) as the countdown, and in the last `SKY_BOLT_SECONDS` (0.25 s) before it lands a bolt falling from the sky (`SKY`, 8 units up) onto its point, a fat white-hot core (0.6 of its width) in a sheath `SKY_BOLT_WIDTH` (1.3) across, the heaviest thing on the screen, grown with the camera as the shots are (`shot_scale`), `STRIKE_SLIDES` (4) rings sliding down it as it falls; all until its `land_tick` |
+| `ABILITY` | by the ability's effect (`catalog.ability_effect`, the event's source its place in `ability_types()` plus one): a **swarm** (`BattleEffects.swarm`) a faint nanite-green energy dome over its radius (`DOME_HEIGHT` of it high; `DOME_SHADER`: clear at the crown, denser at the skirt, a rim where the view grazes it, 40 sides) fading out until its `land_tick`, a brighter ring on the ground at its radius swelling to it every `SWARM_PULSE_STEP` (0.5 s) and nanite crosses rising inside it (one every `SWARM_MOTE_STEP`, 0.1 s, each `SWARM_MOTE_SECONDS`, 0.8 s, Timed's MOTE), both emitted as it goes while it is on (`_draw_swarms`, at most `MAX_SWARMS`, 8), never reserved ahead, and, while it is on, a green ring round each unit whose hull rose since the last step, every `HEAL_STEP` (0.4 s) at most (`BattleView._show_heals`; a unit deployed meanwhile is read as it first shows); an **EMP** (`BattleEffects.emp_burst`) two rings swelling out to its radius one `EMP_SECOND_RING` (0.08 s) after the other over a disc and its light, in hazard yellow (`EMP_RING`: the EMP's color everywhere, the tower's pulse and the stun's crackle too), and every drawn defense the sim now has disabled (`building_disabled`) crackling for as long as the sim holds it disabled (a second burst's extension too): every `EMP_PULSE_STEP` (0.6 s) a beat (`BattleEffects.disabled_beat`, driven from the state each step, never reserved ahead) of the stun crackle reaching `EMP_CRACKLE` (0.6) of its footprint, a bright ring swelling round it and a yellow light under it the whole step, all ended as it wakes or falls (`disabled_ended`) and dimmed gray (`BuildingView.set_disabled`, the shared `MaterialKit.disabled`, under a hit's flash), its moving parts frozen (the nodes left unposed, the parts folded into its body held by copies of its materials with the hold set, `MaterialKit.moving`, `art-style.md`, **Folded parts**), until a step finds it awake or fallen, when it flashes awake (an energy star and ring over it and a glow on the ground); a **strike** a pulsing ring on the ground in a lightened red (`STRIKE_MARKER`, an unlit glow) as wide as its radius or wider than the footprint under it, the same crosshair standing up facing the camera over the top of the tallest building it will hit, a ring closing on it every `STRIKE_COUNT_STEP` (0.4 s) as the countdown, and in the last `SKY_BOLT_SECONDS` (0.25 s) before it lands a bolt falling from the sky (`SKY`, 8 units up) onto its point, a fat white-hot core (0.6 of its width) in a sheath `SKY_BOLT_WIDTH` (1.3) across, the heaviest thing on the screen, grown with the camera as the shots are (`shot_scale`), `STRIKE_SLIDES` (4) rings sliding down it as it falls; all until its `land_tick` |
 | `STRIKE_LAND` | the marker, the crosshair, the countdown and the bolt end; the whole column flashes white from the sky for `STRIKE_FLASH_SECONDS` (0.08 s); a white-hot fireball (`BattleEffects.Timed`'s POP, an opaque unlit dome, `FIREBALL_SHARE`, the whole radius) pops on top of what it hit (not inside it), cooling to an orange-red one inside it as it shrinks, over `STRIKE_BLAST_SECONDS` (0.6 s), over a big blast there (its rings, sparks, debris and a scorch), inside an orange ring 1.6 times the radius, a hotter disc and a light twice the radius, and the camera shakes as for a mega mine; dark smoke puffs billow from the landing (`STRIKE_SMOKE_PUFFS`, 6, for `STRIKE_SMOKE_SECONDS`, 1.8 s) and a smoke column rises after them (`STRIKE_SMOKE_COLUMN`, 1.5 s) |
 
 The primitives (`BattleEffects`), none with a shadow or an outline:
 
 - **The shots' cores and their growth**: a bolt's, a beam's, the strike's bolt's and the EMP
-  pulse's inner edge are drawn by `CORE_SHADER`, unlit, the instance colour washed three quarters
-  of the way to white, so a shot is white-hot whatever its tint and keeps its colour in its
+  pulse's inner edge are drawn by `CORE_SHADER`, unlit, the instance color washed three quarters
+  of the way to white, so a shot is white-hot whatever its tint and keeps its color in its
   hologram sheath. Bolts and beams grow with the camera's size (`set_zoom`, from `BattleView` each
   frame): `shot_scale` is 1 at size `SHOT_ZOOM_FROM` (10) and `SHOT_GROWTH` (0.08) more a unit of
   size, at most `SHOT_SCALE_MAX` (2.1, about the play camera's 24 and out), across, and its square
@@ -511,16 +511,16 @@ The primitives (`BattleEffects`), none with a shadow or an outline:
   the record's speed, or on an arc (its peak the record's `arc` times the distance) over a flight
   the record's speed or the sim times. Lasers, rifle and carbine bolts, tracers, plasma, the
   orbital cannon's comet and shells are all bolts of their own sizes. A trail leaves a puff every
-  `TRAIL_STEP` (40 ms): grey smoke, glowing wisps of the bolt's colour, or sparkles (`Trail.STARS`:
-  a small star flash of its trail colour, `STAR_TRAIL` (0.6) of its width, shrinking away).
+  `TRAIL_STEP` (40 ms): gray smoke, glowing wisps of the bolt's color, or sparkles (`Trail.STARS`:
+  a small star flash of its trail color, `STAR_TRAIL` (0.6) of its width, shrinking away).
 - **Missiles** (64): a white hull, a red nose, four gunmetal fins and an orange flame with a hot
   core, on a lofted arc (`MISSILE_MIN_LOFT` at least) with a smoke trail and a backblast at the tube (`BACKBLAST_PUFFS`, 2, thrown back along its
   launch).
   **Bombs** (32): an orange casing with a hazard band and fins, carried along at their speed while
   they fall under `BOMB_GRAVITY` from the bay, nose turning down. **Pulses** (32): a thick ring
-  standing across its flight, a white-hot inner edge in a sheath of its colour, growing as it goes.
-- **Beams** (64): a white-hot core rod with two bright slugs travelling along it from its start
-  `BEAM_FLOW` (2.5) times a second, in a hologram sheath of its colour, stretched between the two
+  standing across its flight, a white-hot inner edge in a sheath of its color, growing as it goes.
+- **Beams** (64): a white-hot core rod with two bright slugs traveling along it from its start
+  `BEAM_FLOW` (2.5) times a second, in a hologram sheath of its color, stretched between the two
   ends and fading out by alpha, narrowing to half its width and never under `BEAM_LEAST` (0.04): at
   once for a streak (`STREAK_SECONDS`, 0.12 s), after a hold for a beam (the record's `hold`). A
   streak (the railgun's) leaves up to `STREAK_RINGS` (3) ring flashes along its path,
@@ -535,7 +535,7 @@ The primitives (`BattleEffects`), none with a shadow or an outline:
   ground or at a height, closing on or swelling to their radius over their life (Timed's RIPPLE):
   the strike's countdown and the rings down its bolt, the swarm's pulse, the EMP's rings. A full
   pool refuses the newest. The legal worst case at Command Center 10 (`anim_effects`' legal crowd:
-  every defence and trap at its maximum count and the Foundry's six abilities, at every mix of
+  every defense and trap at its maximum count and the Foundry's six abilities, at every mix of
   strikes and EMPs) has 67 live at most, with six strikes.
   **Motes** (96): the swarm's nanite crosses, facing the camera, rising and growing then
   shrinking away (Timed's MOTE).
@@ -566,26 +566,26 @@ The primitives (`BattleEffects`), none with a shadow or an outline:
   swirls at its mouth (a ring 0.75 across, every 0.6 s).
 - **Lightning** (`MAX_ARCS` 96): the LIGHTNING surface on a kinked strip from the tower to the
   unit, `ARC_MAIN` (1.3) times as thick with a white core `ARC_CORE` (0.6) of it (`ARC_WHITE`) drawn a little
-  towards the camera, and two branches `ARC_FORK` (0.6) as thick forking off it towards the
+  toward the camera, and two branches `ARC_FORK` (0.6) as thick forking off it toward the
   target, for `ARC_SECONDS` (0.2 s), tinted `ARC_TINT`, a deep arc blue, whiter for its first `ARC_BRIGHT` (0.06 s).
   It re-jags every `ARC_JAG` (0.06 s): each arc rolls a quarter turn about its line, four poses of
   one mesh, so its kinks flicker; the buffer is handed over once a step while any arc lives.
 - **Muzzle flashes**: an unlit eight-pointed star facing the camera at its size on the frame it is
   fired, shrinking away over `FLASH_SECONDS` (0.1 s); **ring flashes** (64): a flat unlit ring of 40
-  sides facing the camera, swelling over `RING_SECONDS` (a lens, a coil, a chamber, a waking defence).
+  sides facing the camera, swelling over `RING_SECONDS` (a lens, a coil, a chamber, a waking defense).
 - **Sparks** (96): ten rays facing the camera, flying out past their radius and gone by
   `SPARK_SECONDS`. **Debris** (192): lit chamfered chunks thrown on arcs under `DEBRIS_GRAVITY`,
   settling where they reach the ground and shrinking away over the last quarter of
   `DEBRIS_SECONDS`. **Smoke puffs** (384): comic clouds facing the camera (`Timed`'s CLOUD), three
   overlapping lobes in two flat tones, the top one lighter, each opaque to `CLOUD_EDGE` (0.9) of
   its radius and gone at its rim in a thin ramp, on one shared unshaded alpha-blended material (no
-  rim light or scan bands), tinted per instance (`Weapons.SMOKE` a violet grey) and solid until
-  they fade out by the instance colour's alpha over the last `CLOUD_FADE` (0.34) of their life,
+  rim light or scan bands), tinted per instance (`Weapons.SMOKE` a violet gray) and solid until
+  they fade out by the instance color's alpha over the last `CLOUD_FADE` (0.34) of their life,
   rising as they swell: trails, dust, an air burst's dark puffs, smoke columns,
   wreck smoke.
 - **Blasts** (`blast`, small, medium, big): a star flash and a white-hot opaque fireball popping
-  (`Timed`'s POP, near full size a third of the way in), the one of the weapon's colour inside it
-  showing as it shrinks, a ring of that colour on the ground and sparks; from medium smoke; a big
+  (`Timed`'s POP, near full size a third of the way in), the one of the weapon's color inside it
+  showing as it shrinks, a ring of that color on the ground and sparks; from medium smoke; a big
   one a second ring, debris and a scorch. A fireball is a comic burst, not a smooth dome: a low dome
   with `BURST_LOBES` (7) blunt lobes of two reaches round it and one on top, in an ink shell
   `BURST_INK` (0.07) of its size larger and wound the other way on an unshaded ink material (the
@@ -596,7 +596,7 @@ The primitives (`BattleEffects`), none with a shadow or an outline:
   yellow-orange and small, the rest the orange; a wreck's, a crash's and the strike's their own. An **air burst**: two flashes, a small fireball, sparks and dark puffs
   hanging where it went off.
 - **Glow decals** (128): the fake light under a flash or a blast, an additive unshaded disc on the
-  ground fading from the middle out by its vertex colours, its colour fading over its life; there
+  ground fading from the middle out by its vertex colors, its color fading over its life; there
   is no light node.
 - **Stun crackles** (64): three jittering zigzag arcs round a stunned unit for its stun.
 - **Impacts** (256): hologram discs of 40 sides that grow and fade by their custom data's w (`holo.gdshader`).
@@ -611,21 +611,21 @@ near face), on the side it came from and a little up, so it shows in front of wh
 than inside it: `SURFACE` (0.35), or a blast's fireball's radius when that is more
 (`BattleEffects.stand_off`), so no fireball cuts into the building it hits. Bars are
 unshaded quads facing the fixed camera, drawn over everything; the abilities' domes, crosshairs
-and smoke are white holograms the instance colour tints, faded by the custom data's w, each kind
+and smoke are white holograms the instance color tints, faded by the custom data's w, each kind
 one MultiMesh (`BattleEffects.Timed`).
 
 ## Weapons
 
-`Weapons` (`src/game/weapons.gd`) gives every defence, trap and unit type a record of how it
+`Weapons` (`src/game/weapons.gd`) gives every defense, trap and unit type a record of how it
 attacks, read by `BattleView` and `BattleUnits` and drawn by `BattleEffects`: presentation only,
 so it lives in code, not in `data/` (the server never reads it). `Weapons.of(type, tier)` builds a
-type's record once a tier (its `TABLE` entry over `DEFAULT`) and caches it; a defence's record is its
+type's record once a tier (its `TABLE` entry over `DEFAULT`) and caches it; a defense's record is its
 building's tier's (`BuildingModels.tier_of`, Base 0 to Crown 4), so an upgrade shows in its shot:
 its width, length, muzzle flash, impact and light `TIER_GROWTH` (0.12) more a tier, and from the
 Obsidian tier (`TRAIL_FROM_TIER`) a bolt (a laser, a tracer) trails sparkles in its tier's
-colour (`TIER_TRAILS`: Obsidian's violet, Crown's gold; `trail_color`), the bolt keeping its
-weapon's colour; the gravity well's vortex keeps its size; a unit's record is its type's at Base; a type with no entry gets a
-record that draws nothing. The `anim_defences` scenario checks that every armed type (one that
+color (`TIER_TRAILS`: Obsidian's violet, Crown's gold; `trail_color`), the bolt keeping its
+weapon's color; the gravity well's vortex keeps its size; a unit's record is its type's at Base; a type with no entry gets a
+record that draws nothing. The `anim_defenses` scenario checks that every armed type (one that
 targets, holds, throws or shields) and every unit has an entry (`Weapons.has`).
 
 A record: `kind` (the projectile: `BOLT`, `LASER`, `TRACER`, `PLASMA`, `BALL`, `SHELL`,
@@ -635,11 +635,11 @@ A record: `kind` (the projectile: `BOLT`, `LASER`, `TRACER`, `PLASMA`, `BALL`, `
 drawn for one hit of the sim; only the first tells its target), `trail` (none, smoke, glow),
 `flash` and `flash_shape` (star or ring), `sockets` (taken in turn, one a shot), `impact` (sparks,
 ring, blast small, medium or big, air burst, splash, burn, EMP) and `impact_size`, `light` (the
-glow decal's radius), `recoil` (how far an aiming defence's head kicks back on a shot, world units:
+glow decal's radius), `recoil` (how far an aiming defense's head kicks back on a shot, world units:
 the one source of the kick, **Aim and muzzles**; a unit's kick is its rig's), `death` (none, wreck, crash, blast,
 timed by `BattleUnits.death_seconds`), `hold` (a beam's), and a blast's own look (`blast`, the
-colour its fireball cools to and its rings and chunks take; `blast_height`, how tall its fireballs
-stand for their width; `debris`, chunks it throws in that colour).
+color its fireball cools to and its rings and chunks take; `blast_height`, how tall its fireballs
+stand for their width; `debris`, chunks it throws in that color).
 
 | Type | Attacks with | Impact |
 | --- | --- | --- |
@@ -648,11 +648,11 @@ stand for their width; `debris`, chunks it throws in that colour).
 | plasma mortar | a violet plasma blob on the sim's high arc trailing wisps, a ring flash at the chamber | a violet splash as wide as the splash, wisps |
 | flak cannon | fat yellow tracers, two a shot, a big star flash | an air burst at the unit |
 | arc tower | lightning with two branches, a ring flash at the coil | blue sparks |
-| cloaked sentry | cyan laser bolts from its twin guns, a ring flash at the muzzle (its hull's and its reveal's colour) | a faint cyan ring and sparks |
+| cloaked sentry | cyan laser bolts from its twin guns, a ring flash at the muzzle (its hull's and its reveal's color) | a faint cyan ring and sparks |
 | gravity well | a twisting double-helix vortex to each air unit it holds, rings sliding along it to the well, its plinth glowing | a ring tightening round the unit |
-| EMP tower | a yellow pulse ring travelling to the unit | EMP arcs, then the stun crackle |
+| EMP tower | a yellow pulse ring traveling to the unit | EMP arcs, then the stun crackle |
 | railgun | a cyan streak, instant, fading in 0.12 s, three rings left along its path | a cyan ring and sparks |
-| ion beam | a white-cyan beam held 0.2 s, its slugs travelling to the target, a ring flash at the lens | a burn |
+| ion beam | a white-cyan beam held 0.2 s, its slugs traveling to the target, a ring flash at the lens | a burn |
 | orbital cannon | a long white-cyan comet on a high arc with a sparkling tail, a ring and star flash at the muzzle, a ring closing on the spot `BALL_WARNING` (0.25 s) before it lands | a big blast in energy cyan, tall, with chunks |
 | shield generator | (its dome) | |
 | proximity, mega mine | the trap popping up, blinking red, a ring flashing on it | a medium, a big squat hazard-yellow blast (the mega mine shakes the camera) |
@@ -673,7 +673,7 @@ stand for their width; `debris`, chunks it throws in that colour).
 Deaths, timed by the body's fall (`BattleUnits.death_seconds`) and drawn where the body is drawn
 (its `muzzle` socket as last drawn, `BattleUnits.socket_point`, which turns with the body as it
 rolls, or its middle where the model has none, as the skimmer, whose weapon is its `eye`, has
-none since its pods went: its death effects centre on its body through `socket_point`'s
+none since its pods went: its death effects center on its body through `socket_point`'s
 fallback; where its fall left it once it is over), at its model's middle's height as built, an air
 unit's flight lift left out (`BattleUnits.rest_point`), which sizes them too (1.4 times that
 height, 0.45 to 1.4; but the hover tank, low and long, takes the siege walker's 1.05,
@@ -698,13 +698,13 @@ direction; `BuildingView` collects them from its model's root and moving parts
 (`BuildingModels.SOCKETS_META`) and gives one in the world as the view stands now
 (`socket_point`, `socket_direction`).
 
-- **Aim**: a defence whose `muzzle` socket is on a moving part aims it (`BuildingView.can_aim`):
+- **Aim**: a defense whose `muzzle` socket is on a moving part aims it (`BuildingView.can_aim`):
   the laser turret's head, the missile battery's launcher, the plasma mortar's barrel, the flak
   cannon's head, the cloaked sentry's lid, the railgun's yoke, the ion beam's emitter and
   the orbital cannon's mount, which carries its gun and its fire-control spire (`art-style.md`,
   **Moving parts**). One whose muzzle is on its body (the
   arc tower, the EMP tower, the gravity well), or with none, never does. Each frame the view turns
-  the head towards the unit `BattleSim.building_target` names (unless it is dead) at the type's
+  the head toward the unit `BattleSim.building_target` names (unless it is dead) at the type's
   `AIM_TURN` rate, as an exponential share of the way a second, in seconds of battle: 10 for the
   laser turret and the cloaked sentry, 6 for the flak cannon, 5 for the railgun and the ion beam, 3
   for the missile battery, 2 for the plasma mortar, 1.5 for the orbital cannon (`AIM_TURN_DEFAULT` 4
@@ -714,8 +714,8 @@ direction; `BuildingView` collects them from its model's root and moving parts
   point is measured from its pivot, against the way its muzzle faces as built. An idle Motion that
   is not a scan about +Y (the orbital cannon's elevation) runs on under the aim, until the gun
   pitches.
-- **Pitch**: a defence whose aiming part has a `trunnion` socket also pitches its barrels
-  (`BuildingView.can_pitch`, `art-style.md`, **Aiming parts**) towards the elevation `_elevation`
+- **Pitch**: a defense whose aiming part has a `trunnion` socket also pitches its barrels
+  (`BuildingView.can_pitch`, `art-style.md`, **Aiming parts**) toward the elevation `_elevation`
   gives, easing from their built elevation and back to it with the yaw. A direct-fire gun aims
   straight at the unit's drawn middle (`BattleUnits.aim_point`, an aircraft's height and a hovering
   machine's lift in it) from its trunnion (`pitch_origin`), within `PITCH_LIMITS` (degrees over
@@ -738,21 +738,21 @@ direction; `BuildingView` collects them from its model's root and moving parts
   own) kicks back along its pitched muzzle by it over
   `RECOIL_SECONDS` (0.25 s), then eases back; the head's pose is its
   aim's yaw, its idle Motion, then the kick. `recoil_share()` says how far into its kick it is.
-- **EMP**: while a defence is disabled (`BattleSim.building_disabled`) every one of its moving parts
-  holds its pose, its aim included; when a step finds it awake, `_woke(id)` takes its grey off and
+- **EMP**: while a defense is disabled (`BattleSim.building_disabled`) every one of its moving parts
+  holds its pose, its aim included; when a step finds it awake, `_woke(id)` takes its gray off and
   its parts snap back to the clock (the wake's flash is drawn there).
-- **Reveal**: a hidden defence revealed (`REVEAL`) shows and fades in over `REVEAL_SECONDS` (0.3 s
+- **Reveal**: a hidden defense revealed (`REVEAL`) shows and fades in over `REVEAL_SECONDS` (0.3 s
   of battle, `_reveal`, driven from `_draw_buildings`): `BuildingView.set_reveal` steps its bodies
   through `MaterialKit.reveal`'s three shared materials, the shimmer's pale cyan mixed in at 0.8,
   0.55 and 0.3, its outlines hidden for the first, under a hit's flash; then it is itself.
-- **Muzzles**: a defence with its record's first socket fires from its record's sockets in turn
+- **Muzzles**: a defense with its record's first socket fires from its record's sockets in turn
   (`MUZZLES` for most: `muzzle`, `muzzle_2`, `muzzle_3`, `muzzle_4`; the missile battery's
   `MISSILE_TUBES`, up to `muzzle_20`, and the flak cannon's `FLAK_BARRELS`, up to `muzzle_8`; as
-  many as the model has, starting over at the first it lacks) with its record's muzzle flash; every other defence fires from its centre `MUZZLE_SHARE` of its
-  height up. An aiming defence's shot
+  many as the model has, starting over at the first it lacks) with its record's muzzle flash; every other defense fires from its center `MUZZLE_SHARE` of its
+  height up. An aiming defense's shot
   is held until its head faces the unit within `AIM_READY` (0.12 radians), `AIM_HOLD` (0.4 s) at
   most: the sim picks a target and fires on one tick, so the head is still turning to a new target
-  when its shot comes; the hit is the sim's at once, the bolt the view's. A defence that falls or
+  when its shot comes; the hit is the sim's at once, the bolt the view's. A defense that falls or
   is disabled while it holds a shot fires it at once, from wherever its head is.
 
 ## Input, deploying and the camera
@@ -765,9 +765,9 @@ two-finger pan zooms and pans the base's `IsoCamera`, bounded to the field.
   selected a tap casts it at the cell under it (`cast(ability, cell)`, the sim's `ability`
   command at the current tick), anywhere on the field, buildings included; a refusal is emitted as
   `cast_failed(code)`. A drag pans. `abilities_brought()` lists the abilities brought above 0.
-- **Queries** for the HUD and the harness: `building_type(id)`, `building_centre(id)` (on the
-  ground), `is_revealed_defence(id)` (a drawn defence not hidden now), `is_shown_disabled(id)` (an
-  EMP's grey on it), `cast_ability` and `deploy_unit` (what is selected), `cast(ability, cell)`,
+- **Queries** for the HUD and the harness: `building_type(id)`, `building_center(id)` (on the
+  ground), `is_revealed_defense(id)` (a drawn defense not hidden now), `is_shown_disabled(id)` (an
+  EMP's gray on it), `cast_ability` and `deploy_unit` (what is selected), `cast(ability, cell)`,
   `select_ability(ability)`, `select_unit(unit)`, `abilities_brought()`, `units_brought()`, `units_lent(unit)` (how many of a
   type others gave the attacker).
 

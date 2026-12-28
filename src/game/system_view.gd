@@ -410,12 +410,12 @@ static func sky_seed(set_of: Array[RaidTarget]) -> int:
 	return seed
 
 
-## A target's planet centre in the world.
+## A target's planet center in the world.
 static func place_of(target: RaidTarget) -> Vector3:
 	return Vector3(target.place.x, 0.0, target.place.y)
 
 
-## How far anything of target `target`'s planet reaches from its centre, world units
+## How far anything of target `target`'s planet reaches from its center, world units
 ## (RaidTarget.reach).
 static func reach_of(target: RaidTarget) -> float:
 	return target.reach()

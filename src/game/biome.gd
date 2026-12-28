@@ -6,15 +6,15 @@ extends RefCounted
 ## cracks) and its scenery's counts. new() is the home's, the numbers BaseView has always drawn the
 ## base's landscape with, so the base and the practice raid are what they were; of_planet() is a
 ## target planet's, by its kind (PlanetModels.body_kind, the ten bodies of the planets' builders),
-## so the player recognises the planet they tapped, with the numbers of its rule drawn from the
-## planet's seed, so two planets of a kind differ too. The colours are GroundPalette's.
+## so the player recognizes the planet they tapped, with the numbers of its rule drawn from the
+## planet's seed, so two planets of a kind differ too. The colors are GroundPalette's.
 ##
 ## The kinds, each from what its planet shows from space:
 ## - rock: low rolling hills pocked with many craters, a lone mesa or none, boulders; the home's
 ##   crater-marked ground.
 ## - desert: long dune ridges across the wind, a gentle windward side and a steep slip face, and
 ##   flat-topped mesas standing out of them; gritty ground with wind ripples along the dunes.
-## - ocean: the field on an island, its shore wandering a few units past the kerb, the sea round it
+## - ocean: the field on an island, its shore wandering a few units past the curb, the sea round it
 ##   with sea stacks standing in it; sand with tide lines.
 ## - jungle: hills cut into terraces of real steps, gullies cut down them with streams in their
 ##   deepest; leaf litter and roots.
@@ -66,7 +66,7 @@ var wind := Vector2(1.0, 0.0)
 ## (depth of the cuts, height of the ridges, their noise's scale).
 var cuts := Vector3.ZERO
 ## The features: how many mesas (min, max), their radii and their tops' rise above the ground, in
-## tenths of a unit; whether they stand towards the far edge of the view, as the home's do, or
+## tenths of a unit; whether they stand toward the far edge of the view, as the home's do, or
 ## anywhere (sea stacks). How many craters (min, max), channels, and cones (volcanoes) and their
 ## radius range and height.
 var mesas := Vector2i(2, 2)

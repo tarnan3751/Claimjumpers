@@ -271,7 +271,7 @@ func test_settle_for_both_sides() -> void:
 	assert_eq(answer["events"], [
 		{"user_id": "ann", "event": {"op": "attack_settled", "seq": 1, "attack_id": "x1", "deployed": {"melee": 10},
 			"abilities_used": {"swarm": 1}, "loot": {"metal": 500, "crystal": 300, "antimatter": 0}}},
-		{"user_id": "bob", "event": {"op": "defence_loss", "seq": 5, "attack_id": "x1",
+		{"user_id": "bob", "event": {"op": "defense_loss", "seq": 5, "attack_id": "x1",
 			"loot": {"antimatter": 0, "crystal": 200, "metal": 400}}},
 	])
 	assert_eq(_keys(answer), ["attacks/x1/", "player/ann/ann", "player/bob/bob", "guard/ann/ann", "guard/bob/bob",
@@ -293,7 +293,7 @@ func test_settle_for_both_sides() -> void:
 		"opponent_name": "BOB", "stars": 3, "destruction": 100, "loot": {"antimatter": 0, "crystal": 200, "metal": 400},
 		"bonus": {"metal": 100, "crystal": 100, "antimatter": 0}, "points": 30, "battle_rules": "rules-1",
 		"at": NOW + 20})
-	assert_eq(_value(answer, "battle_log", "bob"), {"attack_id": "x1", "side": "defence", "opponent": "ann",
+	assert_eq(_value(answer, "battle_log", "bob"), {"attack_id": "x1", "side": "defense", "opponent": "ann",
 		"opponent_name": "ANN", "stars": 3, "destruction": 100, "loot": {"metal": 400, "crystal": 200, "antimatter": 0},
 		"bonus": {}, "points": -30, "battle_rules": "rules-1", "at": NOW + 20})
 	var attack := _value(answer, "attacks")

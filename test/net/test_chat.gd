@@ -4,7 +4,7 @@ extends TestCase
 ## test_chat_rules.gd's, the channels behind the guards test_channels.gd's.
 
 const World := preload("res://test/support/online_world.gd")
-const EMBLEM := {"shape": 1, "colour": 2}
+const EMBLEM := {"shape": 1, "color": 2}
 const WRONG := [null, true, 7, 1.5, "", "a text", [], [1], {}, {"a": 1}]
 const NOT_IN := "not_in_alliance"
 

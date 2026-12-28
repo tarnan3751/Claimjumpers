@@ -8,7 +8,7 @@ extends RefCounted
 ## The worlds are target planets of the system's own kit (planets.gd, PlanetModels.world_data) from
 ## WORLD_SEEDS, whose plans have a ring and no moon, built without a colony: seen far off, they are
 ## of the same family as the targets in front of them. A galaxy is a disc seen at a slant, its arms
-## raised ridges leaving a domed, glowing nucleus through a halo in its colours and tapering over
+## raised ridges leaving a domed, glowing nucleus through a halo in its colors and tapering over
 ## their outer third to sharp points, star knots along them and a dark dust lane beside each. Each
 ## galaxy is a variant of GALAXIES.
 
@@ -17,11 +17,11 @@ const Builders := preload("res://src/game/models/planets.gd")
 ## The ringed worlds' target seeds, each a different body (giant, molten, ocean, ice, fungal,
 ## desert, rock, crystal), every plan with a ring and no moon.
 const WORLD_SEEDS: Array[int] = [13, 23, 116, 234, 225, 38, 35, 181]
-## A world's picture spans this many of its radii each way from its centre: room for its ring.
+## A world's picture spans this many of its radii each way from its center: room for its ring.
 const WORLD_FRAME := 2.1
 ## A galaxy's picture spans this many of its disc's radius each way.
 const GALAXY_FRAME := 1.06
-## The comets' pictures (tools/gen_comets.gd): how many the sky picks from (three colours by two ice
+## The comets' pictures (tools/gen_comets.gd): how many the sky picks from (three colors by two ice
 ## caps, each with a rock of its own). A picture is FEATURE_CELLS' comet's shape (480 by 112), its head
 ## COMET_HEAD_AT of the way along it from its tail's end, and spans COMET_FRAME of the comet's length
 ## each way along it.
@@ -33,7 +33,7 @@ const COMET_HEAD_AT := 0.88
 ## leans back from the camera past the view's own slant (degrees), how far it is turned about the
 ## camera's line of sight (degrees, so its long axis slopes on the screen), its seed for the knots, and
 ## its tones: the disc, the inner disc, the arms' lit face, their shadowed face, the crest (also the
-## pale the core's glow steps through towards the arms), the dust, the bulge, the heart, the knots. The sky shows each at the turn it was baked at, so its lit faces
+## pale the core's glow steps through toward the arms), the dust, the bulge, the heart, the knots. The sky shows each at the turn it was baked at, so its lit faces
 ## agree with the scene's light; the four families come twice, at other turns and tilts.
 const GALAXIES := [
 	{"arms": 2, "wind": 0.95, "lean": 30.0, "roll": 0.0, "seed": 11, "tones": ["3a4084", "5c66b8", "8f9ff0", "4a55b0", "c8d4ff", "141236",
@@ -55,7 +55,7 @@ const GALAXIES := [
 ]
 ## A galaxy's nucleus (its disc's radius 1): a domed bulge NUCLEUS_RADIUS across and NUCLEUS_TOP high,
 ## in NUCLEUS_SIDES and NUCLEUS_RINGS, its steps (NUCLEUS_STEPS, from the outside in) domes of x its
-## radius, shifted y of its radius towards the light, z of its height high; round it a halo
+## radius, shifted y of its radius toward the light, z of its height high; round it a halo
 ## HALO_RADIUS across, the bulge going HALO_MIX of the way to the pale. Every flat round step of the
 ## core has ROUND_SIDES sides.
 const NUCLEUS_RADIUS := 0.2
@@ -68,8 +68,8 @@ const HALO_MIX := 0.7
 const ROUND_SIDES := 48
 ## A galaxy's arm: from ARM_ROOT out, under the nucleus, to ARM_TIP; ROOT_WIDTH of its width at its
 ## root, growing to its whole by WIDE_AT, flared by ROOT_FLARE of its width where it leaves the halo
-## (falling off over FLARE_SPREAD either side); in the halo's colour over the halo, then in BLEND_STEPS
-## unlit steps from the halo's colour to its own tones out to BLEND_TO, then in its own; tapering over
+## (falling off over FLARE_SPREAD either side); in the halo's color over the halo, then in BLEND_STEPS
+## unlit steps from the halo's color to its own tones out to BLEND_TO, then in its own; tapering over
 ## its outer TAPER share to a point (its width and height times 1 - t^TAPER_POWER, t from 0 to 1 over
 ## the taper); its steps ROOT_STEP apart over its root and ARM_STEPS even ones past its glow; its ink
 ## growing in over INK_IN past the glow and thinning over the last TIP_INK, none where thinner than
@@ -114,7 +114,7 @@ static func galaxy(m: LowPolyMesh, index: int) -> void:
 	var dust: Surf = surf.call(5, Surf.LIT, false)
 	var knot: Surf = surf.call(8, Surf.UNLIT, false)
 	# The core's glow, unlit and uninked: the nucleus, the halo round it, and the steps along each arm's
-	# root from the halo's colour to the arm's lit and shaded tones, so no line, edge or jump in colour
+	# root from the halo's color to the arm's lit and shaded tones, so no line, edge or jump in color
 	# shows where an arm leaves the core.
 	var bulge_tone := Color(tones[6] as String)
 	var halo_tone := bulge_tone.lerp(Color(tones[4] as String), HALO_MIX)
@@ -140,7 +140,7 @@ static func galaxy(m: LowPolyMesh, index: int) -> void:
 			ring.append(at.call(Vector3(cos(angle) * float(glow[0]), float(glow[1]), sin(angle) * float(glow[0]))))
 		_level(m, ring, turn.y, glow[2])
 	# The nucleus: a domed bulge in three steps of its glow, each a dome a little taller than the one
-	# under it, smaller and shifted towards the light (NUCLEUS_STEPS): the bulge, the bulge going half
+	# under it, smaller and shifted toward the light (NUCLEUS_STEPS): the bulge, the bulge going half
 	# way to the heart, and the pale heart, each in the glow's own hue and brighter than the one under
 	# it, so the heart lies where the light falls and every step's edge is a smooth curve.
 	var local_light := turn.inverse() * to_light
@@ -154,7 +154,7 @@ static func galaxy(m: LowPolyMesh, index: int) -> void:
 	# The arms: ridges leaving the nucleus along their curve, narrow, and widening out of it, each face
 	# of a ridge lit or shaded by the light, its crest a bright line along its inner half, a dark lane
 	# beside it, knots along it. An arm's root lies under the nucleus and comes out of it over the
-	# halo in the halo's colour, takes the glow's steps to its own tones, then its own faces, its ink
+	# halo in the halo's color, takes the glow's steps to its own tones, then its own faces, its ink
 	# line growing in after them; it keeps its width over most of its length and tapers over its outer
 	# TAPER to a point.
 	var arms: int = look["arms"]
@@ -183,7 +183,7 @@ static func galaxy(m: LowPolyMesh, index: int) -> void:
 			var s := (r - 0.17) / (ARM_TIP - 0.17)
 			var u := clampf(s, 0.0, 1.0)
 			var angle := phase + s * wind * TAU
-			var centre := Vector3(cos(angle) * r, 0.0, sin(angle) * r)
+			var center := Vector3(cos(angle) * r, 0.0, sin(angle) * r)
 			var onward := Vector3(-sin(angle), 0.0, cos(angle)) * r * wind * TAU + Vector3(cos(angle), 0.0, sin(angle)) * (ARM_TIP - 0.17)
 			var across := onward.cross(Vector3.UP).normalized()
 			# Widening out of the nucleus, and flared where it leaves the halo, so its edges meet the
@@ -193,9 +193,9 @@ static func galaxy(m: LowPolyMesh, index: int) -> void:
 			var taper := 1.0 - pow(clampf((u - (1.0 - TAPER)) / TAPER, 0.0, 1.0), TAPER_POWER)
 			var half := (0.1 * (1.0 - 0.55 * u) + 0.02) * widen * taper
 			var height := (0.075 * (1.0 - 0.75 * u) + 0.008) * widen * taper
-			tops.append(at.call(centre + Vector3(0, 0.007 + height, 0)))
-			lefts.append(at.call(centre - across * half + Vector3(0, 0.007, 0)))
-			rights.append(at.call(centre + across * half + Vector3(0, 0.007, 0)))
+			tops.append(at.call(center + Vector3(0, 0.007 + height, 0)))
+			lefts.append(at.call(center - across * half + Vector3(0, 0.007, 0)))
+			rights.append(at.call(center + across * half + Vector3(0, 0.007, 0)))
 			spans.append(u)
 		for i: int in steps:
 			var middle := (radii[i] + radii[i + 1]) * 0.5
@@ -211,7 +211,7 @@ static func galaxy(m: LowPolyMesh, index: int) -> void:
 					_ridge_face(m, face, turn.y, blend_lit[k], blend_shade[k])
 				continue
 			# The ink line grows in over INK_IN past the glow and thins out over the last TIP_INK, so
-			# the point stays the arm's colour; a face whose line would be thinner than INK_LEAST has
+			# the point stays the arm's color; a face whose line would be thinner than INK_LEAST has
 			# none (a line of no width lies on the face and fights it).
 			m.ink = minf(clampf((middle - BLEND_TO) / INK_IN, 0.0, 1.0), clampf((ARM_TIP - middle) / TIP_INK, 0.0, 1.0))
 			var inked := m.ink >= INK_LEAST

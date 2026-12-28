@@ -13,7 +13,7 @@ extends HarnessScenario
 ## drone's laser, the base's metal meter filling (meter_full), an upgrade started (build_start) and
 ## a construction finished (build_done), another finishing during a practice battle (nothing,
 ## the ambience off) and the ambience back after it, and the battle
-## against the template base's mapped defences (laser_fire and impact_small, the shells and missiles
+## against the template base's mapped defenses (laser_fire and impact_small, the shells and missiles
 ## when they come, and a sting at the end), with Audio's cost a frame from Profile. The music: the
 ## base's track playing from boot, crossfaded to the combat track as the battle opens and back to
 ## the base's as it is left. Plays are recorded whatever the device, so the checks hold on run.sh's
@@ -25,7 +25,7 @@ extends HarnessScenario
 ## restored on a second boot (a run boots once).
 
 const ARMY := {"ranger": 40, "hover_tank": 5}
-## The defences whose shots and landings have sounds (Sounds.FIRE).
+## The defenses whose shots and landings have sounds (Sounds.FIRE).
 const MAPPED: Array[String] = ["laser_turret", "plasma_mortar", "missile_battery"]
 ## How long the battle may take to fire every mapped sound (seconds of real time, at 2x).
 const BATTLE_WAIT := 40.0
@@ -425,7 +425,7 @@ func _check_battle(main: MainScript, audio: Audio) -> void:
 	state.resources["metal"] = state.capacity("metal") - 100
 	await frames(2)
 	var setup := main.practice_setup()
-	# Only the mapped defences and the Command Center stand, where the template has them: in the
+	# Only the mapped defenses and the Command Center stand, where the template has them: in the
 	# whole template the laser turrets sit deep inside and seldom fire.
 	var kept: Array[Dictionary] = []
 	for building: Dictionary in setup["defender"]["buildings"]:

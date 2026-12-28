@@ -4,10 +4,10 @@ extends HarnessScenario
 ## and finished; no two footprints overlapping and all inside the grid; every wall
 ## (PlacementController.PAINT_TYPE) joined to another; the design (_check_design): ROOMS rooms
 ## closed by the walls (flood-filled four ways through every cell but the walls'), the Command
-## Center, the storages, the defences, the Alliance Beacon and the Drone Bays (GUARDED) inside
+## Center, the storages, the defenses, the Alliance Beacon and the Drone Bays (GUARDED) inside
 ## them, the Command Center's room behind a second wall, the collectors and the other army
 ## buildings outside them, no footprint across
-## two, no two defences of a type within a cell of each other, no Orbital Strike or EMP Burst
+## two, no two defenses of a type within a cell of each other, no Orbital Strike or EMP Burst
 ## able to take more than MOST_KEYS of the KEYS at once (_check_abilities), and open ground for
 ## deploys along every edge (BattleSim.is_deploy_cell); every resource at its cap; every drone free, on the drone
 ## meter too; every moving part moving (a node's pose changing,
@@ -15,7 +15,7 @@ extends HarnessScenario
 ## for the aiming parts whose idle is still by design (_idles); the save written to
 ## the run's own file, user://base.json untouched. Screenshots: the whole base at the widest zoom
 ## in a WIDE window; the plan, straight down on the field in a PLAN window; then the field in
-## PARTS by PARTS parts, each centred and at BAND_ZOOM or as far out as it takes for the part
+## PARTS by PARTS parts, each centered and at BAND_ZOOM or as far out as it takes for the part
 ## and its models, as tall as the tallest standing on it, to fill no more than FILL of the
 ## screen, so none runs under the HUD or off the screen; each again a second later where a part
 ## turns. The first shot waits until the
@@ -36,9 +36,9 @@ const ROOMS := 9
 ## the rooms: the Alliance Beacon, the alliance's prize, and the Drone Bays, so the buffer ring
 ## outside holds fewer of the buildings that count.
 const GUARDED: Array[String] = ["alliance_beacon", "drone_bay"]
-## The key defences: the splash, the long reach and the controls a raid plans its abilities
+## The key defenses: the splash, the long reach and the controls a raid plans its abilities
 ## round. No point takes more than MOST_KEYS of them under one ability: a strike by footprint
-## within its radius, an EMP burst by centre (docs/reference/battle.md, **Abilities**).
+## within its radius, an EMP burst by center (docs/reference/battle.md, **Abilities**).
 const KEYS: Array[String] = ["plasma_mortar", "orbital_cannon", "railgun", "ion_beam", "emp_tower",
 	"gravity_well", "shield_generator"]
 const MOST_KEYS := 2
@@ -189,7 +189,7 @@ func run(main: MainScript) -> void:
 
 
 ## The design's checks (the header): the rooms the walls close, what stands in them and what
-## outside, no two defences of a type side by side, and the open ground along the edges.
+## outside, no two defenses of a type side by side, and the open ground along the edges.
 func _check_design(state: BaseState, grid: BaseGrid) -> void:
 	var catalog := state.catalog
 	var size := catalog.grid_size
@@ -249,7 +249,7 @@ func _check_design(state: BaseState, grid: BaseGrid) -> void:
 			misplaced.append("%s at %s" % [building.type, building.cell])
 		if kind == Catalog.CLASS_HQ:
 			core_room = room
-	check(misplaced.is_empty(), "the Command Center, the storages, the defences and the %s in the rooms, the collectors and the other army buildings outside, none across two: %s"
+	check(misplaced.is_empty(), "the Command Center, the storages, the defenses and the %s in the rooms, the collectors and the other army buildings outside, none across two: %s"
 		% [" and ".join(GUARDED), "all" if misplaced.is_empty() else ", ".join(misplaced)])
 	# The Command Center's room borders no wall that has the outside on its other side.
 	var exposed := 0
@@ -265,21 +265,21 @@ func _check_design(state: BaseState, grid: BaseGrid) -> void:
 		exposed += 1 if sides.has(core_room) and sides.has(0) else 0
 	check(core_room > 0 and exposed == 0, "the Command Center's room %d behind a second wall (%d of its walls face the outside)"
 		% [core_room, exposed])
-	var defences: Array[BuildingState] = []
+	var defenses: Array[BuildingState] = []
 	for building: BuildingState in state.buildings.values():
 		if catalog.battle_class(building.type) == Catalog.CLASS_DEFENSE:
-			defences.append(building)
+			defenses.append(building)
 	var touching := PackedStringArray()
-	for a: int in defences.size():
-		for b: int in range(a + 1, defences.size()):
-			var one := defences[a]
-			var other := defences[b]
+	for a: int in defenses.size():
+		for b: int in range(a + 1, defenses.size()):
+			var one := defenses[a]
+			var other := defenses[b]
 			if one.type == other.type and Rect2i(one.cell, Vector2i.ONE * catalog.size_of(one.type)).grow(1).intersects(
 					Rect2i(other.cell, Vector2i.ONE * catalog.size_of(other.type))):
 				touching.append("%s at %s and %s" % [one.type, one.cell, other.cell])
-	check(touching.is_empty(), "no two defences of a type within a cell of each other: %s"
+	check(touching.is_empty(), "no two defenses of a type within a cell of each other: %s"
 		% ("none" if touching.is_empty() else ", ".join(touching)))
-	_check_abilities(state, defences)
+	_check_abilities(state, defenses)
 	var buildings := []
 	for building: BuildingState in state.buildings.values():
 		buildings.append({"id": building.id, "type": building.type, "level": building.level,
@@ -299,11 +299,11 @@ func _check_design(state: BaseState, grid: BaseGrid) -> void:
 
 
 ## No ability's radius, its point anywhere on the field (every half cell), takes more than
-## MOST_KEYS of the KEYS: a strike counts a footprint within its radius, an EMP burst a centre
+## MOST_KEYS of the KEYS: a strike counts a footprint within its radius, an EMP burst a center
 ## within it (BattleSim's own rules, in field units).
-func _check_abilities(state: BaseState, defences: Array[BuildingState]) -> void:
+func _check_abilities(state: BaseState, defenses: Array[BuildingState]) -> void:
 	var catalog := state.catalog
-	var keys: Array[BuildingState] = defences.filter(func(b: BuildingState) -> bool: return KEYS.has(b.type))
+	var keys: Array[BuildingState] = defenses.filter(func(b: BuildingState) -> bool: return KEYS.has(b.type))
 	for ability: String in catalog.ability_types():
 		var effect := catalog.ability_effect(ability)
 		if effect != Catalog.EFFECT_STRIKE and effect != Catalog.EFFECT_EMP:
@@ -324,14 +324,14 @@ func _check_abilities(state: BaseState, defences: Array[BuildingState]) -> void:
 						var dy := maxi(maxi(corner.y - point.y, 0), point.y - corner.y - size)
 						far = dx * dx + dy * dy
 					else:
-						var centre := corner + Vector2i(size / 2, size / 2)
-						far = (centre - point).length_squared()
+						var center := corner + Vector2i(size / 2, size / 2)
+						far = (center - point).length_squared()
 					if far <= radius * radius:
 						hit.append("%s %s" % [building.type, building.cell])
 				if hit.size() > most:
 					most = hit.size()
 					worst = hit
-		check(most <= MOST_KEYS, "the %s (radius %d) takes at most %d key defences anywhere (%d expected at most): %s"
+		check(most <= MOST_KEYS, "the %s (radius %d) takes at most %d key defenses anywhere (%d expected at most): %s"
 			% [ability, radius, most, MOST_KEYS, ", ".join(worst)])
 
 
@@ -339,10 +339,10 @@ func _check_abilities(state: BaseState, defences: Array[BuildingState]) -> void:
 ## shown and the camera given back its own angle (IsoCamera sets it on its next pan or zoom).
 func _plan(main: MainScript) -> void:
 	main.get_window().size = PLAN
-	var centre := main.base_view.cell_to_world(Vector2i.ZERO, 0) + Vector3(main.catalog.grid_size.x, 0,
+	var center := main.base_view.cell_to_world(Vector2i.ZERO, 0) + Vector3(main.catalog.grid_size.x, 0,
 		main.catalog.grid_size.y) * 0.5
 	main.camera.global_transform = Transform3D(Basis.from_euler(Vector3(-PI / 2.0, 0.0, 0.0)),
-		centre + Vector3.UP * IsoCamera.DISTANCE)
+		center + Vector3.UP * IsoCamera.DISTANCE)
 	main.camera.size = main.catalog.grid_size.y + 2.0
 	main.camera.near = 1.0
 	main.camera.far = IsoCamera.DISTANCE + 5.0
@@ -381,7 +381,7 @@ func _fit(main: MainScript, part: Rect2i, height: float) -> float:
 	return maxf(BAND_ZOOM, main.camera.size * maxf(box.size.x / screen.x, box.size.y / screen.y) / FILL)
 
 
-## Centres the view on the field at camera size `size`, holds it SETTLE_SECONDS, then samples
+## Centers the view on the field at camera size `size`, holds it SETTLE_SECONDS, then samples
 ## every frame for SAMPLE_SECONDS: the most draw calls and primitives in a frame, the render
 ## thread's CPU time a frame on average, the slowest frame's process time (Performance.TIME_PROCESS
 ## holds the slowest of the last second) and the frame rate at the end; says them and checks the

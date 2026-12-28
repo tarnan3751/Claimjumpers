@@ -4,7 +4,7 @@ extends HarnessScenario
 ## meters (01-0of1 .. 07-5of5), each checked for its counts, its text, its place at the end of the
 ## top bar's row and its count clear of its slots; then the most drones the data allows
 ## (DroneRing.most_drones), all free and all busy, shot the same when COUNTS does not hold them; then
-## every count again at 2x on the panel colour, in two columns (2x). Before the shots every count up
+## every count again at 2x on the panel color, in two columns (2x). Before the shots every count up
 ## to the most is checked clear, unshot. Clear: the count's rectangle meets no slot's, both lie
 ## inside the trough, and what the drone icon draws (its sticker's edge and shadow included) meets
 ## neither (_check_clear).

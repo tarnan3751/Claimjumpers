@@ -9,22 +9,22 @@ extends Node3D
 ## interpolated in the view only, between the last two ticks.
 ##
 ## The scene: the defender's field in the landscape of the battle's seed (a BaseView of its own,
-## the grid off; a rival colony's in the colours of the target planet of that seed,
+## the grid off; a rival colony's in the colors of the target planet of that seed,
 ## GroundPalette.of_planet, so a replay of the setup stands on the same ground), its walls in the
 ## field's merged WallMesh, every other building a BuildingView at its level and tier, the units
 ## (BattleUnits, a MultiMesh pair a type) and the effects (BattleEffects, each kind one MultiMesh).
-## A defence whose head carries a muzzle socket (every
-## defence with a direction: the laser turret, missile battery, plasma mortar, flak cannon, cloaked
-## sentry, railgun, ion beam and orbital cannon) turns it towards its target
+## A defense whose head carries a muzzle socket (every
+## defense with a direction: the laser turret, missile battery, plasma mortar, flak cannon, cloaked
+## sentry, railgun, ion beam and orbital cannon) turns it toward its target
 ## (BattleSim.building_target) at its type's AIM_TURN rate, pitching its barrels at the unit's
 ## drawn height (PITCH_LIMITS) or, a lobbing gun, by its range (LOB_ELEVATION), and goes back to its
 ## idle scan a while after its target is gone (BuildingView.aim_at, idle_aim); its shots leave its muzzle sockets in
 ## turn (its weapon record's, MUZZLES for most), each kicking the head back (BuildingView.fired) and
 ## held (the sim's hit is instant; the shot is the view's) until the head faces its target within
-## AIM_READY, AIM_HOLD at most, so a shot never leaves a barrel turned away. A defence with its
+## AIM_READY, AIM_HOLD at most, so a shot never leaves a barrel turned away. A defense with its
 ## muzzle socket on its body (the arc tower, the EMP tower, the gravity well) fires from it without
-## aiming; any other defence's shots leave its centre, MUZZLE_SHARE of its height up. While an EMP
-## burst has a defence disabled its moving parts hold their pose, and they snap back to the clock
+## aiming; any other defense's shots leave its center, MUZZLE_SHARE of its height up. While an EMP
+## burst has a defense disabled its moving parts hold their pose, and they snap back to the clock
 ## when it wakes (_woke), in a flash of energy. Every shot, shell, hit, spring and death is drawn by
 ## the weapon record of the type that made it (Weapons, BattleEffects.fire and land). A hit whitens
 ## a building for a moment and shakes it; a fallen building collapses (it sinks, tilts and shakes in
@@ -46,14 +46,14 @@ extends Node3D
 ## deploy tray), the red zone hides, a tap
 ## casts it at the cell (anywhere on the field), a drag pans, and a refusal is told through
 ## `cast_failed`. The abilities' effects come from the sim's ABILITY and STRIKE_LAND events: a
-## swarm's dome, an EMP's ring and the defences it disabled dimmed until they wake, a strike's
+## swarm's dome, an EMP's ring and the defenses it disabled dimmed until they wake, a strike's
 ## marker until it lands and its blast and smoke.
 ##
 ## Every event sounds (docs/reference/audio.md, **Battle**): the shots and landings through the
 ## effects (BattleEffects.fire, land, sound()), the hits, falls, deaths, traps and abilities from
 ## the arms of _read_events, and the held sounds as loops (_hold_loop, _loop_for): the battle's bed
 ## from setup to leave(), the aircraft's engines while any flies, a shield's hum while any dome is
-## up, the gravity well's while it pulls, the EMP's crackle while it holds a defence, the swarm's
+## up, the gravity well's while it pulls, the EMP's crackle while it holds a defense, the swarm's
 ## buzz, the strike's marker and a grav trap's whoosh for their seconds; the battle's end stops all
 ## but the bed and drops the plays still scheduled, and leave() and leaving the tree stop the bed
 ## and drop the plays the result scheduled.
@@ -102,7 +102,7 @@ const SPEEDS: Array[int] = [1, 2]
 const MASK_STRENGTH := 0.32
 const MASK_FLASH := 0.75
 const MASK_FLASH_SECONDS := 0.5
-## How long a revealed defence takes to fade in (BuildingView.set_reveal).
+## How long a revealed defense takes to fade in (BuildingView.set_reveal).
 const REVEAL_SECONDS := 0.3
 ## A hit's flash and shake on a building, and how far it shakes. A hit takes the full white flash
 ## from HIT_HEAVY of the building's hull (or a blast's), a glint from HIT_LIGHT, and under that
@@ -115,15 +115,15 @@ const SHAKE := 0.05
 ## How long a building's health bar shows after its last hit, and how high over it.
 const BAR_SECONDS := 3.0
 const BAR_OVER := 0.4
-## Where a shot leaves a defence and hits a building: a share of the model's height.
+## Where a shot leaves a defense and hits a building: a share of the model's height.
 const MUZZLE_SHARE := 0.75
 const HIT_HEIGHT := 0.6
-## How far from a building's centre towards the unit its hits land, a share of its footprint.
+## How far from a building's center toward the unit its hits land, a share of its footprint.
 const HIT_FACE := 0.48
-## The muzzle sockets a defence's shots leave in turn, as many as its model has (its weapon
+## The muzzle sockets a defense's shots leave in turn, as many as its model has (its weapon
 ## record's, Weapons).
-const MUZZLES: Array[String] = Weapons.DEFENCE_MUZZLES
-## How fast an aiming head turns towards its target (the share of the way a second, as an
+const MUZZLES: Array[String] = Weapons.DEFENSE_MUZZLES
+## How fast an aiming head turns toward its target (the share of the way a second, as an
 ## exponential rate) per type, and for any other type; how fast it goes back to its idle swing.
 ## Fast for the light guns, slower for the heavy ones.
 const AIM_TURN := {
@@ -132,14 +132,14 @@ const AIM_TURN := {
 }
 const AIM_TURN_DEFAULT := 4.0
 const AIM_RETURN := 3.0
-## How far a direct-fire defence's barrels pitch (BuildingView.can_pitch), per type: the lowest and
+## How far a direct-fire defense's barrels pitch (BuildingView.can_pitch), per type: the lowest and
 ## the highest elevation they reach, degrees over level; they aim at the target's drawn middle
 ## (BattleUnits.aim_point, an aircraft's height and a hovering machine's lift in it).
 const PITCH_LIMITS := {
 	"laser_turret": Vector2(-15, 45), "flak_cannon": Vector2(0, 75), "cloaked_sentry": Vector2(-15, 45),
 	"missile_battery": Vector2(0, 60), "railgun": Vector2(-10, 45), "ion_beam": Vector2(-15, 45),
 }
-## A lobbing defence's elevation by its target's range, per type: degrees at its full range and at
+## A lobbing defense's elevation by its target's range, per type: degrees at its full range and at
 ## its foot, straight between; and how fast it gets there (as AIM_TURN).
 const LOB_ELEVATION := {"orbital_cannon": Vector2(20, 70), "plasma_mortar": Vector2(45, 70)}
 ## The share of a lobbing gun's range its far elevation is reached at, per type (1 for any other):
@@ -178,11 +178,11 @@ const POOF_SHARE := 0.8
 const POOF_PUFFS := 3
 const POOF_SIZE := 0.22
 ## The effects' tints and sizes: the laser turret's shots and the ranger's (the rig scenario tells
-## them apart by these), the impact a defence's shot makes on a unit at least, a mine's blast, a
+## them apart by these), the impact a defense's shot makes on a unit at least, a mine's blast, a
 ## gravity well's pull, a fall's dust.
-const DEFENCE_SHOT := MaterialKit.DEFENCE
+const DEFENSE_SHOT := MaterialKit.DEFENSE
 const UNIT_SHOT := MaterialKit.ENERGY
-const DEFENCE_IMPACT := 0.3
+const DEFENSE_IMPACT := 0.3
 const MINE_BLAST := MaterialKit.HAZARD
 const WELL_PULL := MaterialKit.ANTIMATTER
 const FALL_DUST := Color("c9c2e0")
@@ -215,7 +215,7 @@ const TRAP_POP := 0.15
 const MINE_BLINKS := 2
 const MINE_RING := 0.05
 ## A grav trap's pull: its vortex from its mouth on the ground to each unit it catches, with a beam
-## in the trap's colour round a white core inside it (BattleEffects.pull), for this share of
+## in the trap's color round a white core inside it (BattleEffects.pull), for this share of
 ## FUNNEL_SECONDS, and rings tightening on it, GRAV_RINGS of them GRAV_RING_STEP apart.
 const GRAV_PULL := 1.0
 const GRAV_RINGS := 3
@@ -226,8 +226,8 @@ const FUNNEL_SINK := 0.2
 ## A camera shake's strength (world units) and length for a mega mine and an orbital strike.
 const QUAKE := 0.18
 const QUAKE_SECONDS := 0.45
-## The abilities' tints: the swarm's dome, the EMP's ring (the EMP tower's hazard yellow: one colour
-## for EMP everywhere), the strike's marker (the defence red,
+## The abilities' tints: the swarm's dome, the EMP's ring (the EMP tower's hazard yellow: one color
+## for EMP everywhere), the strike's marker (the defense red,
 ## lightened, so it stands out on the violet ground) and its blast.
 const SWARM_GLOW := MaterialKit.NANITE_GREEN
 const EMP_RING := MaterialKit.HAZARD
@@ -257,10 +257,10 @@ var mode: Mode = Mode.PRACTICE
 ## (BattleSim.result()'s `hash`), -1 for none to hold it to.
 var fought_hash: int = -1
 ## Set before setup: the defender is a rival colony (an expedition, another player), its buildings and
-## walls tinted, its field in its planet's colours.
+## walls tinted, its field in its planet's colors.
 var rival: bool = false
 ## Set before setup, with `rival`: the hue of the ground of the player's planet it stands on
-## (RaidTargets.player_hue), -1 for a target planet, whose colours are its seed's.
+## (RaidTargets.player_hue), -1 for a target planet, whose colors are its seed's.
 var world_hue: float = -1.0
 var camera: IsoCamera
 ## The defender's field: ground, scenery, the merged walls.
@@ -274,21 +274,21 @@ var audio: Audio
 ## Seconds of battle shown so far, `speed` times as fast as real time, run on after the end.
 var _clock: float = 0.0
 var _accumulator: float = 0.0
-## Each building in the battle: its type, its footprint's top-left cell, its size and its centre
+## Each building in the battle: its type, its footprint's top-left cell, its size and its center
 ## (world x and z).
 var _types: Dictionary[int, String] = {}
 var _levels: Dictionary[int, int] = {}
 var _cells: Dictionary[int, Vector2i] = {}
 var _sizes: Dictionary[int, int] = {}
-var _centres: Dictionary[int, Vector2] = {}
+var _centers: Dictionary[int, Vector2] = {}
 ## The drawn buildings (not walls, not traps) and where each shot leaves it (its muzzle's height).
 var _views: Dictionary[int, BuildingView] = {}
 var _muzzles: Dictionary[int, float] = {}
-## The drawn defences with an aiming head, and per defence with muzzle sockets the next one a shot
+## The drawn defenses with an aiming head, and per defense with muzzle sockets the next one a shot
 ## leaves.
 var _aimers := PackedInt32Array()
 var _next_muzzle: Dictionary[int, int] = {}
-## Per aiming defence, in _aimers' order, from its type at setup: how fast its head turns
+## Per aiming defense, in _aimers' order, from its type at setup: how fast its head turns
 ## (AIM_TURN) and its barrels pitch (LOB_TURN for a lobbing gun), and how its elevation is found
 ## (_elevation): a lobbing gun's degrees at its far end and at its foot (LOB_ELEVATION) and the
 ## cells its far end is at (LOB_REACH), a direct-fire gun's PITCH_LIMITS in radians.
@@ -298,7 +298,7 @@ var _pitch_turn := PackedFloat32Array()
 var _elevate := PackedByteArray()
 var _elevate_span := PackedVector2Array()
 var _lob_reach := PackedFloat32Array()
-## Per aiming defence with a shot held until its head faces its target: the unit, and when it fired.
+## Per aiming defense with a shot held until its head faces its target: the unit, and when it fired.
 var _held_shots: Dictionary[int, int] = {}
 var _held_since: Dictionary[int, float] = {}
 ## The standing walls' levels by cell, rebuilt into the merged mesh at the end of a frame they fell in.
@@ -314,12 +314,12 @@ var _hulls: Dictionary[int, int] = {}
 var _shake_until: Dictionary[int, float] = {}
 var _bar_until: Dictionary[int, float] = {}
 var _bars: Dictionary[int, float] = {}
-## Per hidden defence revealed lately, when it was: it fades in over REVEAL_SECONDS.
+## Per hidden defense revealed lately, when it was: it fades in over REVEAL_SECONDS.
 var _reveal_at: Dictionary[int, float] = {}
 var _done := PackedInt32Array()
 ## The shield generators.
 var _shields := PackedInt32Array()
-## The defences an EMP burst has disabled, dimmed until the sim wakes them, each with when its
+## The defenses an EMP burst has disabled, dimmed until the sim wakes them, each with when its
 ## crackle's next beat is due (BattleEffects.disabled_beat, every EMP_PULSE_STEP for as long as the
 ## sim holds it disabled, a second burst's extension included), and the ids done this step, reused.
 var _disabled: Dictionary[int, float] = {}
@@ -331,7 +331,7 @@ var _collapse_at: Dictionary[int, float] = {}
 var _rubble_pop: Dictionary[int, Node3D] = {}
 var _rubble_at: Dictionary[int, float] = {}
 ## Draws each heap's variant and quarter turn (_settle), seeded from the battle's seed, so
-## neighbouring heaps differ and a replay lays them the same.
+## neighboring heaps differ and a replay lays them the same.
 var _rubble_rng: SeededRng
 ## The crashing aircraft: when each comes to rest, and when it leaves its next puff.
 var _crashing: Dictionary[int, float] = {}
@@ -362,7 +362,7 @@ var _wrecked: Dictionary[int, bool] = {}
 ## The punches still to land, at which building, and when.
 var _blows: Dictionary[int, int] = {}
 var _blow_at: Dictionary[int, float] = {}
-## Units found in a defence's reach (_in_reach), reused.
+## Units found in a defense's reach (_in_reach), reused.
 var _found := PackedInt32Array()
 ## Per unit type brought: its splash (world units).
 var _splash: Dictionary[String, float] = {}
@@ -451,8 +451,8 @@ func setup(battle_catalog: Catalog, setup_data: Dictionary, iso_camera: IsoCamer
 		_sizes[id] = size
 		var tier := BuildingModels.tier_of(catalog, type, level)
 		_weapons[id] = Weapons.of(type, tier)
-		var centre := field.cell_to_world(cell, size)
-		_centres[id] = Vector2(centre.x, centre.z)
+		var center := field.cell_to_world(cell, size)
+		_centers[id] = Vector2(center.x, center.z)
 		match catalog.battle_class(type):
 			Catalog.CLASS_WALL:
 				_walls[cell] = level
@@ -461,7 +461,7 @@ func setup(battle_catalog: Catalog, setup_data: Dictionary, iso_camera: IsoCamer
 				# Hidden until it springs; made now so its meshes are built before the battle.
 				var trap := BuildingView.new()
 				trap.setup(id, type, level, size, tier)
-				trap.position = centre
+				trap.position = center
 				trap.visible = false
 				if rival:
 					trap.set_rival(true)
@@ -470,7 +470,7 @@ func setup(battle_catalog: Catalog, setup_data: Dictionary, iso_camera: IsoCamer
 			_:
 				var view := BuildingView.new()
 				view.setup(id, type, level, size, tier)
-				view.position = centre
+				view.position = center
 				root.add_child(view)
 				view.visible = sim.is_revealed(id)
 				if rival:
@@ -495,7 +495,7 @@ func setup(battle_catalog: Catalog, setup_data: Dictionary, iso_camera: IsoCamer
 	add_child(effects)
 	for id: int in _shields:
 		var range_cells := _stat(id, "range_cells")
-		effects.add_shield(id, Vector3(_centres[id].x, 0.0, _centres[id].y), float(range_cells))
+		effects.add_shield(id, Vector3(_centers[id].x, 0.0, _centers[id].y), float(range_cells))
 		effects.set_shield(id, sim.shield_hp(id), 0.0)
 	_hum_shields()
 
@@ -509,7 +509,7 @@ func setup(battle_catalog: Catalog, setup_data: Dictionary, iso_camera: IsoCamer
 	_heal_at.resize(army_size)
 	units = BattleUnits.new()
 	units.audio = audio
-	units.setup(sim, catalog, attacker.get("army", {}), attacker.get("unit_levels", {}), grid, _centres, _sizes, area)
+	units.setup(sim, catalog, attacker.get("army", {}), attacker.get("unit_levels", {}), grid, _centers, _sizes, area)
 	var models: Dictionary[int, String] = {}
 	for id: int in _views:
 		models[id] = "%s:%d" % [_types[id], _levels[id]]
@@ -641,9 +641,9 @@ func _process(delta: float) -> void:
 	_finish_deaths()
 	if profiled:
 		started = Profile.since(&"deaths", started)
-	_aim_defences(shown)
+	_aim_defenses(shown)
 	if profiled:
-		started = Profile.since(&"aim_defences", started)
+		started = Profile.since(&"aim_defenses", started)
 	_draw_buildings(shown)
 	_draw_traps()
 	_draw_collapses()
@@ -773,7 +773,7 @@ func _step() -> void:
 		effects.set_shield(id, sim.shield_hp(id), _clock)
 	_hum_shields()
 	_hold_loop(&"air_bed", units.air_alive() > 0)
-	_wake_defences()
+	_wake_defenses()
 	_show_heals()
 
 
@@ -829,9 +829,9 @@ func _hum_shields() -> void:
 	_hold_loop(&"shield_hum", up)
 
 
-## The defences an EMP burst disabled whose time is up wake (_woke); the rest crackle on, a beat
+## The defenses an EMP burst disabled whose time is up wake (_woke); the rest crackle on, a beat
 ## every EMP_PULSE_STEP.
-func _wake_defences() -> void:
+func _wake_defenses() -> void:
 	if _disabled.is_empty():
 		return
 	_woken.clear()
@@ -843,26 +843,26 @@ func _wake_defences() -> void:
 		if _views.has(id):
 			_woke(id)
 		else:
-			effects.disabled_ended(Vector3(_centres[id].x, 0.0, _centres[id].y), _clock)
+			effects.disabled_ended(Vector3(_centers[id].x, 0.0, _centers[id].y), _clock)
 	if _disabled.is_empty():
 		_hold_loop(&"emp_hold", false)
 	for id: int in _disabled:
 		if _clock >= _disabled[id]:
 			_disabled[id] = _clock + BattleEffects.EMP_PULSE_STEP
-			effects.disabled_beat(Vector3(_centres[id].x, 0.0, _centres[id].y), _sizes[id], EMP_RING, _clock)
+			effects.disabled_beat(Vector3(_centers[id].x, 0.0, _centers[id].y), _sizes[id], EMP_RING, _clock)
 
 
-## Drawn defence `id` wakes from an EMP burst: it loses its grey and its moving parts snap back to
+## Drawn defense `id` wakes from an EMP burst: it loses its gray and its moving parts snap back to
 ## the clock (BuildingView.set_disabled), with a flash of energy over it, a ring and a glow.
 func _woke(id: int) -> void:
 	_views[id].set_disabled(false)
-	var centre := _centres[id]
-	effects.disabled_ended(Vector3(centre.x, 0.0, centre.y), _clock)
-	var top := Vector3(centre.x, _muzzles[id], centre.y)
+	var center := _centers[id]
+	effects.disabled_ended(Vector3(center.x, 0.0, center.y), _clock)
+	var top := Vector3(center.x, _muzzles[id], center.y)
 	var size := 0.4 + 0.2 * _sizes[id]
 	effects.flash(top, size, MaterialKit.ENERGY, _clock)
 	effects.ring_flash(top, size * 1.4, MaterialKit.ENERGY, _clock, 0.3)
-	effects.glow(Vector3(centre.x, 0.0, centre.y), size * 1.5, MaterialKit.ENERGY, _clock, 0.4)
+	effects.glow(Vector3(center.x, 0.0, center.y), size * 1.5, MaterialKit.ENERGY, _clock, 0.4)
 	effects.sound(&"emp_wake", _clock)
 
 
@@ -882,7 +882,7 @@ func _read_events() -> void:
 					_held_shots[source] = target
 					_held_since[source] = _clock
 				else:
-					_fire_defence(source, target)
+					_fire_defense(source, target)
 			BattleEvents.SHELL:
 				var lands := _point(events.to_x[i], events.to_y[i])
 				var seconds := (events.land_tick[i] - (sim.tick - 1)) * TICK_SECONDS
@@ -924,7 +924,7 @@ func _read_events() -> void:
 
 
 ## An ability (its place in catalog.ability_types() plus one, `index`) used at the field point
-## (x, y), its effect lasting to tick `until`: a swarm's dome; an EMP's ring and the defences it
+## (x, y), its effect lasting to tick `until`: a swarm's dome; an EMP's ring and the defenses it
 ## disabled dimmed; a strike's marker until it lands.
 func _ability_used(index: int, x: int, y: int, until: int) -> void:
 	var ability := catalog.ability_types()[index - 1]
@@ -985,9 +985,9 @@ func _read_hulls() -> void:
 func _under_strike(at: Vector3, radius: float, landing: bool = false) -> Vector2:
 	var under := Vector2.ZERO
 	for id: int in _views:
-		var centre := _centres[id]
+		var center := _centers[id]
 		var half := _sizes[id] * 0.5
-		if absf(centre.x - at.x) <= radius + half and absf(centre.y - at.z) <= radius + half \
+		if absf(center.x - at.x) <= radius + half and absf(center.y - at.z) <= radius + half \
 				and (landing or not sim.is_destroyed(id)) and _views[id].visible:
 			under.x = maxf(under.x, _muzzles[id] / MUZZLE_SHARE)
 			under.y = maxf(under.y, half * 1.6)
@@ -1007,10 +1007,10 @@ func _unit_hit(unit: int, building: int, x: int, y: int) -> void:
 	var type := sim.unit_type(unit)
 	var weapon := Weapons.of(type)
 	var splash: float = _splash.get(type, 0.0)
-	var centre: Vector2 = _centres.get(building, Vector2.ZERO)
+	var center: Vector2 = _centers.get(building, Vector2.ZERO)
 	var from := _ground(x, y)
 	# Its near face, not its middle, so the impact shows outside it; a bomb on the side under it.
-	var near := centre + (from - centre).limit_length(_sizes.get(building, 1) * HIT_FACE)
+	var near := center + (from - center).limit_length(_sizes.get(building, 1) * HIT_FACE)
 	var hit_at := Vector3(near.x, HIT_HEIGHT, near.y)
 	if weapon.kind == Weapons.Kind.BOMB:
 		hit_at.y = HIT_HEIGHT * 0.5
@@ -1107,7 +1107,7 @@ func _finish_deaths() -> void:
 		if weapon.death == Weapons.Death.WRECK and since >= seconds - BattleEffects.BLAST_SECONDS[wreck] * WRECK_COVER \
 				and not _wrecked.has(unit):
 			_wrecked[unit] = true
-			# On the body as it lies (its roll in it), its chunks in the unit's own colours.
+			# On the body as it lies (its roll in it), its chunks in the unit's own colors.
 			var body := units.body_point(unit)
 			effects.blast(body, size * WRECK_SIZE, wreck, _clock)
 			effects.debris(body, WRECK_CHUNKS, size * 0.6, 0.1, _clock, MaterialKit.HULL_LIGHT, MaterialKit.ARMY)
@@ -1239,15 +1239,15 @@ func _draw_collapses() -> void:
 		_done.clear()
 		for id: int in _collapsing:
 			var view := _collapsing[id]
-			var centre := _centres[id]
+			var center := _centers[id]
 			var t := clampf((_clock - _collapse_at[id]) / COLLAPSE_SECONDS, 0.0, 1.0)
 			if t >= 1.0:
 				_done.append(id)
 				continue
 			var height: float = _muzzles.get(id, 1.0) / MUZZLE_SHARE
 			var shake := SHAKE * 1.5 * (1.0 - t)
-			view.position = Vector3(centre.x + shake * sin(_clock * 97.0), -COLLAPSE_SINK * height * t * t,
-				centre.y + shake * cos(_clock * 83.0))
+			view.position = Vector3(center.x + shake * sin(_clock * 97.0), -COLLAPSE_SINK * height * t * t,
+				center.y + shake * cos(_clock * 83.0))
 			var axis := Vector3(cos(id * 2.4), 0.0, sin(id * 2.4))
 			view.basis = Basis(axis, deg_to_rad(COLLAPSE_TILT) * t * t)
 		for id: int in _done:
@@ -1315,8 +1315,8 @@ func _spring(id: int, at: Vector3) -> void:
 		Weapons.Kind.MINE, Weapons.Kind.MEGA_MINE:
 			# Anticipation: red blinks on the mine as it pops, then a ring flashes on it.
 			for k: int in MINE_BLINKS:
-				effects.flash(at + Vector3.UP * 0.3, 0.35, DEFENCE_SHOT, _clock + (k + 0.5) * (TRAP_POP - MINE_RING) / MINE_BLINKS)
-			effects.ring_flash(at + Vector3.UP * 0.25, 0.6 * maxf(1.0, reach * 0.5), DEFENCE_SHOT.lerp(Color.WHITE, 0.3),
+				effects.flash(at + Vector3.UP * 0.3, 0.35, DEFENSE_SHOT, _clock + (k + 0.5) * (TRAP_POP - MINE_RING) / MINE_BLINKS)
+			effects.ring_flash(at + Vector3.UP * 0.25, 0.6 * maxf(1.0, reach * 0.5), DEFENSE_SHOT.lerp(Color.WHITE, 0.3),
 				goes - MINE_RING, MINE_RING)
 	match weapon.kind:
 		Weapons.Kind.MINE:
@@ -1381,8 +1381,8 @@ func _draw_traps() -> void:
 					var held := units.body_point(unit)
 					effects.follow_vortices(id, unit, held)
 					effects.follow_beams(unit, held)
-		var centre := _centres[id]
-		view.position = Vector3(centre.x, 0.12 * sin(PI * clampf(t / pop, 0.0, 1.0)), centre.y)
+		var center := _centers[id]
+		view.position = Vector3(center.x, 0.12 * sin(PI * clampf(t / pop, 0.0, 1.0)), center.y)
 		view.scale = Vector3.ONE * maxf(size, 0.01)
 	for id: int in _done:
 		_sprung.erase(id)
@@ -1403,9 +1403,9 @@ func _shake_camera() -> void:
 	camera.v_offset = _quake * left * cos(_clock * 77.0)
 
 
-## Turns each aiming head towards its defence's target, `shown` seconds of battle after the last
-## frame: held while the defence is disabled, back to its idle swing a while after it has none.
-func _aim_defences(shown: float) -> void:
+## Turns each aiming head toward its defense's target, `shown` seconds of battle after the last
+## frame: held while the defense is disabled, back to its idle swing a while after it has none.
+func _aim_defenses(shown: float) -> void:
 	for k: int in _aimers.size():
 		var id := _aimers[k]
 		if not _views.has(id):
@@ -1423,7 +1423,7 @@ func _aim_defences(shown: float) -> void:
 			_release_shot(id)
 
 
-## Aiming defence `id`'s record (_aim_turn and the rest), from its type.
+## Aiming defense `id`'s record (_aim_turn and the rest), from its type.
 func _add_aimer(id: int) -> void:
 	var type := _types[id]
 	_aimers.append(id)
@@ -1446,7 +1446,7 @@ func _add_aimer(id: int) -> void:
 	_lob_reach.append(reach)
 
 
-## The elevation (radians over level) the barrels of the aiming defence `k` (its place in _aimers)
+## The elevation (radians over level) the barrels of the aiming defense `k` (its place in _aimers)
 ## want for the world point `point`: a lobbing gun's by its range (LOB_ELEVATION), a direct-fire
 ## one's straight at it from its trunnion, within PITCH_LIMITS; the barrels' own for a type with
 ## neither.
@@ -1462,22 +1462,22 @@ func _elevation(k: int, view: BuildingView, point: Vector3) -> float:
 	return clampf(atan2(point.y - from.y, across), span.x, span.y)
 
 
-## Fires defence `id`'s held shot: its weapon from its next muzzle socket, wherever its head is now,
-## at the unit it hit. A defence that falls or is disabled while it holds one fires it at once.
+## Fires defense `id`'s held shot: its weapon from its next muzzle socket, wherever its head is now,
+## at the unit it hit. A defense that falls or is disabled while it holds one fires it at once.
 func _release_shot(id: int) -> void:
 	var target: int = _held_shots[id]
 	_held_shots.erase(id)
-	_fire_defence(id, target)
+	_fire_defense(id, target)
 
 
-## Defence `id` fires its weapon (its Weapons record, BattleEffects.fire) from its next muzzle at
+## Defense `id` fires its weapon (its Weapons record, BattleEffects.fire) from its next muzzle at
 ## unit `target`, which flashes when it arrives; a stunning shot (the EMP tower's) leaves the unit
 ## crackling for its stun from when it arrives.
-func _fire_defence(id: int, target: int) -> void:
+func _fire_defense(id: int, target: int) -> void:
 	var weapon := _weapons[id]
 	var from := _muzzle(id)
 	var to := units.aim_point(target)
-	effects.fire(weapon, from, to, 0, target, DEFENCE_IMPACT, _clock)
+	effects.fire(weapon, from, to, 0, target, DEFENSE_IMPACT, _clock)
 	var stun := float(_stat(id, "stun_ms")) / 1000.0
 	if stun > 0.0:
 		effects.stun(to, STUN_SIZE, weapon.color, _clock + from.distance_to(to) / weapon.speed, stun)
@@ -1503,25 +1503,25 @@ func _hold(id: int, at: Vector3) -> void:
 
 ## The cloaked sentry `id` shown: a shimmer round it as it decloaks, rings of energy and pale wisps.
 func _decloak(id: int) -> void:
-	var centre := _centres[id]
+	var center := _centers[id]
 	var top := _muzzles[id] / MUZZLE_SHARE
-	var at := Vector3(centre.x, top * 0.5, centre.y)
+	var at := Vector3(center.x, top * 0.5, center.y)
 	effects.sound(&"reveal_shimmer", _clock)
 	effects.ring_flash(at, 0.9, MaterialKit.ENERGY, _clock, 0.3)
-	effects.impact(Vector3(centre.x, 0.05, centre.y), 0.9, MaterialKit.ENERGY, _clock, 0.4)
-	effects.impact(Vector3(centre.x, top * 0.6, centre.y), 0.6, MaterialKit.CORE_GLASS, _clock + 0.08, 0.35)
+	effects.impact(Vector3(center.x, 0.05, center.y), 0.9, MaterialKit.ENERGY, _clock, 0.4)
+	effects.impact(Vector3(center.x, top * 0.6, center.y), 0.6, MaterialKit.CORE_GLASS, _clock + 0.08, 0.35)
 	for k: int in 3:
-		effects.puff(Vector3(centre.x, 0.2, centre.y) + Parts.around(0.4, 120.0 * k, 0.0), 0.18, MaterialKit.CORE_GLASS,
+		effects.puff(Vector3(center.x, 0.2, center.y) + Parts.around(0.4, 120.0 * k, 0.0), 0.18, MaterialKit.CORE_GLASS,
 			_clock + 0.05 * k, 0.5, 0.6)
 
 
-## The live units of the class building `id` targets within `range_cells` of its centre (world
+## The live units of the class building `id` targets within `range_cells` of its center (world
 ## units), in id order, with those dying this tick too when `dying` (a mine's victims: the sim hits
 ## them on the tick it detonates); the list is reused.
 func _in_reach(id: int, range_cells: float, dying: bool = false) -> PackedInt32Array:
 	_found.clear()
 	var targets := catalog.targets_of(_types[id])
-	var centre := _centres[id]
+	var center := _centers[id]
 	for unit: int in range(1, sim.unit_count() + 1):
 		if sim.unit_state(unit) == BattleArmy.DEAD and not (dying and _dies_now(unit)):
 			continue
@@ -1529,7 +1529,7 @@ func _in_reach(id: int, range_cells: float, dying: bool = false) -> PackedInt32A
 		if targets != "both" and targets != unit_class:
 			continue
 		var at := units.aim_point(unit)
-		if Vector2(at.x, at.z).distance_to(centre) <= range_cells:
+		if Vector2(at.x, at.z).distance_to(center) <= range_cells:
 			_found.append(unit)
 	return _found
 
@@ -1553,7 +1553,7 @@ func _dies_now(unit: int) -> bool:
 	return false
 
 
-## Hidden defence `id`, just revealed, fades in (BuildingView.set_reveal) over REVEAL_SECONDS.
+## Hidden defense `id`, just revealed, fades in (BuildingView.set_reveal) over REVEAL_SECONDS.
 func _reveal(id: int) -> void:
 	_reveal_at[id] = _clock
 	_views[id].set_reveal(0.0)
@@ -1581,11 +1581,11 @@ func _draw_buildings(shown: float) -> void:
 	_done.clear()
 	for id: int in _shake_until:
 		var view := _views[id]
-		var centre := _centres[id]
+		var center := _centers[id]
 		if _clock < _shake_until[id]:
-			view.position = Vector3(centre.x + SHAKE * sin(_clock * 97.0), 0.0, centre.y + SHAKE * cos(_clock * 83.0))
+			view.position = Vector3(center.x + SHAKE * sin(_clock * 97.0), 0.0, center.y + SHAKE * cos(_clock * 83.0))
 		else:
-			view.position = Vector3(centre.x, 0.0, centre.y)
+			view.position = Vector3(center.x, 0.0, center.y)
 			_done.append(id)
 	for id: int in _done:
 		_shake_until.erase(id)
@@ -1597,8 +1597,8 @@ func _draw_buildings(shown: float) -> void:
 			continue
 		var left := float(sim.building_hp(id)) / maxf(1.0, float(sim.building_max_hp(id)))
 		_bars[id] = lerpf(_bars[id], left, ease_bar)
-		var centre := _centres[id]
-		effects.bar(Vector3(centre.x, _muzzles[id] / MUZZLE_SHARE + BAR_OVER, centre.y), _bars[id], Hud.GOLD)
+		var center := _centers[id]
+		effects.bar(Vector3(center.x, _muzzles[id] / MUZZLE_SHARE + BAR_OVER, center.y), _bars[id], Hud.GOLD)
 	for id: int in _done:
 		_bar_until.erase(id)
 
@@ -1705,14 +1705,14 @@ func building_type(id: int) -> String:
 	return _types.get(id, "")
 
 
-## Building `id`'s centre on the ground (world).
-func building_centre(id: int) -> Vector3:
-	var centre: Vector2 = _centres.get(id, Vector2.ZERO)
-	return Vector3(centre.x, 0.0, centre.y)
+## Building `id`'s center on the ground (world).
+func building_center(id: int) -> Vector3:
+	var center: Vector2 = _centers.get(id, Vector2.ZERO)
+	return Vector3(center.x, 0.0, center.y)
 
 
-## Whether building `id` is a drawn defence the attacker can see: a defence, not hidden now.
-func is_revealed_defence(id: int) -> bool:
+## Whether building `id` is a drawn defense the attacker can see: a defense, not hidden now.
+func is_revealed_defense(id: int) -> bool:
 	return _views.has(id) and sim.is_revealed(id) and catalog.battle_class(_types[id]) == Catalog.CLASS_DEFENSE
 
 
@@ -1740,7 +1740,7 @@ func units_lent(unit: String) -> int:
 
 ## Where a shot leaves building `id`: its next muzzle socket (its weapon record's sockets in turn, as
 ## many as its model has), kicking an aiming head back by the record's `recoil` (BuildingView.fired),
-## or its centre MUZZLE_SHARE of its height up when it has none.
+## or its center MUZZLE_SHARE of its height up when it has none.
 func _muzzle(id: int) -> Vector3:
 	var view: BuildingView = _views.get(id)
 	var sockets := _weapons[id].sockets
@@ -1753,8 +1753,8 @@ func _muzzle(id: int) -> Vector3:
 		var at := view.socket_point(sockets[k])
 		view.fired(_clock, _weapons[id].recoil)
 		return at
-	var centre: Vector2 = _centres.get(id, Vector2.ZERO)
-	return Vector3(centre.x, _muzzles.get(id, 1.0), centre.y)
+	var center: Vector2 = _centers.get(id, Vector2.ZERO)
+	return Vector3(center.x, _muzzles.get(id, 1.0), center.y)
 
 
 ## A field point's ground point in world x and z.

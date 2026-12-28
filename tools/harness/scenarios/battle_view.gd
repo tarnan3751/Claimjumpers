@@ -22,8 +22,8 @@ extends HarnessScenario
 ## (speed 0) and measured at the widest zoom in a MEASURE window (_measure): the draw calls,
 ## primitives and render CPU time a frame against the Cost ceilings, the slowest frame's process
 ## time, the frame rate and the units drawn. At tick 200, through the tray's ability cards (two of each
-## ability brought, ABILITIES_EACH): the orbital strike on the nearest defence, its marker, its bolt
-## from the sky, its blast and its smoke a few ticks after shot and the defence's hull down; an EMP burst on the standing defence farthest from the army, disabled in the sim
+## ability brought, ABILITIES_EACH): the orbital strike on the nearest defense, its marker, its bolt
+## from the sky, its blast and its smoke a few ticks after shot and the defense's hull down; an EMP burst on the standing defense farthest from the army, disabled in the sim
 ## and dimmed; a repair swarm on a living unit, its dome shot; the Ranger's card selected again.
 ## The top bar is checked against the sim; the speed
 ## button takes the battle to 2x; at tick 1,000 End asks (a real touch beside it, the kept Ranger
@@ -241,7 +241,7 @@ func run(main: MainScript) -> void:
 	check(view.sim.unit_count() == n + BY_HUD and view.units.drawn() > 0,
 		"all %d units but the one kept back deployed (%d), %d drawn" % [n + BY_HUD, view.sim.unit_count(),
 		view.units.drawn()])
-	# Every type but the Ranger is down to none: its card grey with "×0", never selected.
+	# Every type but the Ranger is down to none: its card gray with "×0", never selected.
 	var spent := 0
 	for unit: String in brought:
 		if unit != "ranger" and hud.is_card_spent(unit) and hud.card_count(unit) == "×0" and not hud.is_card_selected(unit):
@@ -410,7 +410,7 @@ func run(main: MainScript) -> void:
 	await _victory(main)
 
 
-## A victory with one unit type: the practice setup's defence cut to its Command Center, which
+## A victory with one unit type: the practice setup's defense cut to its Command Center, which
 ## VICTORY_ARMY knocks down for all three stars. The result: "VICTORY", three stars, "LOOT", one
 ## tile, and the checks of _check_result.
 func _victory(main: MainScript) -> void:
@@ -431,13 +431,13 @@ func _victory(main: MainScript) -> void:
 	view.finished.connect(func(_setup: Dictionary, _result: Dictionary) -> void: _finished = true)
 	await frames(2)
 	var unit: String = VICTORY_ARMY.keys()[0]
-	var centre := Vector2(BattleMath.whole(kept[0]["cell"][0]), BattleMath.whole(kept[0]["cell"][1]))
+	var center := Vector2(BattleMath.whole(kept[0]["cell"][0]), BattleMath.whole(kept[0]["cell"][1]))
 	var cell := Vector2i(-1, -1)
 	for y: int in catalog.grid_size.y:
 		for x: int in catalog.grid_size.x:
 			var at := Vector2i(x, y)
 			if not view.is_masked(at) and view.sim.is_deploy_cell(at) \
-					and (cell.x < 0 or Vector2(at).distance_to(centre) < Vector2(cell).distance_to(centre)):
+					and (cell.x < 0 or Vector2(at).distance_to(center) < Vector2(cell).distance_to(center)):
 				cell = at
 	var refused := 0
 	for k: int in int(VICTORY_ARMY[unit]):
@@ -533,8 +533,8 @@ func _pictures(hud: BattleHud, units: PackedStringArray) -> void:
 		waited += 1
 
 
-## Through the tray's ability cards: the strike cast on a standing defence (its marker, then its blast,
-## the defence's hull down after it lands), an EMP burst on the farthest (it dims, disabled in the sim),
+## Through the tray's ability cards: the strike cast on a standing defense (its marker, then its blast,
+## the defense's hull down after it lands), an EMP burst on the farthest (it dims, disabled in the sim),
 ## and a repair swarm on a living unit (its dome); each card counts down, and selecting an ability
 ## lets the unit type go and hides the red zone.
 func _cast_abilities(main: MainScript, view: BattleView, hud: BattleHud) -> void:
@@ -543,18 +543,18 @@ func _cast_abilities(main: MainScript, view: BattleView, hud: BattleHud) -> void
 	for ability: String in brought:
 		check(hud.ability_card(ability).is_visible_in_tree() and hud.ability_count(ability) == "×%d" % ABILITIES_EACH,
 			"%s's card shows ×%d (%s)" % [ability, ABILITIES_EACH, hud.ability_count(ability)])
-	var defences := _standing_defences(main, view)
-	check(defences.size() >= 2, "%d defences stand" % defences.size())
-	if defences.size() < 2:
+	var defenses := _standing_defenses(main, view)
+	check(defenses.size() >= 2, "%d defenses stand" % defenses.size())
+	if defenses.size() < 2:
 		return
 	view.speed = 1
 	# The strike.
-	var target: int = defences[0]
+	var target: int = defenses[0]
 	var hp := view.sim.building_hp(target)
 	hud.ability_card("orbital_strike").pressed.emit()
 	check(view.cast_ability == "orbital_strike" and view.deploy_unit == "" and view.field.deploy_strength() == 0.0,
 		"the strike's card selects it, the unit let go and the red zone hidden")
-	var at := _centre(main, view, target)
+	var at := _center(main, view, target)
 	zoom_to(main, CLOSE_ZOOM, at)
 	var tick := view.sim.tick
 	view.input.tapped.emit(main.camera.unproject_position(at))
@@ -570,12 +570,12 @@ func _cast_abilities(main: MainScript, view: BattleView, hud: BattleHud) -> void
 	await screenshot("strike-after")
 	check(view.sim.is_destroyed(target) or view.sim.building_hp(target) < hp, "the strike landed: hull %d of %d"
 		% [view.sim.building_hp(target), hp])
-	# The EMP burst, on the standing defence farthest from the army, chosen now: one near it can
+	# The EMP burst, on the standing defense farthest from the army, chosen now: one near it can
 	# fall to the units while the strike lands.
-	defences = _standing_defences(main, view)
-	var turret: int = defences[defences.size() - 1]
+	defenses = _standing_defenses(main, view)
+	var turret: int = defenses[defenses.size() - 1]
 	hud.ability_card("emp_burst").pressed.emit()
-	at = _centre(main, view, turret)
+	at = _center(main, view, turret)
 	zoom_to(main, CLOSE_ZOOM, at)
 	view.input.tapped.emit(main.camera.unproject_position(at))
 	await _until_tick(view, view.sim.tick + 2)
@@ -604,24 +604,24 @@ func _cast_abilities(main: MainScript, view: BattleView, hud: BattleHud) -> void
 	check(view.deploy_unit == "ranger" and view.cast_ability == "", "the Ranger's card takes the selection back")
 
 
-## The standing, drawn defences, the nearest the first group's point first.
-func _standing_defences(main: MainScript, view: BattleView) -> Array[int]:
+## The standing, drawn defenses, the nearest the first group's point first.
+func _standing_defenses(main: MainScript, view: BattleView) -> Array[int]:
 	var found: Array[int] = []
 	var near := main.base_view.cell_to_world(POINTS[0], 1)
 	for id: int in view.sim.building_ids():
-		if not view.sim.is_destroyed(id) and view.is_revealed_defence(id):
+		if not view.sim.is_destroyed(id) and view.is_revealed_defense(id):
 			found.append(id)
 	found.sort_custom(func(a: int, b: int) -> bool:
-		return _centre(main, view, a).distance_to(near) < _centre(main, view, b).distance_to(near))
+		return _center(main, view, a).distance_to(near) < _center(main, view, b).distance_to(near))
 	return found
 
 
-## Building `id`'s centre on the ground.
-func _centre(_main: MainScript, view: BattleView, id: int) -> Vector3:
-	return view.building_centre(id)
+## Building `id`'s center on the ground.
+func _center(_main: MainScript, view: BattleView, id: int) -> Vector3:
+	return view.building_center(id)
 
 
-## The screen point of `cell`'s centre on the battle's field.
+## The screen point of `cell`'s center on the battle's field.
 func _screen(main: MainScript, view: BattleView, cell: Vector2i) -> Vector2:
 	return main.camera.unproject_position(view.field.cell_to_world(cell, 1))
 

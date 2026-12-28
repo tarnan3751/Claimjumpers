@@ -13,12 +13,12 @@ extends RefCounted
 static var ORANGE := Parts.surf("orange")
 static var ORANGE_ROUND := Figures.ARMY_PLATE
 ## The army orange on the flat layer, for the small plates (under 0.4 across): the plate layer's
-## seams fall on a part's middle at any repeat, since a part's UVs start from its centre. The
+## seams fall on a part's middle at any repeat, since a part's UVs start from its center. The
 ## titan's leg plates take the plate layer at two repeats a unit, so their seams read as panels.
 static var ORANGE_FINE := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.ARMY)
 static var ORANGE_LEG := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.ARMY, 2.0)
-## The dune runner's tyres: dark hull, smooth, so they read as rubber.
-static var TYRE := Parts.HULL_DARK_ROUND
+## The dune runner's tires: dark hull, smooth, so they read as rubber.
+static var TIRE := Parts.HULL_DARK_ROUND
 ## The dune runner's headlamps: a warm white glow, unlit, at every tier, so they read as lamps and
 ## not as more muzzles.
 static var HEADLAMP := Surf.make(MaterialKit.Layer.GLOW, Color("fff1c4"), 1.0, Surf.UNLIT, true)
@@ -31,7 +31,7 @@ static var HEADLAMP := Surf.make(MaterialKit.Layer.GLOW, Color("fff1c4"), 1.0, S
 const RUNNER_WHEEL := 0.15
 const RUNNER_RECOIL := 0.12
 
-## The dune runner: an open four-wheel buggy, a tier-hull chamfered hull on four big dark tyres with
+## The dune runner: an open four-wheel buggy, a tier-hull chamfered hull on four big dark tires with
 ## broad hub caps, its deck plates (UnitModels.deck) where the camera sees them: a long fender along
 ## each side over the wheels, beside the seat, and a rear deck round the engine block. An orange
 ## bonnet and roll cage, an engine block of the tier's panels with two glowing exhausts behind, a
@@ -71,7 +71,7 @@ static func _engine_block(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
 			UnitModels.euler(xf, Vector3(-90, 0, 0)))
 
 
-## A wheel on the hub pivot `xf`, its axle along the pivot's +Y (outwards): a chunky dark tyre of
+## A wheel on the hub pivot `xf`, its axle along the pivot's +Y (outward): a chunky dark tire of
 ## `radius` and `width`, rounded at its shoulders and open on its inner face, which the hull hides,
 ## a broad flat hub cap of the tier's trim on its outer face and an orange bar across the cap, so
 ## the wheel shows it turning.
@@ -80,16 +80,16 @@ static func _wheel(m: LowPolyMesh, xf: Transform3D, radius: float, width: float,
 	m.lathe(PackedVector2Array([
 		Vector2(radius * 0.9, -half), Vector2(radius, -half + width * 0.15),
 		Vector2(radius, half - width * 0.15), Vector2(radius * 0.9, half), Vector2(radius * 0.45, half),
-	]), 10, xf.origin, TYRE, UnitModels.euler(xf))
+	]), 10, xf.origin, TIRE, UnitModels.euler(xf))
 	m.dome(radius * 0.7, width * 0.14, 10, 2, xf * Vector3(0, half - 0.004, 0), UnitModels.trim(tier, true),
 		UnitModels.euler(xf))
 	m.box(Vector3(radius * 1.3, width * 0.16, radius * 0.26), xf * Vector3(0, half + width * 0.02, 0), ORANGE_FINE,
 		UnitModels.euler(xf))
 
 
-## The steering wheel at `centre`, between the driver's hands: a gunmetal hoop tilted towards it.
-static func _steering_wheel(m: LowPolyMesh, centre: Vector3) -> void:
-	Parts.torus(m, 0.045, 0.012, 8, 3, centre + Vector3(0, -0.01, 0), Parts.GUNMETAL, Vector3(-62, 0, 0))
+## The steering wheel at `center`, between the driver's hands: a gunmetal hoop tilted toward it.
+static func _steering_wheel(m: LowPolyMesh, center: Vector3) -> void:
+	Parts.torus(m, 0.045, 0.012, 8, 3, center + Vector3(0, -0.01, 0), Parts.GUNMETAL, Vector3(-62, 0, 0))
 
 
 ## The roll cage: an orange hoop over the seat braced back to the tail and the pintle twin gun
@@ -136,7 +136,7 @@ static func _twin_gun(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
 const WALKER_RECOIL := 0.15
 const TITAN_RECOIL := 0.25
 
-## The siege walker: an armoured biped, a tier-hull chamfered hull with an orange chest band at
+## The siege walker: an armored biped, a tier-hull chamfered hull with an orange chest band at
 ## every tier, on two thick
 ## digitigrade legs with orange hip caps and thigh plates, knee joints and broad feet; a big gun arm
 ## on each side with twin barrels in a shroud; a colonist pilot sunk in the top behind a glass
@@ -375,7 +375,7 @@ static func _titan_leg(m: LowPolyMesh, xf: Transform3D, side: float, tier: int) 
 	m.rig2 = Vector4.ZERO
 
 
-## An armour plate of `surface` (an orange) along a leg segment from `from` to `to`, `width` across
+## An armor plate of `surface` (an orange) along a leg segment from `from` to `to`, `width` across
 ## and standing `out` in front of the segment's axis.
 static func _leg_plate(m: LowPolyMesh, from: Vector3, to: Vector3, width: float, out: float, surface: Surf) -> void:
 	var along := to - from

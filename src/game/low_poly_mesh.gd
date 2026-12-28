@@ -6,7 +6,7 @@ extends RefCounted
 ## MaterialKit.ink(). Both are unindexed triangle lists. A triangle with no area (a part collapsed
 ## to a line) is never emitted; `degenerates` counts them.
 ##
-## A part is placed by `pos`, the centre of its base (an orb's centre), and `rot`, Euler
+## A part is placed by `pos`, the center of its base (an orb's center), and `rot`, Euler
 ## degrees applied Z, then X, then Y (Godot's default order); its size arguments scale it.
 ## Round parts are lathes: a profile of (radius, height) points spun around +Y in `sides`
 ## steps. Bottom faces are left out of boxes and lathes, since the camera always looks down on
@@ -17,7 +17,7 @@ extends RefCounted
 ## Surf's uv_scale, so a texture repeat covers one world unit by default. Round parts take U
 ## from the angle around their axis (a whole number of repeats around, so bands wrap) and V
 ## from the distance along the profile, or from the radius on a cap or a disc. UV2 carries the
-## layer and the flags, the vertex colour the tint and, in its alpha, the phase. A flat part
+## layer and the flags, the vertex color the tint and, in its alpha, the phase. A flat part
 ## has a normal per face; a smooth part averages the normals of its faces that meet at less than
 ## SMOOTH_ANGLE, so curves shade smoothly while caps and chamfers stay hard.
 ##
@@ -124,7 +124,7 @@ var ink: float = 1.0
 ## it back after.
 var flags: int = 0
 ## A tint the parts added from now on take in place of their own (Surf.tint), as `ink` is kept:
-## none (alpha 0), but where a caller paints a whole figure one colour, a hologram's.
+## none (alpha 0), but where a caller paints a whole figure one color, a hologram's.
 var tint := Color(0, 0, 0, 0)
 ## A card's picture's body (ModelPreview): the foundation pad is left out (Parts.foundation), so the
 ## picture is the building, not its slab.
@@ -222,12 +222,12 @@ func vertex_count() -> int:
 	return _vertices.size()
 
 
-## Points the normals of every vertex from `from` on straight out from `centre`: a round part (a
+## Points the normals of every vertex from `from` on straight out from `center`: a round part (a
 ## smoke puff, Parts.puffs) whose faces the smoothing leaves hard, so a push along its normals (SWELL)
-## grows it about its centre as one ball.
-func round_normals(from: int, centre: Vector3) -> void:
+## grows it about its center as one ball.
+func round_normals(from: int, center: Vector3) -> void:
 	for i: int in range(from, _vertices.size()):
-		var out := _vertices[i] - centre
+		var out := _vertices[i] - center
 		if out.length() > 0.0:
 			_normals[i] = out.normalized()
 
@@ -288,7 +288,7 @@ func holo_arrays() -> Array:
 	return _select(true) if _has_holo() else []
 
 
-## The opaque body's surface arrays (vertex, normal, UV, UV2, colour, and the motions' CUSTOM0 and
+## The opaque body's surface arrays (vertex, normal, UV, UV2, color, and the motions' CUSTOM0 and
 ## CUSTOM3 when a part moves), for a caller that merges meshes itself (WallMesh); HOLO parts are left
 ## out.
 func to_arrays() -> Array:
@@ -352,7 +352,7 @@ static func outline_mesh(arrays: Array) -> ArrayMesh:
 	return mesh
 
 
-## The outline's surface arrays (vertex, normal, each part's UV2 and colour, which carry the flags
+## The outline's surface arrays (vertex, normal, each part's UV2 and color, which carry the flags
 ## and the phase, so the ink shader moves the outline with a bobbing or jittering part, its
 ## UV, which carries its line's thinning, (1 - ink, 0), the motions' CUSTOM0 and CUSTOM3 when a part
 ## moves and the rigs' CUSTOM1 and CUSTOM2 when a part is rigged); empty when no part is outlined.
@@ -460,7 +460,7 @@ static func stamp_motion(arrays: Array, pivot: Vector3, motion: Motion) -> void:
 
 
 ## Surface arrays that are `into` followed by `more` (both of the kit's layout: vertex, normal, UV,
-## UV2 and colour, the outline's or the body's, and any custom channels), the custom channels
+## UV2 and color, the outline's or the body's, and any custom channels), the custom channels
 ## that only one carries filled with zeros for the other's vertices. `into` may be empty. Neither
 ## is changed.
 static func append_arrays(into: Array, more: Array) -> Array:
@@ -568,12 +568,12 @@ static func turn(offset: Vector3, rot: Vector3) -> Vector3:
 
 # --- Faces -----------------------------------------------------------------------
 
-## A muzzle flash: a star of `points` points `radius` across round `centre`, its inner corners
+## A muzzle flash: a star of `points` points `radius` across round `center`, its inner corners
 ## INNER_STAR of the way out, built flat in the mesh's XY plane with each corner's offset from the
-## centre in its UV (built STAR_BUILT of its size), flagged Surf.STAR: the shaders put every corner on the centre, pose the centre
+## center in its UV (built STAR_BUILT of its size), flagged Surf.STAR: the shaders put every corner on the center, pose the center
 ## with its part and open the star by its offsets facing the camera, as far as the shot's flash says
 ## (nothing between shots). Never outlined; give it an unlit surface.
-func star(centre: Vector3, radius: float, points: int, surf: Surf) -> void:
+func star(center: Vector3, radius: float, points: int, surf: Surf) -> void:
 	var own := flags
 	flags |= Surf.STAR
 	for k: int in points:
@@ -586,7 +586,7 @@ func star(centre: Vector3, radius: float, points: int, surf: Surf) -> void:
 				var swap := a
 				a = b
 				b = swap
-			_emit(centre, centre + Vector3(a.x, a.y, 0.0) * STAR_BUILT, centre + Vector3(b.x, b.y, 0.0) * STAR_BUILT,
+			_emit(center, center + Vector3(a.x, a.y, 0.0) * STAR_BUILT, center + Vector3(b.x, b.y, 0.0) * STAR_BUILT,
 				Vector2.ZERO, a, b, Vector3.BACK, surf, true)
 	flags = own
 
@@ -668,7 +668,7 @@ func box(size: Vector3, pos: Vector3, surf: Surf, rot: Vector3 = Vector3.ZERO) -
 	_finish(start, surf)
 
 
-## A box whose top and vertical edges are bevelled `chamfer` wide; its bottom edges stay square,
+## A box whose top and vertical edges are beveled `chamfer` wide; its bottom edges stay square,
 ## since a part stands on something. 30 triangles.
 func box_chamfered(size: Vector3, chamfer: float, pos: Vector3, surf: Surf,
 		rot: Vector3 = Vector3.ZERO) -> void:
@@ -678,11 +678,11 @@ func box_chamfered(size: Vector3, chamfer: float, pos: Vector3, surf: Surf,
 	var hz := size.z * 0.5
 	var top := size.y
 	var shoulder := size.y - chamfer
-	var centre := Vector3(0, size.y * 0.5, 0)
+	var center := Vector3(0, size.y * 0.5, 0)
 	_face_out(PackedVector3Array([
 		Vector3(-hx + chamfer, top, -hz + chamfer), Vector3(-hx + chamfer, top, hz - chamfer),
 		Vector3(hx - chamfer, top, hz - chamfer), Vector3(hx - chamfer, top, -hz + chamfer),
-	]), centre, xf, surf)
+	]), center, xf, surf)
 	# Each side: its face, the bevel above it, and the bevel and the corner after it, going
 	# round in the order of `sides`.
 	var sides: Array[Vector2] = [Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1), Vector2(-1, 1)]
@@ -694,30 +694,30 @@ func box_chamfered(size: Vector3, chamfer: float, pos: Vector3, surf: Surf,
 			_face_out(PackedVector3Array([
 				Vector3(s.x * hx, 0, s.y * (hz - chamfer)), Vector3(s.x * hx, shoulder, s.y * (hz - chamfer)),
 				Vector3(s.x * hx, shoulder, n.y * (hz - chamfer)), Vector3(s.x * hx, 0, n.y * (hz - chamfer)),
-			]), centre, xf, surf)
+			]), center, xf, surf)
 			_face_out(PackedVector3Array([
 				Vector3(s.x * hx, shoulder, s.y * (hz - chamfer)), Vector3(s.x * (hx - chamfer), top, s.y * (hz - chamfer)),
 				Vector3(s.x * (hx - chamfer), top, n.y * (hz - chamfer)), Vector3(s.x * hx, shoulder, n.y * (hz - chamfer)),
-			]), centre, xf, surf)
+			]), center, xf, surf)
 		else:
 			# A side facing +Z or -Z.
 			_face_out(PackedVector3Array([
 				Vector3(s.x * (hx - chamfer), 0, s.y * hz), Vector3(s.x * (hx - chamfer), shoulder, s.y * hz),
 				Vector3(n.x * (hx - chamfer), shoulder, s.y * hz), Vector3(n.x * (hx - chamfer), 0, s.y * hz),
-			]), centre, xf, surf)
+			]), center, xf, surf)
 			_face_out(PackedVector3Array([
 				Vector3(s.x * (hx - chamfer), shoulder, s.y * hz), Vector3(s.x * (hx - chamfer), top, s.y * (hz - chamfer)),
 				Vector3(n.x * (hx - chamfer), top, s.y * (hz - chamfer)), Vector3(n.x * (hx - chamfer), shoulder, s.y * hz),
-			]), centre, xf, surf)
+			]), center, xf, surf)
 	for s: Vector2 in sides:
 		_face_out(PackedVector3Array([
 			Vector3(s.x * hx, 0, s.y * (hz - chamfer)), Vector3(s.x * hx, shoulder, s.y * (hz - chamfer)),
 			Vector3(s.x * (hx - chamfer), shoulder, s.y * hz), Vector3(s.x * (hx - chamfer), 0, s.y * hz),
-		]), centre, xf, surf)
+		]), center, xf, surf)
 		_face_out(PackedVector3Array([
 			Vector3(s.x * (hx - chamfer), top, s.y * (hz - chamfer)), Vector3(s.x * hx, shoulder, s.y * (hz - chamfer)),
 			Vector3(s.x * (hx - chamfer), shoulder, s.y * hz),
-		]), centre, xf, surf)
+		]), center, xf, surf)
 	_finish(start, surf)
 
 
@@ -786,7 +786,7 @@ func dome(radius: float, height: float, sides: int, rings: int, pos: Vector3, su
 	lathe(profile, sides, pos, surf, rot, from_deg, to_deg)
 
 
-## A sphere centred on `pos`, in `rings` bands from pole to pole.
+## A sphere centered on `pos`, in `rings` bands from pole to pole.
 func orb(radius: float, sides: int, rings: int, pos: Vector3, surf: Surf,
 		rot: Vector3 = Vector3.ZERO) -> void:
 	var profile := PackedVector2Array([Vector2(0, -radius)])
@@ -828,8 +828,8 @@ func disc(radius: float, sides: int, pos: Vector3, surf: Surf,
 
 
 ## Spins `profile` (x = radius, y = height, from the bottom outside up) around +Y. A point at
-## radius 0 closes the shape: a flat cap when it is level with its neighbour, else an apex.
-## Given `from_deg` and `to_deg` less than a turn apart (degrees from +X towards +Z, as
+## radius 0 closes the shape: a flat cap when it is level with its neighbor, else an apex.
+## Given `from_deg` and `to_deg` less than a turn apart (degrees from +X toward +Z, as
 ## Parts.around), it sweeps only that arc, in as many of the `sides` steps as the arc spans, and
 ## closes each end with a flat face: the profile, closed through the axis when one of its ends
 ## is on it (keep that section convex). U still comes from the angle.
@@ -961,22 +961,22 @@ func _face(corners: PackedVector3Array, xf: Transform3D, surf: Surf) -> void:
 		_tri(xf * corners[0], xf * corners[i], xf * corners[i + 1], uvs[0], uvs[i], uvs[i + 1], surf, false)
 
 
-## A face of a convex part, turned to face away from `centre` whatever order its corners are in.
-func _face_out(corners: PackedVector3Array, centre: Vector3, xf: Transform3D, surf: Surf) -> void:
+## A face of a convex part, turned to face away from `center` whatever order its corners are in.
+func _face_out(corners: PackedVector3Array, center: Vector3, xf: Transform3D, surf: Surf) -> void:
 	var middle := Vector3.ZERO
 	for corner: Vector3 in corners:
 		middle += corner / corners.size()
-	if _newell(corners).dot(middle - centre) < 0.0:
+	if _newell(corners).dot(middle - center) < 0.0:
 		corners.reverse()
 	_face(corners, xf, surf)
 
 
-## A flat polygon of `sides` facing up at `height`, as a fan from its centre with polar UVs
+## A flat polygon of `sides` facing up at `height`, as a fan from its center with polar UVs
 ## (U around, V the radius): a lathe's cap or a disc. Its faces stay hard in a smooth part. A
 ## partial lathe's cap spans only its arc, `span` radians from `from`, in `sides` steps.
 func _fan(radius: float, height: float, sides: int, xf: Transform3D, surf: Surf, repeats: int,
 		from: float = 0.0, span: float = TAU) -> void:
-	var centre := Vector3(0, height, 0)
+	var center := Vector3(0, height, 0)
 	var v := radius * surf.uv_scale
 	var u_from := repeats * (from / TAU)
 	var u_span := repeats * (span / TAU)
@@ -985,7 +985,7 @@ func _fan(radius: float, height: float, sides: int, xf: Transform3D, surf: Surf,
 		var a1 := from + span * (j + 1) / sides
 		var u0 := u_from + u_span * j / sides
 		var u1 := u_from + u_span * (j + 1) / sides
-		_tri(xf * centre, xf * Vector3(radius * cos(a1), height, radius * sin(a1)),
+		_tri(xf * center, xf * Vector3(radius * cos(a1), height, radius * sin(a1)),
 			xf * Vector3(radius * cos(a0), height, radius * sin(a0)),
 			Vector2((u0 + u1) * 0.5, 0.0), Vector2(u1, v), Vector2(u0, v), surf, true)
 
@@ -1023,10 +1023,10 @@ func _emit(a: Vector3, b: Vector3, c: Vector3, uv_a: Vector2, uv_b: Vector2, uv_
 	_uv2s.append(uv2)
 	# The phase in 254 steps, a quarter step up so the 8-bit store keeps the byte whether it
 	# rounds or truncates; surf_phase (effects.gdshaderinc) decodes it.
-	var colour := Color(surf.tint if tint.a == 0.0 else tint, (roundi(surf.phase * 254.0) + 0.25) / 255.0)
-	_colors.append(colour)
-	_colors.append(colour)
-	_colors.append(colour)
+	var color := Color(surf.tint if tint.a == 0.0 else tint, (roundi(surf.phase * 254.0) + 0.25) / 255.0)
+	_colors.append(color)
+	_colors.append(color)
+	_colors.append(color)
 	_face_normals.append(normal)
 	_outlined.append(1 if surf.outline and ((surf.flags | flags) & Surf.NO_OUTLINE) == 0 else 0)
 	_hard.append(1 if hard else 0)

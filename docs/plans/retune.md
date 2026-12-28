@@ -77,8 +77,8 @@ The Command Center level of a unit level is the one its lab level needs (`requir
   9 h, 12 h, 18 h, 24 h.
 - **Hull and damage** (the beatability lever, §4): ×0.85 up to Command Center 3, then ×1.35,
   ×1.6, ×1.45, ×1.3, ×1.3, ×1.28 and ×1.25 at 4 to 10, rounded, each level at least 5% above
-  the one before. The development curve grew about ×1.12 a level against the defences' ×1.2, and
-  lagged the five defence types Command Center 5 opens; the defences were left alone because
+  the one before. The development curve grew about ×1.12 a level against the defenses' ×1.2, and
+  lagged the five defense types Command Center 5 opens; the defenses were left alone because
   they also defend players' bases in PvP, and the bands because an outpost should look like a
   real base.
 
@@ -203,7 +203,7 @@ Milestone 3's tuning.
 
 No save format changes. Timers in flight (`finish_at`, a queue head's `done_at` or `left`,
 `research_done_at`, the sector's `last_scan`) finish at their saved times; the new times apply
-from the next start. A unit or ability queued before the retune and cancelled after it is
+from the next start. A unit or ability queued before the retune and canceled after it is
 refunded at the tuned price of the level it was paid at (`core-economy.md`, **Cancel**).
 
 ## 6. Findings left for other briefs

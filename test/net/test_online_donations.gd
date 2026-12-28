@@ -5,7 +5,7 @@ extends TestCase
 
 const Loopback := preload("res://test/support/loopback.gd")
 const World := preload("res://test/support/online_world.gd")
-const EMBLEM := {"shape": 1, "colour": 2}
+const EMBLEM := {"shape": 1, "color": 2}
 const LOSE := FaultPlan.Outcome.LOSE
 const FAIL := FaultPlan.Outcome.FAIL
 const NONE := FaultPlan.Outcome.NONE
@@ -284,7 +284,7 @@ func test_a_gift_as_the_base_moves_on() -> void:
 			var objects := OnlineObjects.new(host.storage)
 			var base := objects.read("base", user, user)
 			var state := BaseState.from_dict(bob.state.catalog, base)
-			var event := {"op": "defence_loss", "seq": state.online_seq + 1, "attack_id": "x", "loot": {"metal": 5}}
+			var event := {"op": "defense_loss", "seq": state.online_seq + 1, "attack_id": "x", "loot": {"metal": 5}}
 			state.apply(event, state.now)
 			objects.commit([{"collection": "base", "key": user, "user_id": user, "value": BaseSnapshot.stored_state(state, base["rev"] + 1, base["device"])}],
 				[{"user_id": user, "event": event}], at)
@@ -386,7 +386,7 @@ func test_a_gift_between_two_askings_of_a_take_over() -> void:
 		bob.client.donations.give(user, request["asked_at"], {"melee": 4})
 		bob.idle()
 		assert_eq(bob.heard, ["give"] as Array[String], how)
-		_event(user, {"op": "defence_loss", "attack_id": "x", "loot": {"metal": 30}})
+		_event(user, {"op": "defense_loss", "attack_id": "x", "loot": {"metal": 30}})
 		var metal := ann.state.resources["metal"]
 		if how == "in the next":
 			ann.end()
@@ -464,7 +464,7 @@ func test_a_take_over_the_game_was_closed_on() -> void:
 func test_a_take_over_the_game_was_closed_on_after_a_lost_copy() -> void:
 	var user := ann.user()
 	for i: int in 5:
-		_event(user, {"op": "defence_loss", "attack_id": "x%d" % i, "loot": {"metal": 1}})
+		_event(user, {"op": "defense_loss", "attack_id": "x%d" % i, "loot": {"metal": 1}})
 	ann.beat()
 	for collection: String in ["base", "inbox"]:
 		net.server._host.storage.remove(collection, user, user)

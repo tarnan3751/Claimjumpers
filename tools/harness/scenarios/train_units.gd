@@ -3,7 +3,7 @@ extends HarnessScenario
 ## Research Lab at their top level, the Hangars built): a Cadet Academy selected by a tap, its
 ## info panel reading the army's housing and its Train opening the army panel, whose header reads
 ## it too; two Rangers and a Breacher queued from the cards (the first by a real touch), paid for
-## and shown in the queue strip; the newest Ranger cancelled from the strip and refunded; the head
+## and shown in the queue strip; the newest Ranger canceled from the strip and refunded; the head
 ## counted down by the game's tick; the first Ranger trained and housed, on the header's housing
 ## line.
 ## Then the Research Lab selected, which closes the training panel, its Research opening the
@@ -18,7 +18,7 @@ extends HarnessScenario
 ## behind it), a Ranger refused for want of room; the panel's close button back to the info panel
 ## with the academy still selected; and Build and Expedition hidden while the panel is open, back
 ## after each way of closing it (its close button, a deselection, another building selected, and
-## placing begun, then cancelled). On the template every card on the training and research pages
+## placing begun, then canceled). On the template every card on the training and research pages
 ## keeps its cost row inside its border, and every queue entry's cancel is a 56 px touch target or
 ## more. Checks go through BaseState; the screenshots show the look. Each step's sound is checked
 ## as it plays (Audio.play_count): the academy's and the lab's voices, Train's tap and the panel's
@@ -105,11 +105,11 @@ func run(main: MainScript) -> void:
 	heard = heard_counts(main)
 	hud.queue_entry(1).pressed.emit()
 	await frames(2)
-	check_heard(main, heard, &"queue_refund", 1, "a queued Ranger cancelled")
-	check_heard(main, heard, &"toast_info", 0, "a queued Ranger cancelled")
+	check_heard(main, heard, &"queue_refund", 1, "a queued Ranger canceled")
+	check_heard(main, heard, &"toast_info", 0, "a queued Ranger canceled")
 	queued = PackedStringArray(["ranger", "breacher"])
 	check(state.queue_of(academy.id) == queued and hud.queue_shown() == queued,
-		"cancelling a Ranger leaves %s" % ", ".join(state.queue_of(academy.id)))
+		"canceling a Ranger leaves %s" % ", ".join(state.queue_of(academy.id)))
 	check(state.resources["crystal"] - crystal_queued == _train_cost(state, "ranger"),
 		"the Ranger was refunded %d crystal" % (state.resources["crystal"] - crystal_queued))
 	check(hud.toast_text() == "Refunded" and hud.toast_kind() == Hud.ToastKind.INFO,
@@ -297,7 +297,7 @@ func _fresh_academy(main: MainScript) -> void:
 	check(not hud.is_training_open() and not hud.build_button().visible, "placing closed the panel; Build stays hidden while placing")
 	main.placement.cancel_place()
 	await frames(2)
-	_check_build_back(hud, "placing cancelled")
+	_check_build_back(hud, "placing canceled")
 
 
 ## Selects `academy` and opens its training page; Build and Expedition hide.
@@ -375,7 +375,7 @@ func _focus(main: MainScript, building: BuildingState) -> void:
 	zoom_to(main, ZOOM, at, FOCUS)
 
 
-## A building other than `skip` whose footprint's centre is on the screen above `top`, clear of
+## A building other than `skip` whose footprint's center is on the screen above `top`, clear of
 ## the top bar.
 func _building_above(main: MainScript, top: float, skip: int) -> BuildingState:
 	var screen := main.get_viewport().get_visible_rect().size

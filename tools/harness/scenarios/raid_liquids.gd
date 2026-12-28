@@ -7,7 +7,7 @@ extends HarnessScenario
 ## Checked, headless too: every liquid is one surface on liquid.gdshader with the water's marks (a
 ## cloud sea's, its deep), the home has none; a gas giant stands a cloud sea (_check_sea: the
 ## catalog's sheet at its size, the sea's picture), and no other land one. A headless run draws
-## nothing, so the sea itself (its pictures, its colours, its place on the screen) is checked only
+## nothing, so the sea itself (its pictures, its colors, its place on the screen) is checked only
 ## rendered.
 ##
 ## Rendered, for SEEDS and the hardest seas and skies over SCAN seeds (the most orange sea, the
@@ -62,7 +62,7 @@ const FRAME_SHARE := 1.5
 const COST_SETTLE := 20
 const COST_FRAMES := 120
 const BUDGET_ROUNDS := 7
-## The void's colour while it is counted (the sky swapped for it), and how many pixels of it a
+## The void's color while it is counted (the sky swapped for it), and how many pixels of it a
 ## land's views may show in all.
 const VOID := Color(1, 0, 1)
 const VOID_PIXELS := 0
@@ -236,7 +236,7 @@ func _extremes() -> Array[int]:
 	var best := {"orange": [0, -1.0], "pink": [0, -1.0], "dark": [0, -1.0], "pale": [0, -1.0]}
 	for seed_value: int in range(1, SCAN + 1):
 		var kind := PlanetModels.body_kind(seed_value)
-		var sea: Color = PlanetModels.ground_colours(seed_value)[0]
+		var sea: Color = PlanetModels.ground_colors(seed_value)[0]
 		var scores := {}
 		if kind == "ocean":
 			scores["orange"] = sea.ok_hsl_s * (1.0 - absf(angle_difference(sea.ok_hsl_h * TAU, 0.16 * TAU)) / PI)
@@ -283,7 +283,7 @@ static func _at_sea(view: BaseView) -> Vector3:
 ## frame with it hidden (the deep then shows where it was). The sea changes SEA_SHARE of the screen
 ## at least, so its quad draws and what it draws is not the deep; and LIT_SHARE of the screen at
 ## least is within LIT_NEAR of the top clouds' lit tone as CloudSea mixes it, so the walk paints the
-## palette's colours and the screen shows them as given.
+## palette's colors and the screen shows them as given.
 func _check_screen(main: MainScript, view: BaseView, kind: String, seed_value: int) -> void:
 	var sea := view.cloud_sea
 	check(sea.shown(), "%s %d: the cloud sea's pictures are drawn and it is on the screen" % [kind, seed_value])

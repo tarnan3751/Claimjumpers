@@ -147,7 +147,7 @@ func test_changed_signal_fires_on_success_only() -> void:
 	assert_eq(hits[0], 1)
 
 
-func test_clock_going_backwards_is_ignored() -> void:
+func test_clock_going_backward_is_ignored() -> void:
 	var state := Fixtures.new_base(1000)
 	state.advance_to(500)
 	assert_eq(state.now, 1000)
@@ -198,7 +198,7 @@ func test_save_from_before_the_third_resource_loads() -> void:
 	assert_eq(saved["version"], 8)
 
 
-func test_version_1_save_is_centred_on_a_grown_field() -> void:
+func test_version_1_save_is_centered_on_a_grown_field() -> void:
 	# A version 1 save was laid out on 40x40; on 48x48 every building moves by (4, 4), the two at
 	# the old field's far edge included, and nothing else changes.
 	var catalog := Fixtures.catalog_with_grid(Vector2i(48, 48))

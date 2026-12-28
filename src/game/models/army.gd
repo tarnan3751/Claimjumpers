@@ -21,14 +21,14 @@ extends RefCounted
 ## its level as a run of additions (`if level >= 3:` adds the second bay), so the levels of a
 ## type read as one building growing.
 
-## The army's surfaces: its orange accent and glow, the round and armoured hulls.
+## The army's surfaces: its orange accent and glow, the round and armored hulls.
 static var ORANGE := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.ARMY)
 static var ORANGE_ROUND := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.ARMY, 1.0, Surf.LIT, true)
 static var GLOW := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ARMY, 1.0, Surf.UNLIT, true)
 static var HULL_ROUND := Surf.make(MaterialKit.Layer.HULL, MaterialKit.HULL_LIGHT, 1.0, Surf.LIT, true)
 static var MID_ROUND := Surf.make(MaterialKit.Layer.HULL, MaterialKit.HULL_MID, 1.0, Surf.LIT, true)
-static var ARMOUR := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.HULL_MID)
-static var ARMOUR_ROUND := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.HULL_MID, 1.0, Surf.LIT, true)
+static var ARMOR := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.HULL_MID)
+static var ARMOR_ROUND := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.HULL_MID, 1.0, Surf.LIT, true)
 static var PLATE_LIGHT := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.HULL_LIGHT)
 static var DARK_PLATE := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.HULL_DARK)
 static var GOLD_ROUND := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.CORE_GOLD, 1.0, Surf.GLOSSY, true)
@@ -280,7 +280,7 @@ static func build_hangar(p: Parts, level: int) -> void:
 		_apron(p, level, deck)
 	# The control tower, taller from 6: a cream column banded orange under the cab.
 	var tower := Vector3(1.45, g, -1.65)
-	m.box_chamfered(Vector3(0.95, 0.3, 0.95), 0.06, tower, _plating(p.tier, ARMOUR))
+	m.box_chamfered(Vector3(0.95, 0.3, 0.95), 0.06, tower, _plating(p.tier, ARMOR))
 	var extra: Array[float] = [0.0, 0.45, 0.75, 1.05, 1.3, 1.4]
 	var shaft := 1.0 + 0.06 * level + extra[clampi(level - 5, 0, 5)]
 	m.prism(0.3, 0.25, shaft, 16, tower + Vector3(0, 0.3, 0), _plating(p.tier, HULL_ROUND, true))
@@ -345,7 +345,7 @@ static func _patrol(p: Parts, pad: Vector3) -> void:
 	var m := p.moving(pad, Motion.spin(Vector3.UP, PATROL_RATE))
 	m.detail = PATROL_DETAIL
 	m.flags = Surf.MARCH
-	# At -X a turn about +Y carries it towards +Z, the way it faces.
+	# At -X a turn about +Y carries it toward +Z, the way it faces.
 	var foot := Vector3(-PATROL_RADIUS, 0, 0)
 	var pose := Figures.neutral()
 	var j := Figures.joints(foot, 0.0, pose, Figures.PRIMARY_HEADS, PATROL_SCALE)
@@ -397,7 +397,7 @@ static func _apron(p: Parts, level: int, g: float) -> void:
 			Parts.landing_light(m, back, 0.075, CYAN_LAMP.phased(Parts.chase(lights - 2 - i, lights - 1)), housing)
 	var pad := Vector3(0.62, g, 1.94)
 	m.disc(0.42, 24, pad + Vector3(0, 0.002, 0), Parts.HAZARD)
-	m.disc(0.34, 24, pad + Vector3(0, 0.004, 0), _plating(p.tier, ARMOUR))
+	m.disc(0.34, 24, pad + Vector3(0, 0.004, 0), _plating(p.tier, ARMOR))
 	_parked_skiff(m, pad + Vector3(0, 0.004, 0), p.tier)
 	if level >= 9:
 		# Broad, so the level's step shows at the play camera.
@@ -442,7 +442,7 @@ static func _tower_dress(m: LowPolyMesh, foot: Vector3, shaft: float, level: int
 		var at := foot + Vector3(0, shaft * share, 0)
 		m.lathe(PackedVector2Array([
 			Vector2(0.28, 0), Vector2(0.48, 0.04), Vector2(0.48, 0.1), Vector2(0.27, 0.1),
-		]), 16, at, _plating(tier, ARMOUR_ROUND, true))
+		]), 16, at, _plating(tier, ARMOR_ROUND, true))
 		m.lathe(PackedVector2Array([Vector2(0.485, 0.03), Vector2(0.485, 0.08)]), 16, at, _glow(tier))
 	if level >= 10:
 		for y: float in [0.25, shaft - 0.15]:
@@ -498,14 +498,14 @@ static func _roof_dish(p: Parts, foot: Vector3, radius: float, sweeps: bool) -> 
 	p.body.box_chamfered(Vector3(0.3, 0.16, 0.3), 0.04, foot - Vector3(0, 0.06, 0), ORANGE)
 	p.body.box_chamfered(Vector3(0.16, stub, 0.16), 0.04, foot, Parts.GUNMETAL)
 	var m := p.body
-	var centre := foot + Vector3(0, stub - 0.02, 0)
+	var center := foot + Vector3(0, stub - 0.02, 0)
 	if sweeps:
-		m = p.moving(centre, Motion.swing(Vector3.UP, ROOF_DISH_SWEEP, ROOF_DISH_PERIOD))
-		centre = Vector3.ZERO
-	Parts.dish(m, radius, radius * 0.38, centre, GOLD_ROUND if p.tier >= Parts.Tier.GOLD else HULL_ROUND, aim)
+		m = p.moving(center, Motion.swing(Vector3.UP, ROOF_DISH_SWEEP, ROOF_DISH_PERIOD))
+		center = Vector3.ZERO
+	Parts.dish(m, radius, radius * 0.38, center, GOLD_ROUND if p.tier >= Parts.Tier.GOLD else HULL_ROUND, aim)
 	var axis := LowPolyMesh.turn(Vector3.UP, aim)
-	var focus := centre + axis * radius * 0.85
-	Parts.pipe(m, centre + axis * radius * 0.1, focus, 0.025, Parts.ROD)
+	var focus := center + axis * radius * 0.85
+	Parts.pipe(m, center + axis * radius * 0.1, focus, 0.025, Parts.ROD)
 	m.orb(0.05, 16, 6, focus, GLOW)
 
 
@@ -527,7 +527,7 @@ static func _vault(p: Parts, back: Vector3, width: float, length: float, wall: f
 	var radius := width * 0.5 - 0.005
 	var front := back.z + length
 	m.box_chamfered(Vector3(width, wall, length + 0.02), 0.06, back + Vector3(0, 0, length * 0.5 + 0.01),
-		Parts.OBSIDIAN if obsidian else ARMOUR)
+		Parts.OBSIDIAN if obsidian else ARMOR)
 	var axis := back + Vector3(0, wall, 0)
 	# The barrel roof: the half of a cylinder lying along +Z that stands above the walls,
 	# which, turned so, is 180 to 360 degrees round its own axis.
@@ -574,7 +574,7 @@ static func _vault(p: Parts, back: Vector3, width: float, length: float, wall: f
 		var hood := back.y + wall + sqrt(radius * radius - corner * corner) - 0.03
 		var rise := hood - back.y - height - 0.04
 		m.box_chamfered(Vector3(door + 0.04, hood - back.y - height - 0.14, 0.16), 0.03,
-			Vector3(back.x, back.y + height + 0.14, z + 0.08), ARMOUR)
+			Vector3(back.x, back.y + height + 0.14, z + 0.08), ARMOR)
 		m.box(Vector3(door, rise + 0.06, 0.008), Vector3(back.x, back.y, z + 0.006), INTERIOR)
 		strip = (back.y + height + 0.14 + hood) * 0.5 - 0.03
 		above = hood
@@ -615,10 +615,10 @@ static func _vault(p: Parts, back: Vector3, width: float, length: float, wall: f
 ## and 1.4 tall, under a broad orange roof band, a big orange chevron on its front over the door,
 ## and a raised cream courtyard deck before it with an orange edge and hazard stripes along its
 ## front, holding a parade plinth with a hologram cadet standing over its cyan lens and a
-## flagpole flying a stiff orange pennant. A second row of windows and a big gimballed
-## flight-simulator pod in a chunky orange cage in the courtyard at 2, a lecture room with an armour skirt on the hall's
-## roof at 3, a stocky watchtower rising from the hall's front right corner and corner armour at 4,
-## an armour plate on the lecture room's end and gold at 5: a gold course under the roof band, the
+## flagpole flying a stiff orange pennant. A second row of windows and a big gimbaled
+## flight-simulator pod in a chunky orange cage in the courtyard at 2, a lecture room with an armor skirt on the hall's
+## roof at 3, a stocky watchtower rising from the hall's front right corner and corner armor at 4,
+## an armor plate on the lecture room's end and gold at 5: a gold course under the roof band, the
 ## plinth's rim, the flag's finial and the tower's crown. The bunk windows pulse on their own
 ## phases, the cadet bobs and turns slowly over the plinth's pulsing lens and the flag's lamp
 ## blinks; from 2 the pod's gimbal rings spin, from 3 the lecture room's board scrolls, from 4 the
@@ -627,7 +627,7 @@ static func _vault(p: Parts, back: Vector3, width: float, length: float, wall: f
 ## From 6 the watchtower grows taller at each level and its searchlight is cyan: L6 a chrome hall
 ## with a cyan band between its window rows, a chrome plinth, lecture room and tower with cyan
 ## strips up it; L7 the hall a
-## storey taller, a cyan window band across it; L8 an obsidian hall and tower, violet vein strips
+## story taller, a cyan window band across it; L8 an obsidian hall and tower, violet vein strips
 ## down the hall's front, the window band glowing violet and crystal shards on the tower; L9 the
 ## lecture room raised into a glazed lecture hall twice its height, light-violet glass across its
 ## front and round its corner; L10 gold filigree on the course and round the plinth, the band
@@ -640,7 +640,7 @@ static func build_cadet_academy(p: Parts, level: int) -> void:
 	var chrome := p.tier >= Parts.Tier.CHROME
 	var obsidian := p.tier >= Parts.Tier.OBSIDIAN
 	Parts.foundation(m, 3)
-	# The hall across the back, its front face at z = front, a storey taller from 7, under the
+	# The hall across the back, its front face at z = front, a story taller from 7, under the
 	# orange roof band.
 	var walls := 1.15 if level < 7 else 1.55
 	var front := -0.04
@@ -684,8 +684,8 @@ static func build_cadet_academy(p: Parts, level: int) -> void:
 			m.box(Vector3(0.02, 0.16, 0.2), Vector3(1.305, g + y, z), WINDOW_GLOW.phased(fposmod(0.37 * k, 1.0)))
 			k += 1
 	if level >= 4:
-		# Armour plates round the hall's front left corner (the tower takes the right).
-		m.box_chamfered(Vector3(0.1, walls - 0.12, 0.4), 0.03, Vector3(-1.3, g, front - 0.16), ARMOUR)
+		# Armor plates round the hall's front left corner (the tower takes the right).
+		m.box_chamfered(Vector3(0.1, walls - 0.12, 0.4), 0.03, Vector3(-1.3, g, front - 0.16), ARMOR)
 	if level >= 6:
 		# A band of light between the window rows, over the door's posts; from the Obsidian tier
 		# vein strips down the front between the windows.
@@ -698,7 +698,7 @@ static func build_cadet_academy(p: Parts, level: int) -> void:
 			for z: float in [-1.25, -0.95, -0.65]:
 				m.box(Vector3(0.02, walls - 0.12, 0.06), Vector3(1.306, g + 0.03, z), Parts.VEINS)
 	if level >= 7:
-		# The storey added, a broad window band across its front.
+		# The story added, a broad window band across its front.
 		var band := Parts.CYAN_STRIP
 		if p.tier >= Parts.Tier.CROWN:
 			band = BRIGHT_CORE
@@ -716,9 +716,9 @@ static func build_cadet_academy(p: Parts, level: int) -> void:
 		_lecture_room(m, Vector3(-0.4, roof, -0.8), level, p.tier)
 	else:
 		m.box_chamfered(Vector3(0.36, 0.12, 0.26), 0.04, Vector3(-0.6, roof, -0.9), VENT)
-	# The parade plinth: an armoured octagon with a rim and a projector lens, the cadet over it.
+	# The parade plinth: an armored octagon with a rim and a projector lens, the cadet over it.
 	var plinth := Vector3(-0.55, yard, 0.85)
-	Parts.drum(m, 0.32, 0.26, 0.05, 8, plinth, Parts.CHROME if chrome else ARMOUR, Parts.OCTAGON)
+	Parts.drum(m, 0.32, 0.26, 0.05, 8, plinth, Parts.CHROME if chrome else ARMOR, Parts.OCTAGON)
 	var top := plinth + Vector3(0, 0.26, 0)
 	Parts.drum(m, 0.34, 0.06, 0.02, 8, top - Vector3(0, 0.05, 0), Parts.GOLD_TRIM if gold else ORANGE,
 		Parts.OCTAGON)
@@ -731,7 +731,7 @@ static func build_cadet_academy(p: Parts, level: int) -> void:
 	_cadet(p, top + Vector3(0, 0.11, 0))
 	# The flagpole at the courtyard's left, its finial lamp blinking, the pennant flying over it.
 	var pole := Vector3(-1.15, yard, 1.12)
-	m.box_chamfered(Vector3(0.22, 0.1, 0.22), 0.03, pole, ARMOUR)
+	m.box_chamfered(Vector3(0.22, 0.1, 0.22), 0.03, pole, ARMOR)
 	var rise := 1.25 + 0.07 * level
 	m.prism(0.05, 0.05, rise, 10, pole + Vector3(0, 0.1, 0), Parts.GUNMETAL)
 	var head := pole + Vector3(0, 0.1 + rise, 0)
@@ -746,8 +746,8 @@ static func build_cadet_academy(p: Parts, level: int) -> void:
 
 
 ## The lecture room on the hall's roof from 3, `room` the middle of its base: a glass band and a
-## scrolling screen board on its front, a vent and two masts on top, an armour skirt along
-## its front, chrome from the Chrome tier; at 5 an armour plate over its end. At 9 it rises into
+## scrolling screen board on its front, a vent and two masts on top, an armor skirt along
+## its front, chrome from the Chrome tier; at 5 an armor plate over its end. At 9 it rises into
 ## the glazed lecture hall, its front a wall of light-violet glass between mullions in the tier's
 ## trim.
 static func _lecture_room(m: LowPolyMesh, room: Vector3, level: int, tier: int) -> void:
@@ -763,9 +763,9 @@ static func _lecture_room(m: LowPolyMesh, room: Vector3, level: int, tier: int) 
 		m.box_chamfered(Vector3(0.8, 0.12, 0.03), 0.01, room + Vector3(-0.28, 0.24, 0.26), Parts.GLASS)
 	m.box_chamfered(Vector3(0.42, 0.26, 0.04), 0.015, room + Vector3(0.42, 0.1, 0.27), SCREEN_FLOW.phased(0.7))
 	m.box_chamfered(Vector3(0.36, 0.12, 0.26), 0.04, room + Vector3(-0.4, tall, -0.03), VENT)
-	m.box_chamfered(Vector3(1.54, 0.09, 0.06), 0.02, room + Vector3(0, 0, 0.27), ARMOUR)
+	m.box_chamfered(Vector3(1.54, 0.09, 0.06), 0.02, room + Vector3(0, 0, 0.27), ARMOR)
 	if level >= 5:
-		m.box_chamfered(Vector3(0.06, tall - 0.09, 0.42), 0.02, room + Vector3(0.77, 0, 0), ARMOUR)
+		m.box_chamfered(Vector3(0.06, tall - 0.09, 0.42), 0.02, room + Vector3(0.77, 0, 0), ARMOR)
 	_mast(m, room + Vector3(0.45, tall, -0.08), 0.5, GLOW)
 	_mast(m, room + Vector3(-0.05, tall, 0.06), 0.35, GLOW)
 
@@ -790,7 +790,7 @@ static func _cadet(p: Parts, foot: Vector3) -> void:
 	m.detail = 1.0
 
 
-## A stiff pennant flying from `root` on its pole towards +X: a triangle `length` long, its
+## A stiff pennant flying from `root` on its pole toward +X: a triangle `length` long, its
 ## top edge level with the root and `depth` deep at the pole, its tip drooping a little. Its
 ## crest glows on both faces at the top level.
 static func _pennant(m: LowPolyMesh, root: Vector3, length: float, depth: float, level: int) -> void:
@@ -827,11 +827,11 @@ static func _simulator(p: Parts, foot: Vector3) -> void:
 	var m := p.body
 	Parts.drum(m, 0.17 * K, 0.09, 0.03, 16, foot, Parts.CHROME_ROUND if p.tier >= Parts.Tier.CHROME else ORANGE_ROUND)
 	m.prism(0.07 * K, 0.07 * K, 0.22 * K, 10, foot + Vector3(0, 0.09, 0), Parts.GUNMETAL)
-	var centre := foot + Vector3(0, 0.09 + 0.37 * K, 0)
-	m.orb(0.19 * K, 16, 6, centre, HULL_ROUND)
+	var center := foot + Vector3(0, 0.09 + 0.37 * K, 0)
+	m.orb(0.19 * K, 16, 6, center, HULL_ROUND)
 	var view := Vector3(0.5, 0.25, 0.85).normalized()
-	m.dome(0.1 * K, 0.045 * K, 16, 3, centre + view * 0.175 * K, CAB_GLASS, Parts.facing(view))
-	var rings := p.moving(centre, Motion.spin(Vector3(0.2, 1, 0.1), 0.9))
+	m.dome(0.1 * K, 0.045 * K, 16, 3, center + view * 0.175 * K, CAB_GLASS, Parts.facing(view))
+	var rings := p.moving(center, Motion.spin(Vector3(0.2, 1, 0.1), 0.9))
 	for spec: Array in [[0.31 * K, Vector3(45, 0, 0)], [0.26 * K, Vector3(0, 0, -45)]]:
 		var radius: float = spec[0]
 		var tilt: Vector3 = spec[1]
@@ -839,7 +839,7 @@ static func _simulator(p: Parts, foot: Vector3) -> void:
 
 
 ## The watchtower from 4, a stocky square tower standing on `foot` at the hall's front right
-## corner and rising over the roof at `roof`: an armoured course at its foot, a cab with pulsing
+## corner and rising over the roof at `roof`: an armored course at its foot, a cab with pulsing
 ## glass on its faces to the camera under a crown slab (gold from the Gold tier), and the
 ## searchlight on the crown sweeping the courtyard, its lens pulsing and a hologram beam out of it,
 ## aimed high enough to pass over the simulators and the cadet. From 6 the tower grows 0.15 a level
@@ -850,12 +850,12 @@ static func _watchtower(p: Parts, foot: Vector3, roof: float, level: int) -> voi
 	var grown := 0.15 * maxi(level - 5, 0)
 	var shaft := roof - foot.y + 0.32 + grown
 	m.box_chamfered(Vector3(0.52, shaft, 0.52), 0.05, foot, _plating(p.tier, Parts.HULL_LIGHT))
-	m.box_chamfered(Vector3(0.56, 0.16, 0.56), 0.04, foot, _plating(p.tier, ARMOUR))
+	m.box_chamfered(Vector3(0.56, 0.16, 0.56), 0.04, foot, _plating(p.tier, ARMOR))
 	if level >= 6:
 		m.box(Vector3(0.06, shaft - 0.42, 0.02), foot + Vector3(0, 0.22, 0.261), _strip(p.tier))
 		m.box(Vector3(0.02, shaft - 0.42, 0.06), foot + Vector3(0.261, 0.22, 0), _strip(p.tier))
 	var cab := foot + Vector3(0, shaft, 0)
-	m.box_chamfered(Vector3(0.58, 0.24, 0.58), 0.04, cab, _plating(p.tier, ARMOUR))
+	m.box_chamfered(Vector3(0.58, 0.24, 0.58), 0.04, cab, _plating(p.tier, ARMOR))
 	m.box_chamfered(Vector3(0.44, 0.1, 0.02), 0.01, cab + Vector3(0, 0.08, 0.29), CAB_GLASS)
 	m.box_chamfered(Vector3(0.02, 0.1, 0.44), 0.01, cab + Vector3(0.29, 0.08, 0), CAB_GLASS)
 	m.box_chamfered(Vector3(0.64, 0.05, 0.64), 0.02, cab + Vector3(0, 0.24, 0),
@@ -887,15 +887,15 @@ static func _watchtower(p: Parts, foot: Vector3, roof: float, level: int) -> voi
 ## pulses, the cab runs to and fro over the apron with its crate, the dock's lamp blinks and smoke
 ## rises from the stacks, fading.
 ##
-## From 6 the hall stands a storey taller with a cyan clerestory under the sawtooth: L6 chrome walls
+## From 6 the hall stands a story taller with a cyan clerestory under the sawtooth: L6 chrome walls
 ## and furnace, the roller door orange at every tier, the stacks taller with chrome collars, cyan
 ## lamps chasing along the conveyor and the tank's turret chrome; L7 the furnace box raised into a
 ## tall furnace house the stacks rise out of; L8 the hall in obsidian plate under its orange roof
 ## and door, an obsidian parapet over a violet band, the furnace veined violet, the stacks taller
-## again, the smoke crystal-lit and the tank's turret obsidian; L9 a control storey on the roof
+## again, the smoke crystal-lit and the tank's turret obsidian; L9 a control story on the roof
 ## behind the sawtooth, a violet window band across its front; L10 the sawtooth in gold, the
 ## roller door raised on the antimatter core glowing inside, the tank's turret gold and the core a
-## bright orb between gold prongs on the storey's roof.
+## bright orb between gold prongs on the story's roof.
 static func build_fabricator(p: Parts, level: int) -> void:
 	var m := p.body
 	var g := Parts.PAD_HEIGHT
@@ -904,7 +904,7 @@ static func build_fabricator(p: Parts, level: int) -> void:
 	var obsidian := p.tier >= Parts.Tier.OBSIDIAN
 	var crown := p.tier >= Parts.Tier.CROWN
 	Parts.foundation(m, 3)
-	# The hall, a storey taller from the Chrome tier, its front face at z = 0.15.
+	# The hall, a story taller from the Chrome tier, its front face at z = 0.15.
 	var walls := 1.38 if chrome else 1.0
 	var roof := g + walls
 	m.box_chamfered(Vector3(1.5, walls, 1.4), 0.06, Vector3(-0.5, g, -0.55), _plating(p.tier, Parts.HULL_LIGHT))
@@ -939,21 +939,21 @@ static func build_fabricator(p: Parts, level: int) -> void:
 			m.box_chamfered(Vector3(0.24, 0.22, 0.04), 0.02, Vector3(x, g + y, 0.16), Parts.GLASS)
 	if level >= 2:
 		for x: float in [-1.21, 0.21]:
-			m.box_chamfered(Vector3(0.1, walls - 0.1, 0.1), 0.03, Vector3(x, g, 0.15), _plating(p.tier, ARMOUR))
+			m.box_chamfered(Vector3(0.1, walls - 0.1, 0.1), 0.03, Vector3(x, g, 0.15), _plating(p.tier, ARMOR))
 	if obsidian:
 		# An obsidian parapet along the front's top over the violet clerestory band.
 		m.box_chamfered(Vector3(1.54, 0.1, 0.08), 0.02, Vector3(-0.5, roof - 0.1, 0.17), Parts.OBSIDIAN)
 	if level >= 9:
-		# The control storey on the roof behind the sawtooth, a violet window band across its front.
-		var storey := Vector3(-0.5, roof, -1.0)
-		m.box_chamfered(Vector3(1.4, 0.55, 0.5), 0.06, storey, Parts.OBSIDIAN)
-		m.box(Vector3(1.2, 0.16, 0.03), storey + Vector3(0, 0.25, 0.26), VIOLET_PANEL)
-		m.box(Vector3(0.03, 0.16, 0.36), storey + Vector3(0.71, 0.25, 0), VIOLET_PANEL)
-		m.box_chamfered(Vector3(1.46, 0.08, 0.56), 0.02, storey + Vector3(0, 0.55, 0), Parts.GOLD_TRIM)
+		# The control story on the roof behind the sawtooth, a violet window band across its front.
+		var story := Vector3(-0.5, roof, -1.0)
+		m.box_chamfered(Vector3(1.4, 0.55, 0.5), 0.06, story, Parts.OBSIDIAN)
+		m.box(Vector3(1.2, 0.16, 0.03), story + Vector3(0, 0.25, 0.26), VIOLET_PANEL)
+		m.box(Vector3(0.03, 0.16, 0.36), story + Vector3(0.71, 0.25, 0), VIOLET_PANEL)
+		m.box_chamfered(Vector3(1.46, 0.08, 0.56), 0.02, story + Vector3(0, 0.55, 0), Parts.GOLD_TRIM)
 		if crown:
-			# The core on the storey's roof: a bright orb on a gold mount between four gold prongs, a
+			# The core on the story's roof: a bright orb on a gold mount between four gold prongs, a
 			# violet ring pulsing round its middle.
-			var core := storey + Vector3(0.3, 0.63, 0)
+			var core := story + Vector3(0.3, 0.63, 0)
 			m.prism(0.22, 0.19, 0.07, 16, core, GOLD_ROUND)
 			m.orb(0.18, 16, 6, core + Vector3(0, 0.25, 0), BRIGHT_CORE)
 			Parts.torus(m, 0.22, 0.03, 24, 6, core + Vector3(0, 0.22, 0), Parts.CORE_GLOW)
@@ -962,7 +962,7 @@ static func build_fabricator(p: Parts, level: int) -> void:
 				m.cone(0.03, 0.3, 8, core + Parts.around(0.2, degrees, 0.05), GOLD_ROUND,
 					Parts.facing(Parts.around(0.25, degrees, 1.0)))
 		else:
-			m.box_chamfered(Vector3(0.36, 0.12, 0.28), 0.04, storey + Vector3(-0.3, 0.63, 0), VENT)
+			m.box_chamfered(Vector3(0.36, 0.12, 0.28), 0.04, story + Vector3(-0.3, 0.63, 0), VENT)
 	# The conveyor from a hatch in the side wall out past the furnace.
 	m.box_chamfered(Vector3(0.06, 0.3, 0.36), 0.02, Vector3(0.27, g + 0.1, -0.2), DARK_PLATE)
 	m.box_chamfered(Vector3(0.85, 0.08, 0.26), 0.02, Vector3(0.7, g + 0.28, -0.2), BELT)
@@ -979,7 +979,7 @@ static func build_fabricator(p: Parts, level: int) -> void:
 	m.box(Vector3(2.6, 0.04, 0.02), Vector3(0, g + 0.005, 1.351), Parts.HAZARD)
 	_tank_bay(m, Vector3(-0.45, g + 0.05, 0.82), level, p.tier)
 	var dock := Vector3(0.85, g + 0.05, 0.8)
-	m.box_chamfered(Vector3(0.62, 0.16, 0.7), 0.04, dock, ARMOUR)
+	m.box_chamfered(Vector3(0.62, 0.16, 0.7), 0.04, dock, ARMOR)
 	var crates: Array[Vector3] = [Vector3(-0.12, 0, -0.14), Vector3(0.14, 0, -0.1), Vector3(-0.08, 0, 0.16)]
 	for i: int in mini(level, 3):
 		m.box_chamfered(Vector3(0.2, 0.18, 0.2), 0.03, dock + crates[i] + Vector3(0, 0.16, 0), ORANGE)
@@ -1036,7 +1036,7 @@ static func build_fabricator(p: Parts, level: int) -> void:
 
 ## The fabricator's assembly bay (_fabricator's) on `foot`, the hover tank it builds lying nose to
 ## +X so its flank faces the camera, TANK_BAY_SCALE times the bay first built, each Base level a part
-## of it in a colour of its own: a hazard-edged jig with two orange rails at every level; the cream
+## of it in a color of its own: a hazard-edged jig with two orange rails at every level; the cream
 ## chassis on it from 2; its orange skirts, glowing along their flanks, and the turret ring from 3;
 ## the hull from 4, cream, chrome from the Chrome tier; the orange turret on a ring of the tier's
 ## trim and its gun from 5, a light strip down the hull's flank from the Chrome tier, the turret
@@ -1104,11 +1104,11 @@ static func _stack(m: LowPolyMesh, foot: Vector3, radius: float, height: float, 
 ## anvils' heads at each strike and sinking back, the furnace mouth pulses and the molten pour runs
 ## out of it.
 ##
-## From 4 the hall stands a storey taller and the stacks taller with chrome collars: L4 a chrome
+## From 4 the hall stands a story taller and the stacks taller with chrome collars: L4 a chrome
 ## hall and roof block, cyan strips up the furnace mouth's posts, the press heads and the front
 ## slabs' caps chrome; L5 the furnace a forge standing out from the hall's front, its mouth twice
 ## as big, a fourth stack and a cyan band round the roof block; L6 the hall obsidian under chrome
-## armour slabs, violet veins between the side slabs, a violet band under the orange one and the
+## armor slabs, violet veins between the side slabs, a violet band under the orange one and the
 ## pour crystal pink; L7 a forge ring hovering over the front press's head, turning, obsidian
 ## rimmed in violet with crystal studs that show its turn; L8 a second over the back press,
 ## turning the other way, the roof block gold, filigree along the orange band, the antimatter core
@@ -1134,7 +1134,7 @@ static func build_heavy_fabricator(p: Parts, level: int) -> void:
 	elif chrome:
 		roof_surf = Parts.CHROME
 	m.box_chamfered(Vector3(1.2, 0.4, 1.2), 0.08, block, roof_surf)
-	# Armour slabs down the sides, cream plate on the cream hall, chrome over the obsidian one.
+	# Armor slabs down the sides, cream plate on the cream hall, chrome over the obsidian one.
 	var slab := Parts.CHROME if obsidian else PLATE_LIGHT
 	for z: float in [-1.0, -0.45, 0.1]:
 		m.box_chamfered(Vector3(0.1, tall - 0.2, 0.45), 0.03, Vector3(0.5, g + 0.06, z), slab)
@@ -1291,11 +1291,11 @@ static func _presses(p: Parts, anvil: Vector3, rows: Array[float], level: int) -
 		_forge_ring(p, anvil + Vector3(0, RING_HEIGHT, rows[1]), -1.0)
 
 
-## A forge ring hovering at `centre`, round a press's ram over its head: a moving part turning about
+## A forge ring hovering at `center`, round a press's ram over its head: a moving part turning about
 ## the vertical at FORGE_RING_RATE, the way `turn` says, obsidian rimmed in violet, bobbing, three
 ## crystal studs on its top unevenly round it (Parts.spin_marks), so its turn shows.
-static func _forge_ring(p: Parts, centre: Vector3, turn: float) -> void:
-	var ring := p.moving(centre, Motion.spin(Vector3.UP, FORGE_RING_RATE * turn))
+static func _forge_ring(p: Parts, center: Vector3, turn: float) -> void:
+	var ring := p.moving(center, Motion.spin(Vector3.UP, FORGE_RING_RATE * turn))
 	ring.ring(0.46, 0.55, 0.06, 24, Vector3.ZERO, HOVER)
 	ring.lathe(PackedVector2Array([Vector2(0.555, 0.01), Vector2(0.555, 0.05)]), 24, Vector3.ZERO, HOVER_RIM)
 	ring.lathe(PackedVector2Array([Vector2(0.53, 0.062), Vector2(0.48, 0.062)]), 24, Vector3.ZERO, HOVER_RIM)
@@ -1304,16 +1304,16 @@ static func _forge_ring(p: Parts, centre: Vector3, turn: float) -> void:
 
 ## An observatory: a lab ring with screens round a central drum and dome, the dome cut by a
 ## glowing slit across it to the camera, a fat telescope out of the slit nodding along it, and a
-## radar dish turning on a post on the ring's rim. A second ring storey at 2, a hologram of the
+## radar dish turning on a post on the ring's rim. A second ring story at 2, a hologram of the
 ## lab's subject, an orb in two rings, floating over the dome at 3, the telescope at full size, a fat
 ## barrel with an orange collar and a cyan lens, at 4, gold at 5 (the collar, the dish and the orb on
 ## the dome's crown). The screens scroll, each at its own speed, the slit pulses, the telescope nods
 ## along it.
 ##
-## From 6 the observatory rises as a tower, a wider chrome storey on its drum taller each level
+## From 6 the observatory rises as a tower, a wider chrome story on its drum taller each level
 ## under a bigger dome, its telescope fatter and longer: L6 a chrome tower and dome, cyan screens all
 ## round the ring and a band of light round its lip, the radar's post taller; L7 to L10
-## the tower a storey taller each level; L8 the rings obsidian, violet vein panels between the
+## the tower a story taller each level; L8 the rings obsidian, violet vein panels between the
 ## screens, a crystal lens in the telescope and the hologram violet; L9 a ring of rings hovering
 ## round the hologram, raised clear of the telescope's nod, turning; L10 gold filigree bands on the
 ## rings and the dome's seams, a violet core beacon on the dome's crown and the hologram's rings
@@ -1373,32 +1373,32 @@ static func build_research_lab(p: Parts, level: int) -> void:
 	# The observatory: a drum, a dome with a glowing slit and the telescope out of it.
 	m.prism(0.63, 0.63, drum, 24, Vector3(0, g, 0), Parts.CHROME_ROUND if chrome else MID_ROUND)
 	_lab_radar(p, level)
-	var centre := Vector3(0, g + drum, 0)
+	var center := Vector3(0, g + drum, 0)
 	if level >= 6:
-		_lab_tower(p, centre, level)
+		_lab_tower(p, center, level)
 		return
-	m.ring(0.62, 0.69, 0.05, 24, centre, GLOW)
+	m.ring(0.62, 0.69, 0.05, 24, center, GLOW)
 	if level >= 5:
-		m.ring(0.62, 0.68, 0.05, 24, centre - Vector3(0, 0.08, 0), GOLD_ROUND)
-	m.dome(0.62, 0.62, 16, 7, centre, HULL_ROUND)
-	m.ring(0.6, 0.65, 0.18, 24, centre - SLIT_ACROSS * 0.09, GLOW_PULSE, Parts.facing(SLIT_ACROSS))
-	_telescope(p, centre, 0.62, 0.14 if level < 4 else 0.22, 0.85 if level < 4 else 1.1)
+		m.ring(0.62, 0.68, 0.05, 24, center - Vector3(0, 0.08, 0), GOLD_ROUND)
+	m.dome(0.62, 0.62, 16, 7, center, HULL_ROUND)
+	m.ring(0.6, 0.65, 0.18, 24, center - SLIT_ACROSS * 0.09, GLOW_PULSE, Parts.facing(SLIT_ACROSS))
+	_telescope(p, center, 0.62, 0.14 if level < 4 else 0.22, 0.85 if level < 4 else 1.1)
 	if level >= 5:
-		m.orb(0.07, 16, 6, centre + Vector3(0, 0.66, 0), GOLD_ROUND)
+		m.orb(0.07, 16, 6, center + Vector3(0, 0.66, 0), GOLD_ROUND)
 	if level >= 3:
 		# The hologram over the dome: an orb round a glowing core in two tilted rings, floating.
-		var subject := centre + Vector3(0, 1.1, 0)
+		var subject := center + Vector3(0, 1.1, 0)
 		_hologram(m, subject, HOLOGRAM, HOLOGRAM, HOLO_CORE)
 
 
 ## The research lab's telescope (_research_lab's and _lab_tower's), out of the slit of the dome of
-## `dome` radius centred at `centre`: a fat barrel of `radius` from `start` of the way out of the
+## `dome` radius centered at `center`: a fat barrel of `radius` from `start` of the way out of the
 ## dome to `reach` along `aim`, to the right of the view, so its length shows from the camera, an
 ## orange collar (gold from the Gold tier) near its mouth and a lens (a crystal one from the
-## Obsidian tier). A moving part, it nods along the slit about the dome's centre.
-static func _telescope(p: Parts, centre: Vector3, dome: float, radius: float, reach: float,
+## Obsidian tier). A moving part, it nods along the slit about the dome's center.
+static func _telescope(p: Parts, center: Vector3, dome: float, radius: float, reach: float,
 		aim: Vector3 = TELESCOPE_AIM, start: float = 0.85, nod: float = TELESCOPE_NOD) -> void:
-	var telescope := p.moving(centre, Motion.swing(SLIT_ACROSS, nod, TELESCOPE_PERIOD))
+	var telescope := p.moving(center, Motion.swing(SLIT_ACROSS, nod, TELESCOPE_PERIOD))
 	# The barrel cream, all gold at the Gold tier (the step L5 makes), chrome from the Chrome.
 	var barrel := HULL_ROUND
 	if p.tier >= Parts.Tier.CHROME:
@@ -1436,7 +1436,7 @@ static func _lab_radar(p: Parts, level: int) -> void:
 
 
 ## The research lab's observatory tower from 6 (_research_lab's), on its drum's top at `foot`: a
-## wider chrome storey, taller each level, with a band of light at its foot and window slits
+## wider chrome story, taller each level, with a band of light at its foot and window slits
 ## round it, under a bigger dome (chrome, with filigree seams at Crown) cut by the glowing slit;
 ## the fatter, longer telescope nodding along it, a crystal lens in it from the Obsidian tier; the
 ## hologram over the dome, violet from the Obsidian tier; from 9 a ring of rings hovering round
@@ -1445,43 +1445,43 @@ static func _lab_tower(p: Parts, foot: Vector3, level: int) -> void:
 	var m := p.body
 	var obsidian := p.tier >= Parts.Tier.OBSIDIAN
 	var crown := p.tier >= Parts.Tier.CROWN
-	var storeys: Array[float] = [0.45, 0.8, 1.05, 1.3, 1.5]
-	var tall := storeys[mini(level, 10) - 6]
+	var stories: Array[float] = [0.45, 0.8, 1.05, 1.3, 1.5]
+	var tall := stories[mini(level, 10) - 6]
 	m.lathe(PackedVector2Array([
 		Vector2(0.63, 0), Vector2(0.7, 0.06), Vector2(0.7, tall), Vector2(0, tall),
 	]), 24, foot, Parts.CHROME_ROUND)
 	m.lathe(PackedVector2Array([Vector2(0.705, 0.08), Vector2(0.705, 0.14)]), 24, foot, _lab_band(p.tier))
-	# Window slits round the storey's front, lit in the tier's light.
+	# Window slits round the story's front, lit in the tier's light.
 	for k: int in 5:
 		var degrees := -35.0 + 40.0 * k
 		m.box(Vector3(0.1, tall - 0.3, 0.03), Parts.around(0.7, degrees, foot.y + 0.2), _glow(p.tier).phased(k / 5.0),
 			Vector3(0, 90 - degrees, 0))
-	var centre := foot + Vector3(0, tall, 0)
+	var center := foot + Vector3(0, tall, 0)
 	const R := 0.74
-	m.ring(R - 0.02, R + 0.06, 0.06, 24, centre, GLOW)
-	m.ring(R - 0.02, R + 0.05, 0.06, 24, centre - Vector3(0, 0.09, 0), GOLD_ROUND)
-	m.dome(R, R, 16, 7, centre, Parts.CHROME_ROUND)
+	m.ring(R - 0.02, R + 0.06, 0.06, 24, center, GLOW)
+	m.ring(R - 0.02, R + 0.05, 0.06, 24, center - Vector3(0, 0.09, 0), GOLD_ROUND)
+	m.dome(R, R, 16, 7, center, Parts.CHROME_ROUND)
 	if crown:
 		# Seams round the dome but where the telescope nods out of the slit.
 		for k: int in 8:
 			if k != 6 and k != 7:
-				Parts.dome_seam(m, R, R, centre, 22.5 + 45.0 * k, Parts.FILIGREE)
-		m.lathe(PackedVector2Array([Vector2(R + 0.065, 0), Vector2(R + 0.065, 0.06)]), 24, centre, FILIGREE_ROUND)
-	m.ring(R - 0.02, R + 0.04, 0.22, 24, centre - SLIT_ACROSS * 0.11, GLOW_PULSE, Parts.facing(SLIT_ACROSS))
+				Parts.dome_seam(m, R, R, center, 22.5 + 45.0 * k, Parts.FILIGREE)
+		m.lathe(PackedVector2Array([Vector2(R + 0.065, 0), Vector2(R + 0.065, 0.06)]), 24, center, FILIGREE_ROUND)
+	m.ring(R - 0.02, R + 0.04, 0.22, 24, center - SLIT_ACROSS * 0.11, GLOW_PULSE, Parts.facing(SLIT_ACROSS))
 	# At 10 leaning lower, 37 degrees up, nodding TELESCOPE_NOD_LOW, so it clears the core beacon on
 	# the dome's crown at the top of its nod and the dome's rings at the bottom.
 	if level >= 10:
-		_telescope(p, centre, R, 0.27, 1.4, TELESCOPE_AIM_LOW, 0.95, TELESCOPE_NOD_LOW)
+		_telescope(p, center, R, 0.27, 1.4, TELESCOPE_AIM_LOW, 0.95, TELESCOPE_NOD_LOW)
 	else:
-		_telescope(p, centre, R, 0.27, 1.4)
+		_telescope(p, center, R, 0.27, 1.4)
 	# The hologram over the dome, higher from 9 so its ring of rings clears the telescope's nod,
 	# and at 10 over the core beacon.
 	var lifts: Array[float] = [0.45, 0.45, 0.45, 0.95, 1.05]
-	var subject := centre + Vector3(0, R + lifts[mini(level, 10) - 6], 0)
+	var subject := center + Vector3(0, R + lifts[mini(level, 10) - 6], 0)
 	if level >= 10:
 		# The core beacon on the dome's crown: a bright orb on a gold mount between gold prongs,
-		# a violet ring round it; filigree bands round the storey.
-		var core := centre + Vector3(0, R - 0.02, 0)
+		# a violet ring round it; filigree bands round the story.
+		var core := center + Vector3(0, R - 0.02, 0)
 		m.prism(0.24, 0.2, 0.08, 16, core, GOLD_ROUND)
 		m.orb(0.23, 16, 6, core + Vector3(0, 0.3, 0), BRIGHT_CORE)
 		Parts.torus(m, 0.25, 0.035, 16, 6, core + Vector3(0, 0.25, 0), Parts.CORE_GLOW)
@@ -1492,7 +1492,7 @@ static func _lab_tower(p: Parts, foot: Vector3, level: int) -> void:
 		for y: float in [0.3, tall - 0.12]:
 			m.lathe(PackedVector2Array([Vector2(0.71, 0), Vector2(0.71, 0.07)]), 24, foot + Vector3(0, y, 0), FILIGREE_ROUND)
 	else:
-		m.orb(0.08, 16, 6, centre + Vector3(0, R + 0.04, 0), GOLD_ROUND)
+		m.orb(0.08, 16, 6, center + Vector3(0, R + 0.04, 0), GOLD_ROUND)
 	var holo := HOLO_VIOLET if obsidian else HOLOGRAM
 	_hologram(m, subject, holo, GOLD_BOB if crown else holo, CORE_BOB if obsidian else HOLO_CORE)
 	if level >= 9:
@@ -1672,7 +1672,7 @@ static func _goo_pipe(m: LowPolyMesh, points: PackedVector3Array, surface: Surf,
 			m.orb(0.085, 12, 4, points[i], INLAY.phased(0.3 * i))
 
 
-## A vat standing on `foot`, the `index`th of the foundry's: an armoured lower shell, a band of
+## A vat standing on `foot`, the `index`th of the foundry's: an armored lower shell, a band of
 ## glowing goo lapping round behind glass framed by rims, a bright meniscus at its surface, and an
 ## upper shell with a chamfered lid and an orange cap. The first vat is open at the top instead,
 ## over a swirl of goo for the stirrer to turn in, deep green bubbles welling up out of it. `glass` is the goo
@@ -1686,9 +1686,9 @@ static func _vat(m: LowPolyMesh, foot: Vector3, radius: float, height: float, ti
 	var rim := radius + 0.035
 	var gold := tier >= Parts.Tier.GOLD
 	var bright := tier >= Parts.Tier.OBSIDIAN
-	var lower := _plating(tier, ARMOUR_ROUND, true)
+	var lower := _plating(tier, ARMOR_ROUND, true)
 	var upper_shell := _plating(tier, HULL_ROUND, true)
-	var rims := GOLD_ROUND if gold else ARMOUR_ROUND
+	var rims := GOLD_ROUND if gold else ARMOR_ROUND
 	var upper_rim := GOLD_ROUND if gold else HULL_ROUND
 	if tier >= Parts.Tier.CROWN:
 		rims = FILIGREE_ROUND
@@ -1797,10 +1797,10 @@ static func build_drydock(p: Parts, level: int) -> void:
 		m.dome(0.2, 0.14, 16, 4, canopy, Parts.GLASS, Vector3(0, 0, -20))
 	else:
 		# The keel along the hull's underside and three ribs; at 2 the lower half plated.
-		m.box_chamfered(Vector3(3.2, 0.14, 0.18), 0.04, Vector3(stern + 1.7, axis_y - 0.55 * scale, 0), ARMOUR)
+		m.box_chamfered(Vector3(3.2, 0.14, 0.18), 0.04, Vector3(stern + 1.7, axis_y - 0.55 * scale, 0), ARMOR)
 		for along: float in [0.7, 1.6, 2.5]:
 			var radius := _hull_radius(profile, along) * scale + 0.02
-			m.ring(radius - 0.09, radius, 0.12, 24, Vector3(stern + along, axis_y, 0), ARMOUR_ROUND, lie)
+			m.ring(radius - 0.09, radius, 0.12, 24, Vector3(stern + along, axis_y, 0), ARMOR_ROUND, lie)
 		if level >= 2:
 			m.lathe(scaled, 24, hull_at, hull_surf, lie, -90.0, 90.0)
 		# The hull to come, a hologram round them: all of it at 1, its upper half over the plating at 2,
@@ -1847,7 +1847,7 @@ static func build_drydock(p: Parts, level: int) -> void:
 		var x := stern + along
 		var hold := Vector3(x, axis_y - radius * 0.34, radius * 0.94 + 0.06)
 		var foot := Vector3(x, g, 1.4)
-		m.box_chamfered(Vector3(0.34, 0.16, 0.34), 0.04, foot, _plating(p.tier, ARMOUR))
+		m.box_chamfered(Vector3(0.34, 0.16, 0.34), 0.04, foot, _plating(p.tier, ARMOR))
 		Parts.beam(m, foot + Vector3(0, 0.12, 0), hold, 0.2, ORANGE, 0.05)
 		m.box_chamfered(Vector3(0.26, 0.24, 0.16), 0.04, hold - Vector3(0, 0.12, 0), Parts.HAZARD)
 	# The gantries, each with a welding arm reaching down to the hull. The first rides rails along
@@ -2052,7 +2052,7 @@ static func _hull_radius(profile: PackedVector2Array, along: float) -> float:
 
 ## A transmitter tower on a cream base block banded orange: four legs 0.16 across tapering to a
 ## big emitter orb, ringed with broad bands of lights in cream housings, a big dish on its flank.
-## A storey taller with a ring of lights more at each level. The rings blink in a chase up the tower, the
+## A story taller with a ring of lights more at each level. The rings blink in a chase up the tower, the
 ## dish circles it on a collar at the Command Center's dish rate (Parts.DISH_RATE), and the orb
 ## pulses and floats under a hologram halo sized to it.
 ##
@@ -2081,7 +2081,7 @@ static func build_alliance_beacon(p: Parts, level: int) -> void:
 	var foot := g + 0.22
 	m.box_chamfered(Vector3(1.3, 0.14, 1.3), 0.05, Vector3(0, foot, 0), Parts.HULL_DARK)
 	foot += 0.14
-	# A storey taller at each Base level (0.35), so each added ring of lights is a step that shows.
+	# A story taller at each Base level (0.35), so each added ring of lights is a step that shows.
 	var height := 1.0 + 0.35 * level
 	if level >= 4:
 		var heights: Array[float] = [2.2, 2.5, 2.85, 3.0]
@@ -2152,12 +2152,12 @@ static func build_alliance_beacon(p: Parts, level: int) -> void:
 	dish.ring(collar - 0.12, collar, 0.12, 24, Vector3(0, -0.06, 0), Parts.CHROME_ROUND if chrome else HULL_ROUND)
 	Parts.beam(dish, Vector3(collar - 0.02, 0, 0), Vector3(collar + 0.2, 0, 0), 0.16, Parts.CHROME if chrome else Parts.GUNMETAL)
 	var tilt := Vector3(55, 90, 0)
-	var dish_centre := Vector3(collar + 0.2, 0, 0)
+	var dish_center := Vector3(collar + 0.2, 0, 0)
 	var size := 0.62 if level < 5 else 0.76
-	Parts.dish(dish, size, 0.24 if level < 5 else 0.3, dish_centre, GOLD_ROUND if gold else HULL_ROUND, tilt)
+	Parts.dish(dish, size, 0.24 if level < 5 else 0.3, dish_center, GOLD_ROUND if gold else HULL_ROUND, tilt)
 	var axis := LowPolyMesh.turn(Vector3.UP, tilt)
-	Parts.pipe(dish, dish_centre + axis * 0.1, dish_centre + axis * (0.55 if level < 5 else 0.66), 0.025, Parts.ROD)
-	dish.orb(0.06, 16, 6, dish_centre + axis * (0.55 if level < 5 else 0.66), CYAN_LAMP if chrome else GLOW)
+	Parts.pipe(dish, dish_center + axis * 0.1, dish_center + axis * (0.55 if level < 5 else 0.66), 0.025, Parts.ROD)
+	dish.orb(0.06, 16, 6, dish_center + axis * (0.55 if level < 5 else 0.66), CYAN_LAMP if chrome else GLOW)
 	# The emitter at the top: a collar, the orb and its spike floating over it, and a hologram
 	# halo floating over them out of step.
 	m.prism(0.2, 0.16, 0.12, 16, Vector3(0, top, 0), GOLD_ROUND if gold else Parts.GUNMETAL)

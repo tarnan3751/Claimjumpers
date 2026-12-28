@@ -11,7 +11,7 @@ extends HarnessScenario
 ## the same seed and radius, and target_reach() within MAX_TARGET_REACH times the radius (HOME_REACH
 ## for the home planet), also at the ends of TARGET_RADII; and on every SAMPLE-th seed, and on every
 ## home planet, that no vertex of any surface (the outline's included) lies beyond the reach once
-## posed at its motion's extreme (every motion a spin about the centre, which keeps a vertex's
+## posed at its motion's extreme (every motion a spin about the center, which keeps a vertex's
 ## distance; a bobbing part risen PlanetModels.BOB_HEIGHT), and that the culling box
 ## (PlanetModels.bounds_of) holds the reach. Each check counts its failures over the whole set, so a
 ## single seed over budget fails it.
@@ -74,8 +74,8 @@ func _check_tops() -> void:
 		var built := B.Built.new()
 		built.colony = LowPolyMesh.new()
 		var palette: Array[Surf] = []
-		for colour: Color in plan.colours:
-			palette.append(Surf.make(MaterialKit.Layer.FLAT, colour))
+		for color: Color in plan.colors:
+			palette.append(Surf.make(MaterialKit.Layer.FLAT, color))
 		B._body(built, rng, 1.0, plan, palette, PlanetModels.style())
 		var far := 0.0
 		for vertex: Vector3 in built.world.to_arrays()[Mesh.ARRAY_VERTEX] as PackedVector3Array:
@@ -156,7 +156,7 @@ func _sweep(look: PlanetModels.Look, band: String, cleared: bool, radius: float,
 ## No vertex of `data` beyond its reach, posed at its motion's extreme; its box holding the reach.
 func _check_vertices(data: PlanetModels.PlanetData, what: String) -> void:
 	var beyond := 0
-	var off_centre := 0
+	var off_center := 0
 	for arrays: Array in [data.opaque, data.colony, data.holo, data.outline]:
 		if arrays.is_empty():
 			continue
@@ -177,13 +177,13 @@ func _check_vertices(data: PlanetModels.PlanetData, what: String) -> void:
 					Vector4(c3[i * 4], c3[i * 4 + 1], c3[i * 4 + 2], c3[i * 4 + 3]))
 				var pivot := Vector3(c0[i * 4], c0[i * 4 + 1], c0[i * 4 + 2])
 				if motion.kind != Motion.Kind.SPIN or pivot.length() > 0.0001:
-					off_centre += 1
+					off_center += 1
 	var box := PlanetModels.bounds_of(data.reach)
 	var held := box.has_point(Vector3.ONE * data.reach * 0.577) and box.has_point(-Vector3.ONE * data.reach * 0.577) \
 		and box.position.x <= -data.reach and box.end.x >= data.reach
-	if beyond > 0 or off_centre > 0 or not held:
-		check(false, "%s: %d vertices beyond the reach %.3f, %d moving off the centre, box holds it: %s" % [what, beyond,
-			data.reach, off_centre, held])
+	if beyond > 0 or off_center > 0 or not held:
+		check(false, "%s: %d vertices beyond the reach %.3f, %d moving off the center, box holds it: %s" % [what, beyond,
+			data.reach, off_center, held])
 
 
 func _triangles(data: PlanetModels.PlanetData) -> int:

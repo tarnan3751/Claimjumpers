@@ -7,7 +7,7 @@ decisions, and names the lanes that fix it. The rules of the pass:
 - A problem seen at the max level is checked at **every level** of that type; lower levels that
   are already fine stay untouched.
 - The purple lightning's flicker is slowed to **one speed, the same on every building**.
-- Robots: **no robot flies above any defence building**, the drone bay, the research lab, the
+- Robots: **no robot flies above any defense building**, the drone bay, the research lab, the
   nanite foundry, the alliance beacon or either fabricator. Every robot that stays is
   **tailored to its building**: its look, its motion and what it does belong to that building.
   The generic escorts (drone, skiff) read as copies and go.
@@ -24,11 +24,11 @@ robots, then the reshapes, then the surface fixes.
 | A1 | Purple lightning flickers too fast: Command Center, antimatter siphon, antimatter vault, arc tower (and every other arc) | `Parts.spark()` surfaces, `effects.gdshaderinc` `FLICKER_RATE` 24 / `JITTER_RATE` 20, global | A new surface flag `Surf.LIGHTNING` (1024) that `Parts.spark()` carries: arcs flicker at `LIGHTNING_FLICKER_RATE` 7 a second, on 0.6 of the time, and jitter at 5 a second. Point sparks (welding, cutting, flares, grids) keep the fast rates. |
 | A2 | Radar dishes spin faster than the Command Center's: missile battery 1.2, flak cannon 1.2 (the hangar's 1.2 and the lab's 0.9 too) | `Motion.spin(Vector3.UP, rate)` per model | `Parts.DISH_RATE := 0.8` (the Command Center's rate); every spinning dish uses it. |
 | A3 | Smoke looks fake: static bobbing orbs | `Parts.puffs`, `Parts.SMOKE` HOLO|BOB | A new flag `Surf.RISE` (2048): the part climbs world Y over `RISE_PERIOD` seconds from its phase, drifting a little, and (on the hologram surface) fades as it climbs, then starts again. `Parts.puffs` is rewritten on it, with a `surface` argument. |
-| A4 | The security bot (shared by the Command Center, both silos and the vault) | new `Parts.escort_guard` | A robust hover sentinel, unlike the saucer drone and the skiff: a chunky chamfered armoured body wider than tall, a wide visor strip, two shoulder pods, one thruster glow beneath; no rotors, no canopy. Same signature as the other escorts; a negative rate orbits the other way. At most 300 triangles. |
+| A4 | The security bot (shared by the Command Center, both silos and the vault) | new `Parts.escort_guard` | A robust hover sentinel, unlike the saucer drone and the skiff: a chunky chamfered armored body wider than tall, a wide visor strip, two shoulder pods, one thruster glow beneath; no rotors, no canopy. Same signature as the other escorts; a negative rate orbits the other way. At most 300 triangles. |
 
 ### B. Removals (each a single top-level call; every escort sits only at its type's top level)
 
-Defence, all of it: laser turret, missile battery, shield generator, flak cannon, arc tower,
+Defense, all of it: laser turret, missile battery, shield generator, flak cannon, arc tower,
 cloaked sentry, gravity well, EMP tower, railgun, ion beam, orbital cannon (the plasma mortar's
 two troopers walk its balcony as a gun crew, so they stayed; they were removed in §4).
 Resources: drone bay, antimatter siphon (no tailored replacement; its arcs and halo are its life).
@@ -95,7 +95,7 @@ parts (5 commits, to 8b11766), core (3, to b0afa2d), defense (5, to 7b70ce5), ar
   spare each side; the L10 wing dish is built into the body and the L10 masts are lowered so the
   low guard clears them. The guards are about 10 px at the widest zoom and clear at close zoom.
 - The harvester's ring was laid out three times: over the carriage (beams hidden against the
-  crystal), low round the crystal (the lasers then pointed upwards), and finally at
+  crystal), low round the crystal (the lasers then pointed upward), and finally at
   1.1× the aimed shard's height, radius 0.7 / 0.8 / 1.0 by level, each beam running down into the
   crystal at 43–53°, aimed at 0.62 of its height (0.77 at L10, over the gold collar).
 - The metal silo's guard first flew a tight round in the front gap at mid-height (no round about

@@ -64,7 +64,7 @@ const VISOR_TINT := Color("1f2a4d")
 ## the automaton's core in ENERGY and its antenna bulb in ARMY. The rest are Parts' surfaces, the
 ## security bot's and the ore hauler's among them, used where they are needed rather than copied
 ## here, since Parts calls into Figures while its own surfaces are still being made: the suit and
-## the automaton's armour, thighs and upper arms Parts.HULL_LIGHT_ROUND, the suit's elbows, boots
+## the automaton's armor, thighs and upper arms Parts.HULL_LIGHT_ROUND, the suit's elbows, boots
 ## and backpack and the automaton's shins and forearms Parts.HULL_MID_ROUND, the automaton's foot
 ## pads Parts.HULL_MID, the belt, tank, automaton's joints and hands Parts.GUNMETAL, the boots'
 ## soles and the power unit Parts.HULL_DARK_ROUND, the automaton's visor band Parts.HULL_DARK, its
@@ -87,7 +87,7 @@ static var SUIT_FLAT := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HULL_LIGHT
 static var JOINT_FLAT := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HULL_MID, 1.0, Surf.LIT, true)
 ## The colonist's limbs, hands and feet and their plates, solid shaded (Surf.SOLID: no halftone, no
 ## dot screen at a cast shadow's edge), since at the play camera a limb is a few pixels wide and the
-## dots broke it into grey speckle: the cream suit, the hull-mid elbows, the army orange (gloves,
+## dots broke it into gray speckle: the cream suit, the hull-mid elbows, the army orange (gloves,
 ## knee plates, boots, the stripe, the chest plate and the pads at Base) and the dark soles.
 ## SUIT_FLAT, JOINT_FLAT and ARMY_SMALL stay as they were for the automaton and the brawler.
 static var SUIT_LIMB := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HULL_LIGHT, 1.0, Surf.SOLID, true)
@@ -95,14 +95,14 @@ static var JOINT_LIMB := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HULL_MID,
 static var ARMY_LIMB := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.ARMY, 1.0, Surf.SOLID, true)
 static var SOLE := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HULL_DARK, 1.0, Surf.SOLID, true)
 ## The colonist's torso: the suit's cream on the hull layer, as the masses are, solid shaded too,
-## since the halftone's dots on it read as a grey mesh beside the clean limbs, from the side most of
+## since the halftone's dots on it read as a gray mesh beside the clean limbs, from the side most of
 ## all; the helmet, the biggest mass, keeps the dots.
 static var SUIT_TORSO := Surf.make(MaterialKit.Layer.HULL, MaterialKit.HULL_LIGHT, 1.0, Surf.SOLID, true)
 static var LAMP_SMALL := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.UNLIT, true, false)
 static var BULB := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ARMY, 1.0, Surf.UNLIT, true, false)
 
 
-## A figure's joint angles, in degrees. Pairs are [left, right]. Swings are forward (towards +Z),
+## A figure's joint angles, in degrees. Pairs are [left, right]. Swings are forward (toward +Z),
 ## outs away from the body, bends forward for an elbow and back for a knee; a foot's pitch puts its
 ## toe down.
 class Pose:
@@ -167,7 +167,7 @@ class Rigging:
 	var body := Vector4.ZERO
 
 
-## What a colonist's armour is painted, for a caller that repaints it (a unit's tier, UnitModels):
+## What a colonist's armor is painted, for a caller that repaints it (a unit's tier, UnitModels):
 ## the helmet's shell, the stripe over its crown, the plates (the shoulder pads, the knee plates and
 ## the boots' shafts), and the edge round the pads' rims, none without one; and for a unit that wears
 ## gear of its own over them, how broad the pads are (`pad_size` times their own) and whether the
@@ -351,7 +351,7 @@ static func colonist(m: LowPolyMesh, foot: Vector3, yaw: float, pose: Pose, head
 
 
 ## An automaton, the humanoid robot, on the colonist's skeleton: a cream sensor block for a head
-## with one wide glowing visor slit and a short antenna, a cream chest armoured orange round a
+## with one wide glowing visor slit and a short antenna, a cream chest armored orange round a
 ## glowing core, gunmetal joint orbs, cream thighs plated orange and cream upper arms, hull-mid
 ## shins and forearms, gunmetal hands, tall foot pads with orange toe caps and a dorsal power unit.
 ## With `rigging` (walk_rig, on joints(..., true)) its segments carry their rig stamps.
@@ -549,10 +549,10 @@ static func _limb(m: LowPolyMesh, xf: Transform3D, length: float, top: float, bo
 	_hang(m, xf, PackedVector2Array([Vector2(top, 0), Vector2(bottom, length)]), sides, surface)
 
 
-## A sector of a sphere of `radius` round `centre` in the joint `xf`'s space, `depth` thick inwards,
+## A sector of a sphere of `radius` round `center` in the joint `xf`'s space, `depth` thick inward,
 ## from elevation `low` to `high` and from `from_deg` to `to_deg` round its +Y (degrees, 90 the
 ## front): a visor, a plate on a round chest.
-static func _shell(m: LowPolyMesh, xf: Transform3D, centre: Vector3, radius: float, depth: float, low: float,
+static func _shell(m: LowPolyMesh, xf: Transform3D, center: Vector3, radius: float, depth: float, low: float,
 		high: float, from_deg: float, to_deg: float, surface: Surf, steps: int = 3) -> void:
 	var profile := PackedVector2Array()
 	for i: int in steps + 1:
@@ -561,7 +561,7 @@ static func _shell(m: LowPolyMesh, xf: Transform3D, centre: Vector3, radius: flo
 	for i: int in range(steps, -1, -1):
 		var e := deg_to_rad(lerpf(low, high, float(i) / steps))
 		profile.append(Vector2((radius - depth) * cos(e), (radius - depth) * sin(e)))
-	m.lathe(profile, 16, xf * centre, surface, _rot(xf), from_deg, to_deg)
+	m.lathe(profile, 16, xf * center, surface, _rot(xf), from_deg, to_deg)
 
 
 # --- The colonist's segments -------------------------------------------------------
@@ -576,16 +576,16 @@ static func _helmet(m: LowPolyMesh, xf: Transform3D, b: Body, look: Look) -> voi
 		Vector2(0.07 * k, -0.035 * k), Vector2(0.08 * k, -0.012 * k), Vector2(0.068 * k, 0.014 * k),
 		Vector2(0, 0.014 * k),
 	]), 12, xf.origin, Parts.HULL_MID_ROUND, _rot(xf))
-	var centre := Vector3(0, b.head * 0.925 - r, 0)
+	var center := Vector3(0, b.head * 0.925 - r, 0)
 	var ink := m.ink
 	m.ink = FIGURE_INK_MASS
-	m.orb(r, 16, 6, xf * centre, look.helmet, _rot(xf))
+	m.orb(r, 16, 6, xf * center, look.helmet, _rot(xf))
 	m.ink = ink
-	_shell(m, xf, centre, r * 1.03, r * 0.08, -30.0, 26.0, 36.0, 144.0, VISOR_BAND, 2)
-	_shell(m, xf, centre, r * 1.045, r * 0.02, 9.0, 17.0, 100.0, 124.0, VISOR_SHINE, 1)
+	_shell(m, xf, center, r * 1.03, r * 0.08, -30.0, 26.0, 36.0, 144.0, VISOR_BAND, 2)
+	_shell(m, xf, center, r * 1.045, r * 0.02, 9.0, 17.0, 100.0, 124.0, VISOR_SHINE, 1)
 	# The stripe: a band round the helmet's X axis, from the nape over the crown to the visor's top.
 	var half := 0.024 * k
-	m.tube(r * 0.9, r * 1.025, half * 2.0, 12, xf * (centre + Vector3(half, 0, 0)), look.crest,
+	m.tube(r * 0.9, r * 1.025, half * 2.0, 12, xf * (center + Vector3(half, 0, 0)), look.crest,
 		_rot(xf, Vector3(0, 0, 90)), -115.0, 46.0)
 
 

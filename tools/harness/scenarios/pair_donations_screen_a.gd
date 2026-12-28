@@ -10,7 +10,7 @@ const LENT := {"hover_tank": 1, "ranger": 5}
 
 func run(main: MainScript) -> void:
 	var other := await _meet(main)
-	main.online.found_alliance("Two Who Share", "", true, {"shape": 2, "colour": 3})
+	main.online.found_alliance("Two Who Share", "", true, {"shape": 2, "color": 3})
 	await _until(main, func() -> bool: return main.online.chat.is_open(), "founded, and in its room")
 	await _opens(main)
 	tell_other("founded", {"alliance_id": main.online.alliance["alliance_id"]})

@@ -8,7 +8,7 @@ extends RefCounted
 ## What the attacker's points change by for an attack with `stars`; the defender's change by the
 ## negative, so points only move between the two. A win (a star or more) is win_points plus the
 ## shift, scaled by stars_pct; a defeat costs loss_points less the shift. The shift is one point
-## per gap_per_point the defender stands above the attacker, negative below, rounded towards 0, up
+## per gap_per_point the defender stands above the attacker, negative below, rounded toward 0, up
 ## to max_shift either way. Neither side falls below 0, so no more moves than the loser has. Points
 ## are only added and subtracted; the one product is of three small numbers from the data file.
 static func points_for(catalog: Catalog, attacker_points: int, defender_points: int, stars: int) -> int:

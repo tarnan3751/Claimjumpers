@@ -121,7 +121,7 @@ static func cycle_of(catalog: Catalog, type: String, level: int) -> float:
 	return minf(longest, CYCLE_MOST)
 
 
-## frame_world twice: from a far zoom the first pan lands off centre (it unprojects before the
+## frame_world twice: from a far zoom the first pan lands off center (it unprojects before the
 ## camera has taken its new size), the second corrects it.
 func _frame(main: MainScript, size: float, at: Vector3) -> void:
 	frame_world(main, size, at)

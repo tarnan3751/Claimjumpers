@@ -38,7 +38,7 @@
     "description_max": 200,
     "refused_words": [],
     "emblem_shapes": 12,
-    "emblem_colours": 8,
+    "emblem_colors": 8,
     "requests_player": 5,
     "requests_alliance": 50
   },

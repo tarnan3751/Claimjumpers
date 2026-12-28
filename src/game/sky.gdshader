@@ -27,10 +27,10 @@ const vec3 STAR_RADIUS = vec3(0.07, 0.12, 0.3);
 const float MEDIUM = 0.3;
 const float SPARKLE = 0.08;
 const float CYAN = 0.4;
-// The pale cyan: the tint mixed this far towards white.
+// The pale cyan: the tint mixed this far toward white.
 const float PALE = 0.55;
 // The haze: its band's direction and offset across the view, half its width, the value noise
-// that breaks it into clouds (its lattice in units), and how far it goes towards the haze colour.
+// that breaks it into clouds (its lattice in units), and how far it goes toward the haze color.
 const vec2 BAND_NORMAL = vec2(-0.243, 0.97);
 const float BAND_OFFSET = -4.3;
 const float BAND_HALF_WIDTH = 10.0;
@@ -66,8 +66,8 @@ void sky() {
 	if (pick < STAR_SHARE) {
 		float kind = pick / STAR_SHARE;
 		// Kept within the middle of the cell, so no star is cut by its edge.
-		vec2 centre = (cell + 0.3 + 0.4 * vec2(hash(cell + 7.3), hash(cell + 3.1))) * STAR_CELL;
-		vec2 d = abs(at - centre);
+		vec2 center = (cell + 0.3 + 0.4 * vec2(hash(cell + 7.3), hash(cell + 3.1))) * STAR_CELL;
+		vec2 d = abs(at - center);
 		float radius = kind < SPARKLE ? STAR_RADIUS.z : (kind < SPARKLE + MEDIUM ? STAR_RADIUS.y : STAR_RADIUS.x);
 		// A disc, or for a sparkle four points: a star whose edge runs (sqrt |x| + sqrt |y|)^2.
 		float shape = kind < SPARKLE ? pow(sqrt(d.x) + sqrt(d.y), 2.0) : length(d);

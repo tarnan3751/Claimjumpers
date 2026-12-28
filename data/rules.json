@@ -7,7 +7,7 @@
   "categories": [
     { "id": "resources", "name": "Resources" },
     { "id": "army", "name": "Army" },
-    { "id": "defense", "name": "Defence" },
+    { "id": "defense", "name": "Defense" },
     { "id": "traps", "name": "Traps" }
   ],
   "grid": { "width": 48, "height": 48 },

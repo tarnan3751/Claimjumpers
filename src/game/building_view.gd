@@ -11,27 +11,27 @@ extends Node3D
 ## placement ghost keeps plain ink outlines, lifted as it is, and its bodies take the valid or
 ## invalid ghost tint (set_ghost) for as long as it lives. In battle (BattleView) a heavy hit
 ## whitens the bodies for a moment and a light one gives them a glint (set_flash, MaterialKit.hit_flash,
-## hit_glint), and an EMP burst dims them grey while the
+## hit_glint), and an EMP burst dims them gray while the
 ## building is disabled (set_disabled, MaterialKit.disabled). A rival colony's building carries the
-## faction tint (set_rival, MaterialKit.rival), and its flash and its grey are the tinted ones
+## faction tint (set_rival, MaterialKit.rival), and its flash and its gray are the tinted ones
 ## (hit_flash_rival, disabled_rival).
 ##
-## In battle a defence whose head carries a `muzzle` socket (a moving part's, LowPolyMesh.socket)
-## aims it: BattleView turns the head towards its target (aim_at) and, once it has had none for
+## In battle a defense whose head carries a `muzzle` socket (a moving part's, LowPolyMesh.socket)
+## aims it: BattleView turns the head toward its target (aim_at) and, once it has had none for
 ## AIM_IDLE_SECONDS, eases it back into its idle Motion (idle_aim), which it then follows again. The
 ## aim turns the head about +Y: an idle Motion that turns it about +Y too (a scan) gives way to the
 ## aim, any other (the orbital cannon's elevation) runs on under it. Each shot kicks the head back
 ## along its muzzle by its type's weapon record's `recoil` (fired, Weapons): the head's pose is its
-## aim's yaw, then its idle Motion, then the kick. A defence whose aiming part has a `trunnion`
-## socket also pitches its barrels towards the elevation BattleView asks for, about that point and
+## aim's yaw, then its idle Motion, then the kick. A defense whose aiming part has a `trunnion`
+## socket also pitches its barrels toward the elevation BattleView asks for, about that point and
 ## across its muzzle: the part with the `muzzle` itself when it turns (the missile battery's
 ## launcher), or, when it rides the head (the laser turret's barrels), that rider, the head only
 ## turning; the kick then slides the pitching part along its pitched muzzle. A moving part that
-## rides another (Parts.riding) is carried by it. A defence whose
+## rides another (Parts.riding) is carried by it. A defense whose
 ## muzzle is on its body, or that has none, never aims. socket_point() and socket_direction() give
 ## a socket where it is now, in the world. While an EMP burst has the building disabled
 ## (set_disabled) every moving part holds its pose, and on waking snaps back to the clock's; a
-## cloaked defence fades in when it is revealed (set_reveal).
+## cloaked defense fades in when it is revealed (set_reveal).
 ##
 ## Only the moving parts that need the view's state are nodes it poses: the aiming head and what
 ## rides it, and the marching figures. The model's idle parts are folded into its body
@@ -69,7 +69,7 @@ const LIFT_HEIGHT := 0.35
 ## outline_size out): about 2 px of ink round the text at the starting zoom.
 const LABEL_FONT_SIZE := 48
 const LABEL_OUTLINE_SIZE := 20
-## While a drone works over the site, the label's centre sits this far above the highest point
+## While a drone works over the site, the label's center sits this far above the highest point
 ## the drone reaches, so the text never overlaps its flight.
 const LABEL_OVER_DRONE := 0.5
 ## How long an aiming head holds its last aim with no target before it returns to its idle swing,
@@ -79,7 +79,7 @@ const AIM_SETTLED := 0.02
 ## How long a shot's kick takes, in seconds of battle, on Motion.recoil's wave, out fast and back
 ## slowly (its reach is the type's weapon record's, fired()).
 const RECOIL_SECONDS := 0.25
-## A revealed defence's fade in (set_reveal): MaterialKit.reveal's steps, its outlines showing from
+## A revealed defense's fade in (set_reveal): MaterialKit.reveal's steps, its outlines showing from
 ## the second.
 const REVEAL_STEPS := 3
 
@@ -109,7 +109,7 @@ var _lifted: bool = false
 ## plain ink though it is lifted.
 var _ghost_tint: Material = null
 ## The hit flash the bodies carry now (set_flash: 0 none, 1 a glint, 2 the full flash), and whether
-## the building is disabled (set_disabled), which tints them grey while no flash is on.
+## the building is disabled (set_disabled), which tints them gray while no flash is on.
 var _flashed: int = 0
 var _disabled: bool = false
 ## Whether the bodies carry the faction tint (set_rival).
@@ -220,7 +220,7 @@ var _site_hold: float = 0.0
 var _site_top: float = 0.0
 var _site_overlay: ShaderMaterial = null
 var _site_materials: Array[ShaderMaterial] = []
-## The share of the build shown (eased towards _site_goal, the build's own), -1 before the first;
+## The share of the build shown (eased toward _site_goal, the build's own), -1 before the first;
 ## and the reveal step set on the materials.
 var _site_share: float = -1.0
 var _site_goal: float = 0.0
@@ -270,7 +270,7 @@ func setup(id: int, type: String, level: int, size: int, tier: int) -> void:
 	_footprint.position = Vector3(0, 0.03, 0)
 	add_child(_footprint)
 
-	# In the HUD's font and colours, its own Lilita One, ink-outlined.
+	# In the HUD's font and colors, its own Lilita One, ink-outlined.
 	_label = Label3D.new()
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.no_depth_test = true
@@ -682,7 +682,7 @@ func set_flash(strength: int) -> void:
 	_apply_tint()
 
 
-## Dims the bodies grey (MaterialKit.disabled) while an EMP burst has the building disabled in
+## Dims the bodies gray (MaterialKit.disabled) while an EMP burst has the building disabled in
 ## battle, or clears it; a hit's flash shows over it. While it is disabled its moving parts hold
 ## their pose; cleared, they snap back to the clock's.
 func set_disabled(on: bool) -> void:
@@ -717,7 +717,7 @@ func is_disabled() -> bool:
 	return _disabled
 
 
-## A revealed defence fading in, `share` of the way (0 to 1): its bodies take MaterialKit.reveal's
+## A revealed defense fading in, `share` of the way (0 to 1): its bodies take MaterialKit.reveal's
 ## steps, a bright tint thinning out, its outlines hidden for the first; at 1 it is itself again.
 ## A hit's flash shows over it.
 func set_reveal(share: float) -> void:
@@ -744,8 +744,8 @@ func set_rival(on: bool) -> void:
 	_apply_tint()
 
 
-## The bodies' material for the flash, the reveal, the grey and the faction tint: the flash over the
-## reveal over the grey over the plain body, each in its rival version on a rival building, whose
+## The bodies' material for the flash, the reveal, the gray and the faction tint: the flash over the
+## reveal over the gray over the plain body, each in its rival version on a rival building, whose
 ## plain body is rival().
 func _apply_tint() -> void:
 	var material: Material = MaterialKit.rival() if _rival else null
@@ -900,7 +900,7 @@ func can_aim() -> bool:
 	return _aim_index >= 0
 
 
-## Turns the aiming head towards the world point `point` at `rate` and pitches its barrels towards
+## Turns the aiming head toward the world point `point` at `rate` and pitches its barrels toward
 ## `elevation` (radians over level, its muzzle's) at `pitch_rate` (each the share of the way a
 ## second, as an exponential rate), for `step` seconds of battle, the battle's clock at `now`; from
 ## its idle swing, it starts from where the swing has it.

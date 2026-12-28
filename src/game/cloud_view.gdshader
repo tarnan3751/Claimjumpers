@@ -5,7 +5,7 @@ render_mode blend_disabled;
 // docs/reference/art-style.md, **Liquids**): a layer's layout (the top clouds': cloud_lay.gdshader's
 // picture of every point's top and underside; the lower layer's: cloud_low.gdshader's, of its top)
 // seen from the camera's fixed angle and lit, by the lines of the reference mock-up: its
-// walk down each ray, its six looks for the surface's facing, its fourteen steps towards the sun for
+// walk down each ray, its six looks for the surface's facing, its fourteen steps toward the sun for
 // a cast shadow. The camera never turns and the sun never moves, so this is done once when the
 // planet is built, and the game then only looks the answers up.
 // mode 0, from the view: for each ray, the height it meets the cloud at, kept exactly in red and
@@ -20,11 +20,11 @@ render_mode blend_disabled;
 // sun from the height `cast_level` goes, over 0.5 where it is clear and under where one is in the
 // way: the top clouds' shadow on what lies below.
 
-#include "cloud_maths.gdshaderinc"
+#include "cloud_math.gdshaderinc"
 
 uniform sampler2D layout : filter_linear, repeat_enable;
 uniform int mode = 0;
-// The camera's pitch as its cotangent; towards the sun (x across the screen, y into it, z up).
+// The camera's pitch as its cotangent; toward the sun (x across the screen, y into it, z up).
 uniform float u_cot = 1.428;
 uniform vec3 SUN = vec3(-0.554, -0.148, 0.819);
 uniform float cast_level = -16.0;

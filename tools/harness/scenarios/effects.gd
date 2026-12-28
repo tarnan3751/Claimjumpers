@@ -96,7 +96,7 @@ func _build_rig() -> void:
 	_add("pulse", p, 0, Surf.UNLIT | Surf.PULSE)
 	# Eight BLINK lamps round a ring, phases k/8, so they chase.
 	p = Parts.new()
-	var lamp := Surf.make(glow, MaterialKit.DEFENCE, 1.0, Surf.UNLIT | Surf.BLINK, true)
+	var lamp := Surf.make(glow, MaterialKit.DEFENSE, 1.0, Surf.UNLIT | Surf.BLINK, true)
 	Parts.torus(p.body, 0.42, 0.04, 16, 6, Vector3(0, 0.05, 0), Parts.HULL_DARK_ROUND)
 	for k: int in 8:
 		p.body.orb(0.09, 12, 4, Parts.around(0.42, 45.0 * k, 0.16), lamp.phased(k / 8.0))
@@ -187,7 +187,7 @@ func _add(name: String, p: Parts, row: int, flags: int) -> Dictionary:
 
 ## Checks every rig part's meshes: the surface count and flags of its body, its instances
 ## within the eight-instance budget, every body outlined unless all its parts are never outlined,
-## the outline carrying UV2 and colour, and UV2 stored uncompressed (float32, so the flag bits
+## the outline carrying UV2 and color, and UV2 stored uncompressed (float32, so the flag bits
 ## are exact).
 func _check_parts() -> void:
 	for part: Dictionary in _rig:
@@ -201,8 +201,8 @@ func _check_parts() -> void:
 		var phases := {}
 		for i: int in uv2s.size():
 			all_flagged = all_flagged and (roundi(uv2s[i].y) & flags) == flags
-		for colour: Color in (mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] as PackedColorArray):
-			phases[snappedf(colour.a, 0.01)] = true
+		for color: Color in (mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] as PackedColorArray):
+			phases[snappedf(color.a, 0.01)] = true
 		var holo_ok := true
 		if mesh.get_surface_count() > 1:
 			holo_ok = mesh.surface_get_material(1) == MaterialKit.holo() \
@@ -215,7 +215,7 @@ func _check_parts() -> void:
 	var bob := _outline(_part("bob")["node"])
 	var format: int = bob.mesh.surface_get_format(0)
 	check((format & Mesh.ARRAY_FORMAT_TEX_UV2) != 0 and (format & Mesh.ARRAY_FORMAT_COLOR) != 0,
-		"the BOB orb's outline carries UV2 and colour")
+		"the BOB orb's outline carries UV2 and color")
 	var arc_outline := _outline(_part("arc")["node"])
 	var arc_triangles := (arc_outline.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 	check(arc_triangles == _posts_triangles(), "the arc's outline holds only its posts (%d triangles)" % arc_triangles)
@@ -224,7 +224,7 @@ func _check_parts() -> void:
 		"the ghost-tinted pedestal takes the ghost tint, its hologram keeps the holo material")
 
 
-## Checks that a phase survives the mesh's 8-bit colour store: read back and decoded as the
+## Checks that a phase survives the mesh's 8-bit color store: read back and decoded as the
 ## shaders' surf_phase does, 0.5 (a FLOW part standing still) is exactly 0.5, and every k/8 is
 ## within half a step of 1/254.
 func _check_phases() -> void:
@@ -232,12 +232,12 @@ func _check_phases() -> void:
 	var surface := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.FLOW)
 	for k: int in 9:
 		m.box(Vector3.ONE * 0.1, Vector3(k, 0, 0), surface.phased(k / 8.0))
-	var colours: PackedColorArray = m.to_mesh().surface_get_arrays(0)[Mesh.ARRAY_COLOR]
-	var per_part := colours.size() / 9
+	var colors: PackedColorArray = m.to_mesh().surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var per_part := colors.size() / 9
 	var worst := 0.0
 	var half := -1.0
 	for k: int in 9:
-		var phase := roundi(colours[k * per_part].a * 255.0) / 254.0
+		var phase := roundi(colors[k * per_part].a * 255.0) / 254.0
 		worst = maxf(worst, absf(phase - k / 8.0))
 		if k == 4:
 			half = phase

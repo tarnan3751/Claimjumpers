@@ -48,11 +48,11 @@ signal expedition_pressed
 signal select_pressed(id: int)
 ## The Battle log's Replay on the card of `row`.
 signal replay_pressed(row: BattleLogRow)
-## The Battle log's Revenge on the defence `row`.
+## The Battle log's Revenge on the defense `row`.
 signal revenge_pressed(row: BattleLogRow)
-## These of the defences given to set_defences are on the screen (DefenceReport), so the player has been told of
+## These of the defenses given to set_defenses are on the screen (DefenseReport), so the player has been told of
 ## them.
-signal defences_shown(rows: Array)
+signal defenses_shown(rows: Array)
 ## The league opened, or Retry pressed on it: a board is wanted (league().show_board or show_failed).
 signal league_asked
 
@@ -116,7 +116,7 @@ const RAID := Color("ff4a2e")
 const RAID_BAND := Color("ff9166")
 ## The close buttons, a shortfall's strip, a refusal's mark; a shortfall's cost number.
 const ALERT := Color("ff3b5c")
-## The player's shield, and a defence in the Battle log: its card's header block.
+## The player's shield, and a defense in the Battle log: its card's header block.
 const SHIELD := Color("3e8bff")
 const SHORT := Color("e3183d")
 ## Why something typed will not do, on the dark panel: alert red, lighter to read there.
@@ -134,7 +134,7 @@ const DARK_STRIP := Color("4a4560")
 const CATEGORY_STRIPE := {
 	"resources": MaterialKit.ENERGY,
 	"army": MaterialKit.ARMY,
-	"defense": MaterialKit.DEFENCE,
+	"defense": MaterialKit.DEFENSE,
 	"traps": MaterialKit.HAZARD,
 }
 ## Text on a disabled button, and a card's name and cost while it cannot be built.
@@ -181,7 +181,7 @@ const BAR_TEXT := 36
 const TAB_TEXT := 27
 const TAB_LIFT := 5.0
 ## A build card's turns, one way and the other, in degrees; the second kind sits this much lower.
-## Its header block is this tall, and its band the category's colour this far towards white.
+## Its header block is this tall, and its band the category's color this far toward white.
 const CARD_TURNS: Array[float] = [-1.1, 0.9]
 const CARD_DROP := 3.0
 const CARD_HEADER := 120.0
@@ -202,7 +202,7 @@ const NAME_TOP := 114.0
 const NAME_MAX := 172.0
 const NAME_PAD: Array[float] = [14.0, 3.0, 14.0, 2.0]
 const NAME_TURN := -2.0
-## The count in a starburst COUNT_BURST across, its centre COUNT_AT from the card's top right
+## The count in a starburst COUNT_BURST across, its center COUNT_AT from the card's top right
 ## corner, its words turned COUNT_TURN.
 const COUNT_BURST := Vector2(62, 62)
 const COUNT_AT := Vector2(-13, 11)
@@ -227,7 +227,7 @@ const FADE_WIDTH := 96.0
 const STRIPE_HEIGHT := 6
 ## Where a build card's cost row and last line start, from its top.
 const CARD_LINES_TOP := 151.0
-## A build card's cost row's icons, bare in full colour; and the clock before a card's time.
+## A build card's cost row's icons, bare in full color; and the clock before a card's time.
 const COST_ICON := Vector2(24, 24)
 ## A build card's cost row always fits inside the card's border: the first of these that fits, each
 ## its numbers' variation, its icons' side, the room between an icon and its number and the extra room
@@ -250,7 +250,7 @@ const LOCKED_SHADER: Shader = preload("res://src/game/locked.gdshader")
 const BUILD_SIZE := Vector2(150, 72)
 ## The Train button, bottom right, Build BAR_GAP to its left; its mark, the army's sticker, TRAIN_MARK
 ## across, TRAIN_MARK_LEFT in from its left and TRAIN_MARK_GAP before its word; its starburst of what is
-## queued centred TRAIN_BADGE_AT from its top right corner, far enough in to keep inside the margin.
+## queued centered TRAIN_BADGE_AT from its top right corner, far enough in to keep inside the margin.
 const TRAIN_SIZE := Vector2(176, 72)
 const BAR_GAP := 16.0
 const TRAIN_MARK := 40.0
@@ -265,13 +265,13 @@ const COMPACT_TRAIN := Vector2(112, 72)
 const COMPACT_GAP := 12.0
 const COMPACT_PAD := 12.0
 ## The Train panel's chooser of the tab's buildings: a chip each, CHOICE_SIZE, CHOICE_GAP apart; a
-## locked tab's padlock, LOCK_MARK across, centred LOCK_MARK_AT from the tab's top right corner.
+## locked tab's padlock, LOCK_MARK across, centered LOCK_MARK_AT from the tab's top right corner.
 const CHOICE_SIZE := Vector2(184, 56)
 const CHOICE_GAP := 8
 const LOCK_MARK := 24.0
 const LOCK_MARK_AT := Vector2(-9, 3)
 ## The Expedition button, bottom left, and the starburst of open fields on its corner: BADGE_SIZE
-## across, its centre BADGE_AT from the button's top right corner, its count turned BADGE_TURN.
+## across, its center BADGE_AT from the button's top right corner, its count turned BADGE_TURN.
 const EXPEDITION_SIZE := Vector2(220, 72)
 const BADGE_SIZE := Vector2(54, 54)
 const BADGE_AT := Vector2(-1, -1)
@@ -305,7 +305,7 @@ const TOAST_TOP := 96.0
 ## The toast's type (ToastText's first), and the steps it takes down in a screen's zone so its words
 ## keep to two lines (_wrap_toast); 17 is the floor.
 const TOAST_SIZES: Array[int] = [25, 21, 17]
-## Debug builds: the dev buttons, demoted to small grey chips under a "DEV" label.
+## Debug builds: the dev buttons, demoted to small gray chips under a "DEV" label.
 const DEBUG_SIZE := Vector2(132, 40)
 ## A meter: the resource's icon at its left, the room METER_DISC across that it keeps clear, over
 ## the left end of a slanted trough from METER_TROUGH_LEFT to the meter's right end, METER_TROUGH_INSET
@@ -325,12 +325,12 @@ const METER_TEXT_RIGHT := 18.0
 ## What the fill grows across: the trough inside its border, measured at its mid-height.
 const METER_TRACK := Vector2(METER_SIZE.x - METER_TROUGH_LEFT - 2 * BORDER,
 	METER_SIZE.y - 2 * METER_TROUGH_INSET - 2 * BORDER)
-## The slider's fill (and any fill taking meter_fill) is the colour at this share of its value.
+## The slider's fill (and any fill taking meter_fill) is the color at this share of its value.
 const METER_VALUE := 0.85
-## The fill's stripes: the colour, and its lighter tint, the colour this far towards white.
+## The fill's stripes: the color, and its lighter tint, the color this far toward white.
 const METER_LIGHT := 0.6
 ## The fill's texture: a tile this many pixels square crossed by a 45-degree band this wide, the
-## band 1 and the rest 0: the shader mixes the fill's colour and its tint by it.
+## band 1 and the rest 0: the shader mixes the fill's color and its tint by it.
 const STRIPE_TILE := 18
 const STRIPE_BAND := 9
 ## The stripes' shader: their drift, the glint and the flash on a change (meter.gdshader).
@@ -349,20 +349,20 @@ const MENU_OPEN_SECONDS := 0.18
 const MENU_CLOSE_SECONDS := 0.14
 ## Pressing the selected tab again scrolls its strip back to the start over this long.
 const STRIP_RETURN_SECONDS := 0.2
-## Each toast kind's mark (a HudIcon kind, in its own colours), in ToastKind's order.
+## Each toast kind's mark (a HudIcon kind, in its own colors), in ToastKind's order.
 const TOAST_MARKS: Array[String] = ["info", "alert", "star"]
 ## Each toast kind's sound, in ToastKind's order; a refusal's plays through _deny, once a frame.
 const TOAST_SOUNDS: Array[StringName] = [&"toast_info", &"ui_denied", &"toast_reward"]
-## Each ability effect's colour: its deploy card's header block (BattleHud); its emblem (HudIcon kinds
-## "swarm", "emp", "strike") has its own colours.
+## Each ability effect's color: its deploy card's header block (BattleHud); its emblem (HudIcon kinds
+## "swarm", "emp", "strike") has its own colors.
 const ABILITY_COLORS := {
 	"swarm": MaterialKit.NANITE_GREEN,
 	"emp": MaterialKit.HAZARD,
-	"strike": MaterialKit.DEFENCE,
+	"strike": MaterialKit.DEFENSE,
 }
 ## A unit level with no train_cost, shared so a lookup builds none.
 const _NO_COST := {}
-## The info panel (docs/reference/hud.md, **Info panel**): INFO_WIDTH wide for every building, centred,
+## The info panel (docs/reference/hud.md, **Info panel**): INFO_WIDTH wide for every building, centered,
 ## narrower only where the safe area leaves less than that between INFO_CLEAR in from either side
 ## (Expedition, its burst and some room). The room it leaves at its right holds Train and Build with
 ## room for the panel's shadow: the full pair in INFO_CLEAR_RIGHT, else the compact pair, which
@@ -397,7 +397,7 @@ const HAZARD_INK := 3.0
 const CHEVRON_SIZE := 14.0
 ## The least a bar's fill shows when its value is above none, and its gain when it has one.
 const STAT_MIN := 8.0
-## The one colour of a stat's bar, the mock-up's green.
+## The one color of a stat's bar, the mock-up's green.
 const STAT_FILL := Color("6fe06a")
 ## The action row's buttons: Upgrade, then Train, Make or Research, and Move; Move's and the action's
 ## narrowest; the upgrade's busy meter's trough's inset from the row's top and bottom.
@@ -639,8 +639,8 @@ var _raid_button: Button
 var _shield_until: int = 0
 var _shield_chip: Control
 var _shield_text: Label
-## What happened while the player was away: the report, and the defences it is still to show, none for [].
-var _report: DefenceReport
+## What happened while the player was away: the report, and the defenses it is still to show, none for [].
+var _report: DefenseReport
 ## The league's button and panel; the player's card as they show it, {} for none, and no button.
 var _league_button: Button
 var _league: LeaguePanel
@@ -651,7 +651,7 @@ var _has_alliances: bool = false
 var _alliance_badge: Control
 var _alliance_count: Label
 var _alliance: AlliancePanel
-var _defences: Array = []
+var _defenses: Array = []
 ## The building selected at the last refresh, 0 for none.
 var _selected_id: int = 0
 ## The info panel's Train, Make or Research button, shown for a finished producer, Foundry or research
@@ -819,13 +819,13 @@ class MarkArt:
 
 	var icons: Array[Control] = []
 	var kinds: PackedStringArray = PackedStringArray()
-	## Each icon's one colour for its role (HudIcon.tint); transparent, its own colours.
+	## Each icon's one color for its role (HudIcon.tint); transparent, its own colors.
 	var tints: PackedColorArray = PackedColorArray()
-	## The labels drawn on a strip, each its strip's colour.
+	## The labels drawn on a strip, each its strip's color.
 	var strips: Array[Label] = []
 	var strip_colors: PackedColorArray = PackedColorArray()
 
-	## Adds an icon `kind`, in its own colours or all in `tint`, drawn in `room`; returns its index, for
+	## Adds an icon `kind`, in its own colors or all in `tint`, drawn in `room`; returns its index, for
 	## set_icon.
 	func add_icon(room: Control, kind: String, tint: Color = Color.TRANSPARENT) -> int:
 		icons.append(room)
@@ -872,7 +872,7 @@ class BuildArt:
 	var level: Label
 	var line: Label
 	var lock_row: Control
-	## The name strip's colour (DARK_STRIP when locked), and the last line's (transparent for none).
+	## The name strip's color (DARK_STRIP when locked), and the last line's (transparent for none).
 	var name_strip: Color = Hud.INK
 	var line_strip: Color = Color.TRANSPARENT
 
@@ -899,7 +899,7 @@ class BuildArt:
 
 
 ## A scrolled strip's cut edges: where more lies beyond an edge, the strip fades into the panel's
-## colour over its last `length` px there (FADE_WIDTH across a card strip), the panel's halftone
+## color over its last `length` px there (FADE_WIDTH across a card strip), the panel's halftone
 ## carried on over it, as one triangle array (HudIcon.Pen); `vertical`, at its top and bottom (the
 ## army panel's queue column), else at its left and right. It covers the strip and takes no touch; it
 ## redraws when it is resized and when a scroll or a change of the strip's content shows or hides a
@@ -1291,7 +1291,7 @@ func apply_safe_area(inset: Rect2) -> void:
 		padding.add_theme_constant_override("margin_right", roundi(full.x - inset.end.x))
 		padding.add_theme_constant_override("margin_bottom", roundi(full.y - inset.end.y))
 	_menu.custom_minimum_size.y = minf(MENU_HEIGHT, full.y * MENU_MAX_SHARE)
-	# The info panel keeps its width, centred, but where the safe area leaves less between Expedition
+	# The info panel keeps its width, centered, but where the safe area leaves less between Expedition
 	# and Build; its upgrade's layout follows at the next refresh. Build and Train beside it go compact
 	# where the full pair does not fit there (a 16:9 screen); the compact pair always does, as the
 	# panel leaves INFO_CLEAR at least.
@@ -1433,27 +1433,27 @@ func set_shield(until: int) -> void:
 	_shield_until = until
 
 
-## The defences the player is still to be told of (OnlineClient.untold_defences), [] for none: they show all
-## together in the report (DefenceReport) once the base is in view with no panel over it, and
-## defences_shown says that they do. In place of any still waiting.
-func set_defences(rows: Array) -> void:
-	_defences = rows
+## The defenses the player is still to be told of (OnlineClient.untold_defenses), [] for none: they show all
+## together in the report (DefenseReport) once the base is in view with no panel over it, and
+## defenses_shown says that they do. In place of any still waiting.
+func set_defenses(rows: Array) -> void:
+	_defenses = rows
 
 
 ## Shows the report that waits, once nothing else has the screen; one that shows counts its shield down.
 func _show_report(now: int) -> void:
 	if _report.visible:
 		_report.tick(_shield_until, now)
-	elif not _defences.is_empty() and visible and _base.visible and _bottom_free() and not _info_panel.visible \
+	elif not _defenses.is_empty() and visible and _base.visible and _bottom_free() and not _info_panel.visible \
 			and not _settings.visible and not _league.visible and not _alliance.visible:
 		# One that cannot be read is not shown, and so not told.
-		var rows := DefenceReport.readable(_defences)
-		_defences = []
+		var rows := DefenseReport.readable(_defenses)
+		_defenses = []
 		if rows.is_empty():
 			return
 		_report.show_report(rows, _shield_until, now)
 		audio.play(&"ui_open")
-		defences_shown.emit(rows)
+		defenses_shown.emit(rows)
 
 
 func _close_report() -> void:
@@ -1468,19 +1468,19 @@ func show_base(on: bool) -> void:
 	_base_panels.visible = on
 
 
-## Shows the toast centred in `zone` (a rect in the HUD's coordinates), its words wrapping to the
+## Shows the toast centered in `zone` (a rect in the HUD's coordinates), its words wrapping to the
 ## zone's width when they would run past it, while a screen keeps that place clear (the sector
-## map's header); a zone with no area puts it back at the top centre, TOAST_TOP down.
+## map's header); a zone with no area puts it back at the top center, TOAST_TOP down.
 func place_toast(zone: Rect2) -> void:
 	_toast_zone = Rect2(zone.position - _root.global_position, zone.size) if zone.has_area() else Rect2()
 	if _toast_zone.has_area():
-		var centre := _toast_zone.get_center()
+		var center := _toast_zone.get_center()
 		_toast.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		_toast.grow_vertical = Control.GROW_DIRECTION_BOTH
-		_toast.offset_left = centre.x
-		_toast.offset_right = centre.x
-		_toast.offset_top = centre.y
-		_toast.offset_bottom = centre.y
+		_toast.offset_left = center.x
+		_toast.offset_right = center.x
+		_toast.offset_top = center.y
+		_toast.offset_bottom = center.y
 	else:
 		_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
 		_toast.grow_vertical = Control.GROW_DIRECTION_END
@@ -1742,7 +1742,7 @@ func shield_text() -> String:
 	return _shield_text.text
 
 
-func report() -> DefenceReport:
+func report() -> DefenseReport:
 	return _report
 
 
@@ -2457,7 +2457,7 @@ func _show_entry_picture(state: BaseState, entry: QueueEntry, unit: String, miss
 
 
 ## The unit cards of a producer of `type` at finished `level`, then its queue. A card is locked,
-## disabled and greyed under a strip of the producer's level it needs, until the producer's finished
+## disabled and grayed under a strip of the producer's level it needs, until the producer's finished
 ## level trains the unit; one that cannot be queued now says why on its last line's strip (the Hangars
 ## full, or the first resource short) and still takes a tap, which toasts the refusal.
 func _refresh_training(state: BaseState, type: String, level: int) -> void:
@@ -2513,7 +2513,7 @@ func _refresh_housing(state: BaseState) -> void:
 
 
 ## The ability cards of a Foundry of `type` at finished `level`, then its queue. A card is locked,
-## disabled and greyed under a strip of the Foundry's level it needs, until the Foundry's finished
+## disabled and grayed under a strip of the Foundry's level it needs, until the Foundry's finished
 ## level makes the ability; one that cannot be queued now says why (the stock full, or the first
 ## resource short) and still takes a tap.
 func _refresh_making(state: BaseState, type: String, level: int) -> void:
@@ -2547,7 +2547,7 @@ func _refresh_making(state: BaseState, type: String, level: int) -> void:
 	_refresh_queue(state)
 
 
-## `army`'s card as its state is: locked (greyed under its lock strip, its emblem too), or its last
+## `army`'s card as its state is: locked (grayed under its lock strip, its emblem too), or its last
 ## line on a strip of `color` saying `why` ("" for none: the time after its clock, and the housing
 ## when `housing`), its burst shown while `counted`, its costs short in red.
 func _show_army_card(army: ArmyCard, state: BaseState, locked: bool, why: String, color: Color, counted: bool,
@@ -2795,8 +2795,8 @@ func _on_queue_entry(index: int) -> void:
 ## Only the selected tab's cards; the others are hidden. A card shows its count in its burst; a
 ## cost the base cannot pay in the shortfall's red; one that cannot be built now is disabled, but
 ## not dimmed, and says why on a strip in place of its build time (Max built on the dark strip,
-## anything else on the alert red); one the Command Center has not unlocked turns grey, its picture
-## greyed under a yellow strip of the level it needs, and shows no count. The buildings are counted
+## anything else on the alert red); one the Command Center has not unlocked turns gray, its picture
+## grayed under a yellow strip of the level it needs, and shows no count. The buildings are counted
 ## by type once, for every card.
 func _refresh_entries(state: BaseState) -> void:
 	var counts: Dictionary[String, int] = {}
@@ -2836,8 +2836,8 @@ func _show_short(card: BuildCard, state: BaseState, locked: bool) -> void:
 				card.costs[res].remove_theme_color_override("font_color")
 
 
-## `card` locked (greyed, its picture too, under its yellow lock strip) or not, its last line on a
-## `strip` of that colour (transparent for none: the time after its clock), its count's burst shown
+## `card` locked (grayed, its picture too, under its yellow lock strip) or not, its last line on a
+## `strip` of that color (transparent for none: the time after its clock), its count's burst shown
 ## while `counted`. Set only when one changed.
 func _show_card_state(card: BuildCard, locked: bool, strip: Color, counted: bool) -> void:
 	if counted != card.count.visible:
@@ -3412,12 +3412,12 @@ static func meter_icon(meter: Control, kind: String) -> HudIcon:
 	return icon
 
 
-## A meter's fill colour for `color`: at METER_VALUE. The settings' sliders take it.
+## A meter's fill color for `color`: at METER_VALUE. The settings' sliders take it.
 static func meter_fill(color: Color) -> Color:
 	return Color.from_hsv(color.h, color.s, color.v * METER_VALUE)
 
 
-## Tints a meter's stripes: `color`, and its lighter tint METER_LIGHT towards white.
+## Tints a meter's stripes: `color`, and its lighter tint METER_LIGHT toward white.
 static func _tint_meter(shader: ShaderMaterial, color: Color) -> void:
 	shader.set_shader_parameter(&"tint", color)
 	shader.set_shader_parameter(&"light", color.lerp(Color.WHITE, METER_LIGHT))
@@ -3858,7 +3858,7 @@ func _cost_fit(cost: Dictionary, room: float) -> Array:
 
 
 ## Puts the close mark on `button`, a CloseButton (the panels', the system map's): the `cross` in
-## paper, centred, sinking with the button while it is pressed.
+## paper, centered, sinking with the button while it is pressed.
 static func add_cross(button: Button) -> void:
 	var body := Control.new()
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4067,7 +4067,7 @@ func _build_expedition_button() -> void:
 	_expedition_badge = _expedition_count.get_parent() as Control
 
 
-## A yellow starburst BADGE_SIZE across on `button`, centred `at` from its top right corner, and the
+## A yellow starburst BADGE_SIZE across on `button`, centered `at` from its top right corner, and the
 ## count on it (returned; the burst is its parent), turned BADGE_TURN. It takes no touch.
 func _add_badge(button: Button, at: Vector2) -> Label:
 	var burst := HudIcon.new()
@@ -4191,7 +4191,7 @@ func _build_alliance_button() -> void:
 	_alliance_button.offset_bottom = _expedition_button.offset_top - ALLIANCE_GAP
 	_alliance_button.offset_top = _alliance_button.offset_bottom - ALLIANCE_SIZE.y
 	var mark := AllianceEmblem.new(ALLIANCE_MARK)
-	mark.emblem = {"shape": 0, "colour": 4}
+	mark.emblem = {"shape": 0, "color": 4}
 	_card_body(_alliance_button).add_child(mark)
 	mark.position = Vector2(LOG_MARK_LEFT, (ALLIANCE_SIZE.y - ALLIANCE_MARK) / 2.0)
 	mark.size = Vector2.ONE * ALLIANCE_MARK
@@ -4267,11 +4267,11 @@ func _show_shield(now: int) -> void:
 		_shield_text.text = text
 
 
-## Over every part of the base's, under the toast: the report of the defences (DefenceReport), hidden until
+## Over every part of the base's, under the toast: the report of the defenses (DefenseReport), hidden until
 ## there are any to tell of. It is one of the base's parts, so a map that opens as it shows (the one a
 ## battle was begun from) has the screen first, and the report is there again after it.
 func _build_report() -> void:
-	_report = DefenceReport.new()
+	_report = DefenseReport.new()
 	_base.add_child(_report)
 	_report.setup(_catalog)
 	_report.closed.connect(_close_report)
@@ -4584,7 +4584,7 @@ func _build_queue_column(parent: Control) -> void:
 
 
 ## An army card for the unit or, with `ability`, the ability `id`: a build card (_build_card) in the
-## army's or the abilities' colour, turned one way or, `alternate`, the other, its name the unit's or
+## army's or the abilities' color, turned one way or, `alternate`, the other, its name the unit's or
 ## the ability's; a unit's picture is the card's (_set_pictures), an ability's emblem fills the same
 ## room over the block instead, as large as a unit's picture. Its refresh fills the rest.
 func _build_army_card(id: String, ability: bool, alternate: int) -> ArmyCard:
@@ -4831,7 +4831,7 @@ static func show_ability_glyph(glyph: HudIcon, catalog: Catalog, ability: String
 	glyph.show_icon(catalog.ability_effect(ability))
 
 
-## Cancel and Place on a panel at the bottom centre.
+## Cancel and Place on a panel at the bottom center.
 func _build_place_bar() -> void:
 	var panel := PanelContainer.new()
 	_base.add_child(panel)
@@ -4849,7 +4849,7 @@ func _build_place_bar() -> void:
 	_place_bar = panel
 
 
-## The info panel, bottom centre (docs/reference/hud.md, **Info panel**): the floating panel, as wide
+## The info panel, bottom center (docs/reference/hud.md, **Info panel**): the floating panel, as wide
 ## for every building (apply_safe_area). At its left the picture's tile; beside it the header (the
 ## name, the level's chip, the close button) over the stats' rows (_build_stat_row), their marks and
 ## bars drawn by one StatArt over the panel; along the bottom the action row: Upgrade (its word, cost
@@ -5066,7 +5066,7 @@ func _build_upgrade_meter(parent: Control) -> void:
 	_upgrade_progress.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-## Top centre, 96 down, clear of the top bar: a yellow caption box, slanted and turned a little,
+## Top center, 96 down, clear of the top bar: a yellow caption box, slanted and turned a little,
 ## its kind's mark at the left of its words. It takes no touch, and is hidden once it has faded.
 func _build_toast() -> void:
 	_toast = PanelContainer.new()
@@ -5101,7 +5101,7 @@ func _build_toast() -> void:
 ## Debug builds only: start over without digging through user:// for the save file, swap the
 ## base for the template, every type at its top level (TemplateBase), raid the template with
 ## the army in the Hangars (Practice raid, main.gd), or, on the in-process fake, be raided (Raid me). Under the top bar's strip at the left, small
-## and grey under a "DEV" label in the body face, so a tester never takes them for the game's.
+## and gray under a "DEV" label in the body face, so a tester never takes them for the game's.
 func _build_debug_buttons() -> void:
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -5161,7 +5161,7 @@ func _tap(key: StringName) -> void:
 	audio.play(key, Audio.TAP_JITTER)
 
 
-## Pins a control to the bottom centre; it grows upward to fit its content.
+## Pins a control to the bottom center; it grows upward to fit its content.
 func _anchor_bottom(control: Control) -> void:
 	control.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	control.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -5172,7 +5172,7 @@ func _anchor_bottom(control: Control) -> void:
 	control.offset_bottom = -MARGIN
 
 
-## A resource's colour from the catalog; the text colour when it has none.
+## A resource's color from the catalog; the text color when it has none.
 func _resource_color(res: String) -> Color:
 	return Color.from_string(_catalog.resource_color(res), TEXT)
 
@@ -5286,7 +5286,7 @@ func _make_theme() -> Theme:
 		Vector2(UPGRADE_PAD, BUTTON_MARGIN)))
 	_ink_button(ui, &"UpgradeShort", upgrade, wide, BAR_TEXT, 0, INK)
 	ui.set_stylebox("disabled", &"UpgradeShort", upgrade)
-	# The dev chips: grey, a thin ink border, dim text in the body face, upright.
+	# The dev chips: gray, a thin ink border, dim text in the body face, upright.
 	_ink_button(ui, &"DebugButton", _ink(CARD_DISABLED, Color.TRANSPARENT, 0.0, 2, Vector2(3, 3),
 		Vector2.ONE * BUTTON_MARGIN), BODY_FONT, 16, 0, TEXT_DIM)
 	# One close button everywhere a panel has one: alert red, its cross (add_cross) in paper.
@@ -5303,7 +5303,7 @@ func _make_theme() -> Theme:
 	_ink_button(ui, &"TabSelected", selected, spaced, TAB_TEXT, 0, INK)
 	for item: String in ["hover", "pressed", "hover_pressed"]:
 		ui.set_stylebox(item, &"TabSelected", selected)
-	# The Train panel's tab of a type the base has none of: the locked card's grey, its words dim.
+	# The Train panel's tab of a type the base has none of: the locked card's gray, its words dim.
 	_ink_button(ui, &"TabLocked", _ink(LOCKED_CARD, Color.TRANSPARENT, SLANT_TAB, BORDER, SHADOW_SMALL, tab_margin),
 		spaced, TAB_TEXT, 0, INK_DIM)
 	# The chosen chip's state line in ink, which reads on its cyan; the others' dim on paper.
@@ -5330,7 +5330,7 @@ func _make_theme() -> Theme:
 		Vector2.ONE * BUTTON_MARGIN), DISPLAY_FONT, 28, 0, INK)
 	# The cards (InkCard...), the build panel's and the army panel's: paper with the category's header
 	# block (the abilities' in the Foundry's nanite green), turned one way or the other, locked ones
-	# grey; never dimmed when they cannot be used.
+	# gray; never dimmed when they cannot be used.
 	for category: String in _catalog.categories:
 		var tint: Color = CATEGORY_STRIPE.get(category, ACCENT)
 		for alternate: int in 2:
@@ -5419,7 +5419,7 @@ func _make_theme() -> Theme:
 	_label_variation(ui, &"ProgressText", 20, TEXT, 2.5)
 
 	# The Battle log (BattleLog): its cards, paper as the build cards, turned as they are, the header
-	# block in the raid orange with its band, in the players' green or, for a defence, in the shield's blue;
+	# block in the raid orange with its band, in the players' green or, for a defense, in the shield's blue;
 	# the destruction and its word in paper outlined in ink over
 	# the block; Replay, cyan, the safe choice, in the tabs' type; a refused one's reason in paper on its
 	# red strip, its two lines close together.
@@ -5432,7 +5432,7 @@ func _make_theme() -> Theme:
 		log_card.header_band = RAID_BAND
 		ui.set_type_variation(BattleLog.card_variation(alternate), &"Panel")
 		ui.set_stylebox("panel", BattleLog.card_variation(alternate), log_card)
-		for look: Array in [[BattleLogRow.Kind.ATTACK, TargetSheet.PLAYER_COLOR], [BattleLogRow.Kind.DEFENCE, SHIELD]]:
+		for look: Array in [[BattleLogRow.Kind.ATTACK, TargetSheet.PLAYER_COLOR], [BattleLogRow.Kind.DEFENSE, SHIELD]]:
 			var player_card := log_card.copy()
 			player_card.header_fill = look[1]
 			player_card.header_band = player_card.header_fill.lerp(Color.WHITE, HEADER_BAND_WHITE)
@@ -5486,7 +5486,7 @@ func _make_theme() -> Theme:
 		ui.set_type_variation(look[0], &"PanelContainer")
 		ui.set_stylebox("panel", look[0], _ink(look[1], Color.TRANSPARENT, 0.0, look[2], Vector2.ZERO, Vector2(8, 6)))
 
-	# The player's shield: its chip under the Log button, and its strip on the report (DefenceReport).
+	# The player's shield: its chip under the Log button, and its strip on the report (DefenseReport).
 	for look: Array in [[&"ShieldChip", Vector2(8, 3)], [&"ShieldNote", Vector2(14, 3)]]:
 		ui.set_type_variation(look[0], &"PanelContainer")
 		ui.set_stylebox("panel", look[0], _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL, look[1]))
@@ -5549,7 +5549,7 @@ func _make_theme() -> Theme:
 	_label_variation(ui, &"SectorLegend", 17, TEXT, 0)
 
 	# Battle HUD: the attack HUD's own variations (battle_hud.gd). Top left the status, a slanted
-	# caption box in the panel's fill; top centre a paper chip per resource, as the result's loot;
+	# caption box in the panel's fill; top center a paper chip per resource, as the result's loot;
 	# top right speed, a paper secondary button, and End, alert red with paper text outlined in ink.
 	ui.set_type_variation(&"BattlePanel", &"PanelContainer")
 	ui.set_stylebox("panel", &"BattlePanel", _ink(PANEL, Color.TRANSPARENT, SLANT, BORDER, SHADOW_TOAST,
@@ -5592,8 +5592,8 @@ func _make_theme() -> Theme:
 	ui.set_type_variation(&"BattleBar", &"PanelContainer")
 	ui.set_stylebox("panel", &"BattleBar", tray)
 	# Its cards (deploy_variation): the build cards' paper card, small, its header block in the card's
-	# colour, the army's orange for a unit and each ability's for an ability, turned as the build
-	# cards are; the selected one raised with a cyan border; a spent one the locked build card's grey.
+	# color, the army's orange for a unit and each ability's for an ability, turned as the build
+	# cards are; the selected one raised with a cyan border; a spent one the locked build card's gray.
 	var tints: Array[Color] = [MaterialKit.ARMY]
 	for effect: String in ABILITY_COLORS:
 		tints.append(ABILITY_COLORS[effect])
@@ -5739,7 +5739,7 @@ static func _deploy_card(ui: Theme, variation: StringName, face: Color, tint: Co
 
 
 ## The variation of a deploy card whose header is `tint` in `state` (BattleHud.READY, SELECTED or
-## SPENT, which is grey whatever its tint), turned one way or, `alternate` 1, the other.
+## SPENT, which is gray whatever its tint), turned one way or, `alternate` 1, the other.
 static func deploy_variation(tint: Color, state: int, alternate: int) -> StringName:
 	if state == BattleHud.SPENT:
 		return StringName("DeploySpent%d" % alternate)
@@ -5824,11 +5824,11 @@ static func _round_rect(rect: Rect2, radius: Vector2, top_only: bool) -> PackedV
 		[Vector2(rect.end.x - radius.x, rect.position.y + radius.y), 1.5 * PI],
 	]
 	for corner: Array in corners:
-		var centre: Vector2 = corner[0]
+		var center: Vector2 = corner[0]
 		var from: float = corner[1]
 		for i: int in steps + 1:
 			var angle := from + 0.5 * PI * i / steps
-			points.append(centre + Vector2(cos(angle), sin(angle)) * radius)
+			points.append(center + Vector2(cos(angle), sin(angle)) * radius)
 	if rect.size.y <= 0.0:
 		return points
 	if top_only:
@@ -5836,20 +5836,20 @@ static func _round_rect(rect: Rect2, radius: Vector2, top_only: bool) -> PackedV
 		points.append(Vector2(rect.position.x, rect.end.y))
 		return points
 	for corner: Array in [[rect.end - radius, 0.0], [Vector2(rect.position.x + radius.x, rect.end.y - radius.y), 0.5 * PI]]:
-		var centre: Vector2 = corner[0]
+		var center: Vector2 = corner[0]
 		var from: float = corner[1]
 		for i: int in steps + 1:
 			var angle := from + 0.5 * PI * i / steps
-			points.append(centre + Vector2(cos(angle), sin(angle)) * radius)
+			points.append(center + Vector2(cos(angle), sin(angle)) * radius)
 	return points
 
 
 ## A closed circle of `sides` points.
-static func _circle(centre: Vector2, radius: float, sides: int) -> PackedVector2Array:
+static func _circle(center: Vector2, radius: float, sides: int) -> PackedVector2Array:
 	var points := PackedVector2Array()
 	for i: int in sides:
 		var angle := TAU * i / sides
-		points.append(centre + Vector2(cos(angle), sin(angle)) * radius)
+		points.append(center + Vector2(cos(angle), sin(angle)) * radius)
 	return points
 
 
@@ -5859,14 +5859,14 @@ static func _circle(centre: Vector2, radius: float, sides: int) -> PackedVector2
 static func _knob(fill: Color, sunk: bool = false) -> ImageTexture:
 	var lean := -tan(deg_to_rad(SLANT_METER))
 	var size := Vector2i(KNOB + ceili(KNOB * lean) + KNOB_SHADOW, KNOB + KNOB_SHADOW)
-	var centre := Vector2(size.x - KNOB_SHADOW, KNOB) / 2.0 + (Vector2.ONE * KNOB_SHADOW if sunk else Vector2.ZERO)
+	var center := Vector2(size.x - KNOB_SHADOW, KNOB) / 2.0 + (Vector2.ONE * KNOB_SHADOW if sunk else Vector2.ZERO)
 	var image := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
 	for y: int in size.y:
 		for x: int in size.x:
 			var ink := 0
 			var face := 0
 			for sample: int in 16:
-				var at := Vector2(x + (sample % 4 + 0.5) / 4.0, y + (sample / 4 + 0.5) / 4.0) - centre
+				var at := Vector2(x + (sample % 4 + 0.5) / 4.0, y + (sample / 4 + 0.5) / 4.0) - center
 				var knob := _in_knob(at, lean, 0.0)
 				if knob or (not sunk and _in_knob(at - Vector2.ONE * KNOB_SHADOW, lean, 0.0)):
 					ink += 1

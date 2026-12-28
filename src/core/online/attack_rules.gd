@@ -121,7 +121,7 @@ static func begin(catalog: Catalog, attacker_base: Dictionary, attacker_guard: D
 ## Settles an attack with `verified`, what the server's own run of the battle gave (BattleVerify.run):
 ## {"result": BattleSim's result, "matches": whether the attacker's claim agreed, "refused": why the
 ## battle could not be run, or ""}. The attacker's base gets `attack_settled` (the units and abilities spent, of
-## each type deployed the reinforcements that were frozen in the setup first, the loot and the win bonus banked), the defender's `defence_loss`; the points move, the defender
+## each type deployed the reinforcements that were frozen in the setup first, the loot and the win bonus banked), the defender's `defense_loss`; the points move, the defender
 ## earns a shield, the lock is released and each side gets a row in its log. A refused battle,
 ## or one that comes at or after the attack's expiry, closes as `expire` does.
 ##
@@ -163,7 +163,7 @@ static func settle(catalog: Catalog, attack: Dictionary, verified: Dictionary, a
 	var lent := _lent_of(attack["setup"], result["deployed"])
 	if not lent.is_empty():
 		settled["reinforcements"] = lent
-	var loss := {"op": "defence_loss", "seq": defender.online_seq + 1, "attack_id": id, "loot": loot}
+	var loss := {"op": "defense_loss", "seq": defender.online_seq + 1, "attack_id": id, "loot": loot}
 	for error: String in [attacker.apply(settled, now), defender.apply(loss, now)]:
 		if error != "":
 			return _not_closed(error)
@@ -336,7 +336,7 @@ static func _close(catalog: Catalog, attack: Dictionary, outcome: Dictionary, ta
 		_own(PLAYER, attacker), _own(PLAYER, defender),
 		_own(GUARD, mine), _own(GUARD, theirs),
 		_row("attack", attacker, defender, outcome, outcome["loot"], outcome["bonus"], points, attack["battle_rules"], now),
-		_row(RevengeRules.DEFENCE, defender, attacker, outcome, taken, {}, -points, attack["battle_rules"], now),
+		_row(RevengeRules.DEFENSE, defender, attacker, outcome, taken, {}, -points, attack["battle_rules"], now),
 	]
 	if attack.has("revenge_of"):
 		for write: Dictionary in answer["writes"]:

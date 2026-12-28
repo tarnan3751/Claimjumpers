@@ -757,7 +757,7 @@ func test_a_kill_during_a_take_over_ends_in_step() -> void:
 			var copy := BaseState.from_dict(catalog, base)
 			var events := []
 			for n: int in [1, 2]:
-				events.append({"op": "defence_loss", "seq": n, "attack_id": "a%d" % n, "loot": {"metal": 10}})
+				events.append({"op": "defense_loss", "seq": n, "attack_id": "a%d" % n, "loot": {"metal": 10}})
 				copy.apply(events[-1], net.at)
 			var stored := BaseSnapshot.stored_state(copy, int(base["rev"]) + 1, base["device"])
 			backend._host.storage.put("base", user, user, stored, 1, 0, "", net.at)
@@ -1311,7 +1311,7 @@ func test_a_bent_answer_to_an_attack_fails_it_whole() -> void:
 ## What the client reads of an event goes by its op, and a row stored before rows had a stamp is one still.
 func test_events_and_rows_have_what_is_read_of_them() -> void:
 	var settled := {"op": "attack_settled", "seq": 1, "attack_id": "a", "deployed": {"melee": 1}, "abilities_used": {}, "loot": {}}
-	var loss := {"op": "defence_loss", "seq": 1, "attack_id": "a", "loot": {"metal": 1}}
+	var loss := {"op": "defense_loss", "seq": 1, "attack_id": "a", "loot": {"metal": 1}}
 	var link := {"op": "link", "seq": 1, "account": "ann"}
 	for event: Dictionary in [settled, loss, link]:
 		assert_true(OnlineShapes.is_answer("base_sync", {"status": OnlineApi.EVENTS, "events": [link, event], "more": false}), event["op"])
@@ -1382,25 +1382,25 @@ func test_raids_while_away() -> void:
 	client.wake()
 	client.tick(Time.get_ticks_msec())
 	Net.settle(backend, func() -> bool: return client.is_raided())
-	assert_true(client.is_raided() and not heard.has("defence_loss"), "more are being fought")
+	assert_true(client.is_raided() and not heard.has("defense_loss"), "more are being fought")
 	_idle()
 	_beat_through_raids()
 	_beat()
-	assert_eq(heard.count("defence_loss"), 3)
-	assert_true(heard.rfind("log") > heard.rfind("defence_loss"), "the log follows the last of them")
-	assert_true(heard.rfind("targets") > heard.rfind("defence_loss"), "and the players offered")
-	assert_eq(client.untold_defences().size(), 3)
+	assert_eq(heard.count("defense_loss"), 3)
+	assert_true(heard.rfind("log") > heard.rfind("defense_loss"), "the log follows the last of them")
+	assert_true(heard.rfind("targets") > heard.rfind("defense_loss"), "and the players offered")
+	assert_eq(client.untold_defenses().size(), 3)
 	assert_true(client.shield_until > 0)
 	var stored := BaseState.from_dict(catalog, backend._host.storage.find("base", state.online_account, state.online_account)["value"])
 	assert_eq(stored.resources, state.resources)
-	client.told_defences(client.untold_defences())
-	assert_eq(client.untold_defences(), [])
+	client.told_defenses(client.untold_defenses())
+	assert_eq(client.untold_defenses(), [])
 	_kill()
 	_beat()
-	assert_eq([client.battle_log.size(), client.untold_defences()], [3, []], "nor by the next start")
+	assert_eq([client.battle_log.size(), client.untold_defenses()], [3, []], "nor by the next start")
 	client.raid_me()
 	_idle()
-	assert_eq(client.untold_defences().size(), 1, "one asked for")
+	assert_eq(client.untold_defenses().size(), 1, "one asked for")
 	_done()
 
 
@@ -1427,7 +1427,7 @@ func test_a_kill_at_any_moment_of_the_raids_ends_in_step() -> void:
 	var moments := _restart_at_every_moment(func(moment: String) -> void:
 		assert_eq(state.online_seq, 3, moment)
 		assert_eq(ids.call(), raids, moment)
-		assert_eq(client.untold_defences().size(), 3, moment))
+		assert_eq(client.untold_defenses().size(), 3, moment))
 	assert_true(moments >= 6, "%d different moments" % moments)
 	_done()
 
@@ -1449,7 +1449,7 @@ func test_raids_while_away_under_heavy_faults() -> void:
 		_beat()
 		fell = backend._host.storage.all("attacks").size()
 		assert_eq([client.stopped, state.online_seq], ["", fell])
-		assert_eq(client.untold_defences().size(), fell)
+		assert_eq(client.untold_defenses().size(), fell)
 	assert_true(fell >= 12, "%d raids" % fell)
 	var stored := BaseState.from_dict(catalog, backend._host.storage.find("base", state.online_account, state.online_account)["value"])
 	stored.advance_to(net.at)
@@ -1602,7 +1602,7 @@ func test_a_long_backlog_of_events_is_drained_at_once() -> void:
 	var stored: Dictionary = backend._host.storage.find("base", user, user)["value"]
 	var events := []
 	for i: int in EVENTS:
-		var event := {"op": "defence_loss", "seq": copy.online_seq + 1, "attack_id": "a%d" % i, "loot": {"metal": i % 3 / 2}}
+		var event := {"op": "defense_loss", "seq": copy.online_seq + 1, "attack_id": "a%d" % i, "loot": {"metal": i % 3 / 2}}
 		assert_eq(copy.apply(event, net.at), "")
 		events.append(event)
 	backend._host.storage.put("base", user, user, BaseSnapshot.stored_state(copy, stored["rev"] + 1, stored["device"]), 1, 0, "", net.at)
@@ -1635,7 +1635,7 @@ func test_a_page_given_again_and_again_ends_the_sync() -> void:
 	_beat()
 	var page := []
 	for i: int in OnlineApi.EVENTS_SENT:
-		page.append({"op": "defence_loss", "seq": 0, "attack_id": "a", "loot": {}})
+		page.append({"op": "defense_loss", "seq": 0, "attack_id": "a", "loot": {}})
 	server.target = "base_sync"
 	server.bend = func(payload: Dictionary) -> Dictionary:
 		return {"status": OnlineApi.EVENTS, "events": page, "more": false, "server_time": payload["server_time"]}
@@ -1645,30 +1645,30 @@ func test_a_page_given_again_and_again_ends_the_sync() -> void:
 	_done()
 
 
-## Told of the defences shown and of no other, the log having read more by then; and of what the base lost, not
+## Told of the defenses shown and of no other, the log having read more by then; and of what the base lost, not
 ## of what the raider took.
 func test_only_what_was_shown_is_told() -> void:
 	_play()
 	client.base_events.connect(func(events: Array) -> void:
-		if events[-1]["op"] == "defence_loss":
+		if events[-1]["op"] == "defense_loss":
 			client.note_losses({events[-1]["attack_id"]: {"metal": state.online_seq}}))
 	_beat()
 	client.raid_me()
 	_idle()
-	var shown := client.untold_defences()
+	var shown := client.untold_defenses()
 	assert_eq([shown.size(), shown[0]["lost"]], [1, {"metal": 1}])
 	client.raid_me()
 	_idle()
-	assert_eq(client.untold_defences().size(), 2)
-	client.told_defences(shown)
-	var left := client.untold_defences()
+	assert_eq(client.untold_defenses().size(), 2)
+	client.told_defenses(shown)
+	var left := client.untold_defenses()
 	assert_eq([left.size(), left[0]["lost"]], [1, {"metal": 2}])
 	assert_true(left[0]["attack_id"] != shown[0]["attack_id"])
 	_kill()
 	_beat()
-	assert_eq(client.untold_defences(), left, "a start later too")
-	client.told_defences(left)
-	assert_eq([client.untold_defences(), client._losses], [[], {}])
+	assert_eq(client.untold_defenses(), left, "a start later too")
+	client.told_defenses(left)
+	assert_eq([client.untold_defenses(), client._losses], [[], {}])
 	_done()
 
 
@@ -1683,7 +1683,7 @@ func test_a_backlog_and_raids_drain_together() -> void:
 	var copy := BaseState.from_dict(catalog, stored)
 	var events := []
 	for i: int in EVENTS:
-		events.append({"op": "defence_loss", "seq": copy.online_seq + 1, "attack_id": "a%d" % i, "loot": {}})
+		events.append({"op": "defense_loss", "seq": copy.online_seq + 1, "attack_id": "a%d" % i, "loot": {}})
 		assert_eq(copy.apply(events[-1], net.at), "")
 	backend._host.storage.put("base", user, user, BaseSnapshot.stored_state(copy, stored["rev"] + 1, stored["device"]), 1, 0, "", net.at)
 	backend._host.storage.put("inbox", user, user, {"user_id": user, "events": events}, 0, 0, "", net.at)
@@ -1713,16 +1713,16 @@ func test_a_backlog_and_raids_drain_together() -> void:
 func test_a_row_cannot_speak_for_the_base() -> void:
 	_play()
 	client.base_events.connect(func(events: Array) -> void:
-		if events[-1]["op"] == "defence_loss":
+		if events[-1]["op"] == "defense_loss":
 			client.note_losses({events[-1]["attack_id"]: {"metal": 7}}))
 	_beat()
 	client.raid_me()
 	_idle()
 	for bent: Variant in [5, "a text", {"metal": 900}, {"metal": "all"}, null]:
 		client.battle_log[0]["lost"] = bent
-		assert_eq(client.untold_defences()[0]["lost"], {"metal": 7}, str(bent))
+		assert_eq(client.untold_defenses()[0]["lost"], {"metal": 7}, str(bent))
 	client._losses = {}
-	assert_eq(client.untold_defences()[0]["lost"], {}, "nothing known, nothing lost")
+	assert_eq(client.untold_defenses()[0]["lost"], {}, "nothing known, nothing lost")
 	_done()
 
 
@@ -1742,9 +1742,9 @@ func test_the_log_is_read_once_the_raids_are_over() -> void:
 		_beat()
 		assert_true(client.is_raided(), how)
 		_beat_through_raids()
-		assert_eq([client.battle_log.size(), client.untold_defences().size()], [3, 3], how)
-		assert_eq(heard.count("defence_loss"), 3 if how == "return" else 0, how)
-		assert_true(heard.rfind("log") > maxi(heard.rfind("defence_loss"), heard.rfind("link")), "told of last: %s" % str(heard))
+		assert_eq([client.battle_log.size(), client.untold_defenses().size()], [3, 3], how)
+		assert_eq(heard.count("defense_loss"), 3 if how == "return" else 0, how)
+		assert_true(heard.rfind("log") > maxi(heard.rfind("defense_loss"), heard.rfind("link")), "told of last: %s" % str(heard))
 		assert_eq([client.stopped, client._taking_over], ["", false])
 	_done()
 
@@ -1785,7 +1785,7 @@ func test_a_server_that_never_runs_out_of_events_is_left() -> void:
 	server.bend = func(payload: Dictionary) -> Dictionary:
 		var page := []
 		for i: int in OnlineApi.EVENTS_SENT:
-			page.append({"op": "defence_loss", "seq": state.online_seq + 1 + i, "attack_id": "a", "loot": {}})
+			page.append({"op": "defense_loss", "seq": state.online_seq + 1 + i, "attack_id": "a", "loot": {}})
 		return {"status": OnlineApi.EVENTS, "events": page, "more": false, "server_time": payload["server_time"]}
 	server.bent = 0
 	_beat()
@@ -1803,7 +1803,7 @@ func _hear_board() -> void:
 	client.board_failed.connect(func(reason: String) -> void: heard.append("no board: " + reason))
 
 
-## Away for a while and back, with every raid told of and ten of melee at home: the defences that can be avenged.
+## Away for a while and back, with every raid told of and ten of melee at home: the defenses that can be avenged.
 func _raided() -> Array:
 	_go_away()
 	_beat()
@@ -1831,9 +1831,9 @@ func test_a_revenge_from_the_client() -> void:
 	_play()
 	_beat()
 	_hear_board()
-	var defences := _raided()
-	assert_eq(defences.size(), 3)
-	var row: Dictionary = defences[0]
+	var defenses := _raided()
+	assert_eq(defenses.size(), 3)
+	var row: Dictionary = defenses[0]
 	var offered := _stored("offers", state.online_account).duplicate(true)
 	heard.clear()
 	client.scout(row["opponent"], row["attack_id"])
@@ -1854,7 +1854,7 @@ func test_a_revenge_from_the_client() -> void:
 	assert_eq([heard[-1], client.board["me"]["points"]], ["board", client.player["points"]])
 	assert_eq(client.board["me"]["points"], _stored("player", state.online_account)["points"])
 	_arm()
-	for wrong: Array in [[row["opponent"], row["attack_id"], RevengeRules.ERR_TAKEN], [row["opponent"], "nothing", RevengeRules.ERR_NO_DEFENCE]]:
+	for wrong: Array in [[row["opponent"], row["attack_id"], RevengeRules.ERR_TAKEN], [row["opponent"], "nothing", RevengeRules.ERR_NO_DEFENSE]]:
 		client.begin_attack(wrong[0], wrong[1])
 		_idle()
 		assert_true(heard.has("failed " + wrong[2]), wrong[2])
@@ -1898,7 +1898,7 @@ func test_a_board_waits_for_raids() -> void:
 	for i: int in 10:
 		client.tick(Time.get_ticks_msec() + OnlineClient.RAIDS_MSEC)
 		_idle()
-	assert_eq([heard.count("board"), heard.count("defence_loss"), client.is_raided()], [1, 3, false], "%s" % [heard])
+	assert_eq([heard.count("board"), heard.count("defense_loss"), client.is_raided()], [1, 3, false], "%s" % [heard])
 	assert_false(heard.any(func(news: String) -> bool: return news.begins_with("no board")))
 	assert_eq(client.board["me"]["points"], _stored("player", state.online_account)["points"])
 	# The server gone, or the sync stopped, while it waits.
@@ -1943,7 +1943,7 @@ func test_a_board_refused_for_ever_is_given_up() -> void:
 
 func test_a_board_of_any_other_shape_is_no_board() -> void:
 	var place := {"rank": 1, "user_id": "u", "name": "N", "cc": 3, "points": 500, "tier": 1}
-	var emblem := {"shape": 0, "colour": 1}
+	var emblem := {"shape": 0, "color": 1}
 	var good := {"top": [place], "around": [place], "me": place}
 	assert_true(OnlineShapes.is_answer("league_board", good))
 	assert_true(OnlineShapes.is_answer("league_board", {"top": [], "around": [], "me": {}}))
@@ -1959,7 +1959,7 @@ func test_a_board_of_any_other_shape_is_no_board() -> void:
 	assert_true(OnlineShapes.is_answer("league_board", good.merged({"top": range(50).map(func(_i: int) -> Dictionary: return place)}, true)))
 
 
-## Raided, avenged and looked at while requests are lost: every defence is avenged once at most, the board says what
+## Raided, avenged and looked at while requests are lost: every defense is avenged once at most, the board says what
 ## the server does, and the bases are one.
 func test_revenges_under_heavy_faults() -> void:
 	_play()

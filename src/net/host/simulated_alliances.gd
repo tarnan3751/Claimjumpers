@@ -66,7 +66,7 @@ func settle(rpcs: AllianceRpcs, user_id: String, at: int) -> void:
 			break
 		var wanted := {"name": name, "open": OPEN[i],
 			"description": (DESCRIPTIONS[i] as String).left(int(rules["description_max"])),
-			"emblem": {"shape": rng.range_int(0, int(rules["emblem_shapes"]) - 1), "colour": rng.range_int(0, int(rules["emblem_colours"]) - 1)}}
+			"emblem": {"shape": rng.range_int(0, int(rules["emblem_shapes"]) - 1), "color": rng.range_int(0, int(rules["emblem_colors"]) - 1)}}
 		var id := ("simulated:%s:%d" % [user_id, i]).md5_text()
 		if rpcs.alliance_of(id).is_empty():
 			rpcs.store(AllianceRules.made(wanted, id, members, at), at)

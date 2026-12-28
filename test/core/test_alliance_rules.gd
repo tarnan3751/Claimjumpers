@@ -102,7 +102,7 @@ func _check_whole() -> void:
 
 
 func _found(user: String, name: String = "The Foxes", open: bool = true, change: Dictionary = {}) -> String:
-	var wanted := {"name": name, "description": "", "open": open, "emblem": {"shape": 1, "colour": 2},
+	var wanted := {"name": name, "description": "", "open": open, "emblem": {"shape": 1, "color": 2},
 		"seq": _of("base", user)["seq"]}.merged(change, true)
 	return _keep(AllianceRules.found(catalog, wanted, "of-" + user, _of("alliance", "of-" + user), _of("base", user), _of("member", user), _of("player", user),
 		_of("alliance_name", AllianceRules.folded(name)), _asked(user), NOW + 1000))
@@ -164,7 +164,7 @@ func test_founding_takes_the_cost_and_makes_a_leader() -> void:
 		"cost": {"metal": 100, "crystal": 50}}}])
 	var base := BaseState.from_dict(catalog, _of("base", "ann"))
 	assert_eq([base.resources["metal"], base.resources["crystal"], base.online_seq, int(_of("base", "ann")["rev"])], [200, 250, 4, 2])
-	assert_eq(_of("player", "ann")["alliance"], {"id": "of-ann", "name": "The Foxes", "emblem": {"shape": 1.0, "colour": 2.0}})
+	assert_eq(_of("player", "ann")["alliance"], {"id": "of-ann", "name": "The Foxes", "emblem": {"shape": 1.0, "color": 2.0}})
 	assert_eq(_found("ann", "Another"), AllianceRules.ERR_IN_ALLIANCE)
 
 
@@ -228,11 +228,11 @@ func test_descriptions_and_emblems() -> void:
 		assert_eq(AllianceRules.check_description(catalog, bad), AllianceRules.ERR_BAD_TEXT, bad.c_escape())
 	assert_eq(AllianceRules.check_description(catalog, "no (Grobnitz)!"), AllianceRules.ERR_WORDS)
 	_player("ann")
-	for bad: Dictionary in [{}, {"shape": 4, "colour": 0}, {"shape": 0, "colour": 3}, {"shape": -1, "colour": 0}, {"shape": 0.5, "colour": 0},
-			{"shape": "1", "colour": 0}, {"shape": 1}]:
+	for bad: Dictionary in [{}, {"shape": 4, "color": 0}, {"shape": 0, "color": 3}, {"shape": -1, "color": 0}, {"shape": 0.5, "color": 0},
+			{"shape": "1", "color": 0}, {"shape": 1}]:
 		assert_eq(_found("ann", "The Foxes", true, {"emblem": bad}), AllianceRules.ERR_BAD_EMBLEM, str(bad))
-	assert_eq(_found("ann", "The Foxes", true, {"emblem": {"shape": 3, "colour": 2}, "description": "x".repeat(41)}), AllianceRules.ERR_BAD_TEXT)
-	assert_eq(_found("ann", "The Foxes", true, {"emblem": {"shape": 3, "colour": 2}}), "")
+	assert_eq(_found("ann", "The Foxes", true, {"emblem": {"shape": 3, "color": 2}, "description": "x".repeat(41)}), AllianceRules.ERR_BAD_TEXT)
+	assert_eq(_found("ann", "The Foxes", true, {"emblem": {"shape": 3, "color": 2}}), "")
 
 
 ## What a founding is refused for, in the order it is reported in when there is more than one reason.
@@ -265,7 +265,7 @@ func test_of_several_faults_of_a_founding_the_first_is_told() -> void:
 		var member := AllianceRules.new_member("ann")
 		member["alliance_id"] = "another" if faults.has("in_alliance") else ""
 		var wanted := {"name": "a" if faults.has("bad_name") else "The Foxes", "description": "a\nb" if faults.has("bad_description") else "",
-			"open": true, "emblem": {"shape": 99 if faults.has("bad_emblem") else 1, "colour": 2},
+			"open": true, "emblem": {"shape": 99 if faults.has("bad_emblem") else 1, "color": 2},
 			"seq": int(base["seq"]) + (1 if faults.has("base_moved_on") else 0)}
 		var there := {"alliance_id": "new"} if faults.has("alliance_exists") else {}
 		var named := {"alliance_id": "theirs"} if faults.has("name_taken") else {}
@@ -284,7 +284,7 @@ func test_of_several_faults_of_a_join_the_first_is_told() -> void:
 		member["requests"] = (["theirs"] if faults.has("already_asked") else []) + (["b", "c"] if faults.has("too_many_requests") else [])
 		var people := func(count: int) -> Array: return range(count).map(func(i: int) -> Dictionary:
 			return {"user_id": "u%d" % i, "role": mini(i, 2), "joined_at": 0, "points": 0, "at": 0})
-		var alliance := {"alliance_id": "theirs", "name": "Theirs", "description": "", "open": false, "emblem": {"shape": 0, "colour": 0},
+		var alliance := {"alliance_id": "theirs", "name": "Theirs", "description": "", "open": false, "emblem": {"shape": 0, "color": 0},
 			"points": 0, "members": people.call(5 if faults.has("alliance_full") else 1),
 			"requests": people.call(3 if faults.has("alliance_has_too_many_requests") else 0)}
 		if faults.has("no_such_alliance"):
@@ -325,7 +325,7 @@ func test_a_form_half_filled_in() -> void:
 	_player("ann")
 	var state := _state_of(_of("base", "ann"))
 	var check := func(wanted: Dictionary) -> String: return AllianceRules.check_found(catalog, state, "", wanted)
-	var good := {"name": "The Foxes", "description": "Hello", "emblem": {"shape": 1, "colour": 2}}
+	var good := {"name": "The Foxes", "description": "Hello", "emblem": {"shape": 1, "color": 2}}
 	for field: String in good:
 		assert_eq(check.call({field: good[field]}), "", "%s alone" % field)
 	assert_eq([check.call({}), check.call(good), check.call({"other": 1})], ["", "", ""])
@@ -336,9 +336,9 @@ func test_a_form_half_filled_in() -> void:
 		for field: String in refusals:
 			assert_eq(check.call({field: wrong}), refusals[field], "%s as %s" % [field, str(wrong)])
 			assert_eq(check.call(good.merged({field: wrong}, true)), refusals[field], "%s among good ones as %s" % [field, str(wrong)])
-		for part: String in ["shape", "colour"]:
+		for part: String in ["shape", "color"]:
 			if typeof(wrong) != TYPE_INT and typeof(wrong) != TYPE_FLOAT:
-				assert_eq(check.call({"emblem": {"shape": 1, "colour": 1}.merged({part: wrong}, true)}), "bad_emblem")
+				assert_eq(check.call({"emblem": {"shape": 1, "color": 1}.merged({part: wrong}, true)}), "bad_emblem")
 	assert_eq([check.call({"emblem": "a text"}), check.call({"emblem": {"shape": 1}})], ["bad_emblem", "bad_emblem"])
 
 

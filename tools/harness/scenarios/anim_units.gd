@@ -14,7 +14,7 @@ extends HarnessScenario
 ##
 ## The battle HUD is hidden. Strips, each logged with its camera size: "<unit>-move" (MOVE_FRAMES at
 ## MOVE_STEP_MS), framed on the unit where it will be half-way through the strip, at its MOVE_ZOOM,
-## or for the infantry (INFANTRY) cropped to the centre half of the window at a view INFANTRY_VIEW
+## or for the infantry (INFANTRY) cropped to the center half of the window at a view INFANTRY_VIEW
 ## high; "<unit>-fire" (FIRE_FRAMES at FIRE_STEP_MS), framed with frame_span on the unit and its
 ## target's middle (FIRE_MARGIN, at least FIRE_MIN; cropped for the infantry), starting
 ## FIRE_LEAD_MS before its second shot.
@@ -43,7 +43,7 @@ extends HarnessScenario
 ## the unit's second shot leaves and lands (its projectile, its impact; the brawler's punch, the
 ## breacher's charge). Then for each type with a weapon on either side (TWIN_FRONT)
 ## "<unit>-close-twin": a battle of its own, the unit deployed up the screen of the target so it
-## fires three-quarters towards the camera, its close strip over two shots (TWIN_FRAMES, the step
+## fires three-quarters toward the camera, its close strip over two shots (TWIN_FRAMES, the step
 ## two shots' time over them), so both sides' kicks and muzzles show. Then for every type
 ## "<unit>-hit" (HIT_FRAMES at HIT_STEP_MS), close on the unit attacking a level 1 Railgun
 ## (HIT_TURRET_LEVEL, which hits ground and air but takes several shots to kill anything) from just
@@ -59,7 +59,7 @@ extends HarnessScenario
 ## camera (_squad): a mixed squad of every type (SQUAD) against a small defended base (two laser
 ## turrets and a railgun round the silo), framed on the squad's middle, "squad-walk-24",
 ## "squad-fight-24" and "squad-deaths-24" at the start zoom and "squad-walk-10" and
-## "squad-fight-10" at the closest a player zooms, each cropped to the centre half of the window, so
+## "squad-fight-10" at the closest a player zooms, each cropped to the center half of the window, so
 ## a unit is as many pixels tall as the player sees it.
 ##
 ## Checks: each battle opens, the unit moves in its move strip, fires (its target's hull drops, or
@@ -117,7 +117,7 @@ const IMPACT_STEP_MS := 70
 const IMPACT_VIEW := 3.0
 ## How close the self-destructing unit is to its reach when its impact strip starts, field units.
 const CHARGE_UNITS := 120
-## The close strips: the camera's size per unit of the model's height (cropped to its centre
+## The close strips: the camera's size per unit of the model's height (cropped to its center
 ## half), and its least and most; the frames and their steps.
 const CLOSE_ZOOM := 2.4
 const CLOSE_MIN := 3.0
@@ -196,7 +196,7 @@ const LIT_SIDE: Array[String] = ["brawler"]
 ## above the Base tier.
 const TIERED := {"ranger": 8, "titan": 4, "hover_tank": 6, "gunship": 6}
 ## The squad at the play camera: how many of each type, deployed by script from SQUAD_CELL along a
-## row, one a tick; the defences round the silo; the strips' frames and steps.
+## row, one a tick; the defenses round the silo; the strips' frames and steps.
 const SQUAD := {"ranger": 6, "breacher": 2, "jet_trooper": 2, "brawler": 3, "dune_runner": 2, "skimmer": 2,
 	"siege_walker": 1, "hover_tank": 1, "titan": 1, "gunship": 1, "bomber": 1}
 const SQUAD_CELL := Vector2i(34, 8)
@@ -257,7 +257,7 @@ func _warm(main: MainScript) -> void:
 	if not _open(main, [target], "ranger"):
 		return
 	var view: BattleView = main.battle
-	var at := view.building_centre(1) + Vector3(0.0, 0.5, 0.0)
+	var at := view.building_center(1) + Vector3(0.0, 0.5, 0.0)
 	var now := view.clock()
 	for size: int in 3:
 		view.effects.blast(at, 0.6 + 0.4 * size, size, now, true)
@@ -299,7 +299,7 @@ func _move_and_fire(main: MainScript, unit: String, level: int, full: bool) -> v
 	var crop := INFANTRY.has(unit)
 	var speed := _catalog.unit_speed(unit) / 1000.0
 	var close_from := view.units.aim_point(1)
-	var close_goal := view.building_centre(1)
+	var close_goal := view.building_center(1)
 	var close_heading := Vector3(close_goal.x - close_from.x, 0.0, close_goal.z - close_from.z).normalized()
 	var step := clampi(roundi(2.0 * view.units.stride(1) / speed * 1000.0 / CLOSE_FRAMES), CLOSE_STEP_MS,
 		CLOSE_MOVE_STEP_MS)
@@ -310,7 +310,7 @@ func _move_and_fire(main: MainScript, unit: String, level: int, full: bool) -> v
 	if full:
 		var zoom: float = INFANTRY_VIEW * 2.0 if crop else MOVE_ZOOM.get(unit, UNIT_ZOOM)
 		var at := view.units.aim_point(1)
-		var goal := view.building_centre(1)
+		var goal := view.building_center(1)
 		var heading := Vector3(goal.x - at.x, 0.0, goal.z - at.z).normalized()
 		var travel := speed * MOVE_FRAMES * MOVE_STEP_MS / 1000.0
 		frame_world(main, zoom, at + heading * travel * 0.5)
@@ -333,7 +333,7 @@ func _move_and_fire(main: MainScript, unit: String, level: int, full: bool) -> v
 		await _until(view, func() -> bool: return view.sim.army.cooldown[0] > FIRE_LEAD_MS)
 		await _until(view, func() -> bool: return view.sim.army.cooldown[0] <= FIRE_LEAD_MS)
 		var at := view.units.aim_point(1)
-		var goal := view.building_centre(1) + Vector3(0.0, 0.6, 0.0)
+		var goal := view.building_center(1) + Vector3(0.0, 0.6, 0.0)
 		frame_span(main, at, goal, FIRE_MARGIN, FIRE_MIN, crop)
 		await strip("%s-fire" % unit, FIRE_FRAMES, FIRE_STEP_MS, crop)
 	await _until(view, func() -> bool: return view.sim.building_hp(1) < hull)
@@ -353,7 +353,7 @@ func _turn(main: MainScript, unit: String, close: float) -> void:
 	var view: BattleView = main.battle
 	await _until(view, func() -> bool: return view.units.drawn() > 0)
 	var start := view.units.aim_point(1)
-	var aim := view.building_centre(1)
+	var aim := view.building_center(1)
 	var course := Vector3(aim.x - start.x, 0.0, aim.z - start.z).normalized()
 	frame_world(main, close, start + course * _catalog.unit_speed(unit) / 1000.0 * CLOSE_FRAMES * CLOSE_STEP_MS / 2000.0)
 	var banked := [0.0]
@@ -407,7 +407,7 @@ func _stop(main: MainScript, unit: String, close: float, hit_tick: int) -> void:
 	await _until(view, func() -> bool: return view.sim.tick >= hit_tick - lead_ticks)
 	var lead := _catalog.unit_speed(unit) * STOP_LEAD
 	var at := view.units.aim_point(1)
-	var goal := view.building_centre(1)
+	var goal := view.building_center(1)
 	var heading := Vector3(goal.x - at.x, 0.0, goal.z - at.z).normalized()
 	var hull := view.sim.building_hp(1)
 	var charges := _catalog.unit_self_destructs(unit)
@@ -630,7 +630,7 @@ func _bunch(main: MainScript, steps: Array[float], named: String, asserted: bool
 	main.get_tree().process_frame.connect(watch)
 	await _until(view, func() -> bool: return dived[0])
 	if asserted:
-		frame_world(main, 6.0, Vector3(view.building_centre(2).x + 1.0, 0.4, view.building_centre(3).z))
+		frame_world(main, 6.0, Vector3(view.building_center(2).x + 1.0, 0.4, view.building_center(3).z))
 		frame[1] = true
 		view.frame_step = BUNCH_STRIP_STEP
 		var started := Engine.get_process_frames()
@@ -706,8 +706,8 @@ func _impact(main: MainScript, unit: String) -> void:
 		await _until(view, func() -> bool: return view.sim.army.cooldown[0] <= FIRE_LEAD_MS * 2)
 	view.speed = 1
 	var at := view.units.aim_point(1)
-	var centre := view.building_centre(1) + Vector3(0.0, 0.6, 0.0)
-	var side := centre + (Vector3(at.x, centre.y, at.z) - centre).normalized() * size * 0.5
+	var center := view.building_center(1) + Vector3(0.0, 0.6, 0.0)
+	var side := center + (Vector3(at.x, center.y, at.z) - center).normalized() * size * 0.5
 	frame_span(main, side, side, FIRE_MARGIN, IMPACT_VIEW, true)
 	await strip("%s-impact" % unit, IMPACT_FRAMES, IMPACT_STEP_MS, true)
 	await _until(view, func() -> bool: return view.sim.building_hp(1) < hull)
@@ -717,7 +717,7 @@ func _impact(main: MainScript, unit: String) -> void:
 
 
 ## One twin-gunned `unit` attacking the target from up the screen, so it fires three-quarters
-## towards the camera: its close strip over two shots, checked to alternate sides.
+## toward the camera: its close strip over two shots, checked to alternate sides.
 func _twin(main: MainScript, unit: String) -> void:
 	var size := _catalog.size_of(TARGET)
 	var target := {"id": 1, "type": TARGET, "level": TARGET_LEVEL, "cell": [TARGET_CELL.x, TARGET_CELL.y]}

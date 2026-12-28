@@ -162,7 +162,7 @@ func resource_name(id: String) -> String:
 	return str(def.get("name", id))
 
 
-## A resource's colour as a hex string ("c8d3e0"); "" when it has none.
+## A resource's color as a hex string ("c8d3e0"); "" when it has none.
 func resource_color(id: String) -> String:
 	var def: Dictionary = _resource_defs.get(id, {})
 	return str(def.get("color", ""))
@@ -200,7 +200,7 @@ func is_hidden(type: String) -> bool:
 	return _def(type).get("hidden", false) == true
 
 
-## "ground", "air" or "both" for defences and traps; "" when the type has none.
+## "ground", "air" or "both" for defenses and traps; "" when the type has none.
 func targets_of(type: String) -> String:
 	return str(_def(type).get("targets", ""))
 
@@ -478,7 +478,7 @@ func _read(rules: Dictionary, buildings: Dictionary, units: Dictionary, abilitie
 	for id: String in resources:
 		var color := resource_color(id)
 		if color != "" and not color.is_valid_html_color():
-			problems.append("rules.resources '%s'.color must be a hex colour" % id)
+			problems.append("rules.resources '%s'.color must be a hex color" % id)
 
 	problems.append_array(_read_entries(rules.get("categories", []), "rules.categories", _category_defs))
 	categories = PackedStringArray(_category_defs.keys())
@@ -684,7 +684,7 @@ func _read_online(rules: Dictionary) -> PackedStringArray:
 		"revenge": {"open_seconds": 1},
 		"raids": {"per_absence": 0, "wait_seconds": 0, "spread_seconds": 0, "kinds": 1},
 		"alliance": {"building_level": 1, "members": 1, "name_min": 1, "name_max": 1, "description_max": 0,
-			"emblem_shapes": 1, "emblem_colours": 1, "requests_player": 1, "requests_alliance": 1},
+			"emblem_shapes": 1, "emblem_colors": 1, "requests_player": 1, "requests_alliance": 1},
 		"chat": {"line_max": 1, "lines": 1, "seconds": 1},
 		"donations": {"wait_seconds": 1, "open_seconds": 1, "giver_housing": 1},
 		"league": {"start_points": 0, "win_points": 0, "loss_points": 0, "gap_per_point": 1, "max_shift": 0},

@@ -1,17 +1,17 @@
 class_name AllianceEmblem
 extends Control
-## An alliance's emblem (docs/reference/hud.md, **Alliance**): a plate in one of eight colours with one of twelve marks
-## in paper on it, both in ink outlines as the HUD's icons are. `emblem` is as it is stored, {"shape", "colour"}, two
-## indices from 0 (online.json's `alliance`); one past the marks or the colours here takes them round again. One draw
+## An alliance's emblem (docs/reference/hud.md, **Alliance**): a plate in one of eight colors with one of twelve marks
+## in paper on it, both in ink outlines as the HUD's icons are. `emblem` is as it is stored, {"shape", "color"}, two
+## indices from 0 (online.json's `alliance`); one past the marks or the colors here takes them round again. One draw
 ## call, drawn when it is built, resized or given another.
 
-const COLOURS: Array[Color] = [Color("ff4a2e"), Color("ff8a1f"), Color("ffc21a"), Color("2fc95a"), Color("3e8bff"), Color("a04dff"),
+const COLORS: Array[Color] = [Color("ff4a2e"), Color("ff8a1f"), Color("ffc21a"), Color("2fc95a"), Color("3e8bff"), Color("a04dff"),
 	Color("ff5fb0"), Color("57506b")]
 ## The plate and where the marks stand on it, in the pen's 40 units (HudIcon.BOX).
 const PLATE: PackedVector2Array = [Vector2(4, 7), Vector2(13, 6), Vector2(20, 2), Vector2(27, 6), Vector2(36, 7), Vector2(35, 23),
 	Vector2(29, 32), Vector2(20, 38), Vector2(11, 32), Vector2(5, 23)]
-const CENTRE := Vector2(20, 19)
-## How far each colour goes towards white at the plate's top left.
+const CENTER := Vector2(20, 19)
+## How far each color goes toward white at the plate's top left.
 const LIGHT := 0.35
 
 var emblem: Dictionary = {}:
@@ -31,12 +31,12 @@ func _draw() -> void:
 		return
 	var pen := HudIcon.Pen.new()
 	pen.fit(Rect2(Vector2.ZERO, size))
-	var colour := COLOURS[int(emblem["colour"]) % COLOURS.size()]
+	var color := COLORS[int(emblem["color"]) % COLORS.size()]
 	pen.shadow = true
-	pen.shape(PLATE, colour)
+	pen.shape(PLATE, color)
 	pen.shadow = false
-	pen.shape(PLATE, colour)
-	pen.facet([Vector2(4, 7), Vector2(13, 6), Vector2(20, 2), Vector2(24, 4.3), Vector2(8, 27.5), Vector2(5, 23)], colour.lerp(Color.WHITE, LIGHT))
+	pen.shape(PLATE, color)
+	pen.facet([Vector2(4, 7), Vector2(13, 6), Vector2(20, 2), Vector2(24, 4.3), Vector2(8, 27.5), Vector2(5, 23)], color.lerp(Color.WHITE, LIGHT))
 	pen.outline(PLATE)
 	var at := mark(int(emblem["shape"]))
 	pen.shape(at, Hud.PAPER)
@@ -77,12 +77,12 @@ static func mark(shape: int) -> PackedVector2Array:
 static func _star(points: int, outer: float, inner: float) -> PackedVector2Array:
 	var at := PackedVector2Array()
 	for i: int in points * 2:
-		at.append(CENTRE + Vector2.UP.rotated(PI * i / points) * (outer if i % 2 == 0 else inner))
+		at.append(CENTER + Vector2.UP.rotated(PI * i / points) * (outer if i % 2 == 0 else inner))
 	return at
 
 
 static func _placed(numbers: PackedFloat32Array) -> PackedVector2Array:
 	var at := PackedVector2Array()
 	for i: int in range(0, numbers.size(), 2):
-		at.append(CENTRE + Vector2(numbers[i], numbers[i + 1]))
+		at.append(CENTER + Vector2(numbers[i], numbers[i + 1]))
 	return at

@@ -5,7 +5,7 @@ extends RefCounted
 ## The Command Center has ten levels, each its own level's tier (BuildingModels.tier_of): Base to
 ## L4, Gold at L5, Chrome at L6 and 7, Obsidian at L8 and 9, Crown at L10. Its parts follow the
 ## level and their paint the tier; from L6 the drum gives way to a stack of floors, two wide and
-## two mid by L9, under a tower of storeys that grows to the crown spire, within 7 units.
+## two mid by L9, under a tower of stories that grows to the crown spire, within 7 units.
 ##
 ## BuildingModels calls one static build_<type>(p: Parts, level: int) per type.
 
@@ -79,7 +79,7 @@ const WIDE_UPPER_STEP := 2.9
 const DECK := 0.82
 const DRUM_RADIUS := 1.05
 const DRUM_HEIGHT := 1.17
-## From TALL_LEVEL the drum stands TALL_DRUM tall, a lit band (LIT_BAND tall) round its new storey,
+## From TALL_LEVEL the drum stands TALL_DRUM tall, a lit band (LIT_BAND tall) round its new story,
 ## and from BUTTRESS_LEVEL four buttresses (BUTTRESS wide) clad it at the pilasters, the
 ## containment ring through them.
 const TALL_LEVEL := 3
@@ -87,21 +87,21 @@ const TALL_DRUM := 1.65
 const LIT_BAND := 0.2
 const BUTTRESS_LEVEL := 4
 const BUTTRESS := Vector3(0.32, 0.0, 0.36)
-## The wings (L2): their height, and the armoured caps' over their outer ends (L6).
+## The wings (L2): their height, and the armored caps' over their outer ends (L6).
 const WING_HEIGHT := 1.0
 const WING_CAP := 1.1
-## The tower's broad band of light round its top storey (from L6) and the tier's band round the
+## The tower's broad band of light round its top story (from L6) and the tier's band round the
 ## one under it (from L7): their heights.
 const TOWER_BAND := 0.26
 const DOME_RADIUS := 1.0
 const DOME_HEIGHT := 0.73
 ## The dome's radius by level, a share of DOME_RADIUS, and its gold ring with it; its height grows
 ## by DOME_RISE of that share. It caps the tower: with its gold ring it never reaches past the lip
-## of the storey it rides (dome_fit, checked by the model_gallery scenario).
+## of the story it rides (dome_fit, checked by the model_gallery scenario).
 const DOME_SCALES := [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.05, 1.07, 1.09, 1.1]
 ## The gold ring round the dome's foot: how far out past the dome its tube's middle runs, and its
 ## tube's radius, both times the dome's share. The L8 obsidian ring hovers just outside it,
-## HOVER_GAP clear of it and HOVER_WIDTH wide, inside the top storey's lip as the dome is.
+## HOVER_GAP clear of it and HOVER_WIDTH wide, inside the top story's lip as the dome is.
 const GOLD_RING_GAP := 0.02
 const GOLD_RING_SECTION := 0.08
 const HOVER_GAP := 0.04
@@ -109,10 +109,10 @@ const HOVER_WIDTH := 0.07
 ## The hovering ring's height at L8 and at L9, where it stands as a collar round the dome's foot.
 const HOVER_TALL := [0.05, 0.24]
 ## The L10 coronet in the hovering ring's place: its band's outer radius (just inside the top
-## storey's lip), its height, and its points, how many, their radius (each a four-sided spike set in
+## story's lip), its height, and its points, how many, their radius (each a four-sided spike set in
 ## from the band's edge by more than it, so no corner reaches past the lip whichever way it turns)
 ## and the tall ones' height.
-const CORONET_OUTER := WIDE_STOREY_RADIUS + STOREY_LIP - 0.005
+const CORONET_OUTER := WIDE_STORY_RADIUS + STORY_LIP - 0.005
 const CORONET_POINT := 0.06
 const CORONET_BAND := 0.12
 const CORONET_POINTS := 8
@@ -125,7 +125,7 @@ const WIDE_LEDGE := 1.6
 ## The ring of rooms L3 adds round the drum's foot, out to this radius.
 const ROOMS_RADIUS := 1.28
 const ROOMS_HEIGHT := 0.55
-## Where the hangar door faces (degrees around Y from +X towards +Z, as Parts.around): the
+## Where the hangar door faces (degrees around Y from +X toward +Z, as Parts.around): the
 ## corner nearest the camera. The L2 wings stand on the corners either side of it, the
 ## drum's pilasters between them.
 const DOOR_FACING := 45.0
@@ -137,7 +137,7 @@ const PILASTERS := [0.0, 90.0, 180.0, 270.0]
 const MASTS := [170.0, 280.0]
 const MAST_FOOT := 1.18
 const DISH_CORNER := 250.0
-## The hologram's centre above the dome's apex, its globe's radius, and its ring's tilt.
+## The hologram's center above the dome's apex, its globe's radius, and its ring's tilt.
 const HOLO_LIFT := 0.5
 const HOLO_RADIUS := 0.38
 const HOLO_TILT := Vector3(20, 0, 0)
@@ -155,14 +155,14 @@ const FLOOR_RADII := [ROOMS_RADIUS, 1.22, 1.14, 1.06]
 const WIDE_FLOOR_RADII := [1.44, 1.38, 1.33, 1.3]
 const FLOOR_HEIGHTS := [ROOMS_HEIGHT, 0.45, 0.45, 0.4]
 const C_ALONE := 0.62
-## The tower the dome rides from L6, on the floors: its radius (WIDE_STOREY_RADIUS from WIDE_LEVEL),
-## its storeys' gold lip's reach past it, its storeys' heights by level from L6, so each level keeps
+## The tower the dome rides from L6, on the floors: its radius (WIDE_STORY_RADIUS from WIDE_LEVEL),
+## its stories' gold lip's reach past it, its stories' heights by level from L6, so each level keeps
 ## its height as the floors grow under it; at L10 the antimatter core's band between the floors and
 ## them.
-const STOREY_RADIUS := 1.04
-const WIDE_STOREY_RADIUS := 1.27
-const STOREY_LIP := 0.06
-const TOWER_STOREYS := [[0.7], [0.5, 0.7], [0.42, 0.5], [0.5, 0.52], [0.5, 0.52]]
+const STORY_RADIUS := 1.04
+const WIDE_STORY_RADIUS := 1.27
+const STORY_LIP := 0.06
+const TOWER_STORIES := [[0.7], [0.5, 0.7], [0.42, 0.5], [0.5, 0.52], [0.5, 0.52]]
 const CORE_BAND := 0.32
 ## From L6 the floors would swallow the deck's sensor masts and the dish's pylon: the masts stand
 ## on the lower step's ledge (LEDGE) instead, and the pylon, a chrome column, on the pad past the
@@ -174,7 +174,7 @@ const WIDE_PYLON_CLEAR := 0.005
 ## (0.93969262 is sin 70°: along DISH_CORNER the plinth's -Z edge is that share of the way out.)
 const WIDE_PYLON_RADIUS := (WIDE_UPPER_STEP * 0.5 + Parts.STRUCTURAL_MIN * 0.5 + WIDE_PYLON_CLEAR) / 0.93969262
 ## The wing the second comms dish (L6) stands on, across the dome from the first dish's pylon,
-## and at L10, where it stands still, the way it is aimed (degrees about Y): towards the camera.
+## and at L10, where it stands still, the way it is aimed (degrees about Y): toward the camera.
 const WING_DISH := 135.0
 const WING_DISH_AIM := -135.0
 ## How far behind the wing's mast, along the wing's depth, the dish's post stands: its feed horn's
@@ -193,14 +193,14 @@ const SENTRIES := [[1.91, 3.02, 0.5, 45.0], [1.91, 3.78, -0.4, 225.0]]
 const MAST_TOP_CROWN := 2.5
 
 
-## A two-tier stepped foundation, a grey lower step under a cream plinth 0.5 tall (its top gold
+## A two-tier stepped foundation, a gray lower step under a cream plinth 0.5 tall (its top gold
 ## from the Gold tier), well inside the pad, carrying a tall hull-light drum with pilasters and two
 ## rows of windows, crowned by a core glass dome ringed in gold; a hangar door with hazard stripes
 ## and a chase of warning lamps facing the camera, two tapered sensor masts with blinking bulbs
 ## and a spinning comms dish behind. Each level adds one big change the play camera shows: L2 two
 ## wing modules flanking the drum, a broad lit window band along each and a glass skylight for a
-## roof, their screens scrolling; L3 the drum a storey taller (TALL_DRUM) with a broad lit band round
-## the new storey, a ring of rooms with scrolling screens round its foot and the hologram of the
+## roof, their screens scrolling; L3 the drum a story taller (TALL_DRUM) with a broad lit band round
+## the new story, a ring of rooms with scrolling screens round its foot and the hologram of the
 ## base's planet floating over the dome, a light violet globe round a solid core, its ring turning;
 ## L4 four chunky buttresses cladding the drum, glowing caps on their tops, the glowing antimatter
 ## containment ring running through them, its current flowing, and two more masts; L5 gold on the
@@ -208,15 +208,15 @@ const MAST_TOP_CROWN := 2.5
 ## base, its beacon pulsing.
 ##
 ## From L6 the drum gives way to floors, stepping in from the base to the tower the dome rides
-## (_storey), the dome capping it within its top storey's lip (dome_fit), the masts moved out to
+## (_story), the dome capping it within its top story's lip (dome_fit), the masts moved out to
 ## the lower step's ledge and the dish's pylon to a chrome column on the pad, carrying the dish up
-## beside the dome. The floors are the tower's podium, chrome-white under its armour, one gold rim
+## beside the dome. The floors are the tower's podium, chrome-white under its armor, one gold rim
 ## at the podium's top; the tower carries no more than two bold bands, a broad band of light round
-## its top storey under the dome's gold lip and the tier's band round the one under it (_tower_band):
+## its top story under the dome's gold lip and the tier's band round the one under it (_tower_band):
 ## L6 the rooms grown into floor A and the drum widened into floor C, the containment ring on A's
-## roof round it, a chrome storey, chrome caps on the wings, a second dish on a wing (a third moving
+## roof round it, a chrome story, chrome caps on the wings, a second dish on a wing (a third moving
 ## part) and the landing lamps chasing in two rings; L7 the tower, its floors and the steps widened
-## (WIDE_LEVEL), a second storey with a row of windows, cyan conduits up the tower to the dome,
+## (WIDE_LEVEL), a second story with a row of windows, cyan conduits up the tower to the dome,
 ## three hologram moons turning with the ring and a chrome collar on the spire; L8 a second wide
 ## floor, B, lifting C, an obsidian tower and wing caps, a broad violet vein band, crystal inlays on
 ## the wing tips, an obsidian ring hovering over the dome's gold ring and the spire grown on an
@@ -229,7 +229,7 @@ const MAST_TOP_CROWN := 2.5
 ## holding a big light-violet core with a hologram beam over it, the wing dish standing still, aimed
 ## at the camera, and two sentries of its own (_sentry) orbiting the tower outside the dish's
 ## pylon, one low and one high, out of step. Each level keeps its height as the floors grow under
-## the tower: its storeys are squeezed (TOWER_STOREYS).
+## the tower: its stories are squeezed (TOWER_STORIES).
 static func build_command_center(p: Parts, level: int) -> void:
 	var m := p.body
 	var gold := p.tier >= Parts.Tier.GOLD
@@ -238,7 +238,7 @@ static func build_command_center(p: Parts, level: int) -> void:
 	var lower_step := WIDE_LOWER_STEP if wide else LOWER_STEP
 	var upper_step := WIDE_UPPER_STEP if wide else UPPER_STEP
 	var ledge := WIDE_LEDGE if wide else LEDGE
-	var storey_radius := _storey_radius(level)
+	var story_radius := _story_radius(level)
 	var floor_radii: Array = WIDE_FLOOR_RADII if wide else FLOOR_RADII
 	Parts.foundation(m, 4)
 	m.box_chamfered(Vector3(lower_step, LOWER_TOP - Parts.PAD_HEIGHT, lower_step), 0.08, Vector3(0, Parts.PAD_HEIGHT, 0), STEP)
@@ -259,9 +259,9 @@ static func build_command_center(p: Parts, level: int) -> void:
 				Parts.OCTAGON)
 
 	# The drum to L5 (taller from TALL_LEVEL); from L6 the floors in its place, each roofed up to the
-	# next, and on them the tower the dome rides: the core's band at L10, then the storeys. The
+	# next, and on them the tower the dome rides: the core's band at L10, then the stories. The
 	# containment rings ride the drum, or from L6 the floors C and D. From L6 the floors are the
-	# tower's podium, bright under its armour (_podium).
+	# tower's podium, bright under its armor (_podium).
 	var drum_height := TALL_DRUM if level >= TALL_LEVEL else DRUM_HEIGHT
 	var dome_base := DECK + drum_height
 	var ring_core := DRUM_RADIUS
@@ -284,7 +284,7 @@ static func build_command_center(p: Parts, level: int) -> void:
 			var i := floors[k]
 			var radius: float = floor_radii[i]
 			var height: float = C_ALONE if i == 2 and level < 8 else FLOOR_HEIGHTS[i]
-			var inner: float = floor_radii[floors[k + 1]] if k + 1 < floors.size() else storey_radius
+			var inner: float = floor_radii[floors[k + 1]] if k + 1 < floors.size() else story_radius
 			match i:
 				0:
 					_rooms(m, gold, radius, inner, podium, false)
@@ -294,29 +294,29 @@ static func build_command_center(p: Parts, level: int) -> void:
 					ring_core = radius
 					ring_y = y + 0.08
 				_:
-					_storey(m, y, height, radius, inner, podium, Parts.GOLD_ROUND if gold and k == floors.size() - 1 else podium, null)
+					_story(m, y, height, radius, inner, podium, Parts.GOLD_ROUND if gold and k == floors.size() - 1 else podium, null)
 					if i == 3:
 						upper_core = radius
 						upper_y = y
 			y += height
 		dome_base = y
 		if level >= 10:
-			_core_band(m, dome_base, storey_radius)
+			_core_band(m, dome_base, story_radius)
 			dome_base += CORE_BAND
-		# The tower: its top storey ringed in the broad band of light under the dome's gold lip, the
-		# one under it in the tier's band (_tower_band) between plain lips of its armour.
-		var storeys: Array = TOWER_STOREYS[level - 6]
-		var armour := _armour(p.tier, true)
-		for k: int in storeys.size():
-			var height: float = storeys[k]
-			var top := k == storeys.size() - 1
-			# Each storey's roof runs in to the wall of the one on it (under the dome, a little further).
-			_storey(m, dome_base, height, storey_radius, storey_radius - (0.08 if top else 0.0), armour,
-				Parts.GOLD_ROUND if top else armour, GLOW if top else _tower_band(p.tier))
+		# The tower: its top story ringed in the broad band of light under the dome's gold lip, the
+		# one under it in the tier's band (_tower_band) between plain lips of its armor.
+		var stories: Array = TOWER_STORIES[level - 6]
+		var armor := _armor(p.tier, true)
+		for k: int in stories.size():
+			var height: float = stories[k]
+			var top := k == stories.size() - 1
+			# Each story's roof runs in to the wall of the one on it (under the dome, a little further).
+			_story(m, dome_base, height, story_radius, story_radius - (0.08 if top else 0.0), armor,
+				Parts.GOLD_ROUND if top else armor, GLOW if top else _tower_band(p.tier))
 			dome_base += height
 		if level >= 7:
-			# Cyan conduits up the tower from the top floor's roof to its top storey's lip.
-			var conduit := storey_radius + 0.11
+			# Cyan conduits up the tower from the top floor's roof to its top story's lip.
+			var conduit := story_radius + 0.11
 			for degrees: float in PILASTERS:
 				Parts.pipe(m, Parts.around(conduit, degrees, y - 0.04), Parts.around(conduit, degrees, dome_base - 0.02),
 					0.04, CONDUIT, 8, false)
@@ -435,7 +435,7 @@ static func build_command_center(p: Parts, level: int) -> void:
 			_sentry(p, sentry[0], sentry[1], sentry[2], sentry[3])
 
 
-## The L10 crown round the dome's foot, on the top storey's lip `dome_base` up, outside the dome's
+## The L10 crown round the dome's foot, on the top story's lip `dome_base` up, outside the dome's
 ## gold ring and inside the lip: a gold band CORONET_BAND tall and on it CORONET_POINTS points,
 ## tall and short in turn, standing straight up so none reaches past the lip.
 static func _coronet(m: LowPolyMesh, dome_base: float) -> void:
@@ -476,7 +476,7 @@ static func _sentry(p: Parts, radius: float, height: float, rate: float, start: 
 	var at := Parts.around(radius, start, 0.0)
 	var heading := Vector3(0, rad_to_deg(atan2(at.x, at.z)), 0)
 	var front := func(offset: Vector3) -> Vector3: return at + LowPolyMesh.turn(offset * z, heading)
-	s.box_chamfered(Vector3(0.36, 0.18, 0.26) * z, 0.05 * z, front.call(Vector3(0, -0.09, 0)), Parts.GUARD_ARMOUR, heading)
+	s.box_chamfered(Vector3(0.36, 0.18, 0.26) * z, 0.05 * z, front.call(Vector3(0, -0.09, 0)), Parts.GUARD_ARMOR, heading)
 	s.box_chamfered(Vector3(0.38, 0.035, 0.28) * z, 0.012 * z, front.call(Vector3(0, -0.09, 0)), Parts.GUARD_LIP, heading)
 	s.box_chamfered(Vector3(0.22, 0.075, 0.03) * z, 0.012 * z, front.call(Vector3(0, -0.05, 0.13)), Parts.GUARD_CHEST, heading)
 	s.box_chamfered(Vector3(0.3, 0.05, 0.03) * z, 0.01 * z, front.call(Vector3(0, 0.03, 0.13)), Parts.GUARD_VISOR, heading)
@@ -487,9 +487,9 @@ static func _sentry(p: Parts, radius: float, height: float, rate: float, start: 
 	s.box_chamfered(Vector3(0.39, 0.035, 0.29) * z, 0.01 * z, front.call(Vector3(0, -0.125, 0)), Parts.GUARD_GLOW, heading)
 
 
-## The radius of the tower's storeys at `level` (from L6; WIDE_STOREY_RADIUS from WIDE_LEVEL).
-static func _storey_radius(level: int) -> float:
-	return WIDE_STOREY_RADIUS if level >= WIDE_LEVEL else STOREY_RADIUS
+## The radius of the tower's stories at `level` (from L6; WIDE_STORY_RADIUS from WIDE_LEVEL).
+static func _story_radius(level: int) -> float:
+	return WIDE_STORY_RADIUS if level >= WIDE_LEVEL else STORY_RADIUS
 
 
 ## The outer radius of the dome's gold ring at `level`.
@@ -500,8 +500,8 @@ static func _gold_ring_outer(level: int) -> float:
 
 ## How the dome sits on what it rides at `level`: x the dome's outer radius with its gold ring, y
 ## the L8 hovering ring's outer radius (at L10 the coronet's in its place, measured from its built
-## vertices, _coronet_reach; 0 below L8), z the outer radius of the storey under them (to L5 the
-## drum's lip, from L6 the top storey's gold lip). The dome caps the tower: neither x nor y passes z
+## vertices, _coronet_reach; 0 below L8), z the outer radius of the story under them (to L5 the
+## drum's lip, from L6 the top story's gold lip). The dome caps the tower: neither x nor y passes z
 ## (the model_gallery scenario checks it).
 static func dome_fit(level: int) -> Vector3:
 	var hover := 0.0
@@ -509,7 +509,7 @@ static func dome_fit(level: int) -> Vector3:
 		hover = _coronet_reach()
 	elif level >= 8:
 		hover = _gold_ring_outer(level) + HOVER_GAP + HOVER_WIDTH
-	var under := DRUM_RADIUS + 0.05 if level < 6 else _storey_radius(level) + STOREY_LIP
+	var under := DRUM_RADIUS + 0.05 if level < 6 else _story_radius(level) + STORY_LIP
 	return Vector3(_gold_ring_outer(level), hover, under)
 
 
@@ -540,10 +540,10 @@ static func _hangar_door(m: LowPolyMesh, gold: bool, wide: bool) -> void:
 ## three moons on the ring's plane and L9 a station further out, in core gold, turning with it.
 static func _hologram(p: Parts, m: LowPolyMesh, apex: float, level: int) -> void:
 	m.disc(0.15, 16, Vector3(0, apex + 0.051, 0), PROJECTOR)
-	var centre := Vector3(0, apex + HOLO_LIFT, 0)
-	m.orb(HOLO_RADIUS, 16, 5, centre, HOLO_GLOBE)
-	m.orb(HOLO_RADIUS * 0.45, 12, 5, centre, HOLO_CORE)
-	var ring := p.moving(centre, Motion.spin(Vector3.UP, HOLO_RING_RATE))
+	var center := Vector3(0, apex + HOLO_LIFT, 0)
+	m.orb(HOLO_RADIUS, 16, 5, center, HOLO_GLOBE)
+	m.orb(HOLO_RADIUS * 0.45, 12, 5, center, HOLO_CORE)
+	var ring := p.moving(center, Motion.spin(Vector3.UP, HOLO_RING_RATE))
 	ring.lathe(PackedVector2Array([Vector2(HOLO_RADIUS + 0.16, 0), Vector2(HOLO_RADIUS + 0.08, 0)]), 24, Vector3.ZERO,
 		HOLO_RING, HOLO_TILT)
 	if level >= 7:
@@ -577,7 +577,7 @@ static func _spire(m: LowPolyMesh, apex: float, level: int, tier: int) -> void:
 		return
 	var top := apex + (1.49 if level == 8 else (1.79 if level == 9 else 1.2))
 	var joint := apex + 0.75
-	m.prism(0.1, 0.075, joint - apex - 0.05, 16, Vector3(0, apex + 0.05, 0), _armour(tier, true))
+	m.prism(0.1, 0.075, joint - apex - 0.05, 16, Vector3(0, apex + 0.05, 0), _armor(tier, true))
 	m.prism(0.075, 0.045, top - joint, 16, Vector3(0, joint, 0), _strip(tier))
 	Parts.torus(m, 0.1, 0.045, 12, 6, Vector3(0, apex + 0.06, 0), collar)
 	Parts.torus(m, 0.08, 0.03, 12, 6, Vector3(0, joint - 0.03, 0), spire)
@@ -598,7 +598,7 @@ static func _spire(m: LowPolyMesh, apex: float, level: int, tier: int) -> void:
 ## lip) and rows of windows (two on the full drum, one on floor C) between pilasters (where
 ## `pilasters`: the buttresses take their place from BUTTRESS_LEVEL), a lip, its roof closed in to
 ## `inner` (what stands on it). The tall drum (from TALL_LEVEL) carries a broad lit band round its
-## new storey, over the windows.
+## new story, over the windows.
 static func _drum(m: LowPolyMesh, radius: float, y: float, height: float, inner: float, gold: bool, wall: Surf,
 		pilasters: bool) -> void:
 	m.lathe(PackedVector2Array([
@@ -627,17 +627,17 @@ static func _drum(m: LowPolyMesh, radius: float, y: float, height: float, inner:
 			m.box(Vector3(0.2, 0.16, 0.04), Parts.around(radius - 0.01, degrees, y + row), WINDOW, Vector3(0, 90.0 - degrees, 0))
 
 
-## A storey `height` tall on `y`, `radius` round: from L6 each of the tower's under the dome, and
-## floors B and D under the tower. A drum of `armour` with a flared foot and a `lip` 0.12 tall, and
-## round its middle one bold `band` (TOWER_BAND tall, or as tall as the storey leaves) or, where
+## A story `height` tall on `y`, `radius` round: from L6 each of the tower's under the dome, and
+## floors B and D under the tower. A drum of `armor` with a flared foot and a `lip` 0.12 tall, and
+## round its middle one bold `band` (TOWER_BAND tall, or as tall as the story leaves) or, where
 ## `band` is WINDOW, a row of windows; none where it is null. Its roof runs in from the lip to
 ## `inner`, under the dome or what stands on it.
-static func _storey(m: LowPolyMesh, y: float, height: float, radius: float, inner: float, armour: Surf, lip: Surf,
+static func _story(m: LowPolyMesh, y: float, height: float, radius: float, inner: float, armor: Surf, lip: Surf,
 		band: Surf) -> void:
 	var r := radius
-	m.lathe(PackedVector2Array([Vector2(r + 0.04, 0), Vector2(r, 0.06), Vector2(r, height - 0.14)]), 24, Vector3(0, y, 0), armour)
+	m.lathe(PackedVector2Array([Vector2(r + 0.04, 0), Vector2(r, 0.06), Vector2(r, height - 0.14)]), 24, Vector3(0, y, 0), armor)
 	m.lathe(PackedVector2Array([
-		Vector2(r, height - 0.14), Vector2(r + STOREY_LIP, height - 0.12), Vector2(r + STOREY_LIP, height), Vector2(inner, height),
+		Vector2(r, height - 0.14), Vector2(r + STORY_LIP, height - 0.12), Vector2(r + STORY_LIP, height), Vector2(inner, height),
 	]), 24, Vector3(0, y, 0), lip)
 	if band == null:
 		return
@@ -655,7 +655,7 @@ static func _storey(m: LowPolyMesh, y: float, height: float, radius: float, inne
 ## violet and pulsing behind a hologram glass band, between gold rims, with eight gold mullions.
 static func _core_band(m: LowPolyMesh, y: float, r: float) -> void:
 	var at := Vector3(0, y, 0)
-	# The core's wall only: the storeys above and below bury its caps.
+	# The core's wall only: the stories above and below bury its caps.
 	m.lathe(PackedVector2Array([Vector2(r - 0.06, 0), Vector2(r - 0.06, CORE_BAND)]), 24, at, Parts.CORE_GLOW)
 	m.lathe(PackedVector2Array([Vector2(r + 0.01, 0.04), Vector2(r + 0.01, CORE_BAND - 0.04)]), 24, at, CORE_GLASS_BAND)
 	for rim: float in [0.0, CORE_BAND - 0.05]:
@@ -668,9 +668,9 @@ static func _core_band(m: LowPolyMesh, y: float, r: float) -> void:
 			Vector3(0, 90.0 - degrees, 0))
 
 
-## The tower's and the wing caps' armour by tier: obsidian from the Obsidian tier, chrome at the
+## The tower's and the wing caps' armor by tier: obsidian from the Obsidian tier, chrome at the
 ## Chrome tier, hull below it (no level that adds it is below Chrome).
-static func _armour(tier: int, smooth: bool) -> Surf:
+static func _armor(tier: int, smooth: bool) -> Surf:
 	if tier >= Parts.Tier.OBSIDIAN:
 		return Parts.OBSIDIAN_ROUND if smooth else Parts.OBSIDIAN
 	if tier >= Parts.Tier.CHROME:
@@ -678,12 +678,12 @@ static func _armour(tier: int, smooth: bool) -> Surf:
 	return Parts.HULL_MID_ROUND if smooth else Parts.HULL_MID
 
 
-## The light strips up the armour by tier: violet veins from the Obsidian tier, cyan below it.
+## The light strips up the armor by tier: violet veins from the Obsidian tier, cyan below it.
 static func _strip(tier: int) -> Surf:
 	return Parts.VEINS if tier >= Parts.Tier.OBSIDIAN else Parts.CYAN_STRIP
 
 
-## The band round the tower's lower storey by tier: windows at Chrome, a broad violet vein band at
+## The band round the tower's lower story by tier: windows at Chrome, a broad violet vein band at
 ## Obsidian, gold filigree at the Crown.
 static func _tower_band(tier: int) -> Surf:
 	if tier >= Parts.Tier.CROWN:
@@ -693,7 +693,7 @@ static func _tower_band(tier: int) -> Surf:
 	return WINDOW
 
 
-## The podium the tower stands on from L6 (floors A to D): bright under the tower's armour, chrome
+## The podium the tower stands on from L6 (floors A to D): bright under the tower's armor, chrome
 ## from the Chrome tier.
 static func _podium(tier: int) -> Surf:
 	return Parts.CHROME_ROUND if tier >= Parts.Tier.CHROME else Parts.HULL_LIGHT_ROUND
@@ -713,7 +713,7 @@ static func _buttresses(m: LowPolyMesh, height: float) -> void:
 ## A wing module flanking the drum: a chamfered block 0.96 long reaching out to the deck's
 ## corner, its long side to the camera with a row of windows and a vent on its roof; from the
 ## Gold tier a gold cap on its roof. From L4 a sensor mast (tapered) stands on its far end; from
-## L6 an armoured cap clads that end (_wing_cap).
+## L6 an armored cap clads that end (_wing_cap).
 static func _wing(m: LowPolyMesh, degrees: float, level: int, tier: int) -> void:
 	var gold := tier >= Parts.Tier.GOLD
 	var yaw := Vector3(0, 90.0 - DOOR_FACING, 0)
@@ -740,8 +740,8 @@ static func _wing(m: LowPolyMesh, degrees: float, level: int, tier: int) -> void
 		_wing_cap(m, block, degrees, yaw, level, tier)
 
 
-## The armoured cap over a wing's outer end from L6 (`block` the wing's foot, `yaw` its turn): a
-## block of the tier's armour, the mast rising through it, a light strip up its face; from L8 a
+## The armored cap over a wing's outer end from L6 (`block` the wing's foot, `yaw` its turn): a
+## block of the tier's armor, the mast rising through it, a light strip up its face; from L8 a
 ## crystal inlaid over the strip and three crystal shards on its top; at L10 gold filigree round
 ## its top and along the wing's front edge, and a filigree banner with a glowing antimatter emblem
 ## on a pole on the cap.
@@ -749,7 +749,7 @@ static func _wing_cap(m: LowPolyMesh, block: Vector3, degrees: float, yaw: Vecto
 	# The wing's local +X runs outward on one wing and inward on the other.
 	var out := signf(LowPolyMesh.turn(Vector3.RIGHT, yaw).dot(Parts.around(1.0, degrees, 0.0)))
 	var cap := block + LowPolyMesh.turn(Vector3(out * 0.33, 0, 0), yaw)
-	m.box_chamfered(Vector3(0.32, WING_CAP, 0.76), 0.06, cap, _armour(tier, false), yaw)
+	m.box_chamfered(Vector3(0.32, WING_CAP, 0.76), 0.06, cap, _armor(tier, false), yaw)
 	var face := cap + LowPolyMesh.turn(Vector3(0, 0, 0.38), yaw)
 	m.box(Vector3(0.08, 0.36, 0.04), face + Vector3(0, 0.08, 0), _strip(tier), yaw)
 	if level >= 8:

@@ -74,8 +74,8 @@ const SINK := 0.7
 ## stands high and in front and flattens them): its share across the screen and into the picture, and
 ## its rise.
 const SUN_BY_SCREEN := Vector3(-0.3833, 0.6633, 0.643)
-## How far the deep's bands are taken towards the land's dark tone (BaseView._build_deep), and the
-## colours' mixes (setup).
+## How far the deep's bands are taken toward the land's dark tone (BaseView._build_deep), and the
+## colors' mixes (setup).
 const DEEP_DARK := 0.6
 const PALE_WHITE := 0.35
 const DEEP_INK := 0.5
@@ -166,7 +166,7 @@ func setup(seed_value: int, palette: GroundPalette, biome: Biome, shore: Callabl
 	_walk.set_shader_parameter("shore_map", _shore_map)
 	_walk.set_shader_parameter("shore_reach", SHORE_REACH)
 	_walk.set_shader_parameter("sink", SINK)
-	# The mock-up's four colours, related to the planet's ground as its palettes' were: LO the ground's
+	# The mock-up's four colors, related to the planet's ground as its palettes' were: LO the ground's
 	# own tone, HI the lighter band (the top clouds' body), PALE the lightest, DEEP the ground's tone
 	# half way to the ink.
 	_walk.set_shader_parameter("PALE", _rgb(palette.liquid_shallow.lerp(Color.WHITE, PALE_WHITE)))
@@ -341,14 +341,14 @@ func layout_image() -> Image:
 	return null if _top_layout == null else _top_layout.get_image()
 
 
-## A height of the top clouds' layout from its two channels' bytes (cloud_maths.gdshaderinc's split8).
+## A height of the top clouds' layout from its two channels' bytes (cloud_math.gdshaderinc's split8).
 static func top_of(whole: int, part: int) -> float:
 	return TOP_FROM + (whole + part / 255.0) * TOP_RANGE / 255.0
 
 
-## A colour's display values, as the mock-up's shader mixes them.
-static func _rgb(colour: Color) -> Vector3:
-	return Vector3(colour.r, colour.g, colour.b)
+## A color's display values, as the mock-up's shader mixes them.
+static func _rgb(color: Color) -> Vector3:
+	return Vector3(color.r, color.g, color.b)
 
 
 ## The camera, to both shaders, and the picture kept `share` of the view's size in pixels (the

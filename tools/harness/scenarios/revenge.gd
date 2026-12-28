@@ -7,7 +7,7 @@ extends OnlineScenario
 ## for it, once: the log says so, another try is refused, the league points move and the player's row on the board is the
 ## server's at once. The hours move the simulated players on the board.
 ##
-## Then more days of the same under heavy faults, no defence avenged twice. --backend-faults sets other faults for that
+## Then more days of the same under heavy faults, no defense avenged twice. --backend-faults sets other faults for that
 ## part. Last what the board costs, on a host of the scenario's own.
 
 const HEAVY := "seed=3,latency=0-30,fail=150,lose=150"
@@ -76,7 +76,7 @@ func _by_taps() -> void:
 	await wait_seconds(_main, Hud.MENU_OPEN_SECONDS)
 	var rows := _log.rows()
 	check(rows.size() >= 2 and rows.all(func(row: BattleLogRow) -> bool: return row.revenge == BattleLogRow.Revenge.OPEN),
-		"%d defences, each with Revenge beside Replay" % rows.size())
+		"%d defenses, each with Revenge beside Replay" % rows.size())
 	for i: int in rows.size():
 		check(_log.card(i).get_global_rect().grow(8.0).encloses(_log.revenge_button(i).get_global_rect()) \
 			and not _log.revenge_button(i).get_global_rect().intersects(_log.replay_button(i).get_global_rect()) \
@@ -133,7 +133,7 @@ func _by_taps() -> void:
 	check(rows[0].kind == BattleLogRow.Kind.ATTACK and rows[0].subtitle.begins_with("Revenge"), "the newest is the revenge: %s" % rows[0].subtitle)
 	var avenged := rows.find_custom(func(each: BattleLogRow) -> bool: return each.attack_id == row.attack_id)
 	check(rows[avenged].revenge == BattleLogRow.Revenge.TAKEN and _log.revenge_button(avenged) == null
-		and _log.card_lines(avenged).has(BattleLog.REVENGED), "the defence says that it is avenged")
+		and _log.card_lines(avenged).has(BattleLog.REVENGED), "the defense says that it is avenged")
 	await wait_seconds(_main, 0.3)
 	await screenshot("log-taken")
 
@@ -185,11 +185,11 @@ func _stopped_on_the_map(row: BattleLogRow) -> void:
 	check(_log.revenge_button(0) != null, "with the revenge left")
 
 
-## A card of each kind side by side, made of a defence there is: open, open with a battle too old to replay, avenged,
-## too late, too old and too late, and a defence against a revenge.
+## A card of each kind side by side, made of a defense there is: open, open with a battle too old to replay, avenged,
+## too late, too old and too late, and a defense against a revenge.
 func _every_card() -> void:
 	var real: Array = _main.online.battle_log
-	var base: Dictionary = real.filter(func(row: Dictionary) -> bool: return row["side"] == "defence")[0].duplicate(true)
+	var base: Dictionary = real.filter(func(row: Dictionary) -> bool: return row["side"] == "defense")[0].duplicate(true)
 	base.erase("revenged")
 	var past := {"at": now() - 300_000}
 	var made := []
@@ -257,7 +257,7 @@ func _arm() -> void:
 	_main.online.mark_changed()
 
 
-## The defences that can still be avenged, the oldest first.
+## The defenses that can still be avenged, the oldest first.
 func _open() -> Array:
 	var rows := _main.online.battle_log.filter(func(row: Dictionary) -> bool:
 		return RevengeRules.check(_main.catalog, row, row["opponent"], now()) == "")
@@ -265,7 +265,7 @@ func _open() -> Array:
 	return rows
 
 
-## The defences the server has a revenge for, by its attacks; one there twice is a failure.
+## The defenses the server has a revenge for, by its attacks; one there twice is a failure.
 func _avenged() -> Array:
 	var found := []
 	for object: Dictionary in server_host(_main).storage.all("attacks"):
@@ -371,7 +371,7 @@ func _bystanders() -> Dictionary:
 	return points
 
 
-## Every defence that is open avenged as far as the network lets it, the board asked for in between.
+## Every defense that is open avenged as far as the network lets it, the board asked for in between.
 func _avenge_under_faults() -> void:
 	for row: Dictionary in _open():
 		if not _main.online.is_online():

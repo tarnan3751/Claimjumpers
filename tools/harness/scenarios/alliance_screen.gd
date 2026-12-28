@@ -574,7 +574,7 @@ func _keyboard(where: String, form: AllianceForm) -> void:
 
 func _alliance(id: String, name: String, open: bool, members: int, i: int) -> Dictionary:
 	return {"alliance_id": id, "name": name, "description": "Friendly and active. We raid every day, donate when you can.", "open": open,
-		"emblem": {"shape": i % 12, "colour": i % 8}, "points": 31_000 - i * 970, "members": members, "max_members": 30}
+		"emblem": {"shape": i % 12, "color": i % 8}, "points": 31_000 - i * 970, "members": members, "max_members": 30}
 
 
 ## A view with the player among its `members`, in `role` (-1 for not), and `asking` players who ask.

@@ -132,7 +132,7 @@ func test_a_trap_cell_takes_a_deploy() -> void:
 	assert_eq(sim.unit_hp(1), 50, "a melee of 100 takes the mine's 50")
 
 
-func test_a_deployed_unit_stands_at_its_cell_centre() -> void:
+func test_a_deployed_unit_stands_at_its_cell_center() -> void:
 	var sim := Fixtures.battle([["command_center", 10, 10]], {"melee": 2, "gunner": 1})
 	sim.command(Fixtures.deploy(0, "gunner", 2, 3))
 	sim.command(Fixtures.deploy(0, "melee", 0, 0))

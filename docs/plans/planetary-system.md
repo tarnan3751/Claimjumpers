@@ -6,7 +6,7 @@ file was the plan the lanes built to; §8 on is the record of what was built (20
 
 ## 1. Goals
 
-The raid selection screen becomes a planetary system screen: 3D geometric planets, stylised as
+The raid selection screen becomes a planetary system screen: 3D geometric planets, stylized as
 comics, round the player's home planet (the one with the base), showing who can be raided and what
 resources they hold. The screen is the bridge to the whole of the next phase of the game
 (Milestone 3).
@@ -74,7 +74,7 @@ static func of(catalog: Catalog, state: BaseState) -> Array[RaidTarget]
 ```
 
 - **Places are random per scan**, from `(sector seed, epoch, index)` through `SeededRng`, never
-  `randf`: difficulty reads as distance (easy 3.0 to 4.5 from the home planet's centre, even 4.5 to
+  `randf`: difficulty reads as distance (easy 3.0 to 4.5 from the home planet's center, even 4.5 to
   6.5, hard 6.5 to 9.0), a free angle, the plane stretched 1.4 along the screen's width so the system
   suits a landscape screen, planets' surfaces at least 0.8 apart, radius 0.45 to 0.8. The same
   inputs always give the same system.
@@ -109,7 +109,7 @@ vertex shader (no script per frame). Builders live in `src/game/models/planets.g
   satellites, the orbital cannon late), the tier's paint as on the buildings.
 - **Target planets**: a kit of archetypes (cratered rock, banded giant, ice, molten, ringed,
   crystal) picked and varied by the seed; the planet's accent says its dominant loot in the
-  resources' own colours (`Catalog.resource_color`); a small rival colony on it in the faction tint;
+  resources' own colors (`Catalog.resource_color`); a small rival colony on it in the faction tint;
   `cleared` shows on the planet (the colony dark and smoking). `kind` is drawn for `OUTPOST` only,
   with `PLAYER` taking the same look until Milestone 3 gives it one.
 - **The backdrop**: a starfield and comic nebula plates, one or two draws.
@@ -128,7 +128,7 @@ vertex shader (no script per frame). Builders live in `src/game/models/planets.g
   ink and halftone hold under it (the lane verifies and reports), orthographic otherwise.
 - `SystemMap` (the screen, replacing `SectorMap` with the same public surface: `open`, `close`,
   `refresh`, `tick`, the four signals): the header (title, Scan with its countdown, close), a label a
-  planet that keeps its screen size at every zoom (far: the band's colour and the dominant loot's
+  planet that keeps its screen size at every zoom (far: the band's color and the dominant loot's
   coin; near: name, Command Center level, loot amounts, skulls; a cleared stamp), the `TargetSheet`
   docked at the right when a planet is selected with the camera framing the planet in what is left.
   Nothing under 17 px, controls 56 px, a planet's tap target at least 72 px.
@@ -187,7 +187,7 @@ reviewer; landed in the order B, A, C. Sixteen commits, nothing in `src/core`, `
 **The numbers that changed from §3 and §4.** After the first renders the planets were made about
 a fifth larger on average and given about a fifth more detail. So: the home planet's radius 1.2 and its reach 1.92; a target's radius 0.55
 to 0.95, its reach at most 1.35 times it; targets 3.4 to 4.1 (easy), 4.4 to 5.3 (even) and 5.6 to
-6.6 (hard) from the home planet's centre, stretched 1.4 along the screen's width, reaches 0.25
+6.6 (hard) from the home planet's center, stretched 1.4 along the screen's width, reaches 0.25
 apart, the angles spread so no 120 degree wedge is empty; a target 1,800 triangles at most (swept
 maximum 1,798) and the home planet 3,000 (2,946 at level 10), asserted in the builders; the scene
 30,000 triangles (the scenario checks 25,000 while it passes). The camera is perspective, 30
@@ -215,11 +215,11 @@ home planet dominating a selection on a short screen.
 **Decisions open to revision** (with §6's): the INKED look of the three studied; the
 colony names (two made-up words from the field's seed); a planet's accent as variety, not
 information (below); the far label as the band's chip with skulls and total loot; the selected
-planet centred at 55% of the room beside the sheet with corner brackets, neighbours left where they
+planet centered at 55% of the room beside the sheet with corner brackets, neighbors left where they
 fall; a return from a battle reopening the system without the pull-back; the title "SYSTEM".
 
 **Left by it.**
-- **A planet's colour does not say what it holds.** Every field of a sector has the same mix of
+- **A planet's color does not say what it holds.** Every field of a sector has the same mix of
   resources (a band's share of the player's own storage), so no rule on the loot can make six
   targets differ; the accent is a seeded pick among near-equal resources. Making it information
   needs a per-field loot bias in `src/core` (tier A): an open product decision.
@@ -248,7 +248,7 @@ it), `tools/harness/run.sh planet_budget --timeout 900` (the swept budgets).
 The built screen was sound but short of its aim in three places: the sky was low in quality and
 needed a significant improvement; the labels juddered and popped in and out under a zoom or a pan,
 and had to move smoothly; and the planets needed significantly more variety in their places (not
-the same spots every scan), colour, features, size (a moon at random) and number. Added while the
+the same spots every scan), color, features, size (a moon at random) and number. Added while the
 lanes ran: parallax in the sky, its visuals stacked in layers; five to seven targets a scan, in place
 of the four to eight first planned; and the count of every band varying, with at least one in
 each.
@@ -298,7 +298,7 @@ own, from the renders: molten and crystal worlds too dark, moons too small to re
 world unreadable at the map's size, clouds as blobs, the sky's calm middle not following the
 opening view.
 
-**Decisions open to revision**: a planet's colour is variety and no longer follows its
+**Decisions open to revision**: a planet's color is variety and no longer follows its
 loot (the accent of §6 is gone; the sheet says what a target holds); the sky is the cosmic-clouds
 candidate of three rendered, with the far features of another and a faint star river; a new sky with
 every scan; a label that has just changed is held 0.4 s, at the room's edge if its planet has left,
@@ -333,7 +333,7 @@ star map is the one built.
 **As built** (`8c66f62`, one Opus developer, one independent review, one fold): the base stays and
 dims under the HUD's ink; a cyan line grows across the screen's middle and opens into the whole
 screen, the system inside it clipped, under a tint and scanlines that fade; 0.8 s in, the same
-backwards out (`SWITCH_IN`, `SWITCH_OUT`). Neither camera moves: the base's is never touched and
+backward out (`SWITCH_IN`, `SWITCH_OUT`). Neither camera moves: the base's is never touched and
 the system's is at the whole system from its first frame. One overlay with `starmap.gdshader`
 (`iris.gdshader` is gone), shown only on the way. One side is a still picture of the screen's last
 frame, copied on the GPU by a SubViewport that draws once: the base on the way in, the system on
@@ -370,7 +370,7 @@ longer flies to it; the device's back during the way in turns it back where it i
   label series (one label, 8 px, in a quick pinch at eight targets) and passed for two others: the
   check's measure of a label kept inside the room read a steady move as a spike when a glide ended
   on the frame a pinch stopped, which came and went with the machine's load. `5c7bf17` judges every
-  label by its offset from its planet again; no label behaviour changed.
+  label by its offset from its planet again; no label behavior changed.
 
 **Seeing it again**: `tools/harness/run.sh system_map --rendered` (strips of the way in, the way out
 and the quick open, and the checks).

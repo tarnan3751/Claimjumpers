@@ -34,7 +34,7 @@ const TURN := 25.0
 const TIER_SPACING := 1.05
 const MIX_SPACING := 1.25
 const MIX_DEPTH := 2.0
-## How high over the ground a shot is centred: a troop's middle, the jet trooper's flight between.
+## How high over the ground a shot is centered: a troop's middle, the jet trooper's flight between.
 const CLOSE_MIDDLE := 0.62
 const MIX_MIDDLE := 0.5
 ## A clock (seconds) in a phase-0 BLINK's on phase (effects.gdshaderinc: lit 0.2 s of every 1.2 s).

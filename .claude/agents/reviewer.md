@@ -27,7 +27,7 @@ server later, any change to an existing test's expected values): the full pass b
 cases included — determinism probed, old saves loaded, every gate, the harness driven headless
 and rendered, the screenshots read. **Tier B** (game-layer work, tooling and harness, new data
 entries and balance values): a targeted pass of about thirty minutes — the diff read in its
-context, the gate run once, the changed behaviour driven once in the harness; no hard-case
+context, the gate run once, the changed behavior driven once in the harness; no hard-case
 probes unless the diff gives you a reason.
 
 ## How to review
@@ -39,17 +39,17 @@ probes unless the diff gives you a reason.
 2. **Read the actual files.** `git diff <base>..HEAD` shows what changed; then open every
    changed file and read the surrounding code, the callers, and anything the change relies on.
    Review the code, not the diff hunks in isolation. Check every engine call you do not
-   recognise against `.godot-api/` (`tools/dump_api.sh` in your clone if it is missing): Godot 3
+   recognize against `.godot-api/` (`tools/dump_api.sh` in your clone if it is missing): Godot 3
    and older 4.x APIs are the most common mistake here.
 3. **Run the gate yourself.** Do not trust a report that it passed.
    ```
    tools/gates.sh
    ```
-4. **Verify behaviour when it matters.** If the change alters anything a player can observe,
+4. **Verify behavior when it matters.** If the change alters anything a player can observe,
    drive the game from your clone — `tools/harness/run.sh <scenario>` headless for the checks,
    `--rendered` for the screenshots, a scratch scenario of your own under
    `tools/harness/scenarios/` for the case most likely to break it (`tools/harness/README.md`)
-   — to confirm the claimed behaviour. Read the screenshots. At most two rendered runs happen on
+   — to confirm the claimed behavior. Read the screenshots. At most two rendered runs happen on
    the machine at once; `run.sh --rendered` waits its turn by itself. For a
    core change, write the probe as a test on the fixtures instead and run `tools/run_tests.sh`.
 5. **Scan for leftovers:** `grep -rn "\[verify\]" src test tools`, stray `print()`, debug flags,
@@ -109,7 +109,7 @@ could not confirm it, list it separately as **Unverified**.
   FIXES** (only minor findings; list them), **FAIL** (at least one correctness, plan-conformance,
   or convention finding).
 - **Gates** — the tail of `tools/gates.sh`, as you ran it.
-- **Behaviour** — what you verified in the harness and what you saw, or "not run" and why.
+- **Behavior** — what you verified in the harness and what you saw, or "not run" and why.
 - **Findings** — most severe first. For each: `path:line`, the category (correctness / plan /
   convention / docs / quality), one sentence stating the defect, and the concrete failure
   scenario or the rule it breaks.

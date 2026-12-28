@@ -134,7 +134,7 @@ func test_a_swarm_heals_over_its_duration_up_to_the_hull() -> void:
 	assert_eq(JSON.stringify(sim.result()["abilities_used"]), '{"strike":1,"swarm":2}', "sorted")
 
 
-func test_a_burst_silences_a_defence_for_its_time() -> void:
+func test_a_burst_silences_a_defense_for_its_time() -> void:
 	# The turret fires on tick 0 (cooldown 1000 ms), counts down to 800 by tick 4, is disabled
 	# from tick 5 to 24 with its cooldown held, and fires at tick 40 instead of 20. The turret at
 	# (16, 10), 6000 away, keeps firing every 20 ticks.
@@ -150,7 +150,7 @@ func test_a_burst_silences_a_defence_for_its_time() -> void:
 			if sim.events.kind[e] == BattleEvents.SHOT:
 				(shots[sim.events.source[e]] as Array).append(t)
 			if sim.events.kind[e] == BattleEvents.ABILITY:
-				assert_eq(sim.events.land_tick[e], 25, "the defences wake at tick 25")
+				assert_eq(sim.events.land_tick[e], 25, "the defenses wake at tick 25")
 		if t == 10:
 			assert_true(sim.building_disabled(1))
 			assert_false(sim.building_disabled(2))

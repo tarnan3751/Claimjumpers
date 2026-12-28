@@ -1,5 +1,5 @@
 // The comic style's lighting, shared by toon.gdshader, ground.gdshader and terrain.gdshader
-// (docs/reference/art-style.md, **Light and shading**): a light() that quantises the key
+// (docs/reference/art-style.md, **Light and shading**): a light() that quantizes the key
 // light's NdotL into three bands, darkens the shadow band with a screen-space halftone, lays the
 // cast shadow over them as the shadow band through a dot screen (shadow_cover()) and draws a
 // hard-edged specular disc on glossy surfaces. The surface flags a mesh
@@ -10,7 +10,7 @@
 // tonemapped and in sRGB, on top of the ambient light and the emission. Ambient light added
 // that way lifts every band (most of all in blue) by more than the shadow band's whole tone, so
 // the shaders that include this file set render_mode ambient_light_disabled and the bands below
-// carry the whole lit colour: each band's tone is then exact for every tint.
+// carry the whole lit color: each band's tone is then exact for every tint.
 
 #include "res://src/game/effects.gdshaderinc"
 
@@ -20,7 +20,7 @@ const float SHADOW_EDGE = 0.15;
 const float BAND_SOFTNESS = 0.02;
 // The key light's share in each band, linear: the art style's sRGB tones of the albedo (lit 1.0,
 // mid 0.78, shadow 0.55 in the cool tint (0.82, 0.84, 1.0)) raised to 2.2, the shadow band's
-// cool tint divided by the key light's warm colour (FFF4E0) so it stays cool, and the shadow
+// cool tint divided by the key light's warm color (FFF4E0) so it stays cool, and the shadow
 // band nudged up by eye to make up for the halftone dots in it.
 const vec3 BAND_LIT = vec3(1.0);
 const vec3 BAND_MID = vec3(0.58);
@@ -62,7 +62,7 @@ bool is_unlit(vec2 uv2) {
 // the shader reads it, the stored sRGB value (measured: a window round the linear hue caught
 // nothing): orange sits at hue 0.078, core gold at 0.110, hazard yellow at 0.139 (kept), the
 // violets at 0.72 to 0.74 and crystal at 0.78 (kept). The glass, chrome and obsidian layers keep
-// their colour, and so do the outlines (ink.gdshader) and the ground, which have no such uniform.
+// their color, and so do the outlines (ink.gdshader) and the ground, which have no such uniform.
 const float ORANGE_HUE = 0.078;
 const float ORANGE_FULL = 0.012;
 const float ORANGE_EDGE = 0.025;
@@ -79,7 +79,7 @@ const float VIOLET_EDGE = 0.032;
 const float EMERALD_HUE = 0.4;
 const float EMERALD_VALUE = 0.9;
 const vec3 RIVAL_COOL = vec3(0.92, 0.97, 1.07);
-// The layers that keep their colour: glass, chrome and obsidian (MaterialKit.Layer).
+// The layers that keep their color: glass, chrome and obsidian (MaterialKit.Layer).
 const float LAYER_GLASS = 10.0;
 const float LAYER_CHROME = 17.0;
 const float LAYER_OBSIDIAN = 18.0;
@@ -97,9 +97,9 @@ vec3 hsv_to_rgb(vec3 c) {
 	return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
 }
 
-// How much of a role a tint is: 1 within `full` of `centre` on the hue circle, 0 from `edge`.
-float hue_window(float hue, float centre, float full, float edge) {
-	float away = abs(fract(hue - centre + 0.5) - 0.5);
+// How much of a role a tint is: 1 within `full` of `center` on the hue circle, 0 from `edge`.
+float hue_window(float hue, float center, float full, float edge) {
+	float away = abs(fract(hue - center + 0.5) - 0.5);
 	return 1.0 - smoothstep(full, edge, away);
 }
 
@@ -112,8 +112,8 @@ vec3 rival_tint(vec3 tint, vec2 uv2) {
 	float orange = hue_window(hsv.x, ORANGE_HUE, ORANGE_FULL, ORANGE_EDGE) * smoothstep(0.5, 0.7, hsv.y);
 	float gold = hue_window(hsv.x, GOLD_HUE, GOLD_FULL, GOLD_EDGE) * smoothstep(0.5, 0.65, hsv.y);
 	float violet = hue_window(hsv.x, VIOLET_HUE, VIOLET_FULL, VIOLET_EDGE) * smoothstep(0.22, 0.32, hsv.y);
-	// Cream: a warm, faintly coloured light tint; white (a layer with colours of its own) and the
-	// cool greys are left as they are.
+	// Cream: a warm, faintly colored light tint; white (a layer with colors of its own) and the
+	// cool grays are left as they are.
 	float cream = smoothstep(0.02, 0.04, hsv.y) * (1.0 - smoothstep(0.2, 0.3, hsv.y))
 		* (1.0 - smoothstep(0.15, 0.2, hsv.x)) * smoothstep(0.4, 0.6, hsv.z);
 	vec3 result = mix(tint, tint * RIVAL_COOL, cream);
@@ -135,7 +135,7 @@ float halftone(vec2 frag_coord, float viewport_height) {
 
 // How much of a pixel the cast shadow covers: the halftone's grid thresholded by `shade`, the
 // cast shadow's share there. Its dots grow from nothing (shade 0) until they merge and cover the
-// whole cell (shade 1), so a soft shadow's edge is drawn as a dot screen, not a grey ramp.
+// whole cell (shade 1), so a soft shadow's edge is drawn as a dot screen, not a gray ramp.
 // Antialiased over a pixel like halftone(), without derivatives.
 float shadow_cover(vec2 frag_coord, float viewport_height, float shade) {
 	float cells_per_px = 720.0 / (viewport_height * HALFTONE_PERIOD);
@@ -146,7 +146,7 @@ float shadow_cover(vec2 frag_coord, float viewport_height, float shade) {
 	return 1.0 - smoothstep(radius - 0.5 * cells_per_px, radius + 0.5 * cells_per_px, d);
 }
 
-// Unlit surfaces take no light: their ALBEDO is black and their colour is all emission. The cast
+// Unlit surfaces take no light: their ALBEDO is black and their color is all emission. The cast
 // shadow (ATTENUATION, filtered across the shadow map's texels) does not scale NdotL, which would
 // leave a fringe of the mid band along every shadow's edge: the bands are worked out from NdotL
 // alone, and the shadow band, with its halftone, is laid over them through shadow_cover()'s dots.

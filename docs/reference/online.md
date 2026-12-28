@@ -91,7 +91,7 @@ being freed does it too.
 ### Errors
 
 `BackendResult` is `{ok, code, message, payload, server_time}`. Nakama's HTTP and socket errors use
-different enums, so every backend normalises its own to these codes:
+different enums, so every backend normalizes its own to these codes:
 
 | Code | Means |
 | --- | --- |
@@ -229,14 +229,14 @@ the device's clock ran across the pause beyond the counter, when that is more th
 that slept wakes at the right time, with a network or without.
 
 **What a changed device clock can still do.** Set back, nothing: the pause adds nothing, and time never
-runs backwards. Set forward while the app is paused, it cannot be told from a sleep, so the game runs
+runs backward. Set forward while the app is paused, it cannot be told from a sleep, so the game runs
 ahead by that much until the server is next heard, at the latest a beat after waking when there is a
 network; then the base's clock is set back, and what was finished or paid in between stays.
 Offline the device's clock is trusted, so moving it forward does the same, as it does with no server at
 all. Set forward while the game runs in a session, nothing, but that the session ends at the next answer when
 it is moved more than two days.
 
-It never runs backwards but by `rebased`. The server's time comes only with an RPC's answer, since Nakama has no
+It never runs backward but by `rebased`. The server's time comes only with an RPC's answer, since Nakama has no
 standard server clock. `override` replaces every clock with a callable: the harness's
 (`testing-tools.md`). `device_now()` is the device's own clock, or the override, and is what the fake
 runs its server on.
@@ -360,7 +360,7 @@ refusal is `rejected` with the rule's code (`online-rules.md`), an argument of t
   outside the player's set is `target_not_offered`.
 - **Or a revenge** (`online-rules.md`, **Revenge**). With `revenge` both ask `RevengeRules.check` in its place, on the
   row of that id in the caller's own log: the row says who may be attacked, and a `user_id` that is not its attacker
-  is `no_such_defence`. The row is read again once late attacks are closed, which may put it out of the log.
+  is `no_such_defense`. The row is read again once late attacks are closed, which may put it out of the log.
   `attack_begin` writes it as avenged in its batch, against the version read. A scout for a revenge is refused for all that the
   attack would be (`AttackRules.check_begin`) but an army that is missing: while the target is shielded, online, under attack or
   out of the Command Center range, or the player has an attack open. The revenge is left. The set of
@@ -505,7 +505,7 @@ the simulated members 0.04 ms at a sync when nothing of theirs is due, 36 ms for
 **On Nakama** each is a function that reads with `storageRead` and writes both bases, both inboxes, the request and **the giver's guard** in
 one `storageWrite`, every object with the version it was read at, and begins again when that is refused. The guard has to be
 among them: an attack begun at the same moment writes the guard and only reads the base, and without it both would be
-stored and the units fight and be given. The line is sent afterwards.
+stored and the units fight and be given. The line is sent afterward.
 
 ### The base in step
 
@@ -620,7 +620,7 @@ on a real server, there are none.
 4. **The client asks again** every 0.5 s (`RAIDS_MSEC`), or as soon as the push of a settled attack
    comes, without its base; the events come in order, and once there is no more the base goes up and is in step.
    A full page of events (`EVENTS_SENT`) has the next asked for at once, `more` or not.
-   `is_raided()` is true from the first answer to the last. The log is read again after a defence, and once
+   `is_raided()` is true from the first answer to the last. The log is read again after a defense, and once
    the last raid is over, since a base that takes the raided one's place gets no event of them.
 
 **Exactly once.** A raid's id, time, raider, army and battle follow from the player, when they left and how
@@ -641,14 +641,14 @@ its secret.
 `RaidRules.raid_now`), told by `raided(reason)` when it is in the base or refused. `LocalBackend` alone
 does it: it is no RPC, so nothing that crosses a wire leads to it. The debug row's "Raid me" asks for it.
 
-**What a player has been told of.** `untold_defences()` gives the log's defences not told of yet, each with `lost`,
-what this base lost to it; `told_defences(rows)` keeps in `device.json` that those shown are told, and no other,
+**What a player has been told of.** `untold_defenses()` gives the log's defenses not told of yet, each with `lost`,
+what this base lost to it; `told_defenses(rows)` keeps in `device.json` that those shown are told, and no other,
 since the log may hold more by then. `main` measures the loss as it applies the event, the stores before and
 after, and the client keeps it in `device.json` until it is told (`note_losses`), before the base is saved, so a game
 killed in between measures again. A base that never had the event, another in the place of the one raided,
 lost nothing.
 
-**Costs** on the development Mac (the `defences` scenario), on the template base: a raid takes the worker
+**Costs** on the development Mac (the `defenses` scenario), on the template base: a raid takes the worker
 0.2 to 0.4 s, its battle run twice, so three about 0.9 s; the sync that finds them 3 ms. The main thread's
 slowest frame while they come and are told is 30 ms against 6 with nothing going on, rendered. After a week of
 daily absences and 21 raids the server's file is 0.8 MB, holding the 20 battles the log keeps.
@@ -686,7 +686,7 @@ A ticket is checked against the clock before the game hears of it: one whose `ex
 
 ### Revenge, as the client carries it
 
-`scout(user_id, revenge)` and `begin_attack(user_id, revenge)` take the id of the defence to avenge, a row of
+`scout(user_id, revenge)` and `begin_attack(user_id, revenge)` take the id of the defense to avenge, a row of
 `battle_log`, and are told by the same signals as any scout and any attack; from `attack_ready` on it is one. The log is read
 again after a revenge began or was refused, so its row says `revenged` at once, and one used up by a beginning whose
 answers were lost shows so by the next session. `RevengeRules.check(catalog, row, row["opponent"], now)` says which rows
@@ -852,15 +852,15 @@ the stores really gained, which a full one keeps below the loot, measured as the
 (`main._on_base_events`); for an event applied in an earlier run that is not known, and the toast gives
 the points alone. The battle is not opened again.
 
-**The Battle log** shows the battles of `battle_log`, attacks and defences, among the base's own raids
-(`hud.md`, **Battle log**). A defence is played again on the player's own base, in its own colours.
+**The Battle log** shows the battles of `battle_log`, attacks and defenses, among the base's own raids
+(`hud.md`, **Battle log**). A defense is played again on the player's own base, in its own colors.
 A row says by its `battle_rules` whether the battle can still be replayed. A replay is fetched as it is
 asked for, and its own stamp decides. One the server does not have (`not_found`) says "Replay unavailable", as
 `OnlineText`'s words for that code are a player's.
 
-**Revenge** (`main._revenge`; `hud.md`, **Battle log**). Revenge on a defence's card scouts its raider for it; once that
-is answered the system map opens on them, and every scout of them there and the attack carry the defence's id
-(`main._defence_of`), until the map closes or the attack has begun or failed.
+**Revenge** (`main._revenge`; `hud.md`, **Battle log**). Revenge on a defense's card scouts its raider for it; once that
+is answered the system map opens on them, and every scout of them there and the attack carry the defense's id
+(`main._defense_of`), until the map closes or the attack has begun or failed.
 
 **The league** (`hud.md`, **League**): the button and the standing show the client's `player`, the board `board`, asked for
 as the panel opens and on Retry, and again by itself when a session begins with the panel open on a failure.
@@ -869,8 +869,8 @@ as the panel opens and on Retry, and again by itself when a session begins with 
 freed with it. It turns the client's signals into what the alliance's panel shows and the panel's wants into calls. After anything
 that came to nothing it wakes the client, since an answer that was lost may have been to something done.
 
-**Defences** (`main._tell_defences`): once the server has no more raids to tell of, those untold go to the HUD,
-which shows its report when the base is in view with nothing over it (`hud.md`, **Defence report**);
+**Defenses** (`main._tell_defenses`): once the server has no more raids to tell of, those untold go to the HUD,
+which shows its report when the base is in view with nothing over it (`hud.md`, **Defense report**);
 as it shows, they are told. **The shield** (`main._shield`) is the client's `shield_until`, on the HUD's chip, and
 on the target sheet as what attacking takes off it; while the sync has stopped there is none, as the base
 there is not the one it covers.
@@ -1106,10 +1106,10 @@ sockets), `test_donations.gd` (units given, through the door and a socket, and p
 queue to an answer. `test_loopback.gd` runs a `LoopbackServer` and its clients behind a real socket in the
 test's own process (`test/support/loopback.gd`), on a port the system finds free. The `online_session`
 harness scenario runs the session in the game, through an outage and back, `pvp_core` an attack with no
-screen, under faults and through a killed client, `pvp_attack` one in the game, by taps, and `defences` a
+screen, under faults and through a killed client, `pvp_attack` one in the game, by taps, and `defenses` a
 base raided while its player is away, and `chat` an alliance's chat and `donations` units asked for, given and fought with, under faults too. On the loopback server
 (`run_pair.sh`), `pvp_core`, `pvp_attack`, `chat` and `donations`
-run as they are, `defences` its parts that need no more than the client, `pair_attack_a` and `_b` are two
+run as they are, `defenses` its parts that need no more than the client, `pair_attack_a` and `_b` are two
 games of which one raids the other, and `pair_alliance_a` and `_b` one alliance, `pair_chat_a` and `_b` its chat,
 through a killed server, a lost connection and one put out, `pair_donations_a` and `_b` units given, and `pair_outage_a` and `_b` a raid with the
 server killed at work and a game killed in mid-battle.

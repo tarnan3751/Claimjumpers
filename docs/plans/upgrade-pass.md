@@ -26,8 +26,8 @@ so the theme is data-driven and the same rule applies to every type:
 | --- | --- | --- | --- |
 | Base | 1–4 | As today: hull-light masses, the category accent, gunmetal machinery | — |
 | Gold | 5 | As today's top: core-gold trim on rims, caps and crowns | gold trim |
-| Chrome | 6–7 | Polished chrome plating (a new kit layer, brushed highlights) with cyan light strips; more mass, a second storey or mast; stronger emissives | chrome plates, cyan strips, a chrome cap on the signature element |
-| Obsidian | 8–9 | Dark obsidian armour (new layer) veined with violet antimatter energy (new layer: energy veins, FLOW), crystal inlays; hovering parts (rings, plates) on HOLO or BOB; taller | obsidian plates, violet veins, one hovering element |
+| Chrome | 6–7 | Polished chrome plating (a new kit layer, brushed highlights) with cyan light strips; more mass, a second story or mast; stronger emissives | chrome plates, cyan strips, a chrome cap on the signature element |
+| Obsidian | 8–9 | Dark obsidian armor (new layer) veined with violet antimatter energy (new layer: energy veins, FLOW), crystal inlays; hovering parts (rings, plates) on HOLO or BOB; taller | obsidian plates, violet veins, one hovering element |
 | Crown | 10 | Obsidian base, **gold filigree** over it, a violet antimatter core glowing in the body, a crowning element (spire, halo, banner or beacon beam) and an **escort**: a moving part that patrols or orbits (a guard drone, a hover skiff, two troopers on a round) | gold filigree, antimatter core, crown, escort |
 
 So a maxed base reads black-and-gold with violet cores and crowns, which continues today's
@@ -51,14 +51,14 @@ big shapes before many small ones, bold saturated accents against light hulls, i
 the three-band toon light with halftoned shadows, glows that pop. The new models must fit the vibrant, comic-like style of the whole game
 (set 2026-10-16). The tiers change the palette, never the style:
 
-- **Chrome** is bright white with a cool cyan cast and cyan light strips, never grey or dull.
+- **Chrome** is bright white with a cool cyan cast and cyan light strips, never gray or dull.
 - **Obsidian** is ink-black glass that stays vibrant through saturated violet veins, bright
   glints and gold or cyan accents; at least a third of a model's visible surface stays bright
   or glowing, and the dark plating never reads as a muddy or realistic metal.
 - **Crown** is the loudest tier: gold filigree, a violet core, a crown and an escort, drawn
   bigger and bolder than anything below it.
 
-A level that reads as grim, grey, realistic or cluttered with small detail fails its review,
+A level that reads as grim, gray, realistic or cluttered with small detail fails its review,
 whatever its budgets say. Each batch's rendered gallery shots are judged for this first.
 
 ## 3. The level map
@@ -129,7 +129,7 @@ budgets scale by tier. The gallery and `wall_junctions` check these per level.
   is 13 with the construction drone hovering 3.5 above a site). The Command Center is the one
   type given more than the guidance, since verticality is strongest there (§1): 3.90, 4.40,
   5.20, 6.00 and 6.94 at levels 6–10. Verticality is given to: the Command Center
-  (stacked storeys and a spire from 8), the Alliance Beacon, the Research Lab, the Hangar's
+  (stacked stories and a spire from 8), the Alliance Beacon, the Research Lab, the Hangar's
   control tower, the Antimatter Siphon's pylons, the Metal Silo, the Railgun, the Shield
   Generator, the Orbital Cannon, the Drydock's gantry. The rest grow in mass and detail.
 - Extent (footprint + 0.15), chamfers, side counts, foundation, outlines, the animation
@@ -142,8 +142,8 @@ Rules, applied by the data brief and checked by the shipped-data tests:
 
 - Reachable storage per main resource at Command Center 6–10: 250k, 500k, 1M, 2M, 4M
   (Command Center plus silos); antimatter 5k, 10k, 20k, 40k, 80k.
-- Costs rise about ×2.2 per level from today's top values; army and defences metal plus a
-  quarter crystal; antimatter on every Crown level (and on Obsidian levels of army, defence
+- Costs rise about ×2.2 per level from today's top values; army and defenses metal plus a
+  quarter crystal; antimatter on every Crown level (and on Obsidian levels of army, defense
   and trap types), 1,000–20,000 at the top. The Barrier Wall pays no antimatter at any level
   (metal only); traps pay a reduced band, 100–500 on Obsidian levels and 500–2,000 on Crown
   levels. Every price fits reachable storage at its level's `requires_cc`.
@@ -162,9 +162,9 @@ the 40×40 field, and the template base needs about 46 rows with its fences. Opt
 
 - **48×48 (recommended).** 48% fill (Clash is near 60% of 44×44). Pylon spacing stays
   symmetric (12 plates a side). The template fits with today's gap rule (46 of the 48 rows at the Command Center 10 counts). The
-  start layout moves to the centre (22, 22); old saves get a **version 2** migration that
-  shifts cells by (4, 4) so a base stays centred (tier A, a plan first); the field's tile hash
-  is re-checked for 12×12 tiles (no identical neighbours), the scenery constants for mesas and
+  start layout moves to the center (22, 22); old saves get a **version 2** migration that
+  shifts cells by (4, 4) so a base stays centered (tier A, a plan first); the field's tile hash
+  is re-checked for 12×12 tiles (no identical neighbors), the scenery constants for mesas and
   craters re-checked against the wider field, the widest zoom kept at 44, which shows the whole
   perimeter at 16:9 with a tight margin (4:3 tablets clip the side corners and are not a target),
   the scenarios' cell constants moved.
@@ -175,7 +175,7 @@ the 40×40 field, and the template base needs about 46 rows with its fences. Opt
 
 ## 7. The decisions (2026-10-16)
 
-1. **The field grows to 48×48**, under two conditions: the perimeter (kerb, pylons and the
+1. **The field grows to 48×48**, under two conditions: the perimeter (curb, pylons and the
    hologram fence) stays intact and continuous round the new field, and the outside
    environment keeps the look it has now: the terrain ring as wide as today, the same
    character of dunes, craters, mesas and the dry channel, re-checked rendered against
@@ -199,7 +199,7 @@ review, one landing.
   the template framing by band height, the contract text in `art-style.md`. Landed.
 - **B2 Economy to ten levels**: the Command Center 6–10, every type's new levels and
   ten-entry `max_count`, the data-format reference (table, curve, reachable storage). Levels
-  above a type's modelled top show its top model until its batch lands. Landed.
+  above a type's modeled top show its top model until its batch lands. Landed.
 - **A1 The field** (tier A for the save migration): as §6 decides. Landed.
 
 **Phase 2, models, two lanes at a time, in roughly this order** (each batch also writes its

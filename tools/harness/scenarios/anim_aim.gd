@@ -1,31 +1,31 @@
 extends HarnessScenario
-## The defences' aim, kick, EMP freeze and reveal as frame strips (docs/reference/battle-view.md,
-## **Aim and muzzles**; docs/reference/art-style.md, **Moving parts**): every defence that aims
+## The defenses' aim, kick, EMP freeze and reveal as frame strips (docs/reference/battle-view.md,
+## **Aim and muzzles**; docs/reference/art-style.md, **Moving parts**): every defense that aims
 ## (AIMERS, each at level 1 and the four with their aiming part rebuilt at their top level too), in
 ## a practice battle of its own opened through main.open_battle, its HUD hidden.
 ##
-## The field: the defence on DEFENCE_CELL and a Metal Silo off to its upper right, and a unit
-## deployed off to its upper left that makes for the silo, so it crosses the defence's arc inside its
-## range: a Dune Runner on the ground (it goes for resources, so it passes the defence by), a
+## The field: the defense on DEFENSE_CELL and a Metal Silo off to its upper right, and a unit
+## deployed off to its upper left that makes for the silo, so it crosses the defense's arc inside its
+## range: a Dune Runner on the ground (it goes for resources, so it passes the defense by), a
 ## Gunship in the air for the flak cannon (further up, so the silo is nearer it than the gun), at
 ## UNIT_LEVEL. The army brings UNITS, the next deployed at the same spot whenever the last falls.
 ##
-## Per defence and level, two strips cropped to the centre half of the window, on the defence's head:
+## Per defense and level, two strips cropped to the center half of the window, on the defense's head:
 ## - "<type>-<level>-aim" (AIM_FRAMES at AIM_STEP_MS, camera AIM_ZOOM), from the deploy: the head
-##   turning from its idle scan towards the unit as it crosses. Checks: the defence aims
+##   turning from its idle scan toward the unit as it crosses. Checks: the defense aims
 ##   (BuildingView.can_aim), its muzzle turns more than MIN_SWEEP degrees over the strip and at some
 ##   frame faces the unit within BattleView.AIM_READY, and it is not kicked before its first shot.
 ## - "<type>-<level>-fire" (FIRE_FRAMES at FIRE_STEP_MS, camera FIRE_ZOOM), started FIRE_LEAD_MS before
-##   the defence's next shot (its cooldown in the sim): the shot and the kick back along the barrel.
+##   the defense's next shot (its cooldown in the sim): the shot and the kick back along the barrel.
 ##   Shot once more ("-fire-again") when no kick showed in it. Checks: a kick of at least MIN_KICK
-##   of its full travel is seen, and the defence kicks no more
+##   of its full travel is seen, and the defense kicks no more
 ##   often than it fires (BuildingView.fired, counted against the bolts and shells it fires).
 ##
-## Then per pitching defence (PITCHERS, at level 1 and the laser turret, flak cannon and ion beam at
+## Then per pitching defense (PITCHERS, at level 1 and the laser turret, flak cannon and ion beam at
 ## their top level too, and the flak cannon and ion beam at their top level against a Gunship,
 ## "-pitch-gunship") "<type>-<level>-pitch" (PITCH_FRAMES at PITCH_STEP_MS, the two lobbing guns'
 ## at PITCH_SLOW_STEP_MS, camera PITCH_ZOOM, cropped): a unit deployed off to the screen's right
-## coming at it, so the barrels lie across the screen as they tilt. Checks: the defence pitches
+## coming at it, so the barrels lie across the screen as they tilt. Checks: the defense pitches
 ## (BuildingView.can_pitch), its barrels' elevation sweeps at least MIN_PITCH_SWEEP (or 0.9 of the
 ## way to the elevation they want at the end, if that is less) and ends within
 ## BattleView.AIM_READY of it; against an aircraft, that the elevation they want rises at least
@@ -43,11 +43,11 @@ extends HarnessScenario
 const SEED := 20261025
 const AIMERS: Array[String] = ["laser_turret", "missile_battery", "plasma_mortar", "flak_cannon", "cloaked_sentry",
 	"railgun", "ion_beam", "orbital_cannon"]
-## The defences shot at their top level too: their aiming part was rebuilt with what rides it.
+## The defenses shot at their top level too: their aiming part was rebuilt with what rides it.
 const TOP_LEVEL: Array[String] = ["plasma_mortar", "flak_cannon", "ion_beam", "orbital_cannon"]
 const DECOY := "metal_silo"
-const DEFENCE_CELL := Vector2i(24, 26)
-## Offsets in cells from the defence's centre cell: where the unit is deployed and the silo stands.
+const DEFENSE_CELL := Vector2i(24, 26)
+## Offsets in cells from the defense's center cell: where the unit is deployed and the silo stands.
 const GROUND_FROM := Vector2i(-5, -4)
 const GROUND_SILO := Vector2i(3, -5)
 const AIR_FROM := Vector2i(-4, -8)
@@ -70,7 +70,7 @@ const FIRE_LEAD_MS := 100
 const FIRE_ATTEMPTS := 2
 const MIN_SWEEP := 25.0
 const MIN_KICK := 0.3
-const EMP_DEFENCE := "missile_battery"
+const EMP_DEFENSE := "missile_battery"
 const EMP_LEVEL := 6
 const EMP := "emp_burst"
 const EMP_FRAMES := 16
@@ -82,10 +82,10 @@ const REVEAL_STEP_MS := 60
 ## and a cell.
 const REVEAL_LEAD := 1000
 const WAIT_TICKS := 1200
-## The pitch strips: per pitching defence, the unit that comes at it and where it is deployed (in
-## cells from the defence's centre: off to the screen's right, so the barrels lie across the screen
+## The pitch strips: per pitching defense, the unit that comes at it and where it is deployed (in
+## cells from the defense's center: off to the screen's right, so the barrels lie across the screen
 ## as they tilt), at its top level; the silo stands far off the other way, so the unit makes for
-## the defence. A Bomber for the guns that shoot at the air (it flies highest and comes closest, so
+## the defense. A Bomber for the guns that shoot at the air (it flies highest and comes closest, so
 ## the barrels rise as it closes, even on the tall top levels), a Brawler closing
 ## in for the laser turret, the cloaked sentry and the plasma mortar (they dip, the mortar steepens),
 ## a Hover Tank from far off for the orbital cannon (it steepens as the tank closes). The two
@@ -112,16 +112,16 @@ const PITCH_ZOOM := 9.0
 ## from their built elevation to the elevation they want at its end, if that is less.
 const MIN_PITCH_SWEEP := 15.0
 ## Against an aircraft: how far (degrees) the elevation the barrels want (or, when their travel
-## caps it from the start, the barrels themselves) must rise from when the defence takes it as its
+## caps it from the start, the barrels themselves) must rise from when the defense takes it as its
 ## target to the strip's end, as it closes, and the least the barrels may point while they aim at
 ## it (never level).
 const MIN_AIR_RISE := 5.0
 const MIN_AIR_ELEVATION := 5.0
-const DEFENCE := 2
+const DEFENSE := 2
 
 var _catalog: Catalog
-## Sampled each frame while a defence is watched (_watch): the most of a kick seen, the kicks begun
-## (a rise of recoil_share from 0), the defence's shots (a new fired time), the muzzle's headings.
+## Sampled each frame while a defense is watched (_watch): the most of a kick seen, the kicks begun
+## (a rise of recoil_share from 0), the defense's shots (a new fired time), the muzzle's headings.
 var _watched: BuildingView = null
 var _max_kick := 0.0
 var _kicks := 0
@@ -140,7 +140,7 @@ var _pitch_errors := PackedFloat32Array()
 ## While it has a target: the barrels' elevation and the elevation they want, each frame.
 var _aim_elevations := PackedFloat32Array()
 var _aim_wanted := PackedFloat32Array()
-## The EMP strip's defence, its radar, and what _watch_frozen counts: the frames it was disabled,
+## The EMP strip's defense, its radar, and what _watch_frozen counts: the frames it was disabled,
 ## those of them its parts moved, the frames they moved after it woke, and the last poses.
 var _frozen_view: BattleView = null
 var _frozen: BuildingView = null
@@ -176,10 +176,10 @@ func _aim(main: MainScript, type: String, level: int) -> void:
 	if not _open(main, type, level, AIR_UNIT if air else GROUND_UNIT, air):
 		return
 	var view: BattleView = main.battle
-	var defence: BuildingView = view._views[DEFENCE]
-	check(defence.can_aim(), "the %s %d aims (its muzzle is on a moving part)" % [type, level])
-	_watch(defence)
-	frame_world(main, AIM_ZOOM, _head(view, defence))
+	var defense: BuildingView = view._views[DEFENSE]
+	check(defense.can_aim(), "the %s %d aims (its muzzle is on a moving part)" % [type, level])
+	_watch(defense)
+	frame_world(main, AIM_ZOOM, _head(view, defense))
 	await frames(3)
 	_deploy(view, air)
 	await _strip(main, "%s-%d-aim" % [type, level], AIM_FRAMES, AIM_STEP_MS, true)
@@ -189,14 +189,14 @@ func _aim(main: MainScript, type: String, level: int) -> void:
 	check(_best_error <= BattleView.AIM_READY, "the %s %d faced the unit within %.2f radians (best %.2f)" % [type, level,
 		BattleView.AIM_READY, _best_error])
 	check(not _kicked_before_shot, "the %s %d was not kicked before it fired" % [type, level])
-	var index := view.sim.layout.index_of(DEFENCE)
+	var index := view.sim.layout.index_of(DEFENSE)
 	var due := func() -> bool:
-		return view.sim.building_target(DEFENCE) != 0 and view.sim.combat.cooldown[index] <= FIRE_LEAD_MS \
+		return view.sim.building_target(DEFENSE) != 0 and view.sim.combat.cooldown[index] <= FIRE_LEAD_MS \
 			and view.sim.combat.cooldown[index] > 0
 	_max_kick = 0.0
 	for attempt: int in FIRE_ATTEMPTS:
 		await _until(view, due)
-		frame_world(main, FIRE_ZOOM, _head(view, defence))
+		frame_world(main, FIRE_ZOOM, _head(view, defense))
 		await _strip(main, "%s-%d-fire%s" % [type, level, "" if attempt == 0 else "-again"], FIRE_FRAMES, FIRE_STEP_MS, true)
 		if _max_kick >= MIN_KICK:
 			break
@@ -211,15 +211,15 @@ func _aim(main: MainScript, type: String, level: int) -> void:
 func _pitch(main: MainScript, type: String, level: int, unit: String = "") -> void:
 	var entry: Array = PITCHERS[type]
 	_pitch_unit = str(entry[0]) if unit == "" else unit
-	_pitch_from = _centre_cell(type) + (entry[1] as Vector2i)
-	var silo := _centre_cell(type) + PITCH_SILO
+	_pitch_from = _center_cell(type) + (entry[1] as Vector2i)
+	var silo := _center_cell(type) + PITCH_SILO
 	var setup := {
 		"seed": SEED,
 		"attacker": {"army": {_pitch_unit: UNITS}, "unit_levels": {_pitch_unit: _catalog.unit_max_level(_pitch_unit)},
 			"abilities": {}, "ability_levels": {}},
 		"defender": {"buildings": [
 			{"id": 1, "type": DECOY, "level": 1, "cell": [silo.x, silo.y]},
-			{"id": DEFENCE, "type": type, "level": level, "cell": [DEFENCE_CELL.x, DEFENCE_CELL.y]},
+			{"id": DEFENSE, "type": type, "level": level, "cell": [DEFENSE_CELL.x, DEFENSE_CELL.y]},
 		], "resources": {}},
 		"commands": [],
 	}
@@ -231,12 +231,12 @@ func _pitch(main: MainScript, type: String, level: int, unit: String = "") -> vo
 	main.battle_hud.visible = false
 	main.battle.select_unit("")
 	var view: BattleView = main.battle
-	var defence: BuildingView = view._views[DEFENCE]
-	check(defence.can_pitch(), "the %s %d pitches its barrels (a trunnion on its aiming part)" % [type, level])
-	frame_world(main, PITCH_ZOOM, _head(view, defence))
+	var defense: BuildingView = view._views[DEFENSE]
+	check(defense.can_pitch(), "the %s %d pitches its barrels (a trunnion on its aiming part)" % [type, level])
+	frame_world(main, PITCH_ZOOM, _head(view, defense))
 	await frames(3)
-	_watch(defence)
-	var built := defence.elevation()
+	_watch(defense)
+	var built := defense.elevation()
 	_place(view)
 	await _strip(main, "%s-%d-pitch%s" % [type, level, "" if unit == "" else "-" + unit], PITCH_FRAMES,
 		PITCH_SLOW_STEP_MS if PITCH_SLOW.has(type) else PITCH_STEP_MS, true)
@@ -246,11 +246,11 @@ func _pitch(main: MainScript, type: String, level: int, unit: String = "") -> vo
 		low = minf(low, elevation)
 		high = maxf(high, elevation)
 	var sweep := rad_to_deg(high - low) if not _elevations.is_empty() else 0.0
-	var wanted := rad_to_deg(absf(defence._pitch_wanted))
+	var wanted := rad_to_deg(absf(defense._pitch_wanted))
 	var least := minf(MIN_PITCH_SWEEP, wanted * 0.9)
 	var last := _pitch_errors[_pitch_errors.size() - 1] if not _pitch_errors.is_empty() else INF
 	say("the %s %d's barrels: built %.0f, from %.0f to %.0f degrees, ending %.0f; the last wanted %.3f radians off"
-		% [type, level, rad_to_deg(built), rad_to_deg(low), rad_to_deg(high), rad_to_deg(defence.elevation()), last])
+		% [type, level, rad_to_deg(built), rad_to_deg(low), rad_to_deg(high), rad_to_deg(defense.elevation()), last])
 	check(sweep >= least, "the %s %d's barrels swept %.0f degrees (at least %.0f)" % [type, level, sweep, least])
 	check(last <= BattleView.AIM_READY, "the %s %d's barrels ended within %.2f radians of their target's elevation (%.3f)"
 		% [type, level, BattleView.AIM_READY, last])
@@ -281,28 +281,28 @@ func _place(view: BattleView) -> void:
 
 ## A level 6 missile battery frozen by an EMP Burst while it aims, and waking.
 func _emp_freeze(main: MainScript) -> void:
-	if not _open(main, EMP_DEFENCE, EMP_LEVEL, GROUND_UNIT, false, {EMP: 1}):
+	if not _open(main, EMP_DEFENSE, EMP_LEVEL, GROUND_UNIT, false, {EMP: 1}):
 		return
 	var view: BattleView = main.battle
-	var defence: BuildingView = view._views[DEFENCE]
-	frame_world(main, AIM_ZOOM, _head(view, defence))
+	var defense: BuildingView = view._views[DEFENSE]
+	frame_world(main, AIM_ZOOM, _head(view, defense))
 	_deploy(view, false)
-	await _until(view, func() -> bool: return view.sim.building_target(DEFENCE) != 0)
-	var centre := view.building_centre(DEFENCE)
-	var cell := view.field.world_to_cell(centre)
+	await _until(view, func() -> bool: return view.sim.building_target(DEFENSE) != 0)
+	var center := view.building_center(DEFENSE)
+	var cell := view.field.world_to_cell(center)
 	view.script_commands([{"op": "ability", "tick": view.sim.tick + 2, "ability": EMP, "cell": [cell.x, cell.y]}])
-	var radar := _radar(defence)
+	var radar := _radar(defense)
 	_frozen_view = view
-	_frozen = defence
+	_frozen = defense
 	_frozen_radar = radar
 	_frozen_frames = 0
 	_frozen_moves = 0
 	_awake_moves = 0
-	_last_muzzle = defence.socket_point("muzzle")
+	_last_muzzle = defense.socket_point("muzzle")
 	_last_radar = _radar_clock()
 	main.get_tree().process_frame.connect(_watch_frozen)
 	await _strip(main, "emp-freeze", EMP_FRAMES, EMP_STEP_MS, true)
-	await _until(view, func() -> bool: return _frozen_frames > 0 and not view.is_shown_disabled(DEFENCE))
+	await _until(view, func() -> bool: return _frozen_frames > 0 and not view.is_shown_disabled(DEFENSE))
 	await frames(10)
 	main.get_tree().process_frame.disconnect(_watch_frozen)
 	var frozen_frames := _frozen_frames
@@ -320,42 +320,42 @@ func _reveal(main: MainScript) -> void:
 	if not _open(main, SENTRY, 1, GROUND_UNIT, false):
 		return
 	var view: BattleView = main.battle
-	var defence: BuildingView = view._views[DEFENCE]
-	check(not defence.visible, "the cloaked sentry is hidden")
-	frame_world(main, FIRE_ZOOM, _head(view, defence))
+	var defense: BuildingView = view._views[DEFENSE]
+	check(not defense.visible, "the cloaked sentry is hidden")
+	frame_world(main, FIRE_ZOOM, _head(view, defense))
 	_deploy(view, false)
 	var reach := int(_catalog.level_stats(SENTRY, 1).get("range_cells", 0)) * 1000 + REVEAL_LEAD
-	var centre := view.building_centre(DEFENCE)
+	var center := view.building_center(DEFENSE)
 	var near := func() -> bool:
 		if view.sim.unit_count() == 0:
 			return false
 		var at := view.sim.unit_position(1)
 		var grid := _catalog.grid_size
-		var gap := Vector2(at.x / 1000.0 - grid.x * 0.5 - centre.x, at.y / 1000.0 - grid.y * 0.5 - centre.z)
-		return gap.length() * 1000.0 <= reach or view.sim.is_revealed(DEFENCE)
+		var gap := Vector2(at.x / 1000.0 - grid.x * 0.5 - center.x, at.y / 1000.0 - grid.y * 0.5 - center.z)
+		return gap.length() * 1000.0 <= reach or view.sim.is_revealed(DEFENSE)
 	await _until(view, near)
 	var steps := {}
 	var watch := func() -> void:
-		steps[defence.reveal_step()] = true
+		steps[defense.reveal_step()] = true
 	main.get_tree().process_frame.connect(watch)
 	await _strip(main, "reveal", REVEAL_FRAMES, REVEAL_STEP_MS, true)
-	await _until(view, func() -> bool: return view.sim.is_revealed(DEFENCE))
+	await _until(view, func() -> bool: return view.sim.is_revealed(DEFENSE))
 	await main.get_tree().create_timer(BattleView.REVEAL_SECONDS + 0.2).timeout
 	main.get_tree().process_frame.disconnect(watch)
-	check(defence.visible, "the cloaked sentry was revealed")
+	check(defense.visible, "the cloaked sentry was revealed")
 	for step: int in BuildingView.REVEAL_STEPS:
 		check(steps.has(step), "it showed step %d of its fade in" % step)
-	check(defence.reveal_step() == -1, "it ends as itself")
+	check(defense.reveal_step() == -1, "it ends as itself")
 	await _leave(main)
 
 
-## Each frame of the EMP strip: whether the frozen defence's muzzle or radar moved, while it is
+## Each frame of the EMP strip: whether the frozen defense's muzzle or radar moved, while it is
 ## disabled and after.
 func _watch_frozen() -> void:
 	var muzzle := _frozen.socket_point("muzzle")
 	var turned := _radar_clock()
 	var moved := muzzle.distance_to(_last_muzzle) > 0.0001 or turned != _last_radar
-	if _frozen_view.is_shown_disabled(DEFENCE):
+	if _frozen_view.is_shown_disabled(DEFENSE):
 		_frozen_frames += 1
 		if moved and _frozen_frames > 1:
 			_frozen_moves += 1
@@ -365,17 +365,17 @@ func _watch_frozen() -> void:
 	_last_radar = turned
 
 
-## Opens a practice battle of the defence `type` at `level` and the silo against UNITS `unit`s at
+## Opens a practice battle of the defense `type` at `level` and the silo against UNITS `unit`s at
 ## UNIT_LEVEL (and `abilities`), its HUD hidden and no unit selected; false if it is refused.
 func _open(main: MainScript, type: String, level: int, unit: String, air: bool, abilities: Dictionary = {}) -> bool:
-	var silo := _centre_cell(type) + (AIR_SILO if air else GROUND_SILO)
+	var silo := _center_cell(type) + (AIR_SILO if air else GROUND_SILO)
 	var setup := {
 		"seed": SEED,
 		"attacker": {"army": {unit: UNITS}, "unit_levels": {unit: mini(UNIT_LEVEL, _catalog.unit_max_level(unit))},
 			"abilities": abilities, "ability_levels": {}},
 		"defender": {"buildings": [
 			{"id": 1, "type": DECOY, "level": 1, "cell": [silo.x, silo.y]},
-			{"id": DEFENCE, "type": type, "level": level, "cell": [DEFENCE_CELL.x, DEFENCE_CELL.y]},
+			{"id": DEFENSE, "type": type, "level": level, "cell": [DEFENSE_CELL.x, DEFENSE_CELL.y]},
 		], "resources": {}},
 		"commands": [],
 	}
@@ -388,37 +388,37 @@ func _open(main: MainScript, type: String, level: int, unit: String, air: bool, 
 	return true
 
 
-## Deploys the first unit off the defence's upper left, on the nearest cell that takes it.
+## Deploys the first unit off the defense's upper left, on the nearest cell that takes it.
 func _deploy(view: BattleView, air: bool) -> void:
 	var unit := AIR_UNIT if air else GROUND_UNIT
-	var from := _centre_cell(view.building_type(DEFENCE)) + (AIR_FROM if air else GROUND_FROM)
+	var from := _center_cell(view.building_type(DEFENSE)) + (AIR_FROM if air else GROUND_FROM)
 	for k: int in 5:
 		if view.deploy(unit, from + Vector2i(-k, -k)) == "":
 			return
 	check(false, "a %s deployed near %s" % [unit, from])
 
 
-## The cell under the defence's centre.
-func _centre_cell(type: String) -> Vector2i:
+## The cell under the defense's center.
+func _center_cell(type: String) -> Vector2i:
 	var size := _catalog.size_of(type)
-	return DEFENCE_CELL + Vector2i(size / 2, size / 2)
+	return DEFENSE_CELL + Vector2i(size / 2, size / 2)
 
 
-## The defence's head: its muzzle socket, or its centre at its height.
-func _head(view: BattleView, defence: BuildingView) -> Vector3:
-	if defence.has_socket("muzzle"):
-		return defence.socket_point("muzzle").lerp(defence.global_position + Vector3(0, defence.site_height() * 0.6, 0), 0.3)
-	return view.building_centre(DEFENCE) + Vector3(0, defence.site_height() * 0.6, 0)
+## The defense's head: its muzzle socket, or its center at its height.
+func _head(view: BattleView, defense: BuildingView) -> Vector3:
+	if defense.has_socket("muzzle"):
+		return defense.socket_point("muzzle").lerp(defense.global_position + Vector3(0, defense.site_height() * 0.6, 0), 0.3)
+	return view.building_center(DEFENSE) + Vector3(0, defense.site_height() * 0.6, 0)
 
 
 ## The missile battery's radar: its idle part, folded into its body (BuildingModels.FOLDS_META), so
 ## the body that draws it.
-func _radar(defence: BuildingView) -> MeshInstance3D:
-	var model := defence.get_child(0)
+func _radar(defense: BuildingView) -> MeshInstance3D:
+	var model := defense.get_child(0)
 	return model.get_child(0) as MeshInstance3D if model.has_meta(BuildingModels.FOLDS_META) else null
 
 
-## The clock the frozen defence's radar is drawn at: the hold of the material its body wears while
+## The clock the frozen defense's radar is drawn at: the hold of the material its body wears while
 ## it holds (BuildingModels.held_at, a held copy's move_hold), else the clock.
 func _radar_clock() -> float:
 	if _frozen_radar == null:
@@ -427,9 +427,9 @@ func _radar_clock() -> float:
 	return hold if hold != 0.0 else Motion.clock()
 
 
-## Starts sampling `defence` each frame (null stops it).
-func _watch(defence: BuildingView) -> void:
-	_watched = defence
+## Starts sampling `defense` each frame (null stops it).
+func _watch(defense: BuildingView) -> void:
+	_watched = defense
 	_max_kick = 0.0
 	_kicks = 0
 	_last_kick = 0.0
@@ -444,7 +444,7 @@ func _watch(defence: BuildingView) -> void:
 	_best_error = INF
 
 
-## Each frame: the watched defence's kick, its shots, its muzzle's heading and how far it is from
+## Each frame: the watched defense's kick, its shots, its muzzle's heading and how far it is from
 ## facing its target.
 func _sample(main: MainScript) -> void:
 	if _watched == null or not is_instance_valid(_watched) or main.battle == null:
@@ -466,10 +466,10 @@ func _sample(main: MainScript) -> void:
 	if _watched.can_pitch():
 		_elevations.append(_watched.elevation())
 		_pitch_errors.append(absf(_watched._pitch_wanted - _watched._pitch))
-		if view.sim.building_target(DEFENCE) != 0:
+		if view.sim.building_target(DEFENSE) != 0:
 			_aim_elevations.append(_watched.elevation())
 			_aim_wanted.append(_watched._built_elevation + _watched._pitch_wanted)
-	var target := view.sim.building_target(DEFENCE)
+	var target := view.sim.building_target(DEFENSE)
 	if target != 0 and view.sim.unit_state(target) != BattleArmy.DEAD:
 		_best_error = minf(_best_error, _watched.aim_error(view.units.aim_point(target)))
 

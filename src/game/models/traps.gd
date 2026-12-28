@@ -18,10 +18,10 @@ extends RefCounted
 static var HAZARD_FINE := Surf.make(MaterialKit.Layer.HAZARD, Color.WHITE, 3.0, Surf.LIT, true)
 static var CASING := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.GUNMETAL, 2.0, Surf.LIT, true)
 static var CASING_MID := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.HULL_MID, 2.0, Surf.LIT, true)
-static var RED := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.DEFENCE, 1.0, Surf.UNLIT, true)
+static var RED := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.DEFENSE, 1.0, Surf.UNLIT, true)
 ## Warning lights, blinking; phased per lamp so a ring of them chases.
-static var RED_BLINK := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.DEFENCE, 1.0, Surf.UNLIT | Surf.BLINK, true)
-static var RED_PULSE := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.DEFENCE, 1.0, Surf.UNLIT | Surf.PULSE, true)
+static var RED_BLINK := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.DEFENSE, 1.0, Surf.UNLIT | Surf.BLINK, true)
+static var RED_PULSE := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.DEFENSE, 1.0, Surf.UNLIT | Surf.PULSE, true)
 static var VIOLET := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ANTIMATTER, 1.0, Surf.UNLIT, true)
 static var VIOLET_PULSE := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ANTIMATTER, 1.0, Surf.UNLIT | Surf.PULSE, true)
 ## The glow layer's stripes run along U, so a vortex's glow streams along V (FLOW), its stripes
@@ -33,10 +33,10 @@ static var VIOLET_INFLOW := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ANTIMA
 static var SWIRL := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ANTIMATTER, 0.4, Surf.UNLIT | Surf.FLOW,
 	true, false, 0.3)
 static var YELLOW_BLINK := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.HAZARD, 1.0, Surf.UNLIT | Surf.BLINK, true)
-## Below the Chrome tier each small trap has a body colour of its own, so the three tell apart at
+## Below the Chrome tier each small trap has a body color of its own, so the three tell apart at
 ## the play camera: the proximity mine's red cap, the gravity trap's pale lavender casing round its well glowing saturated violet, the flak mine's
 ## cream pod with its orange-tipped tubes.
-static var MINE_RED := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.DEFENCE, 2.0, Surf.LIT, true)
+static var MINE_RED := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.DEFENSE, 2.0, Surf.LIT, true)
 static var GRAV_LILAC := Surf.make(MaterialKit.Layer.PLATE, Color("d8ccff"), 2.0, Surf.LIT, true)
 ## Its well glowing saturated violet down to the throat, streaming inward.
 static var GRAV_INFLOW := Surf.make(MaterialKit.Layer.GLOW, Parts.CORE_GLOW_TINT, 0.4, Surf.UNLIT | Surf.FLOW, true, true, 0.3)
@@ -46,7 +46,7 @@ static var ORANGE_PULSE := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ARMY, 1
 static var LENS := Surf.make(MaterialKit.Layer.GLASS, MaterialKit.CORE_GLASS, 1.0, Surf.GLOSSY | Surf.BLINK, true)
 ## The mega mine's red dome to L2, and its seams glowing hazard yellow on it, too thin for an
 ## outline, swelling faintly.
-static var BOMB := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.DEFENCE, 1.0, Surf.LIT, true)
+static var BOMB := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.DEFENSE, 1.0, Surf.LIT, true)
 static var SEAM := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.HAZARD, 1.0, Surf.UNLIT | Surf.PULSE, true, false)
 ## The dark throat of the gravity trap's vortex, and its swirl strips dark over the glowing well to
 ## L2, streaming inward.
@@ -84,18 +84,18 @@ static var VIOLET_SEAM := Surf.make(MaterialKit.Layer.GLOW, Parts.CORE_GLOW_TINT
 static var GOLD_SEAM := Surf.make(MaterialKit.Layer.BANDS, MaterialKit.CORE_GOLD, 2.0, Surf.GLOSSY, false, false)
 static var HOVER_OBSIDIAN := Surf.make(MaterialKit.Layer.OBSIDIAN, Parts.OBSIDIAN_TINT, 1.0, Surf.GLOSSY | Surf.BOB, true, true,
 	0.7)
-## The Obsidian fuse: the core lens's light violet, steady, so it never dims to grey.
+## The Obsidian fuse: the core lens's light violet, steady, so it never dims to gray.
 static var BRIGHT_FUSE := Surf.make(MaterialKit.Layer.GLOW, CORE_LIGHT, 1.0, Surf.UNLIT)
 ## Below the Chrome tier, a trap's hazard rim band's height and its warning lamp's radius: big
 ## enough that a placed trap is found at a glance in build mode.
 const RIM := 0.08
 const LAMP := 0.1
-## The horizontal directions towards the camera (IsoCamera's yaw, 45 degrees round from +X):
+## The horizontal directions toward the camera (IsoCamera's yaw, 45 degrees round from +X):
 ## the vein panels go round them.
 const CAMERA_SIDE: Array[float] = [5.0, 45.0, 85.0]
 
 
-## A low domed disc on a hazard rim, its cap defence red, fat spikes round its crown and a yellow
+## A low domed disc on a hazard rim, its cap defense red, fat spikes round its crown and a yellow
 ## warning light on its top. A spike more at 2 and 3, a second light in a ring at 3, the ring gold
 ## from the Gold tier. The lights blink in turn.
 static func build_proximity_mine(p: Parts, level: int) -> void:
@@ -189,7 +189,7 @@ static func _grown_proximity_mine(p: Parts, level: int) -> void:
 
 
 ## A pale lavender ring emitter round a funnel glowing saturated violet down to a dark throat, the vortex streaming
-## in, on a hazard rim, coils on its rim, a red warning lamp on the coil towards the camera. A
+## in, on a hazard rim, coils on its rim, a red warning lamp on the coil toward the camera. A
 ## second ring hovering over it at 2, gold from the Gold tier. The emitter's lip and the hovering
 ## ring pulse; the vortex's glow streams inward down the funnel.
 static func build_grav_trap(p: Parts, level: int) -> void:
@@ -216,7 +216,7 @@ static func build_grav_trap(p: Parts, level: int) -> void:
 		var degrees := 30.0 + 120.0 * i
 		m.box_chamfered(Vector3(0.1, 0.1, 0.12), 0.02, Parts.around(0.3, degrees, 0.08) + base,
 			HAZARD_FINE, Vector3(0, 90 - degrees, 0))
-	# A warning lamp on the coil towards the camera.
+	# A warning lamp on the coil toward the camera.
 	m.dome(LAMP, 0.08, 10, 2, Parts.around(0.3, 30.0, 0.18) + base, RED_BLINK)
 	if level >= 2:
 		var hover := base + Vector3(0, 0.3, 0)
@@ -352,7 +352,7 @@ static func _grown_flak_mine(p: Parts, level: int) -> void:
 		m.dome(0.095, 0.09, 16, 3, sensor, LENS)
 
 
-## A big bomb dome in defence red on a hazard band, big warning lights round its foot and a fuse
+## A big bomb dome in defense red on a hazard band, big warning lights round its foot and a fuse
 ## cap on its crown under a big red fuse light. A thicker dome and more lights at 2. The lights
 ## chase round the band, hazard-yellow seams run up the dome between them, swelling faintly, and
 ## the fuse light pulses.
@@ -458,10 +458,10 @@ static func _grown_mega_mine(p: Parts, level: int) -> void:
 ## degrees round each of CAMERA_SIDE, one segment at a time, so a panel is a shell with no end
 ## faces.
 static func _vein_panels(m: LowPolyMesh, profile: PackedVector2Array, pos: Vector3, width: float) -> void:
-	for centre: float in CAMERA_SIDE:
+	for center: float in CAMERA_SIDE:
 		for i: int in profile.size() - 1:
 			m.lathe(PackedVector2Array([profile[i], profile[i + 1]]), 24, pos, VEIN_PANEL, Vector3.ZERO,
-				centre - width * 0.5, centre + width * 0.5)
+				center - width * 0.5, center + width * 0.5)
 
 
 ## A trap's small gold crown, the Crown tier's: a gold ring of `radius` standing on `pos` with

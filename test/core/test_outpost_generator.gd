@@ -238,8 +238,8 @@ func test_the_command_center_and_the_storages_stand_inside_the_walls() -> void:
 						cc, index, type, building["id"]])
 
 
-func test_the_forward_share_sets_defences_outside_the_walls() -> void:
-	# A design whose walls run short moves defences forward too, so the share is a floor.
+func test_the_forward_share_sets_defenses_outside_the_walls() -> void:
+	# A design whose walls run short moves defenses forward too, so the share is a floor.
 	var inside := {}
 	for share: int in [0, 50, 100]:
 		var forward := Fixtures.expedition_catalog(func(rules: Dictionary) -> void:
@@ -250,39 +250,39 @@ func test_the_forward_share_sets_defences_outside_the_walls() -> void:
 		var field := OutpostGenerator.generate_field(forward, 7, 0, 4, 10, _capacity(10))
 		var hazards: Array = field["hazards"]
 		var count := 0
-		var defences := 0
+		var defenses := 0
 		for building: Dictionary in _buildings(field):
 			if forward.battle_class(str(building["type"])) != Catalog.CLASS_DEFENSE or hazards.has(building["id"]):
 				continue
-			defences += 1
+			defenses += 1
 			if _inside_walls(forward, field, building):
 				count += 1
-		assert_true(defences > 3, "the field has defences")
+		assert_true(defenses > 3, "the field has defenses")
 		inside[share] = count
 	assert_eq(inside[100], 0, "all forward: %s" % inside)
 	assert_true(inside[0] > inside[50] and inside[50] > 0, "fewer inside as the share grows: %s" % inside)
 
 
-func test_air_defences_are_spread_round_the_core() -> void:
+func test_air_defenses_are_spread_round_the_core() -> void:
 	var field := OutpostGenerator.generate_field(_forced({"fort": 1}), 7, 0, 4, 9, _capacity(9))
 	var core := _rect_of((field["rings"] as Array)[0])
-	var centre := core.get_center()
+	var center := core.get_center()
 	var quadrants := {}
 	for building: Dictionary in _buildings(field):
 		if catalog.targets_of(str(building["type"])) == "air" and catalog.battle_class(str(building["type"])) == Catalog.CLASS_DEFENSE:
 			var at := _footprint(catalog, building).get_center()
-			quadrants[Vector2i(signi(at.x - centre.x), signi(at.y - centre.y))] = true
+			quadrants[Vector2i(signi(at.x - center.x), signi(at.y - center.y))] = true
 	assert_true(quadrants.size() >= 2, "air cover on two sides at least: %s" % quadrants)
 
 
-func test_air_defences_spread_over_every_design_and_both_of_a_twins_compounds() -> void:
+func test_air_defenses_spread_over_every_design_and_both_of_a_twins_compounds() -> void:
 	for design: String in Catalog.OUTPOST_DESIGNS:
 		var forced := _forced({design: 1})
 		for seed_value: int in range(1, 6):
 			for index: int in Sector.field_count_of(forced, seed_value, 0):
 				var field := OutpostGenerator.generate_field(forced, seed_value, 0, index, 10, _capacity(10))
 				var hulls := _hulls(field)
-				var centre := _bound(field).get_center()
+				var center := _bound(field).get_center()
 				var quadrants := {}
 				var compounds := {}
 				var air := 0
@@ -293,7 +293,7 @@ func test_air_defences_spread_over_every_design_and_both_of_a_twins_compounds() 
 						continue
 					air += 1
 					var at := _footprint(forced, building).get_center()
-					quadrants[Vector2i(signi(at.x - centre.x), signi(at.y - centre.y))] = true
+					quadrants[Vector2i(signi(at.x - center.x), signi(at.y - center.y))] = true
 					for h: int in hulls.size():
 						if hulls[h].encloses(_footprint(forced, building)):
 							compounds[h] = true
@@ -303,19 +303,19 @@ func test_air_defences_spread_over_every_design_and_both_of_a_twins_compounds() 
 					assert_eq(compounds.size(), hulls.size(), label + ", in every compound")
 
 
-func test_no_two_defences_touch() -> void:
-	# Not an edge or a corner between any two defences, inside the walls or out.
+func test_no_two_defenses_touch() -> void:
+	# Not an edge or a corner between any two defenses, inside the walls or out.
 	for cc: int in range(1, 11):
 		for index: int in Sector.field_count_of(catalog, 7, 0):
 			var field := _field(index, cc)
-			var defences: Array[Rect2i] = []
+			var defenses: Array[Rect2i] = []
 			for building: Dictionary in _buildings(field):
 				if catalog.battle_class(str(building["type"])) == Catalog.CLASS_DEFENSE:
-					defences.append(_footprint(catalog, building))
-			for i: int in defences.size():
-				for j: int in range(i + 1, defences.size()):
-					assert_false(defences[i].grow(1).intersects(defences[j]), "cc %d field %d: defences at %s and %s touch" % [
-						cc, index, defences[i].position, defences[j].position])
+					defenses.append(_footprint(catalog, building))
+			for i: int in defenses.size():
+				for j: int in range(i + 1, defenses.size()):
+					assert_false(defenses[i].grow(1).intersects(defenses[j]), "cc %d field %d: defenses at %s and %s touch" % [
+						cc, index, defenses[i].position, defenses[j].position])
 
 
 func test_a_walled_outpost_has_the_core_room_and_another() -> void:
@@ -330,10 +330,10 @@ func test_a_walled_outpost_has_the_core_room_and_another() -> void:
 			assert_true(rooms >= 2, "cc %d field %d (%s): %d rooms hold buildings" % [cc, index, field["design"], rooms])
 
 
-func test_the_defences_outside_stay_near_the_forward_share() -> void:
-	# With the walls a design needs, the share of a field's defences outside the walls (hazards
+func test_the_defenses_outside_stay_near_the_forward_share() -> void:
+	# With the walls a design needs, the share of a field's defenses outside the walls (hazards
 	# apart) is at most the band's forward share and EXTRA_FORWARD_PCT more, give or take a
-	# defence's rounding.
+	# defense's rounding.
 	var walled := _forced({"fort": 1, "keep": 1, "horseshoe": 1, "twin": 1})
 	for cc: int in range(3, 11):
 		for index: int in Sector.field_count_of(walled, 7, 0):
@@ -342,17 +342,17 @@ func test_the_defences_outside_stay_near_the_forward_share() -> void:
 				continue
 			var band := Sector.band_of(walled, 7, 0, index)
 			var hazards: Array = field["hazards"]
-			var defences := 0
+			var defenses := 0
 			var outside := 0
 			for building: Dictionary in _buildings(field):
 				if walled.battle_class(str(building["type"])) != Catalog.CLASS_DEFENSE or hazards.has(building["id"]):
 					continue
-				defences += 1
+				defenses += 1
 				if not _inside_walls(walled, field, building):
 					outside += 1
-			var bound := (defences * (int(band["forward_pct"]) + OutpostGenerator.EXTRA_FORWARD_PCT) + 99) / 100 + 1
-			assert_true(outside <= bound, "cc %d field %d (%s): %d of %d defences outside, at most %d" % [
-				cc, index, field["design"], outside, defences, bound])
+			var bound := (defenses * (int(band["forward_pct"]) + OutpostGenerator.EXTRA_FORWARD_PCT) + 99) / 100 + 1
+			assert_true(outside <= bound, "cc %d field %d (%s): %d of %d defenses outside, at most %d" % [
+				cc, index, field["design"], outside, defenses, bound])
 
 
 func test_the_core_room_is_a_ring_once_its_lines_stand() -> void:
@@ -376,7 +376,7 @@ func test_the_core_room_is_a_ring_once_its_lines_stand() -> void:
 					assert_true(_rect_of(rings[1]).encloses(_rect_of(rings[0])), label + ": the core inside the hull")
 
 
-func test_a_citadel_holds_its_defences_between_closed_rings() -> void:
+func test_a_citadel_holds_its_defenses_between_closed_rings() -> void:
 	var walled := Fixtures.roomy_catalog({"citadel": 1})
 	var checked := 0
 	for seed_value: int in range(1, 9):
@@ -394,11 +394,11 @@ func test_a_citadel_holds_its_defences_between_closed_rings() -> void:
 				if walled.battle_class(str(building["type"])) == Catalog.CLASS_DEFENSE \
 						and hull.grow(-1).encloses(_footprint(walled, building)):
 					inside += 1
-			assert_true(inside > 0, label + ": defences inside its rings")
+			assert_true(inside > 0, label + ": defenses inside its rings")
 	assert_true(checked > 0, "citadels were built")
 
 
-func test_the_bastions_pods_hold_a_defence_each() -> void:
+func test_the_bastions_pods_hold_a_defense_each() -> void:
 	var walled := Fixtures.roomy_catalog({"bastions": 1})
 	var checked := 0
 	for seed_value: int in range(1, 9):
@@ -418,7 +418,7 @@ func test_the_bastions_pods_hold_a_defence_each() -> void:
 					if battle_class != Catalog.CLASS_WALL and battle_class != Catalog.CLASS_TRAP \
 							and hulls[h].grow(-1).encloses(_footprint(walled, building)):
 						held.append(battle_class)
-				assert_eq(held, [Catalog.CLASS_DEFENSE] as Array[String], "%s: pod %d holds one defence" % [label, h])
+				assert_eq(held, [Catalog.CLASS_DEFENSE] as Array[String], "%s: pod %d holds one defense" % [label, h])
 				for ring: Dictionary in field["rings"]:
 					if _rect_of(ring) == hulls[h]:
 						assert_eq(_open_runs(ring, walls), 0, "%s: pod %d closed" % [label, h])
@@ -589,12 +589,12 @@ func test_deposits_and_hazards_stand_outside_the_walls() -> void:
 				if deposits.has(id):
 					assert_true(not storage.is_empty(), "%s is a storage" % label)
 				else:
-					assert_eq(catalog.battle_class(type), Catalog.CLASS_DEFENSE, "%s is a defence" % label)
+					assert_eq(catalog.battle_class(type), Catalog.CLASS_DEFENSE, "%s is a defense" % label)
 				for hull: Rect2i in _hulls(field):
 					assert_false(hull.intersects(_footprint(catalog, building)), "%s is outside the walls" % label)
 
 
-func test_traps_stand_on_the_gaps_by_the_walls_and_by_the_defences() -> void:
+func test_traps_stand_on_the_gaps_by_the_walls_and_by_the_defenses() -> void:
 	for cc: int in [6, 10]:
 		for index: int in Sector.field_count_of(catalog, 7, 0):
 			var field := _field(index, cc)
@@ -603,10 +603,10 @@ func test_traps_stand_on_the_gaps_by_the_walls_and_by_the_defences() -> void:
 			var gaps: Array = []
 			for ring: Dictionary in field["rings"]:
 				gaps.append_array(ring["gaps"])
-			var defences: Array[Rect2i] = []
+			var defenses: Array[Rect2i] = []
 			for building: Dictionary in _buildings(field):
 				if catalog.battle_class(str(building["type"])) == Catalog.CLASS_DEFENSE:
-					defences.append(_footprint(catalog, building))
+					defenses.append(_footprint(catalog, building))
 			var on_gaps := 0
 			var small_ground := 0
 			for building: Dictionary in _buildings(field):
@@ -619,9 +619,9 @@ func test_traps_stand_on_the_gaps_by_the_walls_and_by_the_defences() -> void:
 				if catalog.targets_of(type) == "air":
 					assert_false(gaps.has(building["cell"]), "%s: no air trap on a gap" % label)
 					var beside := false
-					for defence: Rect2i in defences:
-						beside = beside or defence.grow(2).encloses(footprint)
-					assert_true(beside, "%s: air trap %d beside a defence" % [label, building["id"]])
+					for defense: Rect2i in defenses:
+						beside = beside or defense.grow(2).encloses(footprint)
+					assert_true(beside, "%s: air trap %d beside a defense" % [label, building["id"]])
 				else:
 					assert_true(bound.grow(3).encloses(footprint), "%s: trap %d by the walls" % [label, building["id"]])
 					if gaps.has(building["cell"]):
@@ -775,8 +775,8 @@ func test_shipped_data_lays_out_every_field() -> void:
 
 func test_shipped_fields_keep_the_belt_out_and_the_storages_in() -> void:
 	# The data check: on the shipped data, where the box is crowded, no belt building or forward
-	# defence stands in a hull, a pod or a court, every storage but the deposits is inside, the
-	# defences forward stay within the bound and every court is trapped (_check_held), on a slice
+	# defense stands in a hull, a pod or a court, every storage but the deposits is inside, the
+	# defenses forward stay within the bound and every court is trapped (_check_held), on a slice
 	# of the levels the walled designs reach; tools/gen_outposts.gd --sweep checks them wide.
 	var shipped := Catalog.load_default()
 	for cc: int in range(5, 7):
@@ -1126,8 +1126,8 @@ func _lanes(on: Catalog, field: Dictionary) -> Array[int]:
 	return lanes
 
 
-## The belt and the forward defences stand outside every hull, pod and court; every storage but
-## the deposits inside a hull (the ring fallback apart); no more defences outside than the band's
+## The belt and the forward defenses stand outside every hull, pod and court; every storage but
+## the deposits inside a hull (the ring fallback apart); no more defenses outside than the band's
 ## share and EXTRA_FORWARD_PCT of them beyond it (hazards apart; the compact fallback apart); a
 ## court holds a ground trap where the outpost has two or more.
 func _check_held(on: Catalog, field: Dictionary, label: String, seed_value: int = 7) -> void:
@@ -1142,7 +1142,7 @@ func _check_held(on: Catalog, field: Dictionary, label: String, seed_value: int 
 		walled.append(Rect2i(int(court_list[0]), int(court_list[1]), int(court_list[2]), int(court_list[3])).grow(1))
 	var deposits: Array = field["deposits"]
 	var hazards: Array = field["hazards"]
-	var defences := 0
+	var defenses := 0
 	var outside := 0
 	var ground := 0
 	var court_traps := 0
@@ -1167,7 +1167,7 @@ func _check_held(on: Catalog, field: Dictionary, label: String, seed_value: int 
 		var storage := battle_class == Catalog.CLASS_RESOURCE \
 			and on.level_stats(type, int(building["level"])).has("storage")
 		if battle_class == Catalog.CLASS_DEFENSE and not hazards.has(building["id"]):
-			defences += 1
+			defenses += 1
 			if not inside:
 				outside += 1
 				assert_false(in_walls, "%s: forward %s %s clear of the walls" % [label, type, rect])
@@ -1180,8 +1180,8 @@ func _check_held(on: Catalog, field: Dictionary, label: String, seed_value: int 
 	if field["design"] != "compact":
 		var band := Sector.band_of(on, seed_value, 0, int(field["index"]))
 		var share: int = band["forward_pct"]
-		var bound := (defences * share + 50) / 100 + (defences * OutpostGenerator.EXTRA_FORWARD_PCT + 99) / 100
-		assert_true(outside <= bound, "%s: %d of %d defences outside, at most %d" % [label, outside, defences, bound])
+		var bound := (defenses * share + 50) / 100 + (defenses * OutpostGenerator.EXTRA_FORWARD_PCT + 99) / 100
+		assert_true(outside <= bound, "%s: %d of %d defenses outside, at most %d" % [label, outside, defenses, bound])
 
 
 func _wall_cells(on: Catalog, field: Dictionary) -> Dictionary:

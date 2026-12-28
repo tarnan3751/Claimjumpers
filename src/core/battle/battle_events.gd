@@ -11,7 +11,7 @@ extends RefCounted
 
 ## A unit hits a building: source unit, target building.
 const UNIT_HIT := 0
-## A defence hits a unit: source building, target unit.
+## A defense hits a unit: source building, target unit.
 const SHOT := 1
 ## A shell is fired: source building, target unit (aimed at), landing at to and land_tick.
 const SHELL := 2
@@ -30,7 +30,7 @@ const FALL := 8
 ## A unit dies: target unit.
 const DEATH := 9
 ## An ability is used at to: source the ability's place in catalog.ability_types() plus one;
-## land_tick the tick its effect ends (a swarm), the defences wake (an EMP burst) or it lands (a
+## land_tick the tick its effect ends (a swarm), the defenses wake (an EMP burst) or it lands (a
 ## strike).
 const ABILITY := 10
 ## An orbital strike lands at to: source as for ABILITY.

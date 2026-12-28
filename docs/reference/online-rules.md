@@ -37,9 +37,9 @@ JSON, every number a float; what comes out holds ints.
 | `offers` | the user, the user | The players this one may scout and attack: `user_id`; `targets`, the ids of the set they hold; `offered_at`, when it was offered; `attacked_at`, when an attack was begun from it, 0 for none yet; `fought`, whether that one was fought. The host keeps it; `check_offered`, `is_offer_over` and `refresh_seconds_left` read it. |
 | `inbox` | the user, the user | The host's own, no rule reads it: `user_id` and `events`, the events above that the player's client has not shown to have applied, oldest first; and `tied`, `{"at", "account", "seq"}`, while a `link` made by the host has not been shown either: its number, and what the base said of itself before it (`online.md`, **The base in step**). |
 | `away` | the user, the user | The time a player was away, while raids of it are still to be fought: `user_id`; `from`, when they were last seen; `to`, when they were seen again; `fought`, the raids fought so far; `ended_at`, when the last of them ended, 0 for none. `RaidRules.absence` makes it; it goes once the last raid is fought. |
-| `battle_log` | the attack id, the user | One row a side: `attack_id`, `side` (`attack` or `defence`), `opponent`, `opponent_name`, `stars`, `destruction`, `loot` (what the attacker took; what the defender lost), `bonus` (the attacker's), `points` (this side's change), `battle_rules` (the attack's stamp, so a player sees which battles today's rules can still replay), `at`. A defence that has been avenged has `revenged`, the id of the attack that did it; both rows of a revenge have `revenge`, true. |
+| `battle_log` | the attack id, the user | One row a side: `attack_id`, `side` (`attack` or `defense`), `opponent`, `opponent_name`, `stars`, `destruction`, `loot` (what the attacker took; what the defender lost), `bonus` (the attacker's), `points` (this side's change), `battle_rules` (the attack's stamp, so a player sees which battles today's rules can still replay), `at`. A defense that has been avenged has `revenged`, the id of the attack that did it; both rows of a revenge have `revenge`, true. |
 
-| `alliance` | the alliance's id, no user | `alliance_id`, `name`, `description`, `open`, `emblem` (`shape`, `colour`), `creator_id`, `created_at`; `points`, the members' added up; `members`, in the order they came, each `user_id`, `role`, `joined_at`, `points`; `requests`, oldest first, each `user_id`, `at`. |
+| `alliance` | the alliance's id, no user | `alliance_id`, `name`, `description`, `open`, `emblem` (`shape`, `color`), `creator_id`, `created_at`; `points`, the members' added up; `members`, in the order they came, each `user_id`, `role`, `joined_at`, `points`; `requests`, oldest first, each `user_id`, `at`. |
 | `alliance_name` | the name in lower case, no user | `alliance_id`. There is one for a name, which is what makes the name one alliance's. |
 | `member` | the user, the user | `user_id`; `alliance_id`, `""` for none; `requests`, the ids of the alliances they have asked to join. |
 | `unit_request` | the user, the user | The player's last request for units (`DonationRules`): `user_id`; `alliance_id`, where it was made; `asked_at`; `room`, the housing it is for; `gifts`, in the order they came, each `user_id`, `at`, `units`. |
@@ -61,11 +61,11 @@ win   = (win_points + shift) * stars_pct[stars] / 100       a star or more
 loss  = loss_points - shift                                 no star
 ```
 
-in integers, rounding towards 0. Beating a stronger player pays more and losing to one costs less.
+in integers, rounding toward 0. Beating a stronger player pays more and losing to one costs less.
 No more moves than the loser has, so neither falls below 0. A closed system needs points to begin with, which is
 why a new player has `start_points`.
 
-**What a defence can gain is bounded.** With `max_shift` equal to `loss_points`, as shipped, a failed attack
+**What a defense can gain is bounded.** With `max_shift` equal to `loss_points`, as shipped, a failed attack
 between equals moves `loss_points`, one point less for each whole `gap_per_point` the defender stands above the attacker,
 and nothing from `gap_per_point` × `loss_points` on, 400 points. So a failed attack by a raider with `r` points
 never lifts the defender above `r` + `gap_per_point` × `loss_points`, however many there are. With a smaller
@@ -86,7 +86,7 @@ empty and `me` `{}`. Of two with as many points the higher user id is first, as 
 
 ## Shields (`shield_rules.gd`)
 
-A shield is the unix time it ends. `shield_after(catalog, stars)` is the seconds a defence earns, 0
+A shield is the unix time it ends. `shield_after(catalog, stars)` is the seconds a defense earns, 0
 without a star. `after_attacking(catalog, shield_until, now)` is when a shield ends once its player
 has begun an attack: `attack_cost_seconds` sooner, never before `now`. `new_player_until(catalog,
 now)` is a new player's.
@@ -241,13 +241,13 @@ can receive no event.
 - The attacker's event is `attack_settled`: the units deployed and the abilities used, and the loot
   with the win bonus of the tier they attacked from. Of the units deployed, `reinforcements` says how many of each type
   were given by others: as many as the frozen setup had, so the player's own are spent last and units given during the
-  battle not at all. An attack closed without a battle spends none. The defender's is `defence_loss`, the loot
+  battle not at all. An attack closed without a battle spends none. The defender's is `defense_loss`, the loot
   (`core-economy.md`, **Events from a server**).
 - Each event is applied to the stored base there and then, by the op the client will apply, so the
   next raider meets the reduced stores. The numbers are the stored bases' next.
 - The loot is the frozen battle's. The defender loses no more than is left to lose; the attacker
   still receives what the battle gave.
-- The points move, by the points both have now. A defence with a star against it earns its shield,
+- The points move, by the points both have now. A defense with a star against it earns its shield,
   which never shortens one already there. The lock and the open attack are released, if they are
   still this attack's.
 - The writes are the attack, both cards, both guards, a `battle_log` row a side and both bases.
@@ -272,13 +272,13 @@ answer asks again safely.
 
 ## Revenge (`revenge_rules.gd`)
 
-A player may attack whoever attacked them, once for each time it happened, whoever they are offered. The defence's
+A player may attack whoever attacked them, once for each time it happened, whoever they are offered. The defense's
 row in their own log is the right to it and the only record of it, so it needs no object of its own and ends when the
 row leaves the log (a host keeps the newest 20). `check(catalog, row, target, now)` is `""` or a code:
 
 | Code | When |
 | --- | --- |
-| `no_such_defence` | The row is not there, is not a defence, or was against somebody else than `target`. |
+| `no_such_defense` | The row is not there, is not a defense, or was against somebody else than `target`. |
 | `revenge_answered` | The attack was itself a revenge. |
 | `revenge_taken` | It has been avenged. |
 | `revenge_over` | `revenge.open_seconds` have passed since the battle. |
@@ -290,7 +290,7 @@ its own batch, so of two at once one is stored, and the revenge is spent whether
 the target was locked for it. It costs the attacker's shield what any attack does, and it is settled, verified, paid
 and counted in points as any attack is. It takes nothing from the set of players offered and earns no other set.
 
-Every defence can be avenged, one that lost nothing included. A revenge cannot: two players who avenged each other
+Every defense can be avenged, one that lost nothing included. A revenge cannot: two players who avenged each other
 in turn would have a way to attack each other for the win bonus for ever, past what matchmaking offers.
 
 A simulated raider is attacked as they are stored: the base they raided from, with what they took banked in it as
@@ -309,7 +309,7 @@ again at `now`, `{}` when it was too short for a raid. `falls_at(catalog, away, 
 when its next one begins, or `NEVER`:
 
 - `wait_seconds` after the player was last seen, or after the last raid ended;
-- not before the shield is over, so the shield a lost defence earned protects, and not before
+- not before the shield is over, so the shield a lost defense earned protects, and not before
   `stands_at`, the time the stored base is at, so nothing falls before an attack of another player's in
   the same absence;
 - up to `spread_seconds` later, drawn from the seed, so nobody can say when to be back;
@@ -348,7 +348,7 @@ to any of them, nor more than three in a hundred to a full housing.
 
 An alliance has a leader, always one, officers and plain members (roles 0, 1 and 2). A changing rule's answer
 has two keys more: `notices`, `[{"user_id", "kind", "content"}]`, what others are to be told, or with `"withdrawn": true`
-what they need not be told any more, and `alliance`, the alliance as it is afterwards. A write may say `"delete": true`.
+what they need not be told any more, and `alliance`, the alliance as it is afterward. A write may say `"delete": true`.
 
 | Rule | Who, and what |
 | --- | --- |
@@ -487,7 +487,7 @@ Direct messages need no hook of their own: they are a type of `ChannelJoin`, whi
 
 A member asks their alliance for units, others give some out of their army, and the receiver holds them apart
 (`core-economy.md`, **Reinforcements**) until an attack on a player, over `donations` in `data/online.json`. The answers
-have one key more, `request`, the request as it is afterwards.
+have one key more, `request`, the request as it is afterward.
 
 **Room.** `capacity(state)` is the `capacity` of the finished Beacon (`alliance.building`) at its level. The Hangars have no
 part in it.
@@ -542,7 +542,7 @@ they are taken, and `asked` makes their request.
 ## Determinism
 
 The same inputs give the same answer on every host. The rules read no clock and draw only through
-`SeededRng`; amounts are integers and division rounds towards 0; candidates are sorted by id before a
+`SeededRng`; amounts are integers and division rounds toward 0; candidates are sorted by id before a
 draw and buildings listed by id; the resources go in the catalog's order. JSON changes nothing:
 ids, seeds, times and amounts all fit a float exactly, and every number is made an int on the way
 in. A battle is settled from its frozen setup and its commands, both kept in the `attacks` object

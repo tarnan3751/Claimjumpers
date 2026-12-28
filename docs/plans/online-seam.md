@@ -38,8 +38,8 @@ notifications.
   of the player's already passes one point (`PlacementController.command_applied`), so sending them
   instead would change the client and the backend, not the game.
 - **What the server does to a base** will arrive as numbered events, each applied once and in order by
-  a command of `BaseState`: an attack settled, a loss in defence, a donation.
-- **Time follows the server** in a session and never runs backwards. A server far behind the device
+  a command of `BaseState`: an attack settled, a loss in defense, a donation.
+- **Time follows the server** in a session and never runs backward. A server far behind the device
   means a clock set ahead; the base's times are then moved back together rather than frozen.
 - **No fake in a release build.** Its players are simulated, and a build for players must not pass them
   off as people.
@@ -52,7 +52,7 @@ notifications.
 | 2 | PvP underneath: the base's snapshot and its sync, attacks begun, submitted and settled, the simulated players | Built 2026-12-26 |
 | 3 | PvP in the game: players' planets in the system, scouting, the attack and its result, its row in the Battle log and its replay | Built 2026-12-26 |
 | 4 | The loopback server, and two games run against it | Built 2026-12-27 |
-| 5 | Attacked while away: simulated raids, shields, the defence log and its replays | Built 2026-12-27 |
+| 5 | Attacked while away: simulated raids, shields, the defense log and its replays | Built 2026-12-27 |
 | 6 | Revenge and the league: the rules, the host's functions and the client's calls; Revenge in the Battle log and the league's screen | Built 2026-12-27 |
 | 7 | Alliances: the rules, the host's functions, the client's calls and the simulated ones; and the alliance's screen | Built 2026-12-27 |
 | 8 | Chat: the rules, the host's channels and their guards, the client's room and the simulated members' talk; and its tab in the alliance's panel | Built 2026-12-27 |
@@ -111,7 +111,7 @@ name, blocking.
   whenever a shield ends.
 - **A base tied to the account is told so until it says so.** A game can be killed between the server tying
   a base and the base being saved with it, so what the base said of itself before is kept until then, and
-  only that is recognised. Anything broader would take an old save, put back after a raid, for the base it
+  only that is recognized. Anything broader would take an old save, put back after a raid, for the base it
   was, and undo the raid.
 - **Another base ends the attack of the last one**, on both sides.
 - **Another set of targets is earned by fighting**, or waited for.
@@ -198,7 +198,7 @@ did not and are as they were. The client did, in how it lost a session, and it b
   for a killed game to find.
 - **The report waits for the last raid**, so an absence is told of once, all together.
 - **A raid on request is no RPC.** The fake has a method for it, and a socket carries only calls.
-- **A defence has a colour of its own**, the shield's blue, which nothing else on the HUD wears.
+- **A defense has a color of its own**, the shield's blue, which nothing else on the HUD wears.
 - **The shield's chip stands under the Log button.** The top row is full at a phone's width.
 
 **Open, for the maintainer**, each a number in `data/online.json` and untuned:
@@ -261,14 +261,14 @@ the alliance stays and the resources are back.
 - **A role's rights are asked of the rules** for each row, so the screen cannot offer what the server refuses. What
   founding needs of the base has no check of its own in the rules yet, only inside `found`: the link compares the Beacon and the cost
   with `online.json` itself.
-- **The emblem is a plate, a mark and a colour drawn in code**, twelve marks and eight colours as the data has them.
+- **The emblem is a plate, a mark and a color drawn in code**, twelve marks and eight colors as the data has them.
 - **All who ask to join at once are one toast**, since fifty may ask; every other notice is its own.
 - **A request taken back is not heard of**: its notice goes with no push, so the badge may count one too many until the alliance
   is next looked at.
 
 ## 10. Decisions of slice 6, revenge and the league without a screen
 
-**What a defence can gain is bounded, in data alone.** `league.max_shift` is 20, equal to `loss_points`: a failed attack
+**What a defense can gain is bounded, in data alone.** `league.max_shift` is 20, equal to `loss_points`: a failed attack
 moves nothing once the defender is 400 points ahead, so a raider with `r` points never lifts them above `r` + 400
 (`docs/reference/online-rules.md`, **League points**). With 10, as before, each failed attack paid at least 10 points
 however far ahead the defender was, and there is always a raider, as the search for one widens until it finds three.
@@ -280,7 +280,7 @@ Measured on the shipped data through the host: the points after 7 days from 1,00
 | `max_shift` 10, as before | 759 / 785 / 941 | 1017 / 1026 / 996 | 1183 / 1259 / 1058 | 2386 / 1377 / 1056 |
 | **`max_shift` 20, chosen** | the same | the same | the same | 1563 / 1377 / 1056 |
 | and `gap_per_point` 10 | 785 / 811 / 946 | 1096 / 993 / 993 | 1151 / 1246 / 1045 | 1407 / 1273 / 1018 |
-| at most 40 points a day in defence | 759 / 784 / 941 | 969 / 1004 / 996 | 1058 / 1220 / 1040 | 1290 / 1276 / 1040, still rising |
+| at most 40 points a day in defense | 759 / 784 / 941 | 969 / 1004 / 996 | 1058 / 1220 / 1040 | 1290 / 1276 / 1040, still rising |
 | raiders with full Hangars | | | | 2283, every 95 minutes |
 
 After 30 days of short absences the chosen rule stands at 1,565 and has since the eighth, for a player who never opens the
@@ -296,7 +296,7 @@ It has side effects: a win pays 10 to 50 points at three stars, not 20 to 40; a 
 30; and failing against somebody 400 points ahead is free. What an active player wins never falls below 10 points at
 three stars, so climbing by playing has no end.
 
-- **The defence's row is the right to a revenge.** It is written by the server, once for each defence, with a version of its
+- **The defense's row is the right to a revenge.** It is written by the server, once for each defense, with a version of its
   own, so nothing else has to be kept, and of two revenges at once one is stored.
 - **A revenge is an attack.** One more argument to the scout and the beginning; everything after that is the path there is.
 - **A scout for a revenge is refused for whatever the attack would be**, but an army that is missing: the shield, the
@@ -321,7 +321,7 @@ three stars, so climbing by playing has no end.
 - It is open for 3 days (`revenge.open_seconds`) from the battle, and while its row is among the 20 of the log. The time runs
   while the player is away: raids fall in the first hours of an absence, so whoever is gone for much longer than that
   comes back to none left to avenge.
-- Every defence can be avenged, whatever its stars; a revenge cannot.
+- Every defense can be avenged, whatever its stars; a revenge cannot.
 - The target's shield, their being online and an attack on them are respected, and the revenge waits; the Command Center
   range is kept, so a target who has left it cannot be avenged on.
 - It is used up as it begins, fought or not. It shortens the player's own shield like any attack.

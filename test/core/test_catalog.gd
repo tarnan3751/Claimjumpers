@@ -527,7 +527,7 @@ func test_validation_reports_resource_entries() -> void:
 	assert_true(error.contains("rules.resources lists 'metal' twice"), error)
 	error = _error_after(func(rules: Dictionary, _buildings: Dictionary) -> void:
 		rules["resources"][0]["color"] = "silver")
-	assert_true(error.contains("rules.resources 'metal'.color must be a hex colour"), error)
+	assert_true(error.contains("rules.resources 'metal'.color must be a hex color"), error)
 
 
 func test_validation_reports_category_entries() -> void:

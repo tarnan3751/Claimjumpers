@@ -89,8 +89,8 @@ func test_a_map_is_right_when_a_building_falls_in_the_tick_it_would_be_built() -
 		var set_id := pathing.map_set(m)
 		var reach: int = pathing._map_reach[m]
 		for cell: int in sim.field.width * sim.field.height:
-			var px := BattleMath.centre(cell % sim.field.width)
-			var py := BattleMath.centre(cell / sim.field.width)
+			var px := BattleMath.center(cell % sim.field.width)
+			var py := BattleMath.center(cell / sim.field.width)
 			var n := 0
 			for b: int in layout.count:
 				if pathing.is_candidate(b, set_id) and BattleMath.dist2_to_rect(px, py, layout.x0[b], layout.y0[b],
@@ -203,7 +203,7 @@ func test_a_long_wall_line_is_broken_through() -> void:
 
 
 func test_a_shut_in_target_waits_for_a_gap() -> void:
-	# The turret is ringed by academies: the hunter (prefers defences) finds no way and waits;
+	# The turret is ringed by academies: the hunter (prefers defenses) finds no way and waits;
 	# two melee units break an academy, and the hunter walks in.
 	var buildings := [["turret", 10, 10], ["command_center", 0, 18]]
 	for cell: Vector2i in [Vector2i(9, 9), Vector2i(10, 9), Vector2i(11, 9), Vector2i(9, 10), Vector2i(11, 10),
@@ -365,7 +365,7 @@ func test_a_search_in_flight_is_dropped_when_its_set_has_nothing_standing() -> v
 		{"melee": 4, "hunter": 1}, commands))
 	var pathing := sim.pathing
 	var in_flight_at_fall := false
-	var defence_search_after := 0
+	var defense_search_after := 0
 	while not sim.is_destroyed(1) and sim.tick < 1000:
 		in_flight_at_fall = pathing.searching and pathing.map_set(pathing.search_map) == BattlePathing.SET_DEFENSE
 		sim.step()
@@ -373,11 +373,11 @@ func test_a_search_in_flight_is_dropped_when_its_set_has_nothing_standing() -> v
 	assert_true(in_flight_at_fall, "with the hunter's search for it in flight")
 	for i: int in 3:
 		if pathing.searching and pathing.map_set(pathing.search_map) == BattlePathing.SET_DEFENSE:
-			defence_search_after += 1
+			defense_search_after += 1
 		sim.step()
 		if pathing.searching and pathing.map_set(pathing.search_map) == BattlePathing.SET_DEFENSE:
-			defence_search_after += 1
-	assert_eq(defence_search_after, 0, "the search for a defence is dropped")
+			defense_search_after += 1
+	assert_eq(defense_search_after, 0, "the search for a defense is dropped")
 	_step_until(sim, func() -> bool: return sim.unit_state(5) == BattleArmy.WALKING)
 	assert_eq(sim.unit_target(5), 2, "the hunter takes the Command Center")
 

@@ -8,10 +8,10 @@ extends HarnessScenario
 ##
 ## Each picture: the model built, seen from the system camera's angle (SystemCamera) under the system's
 ## light (PlanetModels.SUN, the world's ambient), orthographic, in a viewport SUPERSAMPLE times the
-## cell's size (MSAA on, the ink line widened to INK_PX final pixels; a far world's faded towards the
+## cell's size (MSAA on, the ink line widened to INK_PX final pixels; a far world's faded toward the
 ## sky by WORLD_INK_FADE), read back and scaled to the cell (Lanczos), then turned from the render's
-## premultiplied alpha to straight alpha (its colour divided by its alpha), its edge colours carried
-## BLEED texels out into its clear texels (the rest the sky's colour), so the sky's straight blend and
+## premultiplied alpha to straight alpha (its color divided by its alpha), its edge colors carried
+## BLEED texels out into its clear texels (the rest the sky's color), so the sky's straight blend and
 ## the mipmaps never darken its edge. The animation clock is held at BAKE_CLOCK while the pictures are
 ## taken (fix_clock), so everything on a world that moves (its spin, its ring's drift) is photographed at
 ## the same phase by every bake, wherever in the run it comes. The comets are not models and are not
@@ -39,10 +39,10 @@ const SUPERSAMPLE := 4
 ## The ink line's width in the picture's final pixels.
 const INK_PX := 2.6
 const DISTANCE := 50.0
-## How deep (texels) a picture's edge colours are carried into its clear texels; and how far a far
-## world's ink line is faded towards the sky.
+## How deep (texels) a picture's edge colors are carried into its clear texels; and how far a far
+## world's ink line is faded toward the sky.
 const BLEED := 6
-## The least median light of the sheet's edge texels against their opaque neighbours'.
+## The least median light of the sheet's edge texels against their opaque neighbors'.
 const EDGE_LIGHT := 0.75
 const WORLD_INK_FADE := 0.55
 
@@ -91,7 +91,7 @@ func run(main: MainScript) -> void:
 	var file := FileAccess.open(FINGERPRINT, FileAccess.WRITE)
 	file.store_string(fingerprint)
 	file.close()
-	# The sheet over the sky's colour, at its size and halved, to look at.
+	# The sheet over the sky's color, at its size and halved, to look at.
 	var shown := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
 	shown.fill(SpaceBackdrop.SPACE)
 	shown.blend_rect(sheet, Rect2i(Vector2i.ZERO, size), Vector2i.ZERO)
@@ -135,7 +135,7 @@ func _check_layout(sheet: Image, pictures: Array[Array]) -> void:
 					break
 	ratios.sort()
 	var median := ratios[ratios.size() / 2] if ratios.size() > 0 else 0.0
-	say("the sheet's edge texels: their light over their opaque neighbours', the median of %d: %.2f" % [ratios.size(), median])
+	say("the sheet's edge texels: their light over their opaque neighbors', the median of %d: %.2f" % [ratios.size(), median])
 	check(median >= EDGE_LIGHT, "the sheet holds straight alpha: its edge texels as light as their insides (median %.2f, at least %.2f)" % [
 		median, EDGE_LIGHT])
 	var stray := 0
@@ -265,7 +265,7 @@ func _picture(main: MainScript, picture: Array, size: Vector2i) -> Image:
 	# Half the picture's width, model units: a world's WORLD_FRAME of its radius, a galaxy's
 	# GALAXY_FRAME of its disc's; its height `tall` of that.
 	var half_width := 1.0
-	var centre := Vector3.ZERO
+	var center := Vector3.ZERO
 	var view := camera.basis
 	if kind == SpaceBackdrop.FEATURE_WORLD:
 		model = PlanetModels.node(Features.world(index))
@@ -282,19 +282,19 @@ func _picture(main: MainScript, picture: Array, size: Vector2i) -> Image:
 		if material == MaterialKit.ink_floating():
 			var ink := MaterialKit.ink_floating().duplicate() as ShaderMaterial
 			ink.set_shader_parameter("ink_px", ink_px)
-			# A far world's ink faded towards the sky with its distance.
+			# A far world's ink faded toward the sky with its distance.
 			if kind == SpaceBackdrop.FEATURE_WORLD:
 				ink.set_shader_parameter("ink_color", MaterialKit.INK.lerp(SpaceBackdrop.SPACE, WORLD_INK_FADE))
 			instance.material_override = ink
 	camera.size = half_width * tall * 2.0
-	# Centred on the model's middle as the camera sees it: on screen, the point `centre`.
-	camera.position = centre + view.z * DISTANCE
+	# Centered on the model's middle as the camera sees it: on screen, the point `center`.
+	camera.position = center + view.z * DISTANCE
 	await frames(4)
 	var image := viewport.get_texture().get_image()
 	viewport.queue_free()
 	image.convert(Image.FORMAT_RGBA8)
 	# The render is premultiplied (its edge texels resolved against the clear black): shrunk as it is,
-	# then its colour divided out by its alpha, so the sheet holds straight alpha, as the sky blends it.
+	# then its color divided out by its alpha, so the sheet holds straight alpha, as the sky blends it.
 	image.resize(size.x, size.y, Image.INTERPOLATE_LANCZOS)
 	for y: int in size.y:
 		for x: int in size.x:
@@ -308,8 +308,8 @@ func _picture(main: MainScript, picture: Array, size: Vector2i) -> Image:
 	return image
 
 
-## Carries the picture's edge colours out into its clear texels, BLEED texels deep (the rest the sky's
-## colour), so filtering and mipmaps blend the edge only with its own colour.
+## Carries the picture's edge colors out into its clear texels, BLEED texels deep (the rest the sky's
+## color), so filtering and mipmaps blend the edge only with its own color.
 func _bleed(image: Image) -> void:
 	var size := image.get_size()
 	var filled := PackedByteArray()
@@ -331,8 +331,8 @@ func _bleed(image: Image) -> void:
 						sum += image.get_pixel(at.x, at.y)
 						count += 1
 				if count > 0:
-					var colour := sum / count
-					image.set_pixel(x, y, Color(colour.r, colour.g, colour.b, 0.0))
+					var color := sum / count
+					image.set_pixel(x, y, Color(color.r, color.g, color.b, 0.0))
 					next[y * size.x + x] = 1
 		filled = next
 	for y: int in size.y:

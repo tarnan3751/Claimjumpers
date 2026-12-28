@@ -264,7 +264,7 @@ func _refusal(code: String) -> Dictionary:
 	return {"result": {}, "matches": false, "refused": code}
 
 
-## A Command Center, a silo and defences against three melee, two drones and a strike.
+## A Command Center, a silo and defenses against three melee, two drones and a strike.
 func _setup() -> Dictionary:
 	var setup := Fixtures.battle_setup([["command_center", 9, 9], ["silo", 4, 4], ["turret", 12, 12],
 		["tower", 7, 12]], {"melee": 3, "drone": 2}, [Fixtures.deploy(0, "melee", 0, 0),

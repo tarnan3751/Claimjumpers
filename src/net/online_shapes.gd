@@ -25,7 +25,7 @@ const SHORT := "short"
 
 const SESSION := {"token": TYPE_STRING, "refresh_token": TYPE_STRING, "user_id": TYPE_STRING, "username": TYPE_STRING,
 	"expires_at": TYPE_INT, "refresh_expires_at": TYPE_INT}
-const EMBLEM := {"shape": TYPE_INT, "colour": TYPE_INT}
+const EMBLEM := {"shape": TYPE_INT, "color": TYPE_INT}
 const CARD := {"user_id": TYPE_STRING, "name": TYPE_STRING, "cc": TYPE_INT, "points": TYPE_INT, "tier": TYPE_INT,
 	"seed": TYPE_INT,
 	# Only while the player is in one.
@@ -52,7 +52,7 @@ const ALLIANCE_NEWS := {"alliance_id": TYPE_STRING, "name": TYPE_STRING,
 	"player?": {"user_id": TYPE_STRING, "name": TYPE_STRING}}
 ## A player's place on the league's board, and the board (LeagueRules.board).
 const PLACE := {"rank": COUNT, "user_id": SHORT, "name": SHORT, "cc": COUNT, "points": COUNT, "tier": COUNT,
-	"alliance?": {"id": SHORT, "name": SHORT, "emblem": {"shape": COUNT, "colour": COUNT}}}
+	"alliance?": {"id": SHORT, "name": SHORT, "emblem": {"shape": COUNT, "color": COUNT}}}
 const BOARD := {"top": [AT_MOST, OnlineApi.BOARD_TOP, PLACE], "around": [AT_MOST, 2 * OnlineApi.BOARD_AROUND + 1, PLACE],
 	"me": [OR_NONE, PLACE]}
 ## What a line of a channel says, by whether a player says it (ChatRules); the line round it is Backend.is_message's.
@@ -76,7 +76,7 @@ const EVENTS := {
 	"link": {"account": TYPE_STRING},
 	"attack_settled": {"attack_id": TYPE_STRING, "deployed": AMOUNTS, "abilities_used": AMOUNTS, "loot": AMOUNTS,
 		"reinforcements?": AMOUNTS},
-	"defence_loss": {"attack_id": TYPE_STRING, "loot": AMOUNTS},
+	"defense_loss": {"attack_id": TYPE_STRING, "loot": AMOUNTS},
 	"alliance_founded": {"alliance_id": TYPE_STRING, "cost": AMOUNTS},
 	"units_given": {"to": TYPE_STRING, "units": AMOUNTS},
 	"reinforced": {"from": TYPE_STRING, "units": AMOUNTS},
@@ -93,7 +93,7 @@ const ROW := {"attack_id": TYPE_STRING, "side": TYPE_STRING, "opponent": TYPE_ST
 	"stars": TYPE_INT, "destruction": TYPE_INT, "loot": AMOUNTS, "bonus": AMOUNTS, "points": TYPE_INT, "at": TYPE_INT,
 	# Missing from a row stored before rows had it.
 	"battle_rules?": TYPE_STRING,
-	# On a defence that was avenged, the attack that did it; on both rows of a revenge.
+	# On a defense that was avenged, the attack that did it; on both rows of a revenge.
 	"revenged?": SHORT, "revenge?": TYPE_BOOL}
 ## A page of the battle log, from list_objects.
 const LOG := {"objects": [{"value": ROW}]}

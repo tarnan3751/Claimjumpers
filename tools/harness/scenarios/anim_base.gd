@@ -12,7 +12,7 @@ extends HarnessScenario
 ## Then every type but the walls and the traps, at level 1, its middle level (half its top, rounded
 ## up) and its top level, each a BuildingView of the scenario's own, alone at the field's middle
 ## (the base's own views hidden, as model_gallery does), for "<type>-<level>" (STRIP_FRAMES at
-## STRIP_STEP_MS, cropped to the window's centre half): framed on the point FOCUS gives for the
+## STRIP_STEP_MS, cropped to the window's center half): framed on the point FOCUS gives for the
 ## type at that level, its moving part, at the camera size it gives; a type FOCUS leaves out is
 ## framed on its middle (DEFAULT_SHARE of its height) at DEFAULT_ZOOM a cell. Checks: the silo's
 ## drone exists and fires three times, and every view shot showed its model.
@@ -29,7 +29,7 @@ const BEAM_HALF_ZOOM := 5.0
 ## Where each type's strip is framed, by level band: [from level, focus, camera size], the bands in
 ## rising order, a level taking the last band it has reached. The focus is x and z in the model's
 ## own space and y as a share of the site's height, on the moving part the idle reads by at those
-## levels; the camera size is cropped (the window's centre half shows half of it).
+## levels; the camera size is cropped (the window's center half shows half of it).
 const FOCUS := {
 	"command_center": [[1, Vector3(-0.3, 0.6, -0.6), 10.0], [6, Vector3(0.0, 0.5, 0.0), 16.0]],
 	"drone_bay": [[1, Vector3(-0.1, 0.45, -0.1), 5.0]],

@@ -244,7 +244,7 @@ Toasts, the target sheet, the map's labels, the battle result and the deploy bar
 
 ## C. Battle log, defense report, league
 
-`battle_log.gd`, `battle_log_row.gd`, `defence_report.gd`, `league_panel.gd`, and the league names in `data/online.json`. 15 rewritten, 34 kept, 0 new.
+`battle_log.gd`, `battle_log_row.gd`, `defense_report.gd`, `league_panel.gd`, and the league names in `data/online.json`. 15 rewritten, 34 kept, 0 new.
 
 | ID | Where it shows | Before | After | |
 |---|---|---|---|---|

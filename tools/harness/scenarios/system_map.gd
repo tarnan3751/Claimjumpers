@@ -268,7 +268,7 @@ func run(main: MainScript) -> void:
 	var camera := map.view().camera
 	var input := map.view().input
 	for i: int in 30:
-		input.pinched.emit(1.3, map.planet_centre(0))
+		input.pinched.emit(1.3, map.planet_center(0))
 		await frames(1)
 	var height := main.get_viewport().get_visible_rect().size.y
 	check(is_equal_approx(camera.distance, camera.min_distance)
@@ -315,11 +315,11 @@ func run(main: MainScript) -> void:
 
 	# A pinch about a planet: it stays under the fingers.
 	var k := _smallest(map)
-	var point := map.planet_centre(k)
+	var point := map.planet_center(k)
 	input.pinched.emit(1.6, point)
 	await frames(2)
-	check(map.planet_centre(k).distance_to(point) < 2.0,
-		"a pinch about planet %d keeps it under the fingers (%s to %s)" % [k, point, map.planet_centre(k)])
+	check(map.planet_center(k).distance_to(point) < 2.0,
+		"a pinch about planet %d keeps it under the fingers (%s to %s)" % [k, point, map.planet_center(k)])
 	await screenshot("pinch")
 
 	# A pan to each edge, flung: the glide carries on after the finger lets go, the bounds hold, a
@@ -344,7 +344,7 @@ func run(main: MainScript) -> void:
 		await frames(2)
 		var on_screen := 0
 		for j: int in map.planet_count():
-			if Rect2(Vector2.ZERO, main.get_viewport().get_visible_rect().size).has_point(map.planet_centre(j)):
+			if Rect2(Vector2.ZERO, main.get_viewport().get_visible_rect().size).has_point(map.planet_center(j)):
 				on_screen += 1
 		check(glided and bounds.grow(0.001).has_point(Vector2(camera.focus.x, camera.focus.z)) and on_screen > 0,
 			"a fling to the %s glides, stops inside the bounds (%s in %s) with %d planets on screen"
@@ -359,7 +359,7 @@ func run(main: MainScript) -> void:
 	var target := map.view().targets[_open_target(map)]
 	var pick := map.view().targets.find(target) + 1
 	heard = heard_counts(main)
-	await tap_screen(main, map.planet_centre(pick))
+	await tap_screen(main, map.planet_center(pick))
 	check_heard(main, heard, &"field_open", 1, "a target tapped")
 	check(map.selected() == pick - 1 and map.is_sheet_open(), "a tap on target %d selected it" % (pick - 1))
 	# Another target, not laid out yet: the sheet shows at once, waiting, then the field comes.
@@ -389,8 +389,8 @@ func run(main: MainScript) -> void:
 	var room := map.room(true)
 	check(sheet.position.x >= view_size.x * 0.5 and sheet.size.x >= view_size.x * 0.3,
 		"the sheet is docked at the right (%s)" % sheet)
-	check(room.has_point(map.planet_centre(pick)) and not sheet.has_point(map.planet_centre(pick)),
-		"the selected planet is framed in the room the sheet leaves (%s in %s)" % [map.planet_centre(pick), room])
+	check(room.has_point(map.planet_center(pick)) and not sheet.has_point(map.planet_center(pick)),
+		"the selected planet is framed in the room the sheet leaves (%s in %s)" % [map.planet_center(pick), room])
 	_check_labels(main, map, "the selection", false)
 	check(not map.label_shown(pick), "the selected planet's label gives way to the sheet")
 	_check_selection(main, map, pick)
@@ -470,7 +470,7 @@ func run(main: MainScript) -> void:
 	check(map.selected() == -1, "a tap on empty space (%s) deselects" % empty)
 	map.show_whole()
 	await frames(2)
-	await _drag_touch(main, map.planet_centre(pick), map.planet_centre(pick) + Vector2(90, 0))
+	await _drag_touch(main, map.planet_center(pick), map.planet_center(pick) + Vector2(90, 0))
 	check(map.selected() == -1 and not map.is_sheet_open(),
 		"a touch down on a planet and up off it (a real drag) selects nothing")
 	while camera.is_processing():
@@ -567,7 +567,7 @@ func run(main: MainScript) -> void:
 	map.show_whole()
 	await frames(3)
 	heard = heard_counts(main)
-	await tap_screen(main, map.planet_centre(0))
+	await tap_screen(main, map.planet_center(0))
 	check_heard(main, heard, &"map_close", 1, "the home planet tapped")
 	check(map.is_moving(), "the home planet's tap starts the way out")
 	while map.is_open():
@@ -738,8 +738,8 @@ func _mean(image: Image) -> float:
 	var sum := 0.0
 	for y: int in 18:
 		for x: int in 32:
-			var colour := image.get_pixel(x, y)
-			sum += (colour.r + colour.g + colour.b) / 3.0
+			var color := image.get_pixel(x, y)
+			sum += (color.r + color.g + color.b) / 3.0
 	return sum / (32.0 * 18.0)
 
 
@@ -778,7 +778,7 @@ func _check_whole(main: MainScript, map: SystemMap, what: String) -> void:
 	header.append(map.hint_strip())
 	var bad := PackedStringArray()
 	for k: int in map.planet_count():
-		var disc := Rect2(map.planet_centre(k) - Vector2.ONE * map.planet_radius(k), Vector2.ONE * map.planet_radius(k) * 2.0)
+		var disc := Rect2(map.planet_center(k) - Vector2.ONE * map.planet_radius(k), Vector2.ONE * map.planet_radius(k) * 2.0)
 		var clear := screen.encloses(disc)
 		for control: Control in header:
 			if control.is_visible_in_tree() and control.get_global_rect().intersects(disc):
@@ -787,9 +787,9 @@ func _check_whole(main: MainScript, map: SystemMap, what: String) -> void:
 			bad.append("%d %s" % [k, disc])
 	check(bad.is_empty(), "%s: every planet on screen, clear of the header (%d planets; off: %s)" % [what,
 		map.planet_count(), ", ".join(bad)])
-	var box := Rect2(map.planet_centre(0), Vector2.ZERO)
+	var box := Rect2(map.planet_center(0), Vector2.ZERO)
 	for k: int in map.planet_count():
-		box = box.merge(Rect2(map.planet_centre(k) - Vector2.ONE * map.planet_radius(k),
+		box = box.merge(Rect2(map.planet_center(k) - Vector2.ONE * map.planet_radius(k),
 			Vector2.ONE * map.planet_radius(k) * 2.0))
 	var room := map.room(false)
 	var share := maxf(box.size.x / room.size.x, box.size.y / room.size.y)
@@ -822,9 +822,9 @@ func _check_labels(main: MainScript, map: SystemMap, what: String, whole: bool =
 		for j: int in map.planet_count():
 			if j != k and map.label_shown(j) and j > k and map.label_rect(j).intersects(rect):
 				overlaps.append("labels %d and %d" % [k, j])
-			var centre := map.planet_centre(j)
-			var nearest := Vector2(clampf(centre.x, rect.position.x, rect.end.x), clampf(centre.y, rect.position.y, rect.end.y))
-			if nearest.distance_to(centre) < map.planet_radius(j) - 0.5:
+			var center := map.planet_center(j)
+			var nearest := Vector2(clampf(center.x, rect.position.x, rect.end.x), clampf(center.y, rect.position.y, rect.end.y))
+			if nearest.distance_to(center) < map.planet_radius(j) - 0.5:
 				overlaps.append("label %d over planet %d" % [k, j])
 		for node: Node in map.label(k).find_children("*", "", true, false):
 			var control := node as Control
@@ -847,10 +847,10 @@ func _check_taps(map: SystemMap) -> void:
 	for k: int in map.planet_count():
 		if map.planet_radius(k) * 2.0 >= TAP_MIN:
 			continue
-		var at := map.planet_centre(k) + Vector2(TAP_MIN * 0.5 - 1.0, 0.0)
+		var at := map.planet_center(k) + Vector2(TAP_MIN * 0.5 - 1.0, 0.0)
 		var other := false
 		for j: int in map.planet_count():
-			if j != k and (at.distance_to(map.planet_centre(j)) <= maxf(map.planet_radius(j), TAP_MIN * 0.5)
+			if j != k and (at.distance_to(map.planet_center(j)) <= maxf(map.planet_radius(j), TAP_MIN * 0.5)
 					or (map.label_shown(j) and map.label_rect(j).has_point(at))):
 				other = true
 		if other:
@@ -953,30 +953,30 @@ func _check_sheet(map: SystemMap, what: String) -> void:
 
 ## While planet `k` is selected, once the camera has eased: its reach (rings and moons) inside the
 ## room the sheet leaves, its body at least SELECT_LEAST of the room's tighter side across, and the
-## marker showing, centred on it and round its reach.
+## marker showing, centered on it and round its reach.
 func _check_selection(_main: MainScript, map: SystemMap, k: int) -> void:
 	var room := map.room(true)
-	var centre := map.planet_centre(k)
+	var center := map.planet_center(k)
 	var reach := map.planet_reach(k)
 	var across := map.planet_radius(k) * 2.0
 	var tighter := minf(room.size.x, room.size.y)
 	var marker := map.marker().get_global_rect()
 	say("system_map: planet %d selected, %.0f px across, %.0f%% of the room's tighter side" % [k, across,
 		across / tighter * 100.0])
-	check(room.grow(1.0).encloses(Rect2(centre - Vector2.ONE * reach, Vector2.ONE * reach * 2.0))
+	check(room.grow(1.0).encloses(Rect2(center - Vector2.ONE * reach, Vector2.ONE * reach * 2.0))
 		and across >= tighter * SELECT_LEAST,
 		"the selected planet's reach lies in the free room %s, it %.0f px across (at least %.0f%% of %.0f)"
 		% [room, across, SELECT_LEAST * 100.0, tighter])
-	check(map.marker().is_visible_in_tree() and marker.get_center().distance_to(centre) < 2.0
-		and marker.size.x >= reach * 2.0, "the marker %s shows round the selected planet at %s" % [marker, centre])
+	check(map.marker().is_visible_in_tree() and marker.get_center().distance_to(center) < 2.0
+		and marker.size.x >= reach * 2.0, "the marker %s shows round the selected planet at %s" % [marker, center])
 
 
 ## A point on `rect` over a planet if one lies behind it, else its middle.
 func _point_on(rect: Rect2, map: SystemMap) -> Vector2:
 	var inner := rect.grow(-20.0)
 	for k: int in map.planet_count():
-		if inner.has_point(map.planet_centre(k)):
-			return map.planet_centre(k)
+		if inner.has_point(map.planet_center(k)):
+			return map.planet_center(k)
 	return rect.get_center()
 
 

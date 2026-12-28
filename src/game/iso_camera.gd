@@ -39,8 +39,8 @@ func _ready() -> void:
 func setup(area: Rect2, bottom: float = SCENE_BOTTOM) -> void:
 	bounds = area
 	scene_bottom = bottom
-	var centre := area.get_center()
-	focus = Vector3(centre.x, 0.0, centre.y)
+	var center := area.get_center()
+	focus = Vector3(center.x, 0.0, center.y)
 	_apply()
 
 

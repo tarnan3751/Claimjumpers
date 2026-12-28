@@ -2,7 +2,7 @@ extends SceneTree
 ## Draws the system sky's six comets into the far features' sheet
 ## (assets/textures/sky_features.png, the cells SpaceBackdrop.feature_cell gives the comets), by
 ## the same arithmetic as their reference mock-up (docs/plans/changes-2026-12-24.md):
-## nothing is photographed and nothing is modelled, every pixel is worked out. Run it after an import,
+## nothing is photographed and nothing is modeled, every pixel is worked out. Run it after an import,
 ## from the project root:
 ##
 ##   $GODOT --headless --path . -s res://tools/gen_comets.gd
@@ -10,10 +10,10 @@ extends SceneTree
 ## A comet, in its cell (CELL pixels, its head's middle at HEAD, the head RADIUS pixels round):
 ## - the outer cloud, which starts OUTER_FRONT head radii in front of the head with a rounded nose,
 ##   a little wider than the head, widens all the way down the tail and fades; dim, in the comet's
-##   deeper colour;
+##   deeper color;
 ## - the bright cloud round the head, white-hot, reaching well beyond the rock and drawn out behind it;
 ## - the inner cloud, bright behind the head and a little narrower than it, tapering to a point,
-##   fading towards its tip and soft at its edges;
+##   fading toward its tip and soft at its edges;
 ## - the head: a round-ish rock, the space inside ROCK_CUTS flat cuts whose facings are spread over a
 ##   sphere and jittered, each at its own distance, so its sides are uneven polygons; over it the ice,
 ##   a shell standing ICE_THICK proud of the rock and kept inside a ring of slanted cuts (the cap) and
@@ -23,7 +23,7 @@ extends SceneTree
 ## The clouds are sampled once a pixel; the head's box (FINE head radii each way) FINE_SAMPLES by
 ## FINE_SAMPLES times a pixel, since only the head has hard edges.
 ##
-## COMETS: each comet's colour (LOOKS), its ice cap (0 the cap with tongues, 1 the heavier one) and
+## COMETS: each comet's color (LOOKS), its ice cap (0 the cap with tongues, 1 the heavier one) and
 ## the seed its rock and ice are rolled from. The rolls come from SeededRng, so a run gives the same
 ## pictures byte for byte. The worlds' and galaxies' cells are left as they are.
 
@@ -45,8 +45,8 @@ const COMETS := [
 	{"look": "mint", "cap": 0, "seed": 201},
 	{"look": "amber", "cap": 1, "seed": 312},
 ]
-## A colour's tail length (pixels), how far it bends over that length (a share of it), how far down
-## the tail the inner cloud runs, its light and deep colours, its rock's three tones (lit, middle,
+## A color's tail length (pixels), how far it bends over that length (a share of it), how far down
+## the tail the inner cloud runs, its light and deep colors, its rock's three tones (lit, middle,
 ## shaded), its ice's two tints (under white) and its ink.
 const LOOKS := {
 	"blue": {"length": 395.0, "bend": 0.028, "inner": 0.62, "light": "bfe6ff", "deep": "4f7fd6",
@@ -103,7 +103,7 @@ var _deep: Vector3
 var _length: float
 var _bend: float
 var _inner: float
-# A sample's colour so far, premultiplied, and its cover.
+# A sample's color so far, premultiplied, and its cover.
 var _r: float
 var _g: float
 var _b: float
@@ -172,11 +172,11 @@ static func _bands(v: float, steps: int) -> float:
 	return floorf(clampf(v, 0.0, 0.9999) * steps) / (steps - 1)
 
 
-func _over(colour: Vector3, cover: float) -> void:
+func _over(color: Vector3, cover: float) -> void:
 	var a := clampf(cover, 0.0, 1.0)
-	_r = colour.x * a + _r * (1.0 - a)
-	_g = colour.y * a + _g * (1.0 - a)
-	_b = colour.z * a + _b * (1.0 - a)
+	_r = color.x * a + _r * (1.0 - a)
+	_g = color.y * a + _g * (1.0 - a)
+	_b = color.z * a + _b * (1.0 - a)
 	_a = a + _a * (1.0 - a)
 
 
@@ -188,7 +188,7 @@ func _clouds(x: float, y: float) -> void:
 	_b = 0.0
 	_a = 0.0
 	# Along the tail, s runs 0 at the head's middle to 1 at the tail's end; v is the distance across
-	# it from a centre line that bends gently.
+	# it from a center line that bends gently.
 	var s := (HEAD.x - x) / _length
 	var behind := maxf(s, 0.0)
 	var v := y - (HEAD.y + _bend * _length * behind * behind)
@@ -330,7 +330,7 @@ func _comet(index: int) -> Image:
 			shifts.append(_normal(vary_rng, 0.16))
 		ice_vary.append(shifts)
 
-	# The head's box, FINE_SAMPLES samples a pixel: each sample's colour, whether the head is there
+	# The head's box, FINE_SAMPLES samples a pixel: each sample's color, whether the head is there
 	# and whether it is ice.
 	var fine := FINE_SAMPLES
 	var x0 := int(ceil(HEAD.x - RADIUS * FINE - 0.5))
@@ -445,16 +445,16 @@ func _comet(index: int) -> Image:
 				icy[at] = 1
 				var shine := clampf(0.5 + 0.5 * ice_normal.dot(glint) + ice_shift, 0.0, 1.0)
 				var step := _bands(shine * 1.02, 5)
-				var colour := ice_lo + (ice_mid - ice_lo) * clampf(step * 2.0, 0.0, 1.0) + (Vector3.ONE - ice_mid) * clampf(step * 2.0 - 1.0, 0.0, 1.0)
-				tone[at] = ice_lo * 0.9 if under else colour
+				var color := ice_lo + (ice_mid - ice_lo) * clampf(step * 2.0, 0.0, 1.0) + (Vector3.ONE - ice_mid) * clampf(step * 2.0 - 1.0, 0.0, 1.0)
+				tone[at] = ice_lo * 0.9 if under else color
 			else:
 				var normal := Vector3(rock_n[rock_side * 3], rock_n[rock_side * 3 + 1], rock_n[rock_side * 3 + 2])
 				var lit := clampf(normal.dot(key) + rock_vary[rock_side], 0.0, 1.0)
 				var rim := clampf(normal.dot(back), 0.0, 1.0)
 				var step := _bands(lit * 1.15, 4)
-				var colour := rock_lo + (rock_mid - rock_lo) * clampf(step * 2.0, 0.0, 1.0) + (rock_hi - rock_mid) * clampf(step * 2.0 - 1.0, 0.0, 1.0)
+				var color := rock_lo + (rock_mid - rock_lo) * clampf(step * 2.0, 0.0, 1.0) + (rock_hi - rock_mid) * clampf(step * 2.0 - 1.0, 0.0, 1.0)
 				# The bright cloud lights its back.
-				tone[at] = colour + (_light - colour) * (_bands(rim, 3) * 0.5)
+				tone[at] = color + (_light - color) * (_bands(rim, 3) * 0.5)
 	# The thin ink line: round the head (what two rounds of wearing its outline back take off), and
 	# on the ice where it meets bare rock.
 	var worn := solid.duplicate()
@@ -524,8 +524,8 @@ func _comet(index: int) -> Image:
 				bytes[at + 1] = int(clampf(g / a, 0.0, 1.0) * 255.0 + 0.5)
 				bytes[at + 2] = int(clampf(b / a, 0.0, 1.0) * 255.0 + 0.5)
 			else:
-				# A clear texel takes the outer cloud's colour, so filtering and mipmaps blend the
-				# picture's edge only with its own colour.
+				# A clear texel takes the outer cloud's color, so filtering and mipmaps blend the
+				# picture's edge only with its own color.
 				bytes[at] = int(_deep.x * 255.0 + 0.5)
 				bytes[at + 1] = int(_deep.y * 255.0 + 0.5)
 				bytes[at + 2] = int(_deep.z * 255.0 + 0.5)

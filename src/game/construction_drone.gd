@@ -5,7 +5,7 @@ extends Node3D
 ## building turns busy and drives it each frame (advance); when the building is done the drone
 ## leaves, rising out of sight, and frees itself.
 ##
-## It arrives from above the footprint's centre, then cycles: it orbits the site, banking into
+## It arrives from above the footprint's center, then cycles: it orbits the site, banking into
 ## the turn and facing its motion; swoops to hover over a work point on the building, tilts its
 ## nose down and cuts at the point with a laser that throws sparks; and climbs back to the orbit.
 ##
@@ -16,7 +16,7 @@ extends Node3D
 ## between WORK_LOW and WORK_HIGH of the site's. Of the kept faces crossing the line it takes one
 ## whose crossing is at least LONG_SHARE of the longest (the model's main masses, not a small part at
 ## the footprint's edge) and a point along the crossing, both from a hash of the building's id and
-## the shot count, so a run repeats. Early in a build the line is at the pad, whose edge towards the
+## the shot count, so a run repeats. Early in a build the line is at the pad, whose edge toward the
 ## camera it works. The drone hovers HOVER above
 ## the point, nudged HOVER_OUT outward along the face's horizontal normal, with its lowest point
 ## (tilted to fire, at the bottom of its bob) held at least CLEARANCE above the site's top, and
@@ -27,7 +27,7 @@ extends Node3D
 ## (its view dragged), the view tells it the site's new top (set_site_top): the work points and the
 ## heights follow, and the drone eases to them.
 ##
-## It sits at its view's origin, the footprint's centre on the ground, and moves its children:
+## It sits at its view's origin, the footprint's center on the ground, and moves its children:
 ## the drone model (a body and its outline, built at the drone bay's size and shown SCALE times
 ## larger), the beam (a unit-length mesh under a node stretched
 ## from the emitter to the work point) and the flare at that point. That is four instances, made
@@ -38,7 +38,7 @@ enum Phase { ARRIVE, ORBIT, TO_WORK, FIRE, FROM_WORK, LEAVE }
 
 const DroneModels := preload("res://src/game/models/drone.gd")
 
-## It arrives from this far above the orbit's height over the footprint's centre.
+## It arrives from this far above the orbit's height over the footprint's center.
 const ARRIVE_HEIGHT := 3.5
 const ARRIVE_SECONDS := 0.8
 const ORBIT_HEIGHT := 1.4
@@ -52,7 +52,7 @@ const SPEED := 0.9
 const ORBIT_SECONDS := 2.2
 ## The model is built at the drone bay's parked drone's size and shown this much larger.
 const SCALE := 1.4
-## A work point is on a face towards the camera, between these shares of the site's height.
+## A work point is on a face toward the camera, between these shares of the site's height.
 const WORK_FACING := 0.3
 const WORK_LOW := 0.3
 const WORK_HIGH := 0.8
@@ -83,7 +83,7 @@ var _lift: float = 0.0
 var _faces: PackedVector3Array = PackedVector3Array()
 var _face_normals: PackedVector3Array = PackedVector3Array()
 var _line: float = -1.0
-## How far the model reaches below its centre, tilted to fire, and above it, tilted or banked.
+## How far the model reaches below its center, tilted to fire, and above it, tilted or banked.
 var _drop: float = 0.0
 var _rise: float = 0.0
 ## ORBIT_HEIGHT, or higher to clear a tall site.
@@ -316,7 +316,7 @@ func site_height() -> float:
 	return _height + _lift
 
 
-## How far the model reaches below its centre, tilted to fire.
+## How far the model reaches below its center, tilted to fire.
 func reach_below() -> float:
 	return _drop
 
@@ -356,7 +356,7 @@ func _orbit_point(angle: float) -> Vector3:
 	return Vector3(cos(angle) * _radius, _orbit_height, sin(angle) * _radius)
 
 
-## The lowest height of its centre that keeps every part of it, tilted and at the bottom of its
+## The lowest height of its center that keeps every part of it, tilted and at the bottom of its
 ## bob, CLEARANCE above `top`.
 func _clear_of(top: float) -> float:
 	return top + CLEARANCE + _drop + BOB
@@ -401,7 +401,7 @@ func _work_point() -> Vector3:
 	for face: int in _face_normals.size():
 		picks += 1 if longest > 0.0 and _crossing(face, y, -1.0).x >= LONG_SHARE * longest else 0
 	if picks == 0:
-		# Nothing towards the camera crosses the line (none is built so): the axis at its height.
+		# Nothing toward the camera crosses the line (none is built so): the axis at its height.
 		_hover_normal = Vector3.ZERO
 		_work_normal = Vector3.UP
 		return Vector3(0, y, 0)
@@ -442,7 +442,7 @@ func _crossing(face: int, y: float, at: float) -> Vector3:
 	return first.lerp(second if found == 2 else first, at)
 
 
-## Sets the model's transform from the path, the bob and an attitude that eases towards its
+## Sets the model's transform from the path, the bob and an attitude that eases toward its
 ## target: facing its motion across the ground, banked on the orbit, nose down while firing.
 func _place(delta: float, last: Vector3 = Vector3.ZERO) -> void:
 	var weight := 1.0 - exp(-TURN_RATE * delta)

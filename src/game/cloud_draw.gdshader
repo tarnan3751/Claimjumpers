@@ -5,7 +5,7 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 // and drawn over the whole view, each pixel at the depth its ray met the cloud at, so the game's own
 // land, buildings and troops stand in front of it wherever they are nearer. The ink is the mock-up's
 // second pass as it stood: a line wherever the height the rays met breaks between a pixel and its
-// neighbours (one form standing before another), as strong as the strongest of the five takes it.
+// neighbors (one form standing before another), as strong as the strongest of the five takes it.
 // Where the walk met land the pixel is left to the game's land.
 
 uniform sampler2D walk : filter_nearest, repeat_disable;
@@ -27,11 +27,11 @@ void vertex() {
 	POSITION = vec4(VERTEX.xy, 0.5, 1.0);
 }
 
-// A texel of the walk: its colour, the strength its ink is taken at, the height its ray met, its code.
-void texel(ivec2 at, ivec2 size, out vec3 colour, out float strength, out float z, out float code) {
+// A texel of the walk: its color, the strength its ink is taken at, the height its ray met, its code.
+void texel(ivec2 at, ivec2 size, out vec3 color, out float strength, out float z, out float code) {
 	vec4 c = texelFetch(walk, clamp(at, ivec2(0), size - 1), 0);
 	code = floor(c.r * 0.5 + 0.01);
-	colour = vec3(c.r - 2.0 * code, c.g, c.b);
+	color = vec3(c.r - 2.0 * code, c.g, c.b);
 	strength = code > 2.5 ? 0.8 : (code > 1.5 ? 1.0 : (code > 0.5 ? 0.15 : 0.0));
 	z = c.a;
 }
@@ -39,7 +39,7 @@ void texel(ivec2 at, ivec2 size, out vec3 colour, out float strength, out float 
 void fragment() {
 	ivec2 size = textureSize(walk, 0);
 	ivec2 at = ivec2(SCREEN_UV * vec2(size));
-	vec3 colour;
+	vec3 color;
 	vec3 other;
 	float code;
 	float skip;
@@ -53,7 +53,7 @@ void fragment() {
 	float zr;
 	float zd;
 	float zu;
-	texel(at, size, colour, sc, zc, code);
+	texel(at, size, color, sc, zc, code);
 	texel(at - ivec2(1, 0), size, other, sl, zl, skip);
 	texel(at + ivec2(1, 0), size, other, sr, zr, skip);
 	texel(at - ivec2(0, 1), size, other, sd, zd, skip);
@@ -64,8 +64,8 @@ void fragment() {
 	float lap = max(abs(zl + zr - 2.0 * zc), abs(zd + zu - 2.0 * zc));
 	float take = max(sc, max(max(sl, sr), max(sd, su)));
 	float e = smoothstep(0.45, 0.9, lap) * take;
-	vec3 shown = mix(colour, INK, e);
-	// The picture holds display values, and this renderer puts an unshaded colour on the screen as
+	vec3 shown = mix(color, INK, e);
+	// The picture holds display values, and this renderer puts an unshaded color on the screen as
 	// it is given.
 	ALBEDO = shown;
 	// The depth of the place the ray met.

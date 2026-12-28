@@ -3,9 +3,9 @@
 The record of the pass that raised the Milestone 2 models and animation, started on 2026-10-25
 from the Milestone 2 renders. The models were serviceable but below the bar, and the animation
 was weak: ships and robots without good animations, figures without walking or shooting,
-defences that never turned to aim, bullets and beams that looked wrong and left from the wrong
+defenses that never turned to aim, bullets and beams that looked wrong and left from the wrong
 place. Every projectile also had to be specific to its source (the missile battery fires
-missiles), and traps, defences and projectiles had to carry the right lights, models and
+missiles), and traps, defenses and projectiles had to carry the right lights, models and
 explosions. Status: **built**, 2026-10-25 (`docs/project_overview.md` §3.1, **The model and
 animation pass**). Every series shipped frames, read by the coordinator and an independent
 reviewer, and a series whose frames did not read failed regardless of the gate.
@@ -13,8 +13,8 @@ reviewer, and a series whose frames did not read failed regardless of the gate.
 ## 1. Method
 
 - **Frame strips.** `tools/harness` gained `strip(name, count, step_ms, crop)`, `frame_world`
-  and `frame_span`, and the `anim_units`, `anim_defences`, `anim_aim`, `anim_base` and
-  `anim_effects` scenarios: every unit's move, fire, death and bank; every defence's aim, fire
+  and `frame_span`, and the `anim_units`, `anim_defenses`, `anim_aim`, `anim_base` and
+  `anim_effects` scenarios: every unit's move, fire, death and bank; every defense's aim, fire
   and impact; every trap, the building fall and the wall break; every building's idle at three
   levels; the abilities, the shield, smoke and rubble. The strips are the evidence
   (`tools/harness/README.md`).
@@ -23,8 +23,8 @@ reviewer, and a series whose frames did not read failed regardless of the gate.
 - **Lanes.** Six model series and five animation series, each a developer in its own clone with
   a targeted or full review, landed in dependency order: harness strips; the rig foundation;
   vehicles and aircraft; figures and infantry; core and resources (with the halftone and the
-  post family); army buildings; defences, traps and walls; then the units' motion, the base
-  idles, the projectiles and effects, and the defences' aim.
+  post family); army buildings; defenses, traps and walls; then the units' motion, the base
+  idles, the projectiles and effects, and the defenses' aim.
 
 ## 2. The model phase (main d4a1bd9)
 
@@ -34,7 +34,7 @@ under `Parts.STRUCTURAL_MIN` (0.14) across on new or reworked models, with a pos
 (`tapered_mast`, `dish_post`, `lamp_post`); Gold on a part, an Obsidian level keeping its accent
 surface, Crown filigree only on bands 0.1 or taller; small parts on the flat layer; a
 camera-facing deck plate carrying the tier on every machine; pilots sunk behind framed canopies;
-figure ink 0.75 on the big masses and 0.5 on limbs; red on a big part of every defence (the
+figure ink 0.75 on the big masses and 0.5 on limbs; red on a big part of every defense (the
 plinth's upper third and one mass each); the halftone coarsened to a print screen (7 px, 25%,
 0.08 darkening). Reworked outright: the hover tank, skimmer, metal extractor, antimatter siphon
 and vault, cadet academy (its cadet a hologram on the colonist figure), fabricator, flak
@@ -56,13 +56,13 @@ Three architecture calls, all in the game layer:
   aircraft spiral down (0.6 s). GLES3 skinning is slow and a MultiMesh cannot be skinned
   (`docs/reference/art-style.md`, **Rig**).
 - **Sockets and aimed movers.** Models record named sockets (`muzzle`, `muzzle_2`, `bay`,
-  `exhaust`, `eye`); a defence's aiming part is the mover that holds its `muzzle` socket,
+  `exhaust`, `eye`); a defense's aiming part is the mover that holds its `muzzle` socket,
   turned by `BuildingView` toward `BattleSim.building_target(id)` (the only core change, a
   read) with a per-type rate, composed as aim yaw × idle Motion × a fire-driven kick; riders
   follow the part they ride; every mover freezes while EMP-disabled and the cloaked sentry fades
   in on reveal (`docs/reference/battle-view.md`, **Aim and muzzles**).
-- **A weapon table in the view.** `src/game/weapons.gd` holds one record per defence, trap and
-  unit: projectile kind, colour, size, speed or arc, trail, flash, sockets, impact, glow decal
+- **A weapon table in the view.** `src/game/weapons.gd` holds one record per defense, trap and
+  unit: projectile kind, color, size, speed or arc, trail, flash, sockets, impact, glow decal
   and death kind. `BattleEffects` draws them from batched lists (bolts, missiles, bombs, pulses,
   beams and streaks, rings, sparks, debris, soft puffs, glow decals, the stun crackle), traps
   pop up and detonate when sprung, buildings sink and tilt into rubble with debris and a smoke
@@ -81,9 +81,9 @@ ceiling; the sim is untouched and its hashes unchanged.
 
 Decisions of the pass that can be reversed, each by a data or model change: the
 halftone's numbers; the hologram cadet on the colonist (the box figure is not used); the
-jet flames in fixed fire colours at every tier; the vault door on the front face; the raised
+jet flames in fixed fire colors at every tier; the vault door on the front face; the raised
 early walls; the structural minimum of 0.14; the rival-neutral violet holograms; the deaths'
-timings; the kick amplitudes (the `recoil` of the defences' records in `weapons.gd`); the kinds and colours in `weapons.gd`.
+timings; the kick amplitudes (the `recoil` of the defenses' records in `weapons.gd`); the kinds and colors in `weapons.gd`.
 
 ## 5. The follow-ups, and what is left
 
@@ -91,7 +91,7 @@ Landed the same day: building figures march on the clock (`Surf.MARCH`: the hang
 patrols its pad, the academy's cadet marches in place, both hidden while the building is busy);
 exhaust sockets on the gunship and skimmer so crashes trail from the engines; the kick read from
 the weapon record's `recoil`; the `effects` pulse check on any pair of shots; aircraft flying
-higher in battle; and the defences' barrel pitch (§3.1 **Aircraft fly higher and defences pitch
+higher in battle; and the defenses' barrel pitch (§3.1 **Aircraft fly higher and defenses pitch
 their barrels**).
 
 Also landed after the pass's frames were read (§3.1 **Three corrections after the

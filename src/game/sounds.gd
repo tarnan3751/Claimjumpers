@@ -14,7 +14,7 @@ extends RefCounted
 ## soft attacks on the UI, a short bright transient on a hit, pitch glides for shots and whooshes,
 ## noise under a falling low-pass with a sub thump for a blast, a little chorus on chimes.
 
-## Per category: the bus it plays on, the loudness the generator normalises it to (the loudest
+## Per category: the bus it plays on, the loudness the generator normalizes it to (the loudest
 ## 50 ms window's RMS, dBFS), the bounds its length must fall in (seconds), the priority a full
 ## voice pool compares (higher wins), and the cooldown between two plays of one key (seconds).
 const CATEGORIES := {
@@ -100,7 +100,7 @@ const TABLE := {
 		{"wave": "triangle", "hz": 420, "a": 0.001, "d": 0.03, "db": -10}]},
 
 	# A building tapped, a voice per category (SELECT): the core a warm two-note, resources a bright
-	# ping, the army a snare-ish tap, defences a metallic click, traps a low blip.
+	# ping, the army a snare-ish tap, defenses a metallic click, traps a low blip.
 	"select_building_core": {"category": "ui", "seconds": 0.15, "chorus": {"mix": 0.3}, "layers": [
 		{"wave": "triangle", "hz": 392, "a": 0.003, "d": 0.07, "filter": {"type": "lp", "hz": 1800}},
 		{"wave": "sine", "hz": 196, "a": 0.003, "d": 0.06, "db": -8},
@@ -401,7 +401,7 @@ const TABLE := {
 		{"wave": "noise", "a": 0.002, "d": 0.02, "filter": {"type": "hp", "hz": 2000}, "db": -10}]},
 
 	# The falls (BattleView._fall, _settle): a wall's gravel and thud; a building's groan as it
-	# sinks, its rubble and a last thud; the rubble settling; a hidden defence decloaking.
+	# sinks, its rubble and a last thud; the rubble settling; a hidden defense decloaking.
 	"wall_crumble": {"category": "impact", "seconds": 0.5, "max": 0.55, "layers": [
 		{"wave": "noise", "a": 0.003, "d": 0.42, "filter": {"type": "lp", "hz": [3000, 700]}, "ring": {"hz": 31}},
 		{"wave": "sine", "hz": [110, 50], "a": 0.002, "d": 0.2, "db": -2},
@@ -479,7 +479,7 @@ const TABLE := {
 		{"wave": "sine", "hz": 165.5, "a": 0.0, "s": 1.0, "len": 2.1, "db": -6, "vibrato": [1.0, 6.0]},
 		{"wave": "pink", "a": 0.0, "s": 1.0, "len": 2.1, "filter": {"type": "lp", "hz": 500}, "db": -14}]},
 
-	# The EMP burst (BattleView._ability_used): its blast, the crackle held while any defence is
+	# The EMP burst (BattleView._ability_used): its blast, the crackle held while any defense is
 	# out, and a power-up chime as each wakes.
 	"emp_burst": {"category": "explosion", "seconds": 0.9, "echo": {"ms": 100, "feedback": 0.25, "mix": 0.2}, "layers": [
 		{"wave": "square", "pulse": 0.3, "hz": [2200, 90], "glide": 0.5, "a": 0.002, "d": 0.7,
@@ -737,9 +737,9 @@ const TRAP := {
 const EVENTS := {
 	# A unit's shot or blow (its FIRE and LAND), and the building it hits.
 	BattleEvents.UNIT_HIT: [&"building_hit"],
-	# A defence's shot (its FIRE and LAND), and the unit it hits.
+	# A defense's shot (its FIRE and LAND), and the unit it hits.
 	BattleEvents.SHOT: [&"unit_hit_figure", &"unit_hit_machine"],
-	# A shell's launch and its landing: the defence's FIRE and LAND.
+	# A shell's launch and its landing: the defense's FIRE and LAND.
 	BattleEvents.SHELL: [],
 	BattleEvents.SHELL_LAND: [],
 	BattleEvents.HOLD: [&"vortex_hum"],

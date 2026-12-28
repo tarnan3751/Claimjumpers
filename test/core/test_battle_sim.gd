@@ -118,7 +118,7 @@ func test_an_ability_left_keeps_a_battle_without_units_going() -> void:
 	assert_eq(sim.result()["abilities_used"], {"burst": 1})
 
 
-func test_a_defence_s_target_is_the_unit_it_fires_on() -> void:
+func test_a_defense_s_target_is_the_unit_it_fires_on() -> void:
 	# The hunter walks in from out of the turret's range; the turret takes it as its target on its
 	# first shot. The Command Center never fires, and a fallen turret has no target.
 	var setup := Fixtures.battle_setup([["command_center", 0, 18], ["turret", 10, 10]], {"hunter": 1},
@@ -142,7 +142,7 @@ func test_a_defence_s_target_is_the_unit_it_fires_on() -> void:
 	sim.combat.damage_building(1, 5000)
 	sim.step()
 	assert_true(sim.is_destroyed(2))
-	assert_eq(sim.building_target(2), 0, "a fallen defence has no target")
+	assert_eq(sim.building_target(2), 0, "a fallen defense has no target")
 
 
 func test_the_result_shape() -> void:
@@ -271,7 +271,7 @@ func test_the_hash_at_every_tick_is_pinned() -> void:
 	assert_eq([big["ticks"], big["hash"]], [1152, 3451092085], "the big battle")
 
 
-## A battle with every kind of unit and defence on the 20x20 fixture field.
+## A battle with every kind of unit and defense on the 20x20 fixture field.
 func _rich_setup() -> Dictionary:
 	var buildings := [["command_center", 9, 9], ["turret", 5, 5], ["tower", 14, 5], ["mortar", 5, 14],
 		["shield", 12, 12], ["well", 14, 14], ["emp", 7, 12], ["sentry", 12, 7], ["silo", 2, 9],

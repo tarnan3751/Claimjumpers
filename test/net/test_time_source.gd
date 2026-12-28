@@ -1,5 +1,5 @@
 extends TestCase
-## The game's clock: the server's in a session, the device's out of one, never running backwards.
+## The game's clock: the server's in a session, the device's out of one, never running backward.
 
 
 ## The source's time as it stands, with the seconds the test itself takes allowed for.
@@ -199,7 +199,7 @@ func test_the_override_is_the_clock_and_no_server_moves_it() -> void:
 	at[0] = 700
 	assert_eq(source.now(), 700)
 	at[0] = 600
-	assert_eq(source.now(), 700, "never backwards")
+	assert_eq(source.now(), 700, "never backward")
 
 
 func test_a_servers_time_is_believed_within_two_days_of_the_devices() -> void:

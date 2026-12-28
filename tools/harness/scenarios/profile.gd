@@ -5,7 +5,7 @@ extends HarnessScenario
 ## open, and the practice raid on it with a full army (ARMY, 280 housing, every unit type at its
 ## top level) deployed in three groups spread over the deploy cells round POINTS from tick 1, as
 ## the battle_view scenario deploys, sampled live at camera sizes BATTLE_SIZES round each of
-## BATTLE_TICKS (early, units walking and defences firing; late, rubble standing and the effects
+## BATTLE_TICKS (early, units walking and defenses firing; late, rubble standing and the effects
 ## the fight leaves).
 ## The base at the widest zoom and the battle at its last tick and widest zoom are sampled again with
 ## the sun's shadow off.
@@ -90,11 +90,11 @@ const BARE: Array[String] = ["_vortex_rings", "_impacts", "_arcs", "_wall_rubble
 const OPAQUE: Array[String] = ["_debris", "_wall_rubble", "_wall_rubble_outline"]
 ## The systems' columns in the table, Profile's keys.
 const SYSTEMS: Array[StringName] = [&"building_views", &"battle_view", &"battle_steps", &"sim_step", &"units_draw",
-	&"units_upload", &"deaths", &"aim_defences", &"draw_buildings", &"bars_upload", &"effects_draw", &"fx_flights",
+	&"units_upload", &"deaths", &"aim_defenses", &"draw_buildings", &"bars_upload", &"effects_draw", &"fx_flights",
 	&"fx_beams_vortices", &"fx_debris", &"fx_impacts_arcs", &"fx_timed", &"walls_mask", &"audio"]
 
 ## Which systems' columns hold which: never sum them.
-const NESTED := "Nested keys: battle_view holds battle_steps (which holds sim_step), units_draw (which holds units_upload), deaths, aim_defences, draw_buildings, bars_upload, effects_draw (which holds every fx_*) and walls_mask; building_views is apart from battle_view; audio (every Audio.play) is counted again inside whatever played it: battle_view's steps and effects in a battle."
+const NESTED := "Nested keys: battle_view holds battle_steps (which holds sim_step), units_draw (which holds units_upload), deaths, aim_defenses, draw_buildings, bars_upload, effects_draw (which holds every fx_*) and walls_mask; building_views is apart from battle_view; audio (every Audio.play) is counted again inside whatever played it: battle_view's steps and effects in a battle."
 
 var _rows: Array[Dictionary] = []
 ## Every Profile key collected, over the samples and after them.
@@ -290,7 +290,7 @@ func _sample(main: MainScript, label: String, view: BattleView = null, settle: f
 		worst[name] = 0.0
 	# When the frame's drawing starts and ends, against when the scene's process starts (this
 	# coroutine resumes on process_frame, before the nodes' _process).
-	# marks[2] counts the frames drawn, so a window that stopped drawing (covered, minimised) fails
+	# marks[2] counts the frames drawn, so a window that stopped drawing (covered, minimized) fails
 	# the sample instead of repeating its last frame's numbers.
 	var marks := PackedInt64Array([0, 0, 0])
 	var pre := func() -> void: marks[0] = Time.get_ticks_usec()

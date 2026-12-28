@@ -12,7 +12,7 @@ extends OnlineScenario
 
 const HEAVY := "seed=5,latency=0-30,fail=150,lose=150"
 const FROM := 2_000_000_000
-const EMBLEM := {"shape": 3, "colour": 2}
+const EMBLEM := {"shape": 3, "color": 2}
 ## The longest a simulated leader takes to answer, and a simulated player to ask.
 const ANSWERED := 600
 const ASKED := 900

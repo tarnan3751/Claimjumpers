@@ -8,9 +8,9 @@ extends HarnessScenario
 ## and out again, a quick pinch, a fling caught by its glide, a selection, another and a deselection
 ## through the camera's eases), each started and ended with everything at rest, and samples, at the
 ## start of every frame (what the frame before drew), per label: its alpha as drawn (its root's
-## modulate, 0 while hidden), its centre on screen less its planet's centre as the camera projects
+## modulate, 0 while hidden), its center on screen less its planet's center as the camera projects
 ## it now (its offset), its side, its look and whether it is shown; and the selection marker's alpha
-## and its centre less its planet's. Then, per phase:
+## and its center less its planet's. Then, per phase:
 ##   (a) no jump: no frame moves a label's offset by more than JUMP_SHARE of what it moves over the
 ##       WINDOW frames either side (the marker's, how far it went); a step of under JUMP_FLOOR px
 ##       always passes, and one within WINDOW frames of the phase's start or end, or of a frame the
@@ -18,11 +18,11 @@ extends HarnessScenario
 ##   (b) no pop: the same of its alpha and the marker's (a step under POP_FLOOR passes);
 ##   (c) no chatter: no label changes twice within CHATTER_SECONDS, its side, its look (seen) and
 ##       its being shown counted together;
-##   (d) no lag: every planet's centre in the map's layout is within LAG_PX of the camera's own
+##   (d) no lag: every planet's center in the map's layout is within LAG_PX of the camera's own
 ##       projection of it in the same frame, so a label is laid out on the view it is drawn over;
 ##   (e) in the pans only: no label showing is drawn (scaled as drawn) more than EDGE_SLACK px outside
 ##       the labels' room (SystemMap.label_room: under the header, left of the sheet, on screen), one
-##       fading out no farther than that and how far its planet's centre and reach have moved since
+##       fading out no farther than that and how far its planet's center and reach have moved since
 ##       it last showed (or under the sheet that opened over it, to the screen's right edge); and none
 ##       hides under SHOWN_LEAST after it showed.
 ## And over the whole run no engine error or warning is logged (an ErrorLog on OS.add_logger).
@@ -52,7 +52,7 @@ const EDGE_ZOOM := 2.2
 const EDGE_LEGS: Array[Vector3] = [Vector3(1, 0, 90), Vector3(-1, 0, 180), Vector3(1, 0, 90), Vector3(0, 1, 55),
 	Vector3(0, -1, 110), Vector3(0, 1, 55)]
 ## In the pans (and system_labels_sweep): how far outside the labels' room a label showing may be
-## drawn, pixels (one fading out, as far again as its planet's centre and reach have moved since it
+## drawn, pixels (one fading out, as far again as its planet's center and reach have moved since it
 ## last showed), and the least a label shows before it hides.
 const EDGE_SLACK := 3.0
 const SHOWN_LEAST := 0.3
@@ -114,7 +114,7 @@ var _lag: float = 0.0
 var _chatter: PackedStringArray = PackedStringArray()
 var _counts: PackedInt32Array = PackedInt32Array()
 var _frames: int = 0
-## Whether the phase checks the room (EDGE_SLACK, SHOWN_LEAST): per label its planet's centre on
+## Whether the phase checks the room (EDGE_SLACK, SHOWN_LEAST): per label its planet's center on
 ## screen at the last sample, how far it has moved since the label last showed, and when the label
 ## last turned shown; the worst found.
 var _edges: bool = false
@@ -213,7 +213,7 @@ func _phases(what: String) -> void:
 	_map.show_whole()
 	await frames(SETTLE)
 	_begin()
-	var about := _map.planet_centre(1)
+	var about := _map.planet_center(1)
 	await _zoom(PINCH_STEP, PINCH_FRAMES, about)
 	await _zoom(1.0 / PINCH_STEP, PINCH_FRAMES, about)
 	await _settle()
@@ -469,7 +469,7 @@ func _sample() -> void:
 			_widest = maxf(_widest, _map.planet_radius(k) * 2.0)
 		var truth := camera.unproject_position(_world(k))
 		if Rect2(Vector2.ZERO, _middle() * 2.0).has_point(truth):
-			_lag = maxf(_lag, _map.planet_centre(k).distance_to(truth))
+			_lag = maxf(_lag, _map.planet_center(k).distance_to(truth))
 		var side := _side_of(k)
 		var near := 1 if _map.label_near(k) else 0
 		var shown := 1 if _map.label_shown(k) else 0
@@ -597,8 +597,8 @@ func _alpha_of(k: int) -> float:
 	return control.modulate.a if control.is_visible_in_tree() else 0.0
 
 
-## Label `k`'s centre on screen less its planet's centre as the camera projects it (for the last
-## entry the marker's centre on screen: it moves with the camera's ease, and from planet to planet).
+## Label `k`'s center on screen less its planet's center as the camera projects it (for the last
+## entry the marker's center on screen: it moves with the camera's ease, and from planet to planet).
 func _offset_of(k: int) -> Vector2:
 	var camera := _map.view().camera
 	if k == _map.planet_count():

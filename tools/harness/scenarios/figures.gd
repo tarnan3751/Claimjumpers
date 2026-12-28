@@ -2,7 +2,7 @@ extends HarnessScenario
 ## The humanoid design study (docs/reference/art-style.md, **Figures**): the colonist and the
 ## automaton (Figures), to be judged from screenshots. On the field, the base's own views
 ## hidden, a row across the screen, each figure on a small concrete pad, turned a little off the
-## camera so its depth shows, the striding ones in profile, walking towards the screen's left, so
+## camera so its depth shows, the striding ones in profile, walking toward the screen's left, so
 ## the stride shows: the colonist at 3, 3.5 (the primary) and 4.25 heads in the stance, the primary
 ## colonist mid-stride, the automaton in the stance and mid-stride, and at the end of the row a
 ## level 1 Cadet Academy, a Base-tier 3x3, for scale.
@@ -25,12 +25,12 @@ extends HarnessScenario
 
 const STUDY_BUDGET := 1500
 const SPACING := 1.15
-## How far past the last figure the academy's centre stands, along the row.
+## How far past the last figure the academy's center stands, along the row.
 const ACADEMY_GAP := 2.7
 const PAD_SIDE := 0.62
 const PAD_HEIGHT := 0.06
 ## Degrees the figures are turned from facing the camera: a three-quarter view, and a profile for
-## the striding ones, walking towards the screen's left with the front leg nearer the camera.
+## the striding ones, walking toward the screen's left with the front leg nearer the camera.
 const TURN := 25.0
 const STRIDE_TURN := -90.0
 const HEIGHT_SLACK := 0.03

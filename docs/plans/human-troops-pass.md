@@ -2,7 +2,7 @@
 
 The record of the human troops pass of 2026-12-21: the human troops only (the ranger, the breacher,
 the jet trooper) critiqued, then their models and animations comprehensively improved by a team of
-agents. The troops stay recognisably the same, though their sizes and armour may differ a little. The
+agents. The troops stay recognizably the same, though their sizes and armor may differ a little. The
 coordinator reviewed every round itself and committed as it went. Status: **built**, 2026-12-21 (main
 `f2c418c`, thirteen commits on `2c9d21a`; `docs/project_overview.md` §3.1, **The human troops
 pass**). Nothing in `src/core`, `data/` or the tests changed: the pass is the
@@ -16,7 +16,7 @@ The coordinator rendered `unit_gallery`, `figures` and `anim_units` at `2c9d21a`
 stills and frame strips, enlarged. The animation was worse than the models.
 
 - **Models.** Legs as two short tubes pressed together, kneepad orbs clipping through them; the
-  shadow stipple turning the limbs to grey mush; a visor scribbled over by the glass layer's streak;
+  shadow stipple turning the limbs to gray mush; a visor scribbled over by the glass layer's streak;
   shoulder pads as balls bigger than the hands, unlit glowing blobs at Chrome and Obsidian; tiers
   that repainted only the helmet and pads; the ranger's muzzle bell as big as its head; the
   breacher a dark slab on legs from behind, the usual view; the jet trooper's wings two flat planks
@@ -39,7 +39,7 @@ reviewer on the code, the findings folded, the fold's diff read, the series land
 
 | Series | Commits | What it did |
 | --- | --- | --- |
-| Models 1 | `1bb087e`..`f65dc6b` (4) | `Surf.SOLID` for small figure parts; the `troop_gallery` scenario; the colonist's legs, knees, visor, pads and armour paint; the three troops reworked and grown |
+| Models 1 | `1bb087e`..`f65dc6b` (4) | `Surf.SOLID` for small figure parts; the `troop_gallery` scenario; the colonist's legs, knees, visor, pads and armor paint; the three troops reworked and grown |
 | Models 2 | `36547aa`..`a8652e5` (3) | The torso shaded solid; a helmet mark per troop, the blaster fattened back, the wings lowered, the nozzles tucked in; the other colonists shot in the gallery |
 | Animation 1 | `ede6001`, `a9323bd` | The troops' whole-body rig, four joints deep; the shouldered aim, the recoil in the arms, the in-mesh muzzle star, the hit flinch, three deaths, the dive, the jet's flight; the `anim_troops` scenario |
 | Animation 2 | `8102d78`, `8df7bc7` | The gait made a run with the visor kept in view; the breacher slammed onto the drawn wall; the deaths crumpled across the screen; the blaster outboard in the aim; the carry and the jet's bent gun arm; a turn lead; the jet's weave |
@@ -52,7 +52,7 @@ troopers share it): legs 0.36 of the height on hips set wider than the thighs, s
 thigh, a knee orb inside the limbs under a curved knee plate, a calf, a greave on a dark sole; one
 dark visor band with one glint; glove-sized shoulder pads, lit at every tier; the limbs and the
 torso shaded solid (`Surf.SOLID`: the same bands, no dots; the helmet keeps the halftone, and the
-global stipple is untouched). `Figures.Look` dresses the armour, and `crew_look` climbs the helmet,
+global stipple is untouched). `Figures.Look` dresses the armor, and `crew_look` climbs the helmet,
 pads, knee plates and boots up the ladder: orange, gold, chrome edged cyan, violet under an obsidian
 helmet, Crown's gold filigree. The suit stays cream and the chest, gloves and packs orange at every
 tier.
@@ -109,8 +109,8 @@ jetpack fails.
 Decisions of the pass, each reversible in the model or the view:
 
 - `PRIMARY_HEADS` 3.5 kept; the legs lengthened to 0.36 of the height; the troops grown about 12%.
-- Base armour stays army orange, so the troops still read as themselves; they part from the machines
-  by silhouette, size and each unit's mark, not by colour.
+- Base armor stays army orange, so the troops still read as themselves; they part from the machines
+  by silhouette, size and each unit's mark, not by color.
 - Obsidian plates are a lit lavender under a dark helmet, so no limb is dark.
 - The fixes to the shared colonist reach pilots and the buildings' figures.
 - The limbs and torso shaded solid; the fine halftone itself not retuned.
@@ -198,7 +198,7 @@ conflicted):
 | `1074617` Slow the jet trooper's legs and free arm in flight | the legs' drift from 1.6 to 0.6 cycles a second (a 1.67 s cycle) and from 1.0 to 0.4 radians at the hip, the knees with it; the two legs 2.4 radians apart, no longer exact opposites; the free arm on a beat of its own (0.43 a second, 0.36 radians from 0.9) |
 | `2f0107e` Ease the troops' shot kick and keep the body in step with it | the kick rises over 0.035 s (two frames; it was whole on the shot's frame) and eases home over 0.32 s (from 0.16), its height unchanged; the body's recoil follows the same curve (the judder: the body sprang home in three frames while the arms still hung, a double beat); a burst's later round holds the kick up, so the jet trooper's pose no longer drops a frame after its burst |
 | `3391c11` Ease the troops' death falls into a skid and a settle | a dying troop falls from where it was drawn (it was carried on by the sim's place: the rest of its last tick in a battle, a walk's speed in a staged death); its travel grows with its topple from rest, then skids to rest over a fifth of the death (0.12, 0.06 and 0.048 by variant, from 0.16, 0.08 and 0.064); a bounce, a second contact and the topple giving back 0.12 radians; two puffs of dust as it lands; the jet trooper carries its flight into the fall, slowing to rest as it lands at 0.65 of its death, its turns easing out with its skid |
-| `807fcbd` Knock a dying troop away from the defence that shot it | still across the screen's width, but to the side away from the defence whose shot or shell was last aimed at it within 1.5 s of its death; none in that window, the old rule |
+| `807fcbd` Knock a dying troop away from the defense that shot it | still across the screen's width, but to the side away from the defense whose shot or shell was last aimed at it within 1.5 s of its death; none in that window, the old rule |
 
 **What review caught**: the burst's phase came out right only by how a `min` clamped it; the knock's
 side had no age, so a troop shot early and killed much later by a trap fell away from a far turret;

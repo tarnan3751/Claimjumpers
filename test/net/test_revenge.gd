@@ -46,35 +46,35 @@ func _raid(raider: String, target: String) -> String:
 	return ticket.payload["attack_id"]
 
 
-func _avenge(user: String, target: String, defence: String, request: String = "") -> BackendResult:
+func _avenge(user: String, target: String, defense: String, request: String = "") -> BackendResult:
 	_asked += 1
 	return world.ask(user, "attack_begin", {"request_id": request if request != "" else "revenge-%d" % _asked,
-		"battle_rules": BattleSim.rules_stamp(world.catalog), "user_id": target, "revenge": defence})
+		"battle_rules": BattleSim.rules_stamp(world.catalog), "user_id": target, "revenge": defense})
 
 
-func _scout(user: String, target: String, defence: String) -> BackendResult:
-	return world.ask(user, "target_scout", {"user_id": target, "revenge": defence})
+func _scout(user: String, target: String, defense: String) -> BackendResult:
+	return world.ask(user, "target_scout", {"user_id": target, "revenge": defense})
 
 
 func _rejects(result: BackendResult, code: String, what: String = "") -> void:
 	assert_eq([result.code, result.message], [BackendResult.REJECTED, code], what if what != "" else code)
 
 
-func _is_open(user: String, target: String, defence: String) -> bool:
-	return RevengeRules.check(world.catalog, world.stored("battle_log", defence, user), target, world.at) == ""
+func _is_open(user: String, target: String, defense: String) -> bool:
+	return RevengeRules.check(world.catalog, world.stored("battle_log", defense, user), target, world.at) == ""
 
 
 func test_a_revenge_from_the_log_to_both_sides_settled() -> void:
-	var defence := _raid(bob, ann)
+	var defense := _raid(bob, ann)
 	# She has never asked for players: there is no set of hers for it to use up, nor to mark as fought.
 	assert_eq(world.stored("offers", ann, ann), {})
 	assert_eq(world.ask(ann, "target_scout", {"user_id": bob}).message, Matchmaking.ERR_NOT_OFFERED)
-	assert_true(_scout(ann, bob, defence).payload.has("defender"))
+	assert_true(_scout(ann, bob, defense).payload.has("defender"))
 	world.set_guard(ann, {"shield_until": world.at + 200})
-	var begun := _avenge(ann, bob, defence)
+	var begun := _avenge(ann, bob, defense)
 	assert_true(begun.ok, begun.message)
 	assert_eq(world.stored("guard", ann, ann)["shield_until"], world.at + 150, "it costs her shield what any attack does")
-	assert_eq(world.stored("battle_log", defence, ann)["revenged"], begun.payload["attack_id"])
+	assert_eq(world.stored("battle_log", defense, ann)["revenged"], begun.payload["attack_id"])
 	var points := [world.stored("player", ann, ann)["points"], world.stored("player", bob, bob)["points"]]
 	var settled := world.submit(ann, begun.payload, world.fight(begun.payload))
 	assert_true(settled.ok, settled.message)
@@ -87,41 +87,41 @@ func test_a_revenge_from_the_log_to_both_sides_settled() -> void:
 	world.at += 400
 	_rejects(_avenge(bob, ann, begun.payload["attack_id"]), RevengeRules.ERR_ANSWERED)
 	_rejects(_scout(bob, ann, begun.payload["attack_id"]), RevengeRules.ERR_ANSWERED)
-	_rejects(_avenge(ann, bob, defence), RevengeRules.ERR_TAKEN, "nor twice")
+	_rejects(_avenge(ann, bob, defense), RevengeRules.ERR_TAKEN, "nor twice")
 
 
 func test_the_offered_set_is_left_as_it_is() -> void:
-	var defence := _raid(bob, ann)
+	var defense := _raid(bob, ann)
 	var cat := world.player("cat")
 	world.offer(ann, cat)
 	var before := world.stored("offers", ann, ann).duplicate(true)
-	var begun := _avenge(ann, bob, defence)
+	var begun := _avenge(ann, bob, defense)
 	assert_true(world.submit(ann, begun.payload, world.fight(begun.payload)).ok)
 	assert_eq(world.stored("offers", ann, ann), before, "neither used up nor fought from")
 
 
 func test_the_right_is_the_servers_row_alone() -> void:
-	var defence := _raid(bob, ann)
+	var defense := _raid(bob, ann)
 	var cat := world.player("cat")
 	_open(cat)
-	_rejects(_avenge(ann, cat, defence), RevengeRules.ERR_NO_DEFENCE, "somebody else than who did it")
-	_rejects(_avenge(cat, bob, defence), RevengeRules.ERR_NO_DEFENCE, "a stranger's defence")
-	_rejects(_avenge(bob, ann, defence), RevengeRules.ERR_NO_DEFENCE, "his own attack")
-	_rejects(_avenge(ann, bob, "nothing"), RevengeRules.ERR_NO_DEFENCE)
-	_rejects(_scout(ann, cat, defence), RevengeRules.ERR_NO_DEFENCE)
+	_rejects(_avenge(ann, cat, defense), RevengeRules.ERR_NO_DEFENSE, "somebody else than who did it")
+	_rejects(_avenge(cat, bob, defense), RevengeRules.ERR_NO_DEFENSE, "a stranger's defense")
+	_rejects(_avenge(bob, ann, defense), RevengeRules.ERR_NO_DEFENSE, "his own attack")
+	_rejects(_avenge(ann, bob, "nothing"), RevengeRules.ERR_NO_DEFENSE)
+	_rejects(_scout(ann, cat, defense), RevengeRules.ERR_NO_DEFENSE)
 	# A set that has him is no right to a revenge that is not there.
 	world.offer(ann, bob)
-	_rejects(_avenge(ann, bob, "nothing"), RevengeRules.ERR_NO_DEFENCE)
+	_rejects(_avenge(ann, bob, "nothing"), RevengeRules.ERR_NO_DEFENSE)
 	for junk: Variant in [null, 3, true, [], {}, "x".repeat(129), "a\nb"]:
 		for id: String in ["target_scout", "attack_begin"]:
 			var body := {"request_id": "junk-%s" % str(junk).left(20).c_escape(), "battle_rules": BattleSim.rules_stamp(world.catalog),
 				"user_id": bob, "revenge": junk}
 			assert_eq(world.ask(ann, id, body).code, BackendResult.INVALID, "%s %s" % [id, str(junk).left(9)])
-	assert_true(_is_open(ann, bob, defence))
+	assert_true(_is_open(ann, bob, defense))
 
 
 func test_a_refused_beginning_leaves_the_revenge() -> void:
-	var defence := _raid(bob, ann)
+	var defense := _raid(bob, ann)
 	var cases := {
 		Matchmaking.ERR_SHIELDED: {"shield_until": world.at + 50},
 		Matchmaking.ERR_LOCKED: {"lock": {"attacker": "cat", "attack_id": "none", "until": world.at + 50}},
@@ -130,31 +130,31 @@ func test_a_refused_beginning_leaves_the_revenge() -> void:
 	for code: String in cases:
 		_open(bob)
 		world.set_guard(bob, cases[code])
-		_rejects(_scout(ann, bob, defence), code, "a scout, " + code)
-		_rejects(_avenge(ann, bob, defence), code)
+		_rejects(_scout(ann, bob, defense), code, "a scout, " + code)
+		_rejects(_avenge(ann, bob, defense), code)
 		world.set_guard(bob, {"lock": {}})
-		assert_true(_is_open(ann, bob, defence), code)
+		assert_true(_is_open(ann, bob, defense), code)
 	_open(bob)
 	world.bases[ann].army["melee"] = 0
 	world.sync(ann)
-	_rejects(_avenge(ann, bob, defence), AttackRules.ERR_NO_ARMY)
-	assert_true(_scout(ann, bob, defence).ok, "which a scout does not ask for")
+	_rejects(_avenge(ann, bob, defense), AttackRules.ERR_NO_ARMY)
+	assert_true(_scout(ann, bob, defense).ok, "which a scout does not ask for")
 	world.bases[ann].army["melee"] = 10
 	world.sync(ann)
-	assert_true(_is_open(ann, bob, defence))
+	assert_true(_is_open(ann, bob, defense))
 	var kept := world.at
 	world.at += 6000
 	_open(bob)
-	_rejects(_avenge(ann, bob, defence), RevengeRules.ERR_OVER)
+	_rejects(_avenge(ann, bob, defense), RevengeRules.ERR_OVER)
 	world.at = kept
-	assert_true(_avenge(ann, bob, defence).ok, "and it is there once nothing is in the way")
+	assert_true(_avenge(ann, bob, defense).ok, "and it is there once nothing is in the way")
 
 
 ## Whoever has moved out of the Command Center range since, up or down, is refused at the scout too.
 func test_a_raider_out_of_range_is_refused_at_the_scout() -> void:
 	_new_world(func(online: Dictionary) -> void: online["matchmaking"]["cc_window"] = 0)
-	var defence := _raid(bob, ann)
-	assert_true(_scout(ann, bob, defence).ok)
+	var defense := _raid(bob, ann)
+	assert_true(_scout(ann, bob, defense).ok)
 	for user: String in [ann, bob]:
 		var base := world.stored("base", user, user).duplicate(true)
 		var kept := base.duplicate(true)
@@ -163,82 +163,82 @@ func test_a_raider_out_of_range_is_refused_at_the_scout() -> void:
 				building["level"] = 2
 				building["target_level"] = 2
 		world.host.storage.put("base", user, user, base, 1, 0, "", world.at)
-		_rejects(_scout(ann, bob, defence), Matchmaking.ERR_LEVELS, "a scout")
-		_rejects(_avenge(ann, bob, defence), Matchmaking.ERR_LEVELS, "the attack")
-		assert_true(_is_open(ann, bob, defence))
+		_rejects(_scout(ann, bob, defense), Matchmaking.ERR_LEVELS, "a scout")
+		_rejects(_avenge(ann, bob, defense), Matchmaking.ERR_LEVELS, "the attack")
+		assert_true(_is_open(ann, bob, defense))
 		world.host.storage.put("base", user, user, kept, 1, 0, "", world.at)
-	assert_true(_avenge(ann, bob, defence).ok)
+	assert_true(_avenge(ann, bob, defense).ok)
 
 
 func test_a_revenge_asked_for_again_is_the_same_one() -> void:
-	var defence := _raid(bob, ann)
-	var first := _avenge(ann, bob, defence, "the revenge")
+	var defense := _raid(bob, ann)
+	var first := _avenge(ann, bob, defense, "the revenge")
 	assert_true(first.ok, first.message)
 	for i: int in 2:
-		var again := _avenge(ann, bob, defence, "the revenge")
+		var again := _avenge(ann, bob, defense, "the revenge")
 		assert_eq(JSON.stringify(again.payload), JSON.stringify(first.payload), "the answer lost, asked again")
 		world.restart()
-	_rejects(_avenge(ann, bob, defence), RevengeRules.ERR_TAKEN, "under another request_id it is another revenge")
+	_rejects(_avenge(ann, bob, defense), RevengeRules.ERR_TAKEN, "under another request_id it is another revenge")
 	assert_eq(world.host.storage.all("attacks").size(), 2)
 
 
-## The revenge and an attack from an offer, on one target, and two revenges of one defence: whoever is second finds
+## The revenge and an attack from an offer, on one target, and two revenges of one defense: whoever is second finds
 ## what the first has written, one after the other or read at the same time.
 func test_one_of_two_at_once_is_stored() -> void:
-	var defence := _raid(bob, ann)
+	var defense := _raid(bob, ann)
 	var cat := world.player("cat")
 	var begun := world.begin(cat, bob)
 	assert_true(begun.ok, begun.message)
-	_rejects(_avenge(ann, bob, defence), Matchmaking.ERR_LOCKED)
-	assert_true(_is_open(ann, bob, defence))
+	_rejects(_avenge(ann, bob, defense), Matchmaking.ERR_LOCKED)
+	assert_true(_is_open(ann, bob, defense))
 	world.at += 70
-	assert_true(_avenge(ann, bob, defence).ok, "once that attack is over")
+	assert_true(_avenge(ann, bob, defense).ok, "once that attack is over")
 	_rejects(world.begin(cat, bob), Matchmaking.ERR_LOCKED)
 	# Two servers that have both read the row and the guards.
 	_new_world()
-	defence = _raid(bob, ann)
+	defense = _raid(bob, ann)
 	var answers := []
 	var objects := []
 	for server: int in 2:
 		var read := OnlineObjects.new(world.host.storage)
 		read.begin()
 		answers.append(AttackRules.begin(world.catalog, read.read("base", ann, ann), read.read("guard", ann, ann), read.read("base", bob, bob),
-			read.read("guard", bob, bob), "at-once-%d" % server, 1, world.at, "", read.read("battle_log", defence, ann)))
+			read.read("guard", bob, bob), "at-once-%d" % server, 1, world.at, "", read.read("battle_log", defense, ann)))
 		assert_eq(answers[server]["error"], "")
 		objects.append(read)
 	assert_eq(objects[0].commit(answers[0]["writes"], [], world.at), "")
 	assert_eq(objects[1].commit(answers[1]["writes"], [], world.at), BackendResult.CONFLICT)
-	assert_eq(world.stored("battle_log", defence, ann)["revenged"], "at-once-0")
+	assert_eq(world.stored("battle_log", defense, ann)["revenged"], "at-once-0")
 	assert_true(world.stored("attacks", "at-once-1", "").is_empty())
 
 
 ## Whatever becomes of the guards, the row's own version lets one be written.
 func test_the_row_alone_keeps_a_revenge_to_one() -> void:
-	var defence := _raid(bob, ann)
+	var defense := _raid(bob, ann)
 	var writes := []
 	var objects := []
 	for server: int in 2:
 		var read := OnlineObjects.new(world.host.storage)
 		read.begin()
-		writes.append({"collection": "battle_log", "key": defence, "user_id": ann,
-			"value": RevengeRules.taken(read.read("battle_log", defence, ann), "r%d" % server)})
+		writes.append({"collection": "battle_log", "key": defense, "user_id": ann,
+			"value": RevengeRules.taken(read.read("battle_log", defense, ann), "r%d" % server)})
 		objects.append(read)
 	assert_eq([objects[0].commit([writes[0]], [], world.at), objects[1].commit([writes[1]], [], world.at)], ["", BackendResult.CONFLICT])
 
 
-## The defence is the oldest row of a full log, and closing the target's late attack on her puts it out.
+## The defense is the oldest row of a full log, and closing the target's late attack on her puts it out.
 func test_a_row_put_out_of_the_log_is_no_right_any_more() -> void:
-	var defence := _raid(bob, ann)
+	var defense := _raid(bob, ann)
 	for i: int in OnlineApi.LOG_KEPT - 1:
-		var row := world.stored("battle_log", defence, ann).merged({"attack_id": "0-%02d" % i}, true)
+		var row := world.stored("battle_log", defense, ann).merged({"attack_id": "0-%02d" % i}, true)
 		world.host.storage.put("battle_log", row["attack_id"], ann, row, 1, 0, "", world.at)
-	assert_true(_is_open(ann, bob, defence))
+	assert_true(_is_open(ann, bob, defense))
 	_arm(bob)
 	_open(bob)
 	_open(ann)
 	assert_true(world.begin(bob, ann).ok)
 	world.at += 70
-	_rejects(_avenge(ann, bob, defence), RevengeRules.ERR_NO_DEFENCE)
+	_rejects(_avenge(ann, bob, defense), RevengeRules.ERR_NO_DEFENSE)
 	assert_eq(world.rpcs.rows_of(ann).size(), OnlineApi.LOG_KEPT)
 	assert_eq(world.stored("guard", bob, bob)["lock"], {})
 
@@ -246,16 +246,16 @@ func test_a_row_put_out_of_the_log_is_no_right_any_more() -> void:
 ## Closing somebody else's late attack on the target moves nothing of hers, and an attack of hers that is open and
 ## late goes first.
 func test_late_attacks_go_before_a_revenge() -> void:
-	var defence := _raid(bob, ann)
+	var defense := _raid(bob, ann)
 	var cat := world.player("cat")
 	_open(cat)
 	assert_true(world.begin(cat, bob).ok)
 	assert_true(world.begin(ann, cat).ok)
-	_rejects(_avenge(ann, bob, defence), AttackRules.ERR_ATTACKING)
+	_rejects(_avenge(ann, bob, defense), AttackRules.ERR_ATTACKING)
 	world.at += 10
-	_rejects(_scout(ann, bob, defence), AttackRules.ERR_ATTACKING)
+	_rejects(_scout(ann, bob, defense), AttackRules.ERR_ATTACKING)
 	world.at += 60
-	var begun := _avenge(ann, bob, defence)
+	var begun := _avenge(ann, bob, defense)
 	assert_true(begun.ok, begun.message)
 	var states := world.host.storage.all("attacks").map(func(object: Dictionary) -> String: return object["value"]["state"])
 	states.sort()
@@ -264,19 +264,19 @@ func test_late_attacks_go_before_a_revenge() -> void:
 
 ## A revenge begun and never fought costs a defeat and is spent, and a base that takes over ends one like any attack.
 func test_a_revenge_never_fought_is_spent() -> void:
-	var defence := _raid(bob, ann)
-	var begun := _avenge(ann, bob, defence)
+	var defense := _raid(bob, ann)
+	var begun := _avenge(ann, bob, defense)
 	world.at += 70
 	world.sync(ann)
 	assert_eq(world.stored("attacks", begun.payload["attack_id"], "")["state"], AttackRules.EXPIRED)
-	_rejects(_avenge(ann, bob, defence), RevengeRules.ERR_TAKEN)
+	_rejects(_avenge(ann, bob, defense), RevengeRules.ERR_TAKEN)
 	_new_world()
-	defence = _raid(bob, ann)
-	assert_true(_avenge(ann, bob, defence).ok)
+	defense = _raid(bob, ann)
+	assert_true(_avenge(ann, bob, defense).ok)
 	world.bases[ann] = World.base(world.catalog, world.at - 100_000)
 	world.sync(ann, {"take_over": true})
 	assert_eq(world.stored("guard", bob, bob)["lock"], {})
-	assert_false(_is_open(ann, bob, defence))
+	assert_false(_is_open(ann, bob, defense))
 
 
 ## Raided while away by simulated players, she avenges each: the raids that are due come first, the raider's base is
@@ -301,7 +301,7 @@ func test_a_simulated_raider_is_avenged_and_raids_again() -> void:
 			world.work()
 		for row: Dictionary in world.rpcs.rows_of(ann):
 			var raider: String = row["value"]["opponent"]
-			if known.has(row["key"]) or row["value"]["side"] != "defence":
+			if known.has(row["key"]) or row["value"]["side"] != "defense":
 				continue
 			_arm(ann)
 			_check_base(raider)

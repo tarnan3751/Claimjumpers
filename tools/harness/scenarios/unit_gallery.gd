@@ -24,7 +24,7 @@ extends HarnessScenario
 ##   zoom, set directly): the forms, the paint and the pilots. A unit too tall to stand clear of the
 ##   HUD's rows at size 4 (the titan) is shot at the size that fits it (CLOSE_FIT), named for it.
 ## - "lamps-lit-<type>-<tier>": the breacher, the siege walker and the titan at Base and at Crown,
-##   close, at a fixed clock in their lamps' BLINK on phase (LIT_CLOCK), so a lamp's lit colour
+##   close, at a fixed clock in their lamps' BLINK on phase (LIT_CLOCK), so a lamp's lit color
 ##   shows.
 ## - "backs-<tier>-10-1", "backs-<tier>-10-2": each tier's row alone at size 10 in two halves,
 ##   every unit turned 180 degrees: the view of an attacker, which mostly faces away from the
@@ -63,7 +63,7 @@ const BOB_HEIGHT := 0.08
 const GROUND_SLACK := 0.005
 const PAD_HEIGHT := 0.06
 ## The space between two pads along a row, the depth between the rows and how far past the last
-## pad the academy's centre stands.
+## pad the academy's center stands.
 const GAP := 0.45
 const ROW_DEPTH := 4.2
 const ACADEMY_GAP := 2.4
@@ -128,18 +128,18 @@ func run(main: MainScript) -> void:
 		var along := first
 		for k: int in types.size():
 			var type := types[k]
-			var centre := across * (along + sides[k] * 0.5) + down * back
+			var center := across * (along + sides[k] * 0.5) + down * back
 			along += sides[k] + GAP
 			var bounds := _check_unit(type, tier)
 			var pad := LowPolyMesh.new()
 			pad.box_chamfered(Vector3(sides[k], PAD_HEIGHT, sides[k]), 0.03, Vector3.ZERO, Parts.CONCRETE_PAD)
 			var pad_node := MeshInstance3D.new()
 			pad_node.mesh = pad.to_mesh()
-			pad_node.position = centre
+			pad_node.position = center
 			pad_node.rotation.y = facing
 			row_node.add_child(pad_node)
 			var unit := UnitModels.create(type, tier)
-			unit.position = centre + Vector3(0, PAD_HEIGHT, 0)
+			unit.position = center + Vector3(0, PAD_HEIGHT, 0)
 			unit.rotation.y = facing
 			row_node.add_child(unit)
 			_collect_movers(unit)
@@ -258,7 +258,7 @@ func _tier_name(tier: int) -> String:
 func _shot(main: MainScript, size: float, target: Vector3, name: String) -> void:
 	await frame_settled(main, size, target, SETTLE_SECONDS, SETTLE_FRAMES)
 	var screen := Rect2(Vector2.ZERO, main.get_viewport().get_visible_rect().size)
-	# Centre the units showing a little left of and below the screen's middle, clear of the buttons
+	# Center the units showing a little left of and below the screen's middle, clear of the buttons
 	# along its top right and its bottom right, but never so far left that the row's first unit
 	# leaves the screen: its left edge at least EDGE in.
 	var union := Rect2()

@@ -218,7 +218,7 @@ func test_a_founding_through_the_socket_only_ever_creates() -> void:
 	var search := backend.call_rpc.bind("alliance_search", {"name": "", "cursor": ""})
 	var before: Array = net.run(search).payload["alliances"]
 	assert_eq(before.size(), 4)
-	var wanted := {"request_id": "1", "name": "Mine", "description": "", "open": true, "emblem": {"shape": 0, "colour": 0}, "seq": 0}
+	var wanted := {"request_id": "1", "name": "Mine", "description": "", "open": true, "emblem": {"shape": 0, "color": 0}, "seq": 0}
 	assert_true(net.run(backend.call_rpc.bind("alliance_found", wanted)).ok)
 	assert_true(net.run(backend.call_rpc.bind("alliance_leave", {"request_id": "leave"})).ok)
 	for i: int in OnlineHost.ANSWERS_KEPT:
@@ -717,7 +717,7 @@ func test_a_nudge_waits_for_the_write() -> void:
 				state.apply(event, net.at)
 		assert_true(net.run(each.open_socket).ok)
 	var made := net.run(backend.call_rpc.bind("alliance_found", {"request_id": "f", "name": "Foxes", "description": "", "open": true,
-		"emblem": {"shape": 0, "colour": 0}, "seq": 0}))
+		"emblem": {"shape": 0, "color": 0}, "seq": 0}))
 	var id: String = made.payload["alliance"]["alliance_id"]
 	var heard: Array[Dictionary] = []
 	backend.notification_received.connect(func(notice: Dictionary) -> void: heard.append(notice))

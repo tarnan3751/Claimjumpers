@@ -11,7 +11,7 @@ const REASONS := {
 	"target_online": "Player is online",
 	"target_out_of_range": "Player's level is out of range",
 	"target_not_offered": "Can't attack this player now",
-	"no_such_defence": "Revenge no longer available",
+	"no_such_defense": "Revenge no longer available",
 	"revenge_taken": "Revenge already used",
 	"revenge_over": "Revenge expired",
 	"revenge_answered": "No revenge on revenge attacks",

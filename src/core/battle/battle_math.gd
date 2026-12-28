@@ -1,7 +1,7 @@
 class_name BattleMath
 extends RefCounted
 ## Integer geometry for the battle sim (docs/reference/battle.md). Positions are field units,
-## 1000 to a cell, so a cell's centre is cell * 1000 + 500. Distances are compared squared (the
+## 1000 to a cell, so a cell's center is cell * 1000 + 500. Distances are compared squared (the
 ## largest on a 48x48 field is 4.6e9, well inside 64 bits), and the one square root the sim
 ## needs, for moving along a line, is taken in integers, so no float enters a battle.
 
@@ -9,8 +9,8 @@ const CELL := 1000
 const HALF := 500
 
 
-## The centre of a cell along one axis, in field units.
-static func centre(cell: int) -> int:
+## The center of a cell along one axis, in field units.
+static func center(cell: int) -> int:
 	return cell * CELL + HALF
 
 

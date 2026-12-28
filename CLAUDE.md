@@ -9,7 +9,7 @@ Target: native iOS and Android, light enough for mid-range phones. Solo develope
 This file is the **map**: what the project is, where each area lives, the commands, the
 conventions and the workflow. How each area works is in its **reference file** under
 `docs/reference/`; the scope, status, roadmap and decisions are in `docs/project_overview.md`,
-and the design the roadmap builds towards (the loops, the pillars, the milestones) in
+and the design the roadmap builds toward (the loops, the pillars, the milestones) in
 `docs/vision.md`.
 Read this file, then the reference file of every area a task touches, then the header comments
 of the modules involved. A section named in bold is a heading of this file or of a doc.
@@ -19,7 +19,7 @@ of the modules involved. A section named in bold is a heading of this file or of
 **Milestone 1 (offline base) is built**: placement, timers, builders, economy, save with offline
 progress, models built in code. So is step 2, base polish, and the comic-style kit (toon light,
 ink outlines, a generated material kit) with every model rebuilt onto it, and the upgrade pass to
-Command Center 10: ten levels, every one modelled, in five tiers, on the 48×48 field, with save
+Command Center 10: ten levels, every one modeled, in five tiers, on the 48×48 field, with save
 version 2 (`docs/plans/upgrade-pass.md` is its record), and the model feedback pass after it
 (robots tailored per building, one slow lightning, rising smoke; `docs/plans/model-feedback.md`).
 **Milestone 2, the offline game, is built** (`docs/vision.md` §7; 2026-10-25): the humanoid
@@ -29,7 +29,7 @@ sector map against generated rival colonies, and the retune to real timers. Ever
 that (the server, PvP, alliances) is planned. **The model and animation pass is built** (2026-10-25;
 `docs/plans/model-animation-pass.md`): every model reworked to the art critiques'
 standard, then a vertex-shader part rig with sockets (units walk, drive, fly, fire and die by
-class), defences that aim and kick, a weapon table with one projectile and impact per type, traps
+class), defenses that aim and kick, a weapon table with one projectile and impact per type, traps
 and collapses drawn, and every building idling, all verified from the harness's frame strips
 (`tools/harness/README.md`). **The performance pass is built** (2026-10-27;
 `docs/plans/performance-pass.md`): the Mac measured with the `profile` and `model_audit` scenarios,
@@ -38,7 +38,7 @@ the vertex shader (the maxed base from 1,198 to 615 draw calls), the base's once
 the models' defects fixed and 9.5% of their triangles trimmed unseen. **The UI pass is built**
 (2026-10-27; `docs/plans/ui-pass.md`): every surface critiqued against the comic world with the
 phone's measure, the drone meter picked from rendered candidates, a theme foundation (type and touch
-floors, colour roles, pill-and-coin meters, card plinths and chips) in one look, skin A, one of
+floors, color roles, pill-and-coin meters, card plinths and chips) in one look, skin A, one of
 three rendered, emblems on coins, the attack HUD's ceremony, the sector map's scan
 plates, the army and info panels. **The sound pass is built** (2026-10-29; `docs/plans/sound-pass.md`):
 104 effects generated in code to one comic synth identity and checked by measurement, played by the
@@ -46,7 +46,7 @@ plates, the army and info panels. **The sound pass is built** (2026-10-29; `docs
 battle, generated stings and beds, the settings gear, and a silent harness that counts every play.
 **The second model and animation pass is built** (2026-12-06;
 `docs/plans/model-animation-pass-2.md`): every model and animation inventoried, rendered and critiqued
-(102 findings), then seven lanes in budget: the defences, units and buildings reworked, a clock per
+(102 findings), then seven lanes in budget: the defenses, units and buildings reworked, a clock per
 building, the construction site as a rising hologram, every battle effect redrawn, a body layer that
 kicks, flinches, dies in a pose and dives, and the harness's rendered runs hidden, with its gallery
 extent checks made real again. **The second UI pass is built** (2026-12-07; `docs/plans/ui-pass-2.md`):
@@ -56,7 +56,7 @@ supersedes skin A), built across every surface in four lanes: the theme on `InkB
 build panel, the attack HUD and result, the info and army panels, the settings, the sector map.
 **The human troops pass is built** (2026-12-21; `docs/plans/human-troops-pass.md`): the ranger, the
 breacher and the jet trooper critiqued, then reworked in two lanes over three rounds: the colonist's
-legs, visor, pads and tiered armour, each troop's gear, helmet mark and size, and a whole-body rig
+legs, visor, pads and tiered armor, each troop's gear, helmet mark and size, and a whole-body rig
 four joints deep that runs, aims from the shoulder, flinches, dies crumpled, slams the breacher onto
 its wall and flies the jet trooper, seen in the `troop_gallery` and `anim_troops` scenarios.
 **The planetary system screen is built** (2026-12-22; `docs/plans/planetary-system.md`): the raid
@@ -67,14 +67,14 @@ planet is a way out, and the screen switches on over the dimmed base as a star m
 of eleven mock-ups, in place of the first pull-back; the record's §10); seen in the `planet_gallery`
 and `system_map` scenarios. Its first revision is built too (the same day; the record's
 §9): a layered comic sky with parallax, new each scan (`SpaceBackdrop`, the `system_sky` scenario),
-labels that ease, fade and rest (`system_labels`), target planets of ten bodies with free colours,
+labels that ease, fade and rest (`system_labels`), target planets of ten bodies with free colors,
 sizes, rings, belts and moons, and five to seven targets a scan, every band one to three, scattered
 freely.
 **The changes of 2026-12-23 (first set) are built** (`docs/plans/changes-2026-12-23-1.md`): the
 resource and drone icons are pictures of 3D models baked into a sheet (the `bake_emblems` and
-`hud_emblems` scenarios); a raid's landscape is drawn in the colours of the planet tapped
+`hud_emblems` scenarios); a raid's landscape is drawn in the colors of the planet tapped
 (`GroundPalette`, the `raid_terrain` scenario); the template base is a designed base of nine walled
-rooms, and the outposts are generated as one of four designs with their defences inside the walls
+rooms, and the outposts are generated as one of four designs with their defenses inside the walls
 (`outpost_designs.gd`, the `outpost_gallery` scenario; tier A, the bands retuned); the system
 screen's title plate fits, its clouds are gas and its galaxy, ringed world and comet are redrawn.
 **The second set of changes of 2026-12-23 is built** (`docs/plans/changes-2026-12-23-2.md`):
@@ -93,7 +93,7 @@ models (the `raid_liquids` scenario); the Orbital Strike's picture loses its str
 flame, the EMP Burst's is a new model, and the abilities' white edge is cleaned.
 **The changes of 2026-12-24 are built** (`docs/plans/changes-2026-12-24.md`):
 the white crests are off a raid's water, and the sky's comets are drawn by `tools/gen_comets.gd` with
-the arithmetic of their reference mock-up (six of them, in full colour over the sky's clouds);
+the arithmetic of their reference mock-up (six of them, in full color over the sky's clouds);
 the gas giant's cloud sea follows two reference mock-ups, top clouds laid out per planet from a
 catalog of twenty-six pieces over one lower sheet, by the mock-up's arithmetic, drawn once when the
 planet is built and looked up each frame (`CloudSea`; the `raid_liquids` and `bake_clouds`
@@ -126,7 +126,7 @@ Run `tools/dump_api.sh` once, then look up exact signatures in `.godot-api/`
 | Run all tests | `tools/run_tests.sh` |
 | Run some tests | `tools/run_tests.sh production` (matches `file::method`) |
 | Compile-check one script (read the output; exit code is 0 either way) | `$GODOT --headless --path . --check-only -s res://src/core/base_state.gd` |
-| Behaviour check through the harness | `tools/harness/run.sh place_and_build [--rendered]` |
+| Behavior check through the harness | `tools/harness/run.sh place_and_build [--rendered]` |
 | The same on the loopback server, one game or two that meet there | `tools/harness/run_pair.sh pair_attack_a pair_attack_b`, `tools/harness/run_pair.sh pvp_core --bots` |
 | Land a delivered series | `tools/land_series.sh <patch-dir> <base-commit> <tree-hash>` |
 | Run the game (the maintainer only: it opens the real save) | `$GODOT --path .` (debug build: free one-second builds; `-- --no-cheats` for the real numbers) |
@@ -137,7 +137,7 @@ Run `tools/dump_api.sh` once, then look up exact signatures in `.godot-api/`
 
 **Any Godot run writes files**: the `.godot/` cache, `*.uid` files beside new scripts, and,
 run normally, the save under `user://`. The gate and the harness boot the game on an isolated
-save through `--save-path=<file>` (a user argument after `--`, honoured by `main.gd`).
+save through `--save-path=<file>` (a user argument after `--`, honored by `main.gd`).
 
 **Run the gate after every change**, and at least the tests after every change to `src/core`
 or `data/`.
@@ -147,15 +147,15 @@ or `data/`.
 | Area | Code | Reference |
 |---|---|---|
 | Core and economy: catalog, base state, commands, timers, production, grid, seeded RNG | `src/core/` | `docs/reference/core-economy.md` |
-| Battle sim: the setup and replay, ticks, pathing, targeting, defences, specials, traps, loot, the result, determinism | `src/core/battle/` | `docs/reference/battle.md` |
+| Battle sim: the setup and replay, ticks, pathing, targeting, defenses, specials, traps, loot, the result, determinism | `src/core/battle/` | `docs/reference/battle.md` |
 | Expeditions: the sector, scans, the outpost generator, loot profiles, clearing a field | `src/core/expedition/` | `docs/reference/expeditions.md` |
 | Online rules: who a player can attack, beginning and settling an attack for both sides, shields, league points, simulated raids, the objects a server stores | `src/core/online/`, `data/online.json` | `docs/reference/online-rules.md` |
 | Data format: `rules.json`, `buildings.json`, `online.json`, the fixtures, the save file | `data/`, `test/support/fixtures/` | `docs/reference/data-format.md` |
 | Online: the backend interface and its Nakama mapping, the client and its session, the base's sync, an attack on a player, the time source, the server's host and its functions, the in-process fake, its faults and its simulated players | `src/net/` | `docs/reference/online.md` |
 | Input and camera: the scene, camera, gestures, placement, views | `src/game/` (all but the HUD's, the art style's, the battle view's and the profile's files) | `docs/reference/input-camera.md` |
 | Battle view: the battle scene, driving the sim, the field and its falls, the units' MultiMeshes, the weapons, shots and impacts, deploying, the practice raid, replays | `src/game/battle_view.gd`, `battle_units.gd`, `battle_effects.gd`, `weapons.gd`, `src/game/models/rubble.gd` | `docs/reference/battle-view.md` |
-| Art style: the look, light, colours, the material kit, `LowPolyMesh`, outlines, models, unit models, planets, a raid's ground in its planet's colours and on its kind of land, a planet's scenery, a gas giant's cloud sea, the system screen's sky, animation, the construction drone, view states | `src/game/models/`, `unit_models.gd`, `planet_models.gd`, `ground_palette.gd`, `biome.gd`, `space_backdrop.gd`, `construction_drone.gd`, `src/game/*.gdshader*`, `material_kit.gd`, `surf.gd`, `motion.gd`, `rig.gd`, `low_poly_mesh.gd`, `assets/textures/kit/`, `assets/textures/*.png`, `tools/gen_textures.gd` | `docs/reference/art-style.md` |
-| HUD: the theme and fonts, top bar (meters, drone meter), Build button and build panel, Train button and Train panel, place bar, info panel, toasts, the cards' pictures, the attack HUD, the Expedition button and the system map (the planetary system: raid targets, the system view and its camera, the target sheet, the outposts' layouts), the Battle log and its replays' buttons, the defence report, the shield's chip, the league, the alliance with its chat and its emblem | `src/game/hud.gd`, `battle_hud.gd`, `hud_icon.gd`, `ink_box.gd`, `drone_ring.gd`, `model_preview.gd`, `system_map.gd`, `system_view.gd`, `system_camera.gd`, `raid_target.gd`, `raid_targets.gd`, `target_sheet.gd`, `outpost_layouts.gd`, `battle_log.gd`, `battle_log_row.gd`, `defence_report.gd`, `league_panel.gd`, `alliance_panel.gd`, `alliance_list.gd`, `alliance_form.gd`, `alliance_emblem.gd`, `alliance_link.gd`, `chat_page.gd`, `request_card.gd`, `gift_sheet.gd`, `online_text.gd`, `meter.gdshader`, `locked.gdshader`, `starmap.gdshader`, `format.gd`, `assets/fonts/`, `assets/textures/emblems.png` | `docs/reference/hud.md` |
+| Art style: the look, light, colors, the material kit, `LowPolyMesh`, outlines, models, unit models, planets, a raid's ground in its planet's colors and on its kind of land, a planet's scenery, a gas giant's cloud sea, the system screen's sky, animation, the construction drone, view states | `src/game/models/`, `unit_models.gd`, `planet_models.gd`, `ground_palette.gd`, `biome.gd`, `space_backdrop.gd`, `construction_drone.gd`, `src/game/*.gdshader*`, `material_kit.gd`, `surf.gd`, `motion.gd`, `rig.gd`, `low_poly_mesh.gd`, `assets/textures/kit/`, `assets/textures/*.png`, `tools/gen_textures.gd` | `docs/reference/art-style.md` |
+| HUD: the theme and fonts, top bar (meters, drone meter), Build button and build panel, Train button and Train panel, place bar, info panel, toasts, the cards' pictures, the attack HUD, the Expedition button and the system map (the planetary system: raid targets, the system view and its camera, the target sheet, the outposts' layouts), the Battle log and its replays' buttons, the defense report, the shield's chip, the league, the alliance with its chat and its emblem | `src/game/hud.gd`, `battle_hud.gd`, `hud_icon.gd`, `ink_box.gd`, `drone_ring.gd`, `model_preview.gd`, `system_map.gd`, `system_view.gd`, `system_camera.gd`, `raid_target.gd`, `raid_targets.gd`, `target_sheet.gd`, `outpost_layouts.gd`, `battle_log.gd`, `battle_log_row.gd`, `defense_report.gd`, `league_panel.gd`, `alliance_panel.gd`, `alliance_list.gd`, `alliance_form.gd`, `alliance_emblem.gd`, `alliance_link.gd`, `chat_page.gd`, `request_card.gd`, `gift_sheet.gd`, `online_text.gd`, `meter.gdshader`, `locked.gdshader`, `starmap.gdshader`, `format.gd`, `assets/fonts/`, `assets/textures/emblems.png` | `docs/reference/hud.md` |
 | Audio: the sound identity, the recipes and the generator that renders them, the `Audio` node (voices, buses, cooldowns, loops, music, stings, volume settings), the hooks | `src/game/audio.gd`, `sounds.gd`, `tools/gen_sounds.gd`, `assets/audio/` | `docs/reference/audio.md` |
 | Testing and tools: runner, fixtures, gate, harness, the profile, landing, API dump | `test/`, `tools/`, `src/game/profile.gd` | `docs/reference/testing-tools.md`, `tools/harness/README.md` |
 
@@ -175,7 +175,7 @@ makes server-side validation and replayable PvP possible later, so treat these a
 - Every state change goes through `BaseState.apply(command, time)`. Commands are plain
   dictionaries (`{"op": "place", "type": ..., "cell": [x, y]}`) because these become the
   server RPCs. Add new actions as new ops with a matching `check_*` function for the UI.
-- New behaviour gets a test in `test/core/`. Logic tests use the fixture catalog in
+- New behavior gets a test in `test/core/`. Logic tests use the fixture catalog in
   `test/support/fixtures/`, never the real `data/`, so rebalancing never breaks them.
 - `SeededRng` sequences and an existing test's expected values change only under a tier A
   brief that says so. A save format change (`to_dict`/`from_dict`) keeps old saves loading or
@@ -204,7 +204,7 @@ makes server-side validation and replayable PvP possible later, so treat these a
 
 ### `data/` is game data
 
-- `rules.json` (resources with names and colours, build-menu categories, grid, start layout,
+- `rules.json` (resources with names and colors, build-menu categories, grid, start layout,
   build menu, army, battle, expedition) and `buildings.json` (per type: size, category, hidden, targets,
   max_count per CC level; per level: cost, build_seconds, requires_cc, produces, storage,
   builders, capacity, hp, damage, range_cells, fire_ms, and the battle specials) and
@@ -224,7 +224,7 @@ makes server-side validation and replayable PvP possible later, so treat these a
 data/            rules.json, buildings.json, units.json, abilities.json, online.json: game data shared
                  with the server
 docs/            project_overview.md (scope, status, roadmap, decisions); vision.md (the design the
-                 roadmap builds towards); reference/ (one file per area); plans/ (one record per pass)
+                 roadmap builds toward); reference/ (one file per area); plans/ (one record per pass)
 scenes/          main.tscn only
 src/core/        catalog, base_state, building_state, training_queue, base_grid, seeded_rng;
                  battle/, the battle sim; expedition/, the sector, the outpost generator and its designs;
@@ -242,14 +242,14 @@ src/game/        main, template_base, iso_camera, world_input, placement_control
                  battle_view, battle_units, battle_effects, weapons, battle_hud,
                  motion, rig, material_kit, hud, hud_icon, ink_box, drone_ring, format, model_preview, profile, audio,
                  sounds, system_map, system_view, system_camera, raid_target, raid_targets, target_sheet,
-                 outpost_layouts, battle_log, battle_log_row, defence_report, league_panel,
+                 outpost_layouts, battle_log, battle_log_row, defense_report, league_panel,
                  alliance_panel, alliance_list, alliance_form, alliance_emblem, alliance_link, chat_page, request_card, gift_sheet, online_text, planet_models, ground_palette, biome, space_backdrop, toon.gdshader,
                  toon_move.gdshader, toon_body.gdshaderinc, toon_common.gdshaderinc, effects.gdshaderinc, ink.gdshader,
                  ink_move.gdshader, ink_body.gdshaderinc, holo.gdshader, holo_move.gdshader, holo_body.gdshaderinc,
                  ground.gdshader, terrain.gdshader, field_marks.gdshaderinc, ground_pattern.gdshaderinc,
                  liquid.gdshader, cloud_piece.gdshader, cloud_lay.gdshader, cloud_low.gdshader,
                  cloud_view.gdshader, cloud_land.gdshader, cloud_walk.gdshader, cloud_draw.gdshader,
-                 cloud_maths.gdshaderinc, meter.gdshader, locked.gdshader,
+                 cloud_math.gdshaderinc, meter.gdshader, locked.gdshader,
                  starmap.gdshader, backdrop.gdshader
 src/game/models/ parts (the model being built, shared helpers and surfaces), then one file of
                  model builders per category: core, resources, army, defense, traps; walls, the wall's own; and
@@ -325,7 +325,7 @@ The split is by judgment required, and by how much context each seat can afford 
   does), and does not write feature code in the main tree: trivial edits only, when spawning an
   agent would cost more than the edit.
 - **`developer`** (Opus) — works in a clone of its own (**Lanes**), implements the brief, runs
-  `tools/gates.sh` at every commit, verifies behaviour through the harness in its clone, updates
+  `tools/gates.sh` at every commit, verifies behavior through the harness in its clone, updates
   the docs the change invalidates, and delivers a patch series on the current `main` with the
   tree it reproduces. Never writes to the main working tree. Plans first only when the brief asks
   (tier A) or when it meets an open decision. **Continue the same agent from plan to
@@ -335,7 +335,7 @@ The split is by judgment required, and by how much context each seat can afford 
   code and the brief, never the developer's conclusions.
 - **`scout`** / **`researcher`** (Sonnet) — read-only codebase lookups (including engine
   signatures from `.godot-api/`) and outside research (Godot 4.7 docs and issues, Nakama). Neither
-  runs Godot. A load-bearing research fact (an engine behaviour, an API shape) is verified by Opus
+  runs Godot. A load-bearing research fact (an engine behavior, an API shape) is verified by Opus
   or the coordinator before a decision rests on it.
 
 **Tiers.** Every brief names its tier, which sets the plan and the review:
@@ -348,7 +348,7 @@ The split is by judgment required, and by how much context each seat can afford 
 - **B** — game-layer work (HUD, visuals, camera, input feel, models), tooling and the harness,
   new data entries and balance values. No plan round trip: the brief carries the decisions and
   the developer stops only at an open decision. The targeted review, about thirty minutes: the
-  diff read, the gate run, the changed behaviour driven once in the harness.
+  diff read, the gate run, the changed behavior driven once in the harness.
 - **C** — docs, comments, config. No reviewer: the gate and the coordinator's own read.
 
 Small later-scope items are **batched** by area, up to about five a slice, one commit each, one

@@ -13,8 +13,8 @@ extends HarnessScenario
 ## sticker's edge, as the cards' pictures have it
 ## (picture_edge.gdshader, computed here in exact distances, wider than that shader reaches): a paper
 ## keyline, ink past it and the ink again as the hard shadow; then halved again to the picture's side
-## (Lanczos) and laid in the sheet. The transparent texels carry the ink's colour, so filtering and
-## mipmaps never fringe an edge in another colour. The sheet's white block is the texel HudIcon.Pen
+## (Lanczos) and laid in the sheet. The transparent texels carry the ink's color, so filtering and
+## mipmaps never fringe an edge in another color. The sheet's white block is the texel HudIcon.Pen
 ## draws everything else through.
 ##
 ## The bake depends on the GPU and its driver: rebaked on another machine the sheet comes out a little
@@ -217,8 +217,8 @@ func _picture(main: MainScript, name: String, tier: int) -> Image:
 	var pad := float(look["keyline"]) + float(look["ink"]) + maxf(shadow.x, shadow.y) + float(look["ink_line"]) + 1.0
 	var extent := high - low
 	camera.size = maxf(extent.x, extent.y) * side / (side - 2.0 * pad)
-	var centre := (low + high) / 2.0
-	camera.position = view.x * centre.x + view.y * centre.y + view.z * DISTANCE
+	var center := (low + high) / 2.0
+	camera.position = view.x * center.x + view.y * center.y + view.z * DISTANCE
 	await frames(4)
 	var image := viewport.get_texture().get_image()
 	viewport.queue_free()
@@ -232,7 +232,7 @@ func _picture(main: MainScript, name: String, tier: int) -> Image:
 	edged.resize(side, side, Image.INTERPOLATE_LANCZOS)
 	edged = _sharpened(edged, float(look["sharpen"]))
 	# Lanczos rings a little past the edge: no texel beyond the silhouette keeps a stray alpha, and
-	# every transparent one carries the ink's colour.
+	# every transparent one carries the ink's color.
 	for y: int in side:
 		for x: int in side:
 			var color := edged.get_pixel(x, y)
@@ -280,7 +280,7 @@ func _ink_holes(image: Image) -> void:
 				image.set_pixel(x, y, Color(Hud.INK, 1.0))
 
 
-## Clears the ink of `image` that lies more than `reach` texels from any coloured part: a model's ink
+## Clears the ink of `image` that lies more than `reach` texels from any colored part: a model's ink
 ## outline is drawn as a shell round each part, and where a shell's far rim shows past the part it reads as
 ## a stray line or sliver in the sticker's edge; the outline proper, within the ink line's width of its
 ## part, stays.
@@ -300,12 +300,12 @@ func _drop_stray_ink(image: Image, reach: int) -> void:
 				image.set_pixel(x, y, Color(Hud.INK, 0.0))
 
 
-## Whether `texel` is the ink's colour (the outline's), near enough.
+## Whether `texel` is the ink's color (the outline's), near enough.
 func _is_ink(texel: Color) -> bool:
 	return maxf(absf(texel.r - MaterialKit.INK.r), maxf(absf(texel.g - MaterialKit.INK.g), absf(texel.b - MaterialKit.INK.b))) < 0.12
 
 
-## `image` sharpened by `amount`: each texel pushed away from the mean of its 3x3 neighbourhood.
+## `image` sharpened by `amount`: each texel pushed away from the mean of its 3x3 neighborhood.
 func _sharpened(image: Image, amount: float) -> Image:
 	var size := image.get_size()
 	var out := image.duplicate() as Image
@@ -326,7 +326,7 @@ func _sharpened(image: Image, amount: float) -> Image:
 ## `model` (straight alpha) with the sticker's edge under it: paper `keyline` px past its silhouette,
 ## ink `ink` px past that, and the ink shape again offset by `shadow` px; each edge antialiased over its
 ## last pixel, as picture_edge.gdshader draws them; the silhouette first closed by `close` px, and an ink
-## line `line` px round its coloured parts under the model, when given.
+## line `line` px round its colored parts under the model, when given.
 func _edged(model: Image, keyline: float, ink: float, shadow: Vector2i, close: float = 0.0,
 		line: float = 0.0) -> Image:
 	var size := model.get_size()
@@ -337,7 +337,7 @@ func _edged(model: Image, keyline: float, ink: float, shadow: Vector2i, close: f
 	for y: int in size.y:
 		for x: int in size.x:
 			covered[y * size.x + x] = 1 if model.get_pixel(x, y).a > 0.5 else 0
-	# The silhouette's own ink line, `line` texels round the coloured parts, drawn here rather than left to
+	# The silhouette's own ink line, `line` texels round the colored parts, drawn here rather than left to
 	# the model's ink shells, which a small part shows only on some sides and with gaps.
 	var to_body := PackedFloat32Array()
 	if line > 0.0:

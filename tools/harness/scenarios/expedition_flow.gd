@@ -17,7 +17,7 @@ extends HarnessScenario
 ## refused with "Train some units first". Then, given the battle scenario's army at its top levels,
 ## one of the first ability in stock and half of every storage, Attack opens the battle as a rival
 ## colony, bringing the army and the stock: the field's seed the landscape's, drawn in the tapped
-## planet's colours (GroundPalette.of_planet of its target's seed), every defender building
+## planet's colors (GroundPalette.of_planet of its target's seed), every defender building
 ## and the merged walls on MaterialKit.rival, nothing else (units, outlines, rubble, scenery) tinted.
 ## The army is deployed from the middles of the four edges in four waves, sent through
 ## BattleView.script_commands, and run at 2x to its end; the result panel's Return leaves it. Back on
@@ -28,10 +28,10 @@ extends HarnessScenario
 ## snapshot is below the base. A finger held on the world while Expedition is pressed, and lifted
 ## while the map is open, does not stop the first tap on the world after Close. Then the green
 ## faction at Command Center 10: the even field's battle opened and shot at its start, framed on its
-## buildings' middle, then an EMP burst (one in stock) cast on a defence: the disabled defences grey
+## buildings' middle, then an EMP burst (one in stock) cast on a defense: the disabled defenses gray
 ## on disabled_rival and every body still rival, and again once they wake; then left by End; the
 ## practice raid on the template base (Crown) shot the same way, untinted everywhere and in the
-## home's colours; rendered, the
+## home's colors; rendered, the
 ## share of the shots' middles in the green band (GREEN_HUES, saturated), the field's ground and
 ## scenery hidden so only the buildings count, must be at least
 ## GREEN_RATIO times the practice's and GREEN_MARGIN above it, both logged. Last, under a notch-like
@@ -47,7 +47,7 @@ const ARMY := {"ranger": 100, "brawler": 40, "jet_trooper": 20, "hover_tank": 5,
 const LEVEL := 8
 ## The easy band's first field.
 const FIELD := 0
-## The ability cast over the Command Center 10 outpost, to disable and wake its defences.
+## The ability cast over the Command Center 10 outpost, to disable and wake its defenses.
 const EMP := "emp_burst"
 ## The sector's seed, set so the run repeats (the template base's own comes from the clock).
 const SECTOR_SEED := 20261024
@@ -113,7 +113,7 @@ func run(main: MainScript) -> void:
 		"every planet is built (%d fields)" % count)
 	await screenshot("map")
 	# A real touch that goes down on a planet and comes up off it (dragged there) selects nothing.
-	var over := map.planet_centre(1)
+	var over := map.planet_center(1)
 	_touch(main, 0, over, true)
 	await frames(1)
 	var drag := InputEventScreenDrag.new()
@@ -230,7 +230,7 @@ func run(main: MainScript) -> void:
 	var ground := GroundPalette.of_planet(tapped.seed)
 	check(not view.field.palette.home and view.field.palette.field == ground.field and view.field.palette.terrain == ground.terrain
 		and view.field.palette.rock == ground.rock,
-		"the field stands in the tapped planet's colours (%s, its dust %s)" % [tapped.name, ground.field.to_html(false)])
+		"the field stands in the tapped planet's colors (%s, its dust %s)" % [tapped.name, ground.field.to_html(false)])
 	_check_tint(view, true)
 	var attacker: Dictionary = view.battle_setup["attacker"]
 	check(attacker["army"] == ARMY and attacker["abilities"] == {ability: 1}
@@ -366,7 +366,7 @@ func run(main: MainScript) -> void:
 		_check_tint(top, true)
 		await _shoot_outpost(main, top, "top-tinted")
 		tinted = await _green_share(main, top)
-		# An EMP on a defence: the disabled defences grey and still rival, and again once awake.
+		# An EMP on a defense: the disabled defenses gray and still rival, and again once awake.
 		var aim := Vector2i.ZERO
 		for entry: Variant in (top.battle_setup["defender"] as Dictionary)["buildings"]:
 			var building: Dictionary = entry
@@ -375,20 +375,20 @@ func run(main: MainScript) -> void:
 				break
 		var cast := top.cast(EMP, aim)
 		check(cast == "", "an EMP burst is cast over the outpost: '%s'" % cast)
-		var greyed := 0
+		var grayed := 0
 		for i: int in 120:
 			await frames(1)
-			greyed = _disabled_shown(top)
-			if greyed > 0:
+			grayed = _disabled_shown(top)
+			if grayed > 0:
 				break
-		check(greyed > 0, "the EMP disabled %d defences, shown grey" % greyed)
+		check(grayed > 0, "the EMP disabled %d defenses, shown gray" % grayed)
 		_check_tint(top, true)
 		top.speed = 2
 		for i: int in 600:
 			await frames(1)
 			if _disabled_shown(top) == 0:
 				break
-		check(_disabled_shown(top) == 0, "the defences woke")
+		check(_disabled_shown(top) == 0, "the defenses woke")
 		_check_tint(top, true)
 		_finished = false
 		top.finished.connect(func(_s: Dictionary, _r: Dictionary) -> void: _finished = true)
@@ -401,7 +401,7 @@ func run(main: MainScript) -> void:
 	# A practice draws no tint.
 	var error := main.open_battle(main.practice_setup(), BattleView.Mode.PRACTICE)
 	check(error == "" and main.battle != null and not main.battle.rival and main.battle.field.palette.home,
-		"a practice raid opens untinted, in the home's colours")
+		"a practice raid opens untinted, in the home's colors")
 	if main.battle != null:
 		var practice: BattleView = main.battle
 		_check_tint(practice, false)
@@ -503,7 +503,7 @@ func _rival_worn(material: Material) -> bool:
 	if material == MaterialKit.rival() or material == MaterialKit.hit_flash_rival() \
 			or material == MaterialKit.disabled_rival():
 		return true
-	# Or another rival body of the kit (a glint as a light hit lands, a cloaked defence's reveal), or
+	# Or another rival body of the kit (a glint as a light hit lands, a cloaked defense's reveal), or
 	# a held copy of one: the toon or toon_move shader with `rival` on.
 	var held := material as ShaderMaterial
 	return held != null and (held.shader == MaterialKit.TOON_MOVE_SHADER or held.shader == MaterialKit.TOON_SHADER) \
@@ -564,7 +564,7 @@ func _touch(main: MainScript, index: int, point: Vector2, pressed: bool) -> void
 	Input.parse_input_event(touch)
 
 
-## The defences `view` shows disabled now.
+## The defenses `view` shows disabled now.
 func _disabled_shown(view: BattleView) -> int:
 	var shown := 0
 	for id: int in view.sim.building_ids():
@@ -595,14 +595,14 @@ func _settle(map: SystemMap) -> void:
 	await frames(2)
 
 
-## Selects field `index`'s planet, by a real tap at its centre when `tap` (the whole system shown
+## Selects field `index`'s planet, by a real tap at its center when `tap` (the whole system shown
 ## first), else through select(); then waits for its field to be laid out.
 func _select(main: MainScript, map: SystemMap, index: int, tap: bool = false) -> void:
 	var at := _position_of(map, index)
 	if tap:
 		map.show_whole()
 		await frames(2)
-		await tap_screen(main, map.planet_centre(at + 1))
+		await tap_screen(main, map.planet_center(at + 1))
 	else:
 		map.select(at)
 	for i: int in 120:
@@ -622,7 +622,7 @@ func _position_of(map: SystemMap, index: int) -> int:
 	return -1
 
 
-## Every planet's centre on screen, under the header's controls and the hint.
+## Every planet's center on screen, under the header's controls and the hint.
 func _check_planets(main: MainScript, map: SystemMap, what: String) -> void:
 	map.show_whole()
 	var screen := main.get_viewport().get_visible_rect()
@@ -631,9 +631,9 @@ func _check_planets(main: MainScript, map: SystemMap, what: String) -> void:
 		top = maxf(top, control.get_global_rect().end.y)
 	var bad := PackedStringArray()
 	for k: int in map.planet_count():
-		var centre := map.planet_centre(k)
-		if not screen.has_point(centre) or centre.y < top:
-			bad.append("%d %s" % [k, centre])
+		var center := map.planet_center(k)
+		if not screen.has_point(center) or center.y < top:
+			bad.append("%d %s" % [k, center])
 	check(bad.is_empty(), "%s: every planet on screen under the header (off: %s)" % [what, ", ".join(bad)])
 
 

@@ -69,7 +69,7 @@ uniform float features_alpha = 1.0;
 uniform float feature_tall[4];
 uniform float feature_haze[4];
 // How far each far feature is spared the muting, 0 to 1: the galaxies and the world not at all, the
-// comet wholly, so its picture is drawn in its own colours; and, by the same share, drawn once more
+// comet wholly, so its picture is drawn in its own colors; and, by the same share, drawn once more
 // over the clouds, which pass over the others. A plain feature whose picture would be turned past
 // upright (a comet heading left) is mirrored, its rows flipped, so its ice stays on top.
 uniform float feature_plain[4];
@@ -117,11 +117,11 @@ const float GAS_LIFT = 0.6;
 const float GAS_MARGIN = 0.06;
 // How dark the krackle's dots are in a cloud's core: ink over the gas, not holes through it.
 const float KRACKLE_INK = 0.6;
-// How far a far feature's picture is pulled towards the space colour (half that at its brightest), and
-// how far its colours fall towards their grey: muted by distance, under the targets' and the labels'
+// How far a far feature's picture is pulled toward the space color (half that at its brightest), and
+// how far its colors fall toward their gray: muted by distance, under the targets' and the labels'
 // contrast.
 const float FEATURE_MUTE = 0.38;
-const float FEATURE_GREY = 0.2;
+const float FEATURE_GRAY = 0.2;
 // The cool cast a hazed feature takes.
 const vec3 HAZE_COOL = vec3(0.86, 0.94, 1.12);
 // The near layer's drift: its circle's radius (units) and its period (seconds, dividing the hour).
@@ -222,8 +222,8 @@ vec3 star(vec2 q, mat2 px, float cell, float share, vec2 radius, float sparkles,
 		return vec3(0.0);
 	}
 	vec3 g = hash32(c + salt + 71.0);
-	vec2 centre = (c + 0.25 + 0.5 * h.yz) * cell;
-	vec2 to = px * (q - centre) / scale;
+	vec2 center = (c + 0.25 + 0.5 * h.yz) * cell;
+	vec2 to = px * (q - center) / scale;
 	float pick = h.x / share;
 	// Some twinkle: a slow swell and fade of their light.
 	float twinkle = g.z < 0.35 ? 0.72 + 0.28 * sin(anim_time * (0.6 + 1.4 * g.x) + 6.2832 * g.y) : 1.0;
@@ -239,19 +239,19 @@ vec3 star(vec2 q, mat2 px, float cell, float share, vec2 radius, float sparkles,
 	return vec3(light * tone, g.y, 0.0);
 }
 
-// Paints cloud `k` over `colour` at `p` on its plane, with that plane's `n`oise and the world
+// Paints cloud `k` over `color` at `p` on its plane, with that plane's `n`oise and the world
 // units a pixel covers there. A cloud is gas: its tones (outer, middle, core) step inward, but how
-// much of the sky behind it they hide rises from nothing at its edge to its cloud_opacity towards its
+// much of the sky behind it they hide rises from nothing at its edge to its cloud_opacity toward its
 // middle, unevenly (the noise's broad patches thin it here and thicken it there): a halftone of it
 // round its edge, its dots growing inward, then flat steps, so the stars and the layers behind show
 // through its thin parts and no line rings it.
-vec3 cloud(int k, vec3 colour, vec2 p, vec4 n, float unit, vec2 grid, float scale) {
+vec3 cloud(int k, vec3 color, vec2 p, vec4 n, float unit, vec2 grid, float scale) {
 	vec4 shape_of = cloud_shapes[k];
 	vec2 off = p - clouds[k].xy;
 	float radius = clouds[k].z;
 	float bound = radius * shape_of.y * 1.25;
 	if (dot(off, off) > bound * bound) {
-		return colour;
+		return color;
 	}
 	// Into the cloud's own frame: along its long axis, squeezed by its length, bent.
 	vec2 d = off / radius;
@@ -260,7 +260,7 @@ vec3 cloud(int k, vec3 colour, vec2 p, vec4 n, float unit, vec2 grid, float scal
 	d.y += shape_of.z * d.x * d.x;
 	// Past where any noise could lift it to its edge: nothing of this cloud here.
 	if (dot(d, d) > 1.4) {
-		return colour;
+		return color;
 	}
 	float fall = 1.0 - dot(d, d);
 	// The broad billows, and the finer ones more strongly on a ragged cloud.
@@ -273,7 +273,7 @@ vec3 cloud(int k, vec3 colour, vec2 p, vec4 n, float unit, vec2 grid, float scal
 	// nothing whatever the derivative.
 	float width = fwidth(f);
 	if (f < EDGE - GAS_MARGIN) {
-		return colour;
+		return color;
 	}
 	vec3 outer = cloud_outer[k].rgb;
 	vec3 mid_tone = cloud_mid[k].rgb;
@@ -309,9 +309,9 @@ vec3 cloud(int k, vec3 colour, vec2 p, vec4 n, float unit, vec2 grid, float scal
 	alpha = mix(alpha, GAS_STEPS.x, smoothstep(GAS_STIPPLE + 2.0 * GAS_STEP - step_aa, GAS_STIPPLE + 2.0 * GAS_STEP + step_aa,
 		density));
 	alpha *= cloud_opacity[k] * step(EDGE, f);
-	// Thin gas a little lighter, so a dark cloud's veil still shows its colour.
+	// Thin gas a little lighter, so a dark cloud's veil still shows its color.
 	fill = min(fill * (1.0 + GAS_LIFT * (1.0 - alpha)), vec3(1.0));
-	return mix(colour, fill, alpha);
+	return mix(color, fill, alpha);
 }
 
 // The world units a pixel covers on a plane, from its point's rate of change across the screen.
@@ -352,10 +352,10 @@ void fragment() {
 
 	// --- The base: SPACE, with broad patches of the deep tone on the far plane, a halftone at their
 	// edges.
-	vec3 colour = space.rgb;
+	vec3 color = space.rgb;
 	float deep = far_noise.b;
-	colour = mix(colour, space_deep.rgb, dots(grid, smoothstep(0.5, 0.64, deep) * 0.5));
-	colour = mix(colour, space_deep.rgb, step(0.64, deep));
+	color = mix(color, space_deep.rgb, dots(grid, smoothstep(0.5, 0.64, deep) * 0.5));
+	color = mix(color, space_deep.rgb, step(0.64, deep));
 
 	// --- The star river: lifted tone across the far plane, brighter knots along it.
 	float in_river = 0.0;
@@ -365,12 +365,12 @@ void fragment() {
 		float r = 1.0 - abs(off_line) / river.w;
 		in_river = clamp(r, 0.0, 1.0);
 		float lift = RIVER_LIFT;
-		colour = mix(colour, space_lift.rgb, step(0.35, r) * lift);
-		colour = mix(colour, space_lift.rgb, dots(grid, smoothstep(0.0, 0.35, r) * 0.45) * step(r, 0.35) * lift);
+		color = mix(color, space_lift.rgb, step(0.35, r) * lift);
+		color = mix(color, space_lift.rgb, dots(grid, smoothstep(0.0, 0.35, r) * 0.45) * step(r, 0.35) * lift);
 		vec3 bright = mix(space_lift.rgb, star_cool.rgb, 0.18);
 		float knots = r + (far_noise.g - 0.5) * 0.5 + (far_noise.a - 0.5) * 0.3;
-		colour = mix(colour, bright, dots(grid, smoothstep(0.5, 0.72, knots) * 0.6) * step(knots, 0.72) * lift);
-		colour = mix(colour, bright, step(0.72, knots) * lift);
+		color = mix(color, bright, dots(grid, smoothstep(0.5, 0.72, knots) * 0.6) * step(knots, 0.72) * lift);
+		color = mix(color, bright, step(0.72, knots) * lift);
 	}
 
 	// --- Far features: the pictures of the galaxies, the ringed world and the comet, each drawn
@@ -378,9 +378,9 @@ void fragment() {
 	// scale there, sampled with gradients worked out (a pixel's step, no derivative under the branch),
 	// muted by distance. No star of any plane, nor the bright krackle, draws over one
 	// (behind_feature); clouds may pass over them, but for a plain one (feature_plain: the comet),
-	// which is laid over the clouds again below (plain_colour, plain_cover).
+	// which is laid over the clouds again below (plain_color, plain_cover).
 	float behind_feature = 0.0;
-	vec3 plain_colour = vec3(0.0);
+	vec3 plain_color = vec3(0.0);
 	float plain_cover = 0.0;
 	{
 		for (int k = 0; k < 4; k++) {
@@ -408,16 +408,16 @@ void fragment() {
 			if (at.x > 0.0 && at.x < 1.0 && at.y > 0.0 && at.y < 1.0) {
 				vec4 picture = textureGrad(features_sheet, cell.xy + at * cell.zw, grad_x, grad_y);
 				// The brightest parts (a core, a comet's head) muted less, so they still glow; a feature's
-				// haze (a far world's) greys it further, cools it and pulls it further towards the sky.
+				// haze (a far world's) grays it further, cools it and pulls it further toward the sky.
 				float haze = feature_haze[k];
 				float light = dot(picture.rgb, vec3(0.299, 0.587, 0.114));
 				float mute = 1.0 - feature_plain[k];
-				vec3 muted = mix(picture.rgb, vec3(light), (FEATURE_GREY + haze) * mute);
+				vec3 muted = mix(picture.rgb, vec3(light), (FEATURE_GRAY + haze) * mute);
 				muted = mix(muted, muted * HAZE_COOL, haze * 2.0);
 				muted = mix(muted, space.rgb, (FEATURE_MUTE + haze) * mute * (1.0 - 0.5 * smoothstep(0.6, 0.95, light)));
-				colour = mix(colour, muted, picture.a * features_alpha);
+				color = mix(color, muted, picture.a * features_alpha);
 				if (feature_plain[k] > 0.0) {
-					plain_colour = muted;
+					plain_color = muted;
 					plain_cover = picture.a * features_alpha * feature_plain[k];
 				}
 				behind_feature = max(behind_feature, picture.a * features_alpha);
@@ -430,7 +430,7 @@ void fragment() {
 	vec3 s1 = star(far_p, far_px, 0.42, far_share, vec2(0.55, 0.85), 0.0, vec2(0.0), 13.0 + offset.x * 97.0, scale);
 	vec3 s2 = star(far_p, far_px, 1.3, 0.35, vec2(0.7, 1.3), 0.0, vec2(0.0), 29.0 + offset.y * 89.0, scale);
 	float far_light = max(s1.x * 0.6, s2.x * 0.8) * (1.0 - behind_feature);
-	colour = mix(colour, mix(star_cool.rgb, star_warm.rgb, step(0.75, s2.y)), far_light);
+	color = mix(color, mix(star_cool.rgb, star_warm.rgb, step(0.75, s2.y)), far_light);
 	// Smudge galaxies: little tilted ellipses, a brighter core in each.
 	{
 		vec2 gc = floor(far_p / 3.0);
@@ -444,8 +444,8 @@ void fragment() {
 			float e = length(gd / vec2(size, size * mix(0.3, 0.6, gg.z)));
 			vec3 tone = mix(mix(space_lift.rgb, star_warm.rgb, 0.2), mix(space_lift.rgb, star_cool.rgb, 0.2), step(0.5, gg.z));
 			float open_sky = 1.0 - behind_feature;
-			colour = mix(colour, tone, clamp((1.0 - e) * size * 0.5 + 0.5, 0.0, 1.0) * open_sky);
-			colour = mix(colour, star_warm.rgb * 0.7, clamp(1.1 - length(gd), 0.0, 1.0) * open_sky);
+			color = mix(color, tone, clamp((1.0 - e) * size * 0.5 + 0.5, 0.0, 1.0) * open_sky);
+			color = mix(color, star_warm.rgb * 0.7, clamp(1.1 - length(gd), 0.0, 1.0) * open_sky);
 		}
 	}
 
@@ -456,7 +456,7 @@ void fragment() {
 			break;
 		}
 		bool deep = clouds[k].w < 0.5;
-		colour = cloud(k, colour, deep ? deep_p : mid_p, deep ? deep_noise : mid_noise, deep ? deep_unit : mid_unit,
+		color = cloud(k, color, deep ? deep_p : mid_p, deep ? deep_noise : mid_noise, deep ? deep_unit : mid_unit,
 			grid, scale);
 	}
 
@@ -469,12 +469,12 @@ void fragment() {
 		vec3 kh = hash32(kc + 307.0 + offset * 53.0);
 		float kr = cell * (0.08 + 0.32 * kh.z * kh.z) * cluster;
 		float krackle = clamp((kr - length(mid_p - (kc + 0.3 + 0.4 * kh.xy) * cell)) / mid_unit + 0.5, 0.0, 1.0);
-		colour = mix(colour, mix(space_lift.rgb, star_cool.rgb, 0.25 + 0.2 * kh.x), krackle * step(kh.x, 0.75) * (1.0 - behind_feature));
+		color = mix(color, mix(space_lift.rgb, star_cool.rgb, 0.25 + 0.2 * kh.x), krackle * step(kh.x, 0.75) * (1.0 - behind_feature));
 	}
 
 	// --- Mid stars: a few sizes, two tints, some sparkles.
 	vec3 m = star(mid_p, mid_px, 1.1, 0.42, vec2(0.7, 1.6), 0.08, vec2(4.0, 7.0), 47.0 + offset.x * 61.0, scale);
-	colour = mix(colour, mix(star_cool.rgb, star_warm.rgb, step(0.7, m.y)) * 0.9, m.x * (1.0 - behind_feature));
+	color = mix(color, mix(star_cool.rgb, star_warm.rgb, step(0.7, m.y)) * 0.9, m.x * (1.0 - behind_feature));
 
 	// --- The wisps, nearer than the middle stars.
 	for (int k = 0; k < 6; k++) {
@@ -484,28 +484,28 @@ void fragment() {
 		if (k < wisp_first) {
 			continue;
 		}
-		colour = cloud(k, colour, wisp_p, wisp_noise, wisp_unit, grid, scale);
+		color = cloud(k, color, wisp_p, wisp_noise, wisp_unit, grid, scale);
 	}
 
 	// --- The comet once more, over the clouds.
-	colour = mix(colour, plain_colour, plain_cover);
+	color = mix(color, plain_color, plain_cover);
 
 	// --- Near: a few big sparkles with a flat halo.
 	vec2 nc = floor(near_p / 4.5);
 	vec3 nh = hash32(nc + 5.0 + offset * 41.0);
 	if (nh.x < 0.4 && length((nc + 0.5) * 4.5 - clear.xy) > NEAR_CLEAR) {
 		vec3 ng = hash32(nc + 83.0);
-		vec2 centre = (nc + 0.3 + 0.4 * nh.yz) * 4.5;
-		vec2 to = near_px * (near_p - centre) / scale;
+		vec2 center = (nc + 0.3 + 0.4 * nh.yz) * 4.5;
+		vec2 to = near_px * (near_p - center) / scale;
 		float twinkle = 0.8 + 0.2 * sin(anim_time * (0.5 + ng.x) + 6.2832 * ng.y);
 		float arm = mix(9.0, 17.0, ng.z) * twinkle;
 		float halo_r = arm * 0.55;
 		vec3 tint = mix(star_cool.rgb, star_warm.rgb, step(0.65, ng.x));
 		float halo = clamp(halo_r + 0.5 - length(to), 0.0, 1.0);
 		float open_sky = 1.0 - behind_feature;
-		colour = mix(colour, mix(colour, tint, 0.22), halo * open_sky);
-		colour = mix(colour, tint * 0.95, sparkle(to, arm, ng.y > 0.5, 1.8) * open_sky);
+		color = mix(color, mix(color, tint, 0.22), halo * open_sky);
+		color = mix(color, tint * 0.95, sparkle(to, arm, ng.y > 0.5, 1.8) * open_sky);
 	}
 
-	ALBEDO = colour;
+	ALBEDO = color;
 }

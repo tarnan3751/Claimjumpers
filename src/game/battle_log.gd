@@ -9,9 +9,9 @@ extends PanelContainer
 ## - A card, turned one way or the other as the build cards are: on its raid orange header block the
 ##   three stars and the destruction; the name of what was attacked on an ink strip across the
 ##   block's foot; who it is and how long ago; the loot; and Replay, or, for a battle that cannot be
-##   replayed, a greyed Replay beside the reason on an alert red strip.
+##   replayed, a grayed Replay beside the reason on an alert red strip.
 ##   An attack on another player has its header in the players' green, as their planets' labels are, and
-##   its Replay reads LOADING while the battle is fetched (set_fetching). A defence against another player's
+##   its Replay reads LOADING while the battle is fetched (set_fetching). A defense against another player's
 ##   attack has its header in the shield's blue, their name on the strip, the stars they won and what was lost.
 ##   While it can be avenged, Revenge stands beside Replay, in the raids' orange; it reads LOADING while its raider is
 ##   looked at (set_looking), and once it has been taken a strip says so.
@@ -25,13 +25,13 @@ extends PanelContainer
 
 ## Replay pressed on the card of `row`.
 signal replay_pressed(row: BattleLogRow)
-## Revenge pressed on the card of `row`, a defence that can be avenged.
+## Revenge pressed on the card of `row`, a defense that can be avenged.
 signal revenge_pressed(row: BattleLogRow)
 signal closed
 
 const CARD_SIZE := Vector2(288, 224)
 ## A card's variation by its battle's kind (BattleLogRow.Kind, card_variation).
-const CARDS: Array[String] = ["LogCard", "PlayerLogCard", "DefenceLogCard"]
+const CARDS: Array[String] = ["LogCard", "PlayerLogCard", "DefenseLogCard"]
 ## The card's header block, inside its border, and the room at the card's sides.
 const HEADER := 72.0
 const SIDE := 14.0
@@ -83,7 +83,7 @@ var _empty: Control
 var _rows: Array[BattleLogRow] = []
 ## The attack whose battle is being fetched (BattleLogRow.attack_id), "" for none.
 var _fetching: String = ""
-## The defence whose raider is being looked at, "" for none.
+## The defense whose raider is being looked at, "" for none.
 var _looking: String = ""
 ## Per row: its card, its Replay, its Revenge (null for none) and its "ago" words.
 var _card_list: Array[Control] = []
@@ -180,7 +180,7 @@ func _show_replay(i: int) -> void:
 	_replays[i].disabled = fetching or not _rows[i].replayable
 
 
-## The raider of the defence `attack_id` is being looked at, "" for none: its card's Revenge says so and cannot be
+## The raider of the defense `attack_id` is being looked at, "" for none: its card's Revenge says so and cannot be
 ## pressed.
 func set_looking(attack_id: String) -> void:
 	_looking = attack_id
@@ -309,7 +309,7 @@ func _add_card(row: BattleLogRow, alternate: int) -> void:
 	var figures: Dictionary[String, String] = {}
 	for res: String in row.loot:
 		if row.loot[res] != 0:
-			figures[res] = Format.compact(-row.loot[res] if row.kind == BattleLogRow.Kind.DEFENCE else row.loot[res])
+			figures[res] = Format.compact(-row.loot[res] if row.kind == BattleLogRow.Kind.DEFENSE else row.loot[res])
 	var fit := _loot_fit(figures)
 	var loot := _row(face, Rect2(SIDE, LOOT_TOP, CARD_SIZE.x - 2.0 * SIDE, LOOT_HEIGHT), fit[2])
 	_loots.append(loot)
@@ -319,7 +319,7 @@ func _add_card(row: BattleLogRow, alternate: int) -> void:
 		art.add_icon(Hud.spacer(loot, Vector2.ONE * float(fit[1])), res)
 		_label(loot, figures[res], fit[0])
 	if figures.is_empty():
-		_label(loot, "Nothing lost" if row.kind == BattleLogRow.Kind.DEFENCE else "No loot", &"InkCardTime")
+		_label(loot, "Nothing lost" if row.kind == BattleLogRow.Kind.DEFENSE else "No loot", &"InkCardTime")
 
 	var width := CARD_SIZE.x - 2.0 * SIDE - Hud.SHADOW_SMALL.x
 	var avenged := row.revenge == BattleLogRow.Revenge.TAKEN
@@ -401,7 +401,7 @@ static func card_variation(alternate: int, kind: BattleLogRow.Kind = BattleLogRo
 	return StringName("%s%d" % [CARDS[kind], alternate])
 
 
-## A centred row of `separation` over `rect` of `parent`.
+## A centered row of `separation` over `rect` of `parent`.
 func _row(parent: Control, rect: Rect2, separation: int) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE

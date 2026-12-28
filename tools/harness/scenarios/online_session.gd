@@ -6,7 +6,7 @@ extends HarnessScenario
 ## survived the same way. A pause of the app
 ## writes both files and reaches the clock. The files lie
 ## in the run's own directory. Throughout, sampled every frame, neither the game's clock nor one
-## that follows a server without the harness's override ever runs backwards, whichever way the
+## that follows a server without the harness's override ever runs backward, whichever way the
 ## server's time jumps; a server far behind is reported and held.
 ##
 ## Then the backend a run gets: the fake in a debug build, none in a release one, and what
@@ -101,7 +101,7 @@ func run(main: MainScript) -> void:
 	check(asked.size() == 3, "three servers too far behind to wait for were reported (%d)" % asked.size())
 	_free.session_lost()
 	await frames(5)
-	check(_back_steps == 0, "no clock ran backwards (%d)" % _back_steps)
+	check(_back_steps == 0, "no clock ran backward (%d)" % _back_steps)
 
 	say("-- the backend of a build")
 	check(MainScript.backend_choice([], true) == "local", "a debug build takes the fake")

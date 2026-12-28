@@ -1,5 +1,5 @@
 extends TestCase
-## Target selection: units by preference, path or straight distance and id; defences by class,
+## Target selection: units by preference, path or straight distance and id; defenses by class,
 ## range, distance and id, keeping their target.
 
 const Fixtures := preload("res://test/support/fixtures.gd")
@@ -32,7 +32,7 @@ func test_preferences_and_their_fallback() -> void:
 	sim = Fixtures.battle([["command_center", 8, 8], ["wall", 3, 3]], {"hunter": 1, "raider": 1},
 		[Fixtures.deploy(0, "hunter", 0, 0), Fixtures.deploy(0, "raider", 0, 0)])
 	sim.step()
-	assert_eq(sim.unit_target(1), 1, "no defence standing: any building")
+	assert_eq(sim.unit_target(1), 1, "no defense standing: any building")
 	assert_eq(sim.unit_target(2), 1, "no resource building standing: any building")
 
 
@@ -91,7 +91,7 @@ func test_an_unrevealed_sentry_is_the_last_resort() -> void:
 	assert_eq(sim.unit_target(1), 1, "nothing else standing: the unseen sentry")
 
 
-func test_defences_hit_their_class_in_range() -> void:
+func test_defenses_hit_their_class_in_range() -> void:
 	# A turret hits ground only: the drone beside it is left alone, the melee in range is hit.
 	var sim := Fixtures.battle([["command_center", 0, 18], ["turret", 10, 10]], {"drone": 1, "melee": 1},
 		[Fixtures.deploy(0, "drone", 12, 12), Fixtures.deploy(0, "melee", 8, 12)])
@@ -104,7 +104,7 @@ func test_defences_hit_their_class_in_range() -> void:
 	assert_eq(sim.unit_hp(1), 100, "out of range")
 
 
-func test_a_defence_keeps_its_target() -> void:
+func test_a_defense_keeps_its_target() -> void:
 	# The tower hits the nearest unit, then keeps on it while it stays alive and in range, though
 	# another comes nearer.
 	var sim := Fixtures.battle([["command_center", 0, 18], ["tower", 10, 10]], {"hunter": 2},

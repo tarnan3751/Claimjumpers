@@ -3,7 +3,7 @@ extends HarnessScenario
 ## build's Template base (every building at its top level, the Nanite Foundry and the Research Lab
 ## included): the Foundry selected by a tap, its info panel's stock line and Make, which opens the
 ## making page; two abilities queued from their cards, paid for and shown in the queue strip; the
-## newest cancelled from the strip and refunded; the first made into the stock, on its card and on
+## newest canceled from the strip and refunded; the first made into the stock, on its card and on
 ## the stock line. Then the Research Lab: its research page lists the abilities after the units, an
 ## ability's next level researched from its card, paid for and shown on the progress line, and the
 ## level reached. Checks go through BaseState; the screenshots show the look. Each step's sound
@@ -78,10 +78,10 @@ func run(main: MainScript) -> void:
 	heard = heard_counts(main)
 	hud.queue_entry(1).pressed.emit()
 	await frames(2)
-	check_heard(main, heard, &"queue_refund", 1, "the newest cancelled")
+	check_heard(main, heard, &"queue_refund", 1, "the newest canceled")
 	check(state.making_queue_of(foundry.id) == PackedStringArray([FIRST]) and hud.toast_text() == "Refunded"
 		and state.resources["crystal"] - crystal == _make_cost(state, SECOND),
-		"the newest cancelled and refunded %d crystal: %s" % [state.resources["crystal"] - crystal, hud.toast_text()])
+		"the newest canceled and refunded %d crystal: %s" % [state.resources["crystal"] - crystal, hud.toast_text()])
 	heard = heard_counts(main)
 	advance(state.making_seconds_left(foundry.id))
 	await frames(2)

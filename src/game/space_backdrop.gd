@@ -4,11 +4,11 @@ extends RefCounted
 ## splash page's sky in five planes stacked at five depths below the system (LAYER_DEPTHS: near
 ## sparkles, wisps, middle clouds and stars, deep clouds, the far stars and features), so they slide
 ## at their own rates as the view pans and zooms, drawn by backdrop.gdshader on one quad DEPTH below
-## the system's plane, and the colour the system view clears to. One draw,
+## the system's plane, and the color the system view clears to. One draw,
 ## unlit, casting nothing; nothing on it is as bright as a planet's lit side.
 ##
 ## Everything in it that differs from sky to sky comes from a seed through SeededRng: the clouds'
-## count, planes, sizes, shapes, places, colours and densities, whether a star river crosses it and
+## count, planes, sizes, shapes, places, colors and densities, whether a star river crosses it and
 ## where, the far features (spiral galaxies, a ringed world, a comet: which, where and which of their
 ## pictures, src/game/models/sky_features.gd's, baked into FEATURE_SHEET), and the shift of every
 ## layer's stars and noise. The same seed and opening view always give the same sky; set_seed() turns a backdrop to
@@ -46,7 +46,7 @@ const WIDEST_ASPECT := 2.4
 const COVER_ROOM := 6.0
 ## The tiling noise the clouds, the river and the base's patches are shaped from (tools/gen_textures.gd).
 const NOISE_TEXTURE := "res://assets/textures/space_noise.png"
-## Empty space, the backdrop's base colour and the colour the system view clears to: an indigo of
+## Empty space, the backdrop's base color and the color the system view clears to: an indigo of
 ## the game's violet family, well lighter than the ink rather than the base's near-black sky, so the
 ## planets' ink line shows round them against it, as on a printed page; its deeper patches; the
 ## lifted tone of the river and the far features; the stars' two tints.
@@ -55,7 +55,7 @@ const SPACE_DEEP := Color("1c193f")
 const SPACE_LIFT := Color("332e66")
 const STAR_COOL := Color("b0c8d8")
 const STAR_WARM := Color("d8c49c")
-## The clouds' colour families, each its outer, middle and core tone: magenta, teal, deep blue,
+## The clouds' color families, each its outer, middle and core tone: magenta, teal, deep blue,
 ## ember and green, deep and dark, none in the home planet's violet, the core well under a planet's
 ## lit side so a pale planet on a cloud still stands out.
 const CLOUD_TONES: Array[Array] = [
@@ -81,7 +81,7 @@ const WISP_STRETCH := Vector2(3.0, 4.0)
 ## a camera at the opening framing (about 17 units over the system) against the middle's, so a
 ## cloud of a size, and the clear circle, look alike on the screen on every plane.
 const PLANE_SCALE: Array[float] = [1.48, 1.0, 0.76]
-## How far the deep clouds' tones fall towards SPACE_DEEP, so they sit back.
+## How far the deep clouds' tones fall toward SPACE_DEEP, so they sit back.
 const DEEP_FADE := 0.35
 ## How much of the sky behind it a cloud hides at its densest, the least and the most (it thins to
 ## nothing at its edge).
@@ -459,7 +459,7 @@ static func _apply(material: ShaderMaterial, seed: int, eye: Vector3,
 		tall.append(cell.w * FEATURE_SHEET_SIZE.y / maxf(cell.z * FEATURE_SHEET_SIZE.x, 0.001))
 	material.set_shader_parameter("feature_tall", tall)
 	material.set_shader_parameter("feature_haze", PackedFloat32Array([0.0, 0.0, WORLD_HAZE, 0.0]))
-	# The comet is drawn in its picture's own colours; the galaxies and the world are muted by distance.
+	# The comet is drawn in its picture's own colors; the galaxies and the world are muted by distance.
 	material.set_shader_parameter("feature_plain", PackedFloat32Array([0.0, 0.0, 0.0, 1.0]))
 
 
