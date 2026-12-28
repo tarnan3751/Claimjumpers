@@ -183,20 +183,27 @@ func _base_sync(user_id: String, body: Dictionary, at: int) -> Dictionary:
 		return _status(OnlineApi.SUPERSEDED)
 	if unheard:
 		var due := _has_raids_due(user_id, at)
-		_commit([_own(AttackRules.GUARD, _seen(guard, device, at))], [], at)
-		return _status(OnlineApi.EVENTS, {"events": [_link(user_id, inbox["tied"]["at"])], "more": due})
+		return _heard([_own(AttackRules.GUARD, _seen(guard, device, at))], at,
+			_status(OnlineApi.EVENTS, {"events": [_link(user_id, inbox["tied"]["at"])], "more": due}))
 	if stored["device"] != device and body["rev"] != stored["rev"]:
 		return _status(OnlineApi.CONFLICT)
 	if seq > stored["seq"] or seq < int(stored["seq"]) - (inbox["events"] as Array).size():
 		return _status(OnlineApi.CONFLICT)
 	var more := _has_raids_due(user_id, at)
 	if more or seq < stored["seq"]:
-		_commit([_own(AttackRules.GUARD, _seen(guard, device, at)), _inbox_from(user_id, seq)], [], at)
-		return _status(OnlineApi.EVENTS, {"events": _events_after(user_id, seq), "more": more})
+		return _heard([_own(AttackRules.GUARD, _seen(guard, device, at)), _inbox_from(user_id, seq)], at,
+			_status(OnlineApi.EVENTS, {"events": _events_after(user_id, seq), "more": more}))
 	if upload.is_empty():
-		_commit([_own(AttackRules.GUARD, _seen(guard, device, at)), _inbox_from(user_id, seq)], [], at)
-		return _status(OnlineApi.OK, _standing(user_id, stored["rev"]))
+		return _heard([_own(AttackRules.GUARD, _seen(guard, device, at)), _inbox_from(user_id, seq)], at,
+			_status(OnlineApi.OK, _standing(user_id, stored["rev"])))
 	return _store_upload(user_id, body, at, stored, guard, false)
+
+
+## `answer` to a sync that stores no base, once `writes`, that its device was heard from and what it showed, are in.
+## A device told otherwise would take itself for the active one with no server knowing.
+func _heard(writes: Array, at: int, answer: Dictionary) -> Dictionary:
+	var refused := _commit(writes, [], at)
+	return answer if refused == "" else OnlineHost.failure(refused, "something of the player's changed meanwhile")
 
 
 ## Stores an uploaded base in the place of `stored` ({} for none). One new to the account (`link`) is
@@ -216,7 +223,10 @@ func _store_upload(user_id: String, body: Dictionary, at: int, stored: Dictionar
 	if int(upload["now"]) > at + TimeSource.HOLD_SECONDS:
 		return _rejected(BaseState.ERR_BAD_CLOCK)
 	if link:
-		_abandon_attack(user_id, at)
+		var still_open := _abandon_attack(user_id, at)
+		if still_open != "":
+			# Left open it would end on the new base.
+			return OnlineHost.failure(still_open, "the attack it has open changed meanwhile")
 		guard = _read(AttackRules.GUARD, user_id, user_id)
 	var base := BaseSnapshot.stored(_catalog, upload, rev + 1, body["device"])
 	var state := BaseState.from_dict(_catalog, base)
@@ -347,8 +357,14 @@ func _attack_begin(user_id: String, body: Dictionary, at: int) -> Dictionary:
 	if theirs.is_empty():
 		return OnlineHost.failure(BackendResult.NOT_FOUND, "no such player")
 	var attack_id := "%010d-%s" % [ID_FROM - at, ("%s:%s" % [user_id, body["request_id"]]).md5_text().left(16)]
-	var answer := AttackRules.begin(_catalog, mine, _read(AttackRules.GUARD, user_id, user_id), theirs,
-		_read(AttackRules.GUARD, target, target), attack_id, planet_seed(target), at, _stamp, right["row"])
+	var my_guard := _read(AttackRules.GUARD, user_id, user_id)
+	var their_guard := _read(AttackRules.GUARD, target, target)
+	for held: Dictionary in [my_guard["attacking"], their_guard["lock"]]:
+		if not held.is_empty() and int(held["until"]) <= at and not _read(AttackRules.ATTACKS, held["attack_id"], "").is_empty():
+			# Its closing was refused (_close_late), and this attack's place in the guards is all that leads to it. One
+			# that is gone has nothing left to close, and the new one takes its place.
+			return OnlineHost.failure(BackendResult.CONFLICT, "an attack past its time is still open")
+	var answer := AttackRules.begin(_catalog, mine, my_guard, theirs, their_guard, attack_id, planet_seed(target), at, _stamp, right["row"])
 	if answer["error"] != "":
 		return _rejected(answer["error"])
 	if (right["row"] as Dictionary).is_empty():
@@ -556,7 +572,8 @@ static func _raid_seed(away: Dictionary) -> int:
 
 ## Closes every attack past its time that one of `players` has a part in, and then every one of whoever
 ## else had a part in those, since closing one moves the points of both. The earliest to end goes first,
-## as if each had been closed as its time came.
+## as if each had been closed as its time came. One whose closing is refused, another server having changed what it
+## goes by, stays open until the next call that asks.
 func _close_late(players: Array, at: int) -> void:
 	var waiting := players.duplicate()
 	var seen := {}
@@ -582,20 +599,21 @@ func _close_late(players: Array, at: int) -> void:
 		_close_with(AttackRules.expire, late[id], at)
 
 
-## Ends the attack a player has open, if any, their base being about to be replaced.
-func _abandon_attack(user_id: String, at: int) -> void:
+## Ends the attack a player has open, if any, their base being about to be replaced; "" or why it is open still.
+func _abandon_attack(user_id: String, at: int) -> String:
 	var held: Dictionary = _read(AttackRules.GUARD, user_id, user_id).get("attacking", {})
 	if not held.is_empty():
 		var attack := _read(AttackRules.ATTACKS, held["attack_id"], "")
 		if not attack.is_empty():
-			_close_with(AttackRules.abandon, attack, at)
+			return _close_with(AttackRules.abandon, attack, at)
+	return ""
 
 
-## Closes an attack nobody fought by `rule`, AttackRules.expire or abandon.
-func _close_with(rule: Callable, attack: Dictionary, at: int) -> void:
+## Closes an attack nobody fought by `rule`, AttackRules.expire or abandon; "" or why it was not stored.
+func _close_with(rule: Callable, attack: Dictionary, at: int) -> String:
 	var mine: String = attack["attacker"]
 	var theirs: String = attack["defender"]
-	_close(attack, rule.call(_catalog, attack, _read(AttackRules.PLAYER, mine, mine), _read(AttackRules.PLAYER, theirs, theirs),
+	return _close(attack, rule.call(_catalog, attack, _read(AttackRules.PLAYER, mine, mine), _read(AttackRules.PLAYER, theirs, theirs),
 		_read(AttackRules.GUARD, mine, mine), _read(AttackRules.GUARD, theirs, theirs), at), at)
 
 

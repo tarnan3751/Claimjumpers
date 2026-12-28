@@ -2,6 +2,7 @@ extends TestCase
 ## The online game's server functions, each asked through the host's door by two or three players.
 
 const World := preload("res://test/support/online_world.gd")
+const Between := preload("res://test/support/between.gd")
 const Fixtures := preload("res://test/support/fixtures.gd")
 
 var world: World
@@ -551,6 +552,83 @@ func test_a_take_over_ends_the_attack_that_is_open() -> void:
 	assert_eq(world.sync(ann)["status"], OnlineApi.OK)
 	assert_eq(world.bases[ann].online_seq, 0)
 	_same_base(ann)
+
+
+## A guard may name an attack that is there no more: it is over like one that is closed, and the next takes its place.
+func test_a_guard_of_an_attack_that_is_gone_keeps_nobody_from_attacking() -> void:
+	for whose: String in ["the attacker's", "the defender's", "both"]:
+		_new_world()
+		if whose != "the defender's":
+			world.set_guard(ann, {"attacking": {"attack_id": "gone", "until": world.at - 5}})
+		if whose != "the attacker's":
+			world.set_guard(bob, {"lock": {"attacker": ann, "attack_id": "gone", "until": world.at - 5}})
+		var begun := world.begin(ann, bob)
+		assert_true(begun.ok, "%s: %s %s" % [whose, begun.code, begun.message])
+		assert_eq([world.stored("guard", ann, ann)["attacking"]["attack_id"], world.stored("guard", bob, bob)["lock"]["attack_id"]],
+			[begun.payload["attack_id"], begun.payload["attack_id"]], whose)
+		assert_true(world.submit(ann, begun.payload, world.fight(begun.payload)).ok, whose)
+		assert_eq([world.stored("guard", ann, ann)["attacking"], world.stored("guard", bob, bob)["lock"]], [{}, {}], whose)
+
+
+## Another server writes something the ending of that attack goes by, behind each read of the take-over: it is told of a
+## conflict and stores nothing, rather than leave the last base's attack to end on the new one.
+func test_a_take_over_that_cannot_end_the_attack_takes_nothing() -> void:
+	var ticket := world.begin(ann, bob).payload
+	var last: int = world.stored("base", ann, ann)["sector"]["seed"]
+	var fresh := World.base(world.catalog, world.at - 100_001)
+	world.at += 5
+	var take := world.sync_body(ann, {"take_over": true, "base": fresh.to_dict(), "account": "", "seq": 0})
+	take["base"].erase("raids")
+	Between.at_every_read(self, world,
+		func(rpcs: OnlineRpcs) -> Dictionary:
+			var answer := rpcs._call(ann, take, world.at, "base_sync")
+			if not answer["ok"]:
+				assert_eq([answer["code"], world.stored("base", ann, ann)["sector"]["seed"]], [BackendResult.CONFLICT, last])
+			return answer,
+		func(others: OnlineRpcs) -> Dictionary: return others._call(bob, world.sync_body(bob, {"starting": true}), world.at, "base_sync"),
+		func(taken: Dictionary, _theirs: Dictionary, where: String) -> void:
+			assert_eq([taken["payload"]["status"], world.stored("base", ann, ann)["sector"]["seed"]], ["events", fresh.sector.sector_seed], where)
+			assert_eq([world.stored("attacks", ticket["attack_id"], "")["state"], world.stored("guard", ann, ann)["attacking"],
+				world.stored("guard", bob, bob)["lock"]], [AttackRules.EXPIRED, {}, {}], where))
+
+
+## A sync that stores no base still makes its device the active one: that not stored, it is a conflict and no answer
+## that says so.
+func test_a_device_is_the_active_one_once_told_so() -> void:
+	var known := world.stored("base", ann, ann)["rev"] as int
+	world.set_guard(ann, {"shield_until": 0, "last_seen": 0})
+	world.at += 5
+	var body := world.sync_body(ann, {"starting": true, "device": "another", "rev": known})
+	body.erase("base")
+	Between.at_every_read(self, world, func(rpcs: OnlineRpcs) -> Dictionary: return rpcs._call(ann, body, world.at, "base_sync"),
+		func(others: OnlineRpcs) -> Dictionary:
+			world.offer(bob, ann)
+			return others._call(bob, {"request_id": "b", "battle_rules": BattleSim.rules_stamp(world.catalog), "user_id": ann}, world.at, "attack_begin"),
+		func(told: Dictionary, _theirs: Dictionary, where: String) -> void:
+			assert_eq([told["payload"]["status"], world.stored("guard", ann, ann)["device"]], ["ok", "another"], where))
+
+
+## An attack past its time whose closing another server's change was in the way of: no other takes its place in the
+## guards, from where alone it is found and closed.
+func test_an_attack_left_open_is_not_written_over() -> void:
+	world.begin(ann, bob)
+	world.at += 100_000
+	for user: String in [ann, bob]:
+		world.sync_body(user)
+		world.set_guard(user, {"shield_until": 0, "last_seen": world.at})
+	world.set_guard(bob, {"last_seen": 0})
+	world.offer(ann, bob)
+	var again := {"request_id": "a", "battle_rules": BattleSim.rules_stamp(world.catalog), "user_id": bob}
+	Between.at_every_read(self, world, func(rpcs: OnlineRpcs) -> Dictionary: return rpcs._call(ann, again, world.at, "attack_begin"),
+		func(others: OnlineRpcs) -> Dictionary:
+			var card := others._read(AttackRules.PLAYER, bob, bob)
+			card["points"] += 1
+			return {"error": others._commit([OnlineRpcs._own(AttackRules.PLAYER, card)], [], world.at)},
+		func(_begun: Dictionary, _theirs: Dictionary, where: String) -> void:
+			for object: Dictionary in world.host.storage.all(AttackRules.ATTACKS):
+				if object["value"]["state"] == AttackRules.OPEN:
+					assert_eq([world.stored("guard", ann, ann)["attacking"]["attack_id"], world.stored("guard", bob, bob)["lock"]["attack_id"]],
+						[object["key"], object["key"]], where))
 
 
 ## A server whose clock is set back a day between a set and the attack from it, as the fake's is with the

@@ -343,6 +343,10 @@ refusal is `rejected` with the rule's code (`online-rules.md`), an argument of t
   a real server's function then begins again. With the version of the last read a change between two reads would go
   unseen, and what was decided on the first be stored over it. On Nakama a function keeps the versions of its first `storageRead` of each
   object and writes with those.
+- **Nothing is built on what a refused batch left undone.** A take-over whose attack could not be ended takes nothing; a sync
+  that stores no base says how things stand only once its device is noted as the active one; and an attack does not begin over one past
+  its time that is still open, whose place in the guards is the only way to it. Each is a `conflict`. A late closing refused
+  otherwise leaves the attack to the next call.
 - **Closing late attacks.** Nothing runs by itself. An attack past its `expires_at` is closed (`expire`)
   when either player is next touched by any of these calls, before the call goes on, and so is every
   late attack of whoever that touches in turn, the first to end first: closing one moves points.
