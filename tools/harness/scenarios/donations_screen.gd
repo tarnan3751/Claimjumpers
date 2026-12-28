@@ -446,7 +446,7 @@ func _states(where: String) -> void:
 	_hud._base.add_child(_panel)
 	_panel.setup(_main.catalog, _hud.preview())
 	_panel.gift().wanted_pictures.connect(_hud._want_pictures)
-	var alliance := _alliance("a", "The Quiet Foxes", true, 7, 0)
+	var alliance := _alliance("a", "The Night Foxes", true, 7, 0)
 	_panel.set_standing("me", alliance.merged({"role": 2}), [])
 	_panel.show_view(_view(alliance, 7, 0, 2))
 	_panel.tick(now())

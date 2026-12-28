@@ -195,7 +195,7 @@ func _costs() -> void:
 	var host := server_host(_main)
 	var user := _main.state.online_account
 	var channel := _chat()._channel
-	var line := {"kind": "say", "id": "a", "text": "Anyone up for a raid tonight, then?"}
+	var line := {"kind": "say", "id": "a", "text": "anyone raiding tonight? im so bored"}
 	var before := host.to_text().length()
 	host.channels.forget(channel)
 	var bare := host.to_text().length()

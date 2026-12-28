@@ -178,7 +178,7 @@ func _put_out() -> void:
 	say("-- out of the alliance")
 	if _panel.page() != Page.CHAT:
 		await _tap(_panel.tab_button(Page.CHAT))
-	await _type(_chat().field(), "I was just about to")
+	await _type(_chat().field(), "wait I was gonna")
 	await _until(_main, func() -> bool:
 		if not _main.online.alliance.is_empty() and _main.online.is_online() and not _main.online._busy:
 			_main.online.leave_alliance()
@@ -221,7 +221,7 @@ func _states(where: String) -> void:
 	_panel.tick(now())
 	var reads := [0]
 	_panel.chat_read.connect(func() -> void: reads[0] += 1)
-	var alliance := _alliance("a", "The Quiet Foxes", true, 7, 0)
+	var alliance := _alliance("a", "The Night Foxes", true, 7, 0)
 	_panel.set_standing("me", alliance.merged({"role": 2}), [])
 	_panel.show_view(_view(alliance, 7, 0, 2))
 	var none: Array[Dictionary] = []
@@ -253,7 +253,7 @@ func _states(where: String) -> void:
 	await _full(where, reads)
 	await _swipes(where)
 
-	await _type(_chat().field(), "Is anybody awake?")
+	await _type(_chat().field(), "anyone on?")
 	var height := _main.get_viewport().get_visible_rect().size.y * 0.55
 	_panel.lift(height)
 	await frames(3)
@@ -328,7 +328,7 @@ func _full(where: String, reads: Array) -> void:
 	var stood := row.get_global_rect().position.y
 	var read_before: int = reads[0]
 	lines.remove_at(0)
-	lines.append(_line(100, "say", {"name": "NyxHawk", "text": "Down here!"}))
+	lines.append(_line(100, "say", {"name": "NyxHawk", "text": "who needs units?"}))
 	_panel.show_chat(lines, 1, true)
 	await frames(8)
 	check(is_instance_valid(row) and absf(row.get_global_rect().position.y - stood) < 2.0, "what is read stays where it is (%.0f)" % (row.get_global_rect().position.y - stood))
@@ -350,7 +350,7 @@ func _full(where: String, reads: Array) -> void:
 func _swipes(where: String) -> void:
 	var comes := func(step: int, lines: Array[Dictionary], at: int) -> void:
 		if step == at:
-			lines.append(_line(900, "say", {"name": "NyxHawk", "text": "Meanwhile"}))
+			lines.append(_line(900, "say", {"name": "NyxHawk", "text": "back"}))
 			if lines.size() > 100:
 				lines.remove_at(0)
 			_panel.show_chat(lines, 1, true)
@@ -384,7 +384,7 @@ func _swipes(where: String) -> void:
 
 	# A line comes in before one of the player's that failed.
 	lines = _many(40)
-	lines.append(_line(200, "say", {"name": "Me", "mine": true, "text": "Nobody heard this", "state": OnlineChat.FAILED, "reason": "offline"}))
+	lines.append(_line(200, "say", {"name": "Me", "mine": true, "text": "anyone there?", "state": OnlineChat.FAILED, "reason": "offline"}))
 	_panel.show_chat([] as Array[Dictionary], 0, true)
 	_chat().to_foot()
 	_panel.show_chat(lines, 0, true)
@@ -392,7 +392,7 @@ func _swipes(where: String) -> void:
 	_chat().scroller().scroll_vertical = 100
 	await frames(6)
 	check(not _chat().chip().visible, "scrolled up over a failed line")
-	lines.insert(40, _line(150, "say", {"name": "NyxHawk", "text": "I did"}))
+	lines.insert(40, _line(150, "say", {"name": "NyxHawk", "text": "yep"}))
 	_panel.show_chat(lines, 1, true)
 	await frames(6)
 	check(_chat().chip().visible, "a line that comes before it has the chip")
@@ -405,7 +405,7 @@ func _swipes(where: String) -> void:
 
 ## What asks for the foot while the list flies has it, and the list stays there: the chip, a line said, and the tab opened anew.
 func _to_the_foot() -> void:
-	var line := _line(900, "say", {"name": "NyxHawk", "text": "Meanwhile"})
+	var line := _line(900, "say", {"name": "NyxHawk", "text": "back"})
 	var says := func(text: String) -> void: _panel.show_chat(_many(90) + ([_line(901, "say", {"name": "Me", "mine": true, "text": text})] as Array[Dictionary]), 0, true)
 	_panel.said.connect(says)
 	var asks := {
@@ -441,7 +441,7 @@ func _to_the_foot() -> void:
 
 	# Retry takes away the row its finger is on; then a line comes while something else is pressed.
 	var lines := _many(40)
-	lines.append(_line(200, "say", {"name": "Me", "mine": true, "text": "Nobody heard this", "state": OnlineChat.FAILED, "reason": "offline"}))
+	lines.append(_line(200, "say", {"name": "Me", "mine": true, "text": "anyone there?", "state": OnlineChat.FAILED, "reason": "offline"}))
 	_panel.show_chat([] as Array[Dictionary], 0, true)
 	_panel.show_chat(lines, 0, true)
 	await frames(14)
@@ -532,14 +532,14 @@ func _top_row() -> Control:
 ## A room with every kind of line.
 func _busy() -> Array[Dictionary]:
 	return [
-		_line(0, "joined", {"name": "NyxHawk"}), _line(1, "say", {"name": "NyxHawk", "text": "Hello all"}),
+		_line(0, "joined", {"name": "NyxHawk"}), _line(1, "say", {"name": "NyxHawk", "text": "hey all"}),
 		_line(2, "joined", {"name": "KodaAce", "by_name": "FlintDrift"}), _line(3, "promoted", {"name": "NyxHawk", "by_name": "FlintDrift"}),
-		_line(4, "say", {"name": "FlintDrift", "text": "Raid tonight, then? Somebody took half my crystal while I was out."}),
-		_line(5, "waves", {"name": "NyxHawk"}), _line(6, "say", {"name": "Me", "mine": true, "text": "Count me in"}),
+		_line(4, "say", {"name": "FlintDrift", "text": "anyone raiding tonight? got hit while I was offline, lost half my crystal"}),
+		_line(5, "waves", {"name": "NyxHawk"}), _line(6, "say", {"name": "Me", "mine": true, "text": "I'm in"}),
 		_line(7, "kicked", {"name": "PixelOnyx", "by_name": "FlintDrift"}), _line(8, "leader", {"name": "NyxHawk", "by_name": "FlintDrift"}),
 		_line(9, "left", {"name": "FlintDrift"}), _line(10, "say", {"name": "W".repeat(40), "text": ("Long lines wrap where they must. ".repeat(8)).left(160)}),
-		_line(11, "say", {"name": "Me", "mine": true, "text": "Too fast for you?", "state": OnlineChat.FAILED, "reason": "too_fast"}),
-		_line(12, "say", {"name": "Me", "mine": true, "text": "On its way", "state": OnlineChat.SENDING}),
+		_line(11, "say", {"name": "Me", "mine": true, "text": "one sec", "state": OnlineChat.FAILED, "reason": "too_fast"}),
+		_line(12, "say", {"name": "Me", "mine": true, "text": "ok going now", "state": OnlineChat.SENDING}),
 	] as Array[Dictionary]
 
 

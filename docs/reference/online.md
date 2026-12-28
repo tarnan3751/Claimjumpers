@@ -886,7 +886,7 @@ In an alliance a sync brings 0.3 KB more, and takes the host 0.1 ms more, with a
 alliances add 31 KB to the fake's file, 71 KB for a maxed base alone.
 
 A line of chat of 35 characters is 0.3 KB on the wire and in the file; a page of 25 is 7.5 KB, read in 0.6 ms on the
-main thread, one of 100 is 30 KB and 2.1 ms. On the fake, with a maxed base and a full room (141 KB of file, 30 of
+main thread, one of 100 is 30 KB and 2.1 ms. On the fake, with a maxed base and a full room (145 KB of file, 30 of
 them the room's), a line costs the worker 0.7 ms in all, 0.5 of them the file's writing. Coming into the room is
 two requests a session; an idle chat makes none and costs nothing a frame.
 
