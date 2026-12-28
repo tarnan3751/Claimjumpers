@@ -1038,21 +1038,21 @@ which stops every touch, as the defence report does. The League button opens it,
 **The player's standing**, at the left, 300 wide, from their card (`Hud.set_league`, `OnlineClient.player`): "LEAGUE"; the
 league's mark and its name in yellow (`InfoName`); their points (`BattleFigure`); a slanted meter filled in yellow
 (`LeagueFill`) from where this league starts to where the next one does, and "100 points to Prospector" under it, or
-"The highest league" and no meter; "WIN BONUS", what a won attack already pays in this one, "2% of your storage for three
-stars", and what the next one would, "Next league, Prospector: 3%",
-nothing in the highest; and their place, "PLACE 30".
+"Highest league" and no meter; "WIN BONUS", what a won attack already pays in this one, "Up to 2% of your storage
+capacity", and what the next one would, "Prospector league: up to 3%",
+nothing in the highest; and their place, "RANK 30".
 
-**The board**, at the right (`LeagueRules.board`, `online.md`, **The league's board**): the tabs **Top** and **Around me**, and
+**The board**, at the right (`LeagueRules.board`, `online.md`, **The league's board**): the tabs **Top** and **My rank**, and
 a row a player in a list that scrolls by a drag, 46 tall: their place, name (cut with an ellipsis), Command Center, league
 and points, in the body face on the trough's fill (`LeagueRow`), the player's own in ink on yellow (`LeagueOwnRow`). Top
-opens at its first row, Around me with the player's in the middle; a newer board leaves the list where the player has
+opens at its first row, My rank with the player's in the middle; a newer board leaves the list where the player has
 scrolled it. In the rows' place (`Shown`):
 
 | State | What |
 | --- | --- |
-| `LOADING` | "READING THE LEAGUE", when there is no board yet; an earlier one shows until the new one comes |
-| `FAILED` | "THE LEAGUE COULD NOT BE READ", why (**Online words**), and Retry (cyan, 72 tall). With no session that is at once. It asks again by itself when there is one (`main._ask_for_board`). |
-| `UNRANKED` | "REACH COMMAND CENTER 3 TO STAND IN THE LEAGUE", on Around me for a player below `matchmaking.min_cc`; on Top the standing says it in the place's line, so it is there once |
+| `LOADING` | "LOADING...", when there is no board yet; an earlier one shows until the new one comes |
+| `FAILED` | "COULDN'T LOAD THE LEAGUE", why (**Online words**), and Retry (cyan, 72 tall). With no session that is at once. It asks again by itself when there is one (`main._ask_for_board`). |
+| `UNRANKED` | "REACH COMMAND CENTER 3 TO GET RANKED", on My rank for a player below `matchmaking.min_cc`; on Top the standing says it in the place's line, so it is there once |
 
 Opening it and Retry emit `league_asked`, which asks for a board; `show_board(board)` and `show_failed(why)` answer. After a time
 away it waits for the raids that are due and says nothing of them. It is one of the base's own parts, so a map or a

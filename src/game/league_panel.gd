@@ -33,11 +33,11 @@ const POINTS_WIDTH := 92.0
 const MARK := 40.0
 const METER_HEIGHT := 30.0
 const TAB_SIZES: Array[Vector2] = [Vector2(110, 56), Vector2(180, 56)]
-const TAB_WORDS: Array[String] = ["Top", "Around me"]
+const TAB_WORDS: Array[String] = ["Top", "My rank"]
 const RETRY_SIZE := Vector2(190, 72)
-const LOADING := "Reading the league"
-const FAILED := "The league could not be read"
-const UNRANKED := "Reach Command Center %d\nto stand in the league"
+const LOADING := "Loading..."
+const FAILED := "Couldn't load the league"
+const UNRANKED := "Reach Command Center %d\nto get ranked"
 
 var _catalog: Catalog
 var _player: Dictionary = {}
@@ -112,11 +112,11 @@ func show_standing(player: Dictionary) -> void:
 	_meter.visible = next > 0
 	_fill.size.x = maxf(METER_HEIGHT, (STANDING_WIDTH - Hud.SHADOW_SMALL.x) * float(points - from) / maxi(1, next - from))
 	_next.text = "%s points to %s" % [Format.amount(next - points), LeagueRules.name_of(_catalog, tier + 1)] if next > 0 \
-		else "The highest league"
-	_bonus.text = "%d%% of your storage for three stars" % int(tiers[tier - 1]["bonus_pct"])
+		else "Highest league"
+	_bonus.text = "Up to %d%% of your storage capacity" % int(tiers[tier - 1]["bonus_pct"])
 	_next_bonus.visible = next > 0
 	if next > 0:
-		_next_bonus.text = "Next league, %s: %d%%" % [LeagueRules.name_of(_catalog, tier + 1), int(tiers[tier]["bonus_pct"])]
+		_next_bonus.text = "%s league: up to %d%%" % [LeagueRules.name_of(_catalog, tier + 1), int(tiers[tier]["bonus_pct"])]
 	_show_place()
 
 
@@ -148,7 +148,7 @@ func is_failed() -> bool:
 func _show_place() -> void:
 	var me: Dictionary = _board.get("me", {})
 	_place.visible = not _board.is_empty() and _shown != Shown.UNRANKED
-	_place.text = "Place %s" % Format.amount(int(me["rank"])) if not me.is_empty() else UNRANKED % _least_cc()
+	_place.text = "Rank %s" % Format.amount(int(me["rank"])) if not me.is_empty() else UNRANKED % _least_cc()
 
 
 func _least_cc() -> int:

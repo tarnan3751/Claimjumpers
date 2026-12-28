@@ -78,7 +78,7 @@ func _opened() -> void:
 	await frames(3)
 	_check_card()
 	say("standing: %s" % " | ".join(_panel.standing()))
-	check(_panel.next_bonus() == "Next league, %s: %d%%" % [LeagueRules.name_of(_main.catalog, 2), _main.catalog.online["league"]["tiers"][1]["bonus_pct"]],
+	check(_panel.next_bonus() == "%s league: up to %d%%" % [LeagueRules.name_of(_main.catalog, 2), _main.catalog.online["league"]["tiers"][1]["bonus_pct"]],
 		"and what the next one pays: %s" % _panel.next_bonus())
 	check(_panel.row_texts().size() == OnlineApi.BOARD_TOP, "%d rows from the top" % _panel.row_texts().size())
 	for text: PackedStringArray in _panel.row_texts().slice(0, 3):
@@ -100,7 +100,7 @@ func _opened() -> void:
 	check(not _panel.visible, "closed")
 
 
-## Around me chosen before the first board has come, when the list has never been laid out; and a newer board under a
+## My rank chosen before the first board has come, when the list has never been laid out; and a newer board under a
 ## list the player has scrolled.
 func _while_loading() -> void:
 	say("-- another tab while it waits")
@@ -181,7 +181,7 @@ func _ends() -> void:
 	_panel.show_board({"top": [place, place.merged({"rank": 123456, "user_id": "other", "tier": 2}, true)], "around": [], "me": place})
 	await frames(3)
 	_check_card()
-	check(_panel.standing()[2] == "The highest league" and _panel.standing()[0] == LeagueRules.name_of(_main.catalog, 6), "nothing after the last")
+	check(_panel.standing()[2] == "Highest league" and _panel.standing()[0] == LeagueRules.name_of(_main.catalog, 6), "nothing after the last")
 	check(_panel.next_bonus() == "", "nor another bonus")
 	await screenshot("highest")
 	await _tap(_panel.close_button())
