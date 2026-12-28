@@ -15,7 +15,7 @@ signal closed
 const OVERSCAN := 400.0
 const WIDTH := 640.0
 const TITLE := "While you were away"
-const NOTHING_LOST := "Nothing was taken"
+const NOTHING_LOST := "Nothing lost"
 const LOG_SIZE := Vector2(250, 72)
 const CLOSE_SIZE := Vector2(190, 72)
 const LOOT_ICON := Vector2(34, 34)
@@ -111,7 +111,7 @@ static func count_text(count: int) -> String:
 ## The shield's time left, each second while the report shows; its strip goes as the shield ends.
 func tick(shield_until: int, now: int) -> void:
 	_shield.visible = shield_until > now
-	var text := "Shield up for " + Format.duration(shield_until - now)
+	var text := "Shield: " + Format.duration(shield_until - now)
 	if _shield.visible and _shield_text.text != text:
 		_shield_text.text = text
 

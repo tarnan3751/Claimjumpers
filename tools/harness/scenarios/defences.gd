@@ -131,7 +131,7 @@ func _check_report(rows: Array, lost: Dictionary) -> void:
 		check(lines.has(Format.amount(-lost[res])) if lost[res] > 0 else true, "%d %s lost" % [lost[res], res])
 	check(lines.has(DefenceReport.NOTHING_LOST) == (lost.values().max() == 0), "or nothing at all")
 	var left := _main.online.shield_until - now()
-	check(lines.has("Shield up for " + Format.duration(left)) if left > 0 else not lines[-1].begins_with("Shield"), "the shield: %d s left" % maxi(left, 0))
+	check(lines.has("Shield: " + Format.duration(left)) if left > 0 else not lines[-1].begins_with("Shield"), "the shield: %d s left" % maxi(left, 0))
 	check(_main.online.untold_defences().is_empty(), "and they count as told")
 
 

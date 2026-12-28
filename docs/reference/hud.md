@@ -1019,8 +1019,8 @@ once the player has closed the log or gone elsewhere opens nothing.
 `STOP`, so nothing under it is touched). From the top: "WHILE YOU WERE AWAY" in the panels' name style
 (`InfoName`); "Your base was attacked twice" (`BattleHeading`); what this base lost in all (`lost`,
 `online.md`, **Raids while a player is away**; a log card gives what the raider took, by the server's reckoning), a chip a resource as a
-battle's result has them (`BattleLootChip`, its emblem at 34 px and "-44,473"), or "Nothing was taken"; the
-league points moved on a yellow strip (`ReplayNote`); while a shield stands, "Shield up for 9h 27m" after
+battle's result has them (`BattleLootChip`, its emblem at 34 px and "-44,473"), or "Nothing lost"; the
+league points moved on a yellow strip (`ReplayNote`); while a shield stands, "Shield: 9h 27m" after
 its mark on a paper strip (`ShieldNote`), counted down each second; then Close (paper) and Battle log
 (cyan), 72 tall, which opens the log in its place.
 
