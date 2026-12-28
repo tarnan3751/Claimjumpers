@@ -6,88 +6,88 @@ extends RefCounted
 ## sheet, the system map's status chip, a battle's result.
 
 const REASONS := {
-	"target_shielded": "This player is shielded",
-	"target_under_attack": "This player is under attack",
-	"target_online": "This player is online",
-	"target_out_of_range": "This player is out of range",
-	"target_not_offered": "This player has moved on",
-	"no_such_defence": "That attack is no longer in your log",
-	"revenge_taken": "You have had your revenge",
-	"revenge_over": "It is too late for revenge",
-	"revenge_answered": "A revenge cannot be avenged",
-	"needs_command_center_level": "Your Command Center is too low",
+	"target_shielded": "Player is shielded",
+	"target_under_attack": "Player is under attack",
+	"target_online": "Player is online",
+	"target_out_of_range": "Player's level is out of range",
+	"target_not_offered": "Can't attack this player now",
+	"no_such_defence": "Attack no longer in your log",
+	"revenge_taken": "Revenge already used",
+	"revenge_over": "Revenge expired",
+	"revenge_answered": "Can't avenge a revenge attack",
+	"needs_command_center_level": "Upgrade your Command Center first",
 	"no_army": "Train some units first",
-	"attack_open": "You have an attack under way",
+	"attack_open": "Still confirming your last attack",
 	"base_under_attack": "Your base is under attack",
-	"no_raider": "Nobody can raid your base yet",
-	"own_base": "This is your own base",
-	"wrong_player": "This base is another player's",
-	"no_online_rules": "Online play is not available",
-	"bad_attack_id": "The attack was not accepted",
-	"bad_battle": "The attack was not accepted",
-	"not_expired": "The attack is not over yet",
-	"no_battle": "That battle was never fought",
-	"not_found": "This player is gone",
-	"offline": "The server cannot be reached",
-	"timeout": "The server cannot be reached",
-	"unauthenticated": "The server cannot be reached",
+	"no_raider": "No raiders available",
+	"own_base": "That's your own base",
+	"wrong_player": "Base linked to another account",
+	"no_online_rules": "Online play unavailable",
+	"bad_attack_id": "Couldn't start the attack",
+	"bad_battle": "Couldn't verify the battle",
+	"not_expired": "Attack still in progress",
+	"no_battle": "No replay for this battle",
+	"not_found": "Player not found",
+	"offline": "Can't reach the server",
+	"timeout": "Can't reach the server",
+	"unauthenticated": "Can't reach the server",
 	"update_required": "Update the game to play online",
-	"conflict": "Your online base is another version",
-	"superseded": "Another device is online",
-	"taken_over": "Another base took its place",
-	"no_base": "The server has no base of yours",
-	"bad_base": "The server did not take your base",
-	"bad_clock": "Your base is ahead of the server",
-	"clocks_disagree": "The server's clock and this device's disagree",
+	"conflict": "Your base is out of sync",
+	"superseded": "Signed in on another device",
+	"taken_over": "Your base was replaced",
+	"no_base": "Your base hasn't synced yet",
+	"bad_base": "Couldn't sync your base",
+	"bad_clock": "Check your device's date and time",
+	"clocks_disagree": "Check your device's date and time",
 	"needs_beacon": "Build an Alliance Beacon first",
 	"in_alliance": "Already in an alliance",
-	"not_in_alliance": "You are in no alliance",
-	"no_such_alliance": "That alliance is gone",
-	"bad_name": "That name will not do",
-	"name_taken": "That name is taken",
-	"bad_description": "That description will not do",
-	"refused_words": "That word is not allowed here",
+	"not_in_alliance": "You're not in an alliance",
+	"no_such_alliance": "Alliance not found",
+	"bad_name": "Enter a valid name",
+	"name_taken": "Name already taken",
+	"bad_description": "Description not allowed",
+	"refused_words": "That word isn't allowed",
 	"bad_emblem": "Choose another emblem",
 	"cannot_afford": "Not enough resources",
-	"base_moved_on": "Your base has changed. Try again",
-	"alliance_exists": "That did not work. Try again",
-	"alliance_full": "The alliance is full",
-	"already_asked": "You have asked already",
-	"too_many_requests": "You are asking enough alliances",
-	"alliance_has_too_many_requests": "Too many are asking to join",
-	"no_such_request": "They no longer ask to join",
-	"no_such_member": "They are no longer a member",
-	"not_allowed": "Your role does not allow that",
-	"not_yourself": "Not with yourself",
+	"base_moved_on": "Your base changed. Try again",
+	"alliance_exists": "Couldn't create the alliance. Try again",
+	"alliance_full": "Alliance is full",
+	"already_asked": "Request already sent",
+	"too_many_requests": "Too many pending requests",
+	"alliance_has_too_many_requests": "Their request list is full",
+	"no_such_request": "Request already closed",
+	"no_such_member": "They're no longer a member",
+	"not_allowed": "You don't have permission",
+	"not_yourself": "Can't do that to yourself",
 	"not_an_officer": "Make them an officer first",
-	"last_leader": "Pass the lead first",
-	"bad_role": "There is no such role",
-	"bad_line": "That cannot be written here",
-	"too_fast": "Too fast. Wait a little",
-	"already_sent": "That has been said",
-	"chat_not_open": "The room is not open yet",
-	"asked_lately": "You asked a short while ago",
+	"last_leader": "Make someone else leader first",
+	"bad_role": "That role doesn't exist",
+	"bad_line": "That character isn't allowed",
+	"too_fast": "Sending too fast",
+	"already_sent": "Already sent",
+	"chat_not_open": "Chat isn't ready yet",
+	"asked_lately": "Can't request again yet",
 	"reinforcements_full": "Your Beacon is full",
-	"own_request": "That is your own request",
-	"already_gave": "You have given for this one",
-	"request_full": "There is no room left",
-	"bad_gift": "Choose the units to give",
-	"gift_too_large": "That is more than there is room for",
-	"not_enough_units": "You do not have that many",
-	"units_in_battle": "Those units are in a battle",
-	"gift_on_its_way": "Your last gift is on its way",
+	"own_request": "That's your own request",
+	"already_gave": "You already donated",
+	"request_full": "Request already filled",
+	"bad_gift": "Choose units to donate",
+	"gift_too_large": "Too many units",
+	"not_enough_units": "Not enough units",
+	"units_in_battle": "Those units are in battle",
+	"gift_on_its_way": "Still sending your last donation",
 }
 
 ## What others have done to the player's alliance or to them in it, by the notice (AllianceRules.TOLD_*), with the
 ## alliance's name.
 const NEWS := {
-	"accepted": "You are in %s now",
-	"declined": "%s did not take you in",
-	"kicked": "%s has put you out",
-	"promoted": "You are an officer of %s now",
-	"demoted": "You are no longer an officer of %s",
-	"leader": "You lead %s now",
-	"dissolved": "%s is no more",
+	"accepted": "You joined %s",
+	"declined": "%s declined your request",
+	"kicked": "You were kicked from %s",
+	"promoted": "You're now an officer of %s",
+	"demoted": "You're no longer an officer of %s",
+	"leader": "You're now the leader of %s",
+	"dissolved": "%s was disbanded",
 }
 
 ## How many kinds of a gift's units are named.
@@ -96,12 +96,13 @@ const GIFT_KINDS := 3
 ## Why the sync has stopped, for the system map's chip: what happened, in STOPPED's words or STOPPED_ELSE, and
 ## that the game goes on (STOPPED_STILL).
 const STOPPED := {
-	"conflict": "Your online base is another version",
-	"superseded": "Another device is online",
-	"update_required": "This version is too old",
+	"conflict": "Your base is out of sync",
+	"superseded": "Signed in on another device",
+	"update_required": "Update required",
+	"no_online_rules": "Online play unavailable",
 }
-const STOPPED_ELSE := "The server refused your base"
-const STOPPED_STILL := "You play offline"
+const STOPPED_ELSE := "Couldn't sync your base"
+const STOPPED_STILL := "Playing offline"
 
 
 ## The words for `code`, or `otherwise` for one that has none.
@@ -111,7 +112,7 @@ static func reason(code: String, otherwise: String) -> String:
 
 ## Why something of an alliance's was refused, or could not be had: what is not found there is the alliance.
 static func alliance_reason(code: String) -> String:
-	return reason(AllianceRules.ERR_NO_ALLIANCE if code == BackendResult.NOT_FOUND else code, "That did not work")
+	return reason(AllianceRules.ERR_NO_ALLIANCE if code == BackendResult.NOT_FOUND else code, "Something went wrong")
 
 
 ## A notice about the alliance `name` in words, "" for one this version does not know.
@@ -122,12 +123,12 @@ static func news(kind: String, name: String) -> String:
 ## Who asks to join the player's alliance, by their `names`: one by theirs, several by the first and how many more.
 static func asking(names: PackedStringArray) -> String:
 	var first := RaidTargets.one_line(names[0])
-	return "%s asks to join your alliance" % first if names.size() == 1 else "%s and %d more ask to join" % [first, names.size() - 1]
+	return "%s wants to join your alliance" % first if names.size() == 1 else "%s and %d more want to join" % [first, names.size() - 1]
 
 
 ## Why units were not asked for or given: the request there is none of is the one for units.
 static func donation_reason(code: String) -> String:
-	return "That request is over" if code == AllianceRules.ERR_NO_REQUEST else reason(code, "That did not work")
+	return "Request closed" if code == AllianceRules.ERR_NO_REQUEST else reason(code, "Something went wrong")
 
 
 ## Units in words, the first GIFT_KINDS kinds in the catalog's order and how many more: "3 Rangers and a Titan"; "" for none
@@ -157,22 +158,22 @@ static func chat_line(catalog: Catalog, line: Dictionary, me: String = "") -> St
 	var by := RaidTargets.one_line(str(line.get("by_name", "")))
 	match line["kind"]:
 		ChatRules.JOINED:
-			return "%s joined" % who if by == "" else "%s was let in by %s" % [who, by]
+			return "%s joined" % who if by == "" else "%s was accepted by %s" % [who, by]
 		ChatRules.LEFT:
 			return "%s left" % who
 		ChatRules.KICKED:
-			return "%s was put out by %s" % [who, by]
+			return "%s was kicked by %s" % [who, by]
 		ChatRules.PROMOTED:
-			return "%s is an officer now" % who
+			return "%s is now an officer" % who
 		ChatRules.LEADER:
-			return "%s leads the alliance now" % who
+			return "%s is now the leader" % who
 		ChatRules.ASKS:
-			return "You ask for units" if me != "" and line["user_id"] == me else "%s asks for units" % who
+			return "You requested units" if me != "" and line["user_id"] == me else "%s requested units" % who
 		ChatRules.GAVE:
 			var gift := units(catalog, line.get("units", {}))
 			if gift == "":
 				return ""
-			return "%s gave %s %s" % ["You" if me != "" and line["by"] == me else by, "you" if me != "" and line["user_id"] == me else who, gift]
+			return "%s donated %s to %s" % ["You" if me != "" and line["by"] == me else by, gift, "you" if me != "" and line["user_id"] == me else who]
 	return ""
 
 
@@ -184,8 +185,8 @@ static func no_session(client: OnlineClient) -> String:
 		OnlineClient.Status.ONLINE:
 			return ""
 		OnlineClient.Status.CONNECTING:
-			return "Connecting"
-	return reason(client.offline_reason, "The server cannot be reached")
+			return "Connecting..."
+	return reason(client.offline_reason, "Can't reach the server")
 
 
 ## Why the system map has no players on it, as things stand with `client` at `now`; "" when it has some or
@@ -198,21 +199,21 @@ static func no_players(client: OnlineClient, needs_cc: int, now: int) -> String:
 		OnlineClient.Status.OFF:
 			return ""
 		OnlineClient.Status.CONNECTING:
-			return "Connecting"
+			return "Connecting..."
 		OnlineClient.Status.OFFLINE:
 			return reason(client.offline_reason, "Offline")
 	if not client.targets.is_empty():
 		return ""
 	if needs_cc > 0:
-		return "Players from Command Center %d" % needs_cc
+		return "Reach CC %d to attack players" % needs_cc
 	if client.targets_refresh_at > now:
 		return "New players in %s" % Format.duration(client.targets_refresh_at - now)
-	return "Looking for players"
+	return "Finding players..."
 
 
 ## An attack that came to nothing, and why, for the code `code`, after `between`.
 static func not_counted(code: String, between: String) -> String:
-	return "This attack did not count" + between + reason(code, "The server did not take it")
+	return "This attack didn't count" + between + reason(code, "Something went wrong")
 
 
 ## What the server made of an attack on `opponent` (AttackRules' outcome), in two lines: the battle; the
@@ -222,7 +223,7 @@ static func outcome(catalog: Catalog, opponent: String, settled: Dictionary, gai
 	opponent = RaidTargets.one_line(opponent)
 	var points := "%+d league points" % int(settled["points"])
 	if settled["state"] != AttackRules.SETTLED:
-		return "Attack on %s did not count\n%s" % [opponent, points]
+		return "Attack on %s failed\n%s" % [opponent, points]
 	var stars: int = settled["stars"]
 	var parts := PackedStringArray([points])
 	for res: String in catalog.resources:
@@ -240,7 +241,7 @@ static func shield_cost(catalog: Catalog, shield_until: int, now: int) -> String
 	var after := ShieldRules.after_attacking(catalog, shield_until, now)
 	if after <= now:
 		return "Attacking ends your shield"
-	return "Attacking takes %s off your shield" % Format.duration(shield_until - after)
+	return "Attacking cuts your shield by %s" % Format.duration(shield_until - after)
 
 
 ## What the server gave for an attack by resource, its loot and the league's bonus, whether or not the stores

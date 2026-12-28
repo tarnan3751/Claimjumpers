@@ -111,7 +111,7 @@ func _asks(is_first: bool) -> void:
 	await _until(_main, func() -> bool: return _woken(func() -> bool: return _own_card() != null and _own_card().texts()["amount"].begins_with("0 /") and _own_card().modulate.a == 1.0), "the player's card stands there")
 	var room := DonationRules.capacity(_main.state) - _main.state.reinforcements_used()
 	var said := _own_card().texts()
-	check(said["title"] == "You ask for units" and said["amount"] == "0 / %d" % room and said["time"].ends_with(" left") and not _own_card().give_button().visible,
+	check(said["title"] == "You requested units" and said["amount"] == "0 / %d" % room and said["time"].ends_with(" left") and not _own_card().give_button().visible,
 		"with no Give on it: %s" % str(said))
 	_main._refresh_hud()
 	await _tap(_chat().ask_button())
@@ -131,7 +131,7 @@ func _asks(is_first: bool) -> void:
 	var given := _main.state.reinforcements_used() - before
 	await _until(_main, func() -> bool: return _woken(func() -> bool: return _own_card().texts()["amount"] == "%d / %d" % [given, room]),
 		"the card fills: %s" % _own_card().texts()["amount"])
-	var sentences := _chat().row_texts().filter(func(texts: PackedStringArray) -> bool: return texts[0].contains(" gave you "))
+	var sentences := _chat().row_texts().filter(func(texts: PackedStringArray) -> bool: return texts[0].contains(" donated ") and texts[0].ends_with(" to you"))
 	check(not sentences.is_empty(), "each gift in words: %s" % str(sentences.map(func(texts: PackedStringArray) -> String: return texts[0])))
 	if is_first:
 		_chat().to_foot()
@@ -174,8 +174,8 @@ func _restarts() -> void:
 	await _tap(_hud.alliance_button())
 	await _tap(_panel.tab_button(Page.CHAT))
 	await _until(_main, func() -> bool: return _woken(func() -> bool: return not _chat().cards().is_empty()), "the chat is there")
-	await _until(_main, func() -> bool: return _own_card() != null and _own_card().texts()["title"] == "You ask for units", "with the player's own request theirs")
-	check(_chat().row_texts().any(func(texts: PackedStringArray) -> bool: return texts[0].contains(" gave you ")), "and what they were given")
+	await _until(_main, func() -> bool: return _own_card() != null and _own_card().texts()["title"] == "You requested units", "with the player's own request theirs")
+	check(_chat().row_texts().any(func(texts: PackedStringArray) -> bool: return texts[0].contains(" donated ") and texts[0].ends_with(" to you")), "and what they were given")
 	set_faults(_main, FaultPlan.new())
 	await _synced()
 	await _tap(_panel.close_button())
@@ -383,7 +383,7 @@ func _gives_nearly_all(card: RequestCard) -> void:
 	set_faults(_main, FaultPlan.new())
 	await _synced()
 	check(_main.state.army["ranger"] == 1 and _main.state.army["brawler"] == 0, "two of three rangers and the only brawler are given")
-	var is_told := func(texts: PackedStringArray) -> bool: return texts[0].begins_with("You gave ") and texts[0].ends_with(" 2 Rangers and a Brawler")
+	var is_told := func(texts: PackedStringArray) -> bool: return texts[0].begins_with("You donated 2 Rangers and a Brawler to ")
 	var says := func() -> bool: return _chat().row_texts().any(is_told)
 	await _until(_main, func() -> bool: return _woken(says), "in words")
 
@@ -480,8 +480,8 @@ func _cards(where: String) -> void:
 	var words := cards.map(func(card: RequestCard) -> String: return "Give" if card.give_button().visible else card.texts()["word"])
 	check(words == ["Closed", "Closed", "Filled", "Give", "", "You gave", "Give", ""], "each card as it stands: %s" % str(words))
 	check(cards.all(func(card: RequestCard) -> bool: return card.size.y == cards[0].size.y), "all as tall, whatever they say")
-	check(_chat().row_texts()[8][0] == "FlintDrift gave NyxHawk a Ranger" and _chat().row_texts()[9][0] == "EchoHawk gave NyxHawk 2 Rangers, a Breacher, a Jet Trooper and 3 more"
-		and _chat().row_texts()[6][0] == "NyxHawk gave you 3 Rangers and a Titan", "gifts in words: %s" % str(_chat().row_texts()[9]))
+	check(_chat().row_texts()[8][0] == "FlintDrift donated a Ranger to NyxHawk" and _chat().row_texts()[9][0] == "EchoHawk donated 2 Rangers, a Breacher, a Jet Trooper and 3 more to NyxHawk"
+		and _chat().row_texts()[6][0] == "NyxHawk donated 3 Rangers and a Titan to you", "gifts in words: %s" % str(_chat().row_texts()[9]))
 	await _shot(where, "cards")
 	_chat().scroller().scroll_vertical = 0
 	await frames(6)
@@ -599,7 +599,7 @@ func _sheet(where: String) -> void:
 	_panel.tick(int(other["until"]) - 1)
 	check(sheet.visible, "open to its last second")
 	_panel.tick(int(other["until"]))
-	check(not sheet.visible and _chat().note() == "That request is over", "and then closed: %s" % _chat().note())
+	check(not sheet.visible and _chat().note() == "Request closed", "and then closed: %s" % _chat().note())
 	_panel.tick(now())
 	_panel.show_chat(lines.filter(func(line: Dictionary) -> bool: return line.get("by") != "me"), 0, true)
 	_panel.show_requests([_request("b", 40, 2_000, 0)])
@@ -609,7 +609,7 @@ func _sheet(where: String) -> void:
 	check((sheet.cell("ranger")["more"] as Button).disabled and sheet.texts()[2] == "25 / 25 housing in one gift", "a titan is as much as one may give")
 	await _sheet_shot(where, "sheet-gift")
 	_panel.show_requests([])
-	check(not sheet.visible and _chat().note() == "That request is over", "the request over, the sheet goes and says why: %s" % _chat().note())
+	check(not sheet.visible and _chat().note() == "Request closed", "the request over, the sheet goes and says why: %s" % _chat().note())
 	_panel.set_army({}, _main.state.unit_levels)
 	_panel.show_requests([_request("b", 40, 2_000, 0)])
 	await frames(3)

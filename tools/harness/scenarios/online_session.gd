@@ -52,7 +52,7 @@ func run(main: MainScript) -> void:
 	check(online.status == OnlineClient.Status.OFFLINE, "and there is no server to find")
 	check(OnlineText.no_players(online, 0, now()) == "Offline", "which is all there is to say")
 	online.offline_reason = OnlineApi.ERR_CLOCK
-	check(OnlineText.no_players(online, 0, now()) == "The server's clock and this device's disagree", "unless its clock cannot be right")
+	check(OnlineText.no_players(online, 0, now()) == "Check your device's date and time", "unless its clock cannot be right")
 	var held := main.state.resources.duplicate()
 	var commands: Array[Dictionary] = []
 	main.placement.command_applied.connect(func(command: Dictionary, _at: int) -> void: commands.append(command))

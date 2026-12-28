@@ -1005,8 +1005,8 @@ takes (`BaseState.raid_setup`) and its record whole, as raids load unchecked. It
 view's replay mode (`battle-view.md`, **Replays**); one that cannot is toasted, "That battle can't be
 replayed".
 
-**Revenge pressed** (`main._on_revenge_pressed`): the raider is scouted for it first. Refused, a toast says why ("This
-player is shielded", **Online words**) and the revenge is left. Else the system map opens on their planet, which stands among
+**Revenge pressed** (`main._on_revenge_pressed`): the raider is scouted for it first. Refused, a toast says why ("Player
+is shielded", **Online words**) and the revenge is left. Else the system map opens on their planet, which stands among
 the players offered, in the place of one of them where the map would have more than three
 (`main._show_players`), and selects it (`open(state, quick, wanted)`); the sheet, its scout and Attack go on as for any
 player, the attack beginning as the revenge. Leaving the map comes back to the log, and ends it. An answer that comes
@@ -1133,8 +1133,8 @@ A full room of the longest lines opens in 5 to 6 ms; the frames after, until all
   slanted meter, the time left, and **Give**, or "You gave". All of it is the requests' own state (`ChatPage.show_requests`), by whose and
   of when: a line whose request is no longer among them is a closed card, dim and with a quiet word, "Filled", as far as the gifts among the lines tell, or "Closed". For 20 s (`READ_SECONDS`) one
   just told of is neither, as the requests are read when the line comes. A card is as tall whatever it shows, so one that changes moves nothing.
-- **A gift** is a sentence, "EchoHawk gave NyxHawk 2 Rangers, a Breacher, a Jet Trooper and 3 more": three kinds are named (`GIFT_KINDS`). To the player it says "you":
-  "BoltLark gave you 2 Siege Walkers", "You gave PixelAce 2 Rangers".
+- **A gift** is a sentence, "EchoHawk donated 2 Rangers, a Breacher, a Jet Trooper and 3 more to NyxHawk": three kinds are named (`GIFT_KINDS`). To the player it says "you":
+  "BoltLark donated 2 Siege Walkers to you", "You donated 2 Rangers to PixelAce".
 - **The sheet** (`GiftSheet`, `gift_sheet.gd`) lies over the panel: a cell for each type standing in the army, less what is out on an attack, on its way or in a battle, with its
   picture (`ModelPreview`), the housing one takes and a stepper of 56 px buttons; what is chosen of the room the request has left and of the most in one gift, yellow
   at the limit; Cancel and Give. A step past either limit, or past what there is, cannot be taken. What changes meanwhile is followed: less room is said
@@ -1232,7 +1232,7 @@ place or give it back.
 | Part | Contents |
 | --- | --- |
 | Header | A row 76 tall (`HEADER_HEIGHT`), `MARGIN` in from the safe area's top, left and right: "SYSTEM" in Bangers 42 (2 px spread) in ink (`SectorTitle`) on a slanted paper slab (`SectorTitleBox`: paper, a 4 px ink border, a 5 px hard shadow, -8 degrees, the box turned -2 degrees, `TITLE_TURN`; 16 px of room at the text's sides and 4 above and below its line, so the caps sit clear of the border all round), which reads on the dark of space; then, at the right, **Scan** (`ScanButton`: `ConfirmButton`'s cyan with its band, 56 tall and at least 200 wide, its width fixed at the first open for its widest countdown, each digit tried at every digit, so the header never re-sorts as it counts down, `_fit_scan`; its text 72 px in from its left) with the `scan` sticker (34 px, 30 in from its left, sinking with the button): "SCAN" while a scan is allowed (the first always), else disabled and counting down, "SCAN  3h 00m" (`scan_seconds_left`, `Format.duration`), the mark at 55 % with the text; hidden while the sheet shows; and the close button, the cross (`CloseButton`, `Hud.add_cross`), which leaves the map the way it came. While the sheet shows the header ends left of it. The room between the title and the first button showing is the toast's while the map is open (**Messages**). |
-| Status | A paper chip after the title (`SectorStatus`: a 4 px ink border, a 5 px shadow, slanted; the information mark at 26 px and Bangers 22 in ink) that says why no other players are on the map: "Offline", or why when there is more to say ("The server's clock and this device's disagree"), "Connecting", why the sync stopped and that the game goes on ("Another device is online. You play offline", `OnlineText.STOPPED`), "Players from Command Center 3", "New players in 14m 55s" until the next set is due, "Looking for players" (asked for again every 30 s, `main.PLAYERS_RETRY`) (`OnlineText.no_players`; `set_status(text)`, counted down each second). It is absent while players are offered, in a build with no backend, and while the sheet shows, as Scan is. While it shows, the toast has a row of its own under the header instead of the header's room (`_place_toast`). |
+| Status | A paper chip after the title (`SectorStatus`: a 4 px ink border, a 5 px shadow, slanted; the information mark at 26 px and Bangers 22 in ink) that says why no other players are on the map: "Offline", or why when there is more to say ("Check your device's date and time"), "Connecting...", why the sync stopped and that the game goes on ("Signed in on another device. Playing offline", `OnlineText.STOPPED`), "Reach CC 3 to attack players", "New players in 14m 55s" until the next set is due, "Finding players..." (asked for again every 30 s, `main.PLAYERS_RETRY`) (`OnlineText.no_players`; `set_status(text)`, counted down each second). It is absent while players are offered, in a build with no backend, and while the sheet shows, as Scan is. While it shows, the toast has a row of its own under the header instead of the header's room (`_place_toast`). |
 | Hint | "Scan to refresh: your Command Center has grown" in Bangers 22 in ink (`SectorHintText`) on a yellow caption strip (`SectorHint`: a 4 px ink border, a 5 px shadow, slanted -8 degrees, the box turned -1 degree), under the title at the left, while the sector's snapshot is of a lower Command Center than the base's (`state.sector.cc < state.cc_level()`). |
 | Planets | The scene: the home planet at the centre, a planet a target at its place (**Places**, below), the backdrop behind; panned by a drag, zoomed by a pinch or the wheel about its point (`SystemCamera`). Once the camera rests on a new set's whole framing (or, after the screen is resized or turned, wherever it rests) and the labels have settled round it, the map hands the labels' rectangles and the header's band to `SystemView.fit_sky`, which places the sky's far features clear of them and of the planets as the camera then sees them and fades them in; if the camera has not come to rest on the whole framing `SKY_FIT_WAIT` (0.6 s) after the labels were first laid, they are fitted wherever it rests, and fitted again when it comes back to rest on the whole framing; the map tries the fit every frame it shows (`art-style.md`, **Planets**: the far features). |
 | Labels | A label a planet, following it (below). |
@@ -1490,7 +1490,7 @@ league's mark (the gold chevron turned up) and the points; near, the name (220 p
 online game can give, a rule's, the server's or a call's; `reason(code, otherwise)` reads it. The sheet,
 the toasts and whatever else says why take their words from there, so one code reads the same everywhere
 (`player_targets` checks that each code of the rules has its line, `alliance_screen` those of the alliances). `alliance_reason(code)` is the same for an
-alliance, which is what `not_found` means there; `news(kind, name)` words a notice (`NEWS`: "You are an officer of The Quiet Foxes now"),
+alliance, which is what `not_found` means there; `news(kind, name)` words a notice (`NEWS`: "You're now an officer of The Quiet Foxes"),
 `asking(names)` those who ask to join, and `no_session(client)` why nothing can be asked now.
 
 **Target sheet.** `TargetSheet` (`target_sheet.gd`, a `Control`) is the detail's content and
@@ -1521,7 +1521,7 @@ Back, the minimap greyed, "Not scouted" for the loot and no Attack. Its `audio` 
 hands it its own; without one they are silent). `set_field` takes no index, so a host that hears
 `OutpostLayouts.field_ready(index)` checks that index against the shown target's before calling it.
 While the player's own shield stands, a line over the buttons says what attacking does to it, after the
-shield's mark: "Attacking takes 3h 00m off your shield", or "Attacking ends your shield" with no more than that left
+shield's mark: "Attacking cuts your shield by 3h 00m", or "Attacking ends your shield" with no more than that left
 (`set_shield_cost(text)`, the words `OnlineText.shield_cost`'s, by the rule itself; `main.gd` hands them on as the map opens and each second). The
 sheet of an outpost, or of a player who cannot be scouted, has no such line.
 Queries: `shield_cost()`, `target()`, `field()`, `is_waiting()`, `minimap()`, `stamp()`, `cleared_line()`,
@@ -1799,7 +1799,7 @@ for it (`NOTE_GAP`):
 | --- | --- | --- |
 | Waiting | "Being confirmed..." in ink on paper (`PendingNote`) | the battle's own stars, destruction and loot, its three chips shown even with nothing taken |
 | Settled (`settle(outcome)`) | "+30 league points" on yellow (`ReplayNote`); "The server corrected this: +12 league points" when the server's battle gave something else | the server's stars, destruction and loot, the league's bonus added to it, "LOOT AND LEAGUE BONUS" over it when there is one; corrected, the tiles are the units and abilities the base was charged for |
-| Does not count (`call_off(why)`) | "This attack did not count: Another device is online" in paper on alert red (`AlertNote`); "Too late to count: -14 league points" for one submitted after its time, "The server refused this: ..." for one it could not run | "NO RESULT" on the defeat's banner, no star, "NOTHING TAKEN" over empty chips, "ARMY BACK HOME" over the tiles |
+| Does not count (`call_off(why)`) | "This attack didn't count: Signed in on another device" in paper on alert red (`AlertNote`); "Too late to count: -14 league points" for one submitted after its time, "The server refused this: ..." for one it could not run | "NO RESULT" on the defeat's banner, no star, "NOTHING TAKEN" over empty chips, "ARMY BACK HOME" over the tiles |
 
 Every state fills the same places, the strip one height in all three, so the card does not move when the
 answer comes. Return works in all of them: leaving early loses nothing (`online.md`, **In the game**). In

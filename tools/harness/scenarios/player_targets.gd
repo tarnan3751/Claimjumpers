@@ -371,7 +371,7 @@ func _check_map(main: MainScript) -> void:
 	map.set_scout_failed("p:u-nova", "target_shielded")
 	await _settle(main)
 	check(sheet.has_failed() and not sheet.attack_button().visible and sheet.cleared_line().is_visible_in_tree()
-		and sheet.cleared_line().text == "THIS PLAYER IS SHIELDED", "a failed scout says why, no Attack ('%s')" % sheet.cleared_line().text)
+		and sheet.cleared_line().text == "PLAYER IS SHIELDED", "a failed scout says why, no Attack ('%s')" % sheet.cleared_line().text)
 	_check_sheet(map, "failed")
 	await screenshot("sheet-failed")
 	map.select(_find(map, "p:u-nova"))

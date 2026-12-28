@@ -20,7 +20,7 @@ func run(main: MainScript) -> void:
 	check(main.online.chat.unread() == 0 and main.hud.alliance_badge() == "", "and is read")
 	var user: String = (await hear_other("typing"))["user_id"]
 	main.online.kick_member(user)
-	await _until(main, func() -> bool: return str(_shown(main).back()).contains(" was put out by "), "the other is put out: %s" % str(_shown(main).back()))
+	await _until(main, func() -> bool: return str(_shown(main).back()).contains(" was kicked by "), "the other is put out: %s" % str(_shown(main).back()))
 	await hear_other("out")
 	await _in_step(main, "in step at the end")
 

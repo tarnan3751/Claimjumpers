@@ -20,7 +20,7 @@ func run(main: MainScript) -> void:
 	await _until(main, func() -> bool: return _chat(main).cards().size() == 1 and _chat(main).cards()[0].texts()["amount"] == "0 / 40", "the player's card stands there")
 	await _until(main, func() -> bool: return _chat(main).cards()[0].texts()["amount"] == "13 / 40", "and fills by itself: %s" % _chat(main).cards()[0].texts()["amount"])
 	var last: PackedStringArray = _chat(main).row_texts()[-1]
-	check(last[0].ends_with(" 5 Rangers and a Hover Tank"), "with the gift in words: %s" % last[0])
+	check(last[0].ends_with(" donated 5 Rangers and a Hover Tank to you"), "with the gift in words: %s" % last[0])
 	await _until(main, func() -> bool: return main.state.reinforcements["hover_tank"] == 1, "the units are here")
 	await _tap_on(main, main.hud.alliance().close_button())
 	for id: int in main.state.buildings:

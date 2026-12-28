@@ -341,7 +341,7 @@ func _toasts() -> void:
 		await _until(_main, func() -> bool: return _hud.toast_text() == words, "%s: %s" % [kind, words])
 		await wait_seconds(_main, 0.2)
 		await screenshot("toast-" + kind)
-	check(OnlineText.asking(["A", "B", "C"]) == "A and 2 more ask to join", "several who ask are told of at once")
+	check(OnlineText.asking(["A", "B", "C"]) == "A and 2 more want to join", "several who ask are told of at once")
 	var without := []
 	for key: String in constants:
 		if key.begins_with("ERR_") and not OnlineText.REASONS.has(constants[key]):

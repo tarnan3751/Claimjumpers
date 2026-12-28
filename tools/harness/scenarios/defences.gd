@@ -187,7 +187,7 @@ func _shield() -> void:
 	say("now %s" % hud.shield_text())
 	_main.state.army["ranger"] = 40
 	await _open_sheet()
-	check(_map.sheet().shield_cost() == "Attacking takes 3h 00m off your shield", "the sheet warns: '%s'" % _map.sheet().shield_cost())
+	check(_map.sheet().shield_cost() == "Attacking cuts your shield by 3h 00m", "the sheet warns: '%s'" % _map.sheet().shield_cost())
 	check(not _map.sheet().attack_button().disabled, "and Attack can be pressed")
 	await wait_seconds(_main, 1.0)
 	await screenshot("sheet-shield")

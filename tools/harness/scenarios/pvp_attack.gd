@@ -273,7 +273,7 @@ func _log() -> void:
 		"what is fetched is refused by its own stamp: '%s'" % _main.hud.toast_text())
 	set_server_down(_main, true)
 	await _tap(log.replay_button(0))
-	check(_main.battle == null and _main.hud.toast_text() == "The server cannot be reached" and log.replay_button(0).text == BattleLog.REPLAY,
+	check(_main.battle == null and _main.hud.toast_text() == "Can't reach the server" and log.replay_button(0).text == BattleLog.REPLAY,
 		"with the server gone it says '%s'" % _main.hud.toast_text())
 	set_server_down(_main, false)
 	await _tap(log.close_button())
@@ -292,7 +292,7 @@ func _ran_out() -> void:
 	await _outlast_offer()
 	var before := _snapshot()
 	await _tap(_map.sheet().attack_button())
-	await _until(func() -> bool: return _main.hud.toast_text() == "This player has moved on", "the attack cannot begin")
+	await _until(func() -> bool: return _main.hud.toast_text() == "Can't attack this player now", "the attack cannot begin")
 	check(_main.battle == null and not _map.is_sheet_open() and _map.sheet().attack_button().text == TargetSheet.ATTACK, "the sheet closed")
 	await _idle()
 	check(_players().size() == 3 and _find(target.id) == -1, "other players are offered")
@@ -305,7 +305,7 @@ func _ran_out() -> void:
 	await frames(3)
 	await tap_screen(_main, _map.planet_centre(_players()[0] + 1))
 	await _until(func() -> bool: return _map.sheet().has_failed(), "a scout is refused too")
-	check(_map.sheet().cleared_line().text == "THIS PLAYER HAS MOVED ON", "the sheet says '%s'" % _map.sheet().cleared_line().text)
+	check(_map.sheet().cleared_line().text == "CAN'T ATTACK THIS PLAYER NOW", "the sheet says '%s'" % _map.sheet().cleared_line().text)
 	await screenshot("sheet-moved-on")
 	await _until(func() -> bool: return not _map.is_sheet_open(), "and closes as others come")
 	set_faults(_main, FaultPlan.new())
@@ -314,7 +314,7 @@ func _ran_out() -> void:
 	_main.online.targets = []
 	_main.online.targets_refresh_at = 0
 	_main._show_players()
-	check(_players().is_empty() and _map.status_text() == "Looking for players", "with no answer the map is '%s'" % _map.status_text())
+	check(_players().is_empty() and _map.status_text() == "Finding players...", "with no answer the map is '%s'" % _map.status_text())
 	advance(MainScript.PLAYERS_RETRY)
 	await _until(func() -> bool: return _players().size() == 3 and _map.status_text() == "", "and asks again after a while")
 
@@ -330,7 +330,7 @@ func _used_up() -> void:
 		return
 	_main.online.take_over()
 	await _until(func() -> bool: return _main.battle_hud.is_result_open(), "a take-over ends the battle")
-	check(_main.battle_hud.result_note_text() == "This attack did not count: Another base took its place",
+	check(_main.battle_hud.result_note_text() == "This attack didn't count: Your base was replaced",
 		"and says why: '%s'" % _main.battle_hud.result_note_text())
 	await _tap(_main.battle_hud.return_button())
 	await _idle()
@@ -415,7 +415,7 @@ func _gone_at_the_end() -> void:
 		sent += out[unit]
 	check(sent == FEW and _main.state.army == before["army"], "the base still shows the %d units out on it" % sent)
 	_main._on_player_attack_pressed("p:somebody")
-	check(_main._setting_off == "" and _main.hud.toast_text() == "You have an attack under way", "and no other player can be attacked: '%s'"
+	check(_main._setting_off == "" and _main.hud.toast_text() == "Still confirming your last attack", "and no other player can be attacked: '%s'"
 		% _main.hud.toast_text())
 	_map.select(_open_field())
 	await _until(func() -> bool: return not _map.sheet().is_waiting(), "an outpost is laid out")
@@ -495,14 +495,14 @@ func _stopped() -> void:
 	_main.online.wake()
 	await _until(func() -> bool: return _main.battle_hud.is_result_open(), "the battle ends")
 	await frames(3)
-	check(_main.battle_hud.result_note_text() == "This attack did not count: Another device is online"
+	check(_main.battle_hud.result_note_text() == "This attack didn't count: Signed in on another device"
 		and _main.battle_hud.result_lines()[0] == "NO RESULT", "and says why: %s" % " | ".join(_main.battle_hud.result_lines()))
 	await wait_seconds(_main, 0.3)
 	await screenshot("result-not-counted")
 	await _tap(_main.battle_hud.return_button())
 	check(_main.state.army == before["army"] and _main.state.resources == before["resources"]
 		and _main.state.raids.size() == before["raids"], "nothing of it was applied")
-	check(_players().is_empty() and _map.status_text() == "Another device is online. You play offline", "the map has no players and says '%s'" % _map.status_text())
+	check(_players().is_empty() and _map.status_text() == "Signed in on another device. Playing offline", "the map has no players and says '%s'" % _map.status_text())
 	await wait_seconds(_main, 2.6)
 	await screenshot("map-stopped")
 	# An expedition's toast has its room beside the chip.
@@ -541,7 +541,7 @@ func _restored() -> void:
 	_main.online.wake()
 	await _until(func() -> bool: return _main.battle_hud.is_result_open(), "the battle ends")
 	await wait_seconds(_main, 0.3)
-	check(_main.battle_hud.result_note_text() == "This attack did not count: Your online base is another version", "and says why: '%s'"
+	check(_main.battle_hud.result_note_text() == "This attack didn't count: Your base is out of sync", "and says why: '%s'"
 		% _main.battle_hud.result_note_text())
 	_check_note(_main.get_viewport().get_visible_rect())
 	await screenshot("result-another-version")
@@ -559,7 +559,7 @@ func _restored() -> void:
 		_map.show_whole()
 		await wait_seconds(_main, 0.8)
 		var chip := _map.status_chip().get_global_rect()
-		check(_map.status_text() == "Your online base is another version. You play offline"
+		check(_map.status_text() == "Your base is out of sync. Playing offline"
 			and chip.end.x + SystemMap.TOAST_CLEAR <= _map.scan_button().get_global_rect().position.x,
 			"%s: '%s' ends at %.0f, Scan begins at %.0f" % [shape[2], _map.status_text(), chip.end.x, _map.scan_button().get_global_rect().position.x])
 		await screenshot(shape[2])
