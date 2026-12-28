@@ -17,7 +17,7 @@ const SLOTS_BACK := 24
 const SALT := 0x2C9A71E5
 ## Slots go through these STEP apart, so no line comes again within as many slots as there are lines.
 const STEP := 7
-const LINES := ["hey everyone", "need more metal", "ugh, walls again", "never a free drone",
+const LINES := ["hey everyone", "need more metal", "ugh, walls again", "no free drones again",
 	"one more upgrade and im done", "always out of crystal", "should be working lol", "so quiet today",
 	"phone about to die", "brb", "wish upgrades were faster", "upgrading flak next, hate Gunships",
 	"Turrets in the middle, trust me", "pushing league today", "antimatter takes forever", "silos are full again",

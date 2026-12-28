@@ -477,13 +477,13 @@ func _render_left() -> void:
 		return
 	_emblem.emblem = alliance["emblem"]
 	_name.text = RaidTargets.one_line(alliance["name"])
+	var is_own: bool = alliance["alliance_id"] == _own.get("alliance_id", "")
 	# The numbers of the members beside them, when they are there.
 	var numbers := view if not view.is_empty() else alliance
 	_points.text = "%s points" % Format.amount(int(numbers["points"]))
 	_count.text = "%d of %d members" % [int(numbers["members"]), int(numbers["max_members"])]
-	_who.text = "Open to everyone" if alliance["open"] else "Request only"
+	_who.text = "Open to everyone" if (_is_own_open if is_own else bool(alliance["open"])) else "Request only"
 	_about.text = RaidTargets.one_line(alliance["description"])
-	var is_own: bool = alliance["alliance_id"] == _own.get("alliance_id", "")
 	var has_asked := _requests.has(alliance["alliance_id"])
 	_join.visible = not is_own
 	_leave.visible = is_own

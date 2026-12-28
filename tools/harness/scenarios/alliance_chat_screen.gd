@@ -85,13 +85,13 @@ func _joins_one() -> void:
 func _talks() -> void:
 	say("-- talking")
 	set_faults(_main, FaultPlan.parse("latency=400"))
-	await _says("  Hello   from orbit ")
+	await _says("  hi all,   just joined ")
 	var row := _chat().rows()[-1] as Control
-	check(_said_text(row) == "Hello from orbit" and row.modulate.a < 1.0, "a line stands there at once, dim")
+	check(_said_text(row) == "hi all, just joined" and row.modulate.a < 1.0, "a line stands there at once, dim")
 	check(_chat().field().text == "" and _main.get_viewport().gui_get_focus_owner() == _chat().field(), "the field is empty for the next, and typed in still")
 	await screenshot("sending")
 	await _until(_main, func() -> bool: return (_chat().rows()[-1] as Control).modulate.a == 1.0, "and is said")
-	check(_said_text(_chat().rows()[-1]) == "Hello from orbit", "as it was")
+	check(_said_text(_chat().rows()[-1]) == "hi all, just joined", "as it was")
 	set_faults(_main, FaultPlan.new())
 
 	var refused: Array = _main.catalog.online["alliance"]["refused_words"]

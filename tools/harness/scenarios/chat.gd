@@ -98,10 +98,10 @@ func _joins() -> void:
 
 func _talks() -> void:
 	say("-- talking")
-	var key := _chat().send("  Hello   from orbit ")
+	var key := _chat().send("  hi all,   just joined ")
 	check(_chat().lines()[-1]["state"] == OnlineChat.SENDING, "a line is there at once")
 	await _until(_main, func() -> bool: return _chat().lines()[-1]["state"] == OnlineChat.SAID, "and said")
-	check(_chat().lines()[-1]["key"] == key and _chat().lines()[-1]["text"] == "Hello from orbit", "as it was meant")
+	check(_chat().lines()[-1]["key"] == key and _chat().lines()[-1]["text"] == "hi all, just joined", "as it was meant")
 	var held := _held().size()
 	advance(LATER)
 	await _until(_main, func() -> bool:
