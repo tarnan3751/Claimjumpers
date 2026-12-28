@@ -951,10 +951,14 @@ func _on_replay_ready(replay: Dictionary) -> void:
 		hud.show_message("Replay unavailable", Hud.ToastKind.REFUSAL)
 
 
+## No replay, for `reason`. `not_found` gets the replay's own words, since OnlineText's speak of a player.
 func _on_replay_failed(attack_id: String, reason: String) -> void:
 	if attack_id == _fetching:
 		_fetch_replay("")
-		hud.show_message(OnlineText.reason(reason, "Replay unavailable"), Hud.ToastKind.REFUSAL)
+		var why := "Replay unavailable"
+		if reason != BackendResult.NOT_FOUND:
+			why = OnlineText.reason(reason, why)
+		hud.show_message(why, Hud.ToastKind.REFUSAL)
 
 
 func _load_or_create() -> BaseState:

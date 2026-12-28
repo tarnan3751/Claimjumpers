@@ -855,7 +855,8 @@ the points alone. The battle is not opened again.
 **The Battle log** shows the battles of `battle_log`, attacks and defences, among the base's own raids
 (`hud.md`, **Battle log**). A defence is played again on the player's own base, in its own colours.
 A row says by its `battle_rules` whether the battle can still be replayed. A replay is fetched as it is
-asked for, and its own stamp decides.
+asked for, and its own stamp decides. One the server does not have (`not_found`) says "Replay unavailable", as
+`OnlineText`'s words for that code are a player's.
 
 **Revenge** (`main._revenge`; `hud.md`, **Battle log**). Revenge on a defence's card scouts its raider for it; once that
 is answered the system map opens on them, and every scout of them there and the attack carry the defence's id

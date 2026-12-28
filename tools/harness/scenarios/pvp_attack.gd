@@ -276,6 +276,13 @@ func _log() -> void:
 	check(_main.battle == null and _main.hud.toast_text() == "Can't reach the server" and log.replay_button(0).text == BattleLog.REPLAY,
 		"with the server gone it says '%s'" % _main.hud.toast_text())
 	set_server_down(_main, false)
+	_main._fetch_replay("gone")
+	_main.online.replay_failed.emit("gone", BackendResult.NOT_FOUND)
+	check(_main.hud.toast_text() == "Replay unavailable", "one the server no longer has: '%s'" % _main.hud.toast_text())
+	_main.online.attack_failed.emit(BackendResult.NOT_FOUND)
+	await _until(func() -> bool: return _main.hud.toast_text() == "This attack didn't count\nSomething went wrong",
+		"nor an attack it has no record of")
+	await wait_seconds(_main, 2.6)
 	await _tap(log.close_button())
 	await wait_seconds(_main, Hud.MENU_CLOSE_SECONDS)
 

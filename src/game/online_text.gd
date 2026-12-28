@@ -211,9 +211,11 @@ static func no_players(client: OnlineClient, needs_cc: int, now: int) -> String:
 	return "Finding players..."
 
 
-## An attack that came to nothing, and why, for the code `code`, after `between`.
+## An attack that came to nothing, and why, for the code `code`, after `between`. `not_found` is an attack the server
+## has no record of, and REASONS speaks of a player.
 static func not_counted(code: String, between: String) -> String:
-	return "This attack didn't count" + between + reason(code, "Something went wrong")
+	var why := "Something went wrong"
+	return "This attack didn't count" + between + (why if code == BackendResult.NOT_FOUND else reason(code, why))
 
 
 ## What the server made of an attack on `opponent` (AttackRules' outcome), in two lines: the battle; the
