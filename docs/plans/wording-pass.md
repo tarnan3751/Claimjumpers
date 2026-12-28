@@ -1,24 +1,24 @@
 # The online screens' wording pass
 
 The text added with the online work (PvP, the Battle log, the league, alliances, alliance chat and unit
-donations) read stilted: literary turns of phrase, no contractions, and its own words where every mobile
-strategy game has a standard one ("put out" for kick, "line" for message, "reading" for loading). This pass
-inventoried every player-facing line of that work, rewrote each to standard game wording, had each rewrite
-reviewed line by line, and put the result into the game (2026-12-28).
+donations) sounded stilted. It avoided contractions, used literary phrasing, and made up its own words where
+mobile strategy games already have a standard one ("put out" for kick, "line" for message, "reading" for
+loading). This pass listed every player-facing line of that work, rewrote each in standard game wording,
+reviewed each rewrite line by line, and put the result into the game (2026-12-28). A second read the same day
+changed the spelling to American and reworded four more lines.
 
-**456 lines: 279 rewritten, 166 kept as they were, 11 new.** A kept line is one that already read normally,
-a number format, or a symbol. `\n` in a cell is a line break inside the text; `%s` and `%d` stand for what the
-game fills in (a name, a number, a time).
+**456 lines: 283 rewritten, 162 kept, 11 new.** A kept line already read normally, or is a number format or a
+symbol. `\n` in a cell is a line break inside the text; `%s` and `%d` stand for what the game fills in (a name,
+a number, a time).
 
 ## The voice
 
-- Plain, standard game wording; the fewest words; contractions as people speak.
-- The standard word, even the boring one: Loading, Retry, Cancel, Send, Join, Leave, Kick, Promote, Demote,
-  Disband, Request, Donate, Message, Chat.
-- Buttons are verbs of one or two words. Errors say what is wrong, then what to do only when it helps.
-  Confirmations ask the plain question and state the consequence in one short sentence.
-- Spelling is British for ordinary words, as the game already writes "Defence" ("Colour", "Cancelling...");
-  "Command Center" is a name and stays.
+- Plain, standard game wording, in as few words as possible, with contractions.
+- Use the standard word even when it is boring: Loading, Retry, Cancel, Send, Join, Leave, Kick, Promote,
+  Demote, Disband, Request, Donate, Message, Chat.
+- Buttons are verbs of one or two words. Errors say what is wrong, and what to do only when that helps.
+  Confirmations ask a plain question and give the consequence in one short sentence.
+- American spelling: "Defense", "Color", "Canceling...".
 - ASCII only, three periods for an ellipsis.
 
 ## The words
@@ -56,10 +56,10 @@ One line for every reason the rules or the server can give, the alliance news to
 | A-003 | Scout/attack refused: target sheet strip (upper case), toast from Attack and from Revenge | This player is online | Player is online | rewritten |
 | A-004 | Scout/attack refused: target sheet strip (upper case), toast from Attack and from Revenge | This player is out of range | Player's level is out of range | rewritten |
 | A-005 | Scout/attack refused: target sheet strip (upper case), toast from Attack and from Revenge | This player has moved on | Can't attack this player now | rewritten |
-| A-006 | Toast from Revenge | That attack is no longer in your log | Attack no longer in your log | rewritten |
+| A-006 | Toast from Revenge | That attack is no longer in your log | Revenge no longer available | rewritten |
 | A-007 | Toast from Revenge | You have had your revenge | Revenge already used | rewritten |
 | A-008 | Toast from Revenge | It is too late for revenge | Revenge expired | rewritten |
-| A-009 | Toast from Revenge | A revenge cannot be avenged | Can't avenge a revenge attack | rewritten |
+| A-009 | Toast from Revenge | A revenge cannot be avenged | No revenge on revenge attacks | rewritten |
 | A-010 | Scout/attack refused: target sheet strip (upper case), toast from Attack and from Revenge | Your Command Center is too low | Upgrade your Command Center first | rewritten |
 | A-011 | Toast from Attack | Train some units first | (same) | kept |
 | A-012 | Toast from Attack, Revenge and Donate while an earlier attack is not settled | You have an attack under way | Still confirming your last attack | rewritten |
@@ -90,7 +90,7 @@ One line for every reason the rules or the server can give, the alliance news to
 | A-037 | Toast or list message when an alliance can't be opened | That alliance is gone | Alliance not found | rewritten |
 | A-038 | Create alliance form, reason by the button and under the field (length or characters) | That name will not do | Enter a valid name | rewritten |
 | A-039 | Toast after an alliance action (Create) | That name is taken | Name already taken | rewritten |
-| A-040 | Create alliance form, reason by the button and under the field (length or characters) | That description will not do | Description not allowed | rewritten |
+| A-040 | Create alliance form, reason by the button and under the field (length or characters) | That description will not do | Enter a valid description | rewritten |
 | A-041 | A forbidden word in a name, a description or a chat message | That word is not allowed here | That word isn't allowed | rewritten |
 | A-042 | Toast after an alliance action (Create) | Choose another emblem | (same) | kept |
 | A-043 | Create alliance form | Not enough resources | (same) | kept |
@@ -99,7 +99,7 @@ One line for every reason the rules or the server can give, the alliance news to
 | A-046 | Alliance panel beside Join; toast on Join and Accept | The alliance is full | Alliance is full | rewritten |
 | A-047 | Toast after an alliance action (Request) | You have asked already | Request already sent | rewritten |
 | A-048 | Alliance panel beside Request; toast: the player has reached their own request limit | You are asking enough alliances | Too many pending requests | rewritten |
-| A-049 | Toast after an alliance action (Request: that alliance's list is full) | Too many are asking to join | Their request list is full | rewritten |
+| A-049 | Toast after an alliance action (Request: that alliance's list is full) | Too many are asking to join | That alliance has too many requests | rewritten |
 | A-050 | Toast: an officer answers a request that was withdrawn, or the player cancels one already answered | They no longer ask to join | Request already closed | rewritten |
 | A-051 | Toast after an alliance action (Kick, Promote, Demote) | They are no longer a member | They're no longer a member | rewritten |
 | A-052 | Toast after an alliance action | Your role does not allow that | You don't have permission | rewritten |
@@ -181,7 +181,7 @@ One line for every reason the rules or the server can give, the alliance news to
 
 ## B. Attack flow and base screen
 
-Toasts, the target sheet, the map's labels, the battle result and the deploy bar. `main.gd`, `hud.gd`, `target_sheet.gd`, `system_map.gd`, `battle_hud.gd`. 26 rewritten, 30 kept, 0 new.
+Toasts, the target sheet, the map's labels, the battle result and the deploy bar. `main.gd`, `hud.gd`, `target_sheet.gd`, `system_map.gd`, `battle_hud.gd`. 28 rewritten, 28 kept, 0 new.
 
 | ID | Where it shows | Before | After | |
 |---|---|---|---|---|
@@ -216,9 +216,9 @@ Toasts, the target sheet, the map's labels, the battle result and the deploy bar
 | B-029 | Target sheet, strip on the minimap of a player's base | TIER %d | %s (the league's name in capitals: PROSPECTOR) | rewritten |
 | B-030 | Target sheet, a player's fourth tile, under the figure | League points | (same) | kept |
 | B-031 | Target sheet, an outpost's fourth tile while waiting | Unprotected Storages | (same) | kept |
-| B-032 | Target sheet, tile labels while waiting | Defences / Walls / Storages | (same) | kept |
+| B-032 | Target sheet, tile labels while waiting | Defences / Walls / Storages | Defenses / Walls / Storages | rewritten |
 | B-033 | Target sheet, an outpost's fourth tile | Unprotected Storage / Unprotected Storages | (same) | kept |
-| B-034 | Target sheet, third tile | Defence / Defences, Wall / Walls, Storage / Storages | (same) | kept |
+| B-034 | Target sheet, third tile | Defence / Defences, Wall / Walls, Storage / Storages | Defense / Defenses, Wall / Walls, Storage / Storages | rewritten |
 | B-035 | System map, a player's planet label, second line | CC %d · Tier %d | CC %d · %s (the league's name: CC 10 · Prospector) | rewritten |
 | B-036 | System map, a player's planet label, beside the league mark | %s points | (same) | kept |
 | B-037 | Not drawn: the owner field of a player's target, which no label reads | Player | (same) | kept |
@@ -242,39 +242,39 @@ Toasts, the target sheet, the map's labels, the battle result and the deploy bar
 | B-055 | The same result, heading over the units, which weren't spent | ARMY BACK HOME | ARMY RETURNED | rewritten |
 | B-056 | Result, heading over the units | ARMY DEPLOYED / NO UNITS DEPLOYED | (same) | kept |
 
-## C. Battle log, defence report, league
+## C. Battle log, defense report, league
 
-`battle_log.gd`, `battle_log_row.gd`, `defence_report.gd`, `league_panel.gd`, and the league names in `data/online.json`. 14 rewritten, 35 kept, 0 new.
+`battle_log.gd`, `battle_log_row.gd`, `defence_report.gd`, `league_panel.gd`, and the league names in `data/online.json`. 15 rewritten, 34 kept, 0 new.
 
 | ID | Where it shows | Before | After | |
 |---|---|---|---|---|
 | C-001 | Battle log card, button that plays the battle back | Replay | (same) | kept |
 | C-002 | The same card's Replay (battle being fetched) or Revenge (raider being looked up), disabled | Loading | (same) | kept |
-| C-003 | Card of a defence that can be avenged, button | Revenge | (same) | kept |
+| C-003 | Card of a defense that can be avenged, button | Revenge | (same) | kept |
 | C-004 | The same card once revenge has been used, yellow strip in the button's place | Revenged | Revenge used | rewritten |
 | C-005 | Battle log with no battles, heading | No battles yet | (same) | kept |
-| C-006 | Battle log with no battles, line under the heading | Raid a colony from Expedition and the battle is kept here. | Your attacks and defences will show up here | rewritten |
+| C-006 | Battle log with no battles, line under the heading | Raid a colony from Expedition and the battle is kept here. | Your attacks and defenses will show up here | rewritten |
 | C-007 | Battle log panel, title | Battle log | (same) | kept |
 | C-008 | Card header, destruction figure | %d%% | (same) | kept |
 | C-009 | Card header, word under the figure | destroyed | (same) | kept |
-| C-010 | Defence card, loot row when nothing was lost | Nothing lost | (same) | kept |
+| C-010 | Defense card, loot row when nothing was lost | Nothing lost | (same) | kept |
 | C-011 | Raid or attack card, loot row when nothing was taken | No loot | (same) | kept |
-| C-012 | Red strip beside a greyed Replay: the game's battle rules have changed since, so it can't be replayed | Fought under\nolder rules | Older game\nversion | rewritten |
+| C-012 | Red strip beside a grayed Replay: the game's battle rules have changed since, so it can't be replayed | Fought under\nolder rules | Older game\nversion | rewritten |
 | C-013 | Card line under the opponent's name, tag for a revenge attack (made or received) | Revenge | (same) | kept |
-| C-014 | Same line, tag for an attack on this player's base | Defence | (same) | kept |
+| C-014 | Same line, tag for an attack on this player's base | Defence | Defense | rewritten |
 | C-015 | Same line, tag for this player's attack on another player | Player | Attack | rewritten |
 | C-016 | Same line, tag and league points won or lost | %s · %+d points | (same) | kept |
 | C-017 | Card title of a raid with no colony on record | Enemy base | (same) | kept |
 | C-018 | Card line of a raid, after RaidTargets.OUTPOST_OWNER ("Rival colony", not in this area) | · CC %d | (same) | kept |
-| C-019 | Defence report, title | While you were away | (same) | kept |
-| C-020 | Defence report, in place of the losses | Nothing was taken | Nothing lost | rewritten |
-| C-021 | Defence report, button | Close | (same) | kept |
-| C-022 | Defence report, button that opens the log | Battle log | (same) | kept |
-| C-023 | Defence report, league points won or lost over all the attacks | %+d league points | (same) | kept |
-| C-024 | Defence report, heading line (one attack; the start of the line for more) | Your base was attacked | (same) | kept |
+| C-019 | Defense report, title | While you were away | (same) | kept |
+| C-020 | Defense report, in place of the losses | Nothing was taken | Nothing lost | rewritten |
+| C-021 | Defense report, button | Close | (same) | kept |
+| C-022 | Defense report, button that opens the log | Battle log | (same) | kept |
+| C-023 | Defense report, league points won or lost over all the attacks | %+d league points | (same) | kept |
+| C-024 | Defense report, heading line (one attack; the start of the line for more) | Your base was attacked | (same) | kept |
 | C-025 | Added to C-024 for two attacks | twice | (same) | kept |
 | C-026 | Added to C-024 for three or more attacks | %d times | (same) | kept |
-| C-027 | Defence report, strip with the shield icon, counting down; a duration follows ("9h 27m") | Shield up for | Shield: | rewritten |
+| C-027 | Defense report, strip with the shield icon, counting down; a duration follows ("9h 27m") | Shield up for | Shield: | rewritten |
 | C-028 | League panel, tab with the top players | Top | (same) | kept |
 | C-029 | League panel, tab with the players ranked around this one | Around me | My rank | rewritten |
 | C-030 | League panel while the board loads | Reading the league | Loading... | rewritten |
@@ -300,7 +300,7 @@ Toasts, the target sheet, the map's labels, the battle result and the deploy bar
 
 ## D. Alliance panel
 
-Tabs, buttons, states, dialogs, the create form and settings. `alliance_panel.gd`, `alliance_list.gd`, `alliance_form.gd`, `alliance_link.gd`. 56 rewritten, 37 kept, 0 new.
+Tabs, buttons, states, dialogs, the create form and settings. `alliance_panel.gd`, `alliance_list.gd`, `alliance_form.gd`, `alliance_link.gd`. 57 rewritten, 36 kept, 0 new.
 
 | ID | Where it shows | Before | After | |
 |---|---|---|---|---|
@@ -314,7 +314,7 @@ Tabs, buttons, states, dialogs, the create form and settings. `alliance_panel.gd
 | D-008 | Create tab, name field placeholder | Name | (same) | kept |
 | D-009 | Create and Settings, description field placeholder | What it is about | Description | rewritten |
 | D-010 | Create tab, button that steps the emblem's picture | Mark | Symbol | rewritten |
-| D-011 | Create tab, button that steps the emblem's colour | Colour | (same) | kept |
+| D-011 | Create tab, button that steps the emblem's color | Colour | Color | rewritten |
 | D-012 | Create tab, submit button | Create | (same) | kept |
 | D-013 | Settings tab, submit button | Save | (same) | kept |
 | D-014 | Toast after the leader saves the settings | Saved | (same) | kept |
@@ -342,7 +342,7 @@ Tabs, buttons, states, dialogs, the create form and settings. `alliance_panel.gd
 | D-036 | Left side of the panel for a player in no alliance | You are in no alliance.\n\nFind one to join, or create your own. | You're not in an alliance.\n\nJoin one or create your own. | rewritten |
 | D-037 | Join button while working | Joining | Joining... | rewritten |
 | D-038 | Request button while working | Asking | Requesting... | rewritten |
-| D-039 | Cancel request button while working | Taking back | Cancelling... | rewritten |
+| D-039 | Cancel request button while working | Taking back | Canceling... | rewritten |
 | D-040 | Leave button while working, also after a Disband | Leaving | Leaving... | rewritten |
 | D-041 | Create button while working | Creating | Creating... | rewritten |
 | D-042 | Save button while working | Saving | Saving... | rewritten |
@@ -362,7 +362,7 @@ Tabs, buttons, states, dialogs, the create form and settings. `alliance_panel.gd
 | D-056 | Viewed alliance, main button, closed alliance | Ask to join | Request to join | rewritten |
 | D-057 | Viewed alliance, note above "Cancel request" | You have asked to join | Request sent | rewritten |
 | D-058 | Failed list: what failed, then why | %s\n%s | (same) | kept |
-| D-059 | Confirmation, cancelling button | No | Cancel | rewritten |
+| D-059 | Confirmation, canceling button | No | Cancel | rewritten |
 | D-060 | The only button on the leader's "can't leave" message | Close | (same) | kept |
 | D-061 | Leave confirmation, title (officer or member) | Leave %s? | (same) | kept |
 | D-062 | Leave confirmation, body | You can join again if it takes you. | Open: You can rejoin later. / Request only: You'll need to request to join again. | rewritten |
@@ -396,7 +396,7 @@ Tabs, buttons, states, dialogs, the create form and settings. `alliance_panel.gd
 | D-090 | Viewed alliance, button in the tabs' place | Back | (same) | kept |
 | D-091 | Find tab, search field placeholder | Name of an alliance | Alliance name | rewritten |
 | D-092 | Find tab, search button | Search | (same) | kept |
-| D-093 | Confirmation, cancelling button as built, before D-059 sets it | No | Cancel | rewritten |
+| D-093 | Confirmation, canceling button as built, before D-059 sets it | No | Cancel | rewritten |
 
 ## E. Alliance chat and unit donations
 
@@ -538,34 +538,34 @@ The names, alliance names, descriptions and chat messages of the simulated playe
 | F-090 | A bot's chat message | (new line) | wifi is awful today | new |
 | F-091 | A bot's chat message | (new line) | EMP Burst is underrated | new |
 | F-092 | A bot's chat message | (new line) | too much to upgrade | new |
-| F-093 | A bot's chat message | (new line) | Hover Tanks take ages to train | new |
+| F-093 | A bot's chat message | (new line) | Hover Tanks are so slow to train | new |
 | F-094 | A bot's chat message | (new line) | need a bigger Hangar | new |
 | F-095 | A bot's chat message | (new line) | Breachers just melt walls | new |
 | F-096 | A bot's chat message | (new line) | back | new |
 
-## What the words changed besides themselves
+## Other changes that came with the wording
 
-- **A player's league is shown by its name** on the system map's label and the target sheet, where "Tier 3" stood.
-- **The leave and kick questions follow the alliance's join type**: an open alliance can be rejoined later, a
-  request-only one has to be asked again; the question goes away if the type changes while it is open.
+- **A player's league is shown by name** on the system map's label and the target sheet, in place of "Tier 3".
+- **The leave and kick dialogs depend on the alliance's join type**: an open alliance can be rejoined later, and
+  a request-only one needs a new request. The dialog closes if the type changes while it is open.
 - **A missing replay says "Replay unavailable"**, and an attack the server has no record of says "Something went
-  wrong", where the code they share with a missing player would have said "Player not found".
-- **A sync stopped for want of online rules** has a line of its own, "Online play unavailable".
+  wrong". Both share an error code with a missing player, which would have said "Player not found".
+- **A sync that stops because the server has no online rules** has its own line, "Online play unavailable".
 - **A donation's chat line names the units before the receiver**: "LazyPanda donated 3 Rangers and a Titan to you".
-- **Boxes sized for the new text**: the alliance list's state column (120) and the form's two join types (185 each);
-  Accept (150) and Kick (135) for their "...ing..." forms; the Request button (172) for "Sending..."; the donation
-  sheet's Donate button (228) for "Donating..."; the "New messages" chip, in 20 px type beside the list so that it
-  covers no other member's message; the deploy card's "ALLIED" tag, moved into the gap before its card; a player's
-  league name on the target sheet's strip from a 150 px minimap (an outpost's band keeps 130).
-- **The simulated chat has 33 messages** where it had 23, so the same ones come round less often.
-- **The harness scenarios' own sample text** (the alliances they found, the messages they type) was rewritten the
-  same way, since it stands in the screenshots a review looks at; text that only measures something stayed.
+- **Boxes resized for the new text**: the alliance list's state column (120) and the form's two join types (185
+  each); Accept (150) and Kick (135) for their "...ing..." forms; the Request button (172) for "Sending..."; the
+  donation sheet's Donate button (228) for "Donating..."; the "New messages" chip, in 20 px type beside the list
+  so that it covers no other member's message; the deploy card's "ALLIED" tag, moved into the gap before its
+  card; a player's league name on the target sheet's strip, from a 150 px minimap (an outpost's band keeps 130).
+- **The simulated chat has 33 messages**, up from 23, so they repeat less often.
+- **The harness scenarios' sample text** (the alliances they create, the messages they type) was rewritten the
+  same way, because it appears in the screenshots a review looks at. Text that only measures something stayed.
 
-## Left as it is
+## Not changed
 
-- "Housing needed 0 / 12" with nothing chosen can be read for a moment as "none needed".
-- The "New messages" chip can lie over the end of the player's own long message, as it could before.
+- "Housing needed 0 / 12" with nothing chosen can read for a moment as "none needed".
+- The "New messages" chip can cover the end of the player's own long message, as it could before.
 - "Still confirming your last attack" wraps onto two lines on the donation sheet.
 - The scenarios' hand-written players keep their names (NyxHawk, MossByte, KodaAce).
-- Comments and the reference docs describe the screens in their own prose; only their quotes of on-screen text
-  follow it.
+- Comments and the reference docs describe the screens in their own words; only their quotes of on-screen text
+  were changed.
