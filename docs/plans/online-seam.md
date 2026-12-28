@@ -56,7 +56,7 @@ notifications.
 | 6 | Revenge and the league: the rules, the host's functions and the client's calls; Revenge in the Battle log and the league's screen | Built 2026-12-27 |
 | 7 | Alliances: the rules, the host's functions, the client's calls and the simulated ones; and the alliance's screen | Built 2026-12-27 |
 | 8 | Chat: the rules, the host's channels and their guards, the client's room and the simulated members' talk; and its tab in the alliance's panel | Built 2026-12-27 |
-| 9 | Donations: the rules, the save, the host's functions, the client's calls, the simulated members' and the deploy bar built 2026-12-27; the screen to come | In progress |
+| 9 | Donations: the rules, the save, the host's functions, the client's calls, the simulated members' and the deploy bar; and asking and giving in the chat | Built 2026-12-27 |
 
 Shields come with the simulated raids, which would drain a base without them; chat before donations,
 since a request for units is a message in the alliance's chat.
@@ -452,8 +452,16 @@ open, 25 housing a member may give for one, the largest unit's. And as choices:
   their Beacon's room, 40 at most, every 30 minutes. Over all receivers it is not: whoever goes back each time can give anew
   to each of the 29 others.
 
-Left for later slices: asking and giving on the chat's tab, which passes over the lines of units until it has words for them; what the Beacon holds in the base's own panels; units given to
-defend.
+**On the screen**, the slice's second half (`docs/reference/hud.md`, **Alliance**, **Units**):
+
+- **A request stands where it was made**, among the talk, and is no list of its own: the chat is where it is seen and answered.
+- **Its card never believes its line.** The line says who and when; whether it is open and how full comes from the requests alone.
+- **A card keeps its height**, so requests that fill while the list is scrolled move nothing under a finger.
+- **Asking takes no form**, since a request names no units.
+- **The sheet has steps and no typing**: a gift is at most 25 housing, so a few taps.
+- **The Beacon's panel shows what it holds** only when it holds something.
+
+Left for later slices: a badge for open requests; units given to defend.
 
 ## 13. To check before the adapter
 
