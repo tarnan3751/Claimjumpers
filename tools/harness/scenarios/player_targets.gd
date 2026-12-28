@@ -19,7 +19,7 @@ extends HarnessScenario
 ## built again or the sky's far features moving, each on a planet and a label of their own, a long name
 ## cut short; no label over another. One selected asks for their scout once and waits, Attack disabled;
 ## an answer for another player changes nothing; answered, the sheet shows the loot, the counts, the
-## plan and the tier and points, every part inside it, and Attack emits the player's id and nothing of
+## plan and the league and points, every part inside it, and Attack emits the player's id and nothing of
 ## an outpost's. Tapped again, no second scout. What is under its first construction is not shown.
 ## Another, whose scout fails, shows why with no Attack, with no code as well; selected again they are
 ## scouted again; a base that is not whole fails the scout and a good one after it shows. An outpost
@@ -309,7 +309,7 @@ func _check_map(main: MainScript) -> void:
 			and _body_of(map.view().planets[k - 1]).get_surface_count() == 1,
 			"target %d is a player on a player's planet (%s)" % [k - 1, target.id])
 		var lines := map.label_lines(k)
-		check(lines[0] == target.name.to_upper() and lines[1] == "CC %d · Tier %d" % [target.cc, target.tier]
+		check(lines[0] == target.name.to_upper() and lines[1] == "CC %d · %s" % [target.cc, LeagueRules.name_of(catalog, target.tier)]
 			and lines[2] == "0 skulls" and lines[3] == Format.amount(target.points), "their label says so (%s)" % [lines])
 		check(map.label(k).size.x <= SystemMap.NEAR_NAME + 60.0, "%s: the label is %.0f px wide" % [target.name, map.label(k).size.x])
 		shown += 1 if map.label_shown(k) else 0
@@ -355,7 +355,7 @@ func _check_map(main: MainScript) -> void:
 	var tiles := sheet.tile_texts()
 	check(not sheet.is_waiting() and not sheet.attack_button().disabled and sheet.minimap().drawn() > 0
 		and tiles[0].to_int() > 0 and tiles[6] == "1,385" and tiles[7] == "League points", "the sheet shows the base (%s)" % [tiles])
-	check((sheet.band_tag().visible or sheet.minimap().band_text() == "TIER 3"), "the tier stands where a band does")
+	check((sheet.band_tag().visible or sheet.minimap().band_text() == LeagueRules.name_of(catalog, 3).to_upper()), "the league stands where a band does")
 	_check_sheet(map, "ready")
 	await screenshot("sheet-ready")
 	map.select(long)

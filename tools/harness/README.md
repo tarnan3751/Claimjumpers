@@ -787,7 +787,7 @@ level, 40 seeds each, within 1,400 triangles, two draws and its reach. On the op
 arrive, among them one with a long name, and every outpost keeps its planet's node and place and the sky
 its far features; every player has a label and none lies over another; a player selected asks for one
 scout and waits, an answer for another changes nothing, and answered the sheet shows the loot the sim
-itself counts, the tiles, the tier and the points, and Attack emits the player's id alone; buildings
+itself counts, the tiles, the league and the points, and Attack emits the player's id alone; buildings
 under their first construction are neither counted nor drawn, as the battle lays none out; a scout that
 fails, with a code, none or something that is no string, says so with no Attack, still does after the cards change, and is asked
 again on the next selection; every bad base fails the scout and a good one after it shows; an outpost's

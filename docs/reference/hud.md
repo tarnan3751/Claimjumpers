@@ -1485,7 +1485,7 @@ one who is gone closes it. The sky's far features keep the places the scan's fir
 A player's label is lime (`TargetSheet.PLAYER_COLOR`, `NANITE_GREEN`, which no band wears), as are
 their marker and the slim orbit round their planet. Far, the chip holds the name, cut with an ellipsis past 120 px (`FAR_NAME`), the
 league's mark (the gold chevron turned up) and the points; near, the name (220 px at most,
-`NEAR_NAME`), "CC 7 · Tier 3" and "1,385 points".
+`NEAR_NAME`), "CC 7 · Raider" and "1,385 points".
 
 **Online words.** `OnlineText.REASONS` (`online_text.gd`) is one line in plain words for every code the
 online game can give, a rule's, the server's or a call's; `reason(code, otherwise)` reads it. The sheet,
@@ -1510,7 +1510,7 @@ field)`, the target's index (-1 for a target that is not an outpost) and the fie
 nothing while waiting. Units out on an attack the server has still to settle are not sent to an outpost, and
 with no other Attack is refused, "All units are busy / Still confirming your last attack", or, with none out and some on their way to another member, "All units are busy / Sending your donation..." (the limit
 and its reason: `online.md`, **In the game**). A **player** shows the same way, their scouted base as `{"defender": ...}` in
-the field's place: the name (always cut to the room it has), the tier ("TIER 3", lime) where a band
+the field's place: the name (always cut to the room it has), their league's name ("RAIDER", lime) where a band
 stands, on the minimap's strip or its tag; the loot, `RaidTargets.loot_of(catalog, defender)` (each
 resource's `loot_pct` of what is stored, where a building standing holds or makes it, as the sim
 counts it), set on the target before its field; and in the fourth tile their league points instead of
@@ -1539,7 +1539,7 @@ and Attack's widths), as docked in a column at the right of a screen, it stacks 
 or cleared, in the system map; under about 300 it takes the scan plate's look), 12 px over the
 rest (`NARROW_GAP`); under it the right column as one, the name cut with an ellipsis where it would
 run past the width with the chip at the right end, and Attack taking the width Back leaves. Stacked
-with the minimap under 130 px (`RIBBON_MIN`: the notched phone's, open or cleared), the band's strip would cover much of the plan, so it
+with the minimap under 130 px (`RIBBON_MIN`: the notched phone's, open or cleared; 150 for a player, `PLAYER_RIBBON_MIN`, as the longest league's name needs), the band's strip would cover much of the plan, so it
 leaves the minimap (which keeps the band's colour in its frame) for a tag in the name's row: the
 band's word in ink and its skulls (20 px) on a slanted box of its colour with a 3 px ink border and
 shadow (`band_tag()`). Measured

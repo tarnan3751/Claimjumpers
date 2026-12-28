@@ -1721,7 +1721,7 @@ func _size_label_moves() -> void:
 
 ## Every target's label filled from its target: the name, the owner and Command Center, the loot,
 ## the skulls, the far chip's band and coin, the stamps; a player's with their name, bounded, their
-## Command Center and tier, and their league points, no loot (only a scout tells it); a label made for a target the pool has none
+## Command Center and league, and their league points, no loot (only a scout tells it); a label made for a target the pool has none
 ## for (the pool is made for the catalog's fields).
 func _fill_labels() -> void:
 	if _labels.size() < _view.targets.size() + 1:
@@ -1735,7 +1735,7 @@ func _fill_labels() -> void:
 		var target := _view.targets[k - 1]
 		label.name.text = target.name.to_upper()
 		var player := target.kind == RaidTarget.PLAYER
-		label.owner.text = "CC %d · Tier %d" % [target.cc, target.tier] if player else "%s · CC %d" % [target.owner, target.cc]
+		label.owner.text = "CC %d · %s" % [target.cc, LeagueRules.name_of(_catalog, target.tier)] if player else "%s · CC %d" % [target.owner, target.cc]
 		label.far_name.visible = player
 		label.far_rank.visible = player
 		label.rank.visible = player

@@ -20,7 +20,7 @@ extends Control
 ## disabled and CLEARED_LINE over the buttons.
 ##
 ## A player shows the same way, their base as scouted ({"defender": ...}) in the field's place: their
-## name, their league tier where an outpost's band stands, in PLAYER_COLOR, and their league points on
+## name, their league's name where an outpost's band stands, in PLAYER_COLOR, and their league points on
 ## the fourth tile, where an outpost counts its unprotected storages (a player's are inside or
 ## outside their walls as they stand). Until the scout answers it waits (SCOUTING in the loot's place,
 ## Attack disabled); a scout that fails (show_failed) shows why over Back, the minimap greyed and
@@ -56,8 +56,10 @@ const WIDE_MIN := 820.0
 const NARROW_GAP := 12
 const NARROW_MINIMAP_MIN := 64.0
 ## Stacked, a minimap under this side leaves its band's strip off (it would cover most of the plan):
-## the band and its skulls show on a tag in the name's row instead; the tag's skulls' size.
+## the band and its skulls show on a tag in the name's row instead; the same for a player's league, whose
+## longest name would run past a smaller minimap's edge; the tag's skulls' size.
 const RIBBON_MIN := 130.0
+const PLAYER_RIBBON_MIN := 150.0
 const TAG_SKULL := 20.0
 ## What the minimap draws, by the role of the building: its colour and its legend's word.
 const WALL_COLOR := MaterialKit.HULL_MID
@@ -410,7 +412,7 @@ func tile_texts() -> PackedStringArray:
 	return texts
 
 
-## The band's tag in the name's row (shown, stacked, while the minimap is under RIBBON_MIN).
+## The band's tag in the name's row (shown, stacked, while the minimap is under RIBBON_MIN or PLAYER_RIBBON_MIN).
 func band_tag() -> Control:
 	return _band_tag
 
@@ -466,15 +468,15 @@ func _fit() -> void:
 		_show_band()
 
 
-## The target's band, or a player's tier: on the minimap's strip, or, stacked with the minimap under RIBBON_MIN, on the
-## tag in the name's row (the minimap keeping the band's colour for its frame alone).
+## The target's band, or a player's league: on the minimap's strip, or, stacked with the minimap under RIBBON_MIN
+## (PLAYER_RIBBON_MIN), on the tag in the name's row (the minimap keeping the band's colour for its frame alone).
 func _show_band() -> void:
 	if _target == null:
 		return
 	var color := color_of(_target)
-	var word := "TIER %d" % _target.tier if _is_player() else _target.band.to_upper()
+	var word := LeagueRules.name_of(_catalog, _target.tier).to_upper() if _is_player() else _target.band.to_upper()
 	var skulls := int(_band_skulls.get(_target.band, 0))
-	var tagged := _narrow and _minimap.custom_minimum_size.x < RIBBON_MIN
+	var tagged := _narrow and _minimap.custom_minimum_size.x < (PLAYER_RIBBON_MIN if _is_player() else RIBBON_MIN)
 	_minimap.show_band("" if tagged else word, color, skulls)
 	_band_tag.visible = tagged
 	if tagged:
