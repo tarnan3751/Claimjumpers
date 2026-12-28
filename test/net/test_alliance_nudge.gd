@@ -243,7 +243,7 @@ func test_a_change_that_the_standing_shows_too() -> void:
 	_done()
 
 
-## Out of the alliance with a change still to be told: there is nothing to tell any more.
+## Out of the alliance with a change still to be told: there is nothing to tell anymore.
 func test_what_waits_ends_with_the_alliance() -> void:
 	bob.changes[0] = 0
 	bob.client._on_notice({"code": OnlineApi.NOTICE_ALLIANCE, "content": {"alliance_id": id}})

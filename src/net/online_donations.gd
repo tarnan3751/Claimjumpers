@@ -129,7 +129,7 @@ func in_step() -> void:
 		let_go()
 
 
-## Nothing is on its way any more: the base shows it, or it is no base of the server's now.
+## Nothing is on its way anymore: the base shows it, or it is no base of the server's now.
 func let_go() -> void:
 	var was_sent: bool = _gift.get("sent", false)
 	_gift = {}
@@ -198,7 +198,7 @@ func _give(user_id: String, asked_at: int, gift: Dictionary) -> void:
 		# asked for once more of the base as it is then.
 		gift["sent"] = false
 	if not is_same(_gift, gift):
-		# What it did is a base's that is not here any more.
+		# What it did is a base's that is not here anymore.
 		failed.emit("give", OnlineApi.TAKEN_OVER)
 		return
 	if result.ok:

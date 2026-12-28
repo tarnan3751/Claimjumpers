@@ -168,7 +168,7 @@ func setup(seed_value: int, palette: GroundPalette, biome: Biome, shore: Callabl
 	_walk.set_shader_parameter("sink", SINK)
 	# The mock-up's four colors, related to the planet's ground as its palettes' were: LO the ground's
 	# own tone, HI the lighter band (the top clouds' body), PALE the lightest, DEEP the ground's tone
-	# half way to the ink.
+	# halfway to the ink.
 	_walk.set_shader_parameter("PALE", _rgb(palette.liquid_shallow.lerp(Color.WHITE, PALE_WHITE)))
 	_walk.set_shader_parameter("HI", _rgb(palette.liquid_mid))
 	_walk.set_shader_parameter("LO", _rgb(palette.field))

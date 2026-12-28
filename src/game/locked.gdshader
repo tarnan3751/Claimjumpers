@@ -1,7 +1,7 @@
 shader_type canvas_item;
 
 // A locked build card's picture (Hud._refresh_entries; docs/reference/hud.md, **Cards**): drawn at
-// full alpha, its color half way to its own gray, the gray leaning a little toward the panels'
+// full alpha, its color halfway to its own gray, the gray leaning a little toward the panels'
 // violet, so the building still reads but plainly is not on offer yet.
 
 const float DESATURATE = 0.5;

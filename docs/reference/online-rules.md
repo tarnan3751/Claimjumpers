@@ -348,7 +348,7 @@ to any of them, nor more than three in a hundred to a full housing.
 
 An alliance has a leader, always one, officers and plain members (roles 0, 1 and 2). A changing rule's answer
 has two keys more: `notices`, `[{"user_id", "kind", "content"}]`, what others are to be told, or with `"withdrawn": true`
-what they need not be told any more, and `alliance`, the alliance as it is afterward. A write may say `"delete": true`.
+what they need not be told anymore, and `alliance`, the alliance as it is afterward. A write may say `"delete": true`.
 
 | Rule | Who, and what |
 | --- | --- |

@@ -297,7 +297,7 @@ func _full(where: String, reads: Array) -> void:
 	say("shown the same again in %.1f ms" % ((Time.get_ticks_usec() - started) / 1000.0))
 	await frames(14)
 	check(_chat().rows().size() == 100 and _is_at_end(), "all hundred rows a few frames on, at its foot")
-	check(not _chat().is_processing(), "and nothing runs any more")
+	check(not _chat().is_processing(), "and nothing runs anymore")
 	say("it adds %d nodes and %d draw calls" % [Performance.get_monitor(Performance.OBJECT_NODE_COUNT) - nodes,
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME) - draws])
 	await _shot(where, "full")

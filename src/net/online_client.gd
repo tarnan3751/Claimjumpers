@@ -20,7 +20,7 @@ extends Node
 ##
 ## **The base.** The server keeps a copy of the player's base (base_sync). The client sends the base as
 ## the session starts, DIRTY_SECONDS after a command, before an attack and when the app is paused, and
-## every beat says how far it has got. What the server did to its copy meanwhile comes back as events,
+## every beat says how far it has gotten. What the server did to its copy meanwhile comes back as events,
 ## which go out through base_events to be applied, in order and once each, and the base is sent again
 ## with them in it. After a time away the server may still be fighting the raids that fell in it: it says so,
 ## and the client asks again every RAIDS_MSEC, or as soon as it is told of one, until it has them all
@@ -687,7 +687,7 @@ func _note_charge(events: Array) -> void:
 			_write_device()
 
 
-## The base is not kept in step any more, for `reason`. A take-over that waits (_claim) has its answer when the reason
+## The base is not kept in step anymore, for `reason`. A take-over that waits (_claim) has its answer when the reason
 ## speaks of the base, and the next start is an ordinary one: `conflict`, `superseded`, `bad_base`, `no_base`, and any this
 ## game does not know. The others (NOT_OF_THE_BASE) are said before the server has looked at it, `update_required` and
 ## `no_online_rules`, so it is asked again at the next start. `bad_clock` stops nothing.
@@ -852,7 +852,7 @@ func _begin(user_id: String, revenge: String) -> void:
 			# Asked for meanwhile: the attack is the last base's, and closes with it.
 			attack_failed.emit(OnlineApi.TAKEN_OVER)
 			return
-		# One whose time is up is no battle any more, however its answer came to be so late.
+		# One whose time is up is no battle anymore, however its answer came to be so late.
 		if result.ok and int(result.payload["expires_at"]) <= _time.now():
 			result = BackendResult.failure(BackendResult.TIMEOUT, "the attack is over already")
 		if result.ok:

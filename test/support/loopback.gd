@@ -135,7 +135,7 @@ func is_ended(stream: StreamPeerTCP) -> bool:
 		return stream.get_status() != StreamPeerTCP.STATUS_CONNECTED)
 
 
-## A client's frame: 1 for text, 2 for bytes, 9 for a ping. Its mask is of noughts, which changes nothing.
+## A client's frame: 1 for text, 2 for bytes, 9 for a ping. Its mask is all zeros, which changes nothing.
 static func frame(kind: int, body: PackedByteArray) -> PackedByteArray:
 	var head := PackedByteArray([0x80 | kind])
 	if body.size() < 126:

@@ -72,7 +72,7 @@ static var GOO_SWIRL := Surf.make(MaterialKit.Layer.GLASS, MaterialKit.NANITE_GR
 ## A bubble welling up out of the open vat's goo and sinking back (BOB) where the camera sees it
 ## from above: the goo's green deep and shaded, inked, so it reads against the bright goo.
 static var BUBBLE := Surf.make(MaterialKit.Layer.HULL, MaterialKit.NANITE_GREEN.darkened(0.45), 1.0, Surf.BOB, true)
-## The meniscus is the goo's green half way to white, steady: too thin for an outline.
+## The meniscus is the goo's green halfway to white, steady: too thin for an outline.
 static var MENISCUS := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.NANITE_GREEN.lerp(Color.WHITE, 0.5), 1.0,
 	Surf.UNLIT, true, false)
 static var PIPE_FLOW := Surf.make(MaterialKit.Layer.PIPE, MaterialKit.HULL_MID, 2.0, Surf.FLOW, true, true,
@@ -426,7 +426,7 @@ static func _parked_skiff(m: LowPolyMesh, foot: Vector3, tier: int) -> void:
 
 
 ## The tower's dress from 6, on its shaft from `foot` up `shaft`: four light strips up it
-## (cyan, violet veins from the Obsidian tier); from 7 a gallery round it half way up, a second
+## (cyan, violet veins from the Obsidian tier); from 7 a gallery round it halfway up, a second
 ## from 9; at 10 gold filigree bands round it.
 static func _tower_dress(m: LowPolyMesh, foot: Vector3, shaft: float, level: int, tier: int) -> void:
 	for k: int in 4:
@@ -2089,7 +2089,7 @@ static func build_alliance_beacon(p: Parts, level: int) -> void:
 	var top := foot + height
 	var base := 0.5
 	var crown_width := 0.13
-	# The dish's collar, at 0.4 of the height; from 4 half way between the two rings round it.
+	# The dish's collar, at 0.4 of the height; from 4 halfway between the two rings round it.
 	var seat := 0.4
 	if level >= 4:
 		seat = (floorf(0.4 * (level + 1)) + 0.5) / (level + 1)

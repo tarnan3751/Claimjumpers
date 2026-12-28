@@ -48,7 +48,7 @@ expedition bands, the starting resources and layout.
   and walls included), rounded, capped at 95% of the storage reachable at that Command Center
   level rounded to two figures (1,900,000 metal at 9, 3,600,000 at 10), and never below the
   type's level before. Command Center 5 opens 136 timed jobs costing 24 times its
-  storage in development prices, so it is made cheaper; the late levels are made dearer so that
+  storage in development prices, so it is made cheaper; the late levels are made more expensive so that
   a top base spends what the raids bring rather than sitting on full storage. The walls take the
   factors too and are the late sink (13 times the storage at Command Center 10).
 - **Production.** The Extractor and the Harvester produce 900, 1,000, 1,300, 1,800, 2,600,
@@ -136,7 +136,7 @@ level below:
 day, 7 on day 16, 10 on day 79. With raids, resources keep up with the builders from Command
 Center 6 on (0.7 to 0.9 of the builder days, the walls absorbing the rest); without them a
 player falls 1.4 to 1.9 times behind. A median level costs 0.5 h of production at Command Center
-3, 1.2 h at 5, 4.7 h at 7 and 12 h at 10, or one or two raids; the dearest level and the Command
+3, 1.2 h at 5, 4.7 h at 7 and 12 h at 10, or one or two raids; the most expensive level and the Command
 Center's own next level cost two or three raids to Command Center 5 and four to six (or a day to
 a day and a half of production) at 7 to 9, saved for across the stage while the builders work.
 Antimatter takes 2.8 days at Command Center 9 and 10 at 10.

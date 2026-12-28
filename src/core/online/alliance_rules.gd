@@ -5,7 +5,7 @@ extends RefCounted
 ## every online rule: the stored objects come in with `now`, and what comes out is
 ##   {"error": "" or a code, "writes": [...], "events": [...],
 ##    "notices": [{"user_id", "kind", "content"}, ...], what others are to be told, or, with "withdrawn"
-##       true, what one of them need not be told any more,
+##       true, what one of them need not be told anymore,
 ##    "alliance": the alliance as it is afterward, {} for none}
 ## always all of them, an error with nothing in the others. A write may say "delete": true, for an object
 ## that is gone.

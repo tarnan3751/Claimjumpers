@@ -13,7 +13,7 @@ extends HarnessScenario
 ## frame 300 ms.
 ##
 ## The battle HUD is hidden. Strips, each logged with its camera size: "<unit>-move" (MOVE_FRAMES at
-## MOVE_STEP_MS), framed on the unit where it will be half-way through the strip, at its MOVE_ZOOM,
+## MOVE_STEP_MS), framed on the unit where it will be halfway through the strip, at its MOVE_ZOOM,
 ## or for the infantry (INFANTRY) cropped to the center half of the window at a view INFANTRY_VIEW
 ## high; "<unit>-fire" (FIRE_FRAMES at FIRE_STEP_MS), framed with frame_span on the unit and its
 ## target's middle (FIRE_MARGIN, at least FIRE_MIN; cropped for the infantry), starting

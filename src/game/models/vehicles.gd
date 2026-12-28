@@ -1,7 +1,7 @@
 extends RefCounted
 ## The ground machines' models (docs/reference/art-style.md, **Units**): the dune runner, the siege
 ## walker, the hover tank and the titan, each crewed by colonists seated at the controls
-## (UnitModels.pilot, the figures' thin ink) in an open seat or behind a windscreen
+## (UnitModels.pilot, the figures' thin ink) in an open seat or behind a windshield
 ## (UnitModels.canopy), the machine on the full ink line. Every wheel, leg, gun arm, turret and
 ## canopy is a function of its own taking its pivot's transform, and what moves in battle is
 ## rigged (Rig, LowPolyMesh.rig): the runner's wheels roll, the walkers' legs step and their guns
@@ -34,7 +34,7 @@ const RUNNER_RECOIL := 0.12
 ## The dune runner: an open four-wheel buggy, a tier-hull chamfered hull on four big dark tires with
 ## broad hub caps, its deck plates (UnitModels.deck) where the camera sees them: a long fender along
 ## each side over the wheels, beside the seat, and a rear deck round the engine block. An orange
-## bonnet and roll cage, an engine block of the tier's panels with two glowing exhausts behind, a
+## hood and roll cage, an engine block of the tier's panels with two glowing exhausts behind, a
 ## colonist driver at the wheel behind the dash, a pintle twin gun on the cage, and two warm white
 ## headlamps on the bumper. The wheels roll on Rig.WHEEL; the gun's barrels recoil (Rig.SLIDE).
 static func build_dune_runner(p: Parts) -> void:
@@ -140,7 +140,7 @@ const TITAN_RECOIL := 0.25
 ## every tier, on two thick
 ## digitigrade legs with orange hip caps and thigh plates, knee joints and broad feet; a big gun arm
 ## on each side with twin barrels in a shroud; a colonist pilot sunk in the top behind a glass
-## windscreen and a dark dashboard, a raised orange block behind it carrying its deck plate
+## windshield and a dark dashboard, a raised orange block behind it carrying its deck plate
 ## (UnitModels.deck, orange under the tier's strip), and a short mast with a lamp of the tier's glow. Its legs step on the heavy
 ## hip and knee channels (Rig.HIP_HEAVY_L, KNEE_HEAVY_L and the right's), and its gun arms recoil in
 ## turn (Rig.SLIDE_L, SLIDE_R).
@@ -240,7 +240,7 @@ const TANK_RECOIL := 0.25
 ## on top (UnitModels.deck), army orange at every tier under the tier's strip, on orange skirts
 ## flared out along its sides with three glowing vents in each, two thrusters on its rear corners
 ## angled out; a tall orange turret at every tier on a ring of the tier's trim, with an orange mantlet and one fat barrel with collars of
-## the tier's trim and a glowing bore, and the pilot sunk in a hatch behind a small windscreen; it
+## the tier's trim and a glowing bore, and the pilot sunk in a hatch behind a small windshield; it
 ## bobs as it hovers, banks into its turns (Rig.BANK) and its barrel recoils (Rig.SLIDE), its bore
 ## the `muzzle` socket, the thrusters' mouths `exhaust` and `exhaust_2`.
 static func build_hover_tank(p: Parts) -> void:
@@ -309,7 +309,7 @@ static func _turret(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
 
 
 ## The hatch on the pivot `xf` (the turret's top): a ring of the tier's trim, the pilot sunk in it
-## (UnitModels.seat_under) so the helmet and shoulders show, a small windscreen arc before them and
+## (UnitModels.seat_under) so the helmet and shoulders show, a small windshield arc before them and
 ## the hatch's lid of the tier's trim stood open behind.
 static func _hatch(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
 	const RADIUS := 0.13
@@ -326,7 +326,7 @@ static func _hatch(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
 
 ## The titan: a giant biped walker, the loudest unit. Massive legs with orange plates, knee joints
 ## and big feet under a crewed bridge: a tier-hull hull with an orange rear block, two colonists seated
-## on seats (UnitModels.seat_under) behind a wide glass windscreen and a dark dashboard, two huge
+## on seats (UnitModels.seat_under) behind a wide glass windshield and a dark dashboard, two huge
 ## cannon arms glowing at their muzzles and an antenna mast with a blinking lamp. The rear block's
 ## cap is cream at Base (the trim there, hull mid, was the one dull plate) and the tier's trim above. Its legs step on
 ## the heavy channels and its cannons recoil in turn, as the siege walker's.

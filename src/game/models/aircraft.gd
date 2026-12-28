@@ -1,6 +1,6 @@
 extends RefCounted
 ## The air units' models (docs/reference/art-style.md, **Units**): the skimmer, an autonomous hover
-## drone, and the gunship and the bomber, each flown by a colonist seated behind a glass windscreen
+## drone, and the gunship and the bomber, each flown by a colonist seated behind a glass windshield
 ## (UnitModels.pilot, UnitModels.canopy). Every one flies at its height over its origin and bobs,
 ## every part of it, its pilot and the gunship's rotors included, on the one phase (LowPolyMesh.flags
 ## set to Surf.BOB for the build), so nothing comes apart as it bobs, and banks into its turns, every
@@ -104,7 +104,7 @@ static func _dome_eye(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
 
 ## The gunship: a rotor-pod aircraft. A tier-hull chamfered fuselage with a dark belly band and its
 ## deck plate across the whole roof (UnitModels.deck), army orange at every tier under the tier's
-## strip, a nose with a colonist pilot sunk behind the glass windscreen, a twin chin gun, orange stub
+## strip, a nose with a colonist pilot sunk behind the glass windshield, a twin chin gun, orange stub
 ## wings at every tier carrying a nacelle at each tip with a
 ## band of the tier's glow and a cap of the tier's trim, the two rotors spinning on them (parts of
 ## the body moving with LowPolyMesh.set_motion, which the shaders turn), and a tail boom (the hull, the
@@ -201,7 +201,7 @@ static var BOMB_BAND := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HAZARD, 1.
 ## intakes in rings of the tier's trim facing forward and big glowing tail discs facing back, so it
 ## shows two bright circles from behind; two fat bombs along each wing's top, where the camera
 ## sees them, each orange with a hazard-yellow nose band and fins; an orange tail fin; the
-## pilot sunk behind a small windscreen; under the belly the bay, its two doors of the tier's hull
+## pilot sunk behind a small windshield; under the belly the bay, its two doors of the tier's hull
 ## closed flat, which swing down to hang open as it aims (Rig.BAY_L, BAY_R), the `bay` socket
 ## between them; hovering and bobbing.
 static func build_bomber(p: Parts) -> void:

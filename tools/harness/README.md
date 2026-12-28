@@ -194,7 +194,7 @@ fills by itself, and an attack has the units on its deploy cards.
 
 `pair_chat_a` and `pair_chat_b`: two in one alliance talk, each hearing the other as it is said; the server is killed and
 started again, and what the first one back says is there for the second; then the second's connection alone is gone
-while the first says forty lines and one more as the second has joined and not got the lines yet; after each both hold
+while the first says forty lines and one more as the second has joined and not received the lines yet; after each both hold
 the server's own lines, each once, and a line sent twice under one id is one line. Then the second is put out,
 hears nothing more, and can neither join, send nor list.
 
@@ -655,7 +655,7 @@ light), the map no longer processing; after each the overlay is hidden with no s
 viewport kept. Rendered, a second way in and out read every frame back for its mean brightness, at
 least 0.1 (`DARK_FLOOR`; logged, about 0.17 at the darkest; the HUD's ink all over is 0.064), and a
 third is shot as two strips. A toast up as either way starts never shows live during it (the
-picture carries it) and shows after. A touch half way in skips to the system and one half way out
+picture carries it) and shows after. A touch halfway in skips to the system and one halfway out
 to the base, each pressing nothing under it (where Scan sits on the way in, no scan; where Build sits
 on the way out, the build panel shut); rendered, a resize of the window during either cuts it short;
 `instant` opens and leaves at once with no star map; the device's back on the way in turns it back
@@ -1516,7 +1516,7 @@ housing meter and the Ranger card's count, "Housed 1". Then it selects the Resea
 training panel, opens Research and checks the progress line, that exactly the unlocked units'
 cards show, each with its cost row inside its border, the Ranger card's lines, a research of the Ranger paid for and named on the progress
 line and its card, a second research refused with "Research already running" (a refusal's toast)
-and nothing paid, the progress bar half filled half way through, and the level reached once the research finishes. Last, a real tap on the panel's header reaches
+and nothing paid, the progress bar half filled halfway through, and the level reached once the research finishes. Last, a real tap on the panel's header reaches
 nothing behind it, and a real tap on a building above the panel selects it and closes the panel;
 then a tap selects a Hangar, whose info panel reads "Army housed used / capacity".
 Then it presses Reset base, places a Cadet Academy and finishes it at level 1: with no Hangar its

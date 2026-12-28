@@ -955,7 +955,7 @@ func set_scout_failed(target_id: Variant, reason: Variant) -> void:
 	_fit_sheet()
 
 
-## The attack on player `target_id` is being begun, "" for none any more: their sheet's Attack says so and
+## The attack on player `target_id` is being begun, "" for none anymore: their sheet's Attack says so and
 ## cannot be pressed (TargetSheet.set_setting_off). Whoever is selected meanwhile keeps their own.
 func set_setting_off(target_id: String) -> void:
 	_sheet.set_setting_off(target_id)
@@ -1636,7 +1636,7 @@ func _center_offset(k: int, box: Vector2, side: int) -> Vector2:
 			return Vector2(-reach - box.x * 0.5, 0.0)
 		3:
 			return Vector2(0.0, -reach - box.y * 0.5)
-	# A corner: the box's own corner on the circle, half way between two sides.
+	# A corner: the box's own corner on the circle, halfway between two sides.
 	return (box * 0.5 + Vector2.ONE * reach * sqrt(0.5)) * Vector2(1.0 if side % 2 == 0 else -1.0, 1.0 if side < 6 else -1.0)
 
 

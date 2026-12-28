@@ -591,7 +591,7 @@ but not dimmed, and its last line gives the reason:
 
 **Locked.** A type the Command Center has not unlocked (`max_count` 0 at the current level) is
 still listed, in the locked variation: the card `CFCBD8`, the block `8B86A0` with its halftone and
-no band, the name strip `4A4560`, its picture at full alpha but grayed half way toward a violet gray
+no band, the name strip `4A4560`, its picture at full alpha but grayed halfway toward a violet gray
 (`locked.gdshader`, one material shared by every locked card), and over the block a yellow strip with
 the `lock` mark (a paper body, an ink shackle) and the Command Center level it needs, "CC 4" (`InkLockText`, Bangers 21 in
 ink; a 4 px border and shadow, slanted -8 and turned -3 degrees); no count, and its cost never shown
@@ -1501,7 +1501,7 @@ field (`OutpostGenerator.generate`'s shape: the minimap and the four tiles, its 
 storages and unprotected storages, the deposits outside its walls); with no field yet it shows
 the **waiting** state, the minimap's ground alone, every tile's figure "?" (`WAITING`) and Attack
 disabled, until `set_field(field)` brings it (or `show_target` again with the field). A **cleared**
-target (`target.cleared`) shows cleared, with or without its field: its minimap grayed half way by the
+target (`target.cleared`) shows cleared, with or without its field: its minimap grayed halfway by the
 locked cards' shader under the cards' CLEARED stamp (the `star` and "CLEARED" on a yellow strip turned
 -8 degrees, `TargetSheet._stamp`; centered and scaled down until it lies
 6 px inside the minimap), "CLEARED. A SCAN BRINGS NEW TARGETS" (`CLEARED_LINE`, `SectorHeading`,

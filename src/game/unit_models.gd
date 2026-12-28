@@ -90,7 +90,7 @@ static var OBSIDIAN_TRIM := Surf.make(MaterialKit.Layer.GLOW, VEIN_TINT, 1.0, Su
 const DARK_STRIP := 0.8
 const BELT := 0.34
 
-## How far a pilot's helmet shows over its windscreen's top edge, in helmet radii (seat_under()):
+## How far a pilot's helmet shows over its windshield's top edge, in helmet radii (seat_under()):
 ## a little over one, so the visor shows whole past the glass in front of it.
 const SEAT_SHOW := 1.25
 
@@ -328,7 +328,7 @@ static func pilot(m: LowPolyMesh, seat: Vector3, yaw: float, scale: float, legs:
 
 
 ## The height of the seat that sits a pilot of `scale` (pilot()) in its machine: its helmet's top
-## SEAT_SHOW helmet radii over `top`, the top edge of its windscreen (canopy()), so the helmet and
+## SEAT_SHOW helmet radii over `top`, the top edge of its windshield (canopy()), so the helmet and
 ## its visor show over the glass and the rest of the pilot is in the hull.
 static func seat_under(top: float, scale: float) -> float:
 	var j := Figures.joints(Vector3.ZERO, 0.0, Figures.seated(), Figures.PRIMARY_HEADS, scale)
@@ -342,10 +342,10 @@ static func canopy_top(radius: float, rise: float) -> float:
 	return radius * sin(deg_to_rad(rise))
 
 
-## A canopy on the pivot `xf`: a curved glass windscreen of `radius` and `depth` thick wrapping
+## A canopy on the pivot `xf`: a curved glass windshield of `radius` and `depth` thick wrapping
 ## the pivot's front (its +Z), rising `rise` degrees from its foot, swept from `from_deg` to
 ## `to_deg` round its +Y (90 dead ahead), in a gunmetal frame: a lip at its foot and a rim along its
-## top edge, `rim` times the glass's depth thick (a windscreen's arc reads as a cockpit's frame
+## top edge, `rim` times the glass's depth thick (a windshield's arc reads as a cockpit's frame
 ## from the camera at about 1.8). Open above and behind, so the pilot seated in it (pilot(),
 ## seat_under()) shows over it: the glass is opaque. The frame is gunmetal at every tier, so `_tier`
 ## is unused: the tier shows on the machine's deck plate (deck()) instead.
@@ -377,7 +377,7 @@ static func canopy(m: LowPolyMesh, xf: Transform3D, radius: float, depth: float,
 
 ## The seat's back behind a pilot on the pivot `xf` (the canopy's): a collar of the tier's hull
 ## `radius` out round the pivot's back half, from its foot up `height`, so the pilot's helmet sits
-## inside a cockpit ring (windscreen before it, collar behind) rather than on a ball of glass.
+## inside a cockpit ring (windshield before it, collar behind) rather than on a ball of glass.
 static func headrest(m: LowPolyMesh, xf: Transform3D, radius: float, height: float, tier: int, sides: int = 12) -> void:
 	m.lathe(PackedVector2Array([
 		Vector2(radius, 0.0), Vector2(radius, height), Vector2(radius * 0.7, height),

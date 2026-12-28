@@ -121,7 +121,7 @@ func test_a_beat_with_no_answer_ends_the_session() -> void:
 
 func test_a_beat_refused_a_new_sign_in_ends_the_session() -> void:
 	_beat()
-	# The server knows neither token any more, and does not take the device's id.
+	# The server knows neither token anymore, and does not take the device's id.
 	net.at += OnlineHost.REFRESH_SECONDS * 2
 	client._device_id = "short"
 	client.wake()

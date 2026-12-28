@@ -189,7 +189,7 @@ const OUTCROP_GAP := 4.0
 ## stands on its middle line every PLATE_CELLS cells (the field texture's tiles are as wide) and on
 ## each corner cut: PYLON_WIDTH square, PYLON_HEIGHT tall, CORNER_PYLON_HEIGHT on the corners. The
 ## fence between them: a rail RAIL_RADIUS thick RAIL_HEIGHT up, over an energy panel from the
-## curb's top to the rail, folded half way up: its lower half leaning in by FENCE_LEAN degrees and
+## curb's top to the rail, folded halfway up: its lower half leaning in by FENCE_LEAN degrees and
 ## its upper half out by as much.
 const CURB_HEIGHT := 0.25
 const CURB_WIDTH := 0.35
@@ -572,7 +572,7 @@ func _pattern(material: ShaderMaterial, vein_share: float) -> void:
 ## curb, an octagonal band of concrete with chamfered top edges; a pylon on its middle line every
 ## PLATE_CELLS cells along each side and a taller one on each corner cut, each a plated post with a
 ## hazard band, a gunmetal cap and a lamp (a beacon on the corners); and between the pylons a fence,
-## a gunmetal rail, with a ball joint where it bends, over a hologram panel folded half way up. The body casts a shadow (the pylons are real masses); the
+## a gunmetal rail, with a ball joint where it bends, over a hologram panel folded halfway up. The body casts a shadow (the pylons are real masses); the
 ## outline none.
 func _build_boundary() -> void:
 	var mesh := LowPolyMesh.new()
@@ -623,7 +623,7 @@ func _build_boundary() -> void:
 			sides.append(k)
 	for kind: int in kinds:
 		pylons += 1 if kind != 0 else 0
-	# The panel's fold, half way up: FENCE_LEAN in from the course, along each point's miter (the
+	# The panel's fold, halfway up: FENCE_LEAN in from the course, along each point's miter (the
 	# sum of the inward normals of the stretches either side, scaled so each stretch's fold lies
 	# parallel to it).
 	var fold := (RAIL_HEIGHT - CURB_HEIGHT) * 0.5 * tan(deg_to_rad(FENCE_LEAN))

@@ -140,8 +140,8 @@ static func galaxy(m: LowPolyMesh, index: int) -> void:
 			ring.append(at.call(Vector3(cos(angle) * float(glow[0]), float(glow[1]), sin(angle) * float(glow[0]))))
 		_level(m, ring, turn.y, glow[2])
 	# The nucleus: a domed bulge in three steps of its glow, each a dome a little taller than the one
-	# under it, smaller and shifted toward the light (NUCLEUS_STEPS): the bulge, the bulge going half
-	# way to the heart, and the pale heart, each in the glow's own hue and brighter than the one under
+	# under it, smaller and shifted toward the light (NUCLEUS_STEPS): the bulge, the bulge going
+	# halfway to the heart, and the pale heart, each in the glow's own hue and brighter than the one under
 	# it, so the heart lies where the light falls and every step's edge is a smooth curve.
 	var local_light := turn.inverse() * to_light
 	var toward := Vector3(local_light.x, 0.0, local_light.z).normalized()

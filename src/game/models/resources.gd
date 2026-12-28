@@ -1511,7 +1511,7 @@ static func _catwalk(m: LowPolyMesh, pos: Vector3, radius: float, level: int, ti
 ## The L10 inspector, in its own space about the middle of its travel: a round cream hover-pod
 ## INSPECTOR_RADIUS round under a gold lip, banded in the metal accent, a wide teal visor glowing
 ## toward the camera and a teal ingot slung under it, glowing, rising and
-## falling at an even speed like a lift as it reads the pump's riser.
+## falling at an even speed like an elevator as it reads the pump's riser.
 static func _inspector(s: LowPolyMesh) -> void:
 	var r := INSPECTOR_RADIUS
 	s.lathe(PackedVector2Array([

@@ -417,7 +417,7 @@ func result() -> Dictionary:
 
 
 ## FNV-1a over everything that changes in a battle: the clock and the commands accepted (not
-## where the scripted ones have got to, so a battle fed live hashes as its replay does), every
+## where the scripted ones have gotten to, so a battle fed live hashes as its replay does), every
 ## unit's state, path and timers (BattleArmy.hash_into), every building's hull and flags, the
 ## defenses, shields, shells and disabled timers (BattleCombat.hash_into), the abilities left,
 ## swarms and strikes (BattleAbilities.hash_into), the falls and reveals passed on, and the loot.

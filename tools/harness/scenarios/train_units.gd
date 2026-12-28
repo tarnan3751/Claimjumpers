@@ -8,7 +8,7 @@ extends HarnessScenario
 ## line.
 ## Then the Research Lab selected, which closes the training panel, its Research opening the
 ## research page; the Ranger's next level researched from its card, paid for and shown on the
-## progress line and bar, a second research refused while it runs, the bar half filled half way, and
+## progress line and bar, a second research refused while it runs, the bar half filled halfway, and
 ## the level reached. Last, a tap on
 ## the panel that reaches nothing behind it, a real tap on another building above the panel that
 ## selects it and closes the panel, and a Hangar's info panel with the army housed. Then, on a
@@ -180,13 +180,13 @@ func run(main: MainScript) -> void:
 	check(state.research_unit == "ranger" and state.resources["crystal"] == crystal_research
 		and hud.toast_text() == "Research already running" and hud.toast_kind() == Hud.ToastKind.REFUSAL,
 		"a second research is refused while one runs: %s" % hud.toast_text())
-	# Half way, the progress bar's fill is half across its track.
+	# Halfway, the progress bar's fill is half across its track.
 	var total := state.research_seconds_left()
 	advance(total / 2)
 	await wait_seconds(main, 1.0)
 	var bar := (hud.research_fill().get_parent() as Control).size.x
 	var half := roundf(bar * (1.0 - float(state.research_seconds_left()) / total))
-	check(hud.research_fill().size.x == half, "half way the research bar is filled %d of %d px (expected %d)"
+	check(hud.research_fill().size.x == half, "halfway the research bar is filled %d of %d px (expected %d)"
 		% [hud.research_fill().size.x, bar, half])
 	await screenshot("research")
 	heard = heard_counts(main)

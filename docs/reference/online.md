@@ -525,7 +525,7 @@ it only by events (`core-economy.md`, **Events from a server**), each with the a
    gave it are those they gave; `bad_base`, the sentence logged and not sent), refused as `bad_clock` when its time is more than 30 s ahead of the server's, and
    stored as `BaseSnapshot.stored` with the next `rev`. What it shows is dropped from the inbox. A
    player's refusals are logged once, until an upload of theirs is taken. A base of this account that the server has
-   nothing of any more is stored as it is, or tied anew when it holds units others gave, which nothing here can vouch for.
+   nothing of anymore is stored as it is, or tied anew when it holds units others gave, which nothing here can vouch for.
 
 A player's first base is linked to the account (`link`) as it is stored, and the same `link` comes back
 as an event. If that answer is lost, or the game is killed before the base is saved with it, no event
@@ -633,7 +633,7 @@ after, it has all of it. A lost answer is given again, and the events by their n
 **What is given up.** The base is not taken for as long as the raids last; it plays on meanwhile. A
 request waits for the raid under way. The base there applies a loss as it stands when it hears of it,
 and what the raider took was reckoned on the stored one. So a store that filled up meanwhile ends lower than
-if the loss had come at its time; and what was spent offline before the return cannot be taken any more. While
+if the loss had come at its time; and what was spent offline before the return cannot be taken anymore. While
 uploads are trusted (**The base in step**), that is a way to dodge a loss.
 
 **When to be back.** The draw of a raid's time uses only what a client could know: the player's id, when they left

@@ -135,7 +135,7 @@ func mark_read() -> void:
 
 # --- For the client ---------------------------------------------------------------------
 
-## The player's alliance is `alliance_id`, "" for none: another one's lines are nobody's here any more.
+## The player's alliance is `alliance_id`, "" for none: another one's lines are nobody's here anymore.
 func belong(alliance_id: String) -> void:
 	if alliance_id == _alliance_id:
 		return

@@ -11,7 +11,7 @@ extends HarnessScenario
 ## map no longer processes. Rendered, a second way in and out sample every frame's mean brightness,
 ## at least DARK_FLOOR (no blink to black), and are shot as strips. A toast up as either way starts
 ## shows once: the live toast is held hidden at every frame of the way (the still picture carries it)
-## and shows again after. A touch half way in and half way out skips it and presses nothing under it
+## and shows again after. A touch halfway in and halfway out skips it and presses nothing under it
 ## (a press where Scan sits on the way in starts no scan; one where Build sits on the way out leaves
 ## the build panel shut); rendered, a resize of the window during either cuts it short; `instant`
 ## completes both at once; the device's back on the way in turns it back to the base. CYCLES ways in
@@ -156,8 +156,8 @@ func run(main: MainScript) -> void:
 		"a toast up as the way out starts never shows live during it (%d frames), and shows after" % live)
 	await main.get_tree().create_timer(2.5).timeout
 
-	# A touch half way in skips the rest and presses nothing: here, where Scan sits; so does one half
-	# way out, where Build sits.
+	# A touch halfway in skips the rest and presses nothing: here, where Scan sits; so does one
+	# halfway out, where Build sits.
 	var scans := [0]
 	var count_scan := func() -> void: scans[0] += 1
 	map.scan_pressed.connect(count_scan)

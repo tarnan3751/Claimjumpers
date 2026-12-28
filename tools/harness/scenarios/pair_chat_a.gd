@@ -2,7 +2,7 @@ extends OnlineScenario
 ## The leader of two games in one alliance's chat on one loopback server (run_pair.sh pair_chat_a pair_chat_b, no
 ## bots). Lines go both ways as they are said. The server is killed and started again, and what is said by whoever
 ## is back first is there for the other; then B's connection alone is gone while A talks, past what B asks for at
-## first, and A speaks once more as B has joined and not got the lines yet. After each the two hold the server's own
+## first, and A speaks once more as B has joined and not received the lines yet. After each the two hold the server's own
 ## lines, each once. A line B sends twice under one id is one line. Then A puts B out, who hears no more.
 
 const PACE := 4

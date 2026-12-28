@@ -108,7 +108,7 @@ func _give(rpcs: DonationRpcs, alliance: Dictionary, one: Dictionary, talk: bool
 		rpcs.side(request["user_id"]), alliance, request, one["at"]), alliance, one["at"], one["gives"], talk)
 
 
-## Lets go of what simulated members asked for in alliances no player is in any more, and of how far those had been
+## Lets go of what simulated members asked for in alliances no player is in anymore, and of how far those had been
 ## brought: so what the file holds goes with the players there are.
 func tidy(storage: HostStorage, alliances: AllianceRpcs) -> void:
 	var is_left := func(alliance_id: String) -> bool:

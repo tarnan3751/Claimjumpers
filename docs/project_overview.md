@@ -324,7 +324,7 @@ open to revision for the milestone, and any of them can be reversed as a data or
   requires);
   humans in machines are the colonist seated, under the figures' thin ink; hovering and flames are
   surface flags, with no moving part (the gunship's rotors are spun by the shaders, step 5); budgets are study values
-  until step 5. The glass stays opaque, so a pilot sits sunk behind its windscreen with its helmet
+  until step 5. The glass stays opaque, so a pilot sits sunk behind its windshield with its helmet
   showing over it rather than behind a see-through canopy, which would cost a draw a unit (the
   developer's call, for review; sunk by the vehicle model pass).
 

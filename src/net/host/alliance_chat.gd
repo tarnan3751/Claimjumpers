@@ -122,7 +122,7 @@ func _check_channel(user_id: String, channel_id: Variant) -> String:
 # --- What becomes of an alliance ----------------------------------------------------
 
 ## An alliance is stored as `after`, {} for one that is gone, and was `before`; `by` changed it. Whoever is no
-## member any more is out of its room, and those who are hear what happened (ChatRules.told). A room whose alliance is
+## member anymore is out of its room, and those who are hear what happened (ChatRules.told). A room whose alliance is
 ## gone is let go of: nobody could read it again.
 func changed(before: Dictionary, after: Dictionary, by: String, at: int) -> void:
 	var room := ChatRules.room_of(before["alliance_id"])

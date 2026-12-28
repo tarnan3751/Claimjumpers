@@ -28,7 +28,7 @@ static func check_offered(catalog: Catalog, offers: Dictionary, target: String, 
 	return ERR_NOT_OFFERED
 
 
-## Whether the set in `offers` offers nothing any more, or never did: an attack has begun from it
+## Whether the set in `offers` offers nothing anymore, or never did: an attack has begun from it
 ## (`attacked_at`, 0 for none; whatever the two times say of each other, since a clock may have been set
 ## back between them), or it is offer_seconds old.
 static func is_offer_over(catalog: Catalog, offers: Dictionary, now: int) -> bool:

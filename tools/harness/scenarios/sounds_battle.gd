@@ -252,7 +252,7 @@ func _check_battle(main: MainScript, audio: Audio) -> void:
 			shot = true
 			await screenshot("battle")
 		if not cast_again and view.sim.tick > 300:
-			# Later in the battle, a second strike and EMP where the army has got to.
+			# Later in the battle, a second strike and EMP where the army has gotten to.
 			cast_again = true
 			view.cast("orbital_strike", at["shield_generator"])
 			view.cast("emp_burst", at["orbital_cannon"])

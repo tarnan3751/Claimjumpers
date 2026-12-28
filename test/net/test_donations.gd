@@ -145,7 +145,7 @@ func test_a_take_over_leaves_none() -> void:
 	world.bases[ann] = held
 	assert_eq(_status(ann, {"take_over": true}), "events")
 	assert_eq([held.reinforcements["melee"], world.stored("base", ann, ann)["reinforcements"]], [3, {}])
-	# The answer was lost, and with it the word that nothing is held any more: told again, not refused as a claim.
+	# The answer was lost, and with it the word that nothing is held anymore: told again, not refused as a claim.
 	_lend(ann, {"gunner": 1})
 	assert_eq(_status(ann), "events")
 	_in_step(ann, "the one that held some")

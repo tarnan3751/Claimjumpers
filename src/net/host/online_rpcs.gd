@@ -197,7 +197,7 @@ func _base_sync(user_id: String, body: Dictionary, at: int) -> Dictionary:
 			return _status(OnlineApi.CONFLICT)
 		if upload.is_empty():
 			return _rejected(OnlineApi.ERR_NO_BASE)
-		# One tied to this account by a server that has nothing of it any more is tied anew when it holds units others
+		# One tied to this account by a server that has nothing of it anymore is tied anew when it holds units others
 		# gave: who gave them is not known here, and a tie leaves none.
 		return _store_upload(user_id, body, at, stored, guard, account == "" or not BaseSnapshot.lent(_catalog, upload).is_empty())
 	if account != user_id and not unheard:
@@ -475,7 +475,7 @@ func has_raids() -> bool:
 
 
 ## Fights the next raid due, and stores all of it at once: the attack closed, both bases, the shield, the
-## points, the logs and the event, and how far the player's time away has got. So a host stopped at any
+## points, the logs and the event, and how far the player's time away has gotten. So a host stopped at any
 ## moment has the raid or has none of it, and works out the same one again. A host's own work
 ## (OnlineHost.run_own).
 func work_raid(_at: int) -> Dictionary:

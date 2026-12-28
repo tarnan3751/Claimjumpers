@@ -200,7 +200,7 @@ func run(main: MainScript) -> void:
 	var facing := Vector3(mesa.x, mesa.w * 0.5, mesa.y) + Vector3(1.0, 0.0, 1.0).normalized() * mesa.z
 	await shot_at(main, "mesa", facing, IsoCamera.MIN_ZOOM_SIZE)
 	await shot_at(main, "mesas", Vector3(mesa.x, mesa.w * 0.5, mesa.y), 24.0)
-	# Its foot where it faces the camera, half way out along the fillet, and the middle of its ledge.
+	# Its foot where it faces the camera, halfway out along the fillet, and the middle of its ledge.
 	var turn := PI * 0.25
 	var profile := view.mesa_profile(0, turn)
 	var out := Vector3(cos(turn), 0.0, sin(turn))

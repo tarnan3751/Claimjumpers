@@ -60,7 +60,7 @@ func catch_up(alliance: Dictionary, at: int) -> void:
 			"text": text.left(int(_catalog.online["chat"]["line_max"]))}, due)
 
 
-## Lets go of the rooms no player is in any more, only simulated ones, so what the file holds goes with the players
+## Lets go of the rooms no player is in anymore, only simulated ones, so what the file holds goes with the players
 ## there are and not with the alliances they have been through.
 func tidy() -> void:
 	for channel_id: String in _channels.rooms():

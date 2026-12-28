@@ -142,7 +142,7 @@ func _by_taps() -> void:
 	set_server_down(_main, true)
 	advance(int(_main.catalog.online["revenge"]["open_seconds"]))
 	_main._refresh_hud()
-	check(range(_log.rows().size()).all(func(i: int) -> bool: return _log.revenge_button(i) == null), "no card has Revenge any more")
+	check(range(_log.rows().size()).all(func(i: int) -> bool: return _log.revenge_button(i) == null), "no card has Revenge anymore")
 	await _tap(_log.close_button())
 	await wait_seconds(_main, Hud.MENU_CLOSE_SECONDS)
 	set_server_down(_main, false)

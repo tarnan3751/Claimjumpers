@@ -80,7 +80,7 @@ func test_a_field_past_the_epochs_count_is_refused() -> void:
 		base.sector.epoch = 2
 	assert_eq(state.sector.field_count(ranged), 5)
 	assert_eq(state.check_raid_result(_fight(state, 4, [{"op": "surrender", "tick": 0}])), "", "the last field")
-	# Field 5 as the two-a-band rule laid it out: not a field of this epoch any more.
+	# Field 5 as the two-a-band rule laid it out: not a field of this epoch anymore.
 	var past := _fight(fixed, 5, [{"op": "surrender", "tick": 0}])
 	assert_eq(fixed.check_raid_result(past), "")
 	assert_eq(state.check_raid_result(past), BaseState.ERR_BAD_EXPEDITION)

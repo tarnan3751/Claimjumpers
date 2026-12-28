@@ -329,7 +329,7 @@ func test_a_base_without_a_command_center_reads_as_level_one() -> void:
 
 
 func test_save_round_trip_with_the_army() -> void:
-	# Mid-way through everything: a queue running, one paused by an upgrade, a research.
+	# Midway through everything: a queue running, one paused by an upgrade, a research.
 	var state := Fixtures.army_base()
 	state.resources["metal"] = 1000
 	state.apply({"op": "upgrade", "id": CC_ID}, 30)
