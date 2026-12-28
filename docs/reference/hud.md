@@ -1107,7 +1107,7 @@ the top, over a field and Send.
 
 - **A line** is a card 560 wide: who, how long ago (`Format.ago`) and what they said; the player's own at the right on yellow. On its
   way it is dim; one that failed has the reason and Remove and Send again. What the server says is one quiet sentence in the middle,
-  made of its kind and the names (`OnlineText.chat_line`); a kind without words there is left out. `_build_row` is where a kind becomes a row.
+  made of its kind and what it names (`OnlineText.chat_line`); a kind without words there is left out. A request for units is a card (**Units**). `_build_row` is where a kind becomes a row.
 - **Rows** are built for lines that come and for one whose state changes, and no other is touched. A room opens with its newest 15
   (`CHUNK`), and 15 older ones are built in each frame after, under the list's top, until all are there; none is ever built for a scroll.
 - **Its place.** The list opens at its foot and stays there as lines come. Scrolled up, the row at its top stays where it is, and "NEW LINES" at
@@ -1125,6 +1125,28 @@ With a hundred lines waiting unsaid no more is taken, and a toast says so. A cou
 
 A full room of the longest lines opens in 5 to 6 ms; the frames after, until all hundred rows are there, take 16 at most, on the development Mac. They are 600 nodes and 8 draw calls.
 
+**Units** asked for and given, in the chat (`OnlineClient.donations`; `online-rules.md`, **Donations**).
+
+- **Request**, a paper button with the units' mark between the field and Send, asks at once and reads "ASKING" meanwhile. Dim, a press says why
+  not over the field for six seconds: "Build an Alliance Beacon first", "Your Beacon is full", or "You can ask again in 28m 59s", which counts down.
+- **A request is a card** (`RequestCard`, `request_card.gd`) among the lines, the player's own at the right on yellow: who asks, the housing given of that asked for on a
+  slanted meter, the time left, and **Give**, or "You gave". All of it is the requests' own state (`ChatPage.show_requests`), by whose and
+  of when: a line whose request is no longer among them is a closed card, dim and with a quiet word, "Filled", as far as the gifts among the lines tell, or "Closed". For 20 s (`READ_SECONDS`) one
+  just told of is neither, as the requests are read when the line comes. A card is as tall whatever it shows, so one that changes moves nothing.
+- **A gift** is a sentence, "EchoHawk gave NyxHawk 2 Rangers, a Breacher, a Jet Trooper and 3 more": three kinds are named (`GIFT_KINDS`). To the player it says "you":
+  "BoltLark gave you 2 Siege Walkers", "You gave PixelAce 2 Rangers".
+- **The sheet** (`GiftSheet`, `gift_sheet.gd`) lies over the panel: a cell for each type standing in the army, less what is out on an attack, on its way or in a battle, with its
+  picture (`ModelPreview`), the housing one takes and a stepper of 56 px buttons; what is chosen of the room the request has left and of the most in one gift, yellow
+  at the limit; Cancel and Give. A step past either limit, or past what there is, cannot be taken. What changes meanwhile is followed: less room is said
+  beside Give, a smaller army takes what is chosen down with it, and a request that is over, its time run out too (the panel's tick), closes the sheet with a word over
+  the field. While the gift is on its way ("GIVING") the sheet stands still, as its units count as gone already. After one with no answer what is chosen stands,
+  until the base is next in step and shows whether the gift was taken; only then, or with a refusal the server gave, does it go down to what there is. A refusal is said on it, or in a toast when it is closed
+  by then or open for another request; a gift that was taken with its answer lost closes it once the request, or the room, shows it: "Your units are given".
+- **What may be done** is put together in `AllianceLink._show_units` from the parts of the rule (`DonationRules.capacity`, `ask_at` as the client has it) and, for a gift, from
+  `housing_of` and `giver_housing`: the rules have no check of either for a screen yet.
+
+Twenty cards are 280 nodes and 67 draw calls, their first 15 built in 4 to 6 ms on the development Mac; a second's countdown on all of them takes 0.2 ms.
+
 **The emblem** (`AllianceEmblem`): a plate in one of eight colours with one of twelve marks in paper, drawn by the icons' `Pen`
 in one draw call.
 
@@ -1134,7 +1156,7 @@ signals come, calls the client for what the panel asks, sets the badge, hands ov
 open panel, at each change of how they stand, which is how the badge knows who asks; one who takes a request back tells nobody, so the count can be behind until the next look.
 
 Fifty members with the longest names add about 500 nodes and 73 draw calls, built in 17 to 34 ms on the development Mac; shown the same again, 0.1 ms.
-Queries: `Hud.alliance_button()`, `alliance_badge()` and `alliance()`, whose own are `card()`, `page()`, `tab_button(page)`, `list(page)`, `form(page)`, `chat()`,
+Queries: `Hud.alliance_button()`, `alliance_badge()` and `alliance()`, whose own are `card()`, `page()`, `tab_button(page)`, `list(page)`, `form(page)`, `chat()`, `gift()`,
 `search_field()`, `search_button()`, `back_button()`, `close_button()`, `join_button()`, `leave_button()`, `note()`,
 `confirm_words()`, `confirm_button()`, `decline_button()`, `waiting()` and `is_working()`.
 

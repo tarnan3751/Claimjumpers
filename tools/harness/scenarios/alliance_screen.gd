@@ -357,7 +357,7 @@ func _looks(where: String) -> void:
 	var own := _panel
 	_panel = AlliancePanel.new()
 	_hud._base.add_child(_panel)
-	_panel.setup(_main.catalog)
+	_panel.setup(_main.catalog, _hud.preview())
 	var found := []
 	for i: int in 24:
 		found.append(_alliance("a%d" % i, ["The Quiet Foxes", "Iron Wake", "W.W.W. & Sons", "Nine Moons"][i % 4], i % 3 != 1, [7, 30, 12, 28][i % 4], i))

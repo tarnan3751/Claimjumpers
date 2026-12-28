@@ -121,6 +121,8 @@ const SHIELD := Color("3e8bff")
 const SHORT := Color("e3183d")
 ## Why something typed will not do, on the dark panel: alert red, lighter to read there.
 const FORM_ERROR := Color("ff9fae")
+## What is chosen, on the dark panel under light words.
+const ACCENT_DARK := Color("0f6d9c")
 const TROUGH := Color("1a124f")
 ## A button that cannot be pressed now: its fill, without its band.
 const DISABLED_FILL := Color("8b86a0")
@@ -4215,7 +4217,8 @@ func _build_alliance() -> void:
 	_alliance = AlliancePanel.new()
 	_base.add_child(_alliance)
 	if not _catalog.online.is_empty():
-		_alliance.setup(_catalog)
+		_alliance.setup(_catalog, _preview)
+		_alliance.gift().wanted_pictures.connect(_want_pictures)
 	_alliance.visible = false
 	_alliance.closed.connect(func() -> void:
 		_alliance.close()
@@ -5477,6 +5480,11 @@ func _make_theme() -> Theme:
 	for look: Array in [[&"ChatRow", TROUGH, 0.0], [&"ChatOwnRow", GOLD, STRIP_BORDER]]:
 		ui.set_type_variation(look[0], &"PanelContainer")
 		ui.set_stylebox("panel", look[0], _ink(look[1], Color.TRANSPARENT, 0.0, look[2], Vector2.ZERO, Vector2(12, 6)))
+
+	# A type of unit to give (GiftSheet), and one some of which are chosen.
+	for look: Array in [[&"GiftCell", TROUGH, 0.0], [&"GiftCellChosen", ACCENT_DARK, STRIP_BORDER]]:
+		ui.set_type_variation(look[0], &"PanelContainer")
+		ui.set_stylebox("panel", look[0], _ink(look[1], Color.TRANSPARENT, 0.0, look[2], Vector2.ZERO, Vector2(8, 6)))
 
 	# The player's shield: its chip under the Log button, and its strip on the report (DefenceReport).
 	for look: Array in [[&"ShieldChip", Vector2(8, 3)], [&"ShieldNote", Vector2(14, 3)]]:

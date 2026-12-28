@@ -51,8 +51,7 @@ func _chat() -> ChatPage:
 	return _panel.chat()
 
 
-## Every code a line can be refused with, and every kind the server says, has its words, but for those of units: the
-## chat passes over them until asking and giving have a screen.
+## Every code a line can be refused with, and every kind the server says, has its words.
 func _words() -> void:
 	var without := []
 	var constants := (ChatRules as GDScript).get_script_constant_map()
@@ -60,7 +59,7 @@ func _words() -> void:
 		if key.begins_with("ERR_") and not OnlineText.REASONS.has(constants[key]):
 			without.append(constants[key])
 	for kind: String in ChatRules.SERVER_KINDS:
-		if not OnlineShapes.UNIT_LINES.has(kind) and OnlineText.chat_line({"kind": kind, "name": "A", "by_name": "B"}) == "":
+		if OnlineText.chat_line(_main.catalog, {"kind": kind, "name": "A", "by_name": "B", "units": {"ranger": 2}}) == "":
 			without.append(kind)
 	check(without.is_empty() and OnlineText.REASONS.has(OnlineChat.ERR_NOT_OPEN), "every refusal and every kind has its words %s" % str(without))
 
@@ -146,7 +145,8 @@ func _hears() -> void:
 	await _until(_main, func() -> bool: return _woken(func() -> bool: return _said().size() > held), "simulated members say something")
 	await _until(_main, func() -> bool: return not _main.online._busy, "all of it")
 	await frames(6)
-	check(_said_text(_chat().rows()[-1]) == str(_said()[-1]["text"]), "their lines come by themselves: %s" % str(_chat().row_texts()[-1]))
+	check(_chat().row_texts().any(func(texts: PackedStringArray) -> bool: return texts.size() > 2 and texts[2] == str(_said()[-1]["text"])),
+		"their lines come by themselves: %s" % str(_said()[-1]["text"]))
 	check(_main.online.chat.unread() == 0 and _is_at_end(), "and are read, the list at its foot")
 	await screenshot("heard")
 
@@ -217,7 +217,7 @@ func _states(where: String) -> void:
 	var own := _panel
 	_panel = AlliancePanel.new()
 	_hud._base.add_child(_panel)
-	_panel.setup(_main.catalog)
+	_panel.setup(_main.catalog, _hud.preview())
 	_panel.tick(now())
 	var reads := [0]
 	_panel.chat_read.connect(func() -> void: reads[0] += 1)
@@ -535,7 +535,7 @@ func _busy() -> Array[Dictionary]:
 		_line(0, "joined", {"name": "NyxHawk"}), _line(1, "say", {"name": "NyxHawk", "text": "Hello all"}),
 		_line(2, "joined", {"name": "KodaAce", "by_name": "FlintDrift"}), _line(3, "promoted", {"name": "NyxHawk", "by_name": "FlintDrift"}),
 		_line(4, "say", {"name": "FlintDrift", "text": "Raid tonight, then? Somebody took half my crystal while I was out."}),
-		_line(5, "gave", {"name": "NyxHawk"}), _line(6, "say", {"name": "Me", "mine": true, "text": "Count me in"}),
+		_line(5, "waves", {"name": "NyxHawk"}), _line(6, "say", {"name": "Me", "mine": true, "text": "Count me in"}),
 		_line(7, "kicked", {"name": "PixelOnyx", "by_name": "FlintDrift"}), _line(8, "leader", {"name": "NyxHawk", "by_name": "FlintDrift"}),
 		_line(9, "left", {"name": "FlintDrift"}), _line(10, "say", {"name": "W".repeat(40), "text": ("Long lines wrap where they must. ".repeat(8)).left(160)}),
 		_line(11, "say", {"name": "Me", "mine": true, "text": "Too fast for you?", "state": OnlineChat.FAILED, "reason": "too_fast"}),

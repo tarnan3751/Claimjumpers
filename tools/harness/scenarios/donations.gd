@@ -124,7 +124,7 @@ func _is_given() -> void:
 		"the room told of each")
 
 
-## The room on the screen, with a request and gifts among its lines: they have no words yet, and are passed over.
+## The room on the screen, with a request and gifts among its lines.
 func _room() -> void:
 	say("-- the room on the screen")
 	var panel := _main.hud.alliance()
@@ -133,9 +133,7 @@ func _room() -> void:
 	panel.tab_button(AlliancePanel.Page.CHAT).pressed.emit()
 	var lines := _main.online.chat.lines()
 	var kinds := lines.map(func(line: Dictionary) -> String: return line["kind"])
-	var shown := kinds.filter(func(kind: String) -> bool: return not OnlineShapes.UNIT_LINES.has(kind)).size()
-	await _until(_main, func() -> bool: return panel.chat().rows().size() == shown and panel.chat().is_visible_in_tree(), "%d of its %d lines stand there" % [
-		shown, lines.size()])
+	await _until(_main, func() -> bool: return panel.chat().rows().size() == lines.size() and panel.chat().is_visible_in_tree(), "its %d lines stand there" % lines.size())
 	check(kinds.has(ChatRules.ASKS) and kinds.has(ChatRules.GAVE) and not panel.chat().row_texts().any(func(texts: PackedStringArray) -> bool:
 		return texts.is_empty() or texts[0] == ""), "with a request and a gift among the rest, and no row empty")
 	if not harness.headless:

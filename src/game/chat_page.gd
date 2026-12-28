@@ -3,7 +3,8 @@ extends VBoxContainer
 ## The chat's page of the alliance's panel (docs/reference/hud.md, **Alliance**, **Chat**): the room's lines, newest at the
 ## foot, over one field to type in. A player's line has their name, how long ago and what they said, the player's own at
 ## the right on yellow; what the server says of the alliance is one quiet sentence in the middle. A line on its way is dim;
-## one that failed says why, with Send again and Remove.
+## one that failed says why, with Send again and Remove. A member's request for units is a card (RequestCard), whose state
+## is that of the requests there are (show_requests) and never the line's.
 ##
 ## It shows plain values, the lines as OnlineChat has them, and asks for nothing itself. A row is built when its line comes
 ## and changed when its line does; the others stay. Of a room opened, the newest CHUNK are built at once and CHUNK
@@ -21,6 +22,9 @@ signal dropped(key: String)
 ## Every line there is has been in view.
 signal read
 signal retry_pressed
+## Request pressed, with nothing against it; and Give on `request`, one of those given to show_requests.
+signal asks
+signal gives(request: Dictionary)
 
 ## How many rows are built at first, and in each frame after.
 const CHUNK := 15
@@ -41,6 +45,14 @@ const COUNTED_FROM := 40
 const COMING := "Coming into the room"
 const EMPTY := "Nobody has said anything yet"
 const PLACEHOLDER := "Say something"
+const ASK := "Request"
+const ASKING := "Asking"
+const ASK_SIZE := Vector2(158, 56)
+const ASK_MARK := 34.0
+## For how many seconds it stays said why units cannot be asked for.
+const ASK_NOTE_SECONDS := 6
+## For how long a request just told of may be missing from the requests: they are read as the line comes.
+const READ_SECONDS := 20
 
 
 ## One line's row, as it was last built or changed.
@@ -51,6 +63,9 @@ class Row:
 	var at: int
 	## Its time in words, null for the server's lines.
 	var time: Label
+	## A request's: its card and its line.
+	var card: RequestCard
+	var line: Dictionary
 
 
 var _catalog: Catalog
@@ -81,6 +96,15 @@ var _chip: Button
 var _note: Label
 var _field: LineEdit
 var _send: Button
+var _ask: Button
+## Why units cannot be asked for now, in words, "" when they can; and for how many seconds more it is shown.
+var _why_no_ask: String = ""
+var _ask_note: String = ""
+var _ask_note_left: int = 0
+## The requests that are open (OnlineDonations.requests), whose the player is, and the lines that had come when they were read.
+var _requests: Array = []
+var _me: String = ""
+var _settled: Dictionary[String, bool] = {}
 ## Why nothing can be said or heard now, over the field when there are lines.
 var _state: String = ""
 
@@ -103,7 +127,7 @@ func _init(catalog: Catalog) -> void:
 func show_room(lines: Array[Dictionary], is_open: bool, no_session: String, now: int) -> void:
 	_now = now
 	# A kind this version does not know is no row.
-	_lines = lines.filter(func(line: Dictionary) -> bool: return line["kind"] == ChatRules.SAY or OnlineText.chat_line(line) != "")
+	_lines = lines.filter(func(line: Dictionary) -> bool: return line["kind"] == ChatRules.SAY or OnlineText.chat_line(_catalog, line) != "")
 	_message.visible = _lines.is_empty()
 	_retry.visible = no_session != ""
 	_state = no_session.replace("\n", ". ") if no_session != "" else "" if is_open else COMING
@@ -116,6 +140,9 @@ func show_room(lines: Array[Dictionary], is_open: bool, no_session: String, now:
 ## Another alliance's room, or none: nothing typed or scrolled in the last one stays.
 func leave() -> void:
 	_field.text = ""
+	_ask_note = ""
+	_requests = []
+	_settled = {}
 	_lines = []
 	_seen = {}
 	_has_new = false
@@ -135,6 +162,55 @@ func tick(now: int) -> void:
 	_now = now
 	for key: String in _rows:
 		_tell_time(_rows[key])
+		_show_request(_rows[key])
+	if _ask_note_left > 0:
+		_ask_note_left -= 1
+		if _ask_note_left == 0:
+			_ask_note = ""
+			_show_note()
+
+
+## Whose page it is, by their user id: what is theirs reads so, and is built anew when it is somebody else's.
+func set_player(me: String) -> void:
+	if me == _me:
+		return
+	_me = me
+	for key: String in _rows.keys():
+		_let_go(key)
+
+
+## Whether the room has told of a gift of the player's for the request `user_id` made at `asked_at`.
+func has_given(user_id: String, asked_at: int) -> bool:
+	return _lines.any(func(line: Dictionary) -> bool:
+		return line["kind"] == ChatRules.GAVE and line["by"] == _me and line["user_id"] == user_id and int(line["asked_at"]) == asked_at)
+
+
+## The requests there are now: the cards of those that changed change.
+func show_requests(requests: Array) -> void:
+	_requests = requests
+	for line: Dictionary in _lines:
+		if line["kind"] == ChatRules.ASKS:
+			_settled[line["key"]] = true
+	_show_cards()
+
+
+## Whether units can be asked for: `why_not` in words, "" when they can; and whether they are being asked for.
+func show_asking(why_not: String, is_asking: bool) -> void:
+	_ask.text = ASKING if is_asking else ASK
+	_ask.disabled = is_asking
+	_ask.modulate.a = 1.0 if why_not == "" or is_asking else SENDING_ALPHA
+	if why_not != _why_no_ask:
+		if _ask_note != "" and _ask_note == _why_no_ask:
+			_ask_note = why_not
+			_show_note()
+		_why_no_ask = why_not
+
+
+## Says over the field why units were not asked for.
+func tell_ask(why: String) -> void:
+	_ask_note = why
+	_ask_note_left = ASK_NOTE_SECONDS
+	_show_note()
 
 
 func _on_shown() -> void:
@@ -169,6 +245,8 @@ func _show_lines() -> void:
 	_unbuilt = oldest if oldest >= 0 else maxi(0, _lines.size() - CHUNK)
 	for i: int in range(_unbuilt, _lines.size()):
 		_show_line(_lines[i], going + i - _unbuilt)
+	# One more request may close another, and a gift says how far one came that is over.
+	_show_cards()
 	_show_chip()
 
 
@@ -203,6 +281,7 @@ func _build_older() -> void:
 	var from := maxi(0, _unbuilt - CHUNK)
 	for i: int in range(from, _unbuilt):
 		_show_line(_lines[i], i - from)
+		_show_request(_rows[_lines[i]["key"]])
 	_unbuilt = from
 
 
@@ -347,15 +426,18 @@ func _show_note() -> void:
 	var most: int = _catalog.online["chat"]["line_max"]
 	var typed := ChatRules.cleaned(_field.text)
 	var error := ChatRules.check_text(_catalog, _field.text) if typed != "" else ""
+	var is_told := error == "" and _ask_note != ""
 	var is_state := error == "" and _state != "" and not _lines.is_empty()
 	_send.disabled = typed == "" or error != ""
 	if error != "":
 		_note.text = OnlineText.reason(error, "")
+	elif is_told:
+		_note.text = _ask_note
 	elif is_state:
 		_note.text = _state
 	else:
 		_note.text = "%d / %d" % [typed.length(), most] if most - typed.length() <= COUNTED_FROM else ""
-	_note.theme_type_variation = &"FormError" if error != "" else &"InfoNext" if is_state else &"CardCount"
+	_note.theme_type_variation = &"FormError" if error != "" else &"InfoNext" if is_state or is_told else &"CardCount"
 
 
 func _on_send() -> void:
@@ -377,14 +459,74 @@ func _build_row(line: Dictionary) -> Row:
 	match line["kind"]:
 		ChatRules.SAY:
 			_build_said(row, line)
+		ChatRules.ASKS:
+			row.line = line
+			row.card = RequestCard.new(OnlineText.chat_line(_catalog, line, _me), line["user_id"] == _me)
+			row.card.give_pressed.connect(func() -> void:
+				var request := _request_of(line)
+				if not request.is_empty():
+					gives.emit(request))
+			row.control = row.card
 		_:
 			var sentence := Label.new()
-			sentence.text = OnlineText.chat_line(line)
+			sentence.text = OnlineText.chat_line(_catalog, line, _me)
 			sentence.theme_type_variation = &"CardCount"
 			sentence.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			sentence.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			row.control = sentence
 	return row
+
+
+## The open request a line told of, {} when it is among them no more.
+func _request_of(line: Dictionary) -> Dictionary:
+	for request: Dictionary in _requests:
+		if request["user_id"] == line["user_id"] and int(request["asked_at"]) == int(line["asked_at"]):
+			return request
+	return {}
+
+
+func _show_cards() -> void:
+	for key: String in _rows:
+		_show_request(_rows[key])
+
+
+## A request's card as things stand: open, with Give when the player may; else closed, and whether it was filled as far as the
+## lines tell.
+func _show_request(row: Row) -> void:
+	if row.card == null:
+		return
+	var line := row.line
+	var request := _request_of(line)
+	var now := _now
+	if not request.is_empty() and int(request["until"]) > now and int(request["given"]) < int(request["room"]):
+		var gave: bool = not (request["mine"] as Dictionary).is_empty()
+		row.card.show_as({"given": int(request["given"]), "room": int(request["room"]), "time": Format.duration(int(request["until"]) - now) + " left",
+			"word": "You gave" if gave else "", "is_open": true, "can_give": not gave and request["user_id"] != _me})
+		return
+	var given := 0
+	var is_last := true
+	for other: Dictionary in _lines:
+		if other.get("user_id") == line["user_id"]:
+			if other["kind"] == ChatRules.GAVE and int(other["asked_at"]) == int(line["asked_at"]):
+				given += DonationRules.housing_of(_catalog, _known(other["units"]))
+			elif other["kind"] == ChatRules.ASKS and int(other["asked_at"]) > int(line["asked_at"]):
+				is_last = false
+	var room: int = line["room"]
+	if not request.is_empty():
+		given = int(request["given"])
+	# Only just told of, and the requests not read since.
+	var is_coming := request.is_empty() and is_last and given < room and not _settled.has(line["key"]) and now < int(line["at"]) + READ_SECONDS
+	row.card.show_as({"given": mini(given, room), "room": room, "time": Format.ago(maxi(0, now - int(line["at"]))),
+		"word": "" if is_coming else "Filled" if given >= room else "Closed", "is_open": is_coming, "can_give": false})
+
+
+## The units of a line that there are.
+func _known(units: Dictionary) -> Dictionary:
+	var known := {}
+	for unit: String in units:
+		if _catalog.has_unit(unit):
+			known[unit] = units[unit]
+	return known
 
 
 func _build_said(row: Row, line: Dictionary) -> void:
@@ -459,6 +601,19 @@ func note() -> String:
 
 func retry_button() -> Button:
 	return _retry
+
+
+func ask_button() -> Button:
+	return _ask
+
+
+## The cards of requests there are, from the top.
+func cards() -> Array[RequestCard]:
+	var found: Array[RequestCard] = []
+	for row: Node in rows():
+		if row is RequestCard:
+			found.append(row as RequestCard)
+	return found
 
 
 ## The line in the lines' place, "" with any.
@@ -544,6 +699,18 @@ func _build_field() -> void:
 	_field.text_changed.connect(func(_new: String) -> void: _show_note())
 	_field.text_submitted.connect(func(_text: String) -> void: _on_send())
 	row.add_child(_field)
+	_ask = AlliancePanel.button(row, ASK, ASK_SIZE, &"LogButton")
+	var mark := HudIcon.new()
+	mark.kind = "army"
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ask.add_child(mark)
+	mark.position = Vector2(Hud.LOG_MARK_LEFT, (ASK_SIZE.y - ASK_MARK) / 2.0)
+	mark.size = Vector2.ONE * ASK_MARK
+	_ask.pressed.connect(func() -> void:
+		if _why_no_ask != "":
+			tell_ask(_why_no_ask)
+		else:
+			asks.emit())
 	_send = AlliancePanel.button(row, "Send", SEND_SIZE, &"ReplayButton")
 	_send.pressed.connect(_on_send)
 	_show_note()

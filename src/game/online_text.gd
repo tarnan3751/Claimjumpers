@@ -66,6 +66,16 @@ const REASONS := {
 	"too_fast": "Too fast. Wait a little",
 	"already_sent": "That has been said",
 	"chat_not_open": "The room is not open yet",
+	"asked_lately": "You asked a short while ago",
+	"reinforcements_full": "Your Beacon is full",
+	"own_request": "That is your own request",
+	"already_gave": "You have given for this one",
+	"request_full": "There is no room left",
+	"bad_gift": "Choose the units to give",
+	"gift_too_large": "That is more than there is room for",
+	"not_enough_units": "You do not have that many",
+	"units_in_battle": "Those units are in a battle",
+	"gift_on_its_way": "Your last gift is on its way",
 }
 
 ## What others have done to the player's alliance or to them in it, by the notice (AllianceRules.TOLD_*), with the
@@ -79,6 +89,9 @@ const NEWS := {
 	"leader": "You lead %s now",
 	"dissolved": "%s is no more",
 }
+
+## How many kinds of a gift's units are named.
+const GIFT_KINDS := 3
 
 ## Why the sync has stopped, for the system map's chip: what happened, in STOPPED's words or STOPPED_ELSE, and
 ## that the game goes on (STOPPED_STILL).
@@ -112,8 +125,34 @@ static func asking(names: PackedStringArray) -> String:
 	return "%s asks to join your alliance" % first if names.size() == 1 else "%s and %d more ask to join" % [first, names.size() - 1]
 
 
-## What the server says in an alliance's room, from its kind and the names in it; "" for a kind this version does not know.
-static func chat_line(line: Dictionary) -> String:
+## Why units were not asked for or given: the request there is none of is the one for units.
+static func donation_reason(code: String) -> String:
+	return "That request is over" if code == AllianceRules.ERR_NO_REQUEST else reason(code, "That did not work")
+
+
+## Units in words, the first GIFT_KINDS kinds in the catalog's order and how many more: "3 Rangers and a Titan"; "" for none
+## known.
+static func units(catalog: Catalog, counts: Dictionary) -> String:
+	var parts := PackedStringArray()
+	var more := 0
+	for unit: String in catalog.unit_types():
+		var count := int(counts.get(unit, 0))
+		if count < 1:
+			continue
+		if parts.size() == GIFT_KINDS:
+			more += count
+			continue
+		parts.append(("a %s" if count == 1 else "%d %ss" % [count, "%s"]) % catalog.unit_name(unit))
+	if more > 0:
+		parts.append("%d more" % more)
+	if parts.size() < 2:
+		return "".join(parts)
+	return "%s and %s" % [", ".join(parts.slice(0, -1)), parts[-1]]
+
+
+## What the server says in an alliance's room, from its kind and the names in it, a gift's and a request's to the player `me` as
+## "you"; "" for a kind this version does not know.
+static func chat_line(catalog: Catalog, line: Dictionary, me: String = "") -> String:
 	var who := RaidTargets.one_line(str(line.get("name", "")))
 	var by := RaidTargets.one_line(str(line.get("by_name", "")))
 	match line["kind"]:
@@ -127,6 +166,13 @@ static func chat_line(line: Dictionary) -> String:
 			return "%s is an officer now" % who
 		ChatRules.LEADER:
 			return "%s leads the alliance now" % who
+		ChatRules.ASKS:
+			return "You ask for units" if me != "" and line["user_id"] == me else "%s asks for units" % who
+		ChatRules.GAVE:
+			var gift := units(catalog, line.get("units", {}))
+			if gift == "":
+				return ""
+			return "%s gave %s %s" % ["You" if me != "" and line["by"] == me else by, "you" if me != "" and line["user_id"] == me else who, gift]
 	return ""
 
 

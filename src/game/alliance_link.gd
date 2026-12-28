@@ -21,6 +21,12 @@ var _searches: int = 0
 ## The first alliance of the last answer: a further page's begins with the very same, and a new search's never does.
 var _first: Variant = null
 var _state: BaseState
+## Whether units are being asked for.
+var _is_asking: bool = false
+## The request the gift on its way is for, [user id, when it was asked], [] for none; and the one a gift is being asked to go to
+## right now: while another is on its way the client refuses it at once, and the other goes on.
+var _gift: Array = []
+var _gift_now: Array = []
 
 
 ## Call once, `client` set up.
@@ -38,6 +44,20 @@ func setup(client: OnlineClient, hud: Hud, catalog: Catalog) -> void:
 	client.alliance_failed.connect(_on_failed)
 	client.noticed.connect(_on_noticed)
 	client.chat.changed.connect(_on_chat)
+	client.donations.changed.connect(_on_requests)
+	client.donations.done.connect(_on_units_done)
+	client.donations.failed.connect(_on_units_failed)
+	_panel.units_asked.connect(func() -> void:
+		_is_asking = true
+		_show_units()
+		_client.donations.ask())
+	_panel.units_given.connect(func(user_id: String, asked_at: int, units: Dictionary) -> void:
+		_gift_now = [user_id, asked_at]
+		_client.donations.give(user_id, asked_at, units)
+		if not _gift_now.is_empty():
+			_gift = _gift_now
+			_gift_now = []
+		_show_units())
 	_panel.said.connect(func(text: String) -> void:
 		if _client.chat.send(text) != "":
 			_panel.line_taken()
@@ -65,6 +85,7 @@ func setup(client: OnlineClient, hud: Hud, catalog: Catalog) -> void:
 	_panel.finish()
 	_on_changed()
 	_on_chat()
+	_on_requests()
 
 
 ## With each second and each change of `state`: whether there is a session, and what the base has to found one with.
@@ -79,6 +100,7 @@ func _refresh_open() -> void:
 	if not _panel.visible or _state == null:
 		return
 	_panel.set_session(OnlineText.no_session(_client), _client.stopped != "")
+	_show_units()
 	var beacon := AllianceRules.check_beacon(_catalog, _state)
 	var found := AllianceRules.check_found(_catalog, _state, "")
 	_panel.set_means("" if beacon == "" else OnlineText.alliance_reason(beacon),
@@ -111,6 +133,62 @@ func _count() -> void:
 func _on_chat() -> void:
 	_panel.show_chat(_client.chat.lines(), _client.chat.unread(), _client.chat.is_open())
 	_count()
+
+
+func _on_requests() -> void:
+	_panel.show_requests(_client.donations.requests())
+
+
+## Whether units can be asked for, by what DonationRules.ask asks of the base and the last request; and what of the army is
+## here to give: not what is out on an attack or on its way to somebody (committed), nor what is in a battle here.
+func _show_units() -> void:
+	if _state == null:
+		return
+	var why := ""
+	var wait := _client.donations.ask_at() - _state.now
+	var most := DonationRules.capacity(_state)
+	if wait > 0:
+		why = "You can ask again in %s" % Format.duration(wait)
+	elif most == 0:
+		why = OnlineText.donation_reason(AllianceRules.ERR_BEACON)
+	elif _state.reinforcements_used() >= most:
+		why = OnlineText.donation_reason(DonationRules.ERR_FULL)
+	_panel.chat().show_asking(why, _is_asking)
+	var out: Dictionary = _client.committed()["units"]
+	var fighting: Dictionary = _client.donations.in_battle.call() if _client.donations.in_battle.is_valid() else {}
+	var army := {}
+	for unit: String in _state.army:
+		var here := _state.army[unit] - int(out.get(unit, 0)) - int(fighting.get(unit, 0))
+		if here > 0:
+			army[unit] = here
+	_panel.set_army(army, _state.unit_levels, not _client.donations.on_their_way().is_empty())
+
+
+func _on_units_done(action: String) -> void:
+	if action == "ask":
+		_is_asking = false
+	elif not _gift.is_empty():
+		_panel.gift_done(_gift[0], _gift[1])
+		_gift = []
+	_show_units()
+
+
+func _on_units_failed(action: String, reason: String) -> void:
+	var why := OnlineText.donation_reason(reason)
+	if action == "ask":
+		_is_asking = false
+		_panel.chat().tell_ask(why)
+	# What there is to give as it stands now, for the sheet to go on with.
+	_show_units()
+	if action == "give":
+		var gift := _gift_now if not _gift_now.is_empty() else _gift
+		if not _gift_now.is_empty():
+			_gift_now = []
+		else:
+			_gift = []
+		if gift.is_empty() or not _panel.gift_failed(gift[0], gift[1], why):
+			_hud.show_message(why, Hud.ToastKind.REFUSAL)
+	_on_requests()
 
 
 func _on_asked(action: String, arguments: Array) -> void:

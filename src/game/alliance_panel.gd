@@ -25,6 +25,9 @@ signal said(text: String)
 signal said_again(key: String)
 signal line_dropped(key: String)
 signal chat_read
+## Units to be asked for; and to be given for the request `user_id` made at `asked_at`.
+signal units_asked
+signal units_given(user_id: String, asked_at: int, units: Dictionary)
 ## Retry with no session.
 signal wanted_session
 signal closed
@@ -64,6 +67,7 @@ const NONE_ASKED := "You have not asked to join any"
 const NOBODY_ASKS := "Nobody asks to join"
 const FAILED := "The alliances could not be read"
 const FAILED_ONE := "The alliance could not be read"
+const GIVEN := "Your units are given"
 const ALONE := "You are in no alliance.\n\nFind one to join, or create your own."
 ## What a button reads while its thing is done.
 const WORKING := {"join": "Joining", "ask": "Asking", "cancel": "Taking back", "leave": "Leaving", "found": "Creating", "settings": "Saving",
@@ -125,6 +129,8 @@ var _search_button: Button
 var _lists: Dictionary[Page, AllianceList] = {}
 var _forms: Dictionary[Page, AllianceForm] = {}
 var _chat: ChatPage
+var _gift: GiftSheet
+var _pictures: ModelPreview
 ## The room as the client has it (OnlineChat): its lines, how many are unread and whether it is open.
 var _lines: Array[Dictionary] = []
 var _unread: int = 0
@@ -139,9 +145,10 @@ var _confirm_no: Button
 var _confirming: Dictionary = {}
 
 
-## Call once, inside the HUD's theme.
-func setup(catalog: Catalog) -> void:
+## Call once, inside the HUD's theme; `pictures` the HUD's, of the units.
+func setup(catalog: Catalog, pictures: ModelPreview) -> void:
 	_catalog = catalog
+	_pictures = pictures
 	color = BattleHud.BACKDROP
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -161,6 +168,14 @@ func setup(catalog: Catalog) -> void:
 	_build_left(columns)
 	_build_right(columns)
 	_build_confirm()
+	_gift = GiftSheet.new()
+	add_child(_gift)
+	_gift.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_gift.setup(_catalog, _pictures)
+	_gift.cancelled.connect(_gift.close)
+	_gift.chosen.connect(func(units: Dictionary) -> void:
+		var request := _gift.request()
+		units_given.emit(request["user_id"], request["asked_at"], units))
 	for each: Node in find_children("*", "Button", true, false):
 		_heard(each as Button, _tabs.values().has(each) or each == _back_button)
 	visible = false
@@ -183,6 +198,7 @@ func open() -> void:
 func close() -> void:
 	visible = false
 	_confirm.visible = false
+	_gift.close()
 	set_process(false)
 
 
@@ -198,6 +214,7 @@ func set_standing(me: String, own: Dictionary, requests: Array) -> void:
 		_managed = ""
 		_forms[Page.FOUND].fill()
 		_chat.leave()
+		_gift.close()
 		_page = _home()
 		if visible:
 			_go(_page)
@@ -247,6 +264,49 @@ func show_chat(lines: Array[Dictionary], unread: int, is_open: bool) -> void:
 		_render_chat()
 
 
+## The requests for units that are open (OnlineDonations.requests). The sheet has the room of the one it is for, and closes, saying
+## which, when that is over or has a gift of the player's; not while a gift is on its way, whose answer says it all.
+func show_requests(requests: Array) -> void:
+	_chat.show_requests(requests)
+	var chosen := _gift.request()
+	if chosen.is_empty() or _gift.is_giving():
+		return
+	for request: Dictionary in requests:
+		if request["user_id"] == chosen["user_id"] and int(request["asked_at"]) == int(chosen["asked_at"]):
+			if not (request["mine"] as Dictionary).is_empty():
+				_end_gift(GIVEN)
+			else:
+				_gift.set_room(int(request["room"]) - int(request["given"]))
+			return
+	# One that the player's gift filled is no more among them, but the room has told of the gift.
+	_end_gift(GIVEN if _chat.has_given(chosen["user_id"], int(chosen["asked_at"])) else OnlineText.donation_reason(AllianceRules.ERR_NO_REQUEST))
+
+
+func _end_gift(words: String) -> void:
+	_gift.close()
+	_chat.tell_ask(words)
+
+
+## What there is to give out of the army ({unit: count}, no 0), and at which levels it stands; `is_on_way` while units are on
+## their way, which are not in it.
+func set_army(army: Dictionary, levels: Dictionary, is_on_way: bool = false) -> void:
+	_gift.set_army(army, levels, is_on_way)
+
+
+## The gift for the request `user_id` made at `asked_at` is given: its sheet is done with, if it is open still.
+func gift_done(user_id: String, asked_at: int) -> void:
+	if _gift.is_for(user_id, asked_at):
+		_gift.close()
+
+
+## That gift was refused, for `why` in words: whether its sheet is there to say so on.
+func gift_failed(user_id: String, asked_at: int, why: String) -> bool:
+	if not _gift.is_for(user_id, asked_at) or not _gift.is_giving() or not _gift.is_visible_in_tree():
+		return false
+	_gift.refuse(why)
+	return true
+
+
 ## The line typed is on its way: the field is empty for the next.
 func line_taken() -> void:
 	_chat.clear_field()
@@ -257,10 +317,15 @@ func tick(now: int) -> void:
 	_now = now
 	if _chat.is_visible_in_tree():
 		_chat.tick(now)
+	# The requests are told of as they change, and not as their time runs out.
+	var chosen := _gift.request()
+	if not chosen.is_empty() and not _gift.is_giving() and int(chosen["until"]) <= now:
+		_end_gift(OnlineText.donation_reason(AllianceRules.ERR_NO_REQUEST))
 
 
 func _render_chat() -> void:
 	_chat.visible = _page == Page.CHAT and not _is_stopped
+	_chat.set_player(_me)
 	if _chat.visible:
 		_chat.show_room(_lines, _is_room_open, _no_session, _now)
 
@@ -375,6 +440,8 @@ func _render() -> void:
 	for page: Page in _forms:
 		_forms[page].visible = page == _page and not _is_stopped
 	_render_chat()
+	if _is_stopped or _page != Page.CHAT:
+		_gift.close()
 	_search_row.visible = _page == Page.FIND and not _is_stopped
 	if _is_stopped:
 		# Nothing known here is this base's: only why.
@@ -813,6 +880,10 @@ func chat() -> ChatPage:
 	return _chat
 
 
+func gift() -> GiftSheet:
+	return _gift
+
+
 func search_field() -> LineEdit:
 	return _search_field
 
@@ -961,6 +1032,11 @@ func _build_right(parent: Control) -> void:
 		if _unread > 0:
 			chat_read.emit())
 	_chat.retry_pressed.connect(func() -> void: wanted_session.emit())
+	_chat.asks.connect(func() -> void: units_asked.emit())
+	_chat.gives.connect(func(request: Dictionary) -> void:
+		pressed.emit(false)
+		_let_go_of_field()
+		_gift.open(request))
 	for field: Control in [_chat.field(), _search_field, _forms[Page.FOUND].name_field(), _forms[Page.FOUND].text_field(), _forms[Page.SETTINGS].text_field()]:
 		field.focus_entered.connect(_on_field_focus.bind(true))
 		field.focus_exited.connect(_on_field_focus.bind(false))
