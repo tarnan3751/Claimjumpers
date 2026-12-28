@@ -151,6 +151,7 @@ tools/harness/run_pair.sh revenge --bots                      # raids avenged, a
 tools/harness/run_pair.sh league --bots                       # the league's screen, by taps
 tools/harness/run_pair.sh alliance_screen --bots              # the alliance's
 tools/harness/run_pair.sh alliance_chat_screen --bots         # and its chat's
+tools/harness/run_pair.sh donations_screen --bots             # units asked for and given there
 tools/harness/run_pair.sh pair_attack_a pair_attack_b         # two games, which meet there
 tools/harness/run_pair.sh pair_revenge_a pair_revenge_b       # one attacks, the other avenges it
 tools/harness/run_pair.sh pvp_core --bots --backend-faults seed=7,latency=5-40,fail=20,lose=10
@@ -187,6 +188,9 @@ them alone on it with the server's points.
 `pair_donations_a` and `pair_donations_b`: one asks its alliance for units, the other sees it in the room and gives, and the
 first has them at once; then each game in turn is closed while the other asks or gives, and finds what happened as it starts
 again. The first attacks the other with what it was lent, and the server fights the same battle.
+
+`pair_donations_screen_a` and `pair_donations_screen_b`: the same on two screens: one presses Request, the other gives through the sheet, the first one's card
+fills by itself, and an attack has the units on its deploy cards.
 
 `pair_chat_a` and `pair_chat_b`: two in one alliance talk, each hearing the other as it is said; the server is killed and
 started again, and what the first one back says is there for the second; then the second's connection alone is gone
@@ -491,13 +495,21 @@ room of the longest lines, whose build time, nodes and draw calls go to the log,
 its rows are all built and as the oldest goes, each followed frame by frame, and what asks for the foot in the middle of a throw. Some twenty-five screenshots.
 
 `scenarios/donations.gd` (`run_pair.sh donations --bots` on the loopback server) joins an open simulated alliance on the
-template base and asks for units, which simulated members give over the next 40 minutes; opens the chat, which passes over the lines of units; raids an
+template base and asks for units, which simulated members give over the next 40 minutes; opens the chat, where the request and the gifts stand; raids an
 outpost with none of them in the battle, and can give nothing of the army that is; attacks a player with them
 beside its army, those lent spent first, the server's run and the replay agreeing; and gives for a simulated member's
 request. Then all of it under heavy faults (`--backend-faults` sets others), done once each. Then another base takes this one's place with no server and the game is closed before there is one, which
 the next start makes good. The log has what a month
 away adds to the server's file. Last a battle with some of its units lent: the deploy cards' chips count them down, and it is left.
 Rendered, the room, and that tray at 1560×720 and 1280×720, before and after.
+
+`scenarios/donations_screen.gd` asks for units and gives them on the screen (`docs/reference/hud.md`, **Alliance**, **Units**), by taps, on the fake or, with
+`run_pair.sh donations_screen --bots`, over a socket: Request without a Beacon, then with one, the card filling as simulated members give, a second request refused with
+the time left, the Beacon's panel and the deploy bar with the units; the game started anew with the chat opened at once; then a gift
+through the sheet up to its limit, cancelled, one for somebody else refused beside it, one that never reaches the server, and most of what there is given with a slow server, and not twice; and
+both again with an eighth of the requests and an eighth of the answers lost (`--backend-faults` sets another share). Then the Beacon's panel holding nothing, some and
+one of each, and every state on a panel of its own, wide and at 1280×720: cards of every kind, the button's, the sheet's, and twenty cards, whose cost goes to the log and through which a
+finger swipes while all of them change. Some forty screenshots.
 
 `scenarios/expedition_flow.gd` drives the expedition flow in the game (`docs/reference/hud.md`,
 **System map**; `docs/reference/battle-view.md`, **Expeditions**) on the debug build's Template
