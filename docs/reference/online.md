@@ -10,14 +10,14 @@ server until there is one. The design and the slices still to come are in
 with its latency, faults, limits and file; the client's session and status; the time source; an attack on
 another player's base in the host and the client, among the fake's simulated players; the loopback server,
 the same host in a process of its own, on which two games meet; that attack in the game (**In the game**);
-the simulated players' raids on a player who is away; and alliances and their chat, revenge and the league's board in the
-host, the client and the game.
+the simulated players' raids on a player who is away; and alliances and their chat, revenge, the league's board, units
+given and wars between alliances in the host, the client and the game.
 
 ## The layers
 
 | Folder | Holds | Depends on |
 | --- | --- | --- |
-| `src/net/` | `Backend` (the interface), `BackendResult`, `OnlineSession`, `OnlineClient` and its part for the chat, `OnlineChat`, `TimeSource`, `OnlineApi`, the words the client and the server's functions share, `OnlineShapes`, the shape of every answer the client reads, and what the fake and the loopback server share: `FaultPlan`, what goes wrong, and `HostWork`, one request run on a worker and written to the host's file, the one thing here that knows that file | core; `HostWork` the host |
+| `src/net/` | `Backend` (the interface), `BackendResult`, `OnlineSession`, `OnlineClient` and its parts for the chat, units given and wars, `OnlineChat`, `OnlineDonations` and `OnlineWars`, `TimeSource`, `OnlineApi`, the words the client and the server's functions share, `OnlineShapes`, the shape of every answer the client reads, and what the fake and the loopback server share: `FaultPlan`, what goes wrong, and `HostWork`, one request run on a worker and written to the host's file, the one thing here that knows that file | core; `HostWork` the host |
 | `src/net/host/` | `OnlineHost` and its stores (`HostStorage`), and the online game's functions on it (`OnlineRpcs`): the server's side, plain logic; and `SimulatedWorld`, the players a stand-in may be filled with | core, and the interface's constants and results |
 | `src/net/local/` | `LocalBackend`, the in-process fake | host, core |
 | `src/net/loopback/` | `LoopbackServer`, the host behind a socket; `LoopbackBackend`, its client; `LoopbackWire`, what the two agree on | host, core |
@@ -257,6 +257,10 @@ channel's calls go by that user and not by the token, as on Nakama, and are `off
 before-hook is given the arguments as the client sent them and gives those to go on with, or the refusal. An
 after-hook hears only of what was done and changes nothing of the answer.
 
+**Around every call** (`around`), whatever it is and whoever makes it, and around every work of the server's own (`run_own`), stands one hook,
+called before anything is read and again when the call is done. The wars use it (**Wars**): it is where what falls due by the
+clock is done before anything can change. On a real server it is what every function begins and ends with.
+
 **Every argument is checked** for its type and its length before it is used, and anything else is
 `invalid`; nothing is turned into text to pass for it.
 
@@ -287,7 +291,7 @@ the file is, and becomes `internal` when it is not.
   address given, compared and never decoded. The server's side reads and writes anything (`find`,
   `put`).
 - **Reserved collections**: `base`, `player`, `guard`, `attacks`, `battle_log` and `inbox`, the online
-  rules' stored objects (`online-rules.md`, **The stored objects**), `offers` and `away`
+  rules' stored objects (`online-rules.md`, **The stored objects**), `offers` and `away`, and those of alliances, units given and wars
   (`HostStorage.RESERVED`, and `storage.reserved` takes more). Only the server's side writes them; a
   client's write is `denied`. Whatever the game trusts is kept in one, because permissions do not say
   who made an object: a client may store one of its own with write 0, here as in Nakama. The real
@@ -314,19 +318,19 @@ the file is, and becomes `internal` when it is not.
 `src/core/online/`, and stores what it gives in one batch; it decides nothing a rule decides. A rule's
 refusal is `rejected` with the rule's code (`online-rules.md`), an argument of the wrong type
 `invalid`, and one a call does not take is not read. All but `target_scout`, `replay_get`, `league_board`,
-`alliance_search`, `alliance_get` and `units_requests` take a `request_id`.
+`alliance_search`, `alliance_get`, `units_requests` and `war_get` take a `request_id`.
 
 | RPC | Takes | Gives |
 | --- | --- | --- |
-| `base_sync` | `battle_rules`, `device`, `account`, `seq`, `rev`, `starting`, `take_over`, `known` (with a take-over of an earlier run), `base` (when it changed) | `status`: `ok` with `rev`, `player` (the card), `shield_until`, `alliance`, `alliance_requests` and `notices` (whether any wait); `events` with `events` and `more`; `conflict`; `superseded` |
+| `base_sync` | `battle_rules`, `device`, `account`, `seq`, `rev`, `starting`, `take_over`, `known` (with a take-over of an earlier run), `base` (when it changed) | `status`: `ok` with `rev`, `player` (the card), `shield_until`, `alliance`, `alliance_requests` and `notices` (whether any wait), and in an alliance `war`, the mark of how it stands with wars (**Wars**); `events` with `events` and `more`; `conflict`; `superseded` |
 | `targets_find` | `refresh` | `targets`, cards with a `seed` each; `refresh_at` |
-| `target_scout` | `user_id`; `revenge`, the id of an attack to avenge, when it is one | `card`, `defender` (the setup's shape, without hidden types) |
-| `attack_begin` | `battle_rules`, `user_id`; `revenge`, the same | `attack_id`, `user_id`, `setup`, `expires_at`, `battle_rules` |
+| `target_scout` | `user_id`; `revenge`, the id of an attack to avenge, when it is one, or `war`, a war's id, for a base of it | `card`, `defender` (the setup's shape, without hidden types) |
+| `attack_begin` | `battle_rules`, `user_id`; `revenge` or `war`, the same | `attack_id`, `user_id`, `setup`, `expires_at`, `battle_rules` |
 | `attack_submit` | `attack_id`, `commands`, `claimed` | `outcome`, `corrected`, `events` |
 | `replay_get` | `attack_id` | `attack_id`, `attacker`, `defender`, `setup` with its commands, `result`, `battle_rules` |
 | `league_board` | | `top`, `around`, `me` (**The league's board**) |
 | `alliance_search` | `name` (a part of it, `""` for all), `cursor` | `alliances`, 20 summaries at most in the order of their names; `cursor`, `""` on the last page |
-| `alliance_get` | `alliance_id` | `view`: the summary, `roster` (each member with their card's name, Command Center, points and tier) and `asking` |
+| `alliance_get` | `alliance_id` | `view`: the summary, `roster` (each member with their card's name, Command Center, points and tier), `asking`, and once it has fought a war `wars` (`won`, `lost`, `drawn`) |
 | `alliance_found` | `name`, `description`, `open`, `emblem`, `seq`, the number of the base's last event | a standing, and `events`, the charge among them |
 | `alliance_join`, `alliance_cancel` | `alliance_id` | a standing |
 | `alliance_leave` | | a standing |
@@ -336,12 +340,14 @@ refusal is `rejected` with the rule's code (`online-rules.md`), an argument of t
 | `units_ask` | | `request`, `ask_at` (**Units given**) |
 | `units_give` | `user_id`, `asked_at`, which request of theirs; `units`, `{unit: count}`; `rev`, the stored base's as the last sync gave it | `request`, `events` |
 | `units_requests` | | `requests`, `ask_at` |
+| `war_get`, `war_cancel` | | how the alliance stands with wars (**Wars**) |
+| `war_start` | `size` | the same |
 
 - **The rules' stamp.** `battle_rules` (`main.battle_rules`, `BattleSim.rules_stamp`) other than the host's is
   `update_required`: the two would fight different battles.
 - **What is stored** is readable by: `base` and `battle_log` their owner, `player` everyone, `guard`,
-  `attacks`, `inbox`, `offers`, `away`, `alliance`, `alliance_name`, `member`, `unit_request`, `unit_bots`, `notices`, `alliance_bots`
-  and `league_bots` nobody. No client writes any of them.
+  `attacks`, `inbox`, `offers`, `away`, `alliance`, `alliance_name`, `member`, `unit_request`, `unit_bots`, `notices`, `alliance_bots`,
+  `league_bots`, `alliance_war`, `war`, `war_base` and `war_member` nobody. No client writes any of them.
 - **One request's objects** (`OnlineObjects`): each is read with its version, and what a rule gives goes in one
   batch, every write against the version the request read **first**, however often it read the object since, so of two requests that read the same object only one is stored
   and the other is a `conflict`. What was not read is only created (the version `*`, which Nakama takes for "if there
@@ -440,7 +446,7 @@ until their client deletes it, and pushed to their socket. `subject` is the rule
 is in order. One with the same subject and content as one that waits takes its place, and a request that is over, taken
 back, answered or ended by joining another, takes the news of it back from every member (`withdraw`): so nobody pushes the
 news of others out by doing one thing over and over. On Nakama that is a matter of listing and deleting a user's own
-notifications from the function, to be checked (`docs/plans/online-seam.md`, §13).
+notifications from the function, to be checked (`docs/plans/online-seam.md`, §14).
 
 **The nudge.** Whoever an alliance's change is for but the one who made it is pushed that it changed
 (`OnlineApi.NOTICE_ALLIANCE`, subject `alliance_changed`, `content` `{"alliance_id"}` and no more), so that a game showing
@@ -509,6 +515,66 @@ the simulated members 0.04 ms at a sync when nothing of theirs is due, 36 ms for
 one `storageWrite`, every object with the version it was read at, and begins again when that is refused. The guard has to be
 among them: an attack begun at the same moment writes the guard and only reads the base, and without it both would be
 stored and the units fight and be given. The line is sent afterward.
+
+### Wars
+
+`WarRpcs` asks `WarRules` (`online-rules.md`, **Wars**). `war_get`, `war_start` and `war_cancel` answer how the caller's alliance
+stands (`OnlineShapes.WAR_STATE`): `phase` (`none`, `searching`, `prep`, `battle`, `counting`, `ended`), `mark`, `record`
+(`won`, `lost`, `drawn`), `size` and `since`, the search's, and `war`, `{}` for none and during a search: both sides with their
+scores and rosters, what the caller has left, the attacks on them that are in, and the result and their bonus once it is over.
+Refused with the rule's code, `not_in_alliance` and `no_base`.
+
+- **Nothing runs by itself, and once a search has begun nothing that comes of it depends on who looks, or when**: whom it meets, the time, the rosters, the
+  frozen bases, what is done in the battle and the result. An opponent is met, a simulated leader begins a search and a war is over at
+  times of their own, and each has to find the members, their points and the bases as they were then. Stored things change only
+  through calls. So **every call the server takes stands between two passes over all wars and searches** (`WarRpcs.around`, on
+  `OnlineHost.around`). The one before it does whatever has fallen due since the last call, in the order of its times and dated so,
+  before the call has read or changed anything. The one after it does what the call has made possible, a search with too few members,
+  an alliance free for the next war, and dates nothing before the call. No function looks at a war first, and a new one cannot forget to.
+  `test_simulated_wars.gd` drives every function in the host's table, and what else changes the store, against a world that looked in time.
+  Which searches a simulated leader begins is another matter (**The simulated world**).
+- **Between two servers** a pass that meets a conflict does the same again from what is stored, three times at most, before the call goes on: only
+  the pass after a call knows not to date anything before it. What is left is a server that stops between a call and the pass after it, or loses to
+  others four times running. The next pass then does what was left, and may date a simulated answer or search a little before
+  the call that made it possible. The stand-ins serve one request at a time and meet neither.
+- **What a pass costs**, on the development Mac, twice a call: 0.06 ms with nobody in an alliance, 0.13 ms in one, 0.4 ms while it searches or a war of 5 is on, 1 ms
+  on a server with ten accounts, 1.5 ms with a war of 30 as well. It goes through the objects there are to find the searches, the players
+  in alliances and the wars that are not over, which is the stand-in's way. What it then does is bounded: a search is met once, and simulated leaders
+  begin few (**The simulated world**).
+- **`mark`** is another text whenever there is something new to read. A sync brings it, which is how a score that moves by
+  the clock is noticed by whoever is watching.
+- **A frozen base.** A war is fought on the bases as they stood when its battle began, and a stored base is still that until somebody writes
+  it. So one has to be frozen before it is next written, whoever writes it and why: an upload, a base that takes over, an
+  attack settled for either player, a raid, a founding, a gift given, received or made by a simulated member, a bonus. **All
+  of them go through `OnlineObjects.commit`, which has `WarRpcs.freeze` called for every base in its batch**, with the time of the request, since
+  a raid is stored under the earlier time it fell at. A new function cannot forget it. A base nobody writes is frozen as it is first
+  scouted or attacked. Between two servers the frozen copy is looked for before the base is read and is only ever
+  created, so one written meanwhile is never taken for the one of then.
+- **An attack in a war** is `target_scout`, `attack_begin` and `attack_submit` with the war's id, and an `attacks` object like any,
+  with `war`. The set of players offered is neither asked nor used up. A scout shows the base as it stands until the battle
+  begins and then as it was frozen, its stores empty. The defender's card, guard, base and log are not touched, and no
+  `attacked` notice is sent. `outcome` has `war` more: `war_id`, `name`, whose base it was, and `gained`, the stars it added. The
+  battle is in no log, so the war's list of attacks is what leads to it; `replay_get` gives it to its two players.
+- **A conflict is made again here.** The war is one object that everybody in it writes. A beginning or a submission that is a
+  `conflict` is begun again from what is stored, three times at most (`WarRpcs.AGAIN`), the battle not run again: the client lets go of an
+  attack whose submission is one.
+- **The bonus** is paid by the player's own sync, once the base it speaks of is known to lead to the stored one: the event, the base with it and
+  `war_member` without the war are one batch. A base in conflict and one that takes over are paid nothing, since the bonus
+  would go with the base that goes; the next sync brings it.
+- **An alliance that ends** loses a war in preparation or battle in the batch that ends it.
+- **The nudge** (`OnlineApi.NOTICE_WAR`, subject `war_changed`, `content` `{"alliance_id"}`): the players of both alliances but the caller, after a
+  start, a cancel, a match, an attack begun or settled, a battle the server fought and the end. Pushed and never kept.
+- **What is let go.** A war's frozen bases and battles go once neither alliance is in it or was in it last, and the war with them once it
+  owes nobody anything. Not before its result stands, nor while an attack in it is open, since closing either needs both. An alliance that
+  ends after a war's `ends_at` leaves the war to be closed by its score, and an attack may outlast a war that a disbanded alliance ended.
+
+The shipped rules' war of 5 a side on the fake, between a maxed base and simulated ones, adds 0.1 MB to its file: the war 5 KB, a frozen base 15 to
+22 KB, a battle 32 KB. On the development Mac all of its battle entered at once takes 1.3 ms, and the 0.4 s of an attack on that base
+is the server's own work, one at a time between requests.
+
+**On Nakama** each is a function that reads the war with its version and writes it in one `storageWrite` with the rest. Going through every
+alliance's record for one that is looking is the stand-in's way; there it is an index on the size of the search. Frozen bases need
+every function that writes a base to go through one, as here.
 
 ### The base in step
 
@@ -619,7 +685,8 @@ on a real server, there are none.
    thread requests run on. Each is stored in one batch as it ends: the attack closed, both bases, the
    shield, the points, the log's rows, the event, and the `away` object moved on or gone. Requests go before
    a raid, but no more than four (`HostWork.REQUESTS_BEFORE_RAID`), so nobody's asking keeps one waiting.
-   A raid that the rules refuse, or that closes as one never fought, does not count and ends the time away.
+   A raid that the rules refuse, or that closes as one never fought, does not count and ends the time away. Simulated players' attacks on a
+   player in a war are fought the same way, once no raid is left (**The simulated world**).
 4. **The client asks again** every 0.5 s (`RAIDS_MSEC`), or as soon as the push of a settled attack
    comes, without its base; the events come in order, and once there is no more the base goes up and is in step.
    A full page of events (`EVENTS_SENT`) has the next asked for at once, `more` or not.
@@ -802,6 +869,26 @@ anything shows it.
 - **An attack's units.** The ticket's `reinforcements` are kept with the attack in `device.json`, and `committed()` counts the
   units deployed past those: the first of each type were never in the army.
 
+### Wars, as the client carries them
+
+`online.wars` (`OnlineWars`) holds how the player's alliance stands with wars.
+
+| Asked for | Told by |
+| --- | --- |
+| `state()`, as last read, `{}` in no alliance and before it was; `refresh()` | `changed`; `failed("get", reason)`, and the state held stands |
+| `start(size)`, `cancel()` | `changed`, then `done(action)`; `failed(action, reason)`, and it is read again |
+| `skip()`, for building the game: an opponent, the battle or the end at once (`Backend.skip_war`); the base is sent first | `done("skip")`, `failed("skip", reason)` |
+
+- **It is read** as a session starts, with another alliance, on the nudge, after an attack in it began or was settled or
+  anything was refused, and whenever a sync's `war` is not the mark held. So a match, a phase that began and what simulated players do are heard of
+  within a beat.
+- **A base of a war** is scouted and attacked by `scout(user_id, "", war_id)` and `begin_attack(user_id, "", war_id)`, told by the signals of any.
+  The ticket has `war`, put there by the client, and the outcome has the server's.
+- **Kept like any attack** in `device.json`: a game killed in mid-battle submits it at the next start, and it counts if the
+  war still takes it. A beginning whose answers were all lost has used one of the player's attacks.
+- **The bonus** comes as the event `war_reward`, through `base_events`, with the first sync after the war is over.
+- **Skipping** is the in-process fake's alone and a debug build's: anywhere else it is `not_found`, and with no war and no search `no_war`.
+
 ### In the game
 
 `main.gd`, with `AllianceLink` for the alliances, is the one place the client meets the screens. It calls the client and hands what it keeps to
@@ -960,10 +1047,39 @@ would add 8 to 24 KB each to the file. What they asked for goes with the last pl
 **What defends them** (`SimulatedGarrisons`). An attack on one of them in an alliance meets reinforcements half the time: in each 8
 hours, by their id and the slot, they hold some or none, 40 to 100% of their Beacon's room as far as the units drawn fit in it, of
 the kinds and at the levels of a raider of their Command Center (`RaidRules.army_of`), but none that would stay in the Beacon
-(`battle.md`, **The garrison**). `attack_begin` alone asks
-(`OnlineRpcs.garrison_of`) and lays them over its own copy of the base, so nothing of them is stored: it is the same garrison
+(`battle.md`, **The garrison**). `attack_begin` asks
+(`OnlineRpcs.garrison_of`), and so does a war as it freezes their base, for the time its battle began. Each lays them over its own copy: the
+stored base has nothing of them, the frozen one (`war_base`) keeps them for the war. It is the same garrison
 all through the slot, a raid of theirs brings none of it, and those that fall come off nobody's base. A scout is told
 nothing of it, as of anybody's.
+
+**Their wars** (`SimulatedWars`). One of an account's simulated alliances answers a search 20 s to 2 minutes after it began, if another that is looking has
+not been met by then: one of the two nearest in strength of those with the members, no player in them and no war on. It is met at that time, from
+the state of that time (**Wars**). **A simulated leader with a player in the alliance begins a search** half an hour to four hours after the last war,
+or after the player came, for the largest size there is an opponent for: a plain member could not, and would never see one.
+
+In the battle each member attacks once in 90 of a hundred and a second time in 75 of those, somewhere between its first and its last
+part, a base at most two places off their own. **Everything follows from the war's id, the rosters and the battle's times**, never from
+the score or the look, so a war looked at every minute, once at its end or by a host started anew in between is the same one.
+An attack on a simulated player is drawn, by the league's odds and 10 in a hundred harder or easier for each Command Center level between
+the two. One on a player is entered as `due` and fought by the server between requests, one at a time beside the raids
+(`OnlineRpcs.has_raids`, `work_raid`), on the frozen base (`WarRules.fight`): no call waits for one, and the war closes with
+the last. Its player sees it among the war's defenses and can watch it. One who is put out attacks no more.
+
+Their bases are frozen with the reinforcements they would have as members then. A war between alliances no player is in, and that
+owes nobody, goes with the upkeep. Of the shipped sizes an account meets 5 on the fake: an alliance it founds grows to 8, and the open one it can join to 13, which is
+enough for 10.
+
+**A long absence** brings few of them (`HOURS_AT_MOST`, 72, as for the league). A leader begins no search once no player of the alliance has been
+heard from for so long, nor one whose war would have been over for as long by now. So at most as many wars are made as 72 hours have room for, two or three by the
+shipped times, whether the player was away a week or a year. Back from longer, they find a search
+that begins as they come, and its war is theirs from the start. On the development Mac a year away from a maxed base takes the
+server 0.6 s, the two battles on it of the war that was on as they left.
+
+**Which searches a leader begins depends on whether anybody else calls** while the alliance's players are away. The next one waits for the last battle of the war
+before it on a player's base, which the server fights only after a call, and is dated then if that is later; its time is the seed of who answers and of the war itself. And what has been over for
+too long is reckoned from the call that finds it. So a plain member who was away for some days may find another tally of wars won and lost than if nobody else
+had been on the server. That is accepted: it takes another player there, no war that was met comes out otherwise, and nothing owed is lost.
 
 **Their league** (`SimulatedLeague`). Two battles an hour among an account's own simulated players move the board while the
 player is away from it: no battle is run, but who meets whom and the stars are drawn, and the points move by
@@ -1113,7 +1229,10 @@ between any two steps), `test_alliance_nudge.gd` (what a game shows of an allian
 simulated players and in the client), `test_channels.gd` (the channels with nothing in front of them), `test_chat.gd`
 (their guards, each one taken away as well), `test_online_chat.gd` (the client's chat, two games on real
 sockets), `test_donations.gd` (units given, through the door and a socket, and played at random) and
-`test_online_donations.gd` (in the client, two games on real sockets). The runner has no frames, so `test/support/net.gd` pumps a backend's
+`test_online_donations.gd` (in the client, two games on real sockets), `test_wars.gd` (wars between players through the door, every way a base is
+written after a battle began, and another server's request behind every read), `test_simulated_wars.gd` (the simulated players' part, the same however often
+it is looked at), `test_online_wars.gd` and `test_online_wars_played.gd` (in the client: what it does with any state, and whole wars, under faults and
+between two games). The runner has no frames, so `test/support/net.gd` pumps a backend's
 queue to an answer. `test_loopback.gd` runs a `LoopbackServer` and its clients behind a real socket in the
 test's own process (`test/support/loopback.gd`), on a port the system finds free. The `online_session`
 harness scenario runs the session in the game, through an outage and back, `pvp_core` an attack with no

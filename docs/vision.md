@@ -131,7 +131,8 @@ generator.
 ### 3.6 Alliances (Milestone 4)
 
 Membership, unit donations through the Alliance Beacon (the units given join attacks on players and defend the base while
-they are in it), alliance wars later.
+they are in it), and alliance wars: two alliances of one size, a few hours of preparation and a day of battle on frozen bases,
+decided by stars.
 
 ## 4. The figures
 

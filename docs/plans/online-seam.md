@@ -11,8 +11,7 @@ against a stand-in: one interface for everything online, an in-process fake behi
 server's rules as core code that the fake runs. The real server is then an adapter and a rules
 service, not a redesign of the game.
 
-Out of scope: the Nakama adapter, TypeScript, real accounts, purchases, alliance wars, push
-notifications.
+Out of scope: the Nakama adapter, TypeScript, real accounts, purchases, push notifications.
 
 ## 2. The design
 
@@ -57,6 +56,8 @@ notifications.
 | 7 | Alliances: the rules, the host's functions, the client's calls and the simulated ones; and the alliance's screen | Built 2026-12-27 |
 | 8 | Chat: the rules, the host's channels and their guards, the client's room and the simulated members' talk; and its tab in the alliance's panel | Built 2026-12-27 |
 | 9 | Donations: the rules, the save, the host's functions, the client's calls, the simulated members' and the deploy bar; and asking and giving in the chat | Built 2026-12-27 |
+
+| 10 | Wars between alliances: the rules, the host's functions, the frozen bases, the client's calls and the simulated alliances' part; and their tab in the alliance's panel | In progress, begun 2026-12-29 |
 
 Shields come with the simulated raids, which would drain a base without them; chat before donations,
 since a request for units is a message in the alliance's chat.
@@ -483,7 +484,48 @@ garrison**):
 The badge for open requests, left for later at first, is built too (`docs/reference/hud.md`), so nothing of this slice remains. What
 is open are the numbers and the choices above.
 
-## 13. To check before the adapter
+## 13. Decisions of slice 10, wars between alliances
+
+- **A war is fought on frozen copies.** It costs a defender nothing, so it needs neither their shield nor a lock, and any number may attack
+  one base at once. The copy holds no resources, so the battle finds nothing to take and no rule has to give it back.
+- **An attack in a war is an attack**, with one key more. Verifying, settling, the replay, the client's journal and a game killed in mid-battle are the path
+  there is.
+- **A base is frozen where bases are written, not where wars are played.** Freezing every roster as a battle begins would need a timer and up to 60 bases
+  at once. Freezing late is the same as long as nobody writes the base first. There are many ways to write one, one of them behind
+  the chat's guards. All of them go through one batch function, so it is asked there.
+- **What the server knows is what is frozen.** What a device had not sent by then is not in it.
+- **What falls due is done at the door, before the call that finds it.** A match is dated at the time it fell due, so it has to be made of the members, the
+  points and the bases of that time. A look at the war in each function that needs one leaves out the one that changes something without needing it: somebody joins
+  an alliance whose search was answered an hour ago, an outsider attacks a base its war has long begun its battle on, or the league's board moves the points
+  a roster is picked by. One pass before every call, over the whole server, leaves nothing out, and costs a fraction of a millisecond where there are few alliances.
+  A second pass as the call ends does what it made possible, or that would be found later and dated too early.
+- **Membership is asked, not followed.** Leaving, a kick and a late join write nothing to a war. An alliance that ends is the one exception.
+- **An attack counts from its beginning**, since the setup shows the traps and the garrison: one that could be thrown away would be a free look.
+- **One begun in time counts after the end**, so the result stands a few minutes later at most.
+- **The host makes a conflict again** for a war's attack, unlike any other: the war is one object that sixty players write, and the client lets go of an attack
+  whose submission is a conflict.
+- **The bonus waits for the sync of a base that leads on from the stored one.** Paid as soon as the war is over it could go to a base that is about to be replaced.
+- **Simulated members follow a schedule** drawn from the war alone. Were they to react to the score, a war would come out differently for being looked at.
+- **Their attacks on a player are real battles** and the rest are drawn: only the first are ever watched.
+- **Which searches a simulated leader begins may depend on who else is on the server.** Making it independent would mean fighting a war's last battles inside whichever
+  call comes first after its end. It touches only wars nobody has met yet, for a player who is away.
+- **An absence is held to 72 hours of wars**, as the league is. Wars nobody was there for would each leave bases, battles and something owed, a year of them
+  minutes of the server's work.
+- **A simulated leader begins wars**, or whoever joins a simulated alliance would never be in one.
+
+**Open, for the maintainer**, every number a placeholder in `data/online.json`: the sizes; 4 hours to prepare and 24 of battle; two attacks; the bonus for a star
+by Command Center, and its share for a draw and a defeat. And as choices:
+
+- A match has no limit on the gap in strength. With few alliances a far one is better than none.
+- No limit on Command Center levels inside a war.
+- An alliance that ends loses at once, and its opponent wins whatever the score.
+- A player who changes alliance in a war may be on two rosters.
+- Whoever has left is paid for the stars they earned.
+- The Battle log has no row of a war.
+- What a full war between thirties of real players takes to keep, about 5.6 MB of bases and battles until both alliances have another.
+  Leaving the defender out of the battle kept, since the frozen base has it, would take off about half.
+
+## 14. To check before the adapter
 
 The entries marked † in `docs/reference/online.md`: the endpoints' names, that a storage batch is
 written whole or not at all, how a lost version is told from a refused permission, the lengths
