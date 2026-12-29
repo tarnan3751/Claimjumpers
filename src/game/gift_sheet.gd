@@ -28,7 +28,7 @@ const CELL_HEIGHT := 150.0
 const ROWS := [1, 3]
 const NONE := "No units to donate"
 ## In the same place, with units there but each too big for the room or the limit.
-const NONE_FIT := "No units fit"
+const NONE_FIT := "Your units are too big"
 
 var _catalog: Catalog
 var _pictures: ModelPreview
