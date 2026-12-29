@@ -503,6 +503,20 @@ tick is 1.26 to 1.28 ms with 40 Rangers more, against 1.19 to 1.29 ms with the 2
 primitives against 546 and 1.54 million, 1.1 to 1.3 ms of render CPU against 1.5, and a frame of 6.3 to 6.6 ms against 6.5: all
 within the ceilings (`docs/vision.md` §6).
 
+**With a garrison** nothing in a tick grows with it but moving and firing. Measured on 2026-12-29 with `tools/sim_battles.gd`, five
+seeds of 320 housing (180 Rangers, 40 Brawlers, 20 Jet Troopers, 5 Hover Tanks, 2 Gunships) against the template base, all at top
+levels, each tick the faster of two runs and each battle the fastest of three, with the machine shared (load average 7): the slowest
+tick is 1.16 to 1.54 ms with 40 Rangers defending, 1.14 to 1.63 ms with the other garrisons tried (20 Jet Troopers, a Titan and 15
+Rangers, a mix of four types), and 1.07 to 1.50 ms with none; a battle takes 186 to 367 ms against 207 to 315. With no defenses
+standing and a thousand times the hull on both sides, so that 320 Rangers and 40 defenders fight on and on, the slowest tick is
+1.18 ms against 1.07.
+
+What `splash_pct` is for, on the template base without its defenses, three seeds each: five Hover Tanks killed all of 280 Rangers at
+100 percent and nearly all at 50, and at 25 left 50 to 66% of them, all five lost. Four Gunships killed them all at 100 and at 50
+too, and left 50 to 66% at 25. Attackers' splash goes by the same share: 35 Hover Tanks kill 40 Rangers at any of the three. It
+does not help an army that cannot hit the air: four Gunships or six Bombers alone kill 140 Brawlers, and nearly always 35 Hover
+Tanks, unharmed.
+
 Most of the worst case is the unit phase (walking, attack cooldowns and about 530 path searches),
 then the defenses' nearest-unit searches.
 

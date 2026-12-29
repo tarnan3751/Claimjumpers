@@ -186,7 +186,7 @@ a fix pass; informational, see the README.
 ```
 $GODOT --headless --path . -s res://tools/sim_battles.gd -- [--seeds=10] \
     [--army=ranger:100,brawler:40] [--level=3] [--cc=5] [--band=even | --outpost=2] [--strategy=random] \
-    [--abilities=repair_swarm:2,emp_burst:1] [--layout=<save.json>] [--out=<file.csv>]
+    [--abilities=repair_swarm:2,emp_burst:1] [--garrison=ranger:40] [--layout=<save.json>] [--out=<file.csv>]
 ```
 
 A headless `SceneTree` script, run after an import, for balance (`battle.md`): N seeds of a
@@ -202,11 +202,13 @@ highest a base of that level can have researched (its best Research Lab's) unles
 one level for all (3 by default; clamped to each). `--strategy` picks the attack among
 `ScriptedAttack`'s (`battle.md`, **Scripted attacks**), drawn from the seed: `random` (the
 default), `edge`, `two_edges` or `waves`; `--abilities` names the abilities brought (none by
-default). It writes one CSV row a seed (seed,
+default); `--garrison` the units that defend (`battle.md`, **The garrison**; none by default), at levels set as the
+army's are. It writes one CSV row a seed (seed,
 ticks, destruction, stars, loot per resource, units deployed, abilities used, the wall time in ms
 of the first run, stepped tick by tick with each step timed,
 the slowest tick's step in ms as `max_tick_ms`, each tick the faster of two runs, and the
-outpost's `design` and `variant`, empty for the template base or a save) to
+outpost's `design` and `variant`, empty for the template base or a save, and `garrison_out` and `garrison_lost`, how
+many of the garrison came out and fell) to
 `--out` or stdout, and a summary line (the stars and the mean destruction) to stderr. The gate
 does not run it.
 

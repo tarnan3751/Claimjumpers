@@ -5,7 +5,7 @@ extends SceneTree
 ##
 ##   $GODOT --headless --path . -s res://tools/sim_battles.gd -- [--seeds=10] \
 ##       [--army=ranger:100,brawler:40] [--level=3] [--cc=5] [--band=even | --outpost=2] \
-##       [--strategy=random] [--abilities=repair_swarm:2,emp_burst:1] \
+##       [--strategy=random] [--abilities=repair_swarm:2,emp_burst:1] [--garrison=ranger:40] \
 ##       [--layout=<save.json>] [--out=<file.csv>]
 ##
 ## The layout is the debug build's template base (TemplateBase: every type at its Command Center
@@ -22,9 +22,11 @@ extends SceneTree
 ##
 ## Each seed's attack is ScriptedAttack's (src/core/battle/scripted_attack.gd), drawn from the seed;
 ## the sim itself draws nothing. --strategy picks one of its strategies: random (the default),
-## edge, two_edges or waves. Without --out the CSV goes to stdout; a
+## edge, two_edges or waves. --garrison gives the defender units of its own (battle.md, **The garrison**), none
+## by default, at levels set as the army's are. Without --out the CSV goes to stdout; a
 ## summary line (the stars and the mean destruction) goes to stderr. The design and variant columns
-## are the outpost's design and its variant (expeditions.md), empty for the template base or a save. The ms column is
+## are the outpost's design and its variant (expeditions.md), empty for the template base or a save; garrison_out and
+## garrison_lost are how many of the garrison came out and fell. The ms column is
 ## the wall time of the battle's first run, stepped tick by tick with each step timed (a little
 ## more than a bare BattleSim.run), and max_tick_ms its slowest tick, each tick the faster of two
 ## runs (as the battle scenario times them, so a moment the machine spent elsewhere does not
@@ -70,9 +72,10 @@ func _init() -> void:
 			return
 	var army := _army(str(options.get("army", DEFAULT_ARMY)))
 	var abilities := _army(str(options.get("abilities", "")))
+	var garrison := _army(str(options.get("garrison", "")))
 	var lab := _best_level(catalog, catalog.research_type, cc)
 	var levels := {}
-	for unit: String in army:
+	for unit: String in army.merged(garrison):
 		levels[unit] = _researched(catalog, unit, false, lab) if _by_cc(options) else int(options.get("level", "3"))
 	var ability_levels := {}
 	for ability: String in abilities:
@@ -83,11 +86,13 @@ func _init() -> void:
 	var header := PackedStringArray(["seed", "ticks", "destruction", "stars"])
 	for res: String in catalog.resources:
 		header.append("loot_" + res)
-	header.append_array(PackedStringArray(["deployed", "abilities", "ms", "max_tick_ms", "design", "variant"]))
+	header.append_array(PackedStringArray(["deployed", "abilities", "ms", "max_tick_ms", "design", "variant",
+		"garrison_out", "garrison_lost"]))
 	lines.append(",".join(header))
 	var star_counts := [0, 0, 0, 0]
 	var destruction_sum := 0
 	var fought := 0
+	var defended := {"units": garrison, "unit_levels": levels}
 	for seed_value: int in range(1, seeds + 1):
 		var design := ""
 		var variant := ""
@@ -100,7 +105,8 @@ func _init() -> void:
 			design = field["design"]
 			variant = str(field["variant"])
 		fought += 1
-		var setup := _setup(seed_value, army, levels, abilities, ability_levels, defender)
+		var setup := _setup(seed_value, army, levels, abilities, ability_levels,
+			defender if garrison.is_empty() else defender.merged({"garrison": defended}))
 		var refused := BattleSim.create(catalog, setup).setup_error
 		if refused != "":
 			printerr("sim_battles: ", refused)
@@ -109,7 +115,8 @@ func _init() -> void:
 		setup["commands"] = ScriptedAttack.commands(catalog, setup, strategy, seed_value)
 		var ticks := PackedInt32Array()
 		var started := Time.get_ticks_usec()
-		var result := _timed_run(catalog, setup, ticks)
+		var sim := _timed_run(catalog, setup, ticks)
+		var result := sim.result()
 		var ms := (Time.get_ticks_usec() - started) / 1000
 		_timed_run(catalog, setup, ticks)
 		var slowest := 0
@@ -132,7 +139,7 @@ func _init() -> void:
 		for res: String in catalog.resources:
 			row.append(str(loot[res]))
 		row.append_array(PackedStringArray([str(deployed), str(used), str(ms), "%.3f" % (slowest / 1000.0),
-			design, variant]))
+			design, variant, str(sim.garrison_count()), str(sim.garrison_count() - sim.garrison_alive())]))
 		lines.append(",".join(row))
 	var skipped := "" if fought == seeds else " (%d skipped: no such field)" % (seeds - fought)
 	printerr("sim_battles: %s, %d seeds%s: stars 0/1/2/3 %d/%d/%d/%d, mean destruction %d%%" % [
@@ -154,8 +161,8 @@ func _init() -> void:
 
 
 ## Runs a battle to its end tick by tick, as BattleSim.run does, keeping in `ticks` each tick's
-## step time in microseconds, the lower of this run's and what is there; returns the result.
-func _timed_run(catalog: Catalog, setup: Dictionary, ticks: PackedInt32Array) -> Dictionary:
+## step time in microseconds, the lower of this run's and what is there; returns the battle.
+func _timed_run(catalog: Catalog, setup: Dictionary, ticks: PackedInt32Array) -> BattleSim:
 	var sim := BattleSim.create(catalog, setup)
 	while not sim.is_over():
 		var at := Time.get_ticks_usec()
@@ -165,7 +172,7 @@ func _timed_run(catalog: Catalog, setup: Dictionary, ticks: PackedInt32Array) ->
 			ticks.append(spent)
 		elif spent < ticks[sim.tick - 1]:
 			ticks[sim.tick - 1] = spent
-	return sim.result()
+	return sim
 
 
 ## --key=value user arguments.
