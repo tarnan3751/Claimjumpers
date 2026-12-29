@@ -27,6 +27,9 @@ const NOTICE_ATTACKED := 1
 ## And one that is pushed and never kept: something of this player's alliance, content's `alliance_id`, has changed.
 const NOTICE_ALLIANCE := 2
 const ALLIANCE_NUDGE := "alliance_changed"
+## The same of the alliance's war.
+const NOTICE_WAR := 3
+const WAR_NUDGE := "war_changed"
 ## The most events one answer brings, the oldest first: a base left for long has the rest with the next.
 const EVENTS_SENT := 500
 ## What a player is told of what others did to their alliance (AllianceRules.TOLD_*, a notice's subject), and
@@ -45,5 +48,7 @@ const PUSHES_WAITING := 64
 const CHAT_KEPT := Backend.MAX_PAGE
 ## The most requests for units an answer has, and gifts a request: more than an alliance has members.
 const REQUESTS_MOST := 100
+## The most members of a side a war's answer has: more than an alliance has members.
+const WAR_ROSTER_MOST := 100
 ## The battles kept a player, newest first.
 const LOG_KEPT := 20

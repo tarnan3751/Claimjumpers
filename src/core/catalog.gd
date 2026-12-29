@@ -722,6 +722,7 @@ func _read_online(rules: Dictionary) -> PackedStringArray:
 			"emblem_shapes": 1, "emblem_colors": 1, "requests_player": 1, "requests_alliance": 1},
 		"chat": {"line_max": 1, "lines": 1, "seconds": 1},
 		"donations": {"wait_seconds": 1, "open_seconds": 1, "giver_housing": 1},
+		"war": {"prep_seconds": 0, "battle_seconds": 1, "attacks": 1, "cc_points": 0},
 		"league": {"start_points": 0, "win_points": 0, "loss_points": 0, "gap_per_point": 1, "max_shift": 0},
 	}
 	for section: String in minimums:
@@ -755,6 +756,7 @@ func _read_online(rules: Dictionary) -> PackedStringArray:
 		problems.append("online.chat.line_max must be at most %d and symbols a text" % MAX_CHAT_LINE)
 	if int(rules["donations"]["open_seconds"]) < int(rules["donations"]["wait_seconds"]):
 		problems.append("online.donations.open_seconds must be at least wait_seconds")
+	problems.append_array(_check_war(rules))
 	var league: Dictionary = rules["league"]
 	if int(league["max_shift"]) > mini(int(league["win_points"]), int(league["loss_points"])):
 		problems.append("online.league.max_shift must be at most win_points and loss_points")
@@ -808,9 +810,43 @@ func _check_alliance(rules: Dictionary) -> PackedStringArray:
 	return problems
 
 
+## online.json's `war` past its whole numbers. An attack begun in the last second of the battle outlives it by its
+## own length, so the battle is at least as long as one.
+func _check_war(rules: Dictionary) -> PackedStringArray:
+	var problems := PackedStringArray()
+	var war: Dictionary = rules["war"]
+	var sizes: Variant = war.get("sizes")
+	if not _is_rising(sizes) or (sizes as Array).is_empty() or int(sizes[0]) < 1 \
+			or int(sizes[-1]) > int(rules["alliance"]["members"]) \
+			or range(1, (sizes as Array).size()).any(func(i: int) -> bool: return int(sizes[i]) == int(sizes[i - 1])):
+		problems.append("online.war.sizes must be rising whole numbers from 1 to alliance.members")
+	if int(war["battle_seconds"]) < battle_seconds + int(rules["attack"]["grace_seconds"]):
+		problems.append("online.war.battle_seconds must be at least a battle's length and attack.grace_seconds")
+	var reward: Variant = war.get("reward")
+	if typeof(reward) != TYPE_DICTIONARY:
+		problems.append("online.war.reward must be an object")
+		return problems
+	var stars: Variant = reward.get("stars")
+	if typeof(stars) != TYPE_DICTIONARY \
+			or not (stars as Dictionary).keys().all(func(res: Variant) -> bool: return resources.has(str(res))) \
+			or not (stars as Dictionary).values().all(func(amounts: Variant) -> bool:
+				return _is_rising(amounts) and (amounts as Array).size() >= max_cc_level()):
+		problems.append("online.war.reward.stars must give known resources an amount for each Command Center level, none below the one before")
+	var percents: Variant = reward.get("result_pct")
+	if typeof(percents) != TYPE_DICTIONARY \
+			or not _is_rising([percents.get("lost"), percents.get("drawn"), percents.get("won")]) or int(percents["won"]) > 100:
+		problems.append("online.war.reward.result_pct must be whole percents, lost at most drawn and drawn at most won")
+	return problems
+
+
 ## Four whole numbers, one for each count of stars 0 to 3, none below the one before.
 static func _is_per_star(value: Variant) -> bool:
-	if typeof(value) != TYPE_ARRAY or (value as Array).size() != 4:
+	return _is_rising(value) and (value as Array).size() == 4
+
+
+## A list of whole numbers, none below the one before.
+static func _is_rising(value: Variant) -> bool:
+	if typeof(value) != TYPE_ARRAY:
 		return false
 	var last := 0
 	for number: Variant in value:

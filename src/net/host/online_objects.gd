@@ -28,6 +28,8 @@ const READ := {
 	AttackRules.BATTLE_LOG: HostStorage.READ_OWNER, INBOX: HostStorage.READ_NONE, OFFERS: HostStorage.READ_NONE,
 	AWAY: HostStorage.READ_NONE, AllianceRules.ALLIANCE: HostStorage.READ_NONE,
 	AllianceRules.NAME: HostStorage.READ_NONE, AllianceRules.MEMBER: HostStorage.READ_NONE,
+	WarRules.RECORD: HostStorage.READ_NONE, WarRules.WAR: HostStorage.READ_NONE,
+	WarRules.BASE: HostStorage.READ_NONE, WarRules.MEMBER: HostStorage.READ_NONE,
 	DonationRules.REQUEST: HostStorage.READ_NONE, SimulatedDonations.COLLECTION: HostStorage.READ_NONE,
 	ALLIANCE_BOTS: HostStorage.READ_NONE, LEAGUE_BOTS: HostStorage.READ_NONE,
 }

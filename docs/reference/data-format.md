@@ -280,6 +280,9 @@ decision still open, and the file exists so that settling one is a data change.
                 "requests_player": 5, "requests_alliance": 50 },
   "chat": { "line_max": 160, "lines": 5, "seconds": 15, "symbols": "ıŁłŒœŠšŸŽž…" },
   "donations": { "wait_seconds": 1800, "open_seconds": 28800, "giver_housing": 25 },
+  "war": { "sizes": [5, 10, 15, 20, 30], "prep_seconds": 14400, "battle_seconds": 86400, "attacks": 2, "cc_points": 300,
+           "reward": { "stars": { "metal": [100, 500, 1300, "..."], "crystal": ["..."], "antimatter": ["..."] },
+                       "result_pct": { "won": 100, "drawn": 50, "lost": 25 } } },
   "league": { "start_points": 1000, "win_points": 30, "loss_points": 20, "gap_per_point": 20,
               "max_shift": 20, "stars_pct": [0, 34, 67, 100],
               "tiers": [ { "name": "Drifter", "points": 0, "bonus_pct": 2 },
@@ -320,6 +323,12 @@ decision still open, and the file exists so that settling one is a data change.
 | `donations.wait_seconds` | How long after asking for units a player may ask again. |
 | `donations.open_seconds` | How long units can be given for a request; at least `wait_seconds`. |
 | `donations.giver_housing` | The most housing one member gives for one request; the shipped value is the largest unit's, so every unit can be given. |
+| `war.sizes` | How many members a side a war may have, rising, 1 to `alliance.members`. |
+| `war.prep_seconds`, `battle_seconds` | How long a war is prepared for, and how long it is fought; the second at least the battle's length plus `attack.grace_seconds`, since an attack begun in the last second outlives the battle by its own length. |
+| `war.attacks` | The attacks each member has, each on another base. |
+| `war.cc_points` | How many league points a Command Center level weighs in an alliance's strength, by which opponents are chosen. |
+| `war.reward.stars` | What a star brings, by resource: an amount for each Command Center level at least, none below the one before. The shipped amounts are about 5% of the most a base of that level stores. |
+| `war.reward.result_pct` | The percent of it paid to a side that `won`, `drawn` or `lost`: at most 100, a loss at most a draw and a draw at most a win. |
 | `league.start_points` | A new player's points. An attack only moves points between two players, so without a start above 0 there would be none to move. |
 | `league.win_points`, `loss_points` | What the attacker gains for a three-star win and loses for a defeat, between players of equal points. |
 | `league.gap_per_point`, `max_shift` | Each `gap_per_point` (at least 1) points the defender stands above the attacker adds one to a win and takes one off a loss, up to `max_shift`; below, the reverse. `max_shift` is at most `win_points` and `loss_points`; in the shipped file it is `loss_points` (`test_catalog.gd` holds it to that), so that a defense's gain dies out with the gap (`online-rules.md`, **League points**). |

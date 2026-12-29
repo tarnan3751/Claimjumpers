@@ -38,7 +38,8 @@ extends Node
 ## (RevengeRules.check says which can be); the log is read again after it, since the row says so from then on.
 ##
 ## **The chat** of the player's alliance is `chat` (OnlineChat), which this keeps in its room, and the units its
-## members ask for and give are `donations` (OnlineDonations).
+## members ask for and give are `donations` (OnlineDonations). Its wars are `wars` (OnlineWars); a base of one is scouted and
+## attacked by the same calls as any, with the war's id.
 ##
 ## Requests run one at a time, in the order asked for. Everything learned is kept here to be read at
 ## any time (targets, scouted, battle_log), and the signals say when it changed.
@@ -51,7 +52,8 @@ signal sync_stopped(reason: String)
 signal targets_changed
 signal scouted(user_id: String)
 signal scout_failed(user_id: String, reason: String)
-## The battle may begin: {"attack_id", "user_id", "setup" (BattleSim's), "expires_at", "battle_rules"}.
+## The battle may begin: {"attack_id", "user_id", "setup" (BattleSim's), "expires_at", "battle_rules"}, with "war", its id,
+## for an attack in one.
 signal attack_ready(ticket: Dictionary)
 signal attack_failed(reason: String)
 ## An attack is over for the server: AttackRules' outcome with "deployed" and "abilities_used" (what the
@@ -163,6 +165,8 @@ var _alliances: Dictionary[String, Dictionary] = {}
 var chat: OnlineChat = OnlineChat.new(self)
 ## The units its members ask for and give.
 var donations: OnlineDonations = OnlineDonations.new(self)
+## Its wars.
+var wars: OnlineWars = OnlineWars.new(self)
 ## The notices told of that the server may still have, by id, in the device's file.
 var _noticed: Array = []
 ## Notices listed and not told yet: how the player stands has to be heard again first.
@@ -244,6 +248,7 @@ func setup(backend: Backend, time: TimeSource, device_path: String) -> void:
 	backend.socket_opened.connect(_nudge)
 	chat.listen(backend)
 	donations.listen(backend)
+	wars.listen(backend)
 
 
 ## The base to keep in step, before adding to the tree: `base` gives the BaseState as it is now.
@@ -290,7 +295,7 @@ func _run(request: Callable) -> void:
 		return
 	_busy = true
 	await request.call()
-	while _socket_lost or chat.is_behind() or donations.is_behind() or not _waiting.is_empty() or _board_due and not _raided:
+	while _socket_lost or chat.is_behind() or donations.is_behind() or wars.is_behind() or not _waiting.is_empty() or _board_due and not _raided:
 		if _socket_lost:
 			await _open_socket_again()
 			continue
@@ -299,6 +304,9 @@ func _run(request: Callable) -> void:
 			continue
 		if donations.is_behind():
 			await donations.follow()
+			continue
+		if wars.is_behind():
+			await wars.follow()
 			continue
 		if _board_due and not _raided:
 			await _read_board()
@@ -511,6 +519,9 @@ func _on_notice(notice: Dictionary) -> void:
 			and OnlineShapes.fits(notice.get("content"), OnlineShapes.NUDGE) \
 			and notice["content"]["alliance_id"] == alliance.get("alliance_id"):
 		_nudge()
+	if typeof(notice.get("code")) == TYPE_INT and notice["code"] == OnlineApi.NOTICE_WAR \
+			and OnlineShapes.fits(notice.get("content"), OnlineShapes.NUDGE):
+		wars.heard(notice["content"]["alliance_id"])
 
 
 ## Others have changed the player's alliance, or may have: told with the next frame, or LOOK_MSEC after
@@ -617,6 +628,8 @@ func _sync() -> String:
 				if _log_behind:
 					await _read_log()
 				_take_standing(result.payload)
+				if result.payload.has("war"):
+					wars.follows(result.payload["war"])
 				await _tell_news()
 				if result.payload["notices"] and not has_listed:
 					has_listed = true
@@ -735,38 +748,43 @@ func _find_targets(refresh: bool) -> void:
 
 ## Asks what can be seen of a player's base (scouted, scout_failed): one offered, or, with the id of a defense in
 ## `revenge`, whoever made that attack: then it is refused for all an attack on them would be now but a missing army
-## (a shield, the Command Center range, ...), and the revenge is left.
-func scout(user_id: String, revenge: String = "") -> void:
-	_run(_scout.bind(user_id, revenge))
+## (a shield, the Command Center range, ...), and the revenge is left; or, with a war's id in `war`, one of the other
+## side's in it, as it stands now or, once the battle has begun, as it was frozen.
+func scout(user_id: String, revenge: String = "", war: String = "") -> void:
+	_run(_scout.bind(user_id, revenge, war))
 
 
-func _scout(user_id: String, revenge: String) -> void:
+func _scout(user_id: String, revenge: String, war: String) -> void:
 	var reason := _unready()
 	if reason == "":
-		var result := await _call_rpc("target_scout", _aimed({"user_id": user_id}, revenge), TRIES)
+		var result := await _call_rpc("target_scout", _aimed({"user_id": user_id}, revenge, war), TRIES)
 		if result.ok:
 			_scouted[user_id] = result.payload
 			scouted.emit(user_id)
 			return
 		reason = _reason(result)
 	scout_failed.emit(user_id, reason)
-	await _renew_offer(reason, revenge)
+	await _renew_offer(reason, revenge, war)
 
 
 ## A target refused as not offered means the set shown here is not the one that stands: the one that does
 ## is asked for, and told (targets_changed). A revenge refused may be one the log shown here has wrong: that is
-## read again.
-func _renew_offer(reason: String, revenge: String) -> void:
-	if revenge != "":
+## read again. So is the war, for a base of one.
+func _renew_offer(reason: String, revenge: String, war: String) -> void:
+	if war != "":
+		wars.refresh()
+	elif revenge != "":
 		await _read_log()
 	elif reason == Matchmaking.ERR_NOT_OFFERED:
 		await _find_targets(false)
 
 
-## `body` with the defense to avenge, when there is one.
-static func _aimed(body: Dictionary, revenge: String) -> Dictionary:
+## `body` with the defense to avenge, or the war it is of, when there is one.
+static func _aimed(body: Dictionary, revenge: String, war: String) -> Dictionary:
 	if revenge != "":
 		body["revenge"] = revenge
+	if war != "":
+		body["war"] = war
 	return body
 
 
@@ -834,12 +852,13 @@ func _charged() -> Dictionary:
 
 
 ## Begins an attack on a player (attack_ready, attack_failed), the base sent first so the server knows
-## the army. With the id of a defense in `revenge` it avenges that one, which is used up as it begins.
-func begin_attack(user_id: String, revenge: String = "") -> void:
-	_run(_begin.bind(user_id, revenge))
+## the army. With the id of a defense in `revenge` it avenges that one, which is used up as it begins; with a
+## war's id in `war` it is one of the player's attacks in it, and the ticket and the outcome have a "war".
+func begin_attack(user_id: String, revenge: String = "", war: String = "") -> void:
+	_run(_begin.bind(user_id, revenge, war))
 
 
-func _begin(user_id: String, revenge: String) -> void:
+func _begin(user_id: String, revenge: String, war: String) -> void:
 	var reason := _unready()
 	if reason == "" and is_attacking():
 		reason = AttackRules.ERR_ATTACKING
@@ -847,7 +866,7 @@ func _begin(user_id: String, revenge: String) -> void:
 		_dirty = true
 		reason = await _sync()
 	if reason == "":
-		var result := await _change("attack_begin", _aimed({"battle_rules": _stamp, "user_id": user_id}, revenge))
+		var result := await _change("attack_begin", _aimed({"battle_rules": _stamp, "user_id": user_id}, revenge, war))
 		if result.ok and _taking_over:
 			# Asked for meanwhile: the attack is the last base's, and closes with it.
 			attack_failed.emit(OnlineApi.TAKEN_OVER)
@@ -857,6 +876,8 @@ func _begin(user_id: String, revenge: String) -> void:
 			result = BackendResult.failure(BackendResult.TIMEOUT, "the attack is over already")
 		if result.ok:
 			var ticket := result.payload
+			if war != "":
+				ticket["war"] = war
 			_attack = {"attack_id": ticket["attack_id"], "commands": [], "claimed": {}}
 			if ticket["setup"]["attacker"].has("reinforcements"):
 				_attack["reinforcements"] = ticket["setup"]["attacker"]["reinforcements"]
@@ -865,10 +886,12 @@ func _begin(user_id: String, revenge: String) -> void:
 			attack_ready.emit(ticket)
 			if revenge != "":
 				await _read_log()
+			if war != "":
+				wars.refresh()
 			return
 		reason = _reason(result)
 	attack_failed.emit(reason)
-	await _renew_offer(reason, revenge)
+	await _renew_offer(reason, revenge, war)
 
 
 ## A command the battle has accepted, with the tick it was given at, as BattleSim logs it.
@@ -936,6 +959,8 @@ func _submit() -> void:
 	outcome["deployed"] = charged.get("deployed", {})
 	outcome["abilities_used"] = charged.get("abilities_used", {})
 	attack_settled.emit(outcome)
+	if outcome.has("war"):
+		wars.refresh()
 	await _sync()
 	await _find_targets(false)
 	await _read_log()
@@ -1213,6 +1238,7 @@ func _take_standing(payload: Dictionary) -> void:
 	alliance_requests = payload["alliance_requests"]
 	chat.belong(alliance.get("alliance_id", ""))
 	donations.belong(alliance.get("alliance_id", ""))
+	wars.belong(alliance.get("alliance_id", ""))
 	_tell_alliance()
 
 

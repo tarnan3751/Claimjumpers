@@ -38,8 +38,12 @@ const OWN_ALLIANCE := {"alliance_id": TYPE_STRING, "name": TYPE_STRING, "descrip
 const ASKER := {"user_id": TYPE_STRING, "name": TYPE_STRING, "cc": TYPE_INT, "points": TYPE_INT, "tier": TYPE_INT, "at": TYPE_INT}
 const MATE := {"user_id": TYPE_STRING, "name": TYPE_STRING, "cc": TYPE_INT, "points": TYPE_INT, "tier": TYPE_INT,
 	"role": TYPE_INT, "joined_at": TYPE_INT}
+## The wars an alliance has won, lost and drawn.
+const WAR_RECORD := {"won": COUNT, "lost": COUNT, "drawn": COUNT}
 const ALLIANCE_VIEW := {"alliance_id": TYPE_STRING, "name": TYPE_STRING, "description": TYPE_STRING, "open": TYPE_BOOL,
-	"emblem": EMBLEM, "points": TYPE_INT, "members": TYPE_INT, "max_members": TYPE_INT, "roster": [MATE], "asking": [ASKER]}
+	"emblem": EMBLEM, "points": TYPE_INT, "members": TYPE_INT, "max_members": TYPE_INT, "roster": [MATE], "asking": [ASKER],
+	# Only once it has fought one.
+	"wars?": WAR_RECORD}
 ## What every call that changes something of a player's alliance gives.
 const STANDING := {"alliance": [OR_NONE, OWN_ALLIANCE], "alliance_requests": [TYPE_STRING], "view": [OR_NONE, ALLIANCE_VIEW]}
 ## A page of the notices kept, from list_notifications.
@@ -68,6 +72,23 @@ const UNIT_LINES := {
 ## A member's request for units, "gifts" in the player's own alone.
 const REQUEST := {"user_id": SHORT, "name": SHORT, "asked_at": COUNT, "until": COUNT, "room": COUNT, "given": COUNT, "mine": AMOUNTS,
 	"gifts?": [AT_MOST, OnlineApi.REQUESTS_MOST, {"user_id": SHORT, "name": SHORT, "at": COUNT, "units": AMOUNTS}]}
+## A base of a war, numbered by its place in the roster: the best result against it; what its player has used of their
+## attacks and the stars they earned; and whether whoever asks has attacked it.
+const WAR_BASE := {"user_id": SHORT, "name": SHORT, "cc": COUNT, "points": COUNT, "stars": COUNT, "destruction": COUNT,
+	"attacks": COUNT, "earned": COUNT, "hit": TYPE_BOOL}
+## A side, its stars and destruction the whole score.
+const WAR_SIDE := {"alliance_id": SHORT, "name": SHORT, "emblem": {"shape": COUNT, "color": COUNT}, "stars": COUNT,
+	"destruction": COUNT, "roster": [AT_MOST, OnlineApi.WAR_ROSTER_MOST, WAR_BASE]}
+## An attack on the player's own base; `battle_rules` is "" when there is no battle to play again.
+const WAR_DEFENSE := {"attack_id": SHORT, "name": SHORT, "stars": COUNT, "destruction": COUNT, "at": COUNT, "battle_rules": SHORT}
+## The war itself: `attacks` each member has, and the player's own left; `result` is WarRules.WON, LOST or DRAWN, "" until it
+## has ended, and `reward` what the player gets for it.
+const WAR := {"war_id": SHORT, "size": COUNT, "battle_at": COUNT, "ends_at": COUNT, "mine": WAR_SIDE, "theirs": WAR_SIDE,
+	"attacks": COUNT, "attacks_left": COUNT, "in_war": TYPE_BOOL, "result": SHORT, "reward": AMOUNTS,
+	"defenses": [AT_MOST, 2 * OnlineApi.WAR_ROSTER_MOST, WAR_DEFENSE]}
+## How the player's alliance stands with wars. `phase` is one of WarRules'; `size` and `since` are the search's, 0 for none;
+## `mark` is another whenever there is something new to read.
+const WAR_STATE := {"phase": SHORT, "mark": SHORT, "record": WAR_RECORD, "size": COUNT, "since": COUNT, "war": [OR_NONE, WAR]}
 ## How far a player has read, in the device's file.
 const CHAT_READ := {"alliance_id": TYPE_STRING, "usec": TYPE_INT, "message_id": TYPE_STRING}
 const EVENT := {"op": TYPE_STRING, "seq": TYPE_INT}
@@ -80,6 +101,7 @@ const EVENTS := {
 	"alliance_founded": {"alliance_id": TYPE_STRING, "cost": AMOUNTS},
 	"units_given": {"to": TYPE_STRING, "units": AMOUNTS},
 	"reinforced": {"from": TYPE_STRING, "units": AMOUNTS},
+	"war_reward": {"war_id": TYPE_STRING, "reward": AMOUNTS},
 }
 const DEFENDER := {"buildings": [{"id": TYPE_INT, "type": TYPE_STRING, "level": TYPE_INT, "cell": CELL}],
 	"resources": AMOUNTS,
@@ -106,7 +128,9 @@ const LOG := {"objects": [{"value": ROW}]}
 ## What base_sync adds to its status, by status.
 const SYNCS := {
 	OnlineApi.OK: {"rev": TYPE_INT, "player": CARD, "shield_until": TYPE_INT, "alliance": [OR_NONE, OWN_ALLIANCE],
-		"alliance_requests": [TYPE_STRING], "notices": TYPE_BOOL},
+		"alliance_requests": [TYPE_STRING], "notices": TYPE_BOOL,
+		# The mark of the alliance's WAR_STATE, while in one.
+		"war?": SHORT},
 	OnlineApi.EVENTS: {"events": [EVENT], "more": TYPE_BOOL},
 	OnlineApi.CONFLICT: {},
 	OnlineApi.SUPERSEDED: {},
@@ -119,7 +143,9 @@ const RPCS := {
 	"attack_begin": {"attack_id": TYPE_STRING, "user_id": TYPE_STRING, "setup": SETUP, "expires_at": TYPE_INT,
 		"battle_rules": TYPE_STRING},
 	"attack_submit": {"corrected": TYPE_BOOL, "events": [EVENT], "outcome": {"attack_id": TYPE_STRING, "state": TYPE_STRING,
-		"stars": TYPE_INT, "destruction": TYPE_INT, "points": TYPE_INT, "loot": AMOUNTS, "bonus": AMOUNTS}},
+		"stars": TYPE_INT, "destruction": TYPE_INT, "points": TYPE_INT, "loot": AMOUNTS, "bonus": AMOUNTS,
+		# A war's: whose base it was, and the stars it added to the score.
+		"war?": {"war_id": SHORT, "name": SHORT, "gained": COUNT}}},
 	"replay_get": {"attack_id": TYPE_STRING, "attacker": TYPE_STRING, "defender": TYPE_STRING, "setup": SETUP,
 		"result": RESULT, "battle_rules": TYPE_STRING},
 	"league_board": BOARD,
@@ -129,6 +155,7 @@ const RPCS := {
 	"alliance_get": {"view": ALLIANCE_VIEW},
 	"alliance_join": STANDING, "alliance_cancel": STANDING, "alliance_leave": STANDING, "alliance_accept": STANDING,
 	"alliance_decline": STANDING, "alliance_kick": STANDING, "alliance_set_role": STANDING, "alliance_settings": STANDING,
+	"war_get": WAR_STATE, "war_start": WAR_STATE, "war_cancel": WAR_STATE,
 	"units_ask": {"request": REQUEST, "ask_at": COUNT},
 	"units_give": {"request": REQUEST, "events": [EVENT]},
 	"units_requests": {"requests": [AT_MOST, OnlineApi.REQUESTS_MOST, REQUEST], "ask_at": COUNT},

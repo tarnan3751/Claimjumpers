@@ -1000,7 +1000,7 @@ func test_shipped_online_rules() -> void:
 	var catalog := Catalog.load_default()
 	assert_eq(catalog.load_error, "")
 	# The shape only: the numbers are there to be tuned.
-	for section: String in ["matchmaking", "attack", "shield", "raids", "alliance", "chat", "donations", "league"]:
+	for section: String in ["matchmaking", "attack", "shield", "raids", "alliance", "chat", "donations", "war", "league"]:
 		assert_eq(typeof(catalog.online.get(section)), TYPE_DICTIONARY, section)
 	assert_eq(typeof(catalog.online["matchmaking"]["min_cc"]), TYPE_INT, "an int, not JSON's float")
 	assert_false((catalog.online["league"]["tiers"] as Array).is_empty())
@@ -1015,6 +1015,7 @@ func test_shipped_online_rules() -> void:
 		assert_true(int(rules["cost"][res]) <= room, "%d %s in %d" % [rules["cost"][res], res, room])
 	for unit: String in catalog.unit_types():
 		assert_true(catalog.unit_housing(unit) <= int(catalog.online["donations"]["giver_housing"]), "a %s can be given" % unit)
+	assert_eq((catalog.online["war"]["reward"]["stars"] as Dictionary).keys(), Array(catalog.resources))
 
 
 func test_a_catalog_without_online_rules_has_none() -> void:
@@ -1084,6 +1085,32 @@ func test_validation_reports_bad_online_rules() -> void:
 			online["donations"]["giver_housing"] = 0,
 		"online.donations.open_seconds must be at least": func(online: Dictionary) -> void:
 			online["donations"]["open_seconds"] = 99,
+		"online.war must be an object": func(online: Dictionary) -> void:
+			online.erase("war"),
+		"online.war.attacks must be": func(online: Dictionary) -> void:
+			online["war"]["attacks"] = 0,
+		"online.war.sizes must be": func(online: Dictionary) -> void:
+			online["war"]["sizes"] = [],
+		"online.war.sizes must be rising": func(online: Dictionary) -> void:
+			online["war"]["sizes"] = [1, 1],
+		"sizes must be rising whole numbers from 1": func(online: Dictionary) -> void:
+			online["war"]["sizes"] = [0, 1],
+		"from 1 to alliance.members": func(online: Dictionary) -> void:
+			online["war"]["sizes"] = [1, 6],
+		"online.war.battle_seconds must be at least a battle's length": func(online: Dictionary) -> void:
+			online["war"]["battle_seconds"] = 69,
+		"online.war.reward must be": func(online: Dictionary) -> void:
+			online["war"].erase("reward"),
+		"online.war.reward.stars must give": func(online: Dictionary) -> void:
+			online["war"]["reward"]["stars"]["gold"] = [1, 2],
+		"an amount for each Command Center level": func(online: Dictionary) -> void:
+			online["war"]["reward"]["stars"]["metal"] = [1],
+		"level, none below the one before": func(online: Dictionary) -> void:
+			online["war"]["reward"]["stars"]["metal"] = [2, 1],
+		"online.war.reward.result_pct must be": func(online: Dictionary) -> void:
+			online["war"]["reward"]["result_pct"].erase("drawn"),
+		"lost at most drawn and drawn at most won": func(online: Dictionary) -> void:
+			online["war"]["reward"]["result_pct"]["won"] = 101,
 		"online.league.max_shift must be": func(online: Dictionary) -> void:
 			online["league"]["max_shift"] = 21,
 		"online.league.stars_pct must be": func(online: Dictionary) -> void:

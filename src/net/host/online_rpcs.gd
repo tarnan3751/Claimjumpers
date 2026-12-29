@@ -46,6 +46,8 @@ var league: LeagueRpcs
 var chat: AllianceChat
 ## The units members ask for and give, on the same objects.
 var donations: DonationRpcs
+## The alliances' wars, on the same objects.
+var wars: WarRpcs
 
 var _host: OnlineHost
 var _catalog: Catalog
@@ -72,6 +74,7 @@ func _init(host: OnlineHost, catalog: Catalog) -> void:
 	donations.is_raided = _has_raids_due
 	donations.close_late = _close_late
 	chat.units = donations.catch_up
+	wars = WarRpcs.new(host, catalog, _objects, alliances)
 	for id: String in ["base_sync", "targets_find", "target_scout", "attack_begin", "attack_submit", "replay_get"]:
 		host.add_rpc(id, _call.bind(id))
 
@@ -98,6 +101,9 @@ func _call(user_id: String, body: Dictionary, at: int, id: String) -> Dictionary
 		chat.catch_up(user_id, at)
 	if id in ["targets_find", "target_scout", "attack_begin"] and _has_raids_due(user_id, at):
 		return _rejected(OnlineApi.ERR_RAIDED)
+	if id in ["target_scout", "attack_begin"] and body.has("war"):
+		# No war is fought yet, and a base of one is not to be taken for a player offered.
+		return _rejected(WarRules.ERR_NO_WAR)
 	match id:
 		"base_sync":
 			return _base_sync(user_id, body, at)
@@ -144,6 +150,10 @@ static func _check(body: Dictionary, id: String) -> String:
 	if id in ["target_scout", "attack_begin"] and (not Backend.is_text(body.get("revenge", ""), 0) \
 			or (body.get("revenge", "") as String).contains("\n")):
 		return "revenge must be a text of at most %d characters on one line" % Backend.TEXT_MAX
+	if id in ["target_scout", "attack_begin"] and body.has("war"):
+		texts.append("war")
+		if body.get("revenge", "") != "":
+			return "an attack is a revenge or a war's, not both"
 	for name: String in texts:
 		if not Backend.is_text(body.get(name)) or (body[name] as String).contains("\n"):
 			return "%s must be a text of 1 to %d characters on one line" % [name, Backend.TEXT_MAX]

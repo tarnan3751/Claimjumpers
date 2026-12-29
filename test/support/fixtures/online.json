@@ -53,6 +53,20 @@
     "open_seconds": 500,
     "giver_housing": 6
   },
+  "war": {
+    "sizes": [1, 2, 3],
+    "prep_seconds": 1000,
+    "battle_seconds": 5000,
+    "attacks": 2,
+    "cc_points": 100,
+    "reward": {
+      "stars": {
+        "metal": [10, 20, 30, 40, 50, 60, 70, 80, 90, 100],
+        "crystal": [5, 10, 15, 20, 25, 30, 35, 40, 45, 50]
+      },
+      "result_pct": { "won": 100, "drawn": 50, "lost": 20 }
+    }
+  },
   "league": {
     "start_points": 500,
     "win_points": 30,
