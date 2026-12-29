@@ -196,7 +196,7 @@ area**), every other part. The root comes after the panel, so its parts draw ove
 | Place bar | bottom center | The floating panel holding `Cancel` (paper) and `Place` (170×72); `Place`, yellow, is disabled unless the ghost is valid. While walls are painted it reads `Done`, cyan, and is always enabled: there is nothing to confirm. |
 | Info panel | bottom, 716 wide, between Expedition and Build | The building's picture on its tile, its name, its level's chip and the close button; a row per stat with its mark and bar; Upgrade (or its progress while busy, or "MAX LEVEL"), Train, Make or Research, and Move (**Info panel**). |
 | Battle log button | top right, under the gear, 16 px below it (`LOG_GAP`), 124×56 (`LOG_SIZE`) | "LOG" in Bangers 27 in ink on paper (`LogButton`, slanted, a 5 px shadow), a secondary button, after the `damage` mark, a blast, 34 across, sinking with it. Opens the Battle log (**Battle log**). It stands there because the bottom corners are full at a phone's measure (on a 16:9 screen Build and Train are already compact beside the info panel) and the top left is the meters' and the debug row's, while the column under the gear is empty, inside the thumb's reach and clear of every panel but the settings, which open over it. Hidden while Expedition is. |
-| League button | top right, under the Log button, 14 px below it (`LEAGUE_GAP`), the same size and look | The league's mark (the gold chevron turned up, 28 across) and the player's points in Bangers 27, "1,000", compact from 100,000 on ("101K"). Opens the league (**League**). Hidden with Log, and while there is no card of the player's from a server: with no backend, before the first sync, and once the sync has stopped. |
+| League button | top right, under the Log button, 14 px below it (`LEAGUE_GAP`), the same size and look | The badge of the player's league (`HudIcon.league_badge`, 28 across, its small build), which changes as their points cross into another, and the points in Bangers 27, "1,000", compact from 100,000 on ("101K"). Opens the league (**League**). Hidden with Log, and while there is no card of the player's from a server: with no backend, before the first sync, and once the sync has stopped. |
 | Shield chip | top right, under the League button, or the Log button while there is none, 14 px below it (`SHIELD_GAP`) | While the player's shield stands: the `shield` mark at 30 px and its time left (`Format.duration`) in Bangers 24 in ink on a paper chip (`ShieldChip`, slanted, a 5 px shadow), set by `set_shield(until)` and counted down by the refresh the second's tick makes, never per frame; it goes as the shield ends. It stands there because the top row has no room for it on a phone (the meters and the drones reach nearly to the gear) and the bottom corners are full, while under the Log button the screen's edge is free above every bottom panel. It stops a touch on it, as the meters do. |
 | League | the middle of the screen, over the dimmed base | The player's league and the board (**League**). |
 | Alliance button | bottom left, above Expedition, 20 px over it (`ALLIANCE_GAP`), 190×56 | "ALLIANCE" on paper as Log is, an emblem's plate at its left, and a starburst counting those who ask to join for a leader or officer to answer, and the chat's unread lines. Opens the alliance (**Alliance**). There with Expedition, but hidden while online play is off; with no session it opens all the same, and the panel says why. It stands here because the top right column, with the league and the shield, would have had it wider than all the rest and its burst on the league's points. |
@@ -1040,7 +1040,7 @@ has been told of. It waits behind the league and the alliance too. A row with a 
 which stops every touch, as the defense report does. The League button opens it, the cross closes it.
 
 **The player's standing**, at the left, 300 wide, from their card (`Hud.set_league`, `OnlineClient.player`): "LEAGUE"; the
-league's mark and its name in yellow (`InfoName`); their points (`BattleFigure`); a slanted meter filled in yellow
+league's badge (60 across, `MARK`, the large build) and its name in yellow (`InfoName`); their points (`BattleFigure`); a slanted meter filled in yellow
 (`LeagueFill`) from where this league starts to where the next one does, and "100 points to Prospector" under it, or
 "Highest league" and no meter; "WIN BONUS", what a won attack already pays in this one, "Up to 2% of your storage
 capacity", and what the next one would, "Prospector league: up to 3%",
@@ -1048,7 +1048,7 @@ nothing in the highest; and their place, "RANK 30".
 
 **The board**, at the right (`LeagueRules.board`, `online.md`, **The league's board**): the tabs **Top** and **My rank**, and
 a row a player in a list that scrolls by a drag, 46 tall: their place, name (cut with an ellipsis), Command Center, league
-and points, in the body face on the trough's fill (`LeagueRow`), the player's own in ink on yellow (`LeagueOwnRow`). Top
+(its badge, 28 across, `ROW_MARK`, and its name) and points, in the body face on the trough's fill (`LeagueRow`), the player's own in ink on yellow (`LeagueOwnRow`). Top
 opens at its first row, My rank with the player's in the middle; a newer board leaves the list where the player has
 scrolled it. In the rows' place (`Shown`):
 
@@ -1061,7 +1061,7 @@ scrolled it. In the rows' place (`Shown`):
 Opening it and Retry emit `league_asked`, which asks for a board; `show_board(board)` and `show_failed(why)` answer. After a time
 away it waits for the raids that are due and says nothing of them. It is one of the base's own parts, so a map or a
 battle that opens hides it. The rows are built when a board comes or a tab is chosen, never per frame. Queries:
-`Hud.league_button()` and `Hud.league()`, whose own are `card()`, `shown()`, `standing()`, `next_bonus()`, `place_line()`, `message()`, `row_texts()`, `own_row()`,
+`Hud.league_button()`, `Hud.league_badge()`, the button's, and `Hud.league()`, whose own are `card()`, `shown()`, `standing()`, `next_bonus()`, `place_line()`, `message()`, `badge()`, `row_texts()`, `row_badges()`, `own_row()`,
 `list()`, `tab_button(tab)`, `retry_button()` and `close_button()`.
 
 ## Alliance
@@ -1487,8 +1487,8 @@ their sheet, filled from the new card (the camera follows should their planet ha
 one who is gone closes it. The sky's far features keep the places the scan's first fit gave them.
 
 A player's label is lime (`TargetSheet.PLAYER_COLOR`, `NANITE_GREEN`, which no band wears), as are
-their marker and the slim orbit round their planet. Far, the chip holds the name, cut with an ellipsis past 120 px (`FAR_NAME`), the
-league's mark (the gold chevron turned up) and the points; near, the name (220 px at most,
+their marker and the slim orbit round their planet. Far, the chip holds the name, cut with an ellipsis past 120 px (`FAR_NAME`),
+a gold rank chevron (turned up, the same for every league) and the points; near, the name (220 px at most,
 `NEAR_NAME`), "CC 7 · Raider" and "1,385 points".
 
 **Online words.** `OnlineText.REASONS` (`online_text.gd`) is one line in plain words for every code the

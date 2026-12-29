@@ -411,7 +411,8 @@ fake or, with `run_pair.sh league --bots`, over a socket: the top right corner w
 chip, nothing over anything else; the panel waiting, its top, a drag, and the players around with the player's own row in
 view, chosen before the first board has come too; a newer board leaving a scrolled list where it is; the server gone, Retry, and the board coming by itself with the server; opened as the first thing after a day
 away, with no failure on the way and the report waiting behind it; the ends of what it can show, on boards of the
-scenario's own; the same at 1280×720 with the notch, and the system map's status chip beside its header; and a new base, too
+scenario's own, with a row in each league; the badge on the button at each league's points, the standing's and every row's checked against the league
+it stands for, and no word of a row touched by it or cut; the same at 1280×720 with the notch, and the system map's status chip beside its header; and a new base, too
 low for a place. Screenshots of each.
 
 `scenarios/alliance_screen.gd` does all there is to an alliance by taps and typed text on a phone's screen with a notch

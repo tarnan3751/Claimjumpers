@@ -2097,8 +2097,8 @@ func _icon(parent: Control, kind: String, side: float) -> HudIcon:
 	return icon
 
 
-## The league's mark, the gold chevron turned to point up as a rank's does, in a room of its own in
-## `parent`, whose container would undo the turn.
+## The mark before a player's points: a gold chevron turned to point up as a rank's does, the same for every
+## league, in a room of its own in `parent`, whose container would undo the turn.
 func _rank_mark(parent: Control, side: float) -> Control:
 	var room := Control.new()
 	room.mouse_filter = Control.MOUSE_FILTER_IGNORE

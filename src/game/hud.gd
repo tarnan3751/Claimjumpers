@@ -283,7 +283,7 @@ const LOG_GAP := 16.0
 const LOG_MARK := 34.0
 const LOG_MARK_LEFT := 14.0
 const LOG_MARK_GAP := 6.0
-## The league's button, under the Log button and like it, LEAGUE_GAP below it, the league's mark LEAGUE_MARK across.
+## The league's button, under the Log button and like it, LEAGUE_GAP below it, the league's badge LEAGUE_MARK across.
 const LEAGUE_GAP := 14.0
 const LEAGUE_MARK := 28.0
 ## The alliance's button, above Expedition, ALLIANCE_GAP over it, its mark ALLIANCE_MARK across.
@@ -643,6 +643,7 @@ var _shield_text: Label
 var _report: DefenseReport
 ## The league's button and panel; the player's card as they show it, {} for none, and no button.
 var _league_button: Button
+var _league_badge: HudIcon
 var _league: LeaguePanel
 var _league_player: Dictionary = {}
 ## The alliance's button, whether there is anything online for it, its burst of what waits there, and its panel.
@@ -1748,6 +1749,11 @@ func report() -> DefenseReport:
 
 func league_button() -> Button:
 	return _league_button
+
+
+## The badge on the league's button.
+func league_badge() -> HudIcon:
+	return _league_badge
 
 
 func league() -> LeaguePanel:
@@ -4120,8 +4126,8 @@ func _build_log_button() -> void:
 	_card_body(_log_button).add_child(mark)
 
 
-## Top right, under the Log button: the player's league points after the league's mark, on a paper button that opens the
-## league. Hidden with Log, and while there is no server to have a league on.
+## Top right, under the Log button: the player's league points after their league's badge, on a paper button that
+## opens the league. Hidden with Log, and while there is no server to have a league on.
 func _build_league_button() -> void:
 	_league_button = _button("", LOG_SIZE, &"LogButton")
 	_league_button.visible = false
@@ -4133,15 +4139,15 @@ func _build_league_button() -> void:
 	_league_button.offset_right = -MARGIN
 	_league_button.offset_top = _log_button.offset_bottom + LEAGUE_GAP
 	_league_button.offset_bottom = _league_button.offset_top + LOG_SIZE.y
-	var room := Control.new()
-	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_card_body(_league_button).add_child(room)
-	room.position = Vector2(LOG_MARK_LEFT, (LOG_SIZE.y - LEAGUE_MARK) / 2.0)
-	LeaguePanel.add_mark(room, LEAGUE_MARK)
+	_league_badge = HudIcon.new()
+	_league_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_league_badge.position = Vector2(LOG_MARK_LEFT, (LOG_SIZE.y - LEAGUE_MARK) / 2.0)
+	_league_badge.size = Vector2.ONE * LEAGUE_MARK
+	_card_body(_league_button).add_child(_league_badge)
 
 
-## The player's card on their server (OnlineClient.player), {} for none: its points on the league's button, and the
-## league's panel's standing.
+## The player's card on their server (OnlineClient.player), {} for none: its points and their league's badge on the
+## league's button, and the league's panel's standing.
 func set_league(player: Dictionary) -> void:
 	if is_same(player, _league_player):
 		return
@@ -4153,6 +4159,7 @@ func set_league(player: Dictionary) -> void:
 		_league.visible = false
 		return
 	_league_button.text = Format.compact(int(player["points"])) if int(player["points"]) >= 100_000 else Format.amount(player["points"])
+	_league_badge.show_icon(HudIcon.league_badge(LeagueRules.tier_of(_catalog, int(player["points"]))))
 	if _league.visible:
 		_league.show_standing(player)
 

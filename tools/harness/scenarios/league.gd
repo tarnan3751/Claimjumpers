@@ -57,6 +57,7 @@ func _corner() -> void:
 		check(parts[i].is_visible_in_tree() and _area.encloses(rect), "%s stands at %s" % [["the gear", "LOG", "the league", "the shield"][i], rect])
 		check(i == 0 or rect.position.y >= parts[i - 1].get_global_rect().end.y + Hud.SHADOW_SMALL.y, "clear of the one above")
 	check(_hud.league_button().text == Format.amount(_main.online.player["points"]), "with the points: %s" % _hud.league_button().text)
+	_check_button()
 	await wait_seconds(_main, 2.2)
 	await screenshot("corner")
 	_hud.log_button().pressed.emit()
@@ -84,7 +85,9 @@ func _opened() -> void:
 	for text: PackedStringArray in _panel.row_texts().slice(0, 3):
 		say(" ".join(text))
 	check(_panel.list().scroll_vertical == 0, "from its first")
+	_check_badges()
 	await screenshot("top")
+	say("the panel open costs %d draw calls" % int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
 	var list := _panel.list().get_global_rect()
 	await _drag(list.get_center() + Vector2(0, 100), Vector2(0, -20), 10)
 	check(_panel.list().scroll_vertical > 50, "a drag on the rows scrolls them, to %d" % _panel.list().scroll_vertical)
@@ -178,13 +181,24 @@ func _ends() -> void:
 	var place := {"rank": 1, "user_id": player["user_id"], "name": "W".repeat(40), "cc": 10, "points": RaidTargets.MOST_POINTS, "tier": 6}
 	# With no board asked for, which would take this one's place.
 	_panel.open(player)
-	_panel.show_board({"top": [place, place.merged({"rank": 123456, "user_id": "other", "tier": 2}, true)], "around": [], "me": place})
+	var top: Array = [place, place.merged({"rank": 123456, "user_id": "other", "tier": 2}, true)]
+	for tier: int in range(1, 7):
+		top.append(place.merged({"rank": 2 + tier, "user_id": "other", "name": "Tier %d" % tier, "tier": tier}, true))
+	_panel.show_board({"top": top, "around": [], "me": place})
 	await frames(3)
 	_check_card()
+	_check_badges()
+	_check_cells()
 	check(_panel.standing()[2] == "Highest league" and _panel.standing()[0] == LeagueRules.name_of(_main.catalog, 6), "nothing after the last")
 	check(_panel.next_bonus() == "", "nor another bonus")
 	await screenshot("highest")
 	await _tap(_panel.close_button())
+	# The button in each league, by the points it starts at.
+	var own: Dictionary = _hud._league_player
+	for tier: Dictionary in _main.catalog.online["league"]["tiers"]:
+		_hud.set_league(own.merged({"points": int(tier["points"])}, true))
+		_check_button()
+	_hud.set_league(own)
 
 
 ## The narrowest screen, and the map's status beside its header.
@@ -194,6 +208,7 @@ func _narrow() -> void:
 	await _until(func() -> bool: return _panel.shown() == LeaguePanel.Shown.ROWS and not _main.online._busy, "open")
 	await frames(3)
 	_check_card()
+	_check_cells()
 	await screenshot("narrow")
 	await _tap(_panel.close_button())
 	set_server_down(_main, true)
@@ -242,6 +257,44 @@ func _check_card() -> void:
 		if words.is_visible_in_tree() and not _panel.list().is_ancestor_of(words) and not card.encloses(words.get_global_rect()):
 			out.append(words.text)
 	check(out.is_empty(), "with its words in it %s" % str(out))
+
+
+## The league's button has the badge of the league its points are in.
+func _check_button() -> void:
+	var points := int(_hud._league_player["points"])
+	var wanted := HudIcon.league_badge(LeagueRules.tier_of(_main.catalog, points))
+	check(_hud.league_badge().kind == wanted, "the button has %s at %d points" % [_hud.league_badge().kind, points])
+
+
+## The standing's badge is its league's, and each row's the league its words name.
+func _check_badges() -> void:
+	var names := PackedStringArray()
+	for tier: int in range(1, HudIcon.LEAGUE_BADGES + 1):
+		names.append(LeagueRules.name_of(_main.catalog, tier))
+	check(_panel.badge().kind == HudIcon.league_badge(names.find(_panel.standing()[0]) + 1), "%s beside %s" % [_panel.badge().kind, _panel.standing()[0]])
+	var texts := _panel.row_texts()
+	var badges := _panel.row_badges()
+	var right := badges.size() == texts.size()
+	for i: int in mini(badges.size(), texts.size()):
+		right = right and badges[i].kind == HudIcon.league_badge(names.find(texts[i][3]) + 1)
+	check(right, "a badge a row, its league's, on %d rows" % texts.size())
+
+
+## In every row, the badge clear of the words either side of it, and no word but the player's name wider than its cell.
+func _check_cells() -> void:
+	var touched := PackedStringArray()
+	var cut := PackedStringArray()
+	for badge: HudIcon in _panel.row_badges():
+		for node: Node in badge.get_parent().find_children("*", "Label", true, false):
+			var label := node as Label
+			if badge.drawn_rect().intersects(label.get_rect()):
+				touched.append(label.text)
+			var width := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+				label.get_theme_font_size("font_size")).x
+			if label.get_index() != 1 and width > label.size.x:
+				cut.append(label.text)
+	check(touched.is_empty(), "every row's badge clears its words %s" % touched)
+	check(cut.is_empty(), "and no word but a name is cut %s" % cut)
 
 
 func _until(done: Callable, what: String) -> void:

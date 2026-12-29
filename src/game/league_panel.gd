@@ -25,12 +25,15 @@ const STANDING_WIDTH := 300.0
 const COLUMN_GAP := 28
 const ROW_HEIGHT := 46.0
 const ROW_GAP := 4
-## A row's columns: the place, the Command Center, the league and the points; the name has the rest.
+## A row's columns: the place, the Command Center, the league's badge (ROW_MARK, its small build) and name, and the
+## points; the player's name has the rest.
 const PLACE_WIDTH := 78.0
 const CC_WIDTH := 66.0
+const ROW_MARK := 28.0
 const LEAGUE_WIDTH := 118.0
 const POINTS_WIDTH := 92.0
-const MARK := 40.0
+## The standing's badge, its large build.
+const MARK := 60.0
 const METER_HEIGHT := 30.0
 const TAB_SIZES: Array[Vector2] = [Vector2(110, 56), Vector2(180, 56)]
 const TAB_WORDS: Array[String] = ["Top", "My rank"]
@@ -49,6 +52,7 @@ var _why: String = ""
 ## chosen. A newer board of the same tab leaves it where the player has it.
 var _to_place: bool = true
 var _card: PanelContainer
+var _badge: HudIcon
 var _name: Label
 var _points: Label
 var _meter: Control
@@ -107,6 +111,7 @@ func show_standing(player: Dictionary) -> void:
 	var tiers: Array = _catalog.online["league"]["tiers"]
 	var next := LeagueRules.next_at(_catalog, points)
 	var from := int(tiers[tier - 1]["points"])
+	_badge.show_icon(HudIcon.league_badge(tier))
 	_name.text = LeagueRules.name_of(_catalog, tier)
 	_points.text = "%s points" % Format.amount(points)
 	_meter.visible = next > 0
@@ -238,6 +243,18 @@ func own_row() -> Control:
 	return null
 
 
+## The badge beside the league's name, and the rows' own, from the first row.
+func badge() -> HudIcon:
+	return _badge
+
+
+func row_badges() -> Array[HudIcon]:
+	var badges: Array[HudIcon] = []
+	for icon: Node in _rows.find_children("*", "HudIcon", true, false):
+		badges.append(icon as HudIcon)
+	return badges
+
+
 ## Every line that shows of the player's standing, and the line in the rows' place.
 func standing() -> PackedStringArray:
 	return PackedStringArray([_name.text, _points.text, _next.text, _bonus.text, _place.text])
@@ -270,8 +287,8 @@ func _build_standing(parent: Control) -> void:
 	var title := _label(column, "League", &"InfoTitle")
 	title.rotation_degrees = Hud.NAME_TURN
 	Hud.spacer(column, Vector2(0, 6))
-	var head := _box(column, HBoxContainer.new(), 8)
-	add_mark(Hud.spacer(head, Vector2.ONE * MARK), MARK)
+	var head := _box(column, HBoxContainer.new(), 14)
+	_badge = _add_badge(head, MARK)
 	_name = _label(head, "", &"InfoName")
 	_points = _label(column, "", &"BattleFigure")
 	Hud.spacer(column, Vector2(0, 4))
@@ -349,20 +366,20 @@ func _add_row(place: Dictionary, is_mine: bool) -> void:
 	var name_label := _cell(cells, RaidTargets.one_line(place["name"]), words, 0.0)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_cell(cells, "CC %d" % int(place["cc"]), words, CC_WIDTH)
+	_add_badge(cells, ROW_MARK).show_icon(HudIcon.league_badge(int(place["tier"])))
 	_cell(cells, LeagueRules.name_of(_catalog, int(place["tier"])), words, LEAGUE_WIDTH)
 	_cell(cells, Format.amount(mini(int(place["points"]), RaidTargets.MOST_POINTS)), words, POINTS_WIDTH).horizontal_alignment = \
 		HORIZONTAL_ALIGNMENT_RIGHT
 
 
-## The league's mark, the gold chevron turned up as a rank's is, `side` across in the middle of `room`.
-static func add_mark(room: Control, side: float) -> void:
+## Room for a league's badge, `side` across, in a row; its league is for show_icon to say.
+static func _add_badge(parent: Control, side: float) -> HudIcon:
 	var icon := HudIcon.new()
-	icon.kind = "chevron"
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	room.add_child(icon)
-	icon.size = Vector2.ONE * side
-	icon.pivot_offset = icon.size / 2.0
-	icon.rotation = -PI / 2.0
+	icon.custom_minimum_size = Vector2.ONE * side
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	parent.add_child(icon)
+	return icon
 
 
 ## A label cut with an ellipsis at its cell's width.
