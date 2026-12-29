@@ -364,10 +364,32 @@ keeps when they were really seen.
 shield stands and however lately the player was seen. A longer shield is not shortened by it. Every other
 rule holds.
 
-Over a hundred seeds each on the shipped data, armies one Command Center level either way of the base,
-the stars 0/1/2/3 are 25/16/22/37 on the simulated bases of Command Center 3, 60/16/17/7 at 5,
-49/21/14/16 at 7 and 61/24/10/5 at 10. The template base, everything at its top level, lost no star
-to any of them, nor more than three in a hundred to a full housing.
+The player's reinforcements defend them in a raid as in any attack. `tools/sim_matrix.sh --raids` (`testing-tools.md`) fights the
+same raids on simulated bases with no reinforcements and with a full Beacon, of units of the kinds and at the levels a raider of the
+base's level brings, on the shipped data. Seeds 0 to 99 at each level, on the seven or eight bases of it there are in turn, the
+raider a Command Center level below, the same and one above in turn (2026-12-29):
+
+| Command Center | Stars 0/1/2/3, no reinforcements | A full Beacon | Mean destruction | Raids in which some fell | Of the units held, lost |
+| --- | --- | --- | --- | --- | --- |
+| 3 | 22/17/21/40 | 38/17/16/29 | 68% to 58% | 95 | 87% |
+| 5 | 68/13/10/9 | 74/12/7/7 | 40% to 33% | 70 | 48% |
+| 7 | 50/24/9/17 | 63/23/6/8 | 54% to 45% | 77 | 53% |
+| 10 | 48/27/20/5 | 73/16/8/3 | 50% to 39% | 76 | 63% |
+
+So a full Beacon helps and does not stop a raid, and it is worn down over an absence of several. The numbers of `raids` are
+left as they were. Scripted raids seldom get deep into a base, so against people it may weigh more.
+
+The figures without reinforcements that stood here before (0/1/2/3 stars 25/16/22/37 at 3, 60/16/17/7 at 5, 49/21/14/16 at 7 and
+61/24/10/5 at 10) were of other bases and raiders, whose seeds were not written down. The raids have not changed since: these
+seeds give the same stars on the code those were measured on. With so few bases a level, another choice of them moves a figure by
+as much as 13 in a hundred.
+
+**Flying defenders are out of reach of an army that cannot hit the air.** With no defenses standing, six Bombers or four Gunships
+destroyed 140 Brawlers without loss (`battle.md`, **Determinism and performance**). It is left so: the attacker's answers are units
+that hit the air, and the Orbital Strike, which hits defenders.
+
+The template base with no reinforcements, everything at its top level, lost no star to any such raid, nor more than three in a
+hundred to a full housing.
 
 ## Alliances (`alliance_rules.gd`)
 

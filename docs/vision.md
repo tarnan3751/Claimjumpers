@@ -68,7 +68,7 @@ The army buildings already in the roster take these roles:
 | Hangar | Houses the army; its `capacity` is the army size in housing units. |
 | Research Lab | Upgrades unit types level by level. |
 | Nanite Foundry | Makes the abilities the attacker uses in battle: a repair swarm, an EMP burst, an orbital strike and the like. |
-| Alliance Beacon | Holds borrowed units, as many as its `capacity` in housing: the units other members of the alliance give, for attacks on players. |
+| Alliance Beacon | Holds borrowed units, as many as its `capacity` in housing: the units other members of the alliance give, which join attacks on players and defend the base while they are in it. |
 
 The unit roster (eleven types in `data/units.json`: three humans on foot, six piloted machines,
 two autonomous; `docs/reference/data-format.md`), training as a timed queue per producer,
@@ -130,7 +130,8 @@ generator.
 
 ### 3.6 Alliances (Milestone 4)
 
-Membership, unit donations through the Alliance Beacon, alliance wars later.
+Membership, unit donations through the Alliance Beacon (the units given join attacks on players and defend the base while
+they are in it), alliance wars later.
 
 ## 4. The figures
 

@@ -5,6 +5,9 @@
 # Prints sim_battles' summary line per run; the CSVs go to <out>. Run after an import
 # (tools/gates.sh does one), from anywhere:
 #   tools/sim_matrix.sh [--seeds=20] [--out=<dir>] [cc ...]     (cc defaults to 3 5 7 10)
+# With --raids it runs tools/sim_raids.gd instead: simulated raids on the simulated bases of each level, with and
+# without reinforcements to defend them, 100 seeds by default and no CSV:
+#   tools/sim_matrix.sh --raids [--seeds=100] [cc ...]
 # Set GODOT to the engine binary; it falls back to `godot` on PATH, then the macOS app.
 set -uo pipefail
 
@@ -18,17 +21,25 @@ if ! command -v "$GODOT" >/dev/null 2>&1 && [ ! -x "$GODOT" ]; then
   exit 2
 fi
 
-seeds=20
+seeds=
+raids=
 out=tools/harness/out/sim_matrix
 levels=()
 for arg in "$@"; do
   case "$arg" in
     --seeds=*) seeds="${arg#--seeds=}" ;;
+    --raids) raids=1 ;;
     --out=*) out="${arg#--out=}" ;;
     *) levels+=("$arg") ;;
   esac
 done
 [ ${#levels[@]} -eq 0 ] && levels=(3 5 7 10)
+if [ -n "$raids" ]; then
+  "$GODOT" --headless --path . -s res://tools/sim_raids.gd -- --seeds="${seeds:-100}" "${levels[@]}" 2>&1 \
+    | grep -E "^(CC|sim_raids:|SCRIPT ERROR)"
+  exit "${PIPESTATUS[0]}"
+fi
+seeds="${seeds:-20}"
 mkdir -p "$out"
 
 # The army of a Command Center level: its Hangars' full housing (70, 88, 135, 150, 220, 230, 280).

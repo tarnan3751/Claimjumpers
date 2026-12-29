@@ -130,7 +130,7 @@ in one second at most (`Catalog.apply_dev_cheats`; `-- --no-cheats` for the real
 | 6o | The league's tier badges: a badge for each of the six tiers in place of the one gold chevron, rank chevrons in beveled metal that gain a star, blades, wings and a crown with the rank | Built (2026-12-29): one of several directions mocked up; six models baked onto the emblems' sheet (1280x992, 6.5 MB) and drawn on the league's button, beside the league's name and in the board's rows, an icon's one draw call each; their ink drawn by the bake at one width round the silhouette and along every join; the flat chevron stays for the info panel, the alliance and the system map's labels |
 | 7 | Milestone 3, the online game — the server: Nakama with accounts, base storage, migration of the local save and command validation; battles verified by replaying them in headless Godot running the same `src/core` | In progress: the client's side is begun (`docs/plans/online-seam.md`), its backend interface, session, time source and in-process fake built, and an attack on another player's base, on it and between two games on a loopback server; the server itself is not started |
 | 8 | Async PvP: matchmaking, attacking saved bases, a defense log with replays, shields, revenge, a league ladder | In progress: other players' planets on the system map, scouted, attacked and settled by the server's word, in the Battle log with replays, against simulated players in a debug build, who raid the base in turn while its player is away: a report, the defenses in the log with replays, the shield (`docs/plans/online-seam.md`, slices 3 and 5); revenge from the Battle log, and the league with its board (slice 6) |
-| 9 | Milestone 4, the social game — alliances through the Alliance Beacon: membership, donations, later wars; then a distinct PvE faction and the store release | In progress: alliances in the rules, the host, the client and the game: found, joined, founded and led from their panel, with the news in words (`docs/plans/online-seam.md`, slice 7), and their chat, a tab of that panel (slice 8); the units their members give each other, asked for and given in that chat, held in the Beacon and shown on the deploy bar (slice 9) |
+| 9 | Milestone 4, the social game — alliances through the Alliance Beacon: membership, donations, later wars; then a distinct PvE faction and the store release | In progress: alliances in the rules, the host, the client and the game: found, joined, founded and led from their panel, with the news in words (`docs/plans/online-seam.md`, slice 7), and their chat, a tab of that panel (slice 8); the units their members give each other, asked for and given in that chat, held in the Beacon and shown on the deploy bar (slice 9), and defending the base while they are in it |
 
 ### 2.3 Known limitations
 
@@ -751,6 +751,10 @@ open to revision for the milestone, and any of them can be reversed as a data or
   1 over 120); the twin is the easiest on even. The shifts
   are hard at 3 harder (its compacts now in three variants), hard's two stars rarer at 7 (27% of
   seeds against 50%) and at 10 (15% against 30%).
+- **Units given defend the base** (2026-12-29; `docs/plans/online-seam.md` §12, `docs/reference/online-rules.md`): the
+  reinforcements in the Alliance Beacon are one store with two uses, joining their holder's attacks on players and coming out to
+  fight whoever attacks the base; those that fall are lost, the rest stay. A unit is in one battle at a time, and the battle
+  that froze it first has it, so none is lost twice. They are hidden from scouts and met by players and simulated raiders alike.
 
 ### 3.2 Open
 

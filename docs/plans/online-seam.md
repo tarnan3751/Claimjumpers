@@ -399,7 +399,7 @@ Left for later slices: who is in the room at the moment, muting and reporting.
 
 - **Lent units live in the Beacon and count apart from the army**, so a gift never waits for room in the Hangars and
   nothing about training changes. Its `capacity` by level was in the data already.
-- **Only events change them, and so they fight only against players.** An expedition is applied by the device alone; a raid
+- **Only events change them, and so they fight only in battles the server settles.** An expedition is applied by the device alone; a raid
   that spent lent units would leave the server unable to say what a base holds. As it is, an upload is held to it
   (`BaseSnapshot.check_lent`), and nothing can be claimed.
 - **They are units of the army to the sim**, at the receiver's levels, spent first. As a group that drops at once they would
@@ -442,7 +442,7 @@ open, 25 housing a member may give for one, the largest unit's. And as choices:
 - Who gives gets nothing for it but their name in the room. A count of what somebody has given would start from none on
   the day it is added.
 - Units the receiver has not unlocked can be given, and fight at level 1.
-- Lent units attack players only, never an outpost, and defend nothing.
+- Lent units attack players only, never an outpost, and defend the base while they are in the Beacon.
 - They are lost when another base takes over, and when a server has lost its copy of the base.
 - **Another set of targets for a lent unit.** What earns one before it is due is an attack with one unit deployed (§5). A
   lent one will do, and it cost the player nothing.
@@ -461,7 +461,27 @@ open, 25 housing a member may give for one, the largest unit's. And as choices:
 - **The sheet has steps and no typing**: a gift is at most 25 housing, so a few taps.
 - **The Beacon's panel shows what it holds** only when it holds something.
 
-Left for later slices: a badge for open requests; units given to defend.
+**Units given to defend** (2026-12-29; `docs/reference/online-rules.md`, **An attack**, and `docs/reference/battle.md`, **The
+garrison**):
+
+- **One store, two uses.** The units in the Beacon defend it as they are, with nothing to set aside or turn on. A store of
+  their own would have needed a second kind of request and a choice for every gift, and the save gains nothing.
+- **A unit is in one battle at a time, and the battle that froze it first has it.** A player can be attacked while an attack of
+  their own is open; without this the same unit could be lost in both. The guards keep what each battle froze, since both
+  beginnings write them already, so of two at once one is a conflict.
+- **What fell is taken by the defense's own event**, held to what the base still has. So an upload is held to the reinforcements by
+  the event number, as before.
+- **A scout is told nothing.** A base with a garrison looks like one without, and the attacker learns of it in the battle.
+- **Every unit held is in the frozen battle, those that stay inside included**: only a battle that was run knows who came out.
+- **Units given during a time away defend in every raid of it**, whenever each fell: the raids are worked out as the player
+  comes back, and a base does not say since when it holds a unit.
+- **Simulated players have a garrison half the time**, made up as the attack begins and never stored, so nothing
+  about them has to be kept in step. None is of units that would stay in the Beacon.
+- **An army that cannot hit the air has no answer to flying defenders** but the Orbital Strike. It is left so: a mixed army is the
+  answer, as it is to a base's own defenses.
+
+The badge for open requests, left for later at first, is built too (`docs/reference/hud.md`), so nothing of this slice remains. What
+is open are the numbers and the choices above.
 
 ## 13. To check before the adapter
 

@@ -225,6 +225,17 @@ at its researched levels and no abilities, and prints the summary line of each r
 `--out` (`tools/harness/out/sim_matrix/` by default, gitignored). The acceptance rules it is read
 against are in `docs/plans/retune.md`. The gate does not run it.
 
+## Simulated raids: `tools/sim_raids.gd`
+
+```
+tools/sim_matrix.sh --raids [--seeds=100] [cc ...]
+```
+
+Fights simulated raids (`online-rules.md`, **Raids by simulated players**) on the simulated bases of each Command Center level given
+(3, 5, 7 and 10 by default), each seed's twice: on a base with no reinforcements and on the same base with a full Beacon. It prints a
+line for each, with the stars, the mean destruction and what fell of the garrison. Everything follows from the seeds, 0 to one below
+`--seeds`: the script's header says how. Run it again after a retune, and write its lines into the table there. The gate does not run it.
+
 ## Outposts: `tools/gen_outposts.gd`
 
 ```
