@@ -29,10 +29,13 @@ const NAME_SECOND := ["Boss", "Dave", "goose", "Fox", "Ghost", "Jake", "Leo", "N
 	"toast", "Viper", "wolf", "Zed"]
 
 var _catalog: Catalog
+## Held here: a Callable keeps nothing.
+var _garrisons: SimulatedGarrisons
 
 
 func _init(catalog: Catalog) -> void:
 	_catalog = catalog
+	_garrisons = SimulatedGarrisons.new(catalog)
 
 
 ## Has a server's functions find its players here.
@@ -40,6 +43,7 @@ func fill(rpcs: OnlineRpcs) -> void:
 	rpcs.newcomers = newcomers
 	rpcs.missing_base = base_of
 	rpcs.is_raider = is_simulated
+	rpcs.garrison_of = _garrisons.garrison_of
 	rpcs.alliances.bots = SimulatedAlliances.new(_catalog)
 	rpcs.league.bots = SimulatedLeague.new(_catalog)
 	rpcs.chat.fill()

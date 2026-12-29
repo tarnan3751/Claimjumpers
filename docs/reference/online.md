@@ -957,6 +957,14 @@ own request as far as it was open. **Their units are nobody's**: of the kinds an
 (`RaidRules.army_of`), made up as they are given, and those a player gives them are gone. Their bases are not touched, nor made for it, which
 would add 8 to 24 KB each to the file. What they asked for goes with the last player to leave the alliance.
 
+**What defends them** (`SimulatedGarrisons`). An attack on one of them in an alliance meets reinforcements half the time: in each 8
+hours, by their id and the slot, they hold some or none, 40 to 100% of their Beacon's room as far as the units drawn fit in it, of
+the kinds and at the levels of a raider of their Command Center (`RaidRules.army_of`), but none that would stay in the Beacon
+(`battle.md`, **The garrison**). `attack_begin` alone asks
+(`OnlineRpcs.garrison_of`) and lays them over its own copy of the base, so nothing of them is stored: it is the same garrison
+all through the slot, a raid of theirs brings none of it, and those that fall come off nobody's base. A scout is told
+nothing of it, as of anybody's.
+
 **Their league** (`SimulatedLeague`). Two battles an hour among an account's own simulated players move the board while the
 player is away from it: no battle is run, but who meets whom and the stars are drawn, and the points move by
 `LeagueRules.points_for`, so none are made or lost, and the alliances' totals move with them. They are caught up with as

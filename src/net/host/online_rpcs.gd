@@ -34,6 +34,10 @@ var newcomers: Callable
 var missing_base: Callable
 ## Whether a player raids those who are away: called with their card. Without it nobody does.
 var is_raider: Callable
+## What reinforcements the server makes up for a player who is attacked: called with their card, their stored base and the
+## time, it gives what the base says of them as the attack begins, {} for nothing more. It is laid over a copy that is
+## not stored.
+var garrison_of: Callable
 ## The functions for alliances, on the same objects.
 var alliances: AllianceRpcs
 ## The league's board, on the same objects.
@@ -388,6 +392,8 @@ func _attack_begin(user_id: String, body: Dictionary, at: int) -> Dictionary:
 	var theirs := _base_of(target, at)
 	if theirs.is_empty():
 		return OnlineHost.failure(BackendResult.NOT_FOUND, "no such player")
+	if garrison_of.is_valid():
+		theirs.merge(garrison_of.call(_read(AttackRules.PLAYER, target, target), theirs, at), true)
 	var attack_id := "%010d-%s" % [ID_FROM - at, ("%s:%s" % [user_id, body["request_id"]]).md5_text().left(16)]
 	var my_guard := _read(AttackRules.GUARD, user_id, user_id)
 	var their_guard := _read(AttackRules.GUARD, target, target)

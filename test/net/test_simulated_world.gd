@@ -45,6 +45,82 @@ func test_every_base_is_one_the_server_takes() -> void:
 	assert_true(SimulatedWorld.new(World.online_catalog()).base_of({"user_id": "ann", "cc": 3}, AT) == null, "nobody else's")
 
 
+## What defends them follows from who they are and the slot of time alone, whatever form it is asked in, and is what a
+## player of theirs could hold.
+func test_a_garrison_is_the_same_whenever_asked() -> void:
+	for catalog: Catalog in [World.online_catalog(), Catalog.load_default()]:
+		var world := SimulatedWorld.new(catalog)
+		var held := 0
+		var asked := 0
+		for player: Dictionary in world.newcomers("ann", AT):
+			var card: Dictionary = player["player"]
+			var state := world.base_of(card, AT)
+			var base := BaseSnapshot.stored_state(state, 1, "none")
+			assert_eq(world._garrisons.garrison_of(card, base, AT), {}, "who is in no alliance")
+			card["alliance"] = {"id": "a", "name": "A", "emblem": {}}
+			var seen := {}
+			for slot: int in 8:
+				var from := slot * SimulatedGarrisons.SLOT_SECONDS
+				var given := world._garrisons.garrison_of(card, base, from)
+				var text := JSON.stringify(given)
+				for later: int in [1, SimulatedGarrisons.SLOT_SECONDS - 1]:
+					assert_eq(JSON.stringify(SimulatedGarrisons.new(catalog).garrison_of(JSON.parse_string(JSON.stringify(card)),
+						JSON.parse_string(JSON.stringify(base)), from + later)), text, "the same all through the slot")
+				seen[text] = true
+				asked += 1
+				if given.is_empty():
+					continue
+				held += 1
+				var housed := DonationRules.housing_of(catalog, given["reinforcements"])
+				assert_true(housed > 0 and housed <= DonationRules.capacity(state), "%d housed" % housed)
+				for unit: String in given["reinforcements"]:
+					assert_false(catalog.unit_self_destructs(unit), "%s stays in the Beacon" % unit)
+				var defended := BaseState.from_dict(catalog, base.merged(given, true))
+				var garrison := BaseSnapshot.garrison_of(defended, {})
+				# The fixture's Hangar, its Beacon, has room for more than a battle takes.
+				assert_eq((garrison["units"] as Dictionary).values().reduce(func(sum: int, count: int) -> int: return sum + count, 0),
+					mini(BattleSim.MAX_GARRISON, given["reinforcements"].values().reduce(func(sum: int, count: int) -> int: return sum + count, 0)))
+				var setup := {"seed": 1, "attacker": {}, "defender": BaseSnapshot.defender_of(state).merged({"garrison": garrison}), "commands": []}
+				assert_eq(BattleVerify.run(catalog, setup, {})["refused"], "")
+			assert_true(seen.size() > 1, "%s: another in another slot" % card["name"])
+		assert_true(held * 100 > asked * 35 and held * 100 < asked * 60, "about half the time: %d of %d" % [held, asked])
+		var mine := {"user_id": "ann", "cc": 3, "alliance": {}}
+		for slot: int in 8:
+			assert_eq(world._garrisons.garrison_of(mine, {}, slot * SimulatedGarrisons.SLOT_SECONDS), {}, "nobody else's")
+
+
+## Through the host: met in the battle, told to nobody before, and nowhere in what is stored of them.
+func test_a_simulated_garrison_is_met_and_not_stored() -> void:
+	var world := World.new(func(online: Dictionary) -> void: online["matchmaking"]["cc_window"] = 9)
+	world.fill()
+	var ann := world.player("ann")
+	assert_true(world.ask(ann, "alliance_search", {"name": "", "cursor": ""}).ok, "which makes the alliances")
+	var met := 0
+	var fell := 0
+	for object: Dictionary in world.host.storage.all("player"):
+		var card: Dictionary = object["value"]
+		if not card.has("alliance"):
+			continue
+		var target: String = card["user_id"]
+		assert_eq(world.sync(ann)["status"], "ok")
+		world.bases[ann].army["melee"] = 0
+		world.bases[ann].army["hunter"] = 20
+		assert_eq(world.sync(ann)["status"], "ok")
+		world.offer(ann, target)
+		var seen := world.ask(ann, "target_scout", {"user_id": target})
+		assert_false((seen.payload["defender"] as Dictionary).has("garrison"))
+		var ticket := world.begin(ann, target)
+		assert_true(ticket.ok, ticket.message)
+		var garrison: Dictionary = ticket.payload["setup"]["defender"].get("garrison", {})
+		assert_true(world.submit(ann, ticket.payload, world.fight(ticket.payload)).ok)
+		fell += 0 if (world.stored("attacks", ticket.payload["attack_id"], "")["result"].get("garrison_lost", {}) as Dictionary).is_empty() else 1
+		assert_eq(world.stored("base", target, target)["reinforcements"], {})
+		var log := world.stored("battle_log", ticket.payload["attack_id"], target)
+		assert_eq([log["side"], log.has("reinforcements")], ["defense", false])
+		met += 0 if garrison.is_empty() else 1
+	assert_true(met > 1 and fell > 0, "%d had one, %d lost some of it" % [met, fell])
+
+
 func test_the_simulated_players_are_tidied_and_nobody_else() -> void:
 	var catalog := World.online_catalog()
 	var host := OnlineHost.new("secret")

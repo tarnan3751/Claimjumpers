@@ -234,7 +234,7 @@ src/net/         backend, backend_result, online_api, online_session, online_cli
                  fault_plan, host_work (runs the host on a worker and writes its file); host/,
                  the server's side (online_host, host_storage, online_objects, online_rpcs, alliance_rpcs, league_rpcs,
                  simulated_world, simulated_alliances, simulated_league, host_channels, alliance_chat,
-                 simulated_chat, donation_rpcs, simulated_donations); local/,
+                 simulated_chat, donation_rpcs, simulated_donations, simulated_garrisons); local/,
                  the in-process fake (local_backend); loopback/, the same host behind a socket for games on one
                  machine (loopback_server, loopback_backend, loopback_wire)
 src/game/        main, template_base, iso_camera, world_input, placement_controller, base_view,

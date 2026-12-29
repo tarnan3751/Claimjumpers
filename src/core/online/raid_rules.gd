@@ -68,15 +68,6 @@ static func army_of(catalog: Catalog, cc: int, seed_value: int) -> Dictionary:
 		var index := rng.range_int(0, known.size() - 1)
 		brought.append(known[index])
 		known.remove_at(index)
-	var army := {}
-	var left := room
-	for unit: String in brought:
-		army[unit] = room / brought.size() / catalog.unit_housing(unit)
-		left -= army[unit] * catalog.unit_housing(unit)
-	for unit: String in brought:
-		var more := left / catalog.unit_housing(unit)
-		army[unit] += more
-		left -= more * catalog.unit_housing(unit)
 	var lab := _best_level(catalog, catalog.research_type, cc) if catalog.max_count(catalog.research_type, cc) > 0 else 0
 	var levels := {}
 	for unit: String in brought:
@@ -84,7 +75,22 @@ static func army_of(catalog: Catalog, cc: int, seed_value: int) -> Dictionary:
 		for level: int in range(2, catalog.unit_max_level(unit) + 1):
 			if int(catalog.unit_level_stats(unit, level)["requires_lab"]) <= lab:
 				levels[unit] = level
-	return {"army": army, "unit_levels": levels}
+	return {"army": filled(catalog, room, brought), "unit_levels": levels}
+
+
+## How many of each of `kinds` fill `room` of housing, {unit: count}, each in an equal part of it and the rest going to
+## whichever still fits, in the order given; 0 of one that never does.
+static func filled(catalog: Catalog, room: int, kinds: Array) -> Dictionary:
+	var units := {}
+	var left := room
+	for unit: String in kinds:
+		units[unit] = room / kinds.size() / catalog.unit_housing(unit)
+		left -= units[unit] * catalog.unit_housing(unit)
+	for unit: String in kinds:
+		var more := left / catalog.unit_housing(unit)
+		units[unit] += more
+		left -= more * catalog.unit_housing(unit)
+	return units
 
 
 ## One raid, fought and settled: `raider` and `target` are each {"player", "guard", "base"}, their stored
