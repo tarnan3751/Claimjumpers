@@ -109,7 +109,7 @@ emits `changed`. A failed command changes nothing and charges nothing. The ops, 
 | `{"op": "link", "account": String, "seq": int}` | `check_link(command)` | Ties the base to an account and sets its sequence number (**Events from a server**). |
 | `{"op": "rebase_clock", "to": int}` | `check_rebase_clock(to)` | Sets `now` back to `to` and every stored time back by as much, so the time left on every timer is unchanged. |
 | `{"op": "attack_settled", "seq": int, "attack_id": String, "deployed": {unit: int}, "abilities_used": {ability: int}, "loot": {res: int}}` | `check_attack_settled(command)` | Event: spends the units and the abilities, as many as there are, and banks the loot up to storage. `"reinforcements": {unit: int}`, when it is there, says how many of `deployed` were reinforcements, which are spent from those held. |
-| `{"op": "defense_loss", "seq": int, "attack_id": String, "loot": {res: int}}` | `check_defense_loss(command)` | Event: takes the loot, no more of a resource than is stored. |
+| `{"op": "defense_loss", "seq": int, "attack_id": String, "loot": {res: int}}` | `check_defense_loss(command)` | Event: takes the loot, no more of a resource than is stored. `"reinforcements": {unit: int}`, when it is there, are those that fell defending, and are gone, no more than are held. |
 | `{"op": "alliance_founded", "seq": int, "alliance_id": String, "cost": {res: int}}` | `check_alliance_founded(command)` | Event: takes what founding an alliance costs, no more of a resource than is stored. |
 | `{"op": "units_given", "seq": int, "to": String, "units": {unit: int}}` | `check_units_given(command)` | Event: the units leave the army, no more than there are. |
 | `{"op": "reinforced", "seq": int, "from": String, "units": {unit: int}}` | `check_reinforced(command)` | Event: the units are held as reinforcements, whatever the room. |
@@ -297,10 +297,11 @@ times = 1)` answers for `times` of a price.
 Units another member of the player's alliance gave them (`online-rules.md`, **Donations**), counted in
 `reinforcements` apart from the army: they take no housing, so a full Hangar never holds a gift up, and
 `reinforcements_used()` is what they take of a room of their own, the Beacon's. They fight at this base's
-levels, a type it cannot train yet at level 1, and only in an attack on another player: a raid (`raid_result`)
+levels, a type it cannot train yet at level 1, and only in battles the server settles: an attack on another player, and
+one on this base, which they defend while they are here (`online-rules.md`, **An attack**). A raid (`raid_result`)
 neither takes nor spends any.
 
-**Events alone change them**: `reinforced` adds, `attack_settled` takes those it names, and `link` leaves none,
+**Events alone change them**: `reinforced` adds, `attack_settled` and `defense_loss` take those they name, and `link` leaves none,
 since they were given to the base as the server knew it. So a base that leads to the server's copy holds what that one
 does once both are at one event number. One tied anew since does not, though it may stand at the same number: until
 the server has heard of the tie it says that the base holds more. Such a base is not to be sent as the one the server knows, but

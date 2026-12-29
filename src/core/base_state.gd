@@ -19,7 +19,8 @@ extends RefCounted
 ## housing. The research building raises an ability's level from the same research slot.
 ##
 ## Reinforcements: `reinforcements` counts the units other members of the player's alliance have given
-## them, apart from the army: they take no housing and fight only in an attack on another player.
+## them, apart from the army: they take no housing. They fight in an attack on another player, and defend the
+## base in an attack on it.
 ## Events from a server alone change them, so the server knows them as well as the base does.
 ##
 ## Raids: a battle (BattleSim, src/core/battle) is applied through raid_result: the units deployed
@@ -211,7 +212,8 @@ static func create_new(base_catalog: Catalog, start_time: int) -> BaseState:
 ##   {"op": "attack_settled", "seq": int, "attack_id": String, "deployed": {unit: int},
 ##    "abilities_used": {ability: int}, "loot": {resource: int}, "reinforcements": {unit: int}}
 ##    (the last optional: how many of `deployed` were reinforcements)
-##   {"op": "defense_loss", "seq": int, "attack_id": String, "loot": {resource: int}}
+##   {"op": "defense_loss", "seq": int, "attack_id": String, "loot": {resource: int},
+##    "reinforcements": {unit: int}}   (the last optional: those that fell defending)
 ##   {"op": "alliance_founded", "seq": int, "alliance_id": String, "cost": {resource: int}}
 ##   {"op": "units_given", "seq": int, "to": String, "units": {unit: int}}
 ##   {"op": "reinforced", "seq": int, "from": String, "units": {unit: int}}
@@ -521,7 +523,10 @@ func check_attack_settled(command: Dictionary) -> String:
 
 
 func check_defense_loss(command: Dictionary) -> String:
-	return _check_event(command, ["loot"])
+	var fields: Array[String] = ["loot"]
+	if command.has("reinforcements"):
+		fields.append("reinforcements")
+	return _check_event(command, fields)
 
 
 func check_alliance_founded(command: Dictionary) -> String:
@@ -1421,12 +1426,16 @@ func _attack_settled(command: Dictionary) -> String:
 	return ""
 
 
-## The defender's side: the loot goes, no more of a resource than is stored.
+## The defender's side: the loot goes, no more of a resource than is stored, and the reinforcements that fell, no more
+## than are held.
 func _defense_loss(command: Dictionary) -> String:
 	var error := check_defense_loss(command)
 	if error != "":
 		return error
 	_lose(_known_amounts(command["loot"]))
+	var fallen := _known_units(command.get("reinforcements", _EMPTY))
+	for unit: String in fallen:
+		reinforcements[unit] = maxi(0, reinforcements[unit] - fallen[unit])
 	online_seq += 1
 	return ""
 

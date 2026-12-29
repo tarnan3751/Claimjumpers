@@ -76,23 +76,29 @@ const EVENTS := {
 	"link": {"account": TYPE_STRING},
 	"attack_settled": {"attack_id": TYPE_STRING, "deployed": AMOUNTS, "abilities_used": AMOUNTS, "loot": AMOUNTS,
 		"reinforcements?": AMOUNTS},
-	"defense_loss": {"attack_id": TYPE_STRING, "loot": AMOUNTS},
+	"defense_loss": {"attack_id": TYPE_STRING, "loot": AMOUNTS, "reinforcements?": AMOUNTS},
 	"alliance_founded": {"alliance_id": TYPE_STRING, "cost": AMOUNTS},
 	"units_given": {"to": TYPE_STRING, "units": AMOUNTS},
 	"reinforced": {"from": TYPE_STRING, "units": AMOUNTS},
 }
 const DEFENDER := {"buildings": [{"id": TYPE_INT, "type": TYPE_STRING, "level": TYPE_INT, "cell": CELL}],
-	"resources": AMOUNTS}
+	"resources": AMOUNTS,
+	# Only when reinforcements defend it, in an attack that has begun.
+	"garrison?": {"units": AMOUNTS, "unit_levels": AMOUNTS}}
 const COMMAND := {"tick": TYPE_INT}
 const SETUP := {"seed": TYPE_INT, "defender": DEFENDER, "commands": [COMMAND],
 	"attacker": {"army": AMOUNTS, "unit_levels": AMOUNTS, "abilities": AMOUNTS, "ability_levels": AMOUNTS,
 		"reinforcements?": AMOUNTS}}
 const RESULT := {"stars": TYPE_INT, "destruction": TYPE_INT, "ticks": TYPE_INT, "hash": TYPE_INT, "loot": AMOUNTS,
-	"deployed": AMOUNTS, "abilities_used": AMOUNTS}
+	"deployed": AMOUNTS, "abilities_used": AMOUNTS,
+	# Of a battle with a garrison.
+	"garrison_lost?": AMOUNTS}
 const ROW := {"attack_id": TYPE_STRING, "side": TYPE_STRING, "opponent": TYPE_STRING, "opponent_name": TYPE_STRING,
 	"stars": TYPE_INT, "destruction": TYPE_INT, "loot": AMOUNTS, "bonus": AMOUNTS, "points": TYPE_INT, "at": TYPE_INT,
 	# Missing from a row stored before rows had it.
 	"battle_rules?": TYPE_STRING,
+	# On a defense, the reinforcements lost in it, when there were any.
+	"reinforcements?": AMOUNTS,
 	# On a defense that was avenged, the attack that did it; on both rows of a revenge.
 	"revenged?": SHORT, "revenge?": TYPE_BOOL}
 ## A page of the battle log, from list_objects.

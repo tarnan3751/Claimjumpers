@@ -1332,6 +1332,25 @@ func test_events_and_rows_have_what_is_read_of_them() -> void:
 	assert_false(OnlineShapes.fits(row.merged({"battle_rules": null}), OnlineShapes.ROW))
 
 
+## What a battle with a garrison adds is optional everywhere, and amounts wherever it is.
+func test_a_garrison_has_its_shape_wherever_it_is() -> void:
+	var defender := {"buildings": [], "resources": {}}
+	var result := {"stars": 0, "destruction": 0, "ticks": 1, "hash": 1, "loot": {}, "deployed": {}, "abilities_used": {}}
+	var row := {"attack_id": "a", "side": "defense", "opponent": "bob", "opponent_name": "Bob", "stars": 1, "destruction": 50,
+		"loot": {}, "bonus": {}, "points": 5, "at": 9}
+	for place: Array in [[result, OnlineShapes.RESULT, "garrison_lost"], [row, OnlineShapes.ROW, "reinforcements"],
+			[{"attack_id": "a", "loot": {}}, OnlineShapes.EVENTS["defense_loss"], "reinforcements"]]:
+		assert_true(OnlineShapes.fits(place[0], place[1]), "left out")
+		for good: Dictionary in [{}, {"melee": 2}]:
+			assert_true(OnlineShapes.fits(place[0].merged({place[2]: good}), place[1]))
+		for wrong: Variant in [null, 3, "x", [], {"melee": -1}, {"melee": 1.5}, {"melee": {}}]:
+			assert_false(OnlineShapes.fits(place[0].merged({place[2]: wrong}), place[1]), "%s as %s" % [place[2], str(wrong)])
+	assert_true(OnlineShapes.fits(defender, OnlineShapes.DEFENDER))
+	assert_true(OnlineShapes.fits(defender.merged({"garrison": {"units": {"melee": 2}, "unit_levels": {"melee": 1}}}), OnlineShapes.DEFENDER))
+	for wrong: Variant in [null, 3, [], {}, {"units": {}}, {"units": {"melee": -1}, "unit_levels": {}}, {"units": {}, "unit_levels": []}]:
+		assert_false(OnlineShapes.fits(defender.merged({"garrison": wrong}), OnlineShapes.DEFENDER), str(wrong))
+
+
 func test_notices_of_any_shape_are_heard() -> void:
 	_beat()
 	for wrong: Variant in WRONG:

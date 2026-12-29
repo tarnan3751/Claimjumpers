@@ -144,6 +144,22 @@ func test_a_defense_loss_takes_no_more_than_is_stored() -> void:
 	assert_eq(state.online_seq, 1)
 
 
+func test_a_defense_loss_takes_the_reinforcements_that_fell() -> void:
+	var state := _army()
+	assert_eq(state.apply(_gift("reinforced", 1, {"melee": 4, "gunner": 2}), 30), "")
+	var event := {"op": "defense_loss", "seq": 2, "attack_id": "x", "loot": {}, "reinforcements": {"melee": 3, "gunner": 9, "ghost": 1}}
+	assert_eq(state.check_defense_loss(event), "")
+	assert_eq(state.apply(event, 30), "")
+	assert_eq(state.to_dict()["reinforcements"], {"melee": 1}, "no more than are held")
+	assert_eq(state.army_count("melee"), 6, "the army is not touched")
+	_refused(state, event, _check(state, event), BaseState.ERR_BAD_SEQ)
+	for junk: Variant in [null, 3, "x", [], {"melee": -1}, {"melee": 1.5}, {"melee": "1"}, {"melee": 1e300}]:
+		var bent := event.merged({"seq": 3, "reinforcements": junk}, true)
+		_refused(state, bent, _check(state, bent), BaseState.ERR_BAD_EVENT)
+	assert_eq(state.apply({"op": "defense_loss", "seq": 3, "attack_id": "y", "loot": {}}, 30), "")
+	assert_eq(state.to_dict()["reinforcements"], {"melee": 1}, "none named, none lost")
+
+
 func test_an_event_applies_once_and_in_order() -> void:
 	var state := _army()
 	state.apply({"op": "link", "account": "a", "seq": 6}, 30)
