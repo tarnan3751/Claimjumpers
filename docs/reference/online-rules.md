@@ -33,7 +33,7 @@ JSON, every number a float; what comes out holds ints.
 | `base` | the user, the user | The save (`BaseState.to_dict`) without `raids`, with `rev` (one up at each write), `seq` (the number of the last event in it, always its `online.seq`) and `device` (the one that wrote it). `BaseSnapshot.stored` and `stored_state` build it and `BaseState.from_dict` loads it as it is. |
 | `player` | the user, the user | The public card: `user_id`, `name`, `cc`, `points`, `tier`. `BaseSnapshot.card_of` builds it. |
 | `guard` | the user, the user | `user_id`; `shield_until`; `last_seen`; `device`, the active one; `lock`, the attack open on this player, `{"attacker", "attack_id", "until"}` or `{}`; `attacking`, the attack this player has open, `{"attack_id", "until"}` or `{}`. Each of the two has `reinforcements`, `{unit: count}`, while that battle has some of this player's in it (**One battle at a time**). `AttackRules.new_guard` builds a new player's. Once they have given units, `gifts`, how often. |
-| `attacks` | the attack id, no user (`""`) | `attack_id`; `attacker` and `defender`, user ids; `setup`, the frozen battle (`battle.md`, **The setup and the commands**), its `commands` empty; `commands` and `result`, the battle fought (`[]` and `{}` until then); `battle_rules`, the stamp of the rules that play it; `begun_at`, `expires_at`; `state`, `open`, `settled` or `expired`; `answer`, what closing it gave. A revenge has `revenge_of` more, the id of the attack it avenges. |
+| `attacks` | the attack id, no user (`""`) | `attack_id`; `attacker` and `defender`, user ids; `setup`, the frozen battle (`battle.md`, **The setup and the commands**), its `commands` empty; `commands` and `result`, the battle fought (`[]` and `{}` until then); `battle_rules`, the stamp of the rules that play it; `begun_at`, `expires_at`; `state`, `open`, `settled` or `expired`; `answer`, what closing it gave. A revenge has `revenge_of` more, the id of the attack it avenges; an attack in a war `war`, `{"war_id"}` (**Wars**). |
 | `offers` | the user, the user | The players this one may scout and attack: `user_id`; `targets`, the ids of the set they hold; `offered_at`, when it was offered; `attacked_at`, when an attack was begun from it, 0 for none yet; `fought`, whether that one was fought. The host keeps it; `check_offered`, `is_offer_over` and `refresh_seconds_left` read it. |
 | `inbox` | the user, the user | The host's own, no rule reads it: `user_id` and `events`, the events above that the player's client has not shown to have applied, oldest first; and `tied`, `{"at", "account", "seq"}`, while a `link` made by the host has not been shown either: its number, and what the base said of itself before it (`online.md`, **The base in step**). |
 | `away` | the user, the user | The time a player was away, while raids of it are still to be fought: `user_id`; `from`, when they were last seen; `to`, when they were seen again; `fought`, the raids fought so far; `ended_at`, when the last of them ended, 0 for none. `RaidRules.absence` makes it; it goes once the last raid is fought. |
@@ -294,6 +294,11 @@ at `expires_at` or later: the lock is over by then, and another raider may be in
 
 **`abandon(...)`**, with the arguments of `expire`, closes an open attack before its time in the same way,
 for an attacker whose base has been replaced: nothing of the old base's battle comes to the new one.
+
+**An attack in a war** is `begin_war`, `settle_war`, `expire_war` and `abandon_war`, which only `WarRules` calls (**Wars**). They
+share the attacker's side with the others: the army with its free reinforcements, `attacking`, `no_army` and `attack_open`, the
+event that spends. Of the defender they ask and change nothing: no levels, shield or presence, no lock, no
+`defense_loss`. No points move, the attacker's shield stands, `loot` and `bonus` are empty, and no log has a row.
 
 **A closed attack stays closed.** `settle`, `expire` and `abandon` keep their answer in the attack, and called
 again they return it with nothing to write, whatever they are given, so a client that lost the
@@ -609,6 +614,9 @@ fought, and `ended` once the result stands. All of it is reckoned from the war's
 | `freeze` | A player's base as it stood at `battle_at`, with nothing in its stores (`unstocked`) and all the reinforcements it held to defend it. |
 | `check_scout`, `check_attack` | Who may look at a base of the other side, and attack it. |
 | `new_entry`, `enter`, `finish` | An attack in the war's list, and its result. An attack counts from its beginning. |
+| `begin` | A player's attack on a frozen base: `check_attack`, then `AttackRules.begin_war`, and the attack is in the war's list. |
+| `settle`, `expire`, `abandon` | `AttackRules`' own for one of a war, and its result in the war. The outcome has `war` more: `war_id`, `name`, whose base it was, and `gained`. |
+| `fight` | A simulated player's attack on a player's base (`due`), run as a raid's battle is (`RaidRules.fought_out`), with an army of their level and nobody spending anything. The battle is kept, so its defender can see it again. |
 | `scores`, `best_against` | The best result against each base, by stars and then destruction, added up. |
 | `can_close`, `close` | The result, once every attack begun in time is in or its time is up. `closed_at` is the war's own end and not the time of the look. |
 | `disbanded` | An alliance that is gone loses a war in `prep` or `battle`, there and then. One that is `counting` is left as it is and closed by its score like any other, so that it ends the same whether or not the last battles had been run. Its record goes. |

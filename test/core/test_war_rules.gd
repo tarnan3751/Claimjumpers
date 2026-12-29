@@ -326,6 +326,125 @@ func test_any_member_scouts_the_other_side() -> void:
 	assert_eq(WarRules.check_scout(_war(), foxes, "cid", "dee", ENDS_AT), "war_over")
 
 
+# --- An attack, from its beginning to its result --------------------------------------
+
+func _guard(user: String) -> Dictionary:
+	return {"user_id": user, "shield_until": 0, "last_seen": 0, "device": "d", "lock": {}, "attacking": {}}
+
+
+## ann's attack on dee, begun at `at`: her base and guard kept with the rest.
+func _begin(at: int, id: String = "x") -> Dictionary:
+	if not objects.has("base/ann"):
+		objects["base/ann"] = _stored_base("ann", 400, func(state: BaseState) -> void: state.army["melee"] = 30)
+		objects["guard/ann"] = _guard("ann")
+		_keep(WarRules.freeze(catalog, _war(), "dee", _stored_base("dee", 0), BATTLE_AT))
+	return WarRules.begin(catalog, _war(), _of("alliance", "foxes"), _of("base", "ann"), _of("guard", "ann"), _of("war_base", "w:dee"),
+		id, 7, at, "a stamp")
+
+
+func _verified(id: String = "x") -> Dictionary:
+	var setup: Dictionary = Catalog.ints(_of("attacks", id)["setup"])
+	return RaidRules.fought_out(catalog, setup, 5)
+
+
+func test_an_attack_from_its_beginning_to_the_score() -> void:
+	_meet()
+	assert_eq(_begin(BATTLE_AT - 1)["error"], "war_not_begun")
+	assert_eq(_keep(_begin(BATTLE_AT)), "")
+	assert_eq(_war()["attacks"].map(func(entry: Dictionary) -> Array: return [entry["attack_id"], entry["state"], int(entry["until"])]),
+		[["x", "open", BATTLE_AT + 70]], "it counts from its beginning")
+	assert_eq(_begin(BATTLE_AT + 80, "y")["error"], "already_attacked")
+	var verified := _verified()
+	var stars := int(verified["result"]["stars"])
+	assert_true(stars > 0, "a Command Center alone against thirty")
+	var answer := WarRules.settle(catalog, _war(), _of("attacks", "x"), verified, _of("base", "ann"), _of("guard", "ann"), BATTLE_AT + 30)
+	assert_eq(answer["outcome"]["war"], {"war_id": "w", "name": "DEE", "gained": stars})
+	assert_eq(_keep(answer), "")
+	assert_eq(WarRules.scores(_war())[0]["stars"], stars)
+	assert_eq(_war()["attacks"][0]["battle_rules"], "a stamp", "to be seen again")
+	assert_true(OnlineShapes.fits(answer["outcome"], OnlineShapes.RPCS["attack_submit"]["outcome"]))
+	var again := WarRules.settle(catalog, _war(), _of("attacks", "x"), verified, _of("base", "ann"), _of("guard", "ann"), BATTLE_AT + 31)
+	assert_eq([again["writes"], again["outcome"]], [[], answer["outcome"]], "the first answer, its war included")
+
+
+func test_an_attack_never_fought_uses_one_up() -> void:
+	for how: String in ["expired", "abandoned", "empty"]:
+		before_each()
+		_meet()
+		_keep(_begin(BATTLE_AT))
+		var attack := _of("attacks", "x")
+		var answer: Dictionary
+		match how:
+			"expired": answer = WarRules.expire(_war(), attack, _of("guard", "ann"), BATTLE_AT + 70)
+			"abandoned": answer = WarRules.abandon(_war(), attack, _of("guard", "ann"))
+			"empty": answer = WarRules.settle(catalog, _war(), attack, BattleVerify.run(catalog, Catalog.ints(attack["setup"]), {}),
+				_of("base", "ann"), _of("guard", "ann"), BATTLE_AT + 5)
+		assert_eq(_keep(answer), "", how)
+		assert_eq(Catalog.ints(_war()["attacks"][0]).merged({"at": 0, "until": 0}, true), {"attack_id": "x", "side": 0, "user_id": "ann",
+			"target": "dee", "at": 0, "until": 0, "state": "done", "stars": 0, "destruction": 0, "gained": 0, "battle_rules": ""}, how)
+		assert_eq(answer["outcome"]["war"]["gained"], 0)
+	assert_eq(WarRules.expire(_war(), {"state": "open", "expires_at": 9, "attacker": "ann"}, _of("guard", "ann"), 8)["error"], "not_expired")
+
+
+## An attack settled into a war that a disbanded side has ended: the units are spent, the result stands.
+func test_a_war_that_is_over_takes_the_units_and_no_result() -> void:
+	_meet()
+	_keep(_begin(BATTLE_AT))
+	_keep(WarRules.disbanded(_war(), _records(), "wolves", BATTLE_AT + 5))
+	var over := _war().duplicate(true)
+	var answer := WarRules.settle(catalog, _war(), _of("attacks", "x"), _verified(), _of("base", "ann"), _of("guard", "ann"), BATTLE_AT + 30)
+	assert_eq(_keep(answer), "")
+	assert_eq([_war(), events.size(), answer["outcome"]["war"]["gained"]], [over, 1, 0])
+
+
+## A frozen garrison defends every attack afresh, and the base it was copied from loses nothing.
+func test_a_frozen_garrison_defends_afresh() -> void:
+	_meet()
+	var base := _stored_base("dee", 0)
+	base["reinforcements"] = {"melee": 2}
+	objects["base/dee"] = base
+	_keep(WarRules.freeze(catalog, _war(), "dee", base, BATTLE_AT))
+	var before := JSON.stringify([_of("war_base", "w:dee"), base])
+	objects["base/ann"] = _stored_base("ann", 400, func(state: BaseState) -> void: state.army["melee"] = 30)
+	objects["guard/ann"] = _guard("ann")
+	_keep(_begin(BATTLE_AT))
+	_keep(WarRules.settle(catalog, _war(), _of("attacks", "x"), _verified(), _of("base", "ann"), _of("guard", "ann"), BATTLE_AT + 30))
+	assert_eq(int(_of("attacks", "x")["setup"]["defender"]["garrison"]["units"]["melee"]), 2)
+	assert_eq(JSON.stringify([_of("war_base", "w:dee"), _of("base", "dee")]), before)
+
+
+func test_a_simulated_attack_is_fought_and_kept() -> void:
+	_meet()
+	_keep(WarRules.freeze(catalog, _war(), "ann", _stored_base("ann", 0), BATTLE_AT))
+	var frozen := _of("war_base", "w:ann")
+	assert_eq(WarRules.fight(catalog, _war(), "x", frozen, 7, 5, "a stamp")["writes"], [], "none such")
+	_keep(WarRules.enter(_war(), [WarRules.new_entry("x", 1, "dee", "ann", BATTLE_AT + 9, BATTLE_AT + 9, WarRules.DUE)]))
+	var answer := WarRules.fight(catalog, _war(), "x", frozen, 7, 5, "a stamp")
+	assert_eq(answer, WarRules.fight(catalog, _war(), "x", frozen, 7, 5, "a stamp"), "the same one again")
+	assert_eq(_keep(answer), "")
+	assert_eq(answer["events"], [], "nobody spends or loses anything")
+	var kept: Dictionary = Catalog.ints(_of("attacks", "x"))
+	assert_eq([kept["attacker"], kept["defender"], kept["state"], kept["begun_at"], kept["war"]], ["dee", "ann", "settled", BATTLE_AT + 9, {"war_id": "w"}])
+	var entry: Dictionary = Catalog.ints(_war()["attacks"][0])
+	assert_eq([entry["state"], entry["stars"], entry["destruction"], entry["battle_rules"]],
+		["done", kept["result"]["stars"], kept["result"]["destruction"], "a stamp"])
+	var replayed := BattleSim.run(catalog, kept["setup"].merged({"commands": kept["commands"]}, true))
+	assert_eq(replayed["hash"], kept["result"]["hash"], "played again, it ends the same")
+	assert_eq(WarRules.fight(catalog, _war(), "x", frozen, 7, 5, "a stamp")["writes"], [], "once")
+
+
+## With no army there is a battle to run, and nobody in it: nothing to play again.
+func test_a_simulated_attack_with_nobody_counts_nothing() -> void:
+	catalog = Fixtures.online_catalog(func(online: Dictionary) -> void: online["raids"]["housing_pct"] = [0, 0])
+	_meet()
+	_keep(WarRules.freeze(catalog, _war(), "ann", _stored_base("ann", 0), BATTLE_AT))
+	_keep(WarRules.enter(_war(), [WarRules.new_entry("x", 1, "dee", "ann", BATTLE_AT, BATTLE_AT, WarRules.DUE)]))
+	assert_eq(_keep(WarRules.fight(catalog, _war(), "x", _of("war_base", "w:ann"), 7, 5, "a stamp")), "")
+	var entry: Dictionary = Catalog.ints(_war()["attacks"][0])
+	assert_eq([entry["state"], entry["stars"], entry["destruction"], entry["battle_rules"]], ["done", 0, 0, ""])
+	assert_false(objects.has("attacks/x"))
+
+
 # --- The score ----------------------------------------------------------------------
 
 func test_the_best_result_counts_for_a_base() -> void:

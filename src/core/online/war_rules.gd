@@ -333,6 +333,67 @@ static func attacks_of(war: Dictionary, user_id: String) -> Array:
 	return (war["attacks"] as Array).filter(func(entry: Dictionary) -> bool: return entry["user_id"] == user_id)
 
 
+# --- An attack --------------------------------------------------------------------
+
+## A player attacks a base of the war, `frozen` its `war_base`: check_attack, then AttackRules.begin_war, whose answer this
+## is, with the attack in the war's list from here on.
+static func begin(catalog: Catalog, war: Dictionary, alliance: Dictionary, attacker_base: Dictionary, attacker_guard: Dictionary,
+		frozen: Dictionary, attack_id: String, seed_value: int, now: int, battle_rules: String) -> Dictionary:
+	var user_id: String = attacker_guard["user_id"]
+	var target: String = frozen["user_id"]
+	var error := check_attack(catalog, war, alliance, user_id, target, now)
+	if error != "":
+		return _refused(error).merged({"attack": {}})
+	var answer := AttackRules.begin_war(catalog, attacker_base, attacker_guard, target, frozen["defender"], attack_id, seed_value,
+		now, battle_rules, war["war_id"])
+	if answer["error"] != "":
+		return answer.merged(_refused(answer["error"]))
+	var entered := enter(war, [new_entry(attack_id, side_with(war, user_id), user_id, target, now,
+		int(answer["attack"]["expires_at"]), OPEN)])
+	answer["writes"].append_array(entered["writes"])
+	return answer.merged({"record": {}, "war": entered["war"]})
+
+
+## Settles an attack in the war with `verified` (BattleVerify.run), as AttackRules.settle_war does, and puts its result into
+## the war. The outcome has "war" more: {"war_id", "name": whose base it was, "gained": the stars it added to the score}.
+## A war whose result stands takes it no more, but the units are spent all the same.
+static func settle(catalog: Catalog, war: Dictionary, attack: Dictionary, verified: Dictionary, attacker_base: Dictionary,
+		attacker_guard: Dictionary, now: int) -> Dictionary:
+	return _with_result(war, attack, AttackRules.settle_war(catalog, attack, verified, attacker_base, attacker_guard, now))
+
+
+## The same for one that nobody submitted in time, and for one whose player's base has been replaced.
+static func expire(war: Dictionary, attack: Dictionary, attacker_guard: Dictionary, now: int) -> Dictionary:
+	return _with_result(war, attack, AttackRules.expire_war(attack, attacker_guard, now))
+
+
+static func abandon(war: Dictionary, attack: Dictionary, attacker_guard: Dictionary) -> Dictionary:
+	return _with_result(war, attack, AttackRules.abandon_war(attack, attacker_guard))
+
+
+## Fights the DUE attack `attack_id` of a simulated player on `frozen`, the target's `war_base`, as a raid of theirs is
+## fought (RaidRules): an army of their Command Center, a strategy and deploys drawn from `seed_value`. The battle is kept to
+## be seen again, and its result put into the war; one that could not be run, or in which nobody was deployed, counts
+## nothing and is not kept. Nobody spends or loses anything. Nothing to write for an attack that is not DUE, or in a war
+## whose result stands.
+static func fight(catalog: Catalog, war: Dictionary, attack_id: String, frozen: Dictionary, ground_seed: int, seed_value: int,
+		battle_rules: String) -> Dictionary:
+	for entry: Dictionary in war["attacks"]:
+		if entry["attack_id"] != attack_id or entry["state"] != DUE or int(war["closed_at"]) > 0:
+			continue
+		var army := RaidRules.army_of(catalog, int(person_of(war, int(entry["side"]), entry["user_id"])["cc"]), seed_value)
+		var attack := AttackRules.fought_in_war(attack_id, entry["user_id"], {"army": army["army"], "unit_levels": army["unit_levels"],
+			"abilities": {}, "ability_levels": {}}, entry["target"], frozen["defender"], ground_seed, int(entry["at"]), battle_rules,
+			war["war_id"], func(setup: Dictionary) -> Dictionary: return RaidRules.fought_out(catalog, setup, seed_value))
+		if attack.is_empty() or not AttackRules.was_fought(attack):
+			return finish(war, attack_id, 0, 0, "")
+		var answer := finish(war, attack_id, attack["result"]["stars"], attack["result"]["destruction"], battle_rules)
+		attack["answer"]["outcome"]["war"] = _told(war, attack, answer["gained"])
+		answer["writes"].append(_write(AttackRules.ATTACKS, attack_id, "", attack))
+		return answer
+	return _done([], {}, war)
+
+
 # --- The score --------------------------------------------------------------------
 
 ## An attack as the war keeps it, not fought yet: OPEN for a player's, DUE for one the server has still to run.
@@ -567,6 +628,29 @@ static func _shown(catalog: Catalog, war: Dictionary, alliance: Dictionary, user
 
 
 # --- Internals --------------------------------------------------------------------
+
+## `answer`, which closes `attack`, with its result in the war. A first answer given again has nothing to write and is
+## left as it is.
+static func _with_result(war: Dictionary, attack: Dictionary, answer: Dictionary) -> Dictionary:
+	answer.merge({"record": {}, "war": war if answer["error"] == "" else {}})
+	if (answer["writes"] as Array).is_empty():
+		return answer
+	var closed: Dictionary = answer["writes"][0]["value"]
+	var stamp: String = closed["battle_rules"] if AttackRules.was_fought(closed) else ""
+	var outcome: Dictionary = answer["outcome"]
+	var finished := finish(war, attack["attack_id"], outcome["stars"], outcome["destruction"], stamp)
+	for told: Dictionary in [outcome, closed["answer"]["outcome"]]:
+		told["war"] = _told(war, attack, finished["gained"])
+	answer["writes"].append_array(finished["writes"])
+	answer["war"] = finished["war"]
+	return answer
+
+
+## What an outcome says of its war.
+static func _told(war: Dictionary, attack: Dictionary, gained: int) -> Dictionary:
+	return {"war_id": war["war_id"], "gained": gained,
+		"name": person_of(war, side_with(war, attack["defender"]), attack["defender"])["name"]}
+
 
 static func _check_leads(by: String, alliance: Dictionary) -> String:
 	var role := AllianceRules.role_of(alliance, by)

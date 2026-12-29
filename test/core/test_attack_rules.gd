@@ -812,6 +812,120 @@ func _end(world: Dictionary, attack: Dictionary, how: String, at: int) -> Dictio
 		mine["guard"], theirs["guard"], at)
 
 
+# --- In a war ------------------------------------------------------------------
+
+## bob's base as a war froze it: nothing in its stores, `garrison` melee to defend it.
+func _met(world: Dictionary, garrison: int = 0) -> Dictionary:
+	var state := BaseState.from_dict(catalog, world["bob"]["base"])
+	state.reinforcements["melee"] = garrison
+	var met := WarRules.unstocked(catalog, BaseSnapshot.defender_of(state))
+	if garrison > 0:
+		met["garrison"] = BaseSnapshot.garrison_of(state, {})
+	return met
+
+
+func _begin_war(world: Dictionary, now: int = NOW, garrison: int = 0) -> Dictionary:
+	return AttackRules.begin_war(catalog, world["ann"]["base"], world["ann"]["guard"], "bob", _met(world, garrison), "x1", 77, now,
+		"rules-1", "w")
+
+
+func _settle_war(world: Dictionary, verified: Dictionary, now: int = NOW + 20) -> Dictionary:
+	return AttackRules.settle_war(catalog, world["attacks"], verified, world["ann"]["base"], world["ann"]["guard"], now)
+
+
+## bob is shielded, online, under attack and out of ann's range, and holds units: none of it is asked or touched.
+func test_a_wars_attack_leaves_the_defender_alone() -> void:
+	var world := _world()
+	world["bob"]["guard"].merge({"shield_until": NOW + 999, "last_seen": NOW, "lock": {"attacker": "cat", "attack_id": "x0", "until": NOW + 9}}, true)
+	world["bob"]["base"]["reinforcements"] = {"melee": 3}
+	var before := JSON.stringify(world)
+	var answer := _begin_war(world, NOW, 3)
+	assert_eq([answer["error"], _keys(answer)], ["", ["attacks/x1/", "guard/ann/ann"]])
+	assert_eq(JSON.stringify(world), before, "the stored objects are not changed")
+	var plain: Dictionary = _begin(_world())["attack"]
+	assert_eq(answer["attack"]["war"], {"war_id": "w"})
+	assert_eq(answer["attack"]["setup"]["attacker"], plain["setup"]["attacker"], "ann's side as in any attack")
+	assert_eq([answer["attack"]["setup"]["seed"], answer["attack"]["expires_at"]], [77, NOW + 70])
+	assert_eq(answer["attack"]["setup"]["defender"]["garrison"]["units"], {"melee": 3})
+	_commit(world, answer)
+	var settled := _settle_war(world, _verified(world))
+	assert_eq([settled["error"], _keys(settled)], ["", ["attacks/x1/", "guard/ann/ann", "base/ann/ann"]], "no card, no log, nothing of bob's")
+	assert_eq(settled["events"].size(), 1)
+
+
+func test_a_wars_attack_moves_no_points_and_no_shield() -> void:
+	var world := _world()
+	_commit(world, _begin_war(world))
+	assert_eq(world["ann"]["guard"]["shield_until"], NOW + 200, "ann's own stands")
+	assert_eq(world["ann"]["guard"]["attacking"], {"attack_id": "x1", "until": NOW + 70})
+	var answer := _settle_war(world, _verified(world))
+	var outcome: Dictionary = answer["outcome"]
+	assert_eq([outcome["points"], outcome["loot"], outcome["bonus"], outcome["state"]], [0, {}, {}, "settled"])
+	assert_true(outcome["destruction"] > 0, "a battle all the same")
+	_commit(world, answer)
+	assert_eq([world["ann"]["guard"]["attacking"], world["ann"]["guard"]["shield_until"]], [{}, NOW + 200])
+
+
+func test_a_wars_attack_spends_the_army_and_the_lent() -> void:
+	var world := _world()
+	world["ann"]["base"]["reinforcements"] = {"melee": 4}
+	_commit(world, _begin_war(world))
+	assert_eq(world["attacks"]["setup"]["attacker"]["army"]["melee"], 16)
+	assert_eq(world["ann"]["guard"]["attacking"]["reinforcements"], {"melee": 4})
+	var answer := _settle_war(world, _verified(world))
+	assert_eq(answer["events"], [{"user_id": "ann", "event": {"op": "attack_settled", "seq": 1, "attack_id": "x1",
+		"deployed": {"melee": 10}, "abilities_used": {"swarm": 1}, "loot": {}, "reinforcements": {"melee": 4}}}])
+	_commit(world, answer)
+	var base: Dictionary = world["ann"]["base"]
+	assert_eq([base["army"]["melee"], base["reinforcements"], base["abilities"]["stock"]["swarm"], base["resources"]["metal"]], [6, {}, 1, 300])
+
+
+func test_units_defending_do_not_go_to_war() -> void:
+	var world := _world()
+	world["ann"]["base"]["reinforcements"] = {"melee": 4}
+	world["ann"]["guard"]["lock"] = {"attacker": "cat", "attack_id": "x0", "until": NOW + 5, "reinforcements": {"melee": 3}}
+	assert_eq(_begin_war(world)["attack"]["setup"]["attacker"]["reinforcements"], {"melee": 1})
+	assert_eq(_begin_war(world, NOW + 5)["attack"]["setup"]["attacker"]["reinforcements"], {"melee": 4})
+
+
+func test_every_refusal_of_a_wars_attack() -> void:
+	var cases := {
+		"attack_open": func(world: Dictionary) -> void: world["ann"]["guard"]["attacking"] = {"attack_id": "x0", "until": NOW + 1},
+		"no_army": func(world: Dictionary) -> void: world["ann"]["base"]["army"] = {},
+		"wrong_player": func(world: Dictionary) -> void: world["ann"]["base"]["online"]["account"] = "cat",
+		"own_base": func(world: Dictionary) -> void:
+			world["ann"]["base"]["online"]["account"] = "bob"
+			world["ann"]["guard"]["user_id"] = "bob",
+	}
+	for code: String in cases:
+		var world := _world()
+		cases[code].call(world)
+		assert_eq(_begin_war(world), {"error": code, "writes": [], "events": [], "attack": {}}, code)
+
+
+func test_a_wars_attack_settles_once() -> void:
+	for how: String in ["settled", "refused", "late", "expired", "abandoned"]:
+		var world := _world()
+		_commit(world, _begin_war(world))
+		var verified := _verified(world)
+		assert_eq(AttackRules.expire_war(world["attacks"], world["ann"]["guard"], NOW + 69)["error"], "not_expired")
+		assert_eq(_settle_war(world, verified.merged({"result": {}}, true))["error"], "bad_battle")
+		var first: Dictionary
+		match how:
+			"settled": first = _settle_war(world, verified)
+			"refused": first = _settle_war(world, {"result": {}, "matches": false, "refused": "bad_commands"})
+			"late": first = _settle_war(world, verified, NOW + 70)
+			"expired": first = AttackRules.expire_war(world["attacks"], world["ann"]["guard"], NOW + 70)
+			"abandoned": first = AttackRules.abandon_war(world["attacks"], world["ann"]["guard"])
+		assert_eq(first["error"], "", how)
+		assert_eq(first["events"].size(), 1 if how == "settled" else 0, "%s: a battle never fought spends nothing" % how)
+		_commit(world, _json(first))
+		assert_eq(world["ann"]["guard"]["attacking"], {}, how)
+		for again: Dictionary in [_settle_war(world, verified), AttackRules.expire_war(world["attacks"], world["ann"]["guard"], NOW + 999),
+				AttackRules.abandon_war(world["attacks"], world["ann"]["guard"])]:
+			assert_eq(again, first.merged({"writes": []}, true), "%s, asked again" % how)
+
+
 # --- Helpers -------------------------------------------------------------------
 
 ## The stored objects of two players, ann who attacks and bob who is attacked, both at 500 points:

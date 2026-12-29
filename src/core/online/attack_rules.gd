@@ -13,6 +13,11 @@ extends RefCounted
 ## client uploads goes through BaseSnapshot.check_save and stored before it is one of them. A host
 ## links a base (BaseState's `link`) with the user id as its account, and a rule given a base checks
 ## it: an unlinked one can receive no event, so it takes no part in an attack.
+##
+## **An attack in a war** (WarRules, which calls these) is on a frozen copy of a base: begin_war, settle_war, expire_war and
+## abandon_war do on the attacker's side what the others do, and nothing on the defender's. It asks no level, shield or
+## presence and locks nobody; it moves no points, shortens no shield, brings no loot and is in nobody's log. Its object is
+## an `attacks` one like any, with "war": {"war_id"} more.
 
 const BASE := "base"
 const PLAYER := "player"
@@ -190,6 +195,91 @@ static func abandon(catalog: Catalog, attack: Dictionary, attacker_player: Dicti
 	return _close_unfought(catalog, attack, "", false, attacker_player, defender_player, attacker_guard, defender_guard, now)
 
 
+# --- An attack in a war ------------------------------------------------------------
+
+## Begins an attack in the war `war_id` on `met`, a battle's defender as the war froze it, which is `defender_id`'s base.
+## The answer is begin's, and so are its refusals as far as they are the attacker's own.
+static func begin_war(catalog: Catalog, attacker_base: Dictionary, attacker_guard: Dictionary, defender_id: String,
+		met: Dictionary, attack_id: String, seed_value: int, now: int, battle_rules: String, war_id: String) -> Dictionary:
+	if catalog.online.is_empty():
+		return _not_begun(ERR_NO_RULES)
+	if attack_id.is_empty():
+		return _not_begun(ERR_BAD_ID)
+	var attacker := _advanced(catalog, attacker_base, now)
+	if not _is_same(attacker.online_account, attacker_guard.get("user_id")):
+		return _not_begun(ERR_WRONG_PLAYER)
+	if attacker.online_account == defender_id:
+		return _not_begun(ERR_SELF)
+	if _is_attacking(attacker_guard, now):
+		return _not_begun(ERR_ATTACKING)
+	if not _has_army(attacker, attacker_guard, now):
+		return _not_begun(ERR_NO_ARMY)
+	var lent := _free(attacker, attacker_guard, now)
+	var attack := _opened(attack_id, attacker, lent, defender_id, Catalog.ints(met), seed_value, now,
+		now + catalog.battle_seconds + int(catalog.online["attack"]["grace_seconds"]), battle_rules)
+	attack["war"] = {"war_id": war_id}
+	var mine: Dictionary = Catalog.ints(attacker_guard)
+	mine["attacking"] = _attacking(attack, lent)
+	return {"error": "", "writes": [_write(ATTACKS, attack_id, "", attack), _own(GUARD, mine)], "events": [],
+		"attack": attack.duplicate(true)}
+
+
+## Settles one with `verified`, as settle does: the units and abilities are spent, and that is all it does to anybody.
+static func settle_war(catalog: Catalog, attack: Dictionary, verified: Dictionary, attacker_base: Dictionary,
+		attacker_guard: Dictionary, now: int) -> Dictionary:
+	if attack["state"] != OPEN:
+		return _first_answer(attack)
+	if not _is_same(attacker_guard.get("user_id"), attack["attacker"]) or not _is_linked(attacker_base, attack["attacker"]):
+		return _not_closed(ERR_WRONG_PLAYER)
+	if not _is_verified(verified):
+		return _not_closed(ERR_BAD_BATTLE)
+	var refused: String = verified["refused"]
+	if refused != "" or now >= int(attack["expires_at"]):
+		return _close_war_unfought(attack, refused, true, attacker_guard)
+	var result: Dictionary = Catalog.ints(verified["result"])
+	var attacker := _advanced(catalog, attacker_base, now)
+	var settled := _spending(attacker, attack, result, {})
+	var error := attacker.apply(settled, now)
+	if error != "":
+		return _not_closed(error)
+	var closed := _fought(attack, result)
+	var answer := _close_war(closed, _war_outcome(closed, "", int(result["stars"]), int(result["destruction"])),
+		[{"user_id": closed["attacker"], "event": settled}], not verified["matches"], attacker_guard)
+	answer["writes"].append(_next_base(closed["attacker"], attacker, attacker_base))
+	return answer
+
+
+## Closes one that expired unsubmitted, and one before its time, as expire and abandon do: no star, and nothing spent.
+static func expire_war(attack: Dictionary, attacker_guard: Dictionary, now: int) -> Dictionary:
+	if attack["state"] == OPEN and now < int(attack["expires_at"]):
+		return _not_closed(ERR_NOT_EXPIRED)
+	return abandon_war(attack, attacker_guard)
+
+
+static func abandon_war(attack: Dictionary, attacker_guard: Dictionary) -> Dictionary:
+	if attack["state"] != OPEN:
+		return _first_answer(attack)
+	if not _is_same(attacker_guard.get("user_id"), attack["attacker"]):
+		return _not_closed(ERR_WRONG_PLAYER)
+	return _close_war_unfought(attack, "", false, attacker_guard)
+
+
+## A battle in a war that the server fought for a simulated player, whose army is `side`, a setup's attacker, from its
+## beginning to its end, as the `attacks` object of any that is over: for a player to see again. `run` gives what
+## BattleVerify makes of a setup: run(setup: Dictionary) -> Dictionary. {} when the battle could not be run.
+static func fought_in_war(attack_id: String, attacker_id: String, side: Dictionary, defender_id: String, met: Dictionary,
+		seed_value: int, at: int, battle_rules: String, war_id: String, run: Callable) -> Dictionary:
+	var attack := _object(attack_id, attacker_id, side, defender_id, Catalog.ints(met), seed_value, at, at, battle_rules)
+	attack["war"] = {"war_id": war_id}
+	var verified: Dictionary = run.call(attack["setup"])
+	if verified["refused"] != "":
+		return {}
+	var closed := _fought(attack, Catalog.ints(verified["result"]))
+	closed["answer"] = {"events": [], "corrected": false, "outcome": _war_outcome(closed, "", int(closed["result"]["stars"]),
+		int(closed["result"]["destruction"]))}
+	return closed
+
+
 ## Whether an attack was fought: settled, with at least one unit deployed. Only such a one earns the
 ## attacker another set of targets (Matchmaking.refresh_seconds_left).
 static func was_fought(attack: Dictionary) -> bool:
@@ -245,9 +335,15 @@ static func _opened(attack_id: String, attacker: BaseState, lent: Dictionary, de
 		"ability_levels": save["abilities"]["levels"]}
 	if not lent.is_empty():
 		side["reinforcements"] = lent
+	return _object(attack_id, attacker.online_account, side, defender_id, met, seed_value, now, expires_at, battle_rules)
+
+
+## The same between `side` and `met`, a setup's two sides.
+static func _object(attack_id: String, attacker_id: String, side: Dictionary, defender_id: String, met: Dictionary,
+		seed_value: int, now: int, expires_at: int, battle_rules: String) -> Dictionary:
 	return {
 		"attack_id": attack_id,
-		"attacker": attacker.online_account,
+		"attacker": attacker_id,
 		"defender": defender_id,
 		# The seed a number JSON's floats hold exactly, and all SeededRng reads of one.
 		"setup": {"seed": seed_value & SeededRng.MASK_32, "attacker": side, "defender": met, "commands": []},
@@ -430,6 +526,27 @@ static func _close(catalog: Catalog, attack: Dictionary, outcome: Dictionary, ta
 		for write: Dictionary in answer["writes"]:
 			if write["collection"] == BATTLE_LOG:
 				write["value"]["revenge"] = true
+	return answer
+
+
+static func _war_outcome(attack: Dictionary, refused: String, stars: int, destruction: int) -> Dictionary:
+	return {"attack_id": attack["attack_id"], "state": attack["state"], "refused": refused, "stars": stars,
+		"destruction": destruction, "loot": {}, "bonus": {}, "points": 0}
+
+
+static func _close_war_unfought(attack: Dictionary, refused: String, corrected: bool, attacker_guard: Dictionary) -> Dictionary:
+	var closed: Dictionary = Catalog.ints(attack)
+	closed["state"] = EXPIRED
+	return _close_war(closed, _war_outcome(closed, refused, 0, 0), [], corrected, attacker_guard)
+
+
+## What every closed attack of a war shares: the attacker's guard lets go of it, and the answer is kept in `attack`, which
+## is the caller's own copy and the first of the writes.
+static func _close_war(attack: Dictionary, outcome: Dictionary, events: Array, corrected: bool,
+		attacker_guard: Dictionary) -> Dictionary:
+	attack["answer"] = {"events": events, "corrected": corrected, "outcome": outcome}
+	var answer := _first_answer(attack)
+	answer["writes"] = [_write(ATTACKS, attack["attack_id"], "", attack), _own(GUARD, _released(attacker_guard, attack["attack_id"]))]
 	return answer
 
 
