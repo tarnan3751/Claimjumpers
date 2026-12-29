@@ -290,6 +290,10 @@ const LEAGUE_MARK := 28.0
 const ALLIANCE_SIZE := Vector2(190, 56)
 const ALLIANCE_GAP := 20.0
 const ALLIANCE_MARK := 36.0
+## Its second burst, of the requests to donate to: centered DONATE_BADGE_AT from its top left corner, over the mark and
+## inside MARGIN, so that a screen with no notch does not cut it, and turned the other way.
+const DONATE_BADGE_AT := Vector2(12, -16)
+const DONATE_BADGE_TURN := -8.0
 ## The shield's chip, under the league's button, or the Log button without one, SHIELD_GAP below it: its mark SHIELD_MARK
 ## across.
 const SHIELD_GAP := 14.0
@@ -646,11 +650,14 @@ var _league_button: Button
 var _league_badge: HudIcon
 var _league: LeaguePanel
 var _league_player: Dictionary = {}
-## The alliance's button, whether there is anything online for it, its burst of what waits there, and its panel.
+## The alliance's button, whether there is anything online for it, its burst of what waits there, the one of the requests
+## to donate to, and its panel.
 var _alliance_button: Button
 var _has_alliances: bool = false
 var _alliance_badge: Control
 var _alliance_count: Label
+var _donate_badge: Control
+var _donate_count: Label
 var _alliance: AlliancePanel
 var _defenses: Array = []
 ## The building selected at the last refresh, 0 for none.
@@ -1760,13 +1767,17 @@ func league() -> LeaguePanel:
 	return _league
 
 
-## The alliance's button, its badge's count of what waits ("" while it is hidden), and its panel.
+## The alliance's button, its badges' counts of what waits and of the requests to donate to ("" while one is hidden), and its panel.
 func alliance_button() -> Button:
 	return _alliance_button
 
 
 func alliance_badge() -> String:
 	return _alliance_count.text if _alliance_badge.visible else ""
+
+
+func alliance_donate_badge() -> String:
+	return _donate_count.text if _donate_badge.visible else ""
 
 
 func alliance() -> AlliancePanel:
@@ -4073,14 +4084,17 @@ func _build_expedition_button() -> void:
 	_expedition_badge = _expedition_count.get_parent() as Control
 
 
-## A yellow starburst BADGE_SIZE across on `button`, centered `at` from its top right corner, and the
-## count on it (returned; the burst is its parent), turned BADGE_TURN. It takes no touch.
-func _add_badge(button: Button, at: Vector2) -> Label:
+## A starburst BADGE_SIZE across on `button`, filled with `fill`, centered `at` from its top right or
+## top left `corner`, and the count on it (returned; the burst is its parent), turned `turn` degrees.
+## It takes no touch.
+func _add_badge(button: Button, at: Vector2, corner: Control.LayoutPreset = Control.PRESET_TOP_RIGHT, turn: float = BADGE_TURN,
+		fill: Color = GOLD) -> Label:
 	var burst := HudIcon.new()
 	burst.kind = "starburst"
+	burst.tint = fill
 	burst.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(burst)
-	burst.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	burst.set_anchors_preset(corner)
 	burst.offset_left = at.x - BADGE_SIZE.x / 2.0
 	burst.offset_right = at.x + BADGE_SIZE.x / 2.0
 	burst.offset_top = at.y - BADGE_SIZE.y / 2.0
@@ -4089,7 +4103,7 @@ func _add_badge(button: Button, at: Vector2) -> Label:
 	count.theme_type_variation = &"BadgeText"
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	count.rotation_degrees = BADGE_TURN
+	count.rotation_degrees = turn
 	count.pivot_offset_ratio = Vector2(0.5, 0.5)
 	burst.add_child(count)
 	count.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -4183,7 +4197,8 @@ func _build_league() -> void:
 
 
 ## Bottom left, above Expedition: opens the alliance (AlliancePanel), on paper as the other secondary buttons, with a
-## plate as an emblem is at its left and a starburst of what waits there for the player.
+## plate as an emblem is at its left, a starburst of what waits there for the player, and at the other corner one of the
+## requests to donate to, in Donate's cyan.
 func _build_alliance_button() -> void:
 	_alliance_button = _button("ALLIANCE", ALLIANCE_SIZE, &"LogButton")
 	_alliance_button.visible = false
@@ -4205,6 +4220,9 @@ func _build_alliance_button() -> void:
 	_alliance_count = _add_badge(_alliance_button, BADGE_AT)
 	_alliance_badge = _alliance_count.get_parent() as Control
 	_alliance_badge.visible = false
+	_donate_count = _add_badge(_alliance_button, DONATE_BADGE_AT, Control.PRESET_TOP_LEFT, DONATE_BADGE_TURN, ACCENT)
+	_donate_badge = _donate_count.get_parent() as Control
+	_donate_badge.visible = false
 
 
 ## Whether there is anything online for an alliance to be on, and how much `waits` there for the player.
@@ -4217,6 +4235,14 @@ func set_alliance(is_there: bool, waits: int) -> void:
 	var text := Format.badge(waits)
 	if _alliance_count.text != text:
 		_alliance_count.text = text
+
+
+## How many of the alliance's requests for units the player can donate to now.
+func set_alliance_donations(count: int) -> void:
+	_donate_badge.visible = count > 0
+	var text := Format.badge(count)
+	if _donate_count.text != text:
+		_donate_count.text = text
 
 
 ## The alliance over the dimmed base, as the league is.

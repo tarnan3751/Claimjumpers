@@ -80,8 +80,12 @@ func setup(client: OnlineClient, hud: Hud, catalog: Catalog) -> void:
 	_panel.visibility_changed.connect(func() -> void:
 		_searches = 0
 		_refresh_open())
-	client.status_changed.connect(func(_status: OnlineClient.Status) -> void: _refresh_open())
-	client.sync_stopped.connect(func(_reason: String) -> void: _refresh_open())
+	client.status_changed.connect(func(_status: OnlineClient.Status) -> void:
+		_refresh_open()
+		_count_requests())
+	client.sync_stopped.connect(func(_reason: String) -> void:
+		_refresh_open()
+		_count_requests())
 	_panel.finish()
 	_on_changed()
 	_on_chat()
@@ -93,6 +97,7 @@ func refresh(state: BaseState) -> void:
 	_state = state
 	_panel.tick(state.now)
 	_count()
+	_count_requests()
 	_refresh_open()
 
 
@@ -117,6 +122,7 @@ func _on_changed() -> void:
 		_is_behind = true
 	_standing = standing
 	_count()
+	_count_requests()
 
 
 ## Looks at the player's alliance again, if it is on the screen, or its count of those who ask is.
@@ -135,15 +141,37 @@ func _on_chat() -> void:
 	_count()
 
 
-## Whether the member `me` may give for `request`, one of OnlineDonations.requests, at `now`: another's, open, with room left, and
-## with no gift of theirs yet. A request's card and the count of those to give for both ask this.
-static func may_give(request: Dictionary, me: String, now: int) -> bool:
-	return request["user_id"] != me and int(request["until"]) > now and int(request["given"]) < int(request["room"]) \
+## Whether the member `me` may give for `request`, one of OnlineDonations.requests, at `now`: another's, open, with no gift of theirs
+## yet, and with room left for a unit of `housing`. The count of the requests to donate to asks it of the smallest unit there
+## is to give, a request's card of any: its sheet says when none fits.
+static func may_give(request: Dictionary, me: String, now: int, housing: int = 1) -> bool:
+	return request["user_id"] != me and int(request["until"]) > now and int(request["room"]) - int(request["given"]) >= housing \
 		and (request["mine"] as Dictionary).is_empty()
+
+
+## The open requests the player can donate to now, by the army that is here: on the button's badge and over the chat. None
+## without a session or once the sync has stopped, as nothing could be given. Counted each second too, as time running out and
+## a unit trained are told by nobody.
+func _count_requests() -> void:
+	var open: Array = []
+	if _state != null and _client.is_online() and _client.stopped == "" and _client.session != null and not _client.alliance.is_empty():
+		open = _client.donations.requests()
+	if not open.is_empty():
+		var least: int = _catalog.online["donations"]["giver_housing"] + 1
+		for unit: String in _army_here():
+			least = mini(least, _catalog.unit_housing(unit))
+		if least > int(_catalog.online["donations"]["giver_housing"]):
+			open = []
+		else:
+			var me := _client.session.user_id
+			open = open.filter(func(request: Dictionary) -> bool: return may_give(request, me, _state.now, least))
+	_hud.set_alliance_donations(open.size())
+	_panel.show_donatable(open)
 
 
 func _on_requests() -> void:
 	_panel.show_requests(_client.donations.requests())
+	_count_requests()
 
 
 ## Whether units can be asked for, by what DonationRules.ask asks of the base and the last request; and what there is to give.

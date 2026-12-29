@@ -142,6 +142,8 @@ var _pictures: ModelPreview
 var _lines: Array[Dictionary] = []
 var _unread: int = 0
 var _is_room_open: bool = false
+## How many requests for units there are that the player can donate to.
+var _donatable: int = 0
 var _now: int = 0
 var _confirm: ColorRect
 var _confirm_title: Label
@@ -194,7 +196,7 @@ func setup(catalog: Catalog, pictures: ModelPreview) -> void:
 ## Opens on the player's alliance, or on those there are for a player in none, asked for anew.
 func open() -> void:
 	# Before the chat shows, and what is unread there is read.
-	var page_first := Page.CHAT if not _own.is_empty() and _unread > 0 else _home()
+	var page_first := Page.CHAT if not _own.is_empty() and (_unread > 0 or _donatable > 0) else _home()
 	visible = true
 	_managed = ""
 	for rows: AllianceList in _lists.values():
@@ -292,6 +294,11 @@ func show_requests(requests: Array) -> void:
 			return
 	# One that the player's gift filled is no more among them, but the room has told of the gift.
 	_end_gift(GIVEN if _chat.has_given(chosen["user_id"], int(chosen["asked_at"])) else OnlineText.donation_reason(AllianceRules.ERR_NO_REQUEST))
+
+
+## Those of the requests that the player can donate to now, the oldest first.
+func show_donatable(requests: Array) -> void:
+	_donatable = requests.size()
 
 
 func _end_gift(words: String) -> void:

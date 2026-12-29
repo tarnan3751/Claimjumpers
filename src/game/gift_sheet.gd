@@ -27,6 +27,8 @@ const CELL_HEIGHT := 150.0
 ## The rows of cells in view, the fewest and the most; past those the list scrolls.
 const ROWS := [1, 3]
 const NONE := "No units to donate"
+## In the same place, with units there but each too big for the room or the limit.
+const NONE_FIT := "No units fit"
 
 var _catalog: Catalog
 var _pictures: ModelPreview
@@ -195,8 +197,9 @@ func _show() -> void:
 		return
 	var housing := DonationRules.housing_of(_catalog, _units)
 	var giver_most: int = _catalog.online["donations"]["giver_housing"]
-	_none.visible = _army.is_empty()
-	_grid.visible = not _army.is_empty()
+	_none.text = NONE if _army.is_empty() else NONE_FIT
+	_none.visible = _units.is_empty() and not _army.keys().any(func(unit: String) -> bool: return _catalog.unit_housing(unit) <= _most())
+	_grid.visible = not _none.visible
 	for unit: String in _cells:
 		var cell := _cells[unit]
 		var count: int = _units.get(unit, 0)
