@@ -1152,6 +1152,9 @@ A full room of the longest lines opens in 5 to 6 ms; the frames after, until all
 - **The requests to donate to** are counted by `AllianceLink._count_requests`, on the button's cyan burst (`Hud.set_alliance_donations`): those `may_give` allows with room left for
   the smallest unit that is here to give and may be given at once, so the count never asks for what the player does not have. A card shows Donate all the same with no such unit, and the sheet
   says why in its cells' place: "NO UNITS TO DONATE" with none here, "NO UNITS FIT" when each is too big. None without a session or once the sync has stopped. It is counted as the requests change and with each second, since a request's time running out and a unit trained are told by nobody.
+- **The pill** stands over the top of the lines while there are any (`ChatPage.show_donatable`): "2 UNIT REQUESTS" on Donate's cyan, 56 px tall, its words 20. A tap brings the oldest one's card right under it
+  (`_to_request`), and the next one's once that is given to; one whose line the room no longer has gets its sheet opened, as there is no card to give from. While it is there the rows begin under it
+  (`_make_room`), so it never lies on the first of them for good; that room comes and goes with what is in view staying where it is, and not under a finger.
 
 Twenty cards are 280 nodes and 67 draw calls, their first 15 built in 4 to 6 ms on the development Mac; a second's countdown on all of them takes 0.2 ms.
 
@@ -1166,7 +1169,7 @@ open panel, at each change of how they stand, which is how the badge knows who a
 Fifty members with the longest names add about 500 nodes and 73 draw calls, built in 17 to 34 ms on the development Mac; shown the same again, 0.1 ms.
 Queries: `Hud.alliance_button()`, `alliance_badge()`, `alliance_donate_badge()` and `alliance()`, whose own are `card()`, `page()`, `tab_button(page)`, `list(page)`, `form(page)`, `chat()`, `gift()`,
 `search_field()`, `search_button()`, `back_button()`, `close_button()`, `join_button()`, `leave_button()`, `note()`,
-`confirm_words()`, `confirm_button()`, `decline_button()`, `waiting()` and `is_working()`.
+`confirm_words()`, `confirm_button()`, `decline_button()`, `waiting()` and `is_working()`; the chat's `pill()` among its own.
 
 ## Train panel
 

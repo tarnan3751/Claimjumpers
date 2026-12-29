@@ -14,6 +14,9 @@ extends VBoxContainer
 ## is; a chip then says that there are new messages. While a finger is on the list, or what it threw still moves
 ## (_is_held), nothing writes the scroll: a line that comes is added at the foot, which moves nothing, and whatever would
 ## (older rows, the oldest going) waits until the list is let go.
+##
+## While there are requests the player can donate to (show_donatable), a pill over the list's top says how many and leads to
+## the oldest. The rows begin under it, so the first of them can be scrolled clear of it.
 
 ## The player's own doings: a line to be said, one that failed to be tried again or let go of.
 signal said(text: String)
@@ -41,6 +44,9 @@ const RETRY_SIZE := Vector2(190, 72)
 ## The chip lies right of others' rows, over none of their words, so its own are smaller than a button's.
 const CHIP_SIZE := Vector2(140, 56)
 const CHIP_TEXT := 20
+## The pill's least size, wider with its words, and the room between it and a row brought under it.
+const PILL_SIZE := Vector2(190, 56)
+const PILL_GAP := 8.0
 const SENDING_ALPHA := 0.55
 ## The letters left at which the counter shows.
 const COUNTED_FROM := 40
@@ -90,11 +96,15 @@ var _has_new: bool = false
 var _anchor: Control
 var _anchor_at: float = 0.0
 var _scroll: ScrollContainer
+var _margin: MarginContainer
 var _column: VBoxContainer
 var _message: VBoxContainer
 var _words: Label
 var _retry: Button
 var _chip: Button
+var _pill: Button
+## The requests the player can donate to, the oldest first.
+var _donatable: Array = []
 var _note: Label
 var _field: LineEdit
 var _send: Button
@@ -196,6 +206,19 @@ func show_requests(requests: Array) -> void:
 	_show_cards()
 
 
+## Those of the requests the player can donate to now, the oldest first: how many, on the pill.
+func show_donatable(requests: Array) -> void:
+	_donatable = requests
+	_pill.visible = not requests.is_empty()
+	if _pill.visible:
+		var words := "1 unit request" if requests.size() == 1 else "%d unit requests" % requests.size()
+		if _pill.text != words:
+			_pill.text = words
+	if _is_room_wrong() and not _is_held() and is_visible_in_tree():
+		_hold_place()
+		_make_room()
+
+
 ## Whether units can be asked for: `why_not` in words, "" when they can; and whether they are being asked for.
 func show_asking(why_not: String, is_asking: bool) -> void:
 	_ask.text = ASKING if is_asking else ASK
@@ -228,6 +251,7 @@ func _show_lines() -> void:
 	# The first line of a room is met at the foot.
 	_is_at_foot = _is_at_foot or _lines.is_empty()
 	_hold_place()
+	_make_room()
 	var kept := {}
 	for line: Dictionary in _lines:
 		kept[line["key"]] = true
@@ -326,6 +350,52 @@ func to_foot() -> void:
 	_show_chip()
 
 
+## Leads to the oldest request the player can donate to, its card right under the pill. One whose line is no longer among the
+## room's has no card, so its sheet opens instead.
+func _to_request() -> void:
+	if _donatable.is_empty():
+		return
+	var request: Dictionary = _donatable[0]
+	var card: RequestCard = null
+	for key: String in _rows:
+		var row := _rows[key]
+		if row.card != null and row.line["user_id"] == request["user_id"] and int(row.line["asked_at"]) == int(request["asked_at"]):
+			card = row.card
+	if card == null:
+		gives.emit(request)
+		return
+	_take_back()
+	_make_room()
+	_anchor = card
+	_anchor_at = _room()
+	_is_at_foot = false
+	_settle()
+	_place()
+	var bar := _scroll.get_v_scroll_bar()
+	_is_at_foot = bar.value + bar.page >= bar.max_value - FOOT
+	_show_chip()
+
+
+## Where a row stands in what is scrolled.
+func _top_of(control: Control) -> float:
+	return _column.position.y + control.position.y
+
+
+## The room over the rows for the pill, none without it.
+func _room() -> int:
+	return int(PILL_SIZE.y + Hud.SHADOW_SMALL.y + PILL_GAP) if _pill.visible else 0
+
+
+func _is_room_wrong() -> bool:
+	return _margin.get_theme_constant("margin_top") != _room()
+
+
+## It moves the rows, so only while the list is not held.
+func _make_room() -> void:
+	if _is_room_wrong() and not _is_held():
+		_margin.add_theme_constant_override("margin_top", _room())
+
+
 ## Whether the player has the list: then its scroll is theirs alone.
 func _is_held() -> bool:
 	return _finger or _thrown
@@ -346,9 +416,9 @@ func _hold_place() -> void:
 		_anchor = null
 		for row: Node in _column.get_children():
 			var control := row as Control
-			if control.position.y + control.size.y > _scroll.scroll_vertical:
+			if _top_of(control) + control.size.y > _scroll.scroll_vertical:
 				_anchor = control
-				_anchor_at = control.position.y - _scroll.scroll_vertical
+				_anchor_at = _top_of(control) - _scroll.scroll_vertical
 				break
 	_settle()
 
@@ -382,7 +452,7 @@ func _place() -> void:
 	if _is_at_foot:
 		bar.value = bar.max_value
 	elif is_instance_valid(_anchor) and _anchor.is_inside_tree():
-		bar.value = roundf(_anchor.position.y - _anchor_at)
+		bar.value = roundf(_top_of(_anchor) - _anchor_at)
 	_is_writing = false
 
 
@@ -585,6 +655,11 @@ func chip() -> Button:
 	return _chip
 
 
+## The pill of the requests to donate to; hidden with none.
+func pill() -> Button:
+	return _pill
+
+
 func scroller() -> ScrollContainer:
 	return _scroll
 
@@ -650,11 +725,14 @@ func _build_list() -> void:
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	room.add_child(_scroll)
 	_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_margin = MarginContainer.new()
+	_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(_margin)
 	_column = VBoxContainer.new()
 	_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_column.add_theme_constant_override("separation", ROW_GAP)
-	_scroll.add_child(_column)
+	_margin.add_child(_column)
 	var bar := _scroll.get_v_scroll_bar()
 	bar.value_changed.connect(_on_scrolled)
 	_scroll.gui_input.connect(_on_touched)
@@ -663,7 +741,7 @@ func _build_list() -> void:
 		_thrown = false
 		_let_be.call_deferred())
 	# In place before they are drawn: as the list has another height, and again as its rows have their places.
-	for laid_out: Signal in [bar.changed, _column.sort_children]:
+	for laid_out: Signal in [bar.changed, _margin.sort_children, _column.sort_children]:
 		laid_out.connect(func() -> void:
 			if _settling > 0:
 				_place())
@@ -689,6 +767,12 @@ func _build_list() -> void:
 	_chip.offset_bottom = -Hud.SHADOW_SMALL.y
 	_chip.visible = false
 	_chip.pressed.connect(to_foot)
+	_pill = AlliancePanel.button(place, "", PILL_SIZE, &"ReplayButton")
+	_pill.add_theme_font_size_override("font_size", CHIP_TEXT)
+	_pill.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_pill.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_pill.visible = false
+	_pill.pressed.connect(_to_request)
 
 
 func _build_field() -> void:

@@ -299,6 +299,7 @@ func show_requests(requests: Array) -> void:
 ## Those of the requests that the player can donate to now, the oldest first.
 func show_donatable(requests: Array) -> void:
 	_donatable = requests.size()
+	_chat.show_donatable(requests)
 
 
 func _end_gift(words: String) -> void:
