@@ -573,6 +573,7 @@ func _build_top() -> void:
 	for res: String in _catalog.resources:
 		_loot[res] = _loot_chip(loot, res, "0", LOOT_ICON, &"BattleAmount")
 		_shown_loot[res] = 0
+	loot.visible = not _view.war
 
 	var buttons := HBoxContainer.new()
 	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1011,12 +1012,12 @@ func _show_result(result: Dictionary) -> void:
 	_result_pct = _label(destruction, "", &"BattleResultFigure")
 	_label(destruction, "destruction", &"BattleResultDim").size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	# The loot: kept on a defeat, which beside its amounts would otherwise read as a mistake; with
-	# none, only "No loot", no heading. An attack on a player keeps its chips, for what the server adds.
+	# none, only "No loot", no heading. An attack on a player keeps its chips, for what the server adds, but for a war's.
 	var loot: Dictionary = result.get("loot", {})
 	var total := 0
 	for res: String in _catalog.resources:
 		total += int(loot.get(res, 0))
-	if total == 0 and not _is_attack():
+	if total == 0 and (_view.war or not _is_attack()):
 		_label(_row(_result_lines, 0), "No loot", &"BattleNote")
 	else:
 		_loot_heading = _heading("")
@@ -1077,11 +1078,13 @@ func _set_note(text: String, look: StringName) -> void:
 ## What the server made of the attack whose result shows (AttackRules' outcome, OnlineClient's
 ## attack_settled): its figures in place of the battle's, the league's bonus in the loot, and the points on
 ## the strip, which says so when the server corrected the result; the army is then the one it charged the
-## base for. An attack it closed unfought, submitted too late or refused, counts for nothing but its points.
+## base for. An attack it closed unfought, submitted too late or refused, counts for nothing but its points. A war's attack
+## moves no points: the strip has the stars it added to the alliance's.
 func settle(outcome: Dictionary) -> void:
-	var points := "%+d league points" % int(outcome["points"])
+	var is_war := outcome.has("war")
+	var points := OnlineText.stars_gained(int(outcome["war"]["gained"])) if is_war else "%+d league points" % int(outcome["points"])
 	if outcome["state"] != AttackRules.SETTLED:
-		call_off(("Attack timed out: " if outcome["refused"] == "" else "Attack rejected: ") + points)
+		call_off(("Attack timed out: " if outcome["refused"] == "" else "Attack rejected: ") + (OnlineText.NO_STARS if is_war else points))
 		return
 	_fill_result(outcome["stars"], outcome["destruction"], OnlineText.banked(_catalog, outcome))
 	for res: String in outcome["bonus"]:
@@ -1089,7 +1092,7 @@ func settle(outcome: Dictionary) -> void:
 			_loot_heading.text = "LOOT + WIN BONUS"
 	if outcome["corrected"]:
 		_show_army(outcome["deployed"], outcome["abilities_used"])
-	_set_note("Result updated: " + points if outcome["corrected"] else points, &"ReplayNote")
+	_set_note("Result updated: " + points if outcome["corrected"] else "War attack: " + points if is_war else points, &"ReplayNote")
 
 
 ## The attack is over and counts for nothing, for `why`, a line: in mid-battle the battle ends with it;
@@ -1105,7 +1108,8 @@ func call_off(why: String) -> void:
 func _show_called_off() -> void:
 	_fill_result(0, _view.sim.destruction_pct(), {})
 	_show_banner("NO RESULT", false)
-	_loot_heading.text = "NO LOOT"
+	if _loot_heading != null:
+		_loot_heading.text = "NO LOOT"
 	if not _result_tiles.is_empty():
 		_army_heading.text = "ARMY RETURNED"
 	_set_note(_called_off, &"AlertNote")

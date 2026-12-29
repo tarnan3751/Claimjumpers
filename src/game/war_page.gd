@@ -334,6 +334,22 @@ static func share(destruction: int, size: int) -> String:
 	return "%d.%d%%" % [tenths / 10, tenths % 10]
 
 
+## How the player stands to attack the base of `user_id` in the war `war_id` as `state` has it, at `now`: {"words", "can"}, a
+## line for its sheet, and whether they can.
+static func aim_at(state: Dictionary, war_id: String, user_id: String, now: int) -> Dictionary:
+	var war: Dictionary = state.get("war", {})
+	if war.get("war_id") != war_id or state["phase"] != WarRules.PREP and state["phase"] != WarRules.BATTLE:
+		return {"words": OnlineText.REASONS[WarRules.ERR_OVER], "can": false}
+	if state["phase"] == WarRules.PREP:
+		return {"words": OnlineText.BATTLE_STARTS % Format.duration(int(war["battle_at"]) - now), "can": false}
+	if not war["in_war"]:
+		return {"words": OnlineText.REASONS[WarRules.ERR_NOT_IN_WAR], "can": false}
+	if (war["theirs"]["roster"] as Array).any(func(base: Dictionary) -> bool: return base["user_id"] == user_id and base["hit"]):
+		return {"words": OnlineText.REASONS[WarRules.ERR_ATTACKED], "can": false}
+	var left := int(war["attacks_left"])
+	return {"words": OnlineText.attacks_left(left), "can": left > 0}
+
+
 # --- Rows ---------------------------------------------------------------------------
 
 func _row(item: Dictionary) -> Control:

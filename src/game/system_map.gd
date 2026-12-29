@@ -970,6 +970,14 @@ func set_shield_cost(text: String) -> void:
 		_fit_sheet()
 
 
+## The target `target_id` is a base of a war's (TargetSheet.set_war).
+func set_war(target_id: String, words: String, can_attack: bool) -> void:
+	var before := _sheet.shield_cost()
+	_sheet.set_war(target_id, words, can_attack)
+	if (_sheet.shield_cost() == "") != (before == "") and is_sheet_open():
+		_fit_sheet()
+
+
 ## Closes the sheet of `target_id`, if it is the one selected.
 func close_sheet_of(target_id: String) -> void:
 	if _selected >= 0 and _view.targets[_selected].id == target_id:

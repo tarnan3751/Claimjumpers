@@ -226,6 +226,19 @@ func open() -> void:
 	_go(page_first)
 
 
+## Opens on the war, for whoever comes from a base of it; nothing for one in no alliance, and where it is open there already.
+func open_war() -> void:
+	if _own.is_empty() or is_on_war():
+		return
+	visible = true
+	_managed = ""
+	_go(Page.WAR)
+
+
+func is_on_war() -> bool:
+	return visible and _page == Page.WAR
+
+
 func close() -> void:
 	visible = false
 	_confirm.visible = false

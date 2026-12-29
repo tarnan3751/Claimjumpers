@@ -131,11 +131,14 @@ var _players_due: int = 0
 var _setting_off: String = ""
 ## What the last attack to be settled added to the stores, as far as they had room: {"attack_id", "loot"}.
 var _gained: Dictionary = {}
-## The attack whose battle is being fetched to be shown again, its id, "" for none.
+## The attack whose battle is being fetched to be shown again, its id, "" for none, and whether it is one of a war's, asked for
+## on its page and not in the Battle log.
 var _fetching: String = ""
-## The defense being avenged (docs/reference/online.md, **In the game**): {} for none, or {"attack_id", "user_id", "card":
-## the raider's once looked at, {} until then}. It is on until the map it opens closes.
-var _revenge: Dictionary = {}
+var _is_fetching_war: bool = false
+## The player aimed at by name (docs/reference/online.md, **In the game**): {} for none, or {"attack_id": the defense to be
+## avenged, or "war_id": the war their base is of, "user_id", "card": theirs once looked at, {} until then}. It is on until
+## the map it opens closes.
+var _aimed: Dictionary = {}
 ## The attacks settled with nobody looking at the result, oldest first, until the log names whom each was on
 ## (_tell_outcome): {"outcome", "gained"} each.
 var _untold: Array[Dictionary] = []
@@ -238,6 +241,8 @@ func _ready() -> void:
 	hud.select_pressed.connect(placement.select)
 	hud.replay_pressed.connect(_on_replay_pressed)
 	hud.revenge_pressed.connect(_on_revenge_pressed)
+	hud.alliance().base_pressed.connect(_on_war_base_pressed)
+	hud.alliance().replay_pressed.connect(_on_war_replay_pressed)
 	hud.league_asked.connect(func() -> void: online.refresh_board())
 	system_map.closed.connect(_on_system_map_closed)
 	system_map.world_swapped.connect(_show_system)
@@ -390,6 +395,11 @@ func _on_base_events(events: Array) -> void:
 			for res: String in before:
 				lost[res] = before[res] - state.resources[res]
 			losses[event["attack_id"]] = lost
+		elif event["op"] == "war_reward" and error == "":
+			var paid := {}
+			for res: String in before:
+				paid[res] = state.resources[res] - before[res]
+			alliances.tell_reward(event["war_id"], event["reward"], paid)
 		if error != "":
 			push_warning("The base did not take the server's %s: %s" % [event["op"], error])
 			break
@@ -663,10 +673,14 @@ func _show_system(shown: bool) -> void:
 
 
 func _on_system_map_closed() -> void:
-	if _revenge.get("card", {}) != {}:
-		_revenge = {}
+	var is_war := false
+	if _aimed.get("card", {}) != {}:
+		is_war = _aimed.has("war_id")
+		_aimed = {}
 		_show_players()
 	hud.show_base(true)
+	if is_war:
+		hud.alliance().open_war()
 	if not world_input.is_inside_tree():
 		add_child(world_input)
 
@@ -727,9 +741,10 @@ func _in_expedition() -> Dictionary:
 ## done with its result (_on_battle_finished). `expedition` ({"epoch", "index"} of its field, empty
 ## for none): the defender is drawn as a rival colony, and an expedition's result is applied with the
 ## field's key. `fought_hash`: a replay's stored result's `hash`, which it should end on. `world_hue`: the
-## defender is a player, drawn as a rival colony on their planet of that hue (RaidTargets.player_hue).
+## defender is a player, drawn as a rival colony on their planet of that hue (RaidTargets.player_hue). `is_war`: it is a
+## war's, on a base that holds nothing to take.
 func open_battle(setup: Dictionary, mode: BattleView.Mode, expedition: Dictionary = {}, fought_hash: int = -1,
-		world_hue: float = -1.0) -> String:
+		world_hue: float = -1.0, is_war: bool = false) -> String:
 	if battle != null:
 		push_error("A battle is already open")
 		return "a battle is already open"
@@ -738,6 +753,7 @@ func open_battle(setup: Dictionary, mode: BattleView.Mode, expedition: Dictionar
 	view.fought_hash = fought_hash
 	view.rival = not expedition.is_empty() or world_hue >= 0.0
 	view.world_hue = world_hue
+	view.war = is_war
 	view.audio = audio
 	var error := view.setup(catalog, setup, camera)
 	if error != "":
@@ -771,10 +787,11 @@ func open_battle(setup: Dictionary, mode: BattleView.Mode, expedition: Dictionar
 
 ## The battle ended and was left: the base comes back as it was left. A practice applies nothing; an
 ## expedition's result is applied (_apply_expedition); an attack on a player went to the server as it
-## ended (_on_attack_ready), and what comes of it comes as events; a replay, which may be left before its
+## ended (_on_attack_ready), and what comes of it comes as events, a war's leading back to the war; a replay, which may be left before its
 ## end, has nothing to apply and nothing to say.
 func _on_battle_finished(setup: Dictionary, result: Dictionary, expedition: Dictionary) -> void:
 	var mode := battle.mode
+	var is_war := battle.war
 	battle.queue_free()
 	battle = null
 	battle_hud.queue_free()
@@ -793,7 +810,10 @@ func _on_battle_finished(setup: Dictionary, result: Dictionary, expedition: Dict
 		BattleView.Mode.EXPEDITION:
 			_apply_expedition(setup, result, expedition)
 		BattleView.Mode.PLAYER:
-			open_system_map(true)
+			if is_war:
+				hud.alliance().open_war()
+			else:
+				open_system_map(true)
 	_tell_outcome()
 
 
@@ -847,7 +867,7 @@ func _on_player_attack_pressed(target_id: String) -> void:
 		return
 	_set_setting_off(target_id)
 	var user_id := RaidTargets.user_of(target_id)
-	online.begin_attack(user_id, _defense_of(user_id))
+	online.begin_attack(user_id, _defense_of(user_id), _war_of(user_id))
 
 
 func _set_setting_off(target_id: String) -> void:
@@ -861,24 +881,32 @@ func _set_setting_off(target_id: String) -> void:
 func _on_attack_ready(ticket: Dictionary) -> void:
 	_set_setting_off("")
 	system_map.close()
-	var error := open_battle(ticket["setup"], BattleView.Mode.PLAYER, {}, -1, RaidTargets.player_hue(ticket["user_id"]))
+	var error := open_battle(ticket["setup"], BattleView.Mode.PLAYER, {}, -1, RaidTargets.player_hue(ticket["user_id"]), ticket.has("war"))
 	if error != "":
 		push_warning("The battle against another player was refused: " + error)
 		online.give_up_attack()
 		hud.show_message("Couldn't start the attack", Hud.ToastKind.REFUSAL)
-		open_system_map(true)
+		if not ticket.has("war"):
+			open_system_map(true)
 		return
 	battle.commanded.connect(online.note_attack_command)
 	battle.ended.connect(online.submit_attack)
 
 
 ## No attack, for `reason`: one never begun closes its sheet, and the players are asked for again, as
-## something about them has changed; one in battle or waiting to be settled is over and counts for nothing.
+## something about them has changed, or, for a war's base, the war's page has the screen again, which says what has; one in battle or waiting to be settled is over and counts for nothing.
 func _on_attack_failed(reason: String) -> void:
 	if _setting_off != "":
+		var is_war := _aimed.has("war_id")
+		if is_war and _setting_off == RaidTargets.player_id(_aimed["user_id"]) and system_map.is_open():
+			_set_setting_off("")
+			system_map.close()
+			hud.show_message(OnlineText.reason(reason, "Couldn't start the attack"), Hud.ToastKind.REFUSAL)
+			return
 		system_map.close_sheet_of(_setting_off)
 		_set_setting_off("")
-		_revenge = {}
+		if not is_war:
+			_aimed = {}
 		_show_players()
 		hud.show_message(OnlineText.reason(reason, "Couldn't start the attack"), Hud.ToastKind.REFUSAL)
 		if reason != Matchmaking.ERR_NOT_OFFERED:
@@ -903,12 +931,16 @@ func _on_attack_settled(outcome: Dictionary) -> void:
 
 ## The attacks settled with their result no longer in view, or fought before the game was last closed, told
 ## in their order, a toast each after any other, once the log has their rows, which name the players, and no
-## battle is on. One whose row has not come yet waits for it.
+## battle is on. One whose row has not come yet waits for it. A war's has no row, and names the player itself.
 func _tell_outcome() -> void:
 	if battle != null:
 		return
 	for told: Dictionary in _untold.duplicate():
 		var outcome: Dictionary = told["outcome"]
+		if outcome.has("war"):
+			hud.queue_message(OnlineText.war_outcome(outcome), Hud.ToastKind.REWARD if int(outcome["war"]["gained"]) > 0 else Hud.ToastKind.INFO)
+			_untold.erase(told)
+			continue
 		for entry: Dictionary in online.battle_log:
 			if entry["attack_id"] == outcome["attack_id"]:
 				hud.queue_message(OnlineText.outcome(catalog, str(entry["opponent_name"]), outcome, told["gained"]),
@@ -929,25 +961,36 @@ func _shield() -> int:
 	return online.shield_until if online != null and online.stopped == "" else 0
 
 
-func _fetch_replay(attack_id: String) -> void:
+func _fetch_replay(attack_id: String, is_war: bool = false) -> void:
 	_fetching = attack_id
+	_is_fetching_war = is_war
 	hud.battle_log().set_fetching(attack_id)
+	hud.alliance().war().set_fetching(attack_id)
+
+
+## The Replay of a defense in a war, which the server gives as it does any other's.
+func _on_war_replay_pressed(defense: Dictionary) -> void:
+	if not _is_setting_off():
+		_fetch_replay(defense["attack_id"], true)
+		online.fetch_replay(defense["attack_id"])
 
 
 ## The battle asked for last, on the planet it was fought on (a defense on the player's own base, in its own
-## colors), unless the player has left the log since. One
+## colors), unless the player has left the log, or the war's page, since; the map
+## may have opened over either (_on_scouted). One
 ## fought by other rules than today's is refused, whatever its card showed.
 func _on_replay_ready(replay: Dictionary) -> void:
 	if replay["attack_id"] != _fetching:
 		return
+	var is_war := _is_fetching_war
 	_fetch_replay("")
-	if battle != null or not hud.is_log_open():
+	if battle != null or system_map.is_open() or not (hud.alliance().is_on_war() if is_war else hud.is_log_open()):
 		return
 	if replay["battle_rules"] != battle_rules:
 		hud.show_message("Replay is from an older version", Hud.ToastKind.REFUSAL)
 		return
 	var hue := -1.0 if replay["defender"] == state.online_account else RaidTargets.player_hue(replay["defender"])
-	if open_battle(replay["setup"], BattleView.Mode.REPLAY, {}, replay["result"]["hash"], hue) != "":
+	if open_battle(replay["setup"], BattleView.Mode.REPLAY, {}, replay["result"]["hash"], hue, is_war) != "":
 		hud.show_message("Replay unavailable", Hud.ToastKind.REFUSAL)
 
 
@@ -1031,21 +1074,22 @@ func start_online(backend: Backend) -> void:
 ## A player selected on the system map: the client's answer is the sheet's (scouted, scout_failed).
 func _on_scout_requested(target_id: String) -> void:
 	var user_id := RaidTargets.user_of(target_id)
-	online.scout(user_id, _defense_of(user_id))
+	online.scout(user_id, _defense_of(user_id), _war_of(user_id))
 
 
-## A player's base has been looked at: the raider's to be avenged on opens the map on their planet, whose sheet then
+## A player's base has been looked at: the raider's to be avenged on, or a war's, opens the map on their planet, whose sheet then
 ## asks for them anew as for anybody, since what a base holds changes; anybody else's is the sheet's.
 func _on_scouted(user_id: String) -> void:
 	if not _is_looking_at(user_id):
 		system_map.set_scouted(RaidTargets.player_id(user_id), online.scouted_base(user_id).get("defender"))
 		return
-	hud.battle_log().set_looking("")
-	if battle != null or system_map.is_open() or not hud.is_log_open():
+	var is_there := hud.alliance().is_on_war() if _aimed.has("war_id") else hud.is_log_open()
+	_end_looking()
+	if battle != null or system_map.is_open() or not is_there:
 		# The player has gone elsewhere since.
-		_revenge = {}
+		_aimed = {}
 		return
-	_revenge["card"] = online.scouted_base(user_id)["card"]
+	_aimed["card"] = online.scouted_base(user_id)["card"]
 	_show_players()
 	open_system_map(false, RaidTargets.player_id(user_id))
 
@@ -1060,41 +1104,63 @@ func _on_scout_failed(user_id: String, reason: String) -> void:
 	if not _is_looking_at(user_id):
 		system_map.set_scout_failed(RaidTargets.player_id(user_id), reason)
 		return
+	var otherwise := "Can't scout this base" if _aimed.has("war_id") else "Revenge unavailable"
+	_end_looking()
+	_aimed = {}
+	hud.show_message(OnlineText.reason(reason, otherwise), Hud.ToastKind.REFUSAL)
+
+
+func _end_looking() -> void:
 	hud.battle_log().set_looking("")
-	_revenge = {}
-	hud.show_message(OnlineText.reason(reason, "Revenge unavailable"), Hud.ToastKind.REFUSAL)
+	hud.alliance().war().set_looking("")
 
 
 ## The Battle log's Revenge: whoever made that attack is looked at first, and the map opens on them once the server
 ## says that they can be attacked (_on_scouted); else a toast says why not, and the revenge is left.
 func _on_revenge_pressed(row: BattleLogRow) -> void:
-	if _is_setting_off() or not _revenge.is_empty():
+	if _is_setting_off() or not _aimed.is_empty():
 		return
 	if online.is_attacking():
 		hud.show_message(OnlineText.reason(AttackRules.ERR_ATTACKING, ""), Hud.ToastKind.REFUSAL)
 		return
-	_revenge = {"attack_id": row.attack_id, "user_id": row.opponent, "card": {}}
+	_aimed = {"attack_id": row.attack_id, "user_id": row.opponent, "card": {}}
 	hud.battle_log().set_looking(row.attack_id)
 	online.scout(row.opponent, row.attack_id)
 
 
-## Whether the look at `user_id` is the one Revenge asked for, before there is a map.
+## Scout or Attack on a base of the other side's in a war: it is looked at first, as a raider is for a revenge, and the map
+## opens on their planet, from whose sheet it is attacked.
+func _on_war_base_pressed(base: Dictionary) -> void:
+	if _is_setting_off() or not _aimed.is_empty():
+		return
+	var war_id: String = online.wars.state()["war"]["war_id"]
+	_aimed = {"war_id": war_id, "user_id": base["user_id"], "card": {}}
+	hud.alliance().war().set_looking(base["user_id"])
+	online.scout(base["user_id"], "", war_id)
+
+
+## Whether the look at `user_id` is the one Revenge or the war's page asked for, before there is a map.
 func _is_looking_at(user_id: String) -> bool:
-	return _revenge.get("user_id") == user_id and (_revenge["card"] as Dictionary).is_empty()
+	return _aimed.get("user_id") == user_id and (_aimed["card"] as Dictionary).is_empty()
 
 
 ## The defense that an attack on `user_id` would avenge, "" for none.
 func _defense_of(user_id: String) -> String:
-	return _revenge["attack_id"] if _revenge.get("user_id") == user_id else ""
+	return _aimed.get("attack_id", "") if _aimed.get("user_id") == user_id else ""
+
+
+## The war an attack on `user_id` is of, "" for none.
+func _war_of(user_id: String) -> String:
+	return _aimed.get("war_id", "") if _aimed.get("user_id") == user_id else ""
 
 
 ## The players the client was offered, on the system map while the base is in step with a server; none
-## out of a session or once the sync has stopped, when none could be scouted or attacked. A raider to be avenged on
+## out of a session or once the sync has stopped, when none could be scouted or attacked. A raider to be avenged on, or a war's base,
 ## stands among them, in the place of one of them where the map would have one too many.
 func _show_players() -> void:
 	var can_attack := online.is_online() and online.stopped == ""
 	var cards: Array = online.targets if can_attack else []
-	var raider: Dictionary = _revenge.get("card", {})
+	var raider: Dictionary = _aimed.get("card", {})
 	if can_attack and not raider.is_empty():
 		cards = [raider] + cards.filter(func(card: Dictionary) -> bool:
 			return card["user_id"] != raider["user_id"]).slice(0, RaidTargets.MAX_PLAYERS - 1)
@@ -1111,11 +1177,13 @@ func _wait_for_players() -> void:
 
 
 ## Why there are no players on the system map, on its status chip (OnlineText.no_players), and what attacking
-## one costs the player's own shield, on the sheet.
+## one costs the player's own shield, on the sheet; for a war's base, how the player stands to attack it.
 func _show_status() -> void:
 	var least: int = catalog.online["matchmaking"]["min_cc"]
 	system_map.set_status(OnlineText.no_players(online, least if state.cc_level() < least else 0, time_source.now()))
 	system_map.set_shield_cost(OnlineText.shield_cost(catalog, _shield(), time_source.now()))
+	var aim := WarPage.aim_at(online.wars.state(), _aimed["war_id"], _aimed["user_id"], time_source.now()) if _aimed.has("war_id") else {"words": "", "can": false}
+	system_map.set_war(RaidTargets.player_id(_aimed["user_id"]) if _aimed.has("war_id") else "", aim["words"], aim["can"])
 
 
 ## The open map each second: the wait on the chip counts down, and the next set of players is asked for

@@ -146,6 +146,59 @@ static func attacks_left(count: int) -> String:
 	return "%d attacks left" % count if count > 1 else "1 attack left" if count == 1 else REASONS[WarRules.ERR_NONE_LEFT]
 
 
+## The stars an attack in a war added to the alliance's, within a line; and those of one that came to nothing.
+const NO_STARS := "no stars"
+
+
+static func stars_gained(count: int) -> String:
+	return "+%s" % stars(count) if count > 0 else "no new stars"
+
+
+static func stars(count: int) -> String:
+	return "%d %s" % [count, "star" if count == 1 else "stars"]
+
+
+## What the server made of an attack in a war (AttackRules' outcome with its `war`), in two lines: the battle; the stars it
+## added to the alliance's.
+static func war_outcome(settled: Dictionary) -> String:
+	var name := RaidTargets.one_line(settled["war"]["name"])
+	var gained: int = settled["war"]["gained"]
+	if settled["state"] != AttackRules.SETTLED:
+		return "War attack on %s failed\nNo stars" % name
+	var more := "+%s for your alliance" % stars(gained) if gained > 0 else "No new stars"
+	return "War attack on %s: %s, %d%%\n%s" % [name, stars(int(settled["stars"])), int(settled["destruction"]), more]
+
+
+## A match has been found for the alliance's search, `seconds` before the battle.
+static func war_found(seconds: int) -> String:
+	return "War found!\n" + BATTLE_STARTS % Format.duration(seconds)
+
+
+const WAR_BEGUN := "Battle Day has started"
+## How a war ended, over what it paid; and for one whose end is not known here any more.
+const WAR_OVER := {WarRules.WON: "War won!", WarRules.LOST: "War lost", WarRules.DRAWN: "War ended in a draw"}
+const WAR_PAID := "War reward"
+const WAR_FULL := "Storages are full"
+
+
+## A war that ended in `result` ("" for not known) has paid what the stores had room for: `gained`, by resource. With none of what was
+## `owed` it says why.
+static func war_over(catalog: Catalog, result: String, gained: Dictionary, owed: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for res: String in catalog.resources:
+		if int(gained.get(res, 0)) > 0:
+			parts.append("+%s %s" % [Format.amount(gained[res]), catalog.resource_name(res).to_lower()])
+	var over: String = WAR_OVER.get(result, WAR_PAID)
+	if not parts.is_empty():
+		return over + "\n" + ", ".join(parts)
+	return over + "\n" + WAR_FULL if owed.values().any(func(amount: int) -> bool: return amount > 0) else over
+
+
+## Why something of a war's was refused or could not be read.
+static func war_reason(code: String) -> String:
+	return reason(WarRules.ERR_NO_WAR if code == BackendResult.NOT_FOUND else code, "Something went wrong")
+
+
 ## Why units were not asked for or given: the request there is none of is the one for units.
 static func donation_reason(code: String) -> String:
 	return "Request closed" if code == AllianceRules.ERR_NO_REQUEST else reason(code, "Something went wrong")

@@ -948,7 +948,7 @@ A row says by its `battle_rules` whether the battle can still be replayed. A rep
 asked for, and its own stamp decides. One the server does not have (`not_found`) says "Replay unavailable", as
 `OnlineText`'s words for that code are a player's.
 
-**Revenge** (`main._revenge`; `hud.md`, **Battle log**). Revenge on a defense's card scouts its raider for it; once that
+**Revenge** (`main._aimed`; `hud.md`, **Battle log**). Revenge on a defense's card scouts its raider for it; once that
 is answered the system map opens on them, and every scout of them there and the attack carry the defense's id
 (`main._defense_of`), until the map closes or the attack has begun or failed.
 

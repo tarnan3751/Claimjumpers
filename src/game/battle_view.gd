@@ -271,6 +271,8 @@ var rival: bool = false
 ## Set before setup, with `rival`: the hue of the ground of the player's planet it stands on
 ## (RaidTargets.player_hue), -1 for a target planet, whose colors are its seed's.
 var world_hue: float = -1.0
+## Whether it is a war's battle, on a frozen base that holds nothing to take.
+var war: bool = false
 var camera: IsoCamera
 ## The defender's field: ground, scenery, the merged walls.
 var field: BaseView

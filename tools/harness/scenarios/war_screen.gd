@@ -31,6 +31,15 @@ func _words() -> void:
 		if key.begins_with("ERR_") and not OnlineText.REASONS.has(constants[key]):
 			without.append(constants[key])
 	check(without.is_empty(), "every refusal has its words %s" % str(without))
+	var owed := {"metal": 100, "antimatter": 0}
+	for result: String in OnlineText.WAR_OVER.keys() + [""]:
+		check(OnlineText.war_over(_main.catalog, result, {"metal": 0}, owed).ends_with("\n" + OnlineText.WAR_FULL)
+			and not OnlineText.war_over(_main.catalog, result, {"metal": 5}, owed).contains(OnlineText.WAR_FULL)
+			and not OnlineText.war_over(_main.catalog, result, {}, {}).contains("\n"), "what a war paid, and that nothing fit: %s" %
+			OnlineText.war_over(_main.catalog, result, {"metal": 0}, owed).replace("\n", " / "))
+	var failed := {"state": AttackRules.EXPIRED, "stars": 0, "destruction": 0, "war": {"name": "Zedd", "gained": 0}}
+	check(OnlineText.war_outcome(failed).ends_with("\nNo stars") and OnlineText.war_outcome(failed.merged({"state": AttackRules.SETTLED}, true)).ends_with("\nNo new stars"),
+		"an attack that failed, and one that added none")
 
 
 # --- Every state, on a panel that nobody answers -------------------------------------------

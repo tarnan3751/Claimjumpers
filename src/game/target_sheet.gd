@@ -122,9 +122,16 @@ var _legend: Control
 var _stamp_shown: Control
 var _grayed: ShaderMaterial
 var _cleared_line: Label
-## What attacking does to the player's own shield, over the buttons: its row, its words.
+## What attacking does to the player's own shield, over the buttons: its row, its mark in the drawing, its label and its words.
 var _shield_row: Control
+var _shield_mark: int
 var _shield_line: Label
+var _shield_words: String = ""
+## The target that is a war's base, its id, "" for none: what its line says instead, and whether it can be attacked.
+var _war_target: String = ""
+var _war_words: String = ""
+var _war_open: bool = false
+var _art: Art
 var _back_button: Button
 var _attack_button: Button
 ## The containers _arrange turns, and whether the columns are stacked.
@@ -140,6 +147,7 @@ func setup(catalog: Catalog) -> void:
 	_band_skulls = band_skulls(catalog)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var art := Art.new()
+	_art = art
 	add_child(art)
 	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_page = BoxContainer.new()
@@ -261,7 +269,7 @@ func setup(catalog: Catalog) -> void:
 	_cleared_line.visible = false
 	_shield_row = _row(side, 8)
 	_shield_row.visible = false
-	art.add_icon(Hud.spacer(_shield_row, SHIELD_MARK), "shield")
+	_shield_mark = art.add_icon(Hud.spacer(_shield_row, SHIELD_MARK), "shield")
 	_shield_line = _label(_shield_row, "", &"SectorHeading")
 	var buttons := _row(side, 22)
 	buttons.alignment = BoxContainer.ALIGNMENT_END
@@ -333,12 +341,30 @@ func set_setting_off(target_id: String) -> void:
 ## What attacking a player does to one's own shield, "" for nothing: said over the buttons while a player
 ## who can be attacked shows.
 func set_shield_cost(text: String) -> void:
-	if _shield_line.text != text:
-		_shield_line.text = text
+	if _shield_words != text:
+		_shield_words = text
 		_show_shield_cost()
 
 
+## The target `target_id` is a base of a war's, "" for none: `words`, how the player stands to attack it, take the place of what an
+## attack does to their shield, which a war's leaves alone, and without `can_attack` Attack cannot be pressed.
+func set_war(target_id: String, words: String, can_attack: bool) -> void:
+	if target_id == _war_target and words == _war_words and can_attack == _war_open:
+		return
+	_war_target = target_id
+	_war_words = words
+	_war_open = can_attack
+	_show_shield_cost()
+	_show_attack()
+
+
+func _is_of_war() -> bool:
+	return _war_target != "" and _target != null and _target.id == _war_target
+
+
 func _show_shield_cost() -> void:
+	_shield_line.text = _war_words if _is_of_war() else _shield_words
+	_art.set_icon(_shield_mark, "army" if _is_of_war() else "shield")
 	_shield_row.visible = _shield_line.text != "" and _is_player() and not _failed
 
 
@@ -350,7 +376,7 @@ func shield_cost() -> String:
 func _show_attack() -> void:
 	var begun := _target != null and _target.id == _setting_off
 	_attack_button.text = SETTING_OFF if begun else ATTACK
-	_attack_button.disabled = begun or _field.is_empty() or _target == null or _target.cleared
+	_attack_button.disabled = begun or _field.is_empty() or _target == null or _target.cleared or _is_of_war() and not _war_open
 
 
 ## The loot's chips, or the words in their place: SCOUTING while a player's base is not in.

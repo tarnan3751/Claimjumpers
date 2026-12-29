@@ -37,7 +37,7 @@ what its end does (`main._on_battle_finished`):
 | --- | --- | --- |
 | `PRACTICE` | the debug build's Practice raid | nothing is applied; the base, with a toast |
 | `EXPEDITION` | the system map's Attack | the result is applied with its field's key; the system map again |
-| `PLAYER` | the target sheet's Attack on another player, once the server has begun it (**Attacks on players**) | nothing is applied here: the server decides, and its events change the base; the system map again |
+| `PLAYER` | the target sheet's Attack on another player, once the server has begun it (**Attacks on players**) | nothing is applied here: the server decides, and its events change the base; the system map again, or the war's page after a war's attack |
 | `REPLAY` | the Battle log's Replay (`hud.md`, **Battle log**): a battle already fought, its setup holding its commands (**Replays**) | nothing is applied and nothing said; the screen it was opened from |
 
 `expedition` is the field's key; given one, the view draws a rival colony whatever the mode, as it does
@@ -94,6 +94,9 @@ The defender is drawn as a rival colony (**The faction tint**) on their own plan
 the planet the map shows (`RaidTargets.player_hue(user_id)`), set before `setup`, gives the field that
 planet's colors (`GroundPalette.of_player`) and one of the dry kinds of land (`Biome.of_player`, from the
 setup's seed, which is the player's own; `art-style.md`, **A planet's ground**, **A planet's land**).
+
+A war's attack is the same battle with `BattleView.war` set (`open_battle`'s `is_war`): the base is a frozen copy that holds no resources, so the HUD shows no loot
+(`hud.md`, **Battle HUD**), and the way back is the war's page and not the map (`hud.md`, **War**). A defense in a war is replayed from that page.
 
 ## Replays
 

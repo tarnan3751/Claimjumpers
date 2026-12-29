@@ -4,6 +4,12 @@ extends Node
 ## (AlliancePanel) and the news. It hands the panel what the client has as the client's signals say so, asks the client
 ## for what the panel wants, and words every notice and refusal. A child of its client, so it ends with it.
 
+## How long what a war paid waits to be told with how the war ended.
+const REWARD_WAITS := 10
+## How often the war is read as a phase's time is up, a second apart, while no answer has the next phase; after that the beats
+## bring it.
+const PHASE_READS := 5
+
 var _client: OnlineClient
 var _hud: Hud
 var _catalog: Catalog
@@ -27,6 +33,13 @@ var _is_asking: bool = false
 ## right now: while another is on its way the client refuses it at once, and the other goes on.
 var _gift: Array = []
 var _gift_now: Array = []
+## How the alliance stood with wars when it was last told, and the phase whose time ran out here, for which it was read again.
+var _war: Dictionary = {}
+var _war_read_for: String = ""
+var _war_reads: int = 0
+var _war_read_at: int = 0
+## What wars have paid and is still to be told, once it is known how each ended: {"war_id", "owed", "gained", "until": no longer than}.
+var _rewards: Array[Dictionary] = []
 
 
 ## Call once, `client` set up.
@@ -47,6 +60,12 @@ func setup(client: OnlineClient, hud: Hud, catalog: Catalog) -> void:
 	client.donations.changed.connect(_on_requests)
 	client.donations.done.connect(_on_units_done)
 	client.donations.failed.connect(_on_units_failed)
+	client.wars.changed.connect(_on_war)
+	client.wars.done.connect(func(action: String) -> void:
+		if action != "skip":
+			_end())
+	client.wars.failed.connect(_on_war_failed)
+	_panel.wanted_war.connect(client.wars.refresh)
 	_panel.units_asked.connect(func() -> void:
 		_is_asking = true
 		_show_units()
@@ -90,6 +109,7 @@ func setup(client: OnlineClient, hud: Hud, catalog: Catalog) -> void:
 	_on_changed()
 	_on_chat()
 	_on_requests()
+	_on_war()
 
 
 ## With each second and each change of `state`: whether there is a session, and what the base has to found one with.
@@ -98,6 +118,8 @@ func refresh(state: BaseState) -> void:
 	_panel.tick(state.now)
 	_count()
 	_count_requests()
+	_follow_war()
+	_tell_rewards()
 	_refresh_open()
 
 
@@ -231,6 +253,74 @@ func _on_units_failed(action: String, reason: String) -> void:
 	_on_requests()
 
 
+# --- War ----------------------------------------------------------------------------------
+
+func _on_war() -> void:
+	var was := _war
+	_war = _client.wars.state()
+	_panel.show_war(_war)
+	var phase: String = _war.get("phase", "")
+	var war: Dictionary = _war.get("war", {})
+	if was.get("phase") == WarRules.SEARCHING and phase == WarRules.PREP:
+		_hud.queue_message(OnlineText.war_found(int(war["battle_at"]) - _state.now))
+	elif was.get("phase") == WarRules.PREP and phase == WarRules.BATTLE and was["war"]["war_id"] == war["war_id"]:
+		_hud.queue_message(OnlineText.WAR_BEGUN)
+	elif phase == WarRules.ENDED and was.get("phase", phase) != phase:
+		# With one more in its record; and what it pays comes with a sync, which is not waited for.
+		_look()
+		_client.wake()
+	_tell_rewards()
+
+
+## A phase whose time is up is read again: nobody is told of it, and the next beat may be long in coming.
+func _follow_war() -> void:
+	var phase: String = _war.get("phase", "")
+	if phase != WarRules.PREP and phase != WarRules.BATTLE:
+		return
+	var war: Dictionary = _war["war"]
+	var is_up := _state.now >= int(war["battle_at" if phase == WarRules.PREP else "ends_at"])
+	var key := "%s:%s" % [war["war_id"], phase]
+	if not is_up:
+		return
+	if key != _war_read_for:
+		_war_read_for = key
+		_war_reads = 0
+	if _war_reads < PHASE_READS and (_war_reads == 0 or _state.now > _war_read_at):
+		_war_reads += 1
+		_war_read_at = _state.now
+		_client.wars.refresh()
+
+
+func _on_war_failed(action: String, reason: String) -> void:
+	match action:
+		"get":
+			_panel.show_war_failed(OnlineText.war_reason(reason))
+		"skip":
+			var is_none := reason == WarRules.ERR_NO_WAR or reason == BackendResult.NOT_FOUND
+			_hud.show_message(WarPage.NO_WAR if is_none else OnlineText.war_reason(reason), Hud.ToastKind.REFUSAL)
+		_:
+			_hud.show_message(OnlineText.war_reason(reason), Hud.ToastKind.REFUSAL)
+			_client.wake()
+			_end()
+
+
+## The war `war_id` has paid `owed`, and the stores took `gained` of it.
+func tell_reward(war_id: String, owed: Dictionary, gained: Dictionary) -> void:
+	_rewards.append({"war_id": war_id, "owed": owed, "gained": gained, "until": _state.now + REWARD_WAITS})
+
+
+## The base may have what a war paid before the war itself is read, so it waits for that, REWARD_WAITS seconds at most: the
+## alliance may be in another by now, or the player in no alliance.
+func _tell_rewards() -> void:
+	for told: Dictionary in _rewards.duplicate():
+		var war: Dictionary = _war.get("war", {})
+		var result: String = war["result"] if war.get("war_id") == told["war_id"] else ""
+		if result == "" and _state.now < int(told["until"]):
+			continue
+		_rewards.erase(told)
+		_hud.queue_message(OnlineText.war_over(_catalog, result, told["gained"], told["owed"]), Hud.ToastKind.REWARD)
+
+
 func _on_asked(action: String, arguments: Array) -> void:
 	_is_acting = true
 	match action:
@@ -250,6 +340,10 @@ func _on_asked(action: String, arguments: Array) -> void:
 			_client.kick_member(arguments[0])
 		"set_role":
 			_client.set_member_role(arguments[0], arguments[1])
+		"war_start":
+			_client.wars.start(arguments[0])
+		"war_cancel":
+			_client.wars.cancel()
 		"settings":
 			_client.change_alliance(arguments[0], arguments[1])
 

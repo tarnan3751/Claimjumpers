@@ -1149,6 +1149,12 @@ A full room of the longest lines opens in 5 to 6 ms; the frames after, until all
   stars they earned, the player's own in yellow; Defenses, once there are any, with their number: who, the result, how long ago, and Replay, or the Battle log's "Older game / version" on its red strip when other rules fought it, or nothing in its place when nobody was deployed.
   They are `AllianceList` rows on the league's rows' boxes, built only when what they show changes, and turned to from their top. A second moves the countdown and the "ago" words alone.
 - A base being looked at (`set_looking`) and a defense being fetched (`set_fetching`) read "LOADING..." on their buttons.
+- **The way to a base and back** (`main._on_war_base_pressed`). Its button scouts it, and the system map opens on its planet, as a revenge does, in the place of one of the players on
+  offer (`main._aimed`); the sheet says how the player stands to attack it (**Target sheet**). Leaving the map, a refused attack and the battle's end all lead back to this page
+  (`open_war`), and Replay plays a defense over it.
+- **News** (`AllianceLink`): "War found! / Battle starts in 4h 00m" for a match after a search the game knew of, "Battle Day has started", and as the base takes what a war paid,
+  "War won! / +24,000 metal, +1,200 crystal" with what the stores had room for, or "Storages are full" with room for none. It waits up to 10 s for the war's end to be read (`REWARD_WAITS`) and else says "War reward". A phase whose time is up
+  is read again at once and, without an answer, in each of the next few seconds (`PHASE_READS`), and an end brings a sync, which pays, without waiting for the next beat.
 - Leave, Kick and Disband say one sentence more in their questions while a war is on. A war's own question confirms in the yellow of a commitment, not in red.
 
 A side of thirty is built in 7 ms on the development Mac; shown the same again, 0.2 ms.
@@ -1525,7 +1531,7 @@ online game can give, a rule's, the server's or a call's; `reason(code, otherwis
 the toasts and whatever else says why take their words from there, so one code reads the same everywhere
 (`player_targets` checks that each code of the rules has its line, `alliance_screen` those of the alliances). `alliance_reason(code)` is the same for an
 alliance, which is what `not_found` means there; `news(kind, name)` words a notice (`NEWS`: "You're now an officer of The Night Foxes"),
-`asking(names)` those who ask to join, and `no_session(client)` why nothing can be asked now.
+`asking(names)` those who ask to join, `war_reason(code)` why something of a war's was refused, `war_found`, `WAR_BEGUN`, `war_outcome` and `war_over` a war's news, and `no_session(client)` why nothing can be asked now.
 The wording's record, every line before and after, is `docs/plans/wording-pass.md`.
 
 **Target sheet.** `TargetSheet` (`target_sheet.gd`, a `Control`) is the detail's content and
@@ -1558,7 +1564,9 @@ hands it its own; without one they are silent). `set_field` takes no index, so a
 While the player's own shield stands, a line over the buttons says what attacking does to it, after the
 shield's mark: "Attacking cuts your shield by 3h 00m", or "Attacking ends your shield" with no more than that left
 (`set_shield_cost(text)`, the words `OnlineText.shield_cost`'s, by the rule itself; `main.gd` hands them on as the map opens and each second). The
-sheet of an outpost, or of a player who cannot be scouted, has no such line.
+sheet of an outpost, or of a player who cannot be scouted, has no such line. On a **war's base** (`set_war(target_id, words, can_attack)`), after the
+units' mark, the line says instead how the player stands to attack it: "Battle starts in 2h 10m", "2 attacks left", "You already attacked this
+base", "You're not in this war", "War ended" (`WarPage.aim_at`), and only with attacks left can Attack be pressed.
 Queries: `shield_cost()`, `target()`, `field()`, `is_waiting()`, `minimap()`, `stamp()`, `cleared_line()`,
 `attack_button()`, `back_button()`, `has_failed()`, `name_label()`, `loot_line()`, `tile_texts()`; `TargetSheet.color_of(target)` gives a target's color, `TargetSheet.band_skulls(catalog)` gives each band's skulls, and
 `BAND_COLORS` each band's color. The sheet is `MOUSE_FILTER_STOP` over its own
@@ -1836,6 +1844,9 @@ for it (`NOTE_GAP`):
 | Settled (`settle(outcome)`) | "+30 league points" on yellow (`ReplayNote`); "Result updated: +12 league points" when the server's battle gave something else | the server's stars, destruction and loot, the league's bonus added to it, "LOOT + WIN BONUS" over it when there is one; corrected, the tiles are the units and abilities the base was charged for |
 | Does not count (`call_off(why)`) | "This attack didn't count: Signed in on another device" in paper on alert red (`AlertNote`); "Attack timed out: -14 league points" for one submitted after its time, "Attack rejected: ..." for one it could not run | "NO RESULT" on the defeat's banner, no star, "NO LOOT" over empty chips, "ARMY RETURNED" over the tiles |
 
+A war's attack (`BattleView.war`) takes nothing and moves no points: the top's loot chips are hidden, the card has "No loot" in the chips' place, and the strip counts
+the stars it added to the alliance's, "War attack: +2 stars" or "War attack: no new stars" ("Result updated: ..." when corrected, "Attack timed out: no stars" for one that does not count).
+
 Every state fills the same places, the strip one height in all three, so the card does not move when the
 answer comes. Return works in all of them: leaving early loses nothing (`online.md`, **In the game**). In
 mid-battle `call_off` ends the battle, and the card comes up in the last state.
@@ -1901,6 +1912,8 @@ shows at that edge), `toast_text()`.
 | `revenge_pressed(row)` | a Battle log card's Revenge | `main._on_revenge_pressed` (**Battle log**) |
 | `league_asked` | the league as it opens, and its Retry | `online.refresh_board` (**League**) |
 | `alliance().asked`, `wanted_view`, `wanted_search`, `wanted_more`, `wanted_session` | the alliance's panel | `AllianceLink`, which asks the client (**Alliance**) |
+| `alliance().wanted_war` | the war's page as it opens, and its Retry | `online.wars.refresh`, by `AllianceLink` |
+| `alliance().base_pressed(base)`, `replay_pressed(defense)` | the war's page | `main._on_war_base_pressed`, `main._on_war_replay_pressed` (**War**) |
 | `defenses_shown(rows)` | the defense report, as it shows | `online.told_defenses` (**Defense report**) |
 | `raid_pressed` | Raid me | `online.raid_me` (`online.md`, **Raids while a player is away**) |
 
