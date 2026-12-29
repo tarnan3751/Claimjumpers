@@ -6,7 +6,9 @@ extends HarnessScenario
 ## top level) deployed in three groups spread over the deploy cells round POINTS from tick 1, as
 ## the battle_view scenario deploys, sampled live at camera sizes BATTLE_SIZES round each of
 ## BATTLE_TICKS (early, units walking and defenses firing; late, rubble standing and the effects
-## the fight leaves).
+## the fight leaves). Then the largest battle there can be: the same raid with a Beacon's room of Rangers lent to the
+## attacker (LENT) against as many given to the base (GARRISON): its costliest frame before any of these is out,
+## which is the whole army's alone, and from then until all are, held to the Cost ceilings; then sampled as they fight.
 ## The base at the widest zoom and the battle at its last tick and widest zoom are sampled again with
 ## the sun's shadow off.
 ##
@@ -68,6 +70,13 @@ const BATTLE_LEAD := 20
 ## Seconds from the Template base press until its toast has faded (template_base's TOAST_SECONDS).
 const TOAST_SECONDS := 2.5
 const ARMY := {"ranger": 100, "brawler": 40, "jet_trooper": 20, "hover_tank": 5, "gunship": 2}
+const LENT := 40
+const GARRISON := {"ranger": 40}
+## The ceilings of the maxed base (docs/reference/art-style.md, **Cost**).
+const DRAW_CALLS := 1600
+const PRIMITIVES := 2100000
+## The last tick waited for the garrison to be out.
+const GARRISON_WAIT := 900
 const SEED := 1793856615
 const POINTS: Array[Vector2i] = [Vector2i(0, 24), Vector2i(24, 1), Vector2i(46, 24)]
 const SPREAD := 2
@@ -81,13 +90,13 @@ const UPLOAD_SIZES: Array[int] = [64, 256, 384, 768]
 ## Floats per effect instance (BattleEffects.FLOATS).
 const FLOATS := 20
 ## The effect lists by their member names in BattleEffects: those holding a `multimesh`, then the
-## bare MultiMeshes. Debris and the walls' rubble are opaque; the rest blend.
+## bare MultiMeshes. Debris, the walls' rubble and the garrison's rings are opaque; the rest blend.
 const LISTS: Array[String] = ["_bolts", "_missiles", "_bombs", "_pulses", "_beams", "_vortices", "_debris",
 	"_domes", "_motes", "_markers", "_hover_markers", "_sky_bolts", "_fireballs", "_flashes", "_ground_rings", "_rings",
 	"_sparks", "_puffs", "_glows", "_stuns", "_scorches"]
 const BARE: Array[String] = ["_vortex_rings", "_impacts", "_arcs", "_wall_rubble", "_wall_rubble_outline", "_bars",
-	"_shield_domes"]
-const OPAQUE: Array[String] = ["_debris", "_wall_rubble", "_wall_rubble_outline"]
+	"_shield_domes", "_marks"]
+const OPAQUE: Array[String] = ["_debris", "_wall_rubble", "_wall_rubble_outline", "_marks"]
 ## The systems' columns in the table, Profile's keys.
 const SYSTEMS: Array[StringName] = [&"building_views", &"battle_view", &"battle_steps", &"sim_step", &"units_draw",
 	&"units_upload", &"deaths", &"aim_defenses", &"draw_buildings", &"bars_upload", &"effects_draw", &"fx_flights",
@@ -236,7 +245,7 @@ func _profile(main: MainScript) -> void:
 		% [view.sim.tick, step.x, step.y, view.slowest_tick(), view.sim.destruction_pct()])
 	var finished := [false]
 	view.finished.connect(func(_setup: Dictionary, _result: Dictionary) -> void: finished[0] = true)
-	check(view.surrender() == "", "the battle surrenders")
+	check(view.sim.is_over() or view.surrender() == "", "the battle is over or surrenders")
 	while not view.sim.is_over():
 		await frames(1)
 	view.leave()
@@ -244,11 +253,54 @@ func _profile(main: MainScript) -> void:
 		await frames(1)
 	await frames(2)
 	check(main.battle == null, "the battle ended and the base came back")
+	await _profile_garrison(main, setup)
+
+
+## The practice raid of `setup` again, LENT more Rangers attacking and GARRISON defending: the most draw calls and
+## primitives of a frame before the garrison comes and until all of it is out, or GARRISON_WAIT, then the samples.
+func _profile_garrison(main: MainScript, setup: Dictionary) -> void:
+	var fight := setup.duplicate(true)
+	fight["attacker"]["army"]["ranger"] = int(ARMY["ranger"]) + LENT
+	fight["defender"]["garrison"] = {"units": GARRISON, "unit_levels": setup["attacker"]["unit_levels"]}
+	check(main.open_battle(fight, BattleView.Mode.PRACTICE) == "", "the battle against a garrison opens")
+	if main.battle == null:
+		return
+	var view: BattleView = main.battle
+	view.script_commands(_deploys(view))
+	view.select_unit("")
+	view.speed = 2
+	frame_world(main, BATTLE_SIZES[0], Vector3.ZERO)
+	# The most draw calls and primitives before any of it is out, and since.
+	var most: Array[Vector2i] = [Vector2i.ZERO, Vector2i.ZERO]
+	while view.sim.garrison_count() < GARRISON["ranger"] and not view.sim.is_over() and view.sim.tick < GARRISON_WAIT:
+		await frames(1)
+		var when := 1 if view.sim.garrison_count() > 0 else 0
+		most[when] = most[when].max(Vector2i(int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))))
+	if not harness.headless:
+		say("at size %d, before any of the garrison is out: at most %d draw calls and %d primitives" % [int(BATTLE_SIZES[0]), most[0].x, most[0].y])
+		check(most[1].x > 0 and most[1].x <= DRAW_CALLS and most[1].y <= PRIMITIVES,
+			"and with it: at most %d draw calls (ceiling %d) and %d primitives (ceiling %d)" % [most[1].x, DRAW_CALLS, most[1].y, PRIMITIVES])
+	view.speed = 1
+	await frames(2)
+	check(view.garrison.drawn() > 0, "%d of %d came out by tick %d, %d stand" % [view.sim.garrison_count(), GARRISON["ranger"], view.sim.tick,
+		view.sim.garrison_alive()])
+	_split_battle(main, view, "the battle against a garrison at tick %d" % view.sim.tick)
+	for size: float in BATTLE_SIZES:
+		frame_world(main, size, Vector3.ZERO)
+		await _sample(main, "garrison %d" % int(size), view)
+	var step := view.step_ms()
+	say("the sim's step against a garrison: %.3f ms on average, %.3f ms at the longest (tick %d)" % [step.x, step.y, view.slowest_tick()])
+	view.surrender()
+	view.leave()
+	while main.battle != null:
+		await frames(1)
 
 
 ## The army deployed in three groups 20 ticks apart from tick 1, each spread over the deploy cells
 ## within SPREAD of its point (the battle_view scenario's deploys).
 func _deploys(view: BattleView) -> Array[Dictionary]:
+	var army: Dictionary = view.battle_setup["attacker"]["army"]
 	var spots: Array[Array] = []
 	for point: Vector2i in POINTS:
 		var cells: Array[Vector2i] = []
@@ -259,8 +311,8 @@ func _deploys(view: BattleView) -> Array[Dictionary]:
 		spots.append(cells)
 	var commands: Array[Dictionary] = []
 	var n := 0
-	for unit: String in ARMY:
-		for k: int in int(ARMY[unit]):
+	for unit: String in army:
+		for k: int in int(army[unit]):
 			var group: Array = spots[n % 3]
 			var cell: Vector2i = group[(n / 3) % group.size()]
 			commands.append({"op": "deploy", "tick": 1 + (n % 3) * 20, "unit": unit, "cell": [cell.x, cell.y]})
@@ -460,12 +512,13 @@ func _split_battle(_main: MainScript, view: BattleView, label: String) -> void:
 				if node is MultiMeshInstance3D:
 					var instance := node as MultiMeshInstance3D
 					_add(out, "effects " + names.get(instance.multimesh, "?"), instance)
-		elif child == view.units:
+		elif child == view.units or child == view.garrison:
+			var whose := "units" if child == view.units else "garrison"
 			for node: Node in child.get_children():
 				if node is MultiMeshInstance3D:
 					var instance := node as MultiMeshInstance3D
 					var outline := instance.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					_add(out, "units outline" if outline else "units body", instance)
+					_add(out, whose + (" outline" if outline else " body"), instance)
 		elif child is BuildingView:
 			_split_building(child as BuildingView, child, out)
 		else:

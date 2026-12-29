@@ -855,6 +855,12 @@ before the weapons pass with every kind live at once), a sprung trap its own vie
 shows;
 the buildings cost what they cost in the base, less the traps and the walls' own views.
 
+**A garrison** adds three draws a type and one for its rings: 13 for four types, of 562 at the widest zoom (the `garrison`
+scenario). The largest battle there can be, 320 housing attacking (40 of it lent) against 40 Rangers on the template base, has at most 553 draw
+calls and 1.78 million primitives in a frame once the first defender is out (the `profile` scenario, 2026-12-29). Its costliest frame comes
+before that, as the last of the army lands: 557 draw calls and 2.13 million primitives, 1.3% over the ceiling, with a garrison or without
+one, for the 40 lent.
+
 Two costs are measured fine on the Mac and unmeasured on a phone: an effect MultiMesh that hands
 its buffer over (**Shots and impacts**: each frame while what it draws changes) uploads the whole
 buffer whatever its visible count (the bars 768 instances of 20 floats, the bolts and the puffs

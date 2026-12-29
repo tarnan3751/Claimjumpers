@@ -152,6 +152,8 @@ tools/harness/run_pair.sh league --bots                       # the league's scr
 tools/harness/run_pair.sh alliance_screen --bots              # the alliance's
 tools/harness/run_pair.sh alliance_chat_screen --bots         # and its chat's
 tools/harness/run_pair.sh donations_screen --bots             # units asked for and given there
+tools/harness/run_pair.sh garrison_raid --bots                # those units defending, lost and kept
+tools/harness/run_pair.sh pair_garrison_a pair_garrison_b     # one gives, then attacks what it gave
 tools/harness/run_pair.sh pair_attack_a pair_attack_b         # two games, which meet there
 tools/harness/run_pair.sh pair_revenge_a pair_revenge_b       # one attacks, the other avenges it
 tools/harness/run_pair.sh pvp_core --bots --backend-faults seed=7,latency=5-40,fail=20,lose=10
@@ -188,6 +190,10 @@ them alone on it with the server's points.
 `pair_donations_a` and `pair_donations_b`: one asks its alliance for units, the other sees it in the room and gives, and the
 first has them at once; then each game in turn is closed while the other asks or gives, and finds what happened as it starts
 again. The first attacks the other with what it was lent, and the server fights the same battle.
+
+`pair_garrison_a` and `pair_garrison_b`: one gives the other units and then attacks it, its game closed. What was given comes
+out and fights; the other's game starts again on a Beacon that has lost those that fell and kept the rest, with the row in its log, and
+both have the one battle.
 
 `pair_donations_screen_a` and `pair_donations_screen_b`: the same on two screens: one presses Request, the other gives through the sheet, the first one's card
 fills by itself, and an attack has the units on its deploy cards.
@@ -513,6 +519,12 @@ request. Then all of it under heavy faults (`--backend-faults` sets others), don
 the next start makes good. The log has what a month
 away adds to the server's file. Last a battle with some of its units lent: the deploy cards' chips count them down, and it is left.
 Rendered, the room, and that tray at 1560×720 and 1280×720, before and after.
+
+`scenarios/garrison_raid.gd` (`run_pair.sh garrison_raid --bots` on the loopback server) has the units the template base was given lost and
+kept as it is raided (`docs/reference/online.md`, **Units given**): the Beacon's panel says that they defend; raids come until one costs some of them, each
+taking from the Beacon what its row in the log says; the report and the log's card say how many; the raid is played again on the
+screen to its hash, the garrison drawn. Then it attacks simulated players until one has a garrison: no scout shows it, and the server
+fights the same battle. Screenshots: the Beacon's panel, the report, the log, the replay as they fight.
 
 `scenarios/donations_screen.gd` asks for units and gives them on the screen (`docs/reference/hud.md`, **Alliance**, **Units**), by taps, on the fake or, with
 `run_pair.sh donations_screen --bots`, over a socket: Request without a Beacon, then with one, the card filling as simulated members give, a second request refused with
@@ -1777,7 +1789,9 @@ Each rendered sample checks that the window drew at least 99% of its frames (`fr
 fired between one process and the next; in a hidden run the driver's forced draws count, as they
 draw the frame), so frames that stop being drawn fail the run, and the
 effect lists' member names it reads through `get()` are checked to resolve. Headless it skips the
-samples and checks the wiring. It checks no cost against a ceiling: the numbers are read.
+samples and checks the wiring. Last the largest battle there can be, the same raid with 40 Rangers lent to the attacker against 40
+given to the base (`docs/reference/battle.md`, **The garrison**): the most draw calls and primitives of any frame before the first of these is out, logged, and from
+then until they are all out, checked against the ceilings of `art-style.md`, **Cost**, then two samples. No other cost is checked: the numbers are read.
 
 The `anim_*` scenarios shoot every moving thing in the game as frame strips, the evidence for
 the animation audit; each frame is framed with `frame_world` and every strip's line in the log

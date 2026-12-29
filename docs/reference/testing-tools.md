@@ -127,7 +127,7 @@ the battle sim, headless, and applies its result to a copy of the base (`battle.
 Practice raid, measures its cost and checks its result against a headless run (`battle-view.md`);
 `scenarios/garrison.gd` has a garrison come out and fight there, seen in the attack and in its replay.
 `scenarios/profile.gd` is the performance profile: the template base at three zooms, the system map,
-the training panel and a full practice raid at two ticks, each sampled for its frame's parts, the
+the training panel, a full practice raid at two ticks and the largest one against a garrison, each sampled for its frame's parts, the
 render monitors and the CPU time a frame of each system `Profile` (`src/game/profile.gd`, a static
 flag only that scenario sets) times, with the triangles and draws by source and the battle's
 alpha-blended fill; a table at the end of its log (`tools/harness/README.md`).
@@ -143,6 +143,7 @@ of its states, and `scenarios/alliance_screen.gd` the alliance's, after doing al
 a simulated alliance's room, under faults and through an outage, and logs what a line costs;
 `scenarios/alliance_chat_screen.gd` talks there by typed text, and shows every state of the chat's tab; `scenarios/donations_screen.gd` asks for units and gives
 them there, and `scenarios/donation_badge.gd` follows the count of the requests to donate to, on the button and over the chat.
+`scenarios/garrison_raid.gd` has units that were given defend the base, lost and kept as it is raided, and attacks a player who has some.
 
 `test/net/test_revenge.gd` avenges attacks at the host's door: the right to it, what uses it up and what does not, two at
 once, late attacks and raids first, simulated raiders; `test/net/test_league.gd` asks for the league's board and has
@@ -156,7 +157,8 @@ on simulated players and between two games; `alliances --bots` and `pair_allianc
 pair_alliance_b`, alliances among simulated players and between two games; `chat --bots` and `pair_chat_a pair_chat_b`,
 an alliance's chat the same two ways, and `alliance_chat_screen --bots` and `pair_chat_screen_a pair_chat_screen_b` on the screen;
 `donations --bots` and `pair_donations_a pair_donations_b`, units given, the same, and `donations_screen --bots` and
-`pair_donations_screen_a pair_donations_screen_b` on the screen; `pair_outage_a pair_outage_b`,
+`pair_donations_screen_a pair_donations_screen_b` on the screen; `garrison_raid --bots` and `pair_garrison_a pair_garrison_b`, units given
+that defend; `pair_outage_a pair_outage_b`,
 the same with the server killed at work on a request. It fails when a game does or the server logs an error.
 `test/net/test_loopback.gd` tests the server and its client in one process, on a port the system finds free,
 so the gate depends on no port in particular.
