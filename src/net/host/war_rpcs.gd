@@ -10,6 +10,10 @@ extends RefCounted
 ## call is settled before this one reads anything, in the order of its times, and nothing has changed since; and what the call
 ## itself has brought about is settled as it ends, dated then. No function has to think of it.
 ##
+## The simulated players' attacks on a player's base are battles, which take too long for a call: whatever runs the host fights them
+## one at a time between requests, beside the raids (has_battles, work_battle), each stored whole as it ends, and the war is
+## not closed until the last is.
+##
 ## **A base is frozen before it is next written.** A war is fought on the bases as they stood when its battle began, and a
 ## stored base is that until somebody writes it. So whatever writes one, wherever, has it frozen first for every war
 ## that waits for it: all writes go through OnlineObjects.commit, which asks here (freeze). One nobody has written since is
@@ -19,6 +23,8 @@ const IDS := ["war_get", "war_start", "war_cancel"]
 ## How often something on a war, which everybody in it writes, is made again from what is stored when it came to a conflict.
 const AGAIN := 3
 
+## The simulated players' part, null where there are none.
+var bots: SimulatedWars
 ## A player's stored base, made first for a simulated one who has none, as an attack on it at a time would find it:
 ## base_at(user_id: String, at: int) -> Dictionary, {} for no player.
 var base_at: Callable
@@ -27,6 +33,9 @@ var _host: OnlineHost
 var _catalog: Catalog
 var _objects: OnlineObjects
 var _alliances: AllianceRpcs
+## The simulated players' attacks on players still to be fought, as calls found them: [war id, attack id] each. Not kept, since
+## the next look finds them again.
+var _battles: Array[Array] = []
 
 
 func _init(host: OnlineHost, catalog: Catalog, objects: OnlineObjects, alliances: AllianceRpcs) -> void:
@@ -139,46 +148,125 @@ func _unfinished(at: int) -> Array:
 	return ids
 
 
-## Closes a war that can be; "" or why it was not stored.
+## Enters what simulated players have done in a war by now, puts up for fighting what of it is a battle, and closes a war
+## that can be; "" or why something was not stored.
 func _move_on(war_id: String, by: String, at: int) -> String:
 	var war := _objects.read(WarRules.WAR, war_id, "")
-	if war.is_empty() or not WarRules.can_close(war, at):
+	if war.is_empty():
 		return ""
-	return _store(WarRules.close(war, _records(war), at), at, _alliances_in(war), by)
+	if bots != null:
+		var entered := WarRules.enter(war, bots.attacks(war, _alliances_in(war).map(alliance_of), at))
+		var refused := _store(entered, at)
+		if refused != "":
+			return refused
+		war = entered["war"]
+		for entry: Dictionary in war["attacks"]:
+			if entry["state"] == WarRules.DUE and not _battles.has([war_id, entry["attack_id"]]):
+				_battles.append([war_id, entry["attack_id"]])
+	return _store(WarRules.close(war, _records(war), at), at, _alliances_in(war), by) if WarRules.can_close(war, at) else ""
 
 
-## The alliances something may fall due for: those looking for a war.
-func _waiting() -> Array:
+## The alliances looking for a war.
+func _looking() -> Array:
 	return _host.storage.all(WarRules.RECORD).filter(func(object: Dictionary) -> bool:
 		return not (object["value"]["search"] as Dictionary).is_empty()).map(func(object: Dictionary) -> String: return object["key"])
 
 
+## The alliances something may fall due for: those looking for a war, and among simulated players those a player is in.
+func _waiting() -> Array:
+	var ids := {}
+	for id: String in _looking():
+		ids[id] = true
+	if bots != null:
+		for object: Dictionary in _host.storage.all(AllianceRules.MEMBER):
+			if object["value"]["alliance_id"] != "" and is_player(object["key"]):
+				ids[object["value"]["alliance_id"]] = true
+	return ids.keys()
+
+
 ## What is due for an alliance by `at`: {"at": when it fell due, "does": does(by: String, at: int) -> String, "" or why it was
-## not stored}, {} for nothing. A search ends when there are too few members for it, or meets an opponent.
+## not stored}, {} for nothing. A search ends when there are too few members for it or no player to fight it, or meets an
+## opponent, and a simulated leader begins one.
 func _due(alliance_id: String, at: int, from: int) -> Dictionary:
 	var alliance := _alliances.alliance_of(alliance_id)
 	var record := record_of(alliance_id)
-	if (record["search"] as Dictionary).is_empty():
-		# Ended, with its alliance perhaps, by another server since it was found.
+	if alliance.is_empty():
+		# Disbanded by another server since it was found.
 		return {}
-	var lapsed := WarRules.lapse(alliance, record, at)
-	if not (lapsed["writes"] as Array).is_empty():
-		return {"at": at, "does": func(by: String, now: int) -> String: return _store(lapsed, now, [alliance_id], by)}
-	var met := _opponent(record, at, from)
+	var stored := func(by: String, now: int, answer: Dictionary) -> String:
+		return answer["error"] if answer["error"] != "" else _store(answer, now, [alliance_id], by)
+	if (record["search"] as Dictionary).is_empty():
+		var war := war_of(record)
+		var begun := bots.start(self, alliance, record, at, from) if bots != null and (war.is_empty() or int(war["closed_at"]) > 0) else {}
+		return {} if begun.is_empty() else {"at": begun["at"], "does": stored.bind(WarRules.start(_catalog, begun["by"], alliance,
+			cards_of(alliance), record, war, begun["size"], begun["at"]))}
+	var ended := WarRules.lapse(alliance, record, at)
+	if (ended["writes"] as Array).is_empty() and not (alliance["members"] as Array).any(
+			func(entry: Dictionary) -> bool: return is_player(entry["user_id"])):
+		ended = WarRules.cancel(SimulatedWars.leader_of(alliance), alliance, record, at)
+	if not (ended["writes"] as Array).is_empty():
+		return {"at": at, "does": stored.bind(ended)}
+	var met := _opponent(alliance, record, at, from)
 	return {"at": met["at"], "does": _meet.bind(alliance_id, met)} if not met.is_empty() else {}
 
 
+## Whether a simulated player's attack on a player waits to be fought.
+func has_battles() -> bool:
+	return not _battles.is_empty()
+
+
+## Fights the next one, and stores its result and the battle at once. A host's own work (OnlineRpcs.work_raid), at `at`;
+## `stamp` is that of the rules it is played by.
+func work_battle(at: int, stamp: String) -> Dictionary:
+	var next: Array = _battles.pop_front()
+	_objects.begin(at)
+	var war := _objects.read(WarRules.WAR, next[0], "")
+	var due := (war.get("attacks", []) as Array).filter(func(entry: Dictionary) -> bool:
+		return entry["attack_id"] == next[1] and entry["state"] == WarRules.DUE)
+	if due.is_empty() or WarRules.phase(war, at) == WarRules.ENDED:
+		return OnlineHost.success()
+	var target: String = due[0]["target"]
+	var answer := WarRules.fight(_catalog, war, next[1], _frozen(war, target, at), OnlineRpcs.planet_seed(target),
+		SimulatedWars.seed_of(next[1]), stamp)
+	var refused := _store(answer, at, _alliances_in(war))
+	return OnlineHost.success() if refused == "" else OnlineHost.failure(refused, "a battle of a war could not be stored")
+
+
 ## Whom an alliance that is looking meets, and when: {"alliance_id", "at"}, {} for nobody yet. Another that is looking is met
-## as soon as both are.
-func _opponent(record: Dictionary, _at: int, from: int) -> Dictionary:
+## as soon as both are, and a simulated one when it answers, whichever is the earlier.
+func _opponent(alliance: Dictionary, record: Dictionary, at: int, from: int) -> Dictionary:
 	var others := []
-	for id: String in _waiting():
+	for id: String in _looking():
 		others.append({"record": record_of(id), "alliance": _alliances.alliance_of(id)})
 	var id := WarRules.opponent_of(record, others)
+	var met := {}
 	for other: Dictionary in others:
 		if id != "" and other["record"]["alliance_id"] == id:
-			return {"alliance_id": id, "at": maxi(from, maxi(int(record["search"]["at"]), int(other["record"]["search"]["at"])))}
-	return {}
+			met = {"alliance_id": id, "at": maxi(from, maxi(int(record["search"]["at"]), int(other["record"]["search"]["at"])))}
+	var answer := bots.answer(self, alliance, record, at, from) if bots != null else {}
+	return met if answer.is_empty() or not met.is_empty() and met["at"] <= answer["at"] else answer
+
+
+## The next thing to come in the war of a player's alliance at once, for whoever is building the game: an opponent for its
+## search, the battle, or the end of it. No RPC, so nothing a client sends leads here.
+func skip_now(user_id: String, at: int) -> Dictionary:
+	_objects.begin(at)
+	var alliance := _alliance_with(user_id)
+	if alliance.is_empty():
+		return _rejected(AllianceRules.ERR_NOT_MEMBER)
+	var record := record_of(alliance["alliance_id"])
+	var refused := ""
+	if not (record["search"] as Dictionary).is_empty():
+		var met := bots.answer(self, alliance, record, at, at, true) if bots != null else {}
+		if met.is_empty():
+			return _rejected(WarRules.ERR_NO_WAR)
+		refused = _meet(user_id, at, alliance["alliance_id"], met)
+	else:
+		var war := war_of(record)
+		if war.is_empty() or not WarRules.phase(war, at) in [WarRules.PREP, WarRules.BATTLE]:
+			return _rejected(WarRules.ERR_NO_WAR)
+		refused = _store(WarRules.skip(war, at), at, _alliances_in(war), user_id)
+	return OnlineHost.success() if refused == "" else OnlineHost.failure(refused, "the war changed meanwhile")
 
 
 ## A war between an alliance and the one it has met; "" or why it was not stored.
@@ -316,22 +404,38 @@ func ended(war: Dictionary, at: int) -> void:
 	_let_go(war["war_id"])
 
 
+## Lets go of every war that is nobody's anymore: the simulated world's upkeep, since nobody looks at one between alliances the
+## last player has left.
+func tidy() -> void:
+	for object: Dictionary in _host.storage.all(WarRules.WAR):
+		_let_go(object["key"])
+
+
 ## Lets go of a war's bases and battles once neither alliance is in it or was in it last, and of the war itself once it owes
-## nobody anything. Not while its result is to come, nor while an attack in it is open: closing either needs both.
+## nobody anything. Not while an attack in it is open or, for whoever is on a roster, its result is to come: closing either needs
+## both. An alliance no player is in has it only for as long as it is owed to somebody.
 func _let_go(war_id: String) -> void:
 	var war := _kept(WarRules.WAR, war_id)
-	if war.is_empty() or int(war["closed_at"]) == 0 or _alliances_in(war).any(func(id: String) -> bool: return _kept(WarRules.RECORD, id).get("war_id", "") == war_id) \
-			or (war["attacks"] as Array).any(func(entry: Dictionary) -> bool:
-				return _kept(AttackRules.ATTACKS, entry["attack_id"]).get("state", "") == AttackRules.OPEN):
+	if war.is_empty() or (war["attacks"] as Array).any(func(entry: Dictionary) -> bool:
+			return _kept(AttackRules.ATTACKS, entry["attack_id"]).get("state", "") == AttackRules.OPEN):
 		return
+	var people: Array = war["sides"][0]["roster"] + war["sides"][1]["roster"]
+	var is_owed := people.any(func(person: Dictionary) -> bool:
+		return (_kept(WarRules.MEMBER, person["user_id"], person["user_id"]).get("wars", []) as Array).has(war_id))
+	if is_owed and int(war["closed_at"]) == 0 or _alliances_in(war).any(func(id: String) -> bool: return _kept(WarRules.RECORD, id).get("war_id", "") == war_id and (is_owed
+			or (_kept(AllianceRules.ALLIANCE, id).get("members", []) as Array).any(
+				func(entry: Dictionary) -> bool: return is_player(entry["user_id"])))):
+		return
+	for id: String in _alliances_in(war):
+		var object := _host.storage.find(WarRules.RECORD, id, "")
+		if object.get("value", {}).get("war_id", "") == war_id:
+			# Named and not there, it would be taken for one that may be on, and keep the alliance out of every other.
+			_host.storage.put(WarRules.RECORD, id, "", (object["value"] as Dictionary).merged({"war_id": ""}, true),
+				HostStorage.READ_NONE, HostStorage.WRITE_NONE, "", object["update_time"])
 	for entry: Dictionary in war["attacks"]:
 		_objects.remove(AttackRules.ATTACKS, entry["attack_id"], "")
-	var is_owed := false
-	for side: Dictionary in war["sides"]:
-		for person: Dictionary in side["roster"]:
-			var user_id: String = person["user_id"]
-			_objects.remove(WarRules.BASE, WarRules.base_key(war_id, user_id), "")
-			is_owed = is_owed or (_kept(WarRules.MEMBER, user_id, user_id).get("wars", []) as Array).has(war_id)
+	for person: Dictionary in people:
+		_objects.remove(WarRules.BASE, WarRules.base_key(war_id, person["user_id"]), "")
 	if not is_owed:
 		_objects.remove(WarRules.WAR, war_id, "")
 
@@ -348,6 +452,24 @@ func record_of(alliance_id: String) -> Dictionary:
 	return record if not record.is_empty() else WarRules.new_record(alliance_id)
 
 
+## When an alliance came out of its last war and could look for another: at its end, or as the time of the last attack begun in it
+## was up. By the war alone, and not by when somebody had it closed.
+func free_at(record: Dictionary) -> int:
+	var at := int(record["idle_at"])
+	for entry: Dictionary in war_of(record).get("attacks", []):
+		at = maxi(at, int(entry["until"]))
+	return at
+
+
+## When a player of an alliance was last heard from, 0 for never.
+func seen_at(alliance: Dictionary) -> int:
+	var at := 0
+	for entry: Dictionary in alliance["members"]:
+		if is_player(entry["user_id"]):
+			at = maxi(at, int(_objects.read(AttackRules.GUARD, entry["user_id"], entry["user_id"]).get("last_seen", 0)))
+	return at
+
+
 ## The war that a record names, or the `war` of an attack in one; {} for none.
 func war_of(record: Dictionary) -> Dictionary:
 	return _objects.read(WarRules.WAR, record["war_id"], "") if record["war_id"] != "" else {}
@@ -361,8 +483,9 @@ func cards_of(alliance: Dictionary) -> Dictionary:
 	return cards
 
 
-func is_player(_user_id: String) -> bool:
-	return true
+## Whether a player is somebody, and not one of the simulated.
+func is_player(user_id: String) -> bool:
+	return bots == null or not SimulatedWorld.is_simulated({"user_id": user_id})
 
 
 func _alliance_with(user_id: String) -> Dictionary:

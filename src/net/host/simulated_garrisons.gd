@@ -2,8 +2,9 @@ class_name SimulatedGarrisons
 extends RefCounted
 ## The reinforcements that defend a simulated player's base (docs/reference/online.md, **The simulated world**), so a player
 ## who attacks one meets what they may meet at anybody's. A simulated player holds none: these are worked out as an attack on
-## them begins, from their id and the time alone, and are gone with it. So the same are met whenever it is asked in one
-## slot of time, and nothing of them is stored, brought to a raid or taken from a base.
+## them begins, and as a war freezes their base, from their id and the time alone. So the same are met whenever it is
+## asked in one slot of time. Nothing of them is in their own stored base, brought to a raid or taken from anybody; a
+## frozen base (`war_base`) has them, as it has those of any player.
 
 ## They hold the same all through a slot of time, and some in so many of a hundred slots.
 const SLOT_SECONDS := 28800

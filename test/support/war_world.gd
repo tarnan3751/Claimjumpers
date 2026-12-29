@@ -51,6 +51,17 @@ func frozen(war_id: String, user: String) -> Dictionary:
 	return stored("war_base", "%s:%s" % [war_id, user], "")
 
 
+## Something of the server's own, done as whatever runs the host has it done: work(at: int) -> Dictionary.
+func own(work: Callable) -> BackendResult:
+	return BackendResult.parse(host.run_own(work, at))
+
+
+## The war of a user's alliance moved on at once: "" or why not.
+func skip(user: String) -> String:
+	var skipped := own(func(now: int) -> Dictionary: return rpcs.wars.skip_now(user, now))
+	return "" if skipped.ok else skipped.message
+
+
 ## An attack whose result is put into the war behind the host's back.
 func hit(war_id: String, user: String, target: String, stars: int, destruction: int = 60) -> void:
 	var objects := OnlineObjects.new(host.storage)
@@ -84,3 +95,41 @@ func war_attack(user: String, war_id: String, target: String) -> Dictionary:
 	var settled := submit(user, ticket.payload, fight(ticket.payload))
 	assert(settled.ok, settled.message)
 	return settled.payload["outcome"]
+
+
+## Reinforcements in a user's base, as others' gifts would have left them, and its client told.
+func lend(user: String, count: int) -> void:
+	var objects := OnlineObjects.new(host.storage)
+	var held := objects.read("base", user, user)
+	var state_now := BaseState.from_dict(catalog, held)
+	var event := {"op": "reinforced", "from": "somebody", "units": {"melee": count}, "seq": state_now.online_seq + 1}
+	assert(state_now.apply(event, state_now.now) == "")
+	assert(objects.commit([{"collection": "base", "key": user, "user_id": user,
+		"value": BaseSnapshot.stored_state(state_now, held["rev"] + 1, held["device"])}], [{"user_id": user, "event": event}], at) == "")
+	assert(sync(user)["status"] == OnlineApi.OK)
+
+
+## Everything there is, to be put back (put_back) as often as it takes.
+func kept() -> Dictionary:
+	var saves := {}
+	for user: String in bases:
+		saves[user] = bases[user].to_dict()
+	return {"file": host.to_text(), "tokens": host._tokens, "saves": saves, "at": at, "asked": _asked}
+
+
+## The world as `whole` has it, on a host started from its file, among simulated players who raid nobody.
+func put_back(whole: Dictionary) -> void:
+	host = OnlineHost.from_dict(Backend.read_json(whole["file"], Backend.MAX_HOST_DEPTH))
+	host._tokens = whole["tokens"]
+	rpcs = OnlineRpcs.new(host, catalog)
+	fill()
+	rpcs.is_raider = Callable()
+	for user: String in whole["saves"]:
+		bases[user] = BaseState.from_dict(catalog, whole["saves"][user])
+	at = whole["at"]
+	_asked = whole["asked"]
+
+
+## A look that asks for nothing.
+func look() -> void:
+	host.answer(JSON.stringify({"token": "", "call": "nothing", "args": {}}), at)

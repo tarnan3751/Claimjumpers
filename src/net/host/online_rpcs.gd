@@ -34,9 +34,9 @@ var newcomers: Callable
 var missing_base: Callable
 ## Whether a player raids those who are away: called with their card. Without it nobody does.
 var is_raider: Callable
-## What reinforcements the server makes up for a player who is attacked: called with their card, their stored base and the
-## time, it gives what the base says of them as the attack begins, {} for nothing more. It is laid over a copy that is
-## not stored.
+## What reinforcements the server makes up for a player who is attacked or whose base a war freezes: called with their card,
+## their stored base and the time, it gives what the base says of them then, {} for nothing more. It is laid over a copy (_met):
+## their stored base has nothing of it, and a frozen one keeps it.
 var garrison_of: Callable
 ## The functions for alliances, on the same objects.
 var alliances: AllianceRpcs
@@ -75,7 +75,7 @@ func _init(host: OnlineHost, catalog: Catalog) -> void:
 	donations.close_late = _close_late
 	chat.units = donations.catch_up
 	wars = WarRpcs.new(host, catalog, _objects, alliances)
-	wars.base_at = _met
+	wars.base_at = _met.bind(true)
 	for id: String in ["base_sync", "targets_find", "target_scout", "attack_begin", "attack_submit", "replay_get"]:
 		host.add_rpc(id, _call.bind(id))
 
@@ -542,16 +542,18 @@ func _replay_get(user_id: String, body: Dictionary, at: int) -> Dictionary:
 
 # --- Raids by simulated players --------------------------------------------------
 
-## Whether a raid that a call found due waits to be fought.
+## Whether a raid that a call found due waits to be fought, or a simulated player's attack in a war.
 func has_raids() -> bool:
-	return not _raided.is_empty()
+	return not _raided.is_empty() or wars.has_battles()
 
 
 ## Fights the next raid due, and stores all of it at once: the attack closed, both bases, the shield, the
 ## points, the logs and the event, and how far the player's time away has gotten. So a host stopped at any
-## moment has the raid or has none of it, and works out the same one again. A host's own work
-## (OnlineHost.run_own).
+## moment has the raid or has none of it, and works out the same one again. With none due, the next battle of a war
+## (WarRpcs.work_battle). A host's own work (OnlineHost.run_own).
 func work_raid(now: int) -> Dictionary:
+	if _raided.is_empty():
+		return wars.work_battle(now, _stamp)
 	var user_id: String = _raided.pop_front()
 	_objects.begin(now)
 	var away := _read(AWAY, user_id, user_id)
@@ -783,11 +785,13 @@ func _base_of(user_id: String, at: int) -> Dictionary:
 	return _read(AttackRules.BASE, user_id, user_id)
 
 
-## The same as an attack that begins at `at` meets it: with what the server makes up of reinforcements.
-func _met(user_id: String, at: int) -> Dictionary:
+## The same as an attack that begins at `at` meets it: with what the server makes up of reinforcements. `is_member`: whether
+## they are taken for a member of an alliance whatever their card says, as they were when a war of theirs was met.
+func _met(user_id: String, at: int, is_member: bool = false) -> Dictionary:
 	var base := _base_of(user_id, at)
 	if not base.is_empty() and garrison_of.is_valid():
-		base.merge(garrison_of.call(_read(AttackRules.PLAYER, user_id, user_id), base, at), true)
+		var card := _read(AttackRules.PLAYER, user_id, user_id)
+		base.merge(garrison_of.call(card.merged({"alliance": {}}) if is_member else card, base, at), true)
 	return base
 
 

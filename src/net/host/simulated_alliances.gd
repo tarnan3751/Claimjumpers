@@ -40,6 +40,11 @@ func _init(catalog: Catalog) -> void:
 	_catalog = catalog
 
 
+## The id of the alliance `index`, from 0, of those made for an account.
+static func id_of(user_id: String, index: int) -> String:
+	return ("simulated:%s:%d" % [user_id, index]).md5_text()
+
+
 ## Makes an account's alliances, the first time.
 func settle(rpcs: AllianceRpcs, user_id: String, at: int) -> void:
 	if not _bots(rpcs, user_id).is_empty():
@@ -67,7 +72,7 @@ func settle(rpcs: AllianceRpcs, user_id: String, at: int) -> void:
 		var wanted := {"name": name, "open": OPEN[i],
 			"description": (DESCRIPTIONS[i] as String).left(int(rules["description_max"])),
 			"emblem": {"shape": rng.range_int(0, int(rules["emblem_shapes"]) - 1), "color": rng.range_int(0, int(rules["emblem_colors"]) - 1)}}
-		var id := ("simulated:%s:%d" % [user_id, i]).md5_text()
+		var id := id_of(user_id, i)
 		if rpcs.alliance_of(id).is_empty():
 			rpcs.store(AllianceRules.made(wanted, id, members, at), at)
 	_keep(rpcs, {"user_id": user_id, "alliance_id": "", "asks": 0, "next_at": 0}, at)

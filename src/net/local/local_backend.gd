@@ -168,12 +168,24 @@ func _put_to_work(job: Job) -> void:
 ## One raid on the player signed in, at once (OnlineRpcs.raid_now), in its turn among the requests. It
 ## crosses as a request does but for its latency and its faults.
 func raid_now() -> BackendResult:
+	return await _have_done(func(user_id: String, at: int) -> Dictionary: return _rpcs.raid_now(user_id, at))
+
+
+## The war of the player's alliance moved on at once (WarRpcs.skip_now), the same way; in a debug build alone.
+func skip_war() -> BackendResult:
+	if not OS.is_debug_build():
+		return BackendResult.failure(BackendResult.NOT_FOUND, "only a debug build skips")
+	return await _have_done(func(user_id: String, at: int) -> Dictionary: return _rpcs.wars.skip_now(user_id, at))
+
+
+## Has the server do something for the player signed in: work(user_id: String, at: int) -> Dictionary.
+func _have_done(work: Callable) -> BackendResult:
 	if _closed or _rpcs == null:
-		return BackendResult.failure(BackendResult.OFFLINE, "no players to raid")
+		return BackendResult.failure(BackendResult.OFFLINE, "no players here")
 	var job := Job.new()
 	var user_token := token
 	job.sent_frame = Engine.get_process_frames()
-	job.work = func(at: int) -> Dictionary: return _rpcs.raid_now(_host.user_of(user_token, at), at)
+	job.work = func(at: int) -> Dictionary: return work.call(_host.user_of(user_token, at), at)
 	_jobs.append(job)
 	set_process(true)
 	return await job.done
