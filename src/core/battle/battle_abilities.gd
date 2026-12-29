@@ -7,7 +7,7 @@ extends RefCounted
 ## a swarm heals every living unit within its radius each tick for its duration; an EMP burst
 ## disables every standing defense whose center is within its radius at once (BattleCombat.disable);
 ## a strike lands after its delay on every standing building and wall whose footprint is within its
-## radius, and on every living unit there too. The ability phase (tick) runs after the commands:
+## radius, and on every living unit there too, whosever it is. The ability phase (tick) runs after the commands:
 ## the strikes due land, in the order they were called, then the swarms heal, in the order they
 ## were cast. Swarms and strikes are held in lists sized at setup for every ability brought, so a
 ## tick allocates nothing.
@@ -165,8 +165,8 @@ func use(t: int, cell: Vector2i, now: int, events: BattleEvents) -> void:
 	events.add(BattleEvents.ABILITY, _t_source[t], 0, px, py, px, py, ends)
 
 
-## The ability phase of tick `now`: the strikes due land, then the swarms heal.
-func tick(now: int, events: BattleEvents) -> void:
+## The ability phase of tick `now`: the strikes due land, on `garrison` too (null for none), then the swarms heal.
+func tick(now: int, events: BattleEvents, garrison: BattleGarrison) -> void:
 	var kept := 0
 	for i: int in strike_count:
 		if _strike_land[i] > now:
@@ -178,7 +178,7 @@ func tick(now: int, events: BattleEvents) -> void:
 			_strike_source[kept] = _strike_source[i]
 			kept += 1
 			continue
-		_land(i, now, events)
+		_land(i, now, events, garrison)
 	strike_count = kept
 	kept = 0
 	for i: int in swarm_count:
@@ -197,8 +197,8 @@ func tick(now: int, events: BattleEvents) -> void:
 
 ## A strike lands: its damage to every standing building and wall whose footprint is within its
 ## radius (through the shields, as any damage), hidden ones too, traps left out; then to every
-## living unit within it.
-func _land(i: int, now: int, events: BattleEvents) -> void:
+## living unit within it, the attacker's and then the garrison's.
+func _land(i: int, now: int, events: BattleEvents, garrison: BattleGarrison) -> void:
 	var px := _strike_x[i]
 	var py := _strike_y[i]
 	var radius := _strike_radius[i]
@@ -218,6 +218,10 @@ func _land(i: int, now: int, events: BattleEvents) -> void:
 		var dy := _army.y[u] - py
 		if dx * dx + dy * dy <= r2 and _army.damage_unit(u, damage):
 			events.add(BattleEvents.DEATH, 0, u + 1, _army.x[u], _army.y[u], _army.x[u], _army.y[u], now)
+	if garrison != null:
+		for g: int in garrison.count:
+			if garrison.is_in_reach(g, px, py, radius):
+				garrison.damage_unit(g, damage, now, events)
 
 
 ## One tick of swarm i: its heal a second, a tick's share with the rest carried, to every living

@@ -174,11 +174,11 @@ func step() -> void:
 		command(next)
 	if _over:
 		return
-	abilities.tick(tick, events)
+	abilities.tick(tick, events, garrison)
 	_pass_on()
-	army.act(tick, combat, events)
+	army.act(tick, combat, events, garrison)
 	_pass_on()
-	army.aim_and_act(tick, combat, events)
+	army.aim_and_act(tick, combat, events, garrison)
 	_pass_on()
 	army.rebuild_buckets()
 	combat.tick(tick, events)
@@ -320,6 +320,8 @@ func unit_state(id: int) -> int:
 		return unit_state_now
 	if army.stun_until[u] > tick:
 		return BattleArmy.STUNNED
+	if unit_foe(id) != 0:
+		return BattleArmy.ATTACKING
 	if army.hold_until[u] > tick and unit_state_now == BattleArmy.WALKING:
 		return BattleArmy.HELD
 	return unit_state_now
@@ -336,9 +338,15 @@ func unit_target(id: int) -> int:
 ## The id of the unit of the other side it is fighting or going for; 0 for none, for one that has fallen, and for an id
 ## that is no unit's that has come out.
 func unit_foe(id: int) -> int:
-	if id <= GARRISON_IDS or id > GARRISON_IDS + garrison_count():
+	if garrison == null or id < 1:
 		return 0
-	var u := garrison.target[id - GARRISON_IDS - 1]
+	if id <= army.count:
+		var g := army.foe[id - 1]
+		return GARRISON_IDS + g + 1 if g >= 0 and garrison.state[g] != BattleArmy.DEAD else 0
+	var out := id - GARRISON_IDS - 1
+	if out < 0 or out >= garrison.count:
+		return 0
+	var u := garrison.target[out]
 	return u + 1 if u >= 0 and army.state[u] != BattleArmy.DEAD else 0
 
 

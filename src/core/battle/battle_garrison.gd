@@ -55,6 +55,11 @@ var _think_at: PackedInt32Array = PackedInt32Array()
 var _carry: PackedInt32Array = PackedInt32Array()
 var _paths: Array[PackedInt32Array] = []
 var _path_pos: PackedInt32Array = PackedInt32Array()
+## The box round those outside that stand, as they were at the end of the last tick, for is_near.
+var _left: int = 0
+var _top: int = 0
+var _right: int = 0
+var _bottom: int = 0
 
 ## The building they come out of, by index, -1 when the layout has none.
 var _home: int = -1
@@ -146,10 +151,60 @@ func tick(now: int, combat: BattleCombat, events: BattleEvents) -> void:
 		_come_out(now, combat, events)
 	if alive == 0:
 		return
+	var first := true
 	for g: int in count:
-		if state[g] != BattleArmy.DEAD:
-			_act(g, now, events)
+		if state[g] == BattleArmy.DEAD:
+			continue
+		_act(g, now, events)
+		_left = x[g] if first else mini(_left, x[g])
+		_top = y[g] if first else mini(_top, y[g])
+		_right = x[g] if first else maxi(_right, x[g])
+		_bottom = y[g] if first else maxi(_bottom, y[g])
+		first = false
 	_think(now)
+
+
+## Whether any unit may be within `reach` of a point: a first look, cheaper than asking for the nearest.
+func is_near(px: int, py: int, reach: int) -> bool:
+	return px + reach >= _left and px - reach <= _right and py + reach >= _top and py - reach <= _bottom
+
+
+## Whether unit g stands within `reach` of a point.
+func is_in_reach(g: int, px: int, py: int, reach: int) -> bool:
+	if state[g] == BattleArmy.DEAD:
+		return false
+	var dx := x[g] - px
+	var dy := y[g] - py
+	return dx * dx + dy * dy <= reach * reach
+
+
+## The standing unit of a class in `mask` nearest a point within `reach`, then the lowest index; -1 for none.
+func nearest_unit(px: int, py: int, reach: int, mask: int) -> int:
+	var best := -1
+	var best_d2 := reach * reach + 1
+	for g: int in count:
+		if state[g] == BattleArmy.DEAD or (cls[g] & mask) == 0:
+			continue
+		var dx := x[g] - px
+		var dy := y[g] - py
+		var d2 := dx * dx + dy * dy
+		if d2 < best_d2:
+			best = g
+			best_d2 = d2
+	return best
+
+
+## An attacker's hit on unit g: its damage, and with `splash` _splash_pct of it to every other unit of a class in `mask`
+## within that of g, as a defender's own hit does.
+func take_hit(g: int, damage: int, splash: int, mask: int, now: int, events: BattleEvents) -> void:
+	var px := x[g]
+	var py := y[g]
+	damage_unit(g, damage, now, events)
+	if splash <= 0:
+		return
+	for i: int in count:
+		if i != g and (cls[i] & mask) != 0 and is_in_reach(i, px, py, splash):
+			damage_unit(i, damage * _splash_pct / 100, now, events)
 
 
 ## Takes `amount` off a unit's hull.
@@ -580,7 +635,8 @@ func _resize(total: int) -> void:
 	_heap.resize(mini(cells, _search_cells) * 8 + 8)
 
 
-## Mixes everything of the garrison that changes in a battle into a state hash (BattleSim.state_hash).
+## Mixes everything of the garrison that changes in a battle into a state hash (BattleSim.state_hash), the attackers'
+## foes with it, so a battle without one has none of it.
 func hash_into(h: int) -> int:
 	for value: int in [count, alive, _called_at, _called_by, _cursor]:
 		h = BattleMath.mix(h, value)
@@ -594,4 +650,4 @@ func hash_into(h: int) -> int:
 		h = BattleMath.mix(h, path.size())
 		for i: int in path.size():
 			h = BattleMath.mix(h, path[i])
-	return h
+	return _army.hash_fight_into(h)

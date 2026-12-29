@@ -109,7 +109,7 @@ center.
 3. **The unit phase, first half** (`BattleArmy.act`), units in id order, a stunned one
    skipped: a unit with a target walks along its path (ground) or flies straight at it (air,
    not while held), and in reach attacks every `fire_ms`; a unit whose target has fallen drops
-   it and wants another.
+   it and wants another. A unit with a defender in reach fights it instead (**The garrison**).
 4. The falls of the first half are passed on: the field frees the cells and lifts the deploy
    zone, the reach maps forget the building, its loot share is taken. (The units' fallback
    counts drop the moment a building falls.)
@@ -201,7 +201,8 @@ found at last.
 - Ground units pick by path cost (**Pathing**), air units by straight distance to the footprint,
   ties to the lowest id. The air pick reads a list of each set's members built at setup, so it
   never looks at what a set leaves out (the walls and traps of `any`).
-- A unit keeps its target until it falls; defenses do not distract it. Units overlap freely.
+- A unit keeps its target until it falls; defenses do not distract it, and a defender in its reach only holds it up (**The
+  garrison**). Units overlap freely.
 - An air unit flies at its target's nearest point and stops in reach.
 
 **Defenses** hit the nearest unit of their `targets` class within `range_cells × 1000` of their
@@ -267,9 +268,21 @@ from where it stands; but not away from a target it reaches already.
 attacker, and at most one searches for a way, whose turn it is going round (`_cursor`). A unit that has to wait stands, or goes on
 the way it had.
 
-**Hits between units.** Its `damage` every `fire_ms`, in full to its target, whatever `damage_pct` says of buildings; and with
-`splash_units`, `splash_pct` of that to every other attacker it can hit within that distance of the target. The defenses and the
-traps know nothing of the garrison, and the Repair Swarm and the EMP Burst do nothing to it.
+**The attackers answer.** An attacking unit with a defender within its reach that its `targets` allows fights that one first: the
+nearest, then the lowest id, kept until it falls or is out of reach. It stands where it is meanwhile, whatever it was doing, and
+then goes on as if nothing had been: the building it is after, its path and its state wait untouched. **It has one rate of fire
+for both**: after a shot at a defender it owes its `fire_ms` before the next at anything, a building it has just reached or picked
+included, and after one at a building the same before a shot at a defender. The time owed runs down as it walks, flies or fights,
+and stands still only while it is stunned. Between two buildings nothing changes: a unit that reaches one fires at once. It does
+not go after a defender out of its reach, and one that `self_destruct`s, being for buildings, never turns. A unit without a foe
+looks for one every fifth tick, by its id, and only when the box round the defenders is in its reach, so a large army costs little
+more for a garrison.
+
+**Hits between units.** A unit's `damage` every `fire_ms`, in full to its target, whatever `damage_pct` says of buildings; and with
+`splash_units`, `splash_pct` of that to every other unit of the target's side that it can hit within that distance of the target. It is
+the same for both sides. An attacker's hit on a defender does nothing to a building beside it, nor the other way round. An Orbital
+Strike does its full damage to the defenders in its radius too. The defenses and the traps know nothing of the garrison, and the
+Repair Swarm and the EMP Burst do nothing to it.
 
 **The end** of a battle, its stars, its destruction and its loot do not depend on it: a battle with no attacker standing and nothing
 left to bring ends whoever is still outside, and 100% needs none of them fallen.
@@ -284,7 +297,7 @@ squared field units, as everywhere; the ms fields are floored to ticks (`ms / 50
 | --- | --- |
 | `swarm` (the Repair Swarm) | For `duration_ms / 50` ticks from its own, in each tick's ability phase, it heals every living unit, ground or air, within `radius_units` of its point by `heal_per_second × 50 / 1000`, the remainder carried per swarm from tick to tick as the shields' recharge is, up to the unit's hull. Swarms over one another each heal. |
 | `emp` (the EMP Burst) | At once, every standing defense (class `defense`: the guns, the gravity well, the EMP tower, the shield generator and the cloaked sentry; not traps) whose center is within `radius_units` is disabled until `tick + stun_ms / 50` (a later end kept): while disabled it skips the defense phase, so it neither reveals itself nor fires, its cooldown and target held as a stunned unit's; a shield generator neither recharges nor counts its delay, though its pool still absorbs. Shells already fired still land. |
-| `strike` (the Orbital Strike) | It lands `delay_ms / 50` ticks later, in that tick's ability phase: `damage` to every standing building whose footprint is within `radius_units` of its point, walls and hidden buildings included (a hidden one is not revealed by it), traps left out, through `damage_building`, so shields absorb it; then `damage` to every living attacking unit within the radius too, ground or air: a strike hurts the attacker's own units. Its falls are passed on before the unit phase. |
+| `strike` (the Orbital Strike) | It lands `delay_ms / 50` ticks later, in that tick's ability phase: `damage` to every standing building whose footprint is within `radius_units` of its point, walls and hidden buildings included (a hidden one is not revealed by it), traps left out, through `damage_building`, so shields absorb it; then `damage` to every living unit within the radius too, ground or air, the attacker's own as well as the garrison's. Its falls are passed on before the unit phase. |
 
 `BattleCombat.disabled_until` (per building) and the swarms and strikes of `BattleAbilities`
 (fixed lists sized at setup for every ability brought) are the only state the abilities add; a

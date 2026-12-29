@@ -243,6 +243,12 @@ func test_a_foe_is_a_living_unit() -> void:
 		assert_eq(sim.unit_foe(id), 0, "%d" % id)
 	sim.army.damage_unit(0, 1000)
 	assert_eq([sim.garrison.target[0], sim.unit_foe(FIRST)], [0, 0], "dead, and not yet noticed")
+	var other := _battle([["hangar", 9, 9]], {"hunter": 1}, [Fixtures.deploy(0, "hunter", 8, 7)], {"melee": 1})
+	while other.unit_foe(1) == 0 and other.tick < 100:
+		other.step()
+	assert_eq(other.unit_foe(1), FIRST)
+	other.garrison.damage_unit(0, 1000, 0, other.events)
+	assert_eq([other.army.foe[0], other.unit_foe(1), other.unit_foe(FIRST)], [0, 0, 0], "the same the other way")
 
 
 func test_targets_decide_who_fights_whom() -> void:
@@ -293,7 +299,9 @@ func test_a_splash_does_half_beside_its_target() -> void:
 	var sim := _battle([["hangar", 9, 9]], {"hunter": 4}, [Fixtures.deploy(0, "hunter", 7, 6), Fixtures.deploy(0, "hunter", 7, 6),
 		Fixtures.deploy(0, "hunter", 7, 6), Fixtures.deploy(0, "hunter", 15, 6)], {"bomber": 1})
 	sim.army._t_speed.fill(0)
-	while sim.tick < 200 and _events(sim, BattleEvents.UNIT_FIGHT).is_empty():
+	sim.army._t_damage.fill(0)
+	sim.step()
+	while sim.tick < 200 and sim.unit_hp(1) == 1000:
 		sim.step()
 	assert_eq([sim.unit_hp(1), sim.unit_hp(2), sim.unit_hp(3), sim.unit_hp(4)], [900, 950, 950, 1000])
 
@@ -304,6 +312,7 @@ func test_traps_and_defenses_ignore_it() -> void:
 		["mine", 9, 8], ["mine", 10, 8], ["mine", 8, 8], ["mine", 8, 9], ["mine", 11, 8], ["throw_trap", 9, 7], ["air_mine", 10, 7]]
 	var sim := _battle(buildings, {"drone": 1}, [Fixtures.deploy(0, "drone", 9, 5)], {"gunner": 2, "melee": 2})
 	sim.army._t_hp.fill(100000)
+	sim.army._t_damage.fill(0)
 	for i: int in 200:
 		sim.step()
 	assert_eq([sim.garrison_count(), sim.garrison_alive()], [4, 4])
@@ -311,6 +320,195 @@ func test_traps_and_defenses_ignore_it() -> void:
 		assert_eq(sim.unit_hp(id), sim.unit_max_hp(id), sim.unit_type(id))
 	for id: int in [7, 8, 9, 10, 11]:
 		assert_false(sim.is_destroyed(id), "a mine under a defender's feet")
+
+
+func test_an_attacker_turns_and_goes_back() -> void:
+	# A hunter walks to the hangar and meets a melee at its door: it stops where it is, kills it, and walks on.
+	var sim := _battle([["hangar", 9, 9]], {"hunter": 1}, [Fixtures.deploy(0, "hunter", 4, 9)], {"melee": 1})
+	while sim.tick < 400 and sim.garrison_count() == 0 or sim.unit_foe(1) == 0 and sim.tick < 400:
+		sim.step()
+	assert_eq([sim.unit_foe(1), sim.unit_foe(FIRST), sim.unit_state(1), sim.unit_target(1)],
+		[FIRST, 1, BattleArmy.ATTACKING, 1], "on the melee, the hangar still its target")
+	assert_eq(sim.building_hp(1), 200)
+	var at := sim.unit_position(1)
+	var hits := 1 if not _events(sim, BattleEvents.UNIT_FIGHT).is_empty() else 0
+	while sim.unit_state(FIRST) != BattleArmy.DEAD and sim.tick < 800:
+		sim.step()
+		assert_eq(sim.unit_position(1), at, "it stands and fights")
+		hits += _events(sim, BattleEvents.UNIT_FIGHT).count([1, FIRST])
+		if sim.unit_state(FIRST) == BattleArmy.DEAD:
+			assert_eq(_events(sim, BattleEvents.DEATH), [[0, FIRST]])
+	assert_eq([hits, sim.unit_foe(1), sim.garrison_alive(), sim.garrison_count()], [4, 0, 0, 1], "100 at 30 a hit")
+	sim.step()
+	assert_eq(sim.unit_state(1), BattleArmy.WALKING)
+	assert_true(sim.unit_position(1) != at, "and goes on")
+	assert_true(sim.garrison_count() == 1)
+	sim.run_to_end()
+	assert_true(sim.is_destroyed(1))
+	assert_eq(sim.result()["garrison_lost"], {"melee": 1})
+
+
+func test_a_shot_at_a_defender_is_owed_before_one_at_a_building() -> void:
+	# A drone (interval 20 ticks) that has yet to reach the hangar kills a lone melee on its way there, and arrives sooner
+	# than it may fire again. A bomber's interval is 60.
+	for unit: Array in [["drone", 20], ["bomber", 60]]:
+		var sim := _battle([["hangar", 9, 9]], {unit[0]: 1}, [Fixtures.deploy(0, unit[0], 9, 5)], {"melee": 1})
+		var shots: Array[int] = []
+		var kinds: Array[int] = []
+		while kinds.count(BattleEvents.UNIT_HIT) < 2 and sim.tick < 400:
+			if sim.garrison_count() == 1 and sim.garrison_alive() == 1:
+				sim.garrison.hp[0] = 1
+			sim.step()
+			for kind: int in [BattleEvents.UNIT_FIGHT, BattleEvents.UNIT_HIT]:
+				for hit: Array in _events(sim, kind):
+					if hit[0] == 1:
+						shots.append(sim.tick)
+						kinds.append(kind)
+		assert_eq(kinds, [BattleEvents.UNIT_FIGHT, BattleEvents.UNIT_HIT, BattleEvents.UNIT_HIT] as Array[int], unit[0])
+		assert_eq([shots[1] - shots[0], shots[2] - shots[1]], [unit[1], unit[1]], unit[0])
+
+
+func test_killing_the_last_defender_is_all_a_unit_does_that_tick() -> void:
+	# The drone is deployed with the hangar in reach on the tick it looks for a foe, so it would fire at both.
+	var sim := _battle([["hangar", 9, 9]], {"drone": 1}, [Fixtures.deploy(5, "drone", 8, 7)], {"melee": 1})
+	# The melee is called out by hand, before the drone comes.
+	sim.garrison._called_at = 0
+	sim.garrison._called_by = 0
+	sim.step()
+	sim.garrison.hp[0] = 1
+	var hits := 0
+	while sim.garrison_alive() > 0 and sim.tick < 60:
+		sim.step()
+		hits = _events(sim, BattleEvents.UNIT_FIGHT).count([1, FIRST])
+	assert_eq([hits, _events(sim, BattleEvents.UNIT_HIT), sim.building_hp(1)], [1, [], 200], "at tick %d" % sim.tick)
+	sim.step()
+	assert_eq([sim.unit_foe(1), sim.unit_target(1), sim.building_hp(1)], [0, 1, 200], "back to the hangar")
+
+
+func test_time_owed_runs_down_on_the_way() -> void:
+	# A hunter (interval 40 ticks) kills one melee, walks on for 45 and then has another beside it: it fires on its turn.
+	var sim := _battle([["silo", 0, 0], ["hangar", 9, 9]], {"hunter": 1}, [Fixtures.deploy(0, "hunter", 9, 6)], {"melee": 2})
+	sim.garrison._t_speed.fill(0)
+	sim.garrison._t_damage.fill(0)
+	while sim.garrison_count() < 2:
+		sim.step()
+	sim.garrison.x[1] = 19500
+	sim.garrison.y[1] = 19500
+	sim.garrison.x[0] = sim.unit_position(1).x
+	sim.garrison.y[0] = sim.unit_position(1).y
+	sim.garrison.hp[0] = 1
+	while sim.garrison_alive() == 2 and sim.tick < 100:
+		sim.step()
+	assert_eq(sim.garrison_alive(), 1)
+	var at := sim.unit_position(1)
+	for i: int in 45:
+		sim.step()
+	assert_true(sim.unit_position(1) != at, "it walked")
+	sim.garrison.x[1] = sim.unit_position(1).x
+	sim.garrison.y[1] = sim.unit_position(1).y
+	sim.step()
+	var waited := 0
+	while sim.unit_hp(FIRST + 1) == 100 and waited < 100:
+		sim.step()
+		waited += 1
+	assert_true(waited <= BattleArmy.FOE_TICKS, "%d ticks" % waited)
+
+
+func test_nobody_fires_faster_for_a_garrison() -> void:
+	# In a whole battle, no unit of either side fires twice within its interval when one of the two shots was at a unit.
+	var sim := BattleSim.create(Fixtures.battle_catalog(), _rich_setup())
+	var last := {}
+	var checked := 0
+	while not sim.is_over():
+		sim.step()
+		for i: int in sim.events.count:
+			var kind := sim.events.kind[i]
+			if kind != BattleEvents.UNIT_HIT and kind != BattleEvents.UNIT_FIGHT:
+				continue
+			var id := sim.events.source[i]
+			var fought := kind == BattleEvents.UNIT_FIGHT
+			if last.has(id) and (fought or last[id][1]):
+				var level := 2 if id > BattleSim.GARRISON_IDS and sim.unit_type(id) == "melee" else 1
+				var interval := int(sim.catalog.unit_level_stats(sim.unit_type(id), level)["fire_ms"]) / 50
+				assert_true(sim.tick - int(last[id][0]) >= interval, "%d at %d and %d" % [id, last[id][0], sim.tick])
+				checked += 1
+			last[id] = [sim.tick, fought]
+	assert_true(checked > 20, "%d pairs" % checked)
+
+
+func test_an_attacker_answers_only_whom_it_can() -> void:
+	# A drone over a melee, which hits the ground only; and a breaker, which has eyes for its wall.
+	for unit: String in ["melee", "breaker"]:
+		var sim := _battle([["hangar", 9, 9], ["wall", 3, 3]], {unit: 1}, [Fixtures.deploy(0, unit, 7, 6)], {"drone": 1})
+		sim.army._t_hp.fill(100000)
+		sim.army._t_speed.fill(0)
+		for i: int in 60:
+			sim.step()
+			assert_eq(sim.unit_foe(1), 0, unit)
+		assert_true(sim.unit_hp(1) < 100000, "the drone is at it")
+		assert_eq(sim.unit_hp(FIRST), 50)
+
+
+func test_a_stunned_attacker_does_not_answer() -> void:
+	var sim := _battle([["hangar", 9, 9]], {"hunter": 1}, [Fixtures.deploy(0, "hunter", 7, 7)], {"melee": 1})
+	sim.step()
+	sim.army.stun(0, 100)
+	while sim.tick < 99:
+		sim.step()
+		assert_eq(sim.unit_state(1), BattleArmy.STUNNED)
+	assert_eq(sim.unit_hp(FIRST), 100)
+	for i: int in 10:
+		sim.step()
+	assert_true(sim.unit_hp(FIRST) < 100)
+
+
+func test_an_attackers_splash_does_half_beside_its_target() -> void:
+	# A bomber (100, splash 1000) over three hunters at the door; the hangar beside them takes none of it.
+	var sim := _battle([["hangar", 9, 9]], {"bomber": 1}, [Fixtures.deploy(0, "bomber", 8, 7)], {"hunter": 3})
+	sim.garrison._t_speed.fill(0)
+	sim.garrison._t_damage.fill(0)
+	sim.army._t_speed.fill(0)
+	while sim.garrison_count() < 3:
+		sim.step()
+	# Held to the door, and the bomber put over them.
+	sim.army.x[0] = sim.unit_position(FIRST).x
+	sim.army.y[0] = sim.unit_position(FIRST).y
+	while sim.unit_hp(FIRST) == 1000 and sim.tick < 200:
+		sim.step()
+	assert_eq([sim.unit_hp(FIRST), sim.unit_hp(FIRST + 1), sim.unit_hp(FIRST + 2)], [900, 950, 950])
+	assert_eq(sim.building_hp(1), 200)
+
+
+func test_a_strike_hits_and_a_swarm_does_not_heal() -> void:
+	# The hunter outside the strike's radius; the strike (100) falls on the door, where the garrison stands.
+	var sim := _battle([["hangar", 9, 9]], {"drone": 1}, [Fixtures.deploy(0, "drone", 6, 9),
+		{"op": "ability", "tick": 12, "ability": "strike", "cell": [8, 9]},
+		{"op": "ability", "tick": 30, "ability": "swarm", "cell": [8, 9]}], {"hunter": 2, "melee": 1}, {"strike": 1, "swarm": 1})
+	sim.army._t_hp.fill(100000)
+	sim.army._t_speed.fill(0)
+	sim.army._t_damage.fill(0)
+	while sim.tick < 23:
+		sim.step()
+	assert_eq([sim.garrison_count(), sim.garrison_alive()], [3, 2], "the melee, with 100, fell")
+	assert_eq([sim.unit_hp(FIRST), sim.unit_hp(FIRST + 1), sim.unit_state(FIRST + 2)], [900, 900, BattleArmy.DEAD])
+	sim.garrison._t_speed.fill(0)
+	while sim.tick < 60:
+		sim.step()
+	assert_eq(sim.unit_hp(FIRST), 900, "the swarm heals the attacker's alone")
+	sim.command({"op": "surrender"})
+	assert_eq(sim.result()["garrison_lost"], {"melee": 1})
+
+
+func test_the_garrison_hash_is_pinned() -> void:
+	# Pinned values, as test_battle_sim's: only a change to what a garrison does may move them, under a brief that says
+	# so, and BattleSim.RULES_VERSION goes up with it.
+	var sim := BattleSim.create(Fixtures.battle_catalog(), _rich_setup())
+	var chain := 2166136261
+	while not sim.is_over():
+		sim.step()
+		chain = BattleMath.mix(chain, sim.state_hash())
+	assert_true(sim.garrison_alive() < sim.garrison_count(), "some fell")
+	assert_eq([sim.tick, sim.state_hash(), chain], [568, 2585192688, 1969860112])
 
 
 func test_the_battle_ends_with_defenders_standing() -> void:

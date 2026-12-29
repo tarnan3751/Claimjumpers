@@ -13,6 +13,9 @@ extends RefCounted
 ## between them): a unit with a target walks or flies (a held unit does not) toward it and
 ## attacks it once in reach, every fire_ms; a unit whose target has fallen, or that has none,
 ## gets one and acts at once. Units go in id order in each half, and a stunned unit does nothing.
+##
+## Against a garrison (BattleGarrison) a unit with a defender in reach fights that one first (_fight), and then goes on
+## with its building where it was: its target, its path and its state wait for it untouched.
 
 const IDLE := 0
 const WALKING := 1
@@ -25,6 +28,8 @@ const HELD := 5
 const TICK_MS := 50
 ## No unit's reach is shorter than this, so a cell orthogonally next to a footprint is in reach.
 const MIN_REACH := 500
+## A unit with no foe looks for one every so many ticks, a share of the army each tick.
+const FOE_TICKS := 5
 ## Unit buckets for the defenses' nearest-unit search: cells per side.
 const BUCKET_CELLS := 4
 
@@ -63,6 +68,14 @@ var state: PackedInt32Array = PackedInt32Array()
 ## Building index, -1 for none.
 var target: PackedInt32Array = PackedInt32Array()
 var cooldown: PackedInt32Array = PackedInt32Array()
+## The defender it is fighting, by its index in the garrison, -1 for none.
+var foe: PackedInt32Array = PackedInt32Array()
+## In a battle with a garrison, the time in ms a unit owes before a shot at a defender, for its last shot at anything
+## (_ready_in), and before one at a building, for its last at a defender (_owed). They run down every tick but a stunned
+## unit's, whatever it does meanwhile, where `cooldown` is put back to 0 as a unit reaches a building. Without a garrison
+## neither holds anything up.
+var _ready_in: PackedInt32Array = PackedInt32Array()
+var _owed: PackedInt32Array = PackedInt32Array()
 ## The unit is stunned (held) while the tick is below this.
 var stun_until: PackedInt32Array = PackedInt32Array()
 var hold_until: PackedInt32Array = PackedInt32Array()
@@ -153,6 +166,9 @@ func setup(catalog: Catalog, army: Dictionary, unit_levels: Dictionary) -> Strin
 	state.resize(total)
 	target.resize(total)
 	cooldown.resize(total)
+	foe.resize(total)
+	_ready_in.resize(total)
+	_owed.resize(total)
 	stun_until.resize(total)
 	hold_until.resize(total)
 	_carry.resize(total)
@@ -198,6 +214,9 @@ func deploy(t: int, cell: Vector2i) -> int:
 	state[u] = IDLE
 	target[u] = -1
 	cooldown[u] = 0
+	foe[u] = -1
+	_ready_in[u] = 0
+	_owed[u] = 0
 	stun_until[u] = 0
 	hold_until[u] = 0
 	_carry[u] = 0
@@ -232,13 +251,20 @@ static func target_mask(catalog: Catalog, unit: String) -> int:
 
 
 ## The unit phase's first half: every unit that has a target, in id order and unless stunned,
-## walks, flies or attacks; one whose target has fallen drops it and wants another. BattleSim
+## walks, flies or attacks; one whose target has fallen drops it and wants another. A unit with one of
+## `garrison` (null for none) to fight does that instead, whether it has a target or not. BattleSim
 ## then passes the falls on, so the second half's searches see them.
-func act(tick: int, combat: BattleCombat, events: BattleEvents) -> void:
+func act(tick: int, combat: BattleCombat, events: BattleEvents, garrison: BattleGarrison) -> void:
 	for u: int in count:
 		var now_state := state[u]
 		if now_state == DEAD or stun_until[u] > tick:
 			continue
+		if garrison != null:
+			_ready_in[u] = maxi(0, _ready_in[u] - TICK_MS)
+			_owed[u] = maxi(0, _owed[u] - TICK_MS)
+			# One whose foe was the last outside is asked once more, to let go of it.
+			if (garrison.alive > 0 or foe[u] >= 0) and _fight(u, tick, garrison, events):
+				continue
 		var aim := target[u]
 		# Most ticks of an attacking unit only count its cooldown down.
 		if now_state == ATTACKING and cooldown[u] > TICK_MS and _down[aim] == 0:
@@ -262,8 +288,9 @@ func act(tick: int, combat: BattleCombat, events: BattleEvents) -> void:
 ## beginning one while nothing is in flight and the budget lasts. A search the budget cuts short
 ## goes on next tick, and the units asking for it wait; one whose set has nothing standing left is
 ## dropped instead, since it could only settle every cell it reaches for nothing, and the units
-## that asked for it ask again.
-func aim_and_act(tick: int, combat: BattleCombat, events: BattleEvents) -> void:
+## that asked for it ask again. A unit that has fought a defender this tick, whether that one
+## still stands or not, waits with its own.
+func aim_and_act(tick: int, combat: BattleCombat, events: BattleEvents, garrison: BattleGarrison) -> void:
 	_share_count = 0
 	var budget := _search_cells
 	if _pathing.searching and _standing[_pathing.map_set(_pathing.search_map)] == 0:
@@ -273,7 +300,7 @@ func aim_and_act(tick: int, combat: BattleCombat, events: BattleEvents) -> void:
 		if not _pathing.searching:
 			_share_search()
 	for u: int in count:
-		if _wants[u] == 0 or state[u] == DEAD or stun_until[u] > tick:
+		if _wants[u] == 0 or state[u] == DEAD or stun_until[u] > tick or (garrison != null and foe[u] >= 0):
 			continue
 		if cls[u] == BattleLayout.AIR:
 			_aim_air(u)
@@ -281,6 +308,35 @@ func aim_and_act(tick: int, combat: BattleCombat, events: BattleEvents) -> void:
 			budget = _aim_ground(u, budget)
 		if _wants[u] == 0 and target[u] >= 0 and _down[target[u]] == 0:
 			_act(u, tick, combat, events)
+
+
+## Unit u's part in the fight with the garrison this tick, whether it has one. It keeps the foe it has while that one
+## stands within its reach, and else looks for the nearest there that it can hit, on its turn (FOE_TICKS). It fires
+## once it owes no time for its last shot, at a building or a defender, and owes its own before the next at either; what
+## is left of its cooldown for its building runs down meanwhile.
+func _fight(u: int, tick: int, garrison: BattleGarrison, events: BattleEvents) -> bool:
+	var t := unit_type[u]
+	var mask := _t_mask[t]
+	if mask == 0:
+		return false
+	var reach := _t_reach[t]
+	var g := foe[u]
+	if g >= 0 and not garrison.is_in_reach(g, x[u], y[u], reach):
+		g = -1
+	if g < 0 and (tick + u) % FOE_TICKS == 0 and garrison.is_near(x[u], y[u], reach):
+		g = garrison.nearest_unit(x[u], y[u], reach, mask)
+	foe[u] = g
+	if g < 0:
+		return false
+	if cooldown[u] > 0:
+		cooldown[u] -= TICK_MS
+	if _ready_in[u] > 0:
+		return true
+	_ready_in[u] = _t_fire_ms[t]
+	_owed[u] = _t_fire_ms[t]
+	events.add(BattleEvents.UNIT_FIGHT, u + 1, BattleSim.GARRISON_IDS + g + 1, x[u], y[u], garrison.x[g], garrison.y[g], tick)
+	garrison.take_hit(g, _t_damage[t], _t_splash[t], mask, tick, events)
+	return true
 
 
 ## One unit's move or attack this tick.
@@ -402,6 +458,7 @@ func rebuild_buckets() -> void:
 func _kill(u: int) -> void:
 	state[u] = DEAD
 	target[u] = -1
+	foe[u] = -1
 	alive -= 1
 
 
@@ -599,9 +656,12 @@ func _attack(u: int, tick: int, combat: BattleCombat, events: BattleEvents) -> v
 		cooldown[u] -= TICK_MS
 		if cooldown[u] > 0:
 			return
+	if _owed[u] > 0:
+		return
 	var t := unit_type[u]
 	var aim := target[u]
 	cooldown[u] += _t_fire_ms[t]
+	_ready_in[u] = _t_fire_ms[t]
 	events.add(BattleEvents.UNIT_HIT, u + 1, _layout.ids[aim], x[u], y[u], _layout.cx[aim],
 		_layout.cy[aim], tick)
 	var damage := _t_damage[t]
@@ -622,6 +682,15 @@ func _attack(u: int, tick: int, combat: BattleCombat, events: BattleEvents) -> v
 		hp[u] = 0
 		_kill(u)
 		events.add(BattleEvents.DEATH, 0, u + 1, x[u], y[u], x[u], y[u], tick)
+
+
+## Mixes what the fight with a garrison keeps of each unit into a state hash (BattleGarrison.hash_into), apart from
+## hash_into, so that a battle without a garrison has none of it.
+func hash_fight_into(h: int) -> int:
+	for u: int in count:
+		for value: int in [foe[u], _ready_in[u], _owed[u]]:
+			h = BattleMath.mix(h, value)
+	return h
 
 
 ## Mixes everything of the army that changes in a battle into a state hash (BattleSim.state_hash).
