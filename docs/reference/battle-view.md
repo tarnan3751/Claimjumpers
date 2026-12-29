@@ -458,18 +458,46 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   tall top-level anti-air guns look up at them), over the walls and most roofs: a lift on its
   instance's transform (`_altitude`, the target less the model's own middle), so its sockets
   (`socket_point`), its aim point, its bar, its shadow, its bank and its
-  shots go with it; `rest_point(id)` is its middle as built, unlifted, where its death's effects go. It appears at that height and its death spirals down from it to the ground over
+  shots go with it; `rest_point(id)` is its middle as built, without that lift, where its death's effects go. It appears at that height and its death spirals down from it to the ground over
   the same 0.6 s. Ground units, the hover tank included, keep their built height; outside a battle
   (the gallery, the cards) nothing is lifted. The sim is 2D and untouched.
 - **Throws**: a unit a grav trap throws flies from where it stood to where it landed on an arc
   `THROW_HEIGHT` high over `THROW_SECONDS`.
-- **Health bars**: a damaged unit carries a cyan bar over its head, its fill easing toward the
+- **Health bars**: a damaged unit carries a cyan bar (a garrison's red) over its head, its fill easing toward the
   hull left.
 - **The far version**: from camera size `FAR_ZOOM` (20) out, the MultiMeshes draw each type's far
   version (`UnitModels.meshes(type, tier, true)`: the model built at `LowPolyMesh.detail` 0.5, its
   round parts with half their sides and rings and smoothed to 65 degrees), about half the
   triangles, where a unit is a few dozen pixels tall. Every instance of a MultiMesh is drawn wherever
   the camera looks, so a full army in its near version would take the battle over the Cost ceilings.
+
+## The garrison
+
+The units others gave the defender, which come out of the Alliance Beacon when the attackers are near (`battle.md`, **The
+garrison**), are drawn by a second `BattleUnits` (`BattleView.garrison`, null in a battle whose setup has none), made with
+`defending` and in the tiers of the defender's levels. All **Units** says holds for them. An event, a hit or a death that names a unit
+goes to the one of the two whose id it is (`_side`: an id above `BattleSim.GARRISON_IDS` is the garrison's). They look the same in
+every mode, an attack, its replay and a defense's.
+
+- **Hidden until they come out.** The attacker's game has the garrison in its setup, and nothing on the screen may tell of it: no
+  count, no mark on the Beacon. A unit is drawn from the step it comes out in. `SORTIE` then flashes a small red ring on the
+  Beacon's head (`_sortie`: `SORTIE_RING`, 0.25 of its footprint in radius, for `SORTIE_SECONDS`, 0.22, over before the next), and the unit sounds as any deployed.
+- **The ring.** Each that stands has a level ring under it in the defenses' red (`MaterialKit.DEFENSE`) between two edges of ink, which
+  part it from ground of any color, a red one too: `BattleEffects.mark`, one opaque MultiMesh of `BattleSim.MAX_GARRISON`, added anew each frame
+  as the health bars are and handed over when one moved. It is `MARK_SHARE` (1.35) times half its model's width and length on average, from `MARK_LEAST` to
+  `MARK_MOST`, `MARK_UP` (0.04) over the ground, each a hair higher than the last so two that cross never fight for one depth. An
+  aircraft's hangs `MARK_UNDER` (0.12) under its hull: on the ground, four units below, it would lie behind the roofs and read as another's.
+  It goes as the unit falls.
+- **The bars.** Its health bar is the same red, the attackers' cyan. No unit's colors are changed, so a type is one mesh on either side.
+- **Over the walls.** One on the ground crosses the base's own walls: it is lifted to the wall's own height over its cell, rising and
+  coming down over the last `WALL_RISE` (0.35) before it (`_over_walls`, from the standing walls by cell), its ring, bar and aim point with it.
+  It comes down at `WALL_FALL` (6 a second) at most, so one whose wall is destroyed under it drops to the ground over about 0.2 s. One that
+  dies up there falls on the wall, and its dust, blast, smoke and glow are drawn at that height (`standing_height(id)`).
+- **The fight.** `UNIT_FIGHT`, of either side, is a blow or a shot as `UNIT_HIT` is, aimed at the other unit's middle where it is as the
+  shot leaves, which flashes and flinches as one hit by a defense does. An attacker that is on a unit (`unit_foe`) turns to it and
+  aims; once it is on none it turns back to its building.
+
+The rings are one draw and each type three, as an attacker's (**Cost**).
 
 ## Shots and impacts
 
@@ -491,6 +519,8 @@ flickers or fades and once more after:
 | Event | Drawn as |
 | --- | --- |
 | `UNIT_HIT` | by the unit's record: a blow (the brawler's), landing `PUNCH_DELAY` (60 ms) later at the fist that throws it (`muzzle`, or `muzzle_2` on an odd blow by its drawn state's parity, `BattleUnits.socket_point`): a ring `PUNCH_RING` (1.5) times its record's impact size, sparks, a short white flash and dust, the building flashed and shaken; the breacher's charge going off at the building's near face on the sim's tick, its dive onto it timed from the sim's steps to end on that tick (**Units**), so its walls fall with its blast, its fireball standing off it by its radius (its record's blast, with debris); any other a shot through `BattleUnits.shoot` (**Units**) aimed at the building's near face (`HIT_FACE`, 0.48 of its footprint from its center toward the unit, `HIT_HEIGHT` up; a bomb lower), flashing and shaking the building when it arrives |
+| `UNIT_FIGHT` | the same between two units, aimed at the other's middle (**The garrison**) |
+| `SORTIE` | a small red ring flashing on the Beacon's head as a unit of the garrison comes out (**The garrison**) |
 | `SHOT` | the defense's record's projectile from its next muzzle socket, held until its head faces the unit (**Aim and muzzles**), or from its center `MUZZLE_SHARE` of its height up when it has no socket, to the unit, flashing it on arrival; a shot that stuns (the EMP tower's) leaves the unit crackling yellow for the defense's `stun_ms` from when its pulse arrives |
 | `SHELL`, `SHELL_LAND` | the record's projectile (the mortar's plasma, the orbital cannon's comet) on an arc landing where the sim aimed it when it lands; its impact as wide as the splash |
 | `HOLD` | a violet pull round the gravity well, half its range but no wider than twice its plinth's glow, and its vortex from it to each unit of its targets' class in its reach, held `hold_ms` (**Vortices**) |

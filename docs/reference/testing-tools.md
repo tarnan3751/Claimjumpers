@@ -124,7 +124,8 @@ center of the window) and frame a subject with `frame_world(main, size, world_po
 `scenarios/battle.gd` runs a scripted attack with an Orbital Strike on the template base through
 the battle sim, headless, and applies its result to a copy of the base (`battle.md`, **Tools**);
 `scenarios/battle_view.gd` runs the same army, without the strike, through the battle view on the
-Practice raid, measures its cost and checks its result against a headless run (`battle-view.md`).
+Practice raid, measures its cost and checks its result against a headless run (`battle-view.md`);
+`scenarios/garrison.gd` has a garrison come out and fight there, seen in the attack and in its replay.
 `scenarios/profile.gd` is the performance profile: the template base at three zooms, the system map,
 the training panel and a full practice raid at two ticks, each sampled for its frame's parts, the
 render monitors and the CPU time a frame of each system `Profile` (`src/game/profile.gd`, a static

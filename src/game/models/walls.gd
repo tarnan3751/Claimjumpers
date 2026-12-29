@@ -258,7 +258,7 @@ static func _palette(tier: int) -> Array:
 ## neighbor whose solid top is lower (WallMesh's lower mask).
 static func solid_top(level: int) -> float:
 	var shown := clampi(level, 1, LEVELS)
-	var top := SEGMENT_SHARE * _post_height(shown)
+	var top := SEGMENT_SHARE * post_height(shown)
 	if shown != FIELD_LEVEL:
 		return top
 	return CURB_TOP.y + SLAB_SHARE * (top - CURB_TOP.y)
@@ -269,7 +269,7 @@ static func solid_top(level: int) -> float:
 static func _segments(m: LowPolyMesh, level: int, tier: int, bit: int, step: bool) -> void:
 	_sweep(m, bit, _trapezoid(CURB_FOOT, CURB_TOP), 0.0, CONCRETE, false)
 	var base := CURB_TOP.y
-	var top := SEGMENT_SHARE * _post_height(level)
+	var top := SEGMENT_SHARE * post_height(level)
 	var height := top - base
 	match level:
 		1, 2:
@@ -360,7 +360,7 @@ static func _strip(m: LowPolyMesh, bit: int, width: float, y: float, surf: Surf,
 
 ## The post's height, which its segments take a share of: its body, its cap and, on level 5, the
 ## crown (the shards and the crown cup above levels 6 to 10's caps stand clear of it).
-static func _post_height(level: int) -> float:
+static func post_height(level: int) -> float:
 	var spec: Array = POSTS[level - 1]
 	var top: float = spec[1]
 	var cap_height: float = spec[4]

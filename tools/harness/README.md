@@ -349,6 +349,15 @@ army and the strike must spend the units deployed and the strike and bring the l
 storage. `main.state` itself
 is untouched, since no player action leads to a raid yet. Headless; no screenshots.
 
+`scenarios/garrison.gd` fights a garrison in the battle view (`docs/reference/battle-view.md`, **The garrison**), a tick a frame: the
+template base, its defenses at level 1 so the attackers last, with 20 Rangers, 4 Jet Troopers, 2 Brawlers and a Hover Tank in its
+Alliance Beacon, raided from the side the Beacon stands on. Nothing shows of them at first; they come out one by one and are heard, each
+drawn where the sim has it with its ring under it (read from the buffers they are drawn from), over a wall and through the air; attackers turn to them and go back to their buildings; an Orbital Strike lands among them; the
+result's `garrison_lost` is what fell. The battle run headless gives the same result, and its replay on another player's lightest,
+darkest and reddest ground ends on its hash; there the wall under one that fires from it is taken away in the view, and it comes down
+over some frames. Screenshots: `sortie`, `fight` and `fight-near` with the draw calls the garrison costs, `after` (the strike, a
+second on), the fight on each ground, and the strip `wall-falls`.
+
 `scenarios/expedition.gd` runs an expedition on the real data
 (`docs/reference/expeditions.md`): a copy of the template base with a fixed sector seed lays out
 its epoch's fields (five to seven), each logged (band, outpost level, counts, rings, deposits, hazards, loot, and the

@@ -52,7 +52,10 @@ extends Node3D
 ## and _hull_dead as the rig poses it dying) is kept at or above the ground, so no part ever shows
 ## through it, and a falling aircraft comes to rest on it. A thrown unit (a grav trap) flies to where it
 ## landed on an arc.
-## Damaged units show a health bar (BattleEffects.bar), its fill eased toward the hull left.
+## Damaged units show a health bar (BattleEffects.bar), its fill eased toward the hull left, in their
+## side's color (ENERGY for the attacker's, DEFENSE for the garrison's). Each of the garrison's stands on a
+## ring in that red as long as it lives (BattleEffects.mark), and one on the ground is lifted over the walls
+## it crosses (_over_walls), coming down at WALL_FALL at most when the wall goes from under it.
 ## An air unit is drawn FLIGHT_MIDDLE high in battle (its model's middle that far over the ground,
 ## higher than it is built, so it flies over the walls and the roofs): the lift is on its instance's
 ## transform, so its sockets, its bar, its shadow, its bank and its fall go with it; it appears at
@@ -244,6 +247,19 @@ const FLIGHT_MIDDLE := {"jet_trooper": 1.5, "skimmer": 2.0, "gunship": 4.0, "bom
 ## How fast a health bar's fill follows the hull, and how high over a unit's top it floats.
 const BAR_EASE := 10.0
 const BAR_OVER := 0.25
+## A garrison unit's ring: its radius against half its model's width and length on average, between the least
+## and the most (world units), and how high it lies, clear of the marks on the ground; under an aircraft it
+## hangs this far below the hull.
+const MARK_SHARE := 1.35
+const MARK_LEAST := 0.42
+const MARK_MOST := 1.3
+const MARK_UP := 0.04
+const MARK_UNDER := 0.12
+## How far from a wall's cell a garrison unit begins to rise over it (world units).
+const WALL_RISE := 0.35
+## How fast one comes down at the most (world units a second): off a wall it walked over, or with one that
+## is destroyed under it.
+const WALL_FALL := 6.0
 ## The camera size from which the far versions are drawn.
 const FAR_ZOOM := 20.0
 ## How fast a rigged unit's aim's share follows attacking or not (a second), and the share from
@@ -313,6 +329,9 @@ const ATTACK_PITCH := {"gunship": 0.8, "jet_trooper": 0.35}
 var audio: Audio
 ## The other side's units, null for none; BattleView gives it when there are any.
 var foes: BattleUnits
+## The standing walls' levels by cell, which BattleView gives the garrison's units and keeps: they cross
+## them.
+var walls: Dictionary[Vector2i, int] = {}
 var _sim: BattleSim
 ## Whether these are the garrison's units, and the sim's id of the first of them.
 var _defends: bool = false
@@ -337,6 +356,9 @@ var _far: Array[BuildingModels.Meshes] = []
 var _far_shown: bool = false
 var _buffers: Array[BattleEffects.Instances] = []
 var _drawn := PackedInt32Array()
+## Per type, its ring's radius (MARK_SHARE), and how high the ring lies.
+var _mark_radius := PackedFloat32Array()
+var _mark_height := PackedFloat32Array()
 ## Per type, how many it drew last frame: a type that draws none two frames running uploads nothing.
 var _drawn_last := PackedInt32Array()
 var _hop := PackedFloat32Array()
@@ -501,6 +523,8 @@ var _held_to := PackedVector3Array()
 var _held_building := PackedInt32Array()
 var _held_unit := PackedInt32Array()
 var _held_impact := PackedFloat32Array()
+## Per unit: how high the wall under it lifts it, as last drawn (_over_walls).
+var _over := PackedFloat32Array()
 
 
 ## Call once, before adding to the tree: a MultiMesh pair for each type of `army` (unit: count),
@@ -561,6 +585,8 @@ func setup(sim: BattleSim, catalog: Catalog, army: Dictionary, levels: Dictionar
 		_altitude.append(altitude)
 		_top.append(box.end.y + altitude)
 		_middle.append(box.get_center().y + altitude)
+		_mark_radius.append(clampf((box.size.x + box.size.z) * 0.25 * MARK_SHARE, MARK_LEAST, MARK_MOST))
+		_mark_height.append(MARK_UP if ground else altitude + box.position.y - MARK_UNDER)
 		var style := _troop_style(meshes.body)
 		_style.append(style)
 		var fall := Fall.MACHINE
@@ -646,17 +672,24 @@ func aim_point(id: int) -> Vector3:
 	if u < 0:
 		return Vector3.ZERO
 	var at := _cur[u] + _offset[u]
-	return Vector3(at.x, _middle[_type[u]], at.y)
+	return Vector3(at.x, _middle[_type[u]] + _over[u], at.y)
 
 
 ## Unit `id`'s middle as its model is built, without an air unit's flight lift (FLIGHT_MIDDLE): the
-## height a death's effects are set at and sized by, since its fall brings it down from the flight.
+## height a death's effects are set at, since its fall brings it down from the flight; over the wall it
+## stands on (standing_height).
 func rest_point(id: int) -> Vector3:
 	var u := _index(id)
 	if u < 0:
 		return Vector3.ZERO
 	var at := _cur[u] + _offset[u]
-	return Vector3(at.x, _middle[_type[u]] - _altitude[_type[u]], at.y)
+	return Vector3(at.x, _middle[_type[u]] - _altitude[_type[u]] + _over[u], at.y)
+
+
+## How high what unit `id` stands on is, as last drawn: the wall under one of the garrison, else the ground, 0.
+func standing_height(id: int) -> float:
+	var u := _index(id)
+	return _over[u] if u >= 0 else 0.0
 
 
 ## Unit `id`'s instance state as last drawn (INSTANCE_CUSTOM: Rig), zeros for an unknown id.
@@ -785,6 +818,7 @@ func after_step(now: float) -> void:
 		_knock[u] = 0.0
 		_knock_at[u] = 0.0
 		_drift[u] = Vector2.ZERO
+		_over[u] = 0.0
 		var air := _air[_type[u]] == 1
 		if air:
 			_air_count += 1
@@ -976,6 +1010,8 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 		else:
 			var heading := _sim.unit_heading(id)
 			facing = Vector2(heading.x, heading.y)
+		if _defends and _air[t] == 0:
+			_over[u] = maxf(_over_walls(at), _over[u] - WALL_FALL * delta)
 		var was := _yaw[u]
 		if facing.length_squared() > 0.0001 and (not dying or _charged[u] == 1):
 			_yaw[u] = lerp_angle(_yaw[u], atan2(facing.x, facing.y), _turn[t])
@@ -1025,7 +1061,7 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 		if style >= 0:
 			fire_now = _release(u, t, now, dying, aiming, effects)
 		var placed := Transform3D(Basis(Vector3.UP, _yaw[u] + _aim_yaw[t] * _aim[u]),
-			Vector3(at.x, lift + _altitude[t], at.y))
+			Vector3(at.x, lift + _over[u] + _altitude[t], at.y))
 		var dive := -1.0
 		if dying:
 			if style == Rig.JET:
@@ -1046,7 +1082,7 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 					var box := _box[t]
 					for k: int in 2:
 						var at_end := placed * (box.get_center() + Vector3(0.0, box.size.y * (0.7 * k - 0.35), 0.0))
-						effects.puff(Vector3(at_end.x, LAND_DUST * 0.5, at_end.z), LAND_DUST, Weapons.DUST, now, 0.45, 0.12)
+						effects.puff(Vector3(at_end.x, _over[u] + LAND_DUST * 0.5, at_end.z), LAND_DUST, Weapons.DUST, now, 0.45, 0.12)
 		elif _dive_at[u] >= 0.0 and now >= _dive_at[u]:
 			dive = minf((now - _dive_at[u]) / CHARGE_DIVE, 1.0)
 			placed = placed * _dive(u, t, dive)
@@ -1110,7 +1146,10 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			var left := float(_sim.unit_hp(id)) / whole if whole > 0.0 else 1.0
 			_bar[u] = lerpf(_bar[u], left, ease_bar)
 			if left < 1.0:
-				effects.bar(Vector3(at.x, _top[t] + BAR_OVER + lift, at.y), _bar[u], MaterialKit.ENERGY)
+				effects.bar(Vector3(at.x, _top[t] + BAR_OVER + lift + _over[u], at.y), _bar[u],
+					MaterialKit.DEFENSE if _defends else MaterialKit.ENERGY)
+			if _defends:
+				effects.mark(Vector3(at.x, _mark_height[t] + _over[u], at.y), _mark_radius[t], MaterialKit.DEFENSE)
 	var started := Time.get_ticks_usec() if Profile.enabled else 0
 	for t: int in _types.size():
 		if _drawn[t] == 0 and _drawn_last[t] == 0:
@@ -1297,6 +1336,22 @@ func _fire_phase(u: int, t: int, now: float) -> float:
 		return since
 	var wind := clampf(1.0 - (_fire_seconds[t] - since) / Rig.WIND_SECONDS, 0.0, 1.0)
 	return Rig.STRIKE_SECONDS + Rig.WIND_SHARE * wind
+
+
+## How high a garrison unit at the ground point `at` stands on a wall: a wall's own height over its cell,
+## rising to it over the last WALL_RISE before it, 0 clear of them all.
+func _over_walls(at: Vector2) -> float:
+	var place := at + Vector2(_grid) * 0.5
+	var over := 0.0
+	for k: int in 4:
+		var cell := Vector2i(floori(place.x + (WALL_RISE if k % 2 == 0 else -WALL_RISE)),
+			floori(place.y + (WALL_RISE if k < 2 else -WALL_RISE)))
+		var level: int = walls.get(cell, 0)
+		if level == 0:
+			continue
+		var gap := place.distance_to(place.clamp(Vector2(cell), Vector2(cell + Vector2i.ONE)))
+		over = maxf(over, BuildingModels.WallModels.post_height(level) * smoothstep(0.0, 1.0, 1.0 - gap / WALL_RISE))
+	return over
 
 
 ## A troop of type `t`'s seconds into its shot's kick (Rig.troop_kick), `since` seconds after its
@@ -1833,6 +1888,7 @@ func _resize(capacity: int) -> void:
 	_held_building.resize(capacity)
 	_held_unit.resize(capacity)
 	_held_impact.resize(capacity)
+	_over.resize(capacity)
 
 
 ## Whether any part of a mesh has the surface flag `flag`: Surf.BOB for a hovering or flying

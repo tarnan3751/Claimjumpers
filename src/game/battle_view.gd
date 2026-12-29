@@ -49,6 +49,11 @@ extends Node3D
 ## swarm's dome, an EMP's ring and the defenses it disabled dimmed until they wake, a strike's
 ## marker until it lands and its blast and smoke.
 ##
+## A defender with a garrison (BattleSim.has_garrison) has its units drawn by a second BattleUnits,
+## `garrison`, on red rings with red health bars, the same in every mode, once they come out of their
+## building (SORTIE) and never a sign of them before. An event that names a unit goes to the one of
+## the two whose it is (_side).
+##
 ## Every event sounds (docs/reference/audio.md, **Battle**): the shots and landings through the
 ## effects (BattleEffects.fire, land, sound()), the hits, falls, deaths, traps and abilities from
 ## the arms of _read_events, and the held sounds as loops (_hold_loop, _loop_for): the battle's bed
@@ -115,6 +120,10 @@ const SHAKE := 0.05
 ## How long a building's health bar shows after its last hit, and how high over it.
 const BAR_SECONDS := 3.0
 const BAR_OVER := 0.4
+## A unit of the garrison coming out: the small ring that flashes on its building's head, SORTIE_RING of
+## its footprint in radius, for SORTIE_SECONDS, over before the next.
+const SORTIE_RING := 0.25
+const SORTIE_SECONDS := 0.22
 ## Where a shot leaves a defense and hits a building: a share of the model's height.
 const MUZZLE_SHARE := 0.75
 const HIT_HEIGHT := 0.6
@@ -267,6 +276,8 @@ var camera: IsoCamera
 var field: BaseView
 var input: WorldInput
 var units: BattleUnits
+## The defender's own units, null in a battle whose defender has none.
+var garrison: BattleUnits
 var effects: BattleEffects
 ## Plays the battle's sounds (BattleEffects.sound, the loops); main gives it before setup().
 var audio: Audio
@@ -359,12 +370,12 @@ var _unit_hulls := PackedInt32Array()
 var _hulls_read: int = 0
 var _heal_at := PackedFloat32Array()
 var _wrecked: Dictionary[int, bool] = {}
-## The punches still to land, at which building, and when.
-var _blows: Dictionary[int, int] = {}
+## The punches still to land, each at which building or unit (x and y, 0 for the one it is not), and when.
+var _blows: Dictionary[int, Vector2i] = {}
 var _blow_at: Dictionary[int, float] = {}
 ## Units found in a defense's reach (_in_reach), reused.
 var _found := PackedInt32Array()
-## Per unit type brought: its splash (world units).
+## Per unit type brought, by either side: its splash (world units).
 var _splash: Dictionary[String, float] = {}
 ## When the battle ended on the clock, -1 while it runs.
 var _ended_at: float = -1.0
@@ -515,6 +526,18 @@ func setup(battle_catalog: Catalog, setup_data: Dictionary, iso_camera: IsoCamer
 		models[id] = "%s:%d" % [_types[id], _levels[id]]
 	units.prepare_outlines(_views, models, field.walls.body)
 	add_child(units)
+	if sim.has_garrison():
+		var brought: Dictionary = defender["garrison"]
+		var kinds: Dictionary = brought.get("units", {})
+		for unit: String in kinds:
+			_splash[unit] = catalog.unit_splash(unit) / 1000.0
+		garrison = BattleUnits.new()
+		garrison.audio = audio
+		garrison.walls = _walls
+		garrison.setup(sim, catalog, kinds, brought.get("unit_levels", {}), grid, _centers, _sizes, area, true)
+		garrison.foes = units
+		units.foes = garrison
+		add_child(garrison)
 
 	input = WorldInput.new()
 	add_child(input)
@@ -634,6 +657,8 @@ func _process(delta: float) -> void:
 	var alpha := clampf(_accumulator / TICK_SECONDS, 0.0, 1.0)
 	effects.begin_bars()
 	units.draw(alpha, _clock, shown, effects, camera.size >= BattleUnits.FAR_ZOOM)
+	if garrison != null:
+		garrison.draw(alpha, _clock, shown, effects, camera.size >= BattleUnits.FAR_ZOOM)
 	if profiled:
 		started = Profile.since(&"units_draw", started)
 	_land_blows()
@@ -768,13 +793,20 @@ func _step() -> void:
 		_step_slowest = sim.tick - 1
 	_steps += 1
 	units.after_step(_clock)
+	if garrison != null:
+		garrison.after_step(_clock)
 	_read_events()
 	for id: int in _shields:
 		effects.set_shield(id, sim.shield_hp(id), _clock)
 	_hum_shields()
-	_hold_loop(&"air_bed", units.air_alive() > 0)
+	_hold_loop(&"air_bed", units.air_alive() > 0 or (garrison != null and garrison.air_alive() > 0))
 	_wake_defenses()
 	_show_heals()
+
+
+## The units unit `id` is one of: the garrison's or the attacker's.
+func _side(id: int) -> BattleUnits:
+	return garrison if id > BattleSim.GARRISON_IDS else units
 
 
 ## Holds the loop `key` while `on`: one voice however many things keep it on, started and stopped
@@ -875,6 +907,10 @@ func _read_events() -> void:
 		match events.kind[i]:
 			BattleEvents.UNIT_HIT:
 				_unit_hit(source, target, events.from_x[i], events.from_y[i])
+			BattleEvents.UNIT_FIGHT:
+				_unit_fight(source, target)
+			BattleEvents.SORTIE:
+				_sortie(source)
 			BattleEvents.SHOT:
 				if _aimers.has(source):
 					if _held_shots.has(source):
@@ -907,7 +943,7 @@ func _read_events() -> void:
 				_fall(source)
 				_mask_changed = true
 			BattleEvents.DEATH:
-				units.die(target, _clock)
+				_side(target).die(target, _clock)
 				_death(target)
 				effects.end_vortices(0, target, _clock)
 			BattleEvents.ABILITY:
@@ -1016,10 +1052,7 @@ func _unit_hit(unit: int, building: int, x: int, y: int) -> void:
 		hit_at.y = HIT_HEIGHT * 0.5
 	match weapon.kind:
 		Weapons.Kind.MELEE:
-			# Drawn at the fist as the punch lands (_land_blows), a moment after the blow.
-			effects.sound(Sounds.fire_key(type), _clock)
-			_blows[unit] = building
-			_blow_at[unit] = _clock + PUNCH_DELAY
+			_swing(unit, Vector2i(building, 0))
 		Weapons.Kind.CHARGE:
 			# The unit dived onto it as it closed in (BattleUnits.charge) and slams its charge onto its
 			# drawn wall, where the blast goes off; its body is gone under this.
@@ -1031,6 +1064,33 @@ func _unit_hit(unit: int, building: int, x: int, y: int) -> void:
 			_on_arrived(building, 0, true)
 		_:
 			units.shoot(unit, hit_at, building, 0, maxf(0.3, splash), _clock)
+
+
+## Unit `unit` hits the unit `foe` of the other side: a blow, landing at its fist as on a building, or its
+## shot at where that one is. A charging unit fights none.
+func _unit_fight(unit: int, foe: int) -> void:
+	var type := sim.unit_type(unit)
+	if Weapons.of(type).kind == Weapons.Kind.MELEE:
+		_swing(unit, Vector2i(0, foe))
+		return
+	var splash: float = _splash.get(type, 0.0)
+	_side(unit).shoot(unit, _side(foe).aim_point(foe), 0, foe, maxf(0.3, splash), _clock)
+
+
+## Melee unit `unit` strikes `at` (a building or a unit: _blows): heard now, drawn at the fist as the
+## punch lands (_land_blows), a moment after the blow.
+func _swing(unit: int, at: Vector2i) -> void:
+	effects.sound(Sounds.fire_key(sim.unit_type(unit)), _clock)
+	_blows[unit] = at
+	_blow_at[unit] = _clock + PUNCH_DELAY
+
+
+## A unit of the garrison came out of building `id`: a red ring flashes on its head. The unit shows and
+## sounds as any deployed (BattleUnits.after_step).
+func _sortie(id: int) -> void:
+	var center := _centers[id]
+	effects.ring_flash(Vector3(center.x, _muzzles[id], center.y), _sizes[id] * SORTIE_RING, MaterialKit.DEFENSE,
+		_clock, SORTIE_SECONDS)
 
 
 ## The punches due by now: each at the fist that throws it (the brawler's `muzzle`, or `muzzle_2`
@@ -1045,13 +1105,14 @@ func _land_blows() -> void:
 			continue
 		_done.append(unit)
 		var weapon := Weapons.of(sim.unit_type(unit))
-		var fist := units.socket_point(unit, "muzzle_2" if units.drawn_state(unit).r >= 2.0 else "muzzle")
+		var side := _side(unit)
+		var fist := side.socket_point(unit, "muzzle_2" if side.drawn_state(unit).r >= 2.0 else "muzzle")
 		effects.impact(fist, weapon.impact_size * PUNCH_RING, weapon.color, _clock)
 		effects.sparks(fist, weapon.impact_size * PUNCH_RING, weapon.color.lerp(Color.WHITE, 0.5), _clock)
 		effects.flash(fist, PUNCH_FLASH, Color.WHITE, _clock)
-		effects.puff(Vector3(fist.x, 0.1, fist.z), 0.2, Weapons.DUST, _clock, 0.6, 0.3)
+		effects.puff(Vector3(fist.x, side.standing_height(unit) + 0.1, fist.z), 0.2, Weapons.DUST, _clock, 0.6, 0.3)
 		effects.sound(Sounds.land_key(weapon.type), _clock)
-		_on_arrived(_blows[unit], 0)
+		_on_arrived(_blows[unit].x, _blows[unit].y)
 	for unit: int in _done:
 		_blow_at.erase(unit)
 		_blows.erase(unit)
@@ -1066,11 +1127,11 @@ func _death(unit: int) -> void:
 	var weapon := Weapons.of(sim.unit_type(unit))
 	effects.end_beams(unit, 0, _clock)
 	effects.sound(Sounds.DEATH[weapon.death], _clock)
-	if weapon.death == Weapons.Death.NONE and units.charging(unit):
+	if weapon.death == Weapons.Death.NONE and _side(unit).charging(unit):
 		return
 	_dying[unit] = _clock
 	if weapon.death == Weapons.Death.CRASH:
-		_crashing[unit] = _clock + units.death_seconds(unit)
+		_crashing[unit] = _clock + _side(unit).death_seconds(unit)
 
 
 ## The dying units' effects, where each is drawn now (its `muzzle` socket as drawn,
@@ -1090,29 +1151,32 @@ func _finish_deaths() -> void:
 	_done.clear()
 	for unit: int in _dying:
 		var weapon := Weapons.of(sim.unit_type(unit))
-		var seconds := units.death_seconds(unit)
+		var side := _side(unit)
+		var seconds := side.death_seconds(unit)
 		var since := _clock - _dying[unit]
-		var middle := units.rest_point(unit)
-		var at := units.socket_point(unit, DEATH_SOCKET)
+		var middle := side.rest_point(unit)
+		var at := side.socket_point(unit, DEATH_SOCKET)
 		at.y = middle.y
-		var ground := Vector3(at.x, 0.0, at.z)
-		var size: float = DEATH_SIZES.get(weapon.type, clampf(middle.y * 1.4, 0.45, 1.4))
+		# What it stands on: the ground, or for one of the garrison a wall.
+		var over := side.standing_height(unit)
+		var ground := Vector3(at.x, over, at.z)
+		var size: float = DEATH_SIZES.get(weapon.type, clampf((middle.y - over) * 1.4, 0.45, 1.4))
 		if weapon.death == Weapons.Death.NONE and since >= seconds * POOF_SHARE and not _wrecked.has(unit):
 			_wrecked[unit] = true
-			var body := units.body_point(unit)
+			var body := side.body_point(unit)
 			for k: int in POOF_PUFFS:
-				effects.puff(Vector3(body.x, 0.15, body.z) + Parts.around(POOF_SIZE * 0.6, 120.0 * k + 30.0, 0.05),
+				effects.puff(Vector3(body.x, over + 0.15, body.z) + Parts.around(POOF_SIZE * 0.6, 120.0 * k + 30.0, 0.05),
 					POOF_SIZE, Weapons.DUST, _clock, 0.5, 0.25)
 		var wreck := 2 if weapon.type == WRECK_BIG else 1
 		if weapon.death == Weapons.Death.WRECK and since >= seconds - BattleEffects.BLAST_SECONDS[wreck] * WRECK_COVER \
 				and not _wrecked.has(unit):
 			_wrecked[unit] = true
 			# On the body as it lies (its roll in it), its chunks in the unit's own colors.
-			var body := units.body_point(unit)
-			effects.blast(body, size * WRECK_SIZE, wreck, _clock)
+			var body := side.body_point(unit)
+			effects.blast(body, size * WRECK_SIZE, wreck, _clock, false, Weapons.BLAST_RIM, 1.0, 0, over)
 			effects.debris(body, WRECK_CHUNKS, size * 0.6, 0.1, _clock, MaterialKit.HULL_LIGHT, MaterialKit.ARMY)
 			effects.sound(Sounds.DEATH_END[weapon.death], _clock)
-			effects.glow(ground, size * 1.2, Weapons.BLAST_RIM, _clock, 0.4)
+			effects.glow(ground, size * 1.2, Weapons.BLAST_RIM, _clock, 0.4, over)
 		if since < seconds:
 			continue
 		_done.append(unit)
@@ -1126,7 +1190,7 @@ func _finish_deaths() -> void:
 				effects.blast(ground + Vector3.UP * 0.2, size, 1, _clock, true)
 				effects.glow(ground, size * 1.4, Weapons.BLAST_RIM, _clock, 0.4)
 			Weapons.Death.BLAST:
-				var body := units.body_point(unit)
+				var body := side.body_point(unit)
 				effects.blast(Vector3(body.x, maxf(body.y, 0.2), body.z), size * 0.6, 0, _clock)
 	for unit: int in _done:
 		_dying.erase(unit)
@@ -1146,7 +1210,8 @@ func _trail_crashes() -> void:
 			continue
 		if _clock >= _crash_puff.get(unit, 0.0):
 			_crash_puff[unit] = _clock + CRASH_STEP
-			effects.puff(units.socket_point(unit, _crash_socket(unit)), CRASH_PUFF, Weapons.SMOKE, _clock, 0.9, 0.3)
+			effects.puff(_side(unit).socket_point(unit, _crash_socket(unit)), CRASH_PUFF, Weapons.SMOKE, _clock,
+				0.9, 0.3)
 	for unit: int in _done:
 		_crashing.erase(unit)
 		_crash_puff.erase(unit)
@@ -1156,7 +1221,7 @@ func _trail_crashes() -> void:
 ## for one it lacks).
 func _crash_socket(unit: int) -> String:
 	for name: String in CRASH_SOCKETS:
-		if units.has_socket(unit, name):
+		if _side(unit).has_socket(unit, name):
 			return name
 	return CRASH_SOCKETS[-1]
 
@@ -1165,7 +1230,7 @@ func _crash_socket(unit: int) -> String:
 ## building shakes and shows its bar.
 func _on_arrived(building: int, unit: int, blast: bool = false) -> void:
 	if unit != 0:
-		units.hit(unit, _clock)
+		_side(unit).hit(unit, _clock)
 		var death := Weapons.of(sim.unit_type(unit)).death
 		var machine := death == Weapons.Death.WRECK or death == Weapons.Death.CRASH
 		effects.sound(&"unit_hit_machine" if machine else &"unit_hit_figure", _clock)

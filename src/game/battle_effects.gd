@@ -13,7 +13,8 @@ extends Node3D
 ## for its light (an additive disc on the ground: no light node). Under them: the impacts
 ## (expanding hologram discs that fade), the smoke puffs (trails, dust, smoke columns), the
 ## sparks, the debris (chunks thrown on arcs that settle and shrink away), the stun crackle on a
-## stunned unit, the scorch marks, the strips fallen walls leave, the health bars, and the
+## stunned unit, the scorch marks, the strips fallen walls leave, the health bars, the rings the
+## garrison's units stand on, and the
 ## abilities' (a repair swarm's dome, an orbital strike's crosshair until it lands and its smoke
 ## after; each a Timed list). A shield generator's pool draws as a faint hologram dome of its own
 ## while it is up, flickering when it absorbs.
@@ -50,6 +51,7 @@ const MAX_IMPACTS := 256
 const MAX_ARCS := 96
 const MAX_SCORCH := 64
 const MAX_BARS := 768
+const MAX_MARKS := BattleSim.MAX_GARRISON
 ## The abilities' effects at once: swarm domes, strike markers.
 const MAX_ABILITY_EFFECTS := 32
 ## Rings on the ground at once (ground_ring), counted for the worst case at Command Center 10: a
@@ -225,6 +227,9 @@ const ARC_WHITE := Color(1.25, 1.1, 1.0)
 ## A health bar's size in world units (the fill inside the ink back) and its ink border.
 const BAR_SIZE := Vector2(0.7, 0.09)
 const BAR_BORDER := 0.03
+## A garrison unit's ring, unit radius: its band of the side's color between two edges of ink, from the
+## outside in.
+const MARK_EDGES: Array[float] = [1.0, 0.89, 0.56, 0.46]
 ## A shield's dome is this tall for its radius, and flickers for this long, this often, when its
 ## pool absorbs, between full and SHIELD_FLICKER_FADE faded, brighter (SHIELD_FLICKER_BRIGHT) on its
 ## full beats; when the pool is gone it fades out over SHIELD_DROP_SECONDS, swelling a little, in a
@@ -995,6 +1000,12 @@ var _bar_count := 0
 ## what its slot held.
 var _bars_shown := 0
 var _bars_changed := false
+## The rings, added anew each frame as the bars are.
+var _marks: MultiMesh
+var _mark_buffer: Instances
+var _mark_count := 0
+var _marks_shown := 0
+var _marks_changed := false
 ## The camera's right and up, which every bar faces along (the camera never turns).
 var _across := Vector3.RIGHT
 var _up := Vector3.UP
@@ -1167,6 +1178,8 @@ func setup(walls: int, area: AABB) -> void:
 	quad.surface_set_material(0, bar_material)
 	_bars = _multimesh(quad, MAX_BARS, area, false)
 	_bar_buffer = Instances.new(MAX_BARS)
+	_marks = _multimesh(_mark_mesh(), MAX_MARKS, area, false)
+	_mark_buffer = Instances.new(MAX_MARKS)
 	var view := Basis.from_euler(Vector3(deg_to_rad(IsoCamera.PITCH_DEG), deg_to_rad(IsoCamera.YAW_DEG), 0.0))
 	_across = view.x
 	_up = view.y
@@ -1410,10 +1423,11 @@ func land(weapon: Weapons.Weapon, at: Vector3, size: float, now: float) -> void:
 ##
 ## The weapon's own blast (land(), its record's): `tint` the fireball it cools to, its rings' and
 ## its chunks' color; `tall` how tall the fireballs stand for their width; `chunks` debris thrown
-## in its tint and gunmetal (a big blast's four are dark hull and gunmetal).
+## in its tint and gunmetal (a big blast's four are dark hull and gunmetal). `over`: how high what it went
+## off on stands, a wall under one of the garrison, where its ground ring and smoke go.
 func blast(at: Vector3, radius: float, size: int, now: float, scorched: bool = false,
-		tint: Color = Weapons.BLAST_RIM, tall: float = 1.0, chunks: int = 0) -> void:
-	var ground := Vector3(at.x, 0.0, at.z)
+		tint: Color = Weapons.BLAST_RIM, tall: float = 1.0, chunks: int = 0, over: float = 0.0) -> void:
+	var ground := Vector3(at.x, over, at.z)
 	var seconds: float = BLAST_SECONDS[size]
 	var ball := blast_ball(radius, size)
 	flash(at, ball * 1.6, Weapons.BLAST_CORE, now)
@@ -1484,9 +1498,10 @@ func smoke_column(at: Vector3, radius: float, now: float, seconds: float) -> voi
 
 
 ## A glow decal on the ground at `at`, `radius` across, in `color`, from `now`, fading over
-## `seconds`: the fake light under a flash or a blast.
-func glow(at: Vector3, radius: float, color: Color, now: float, seconds: float = GLOW_SECONDS) -> void:
-	_glows.add(Vector3(at.x, 0.03, at.z), radius, now, seconds, color)
+## `seconds`: the fake light under a flash or a blast; on what stands `over` the ground, a wall.
+func glow(at: Vector3, radius: float, color: Color, now: float, seconds: float = GLOW_SECONDS,
+		over: float = 0.0) -> void:
+	_glows.add(Vector3(at.x, over + 0.03, at.z), radius, now, seconds, color)
 
 
 ## The crackle of a stun round `at`, `radius` across, in `color`, from `now` for `seconds`.
@@ -1880,9 +1895,10 @@ func draw(now: float) -> void:
 		Profile.since(&"fx_timed", started)
 
 
-## Starts a frame's health bars.
+## Starts a frame's health bars and rings.
 func begin_bars() -> void:
 	_bar_count = 0
+	_mark_count = 0
 
 
 ## A health bar `fraction` full in `color` over `at`.
@@ -1901,8 +1917,25 @@ func bar(at: Vector3, fraction: float, color: Color) -> void:
 	_bar_count += 2
 
 
-## Ends a frame's health bars and draws them, when any was added, dropped or moved.
+## A ring of `radius` in `color` lying level at `at`, under a unit of the garrison. Each lies a hair higher
+## than the one before, so two that overlap never fight for the same depth.
+func mark(at: Vector3, radius: float, color: Color) -> void:
+	if _mark_count == MAX_MARKS:
+		return
+	var basis := Basis.from_scale(Vector3(radius, 1.0, radius))
+	at.y += 0.0002 * _mark_count
+	_marks_changed = _marks_changed or not _mark_buffer.same(_mark_count, basis, at, color)
+	_mark_buffer.put(_mark_count, basis, at, color, Color(0, 0, 0, 0))
+	_mark_count += 1
+
+
+## Ends a frame's health bars and rings and draws each kind, when any was added, dropped or moved.
 func end_bars() -> void:
+	if _marks_changed or _mark_count != _marks_shown:
+		_marks_changed = false
+		_marks_shown = _mark_count
+		_marks.buffer = _mark_buffer.data
+		_marks.visible_instance_count = _mark_count
 	if not _bars_changed and _bar_count == _bars_shown:
 		return
 	_bars_changed = false
@@ -2340,6 +2373,35 @@ static func _scorch_mesh() -> ArrayMesh:
 	material.vertex_color_use_as_albedo = true
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mesh.surface_set_material(0, material)
+	return mesh
+
+
+## The garrison's ring's mesh: a level band of unit radius the instance color tints between two edges of
+## ink (MARK_EDGES), unshaded and opaque, so buildings hide it as they do the unit.
+static func _mark_mesh() -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var colors := PackedColorArray()
+	var sides := 28
+	for band: int in 3:
+		var outer: float = MARK_EDGES[band]
+		var inner: float = MARK_EDGES[band + 1]
+		for k: int in sides:
+			var a := Vector3(cos(TAU * k / sides), 0.0, sin(TAU * k / sides))
+			var b := Vector3(cos(TAU * (k + 1) / sides), 0.0, sin(TAU * (k + 1) / sides))
+			for corner: Vector3 in [a * inner, b * outer, a * outer, a * inner, b * inner, b * outer]:
+				vertices.append(corner)
+				colors.append(Color.WHITE if band == 1 else MaterialKit.INK)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.vertex_color_use_as_albedo = true
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mesh.surface_set_material(0, material)
 	return mesh
 
