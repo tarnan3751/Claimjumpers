@@ -75,6 +75,7 @@ func _init(host: OnlineHost, catalog: Catalog) -> void:
 	donations.close_late = _close_late
 	chat.units = donations.catch_up
 	wars = WarRpcs.new(host, catalog, _objects, alliances)
+	wars.base_at = _met
 	for id: String in ["base_sync", "targets_find", "target_scout", "attack_begin", "attack_submit", "replay_get"]:
 		host.add_rpc(id, _call.bind(id))
 
@@ -87,7 +88,7 @@ static func planet_seed(user_id: String) -> int:
 # --- The calls -----------------------------------------------------------------
 
 func _call(user_id: String, body: Dictionary, at: int, id: String) -> Dictionary:
-	_objects.begin()
+	_objects.begin(at)
 	var problem := _check(body, id)
 	if problem != "":
 		return OnlineHost.failure(BackendResult.INVALID, problem)
@@ -165,7 +166,8 @@ static func _check(body: Dictionary, id: String) -> String:
 ## account's base, or a base the stored one does not follow from, is a `conflict`; a device that is not
 ## the active one is `superseded`, unless its game is `starting`; a base behind the server's gets the
 ## `events` it lacks, and is sent again once they are in it; the rest is checked and stored, and is
-## `ok`. The reinforcements it says it holds are the stored base's, or it is refused (BaseSnapshot.check_lent): asked
+## `ok`. What a war that is over owes the player is paid into the stored one first (WarRpcs.pay), so the base is behind by
+## that event. The reinforcements it says it holds are the stored base's, or it is refused (BaseSnapshot.check_lent): asked
 ## only here, where both are at one number, so a device that has yet to hear of a gift, or of an attack that spent
 ## some, is behind like any other and gets the events.
 ##
@@ -226,13 +228,15 @@ func _base_sync(user_id: String, body: Dictionary, at: int) -> Dictionary:
 		return _status(OnlineApi.CONFLICT)
 	if seq > stored["seq"] or seq < int(stored["seq"]) - (inbox["events"] as Array).size():
 		return _status(OnlineApi.CONFLICT)
+	if wars.pay(user_id, at):
+		stored = _read(AttackRules.BASE, user_id, user_id)
 	var more := _has_raids_due(user_id, at)
 	if more or seq < stored["seq"]:
 		return _heard([_own(AttackRules.GUARD, _seen(guard, device, at)), _inbox_from(user_id, seq)], at,
 			_status(OnlineApi.EVENTS, {"events": _events_after(user_id, seq), "more": more}))
 	if upload.is_empty():
 		return _heard([_own(AttackRules.GUARD, _seen(guard, device, at)), _inbox_from(user_id, seq)], at,
-			_status(OnlineApi.OK, _standing(user_id, stored["rev"])))
+			_status(OnlineApi.OK, _standing(user_id, stored["rev"], at)))
 	return _store_upload(user_id, body, at, stored, guard, false)
 
 
@@ -300,7 +304,7 @@ func _store_upload(user_id: String, body: Dictionary, at: int, stored: Dictionar
 	_refused.erase(user_id)
 	if link:
 		return _status(OnlineApi.EVENTS, {"events": [tie], "more": false})
-	return _status(OnlineApi.OK, _standing(user_id, rev + 1))
+	return _status(OnlineApi.OK, _standing(user_id, rev + 1, at))
 
 
 ## The players offered to this one: the set they hold while it stands (Matchmaking.is_offer_over), or a new
@@ -399,11 +403,9 @@ func _attack_begin(user_id: String, body: Dictionary, at: int) -> Dictionary:
 	var right := _right_to(user_id, target, body.get("revenge", ""), at)
 	if right["error"] != "":
 		return _rejected(right["error"])
-	var theirs := _base_of(target, at)
+	var theirs := _met(target, at)
 	if theirs.is_empty():
 		return OnlineHost.failure(BackendResult.NOT_FOUND, "no such player")
-	if garrison_of.is_valid():
-		theirs.merge(garrison_of.call(_read(AttackRules.PLAYER, target, target), theirs, at), true)
 	var attack_id := "%010d-%s" % [ID_FROM - at, ("%s:%s" % [user_id, body["request_id"]]).md5_text().left(16)]
 	var my_guard := _read(AttackRules.GUARD, user_id, user_id)
 	var their_guard := _read(AttackRules.GUARD, target, target)
@@ -494,9 +496,9 @@ func has_raids() -> bool:
 ## points, the logs and the event, and how far the player's time away has gotten. So a host stopped at any
 ## moment has the raid or has none of it, and works out the same one again. A host's own work
 ## (OnlineHost.run_own).
-func work_raid(_at: int) -> Dictionary:
+func work_raid(now: int) -> Dictionary:
 	var user_id: String = _raided.pop_front()
-	_objects.begin()
+	_objects.begin(now)
 	var away := _read(AWAY, user_id, user_id)
 	if away.is_empty():
 		return OnlineHost.success()
@@ -533,7 +535,7 @@ func work_raid(_at: int) -> Dictionary:
 ## One raid on a player at once, whatever shield they have (RaidRules.raid_now): success(), or the rule's
 ## refusal. For whoever is building the game: no RPC, so nothing a client sends leads here.
 func raid_now(user_id: String, at: int) -> Dictionary:
-	_objects.begin()
+	_objects.begin(at)
 	_close_late([user_id], at)
 	var target := _side(user_id)
 	if target["base"].is_empty():
@@ -717,6 +719,14 @@ func _base_of(user_id: String, at: int) -> Dictionary:
 	return _read(AttackRules.BASE, user_id, user_id)
 
 
+## The same as an attack that begins at `at` meets it: with what the server makes up of reinforcements.
+func _met(user_id: String, at: int) -> Dictionary:
+	var base := _base_of(user_id, at)
+	if not base.is_empty() and garrison_of.is_valid():
+		base.merge(garrison_of.call(_read(AttackRules.PLAYER, user_id, user_id), base, at), true)
+	return base
+
+
 func _commit(writes: Array, events: Array, at: int) -> String:
 	return _objects.commit(writes, events, at)
 
@@ -798,9 +808,11 @@ func _card(user_id: String) -> Dictionary:
 	return card
 
 
-## Where a player stands, for their own client: their alliance and whether notices wait for them with it.
-func _standing(user_id: String, rev: int) -> Dictionary:
-	return alliances.standing(user_id).merged({"notices": _host.has_notices(user_id), "rev": rev, "player": _card(user_id),
+## Where a player stands, for their own client: their alliance and whether notices wait for them with it, and in one the mark
+## of its wars.
+func _standing(user_id: String, rev: int, at: int) -> Dictionary:
+	var mark := wars.mark(user_id, at)
+	return alliances.standing(user_id).merged({"war": mark} if mark != "" else {}).merged({"notices": _host.has_notices(user_id), "rev": rev, "player": _card(user_id),
 		"shield_until": _read(AttackRules.GUARD, user_id, user_id)["shield_until"]})
 
 

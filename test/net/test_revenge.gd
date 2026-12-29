@@ -201,7 +201,7 @@ func test_one_of_two_at_once_is_stored() -> void:
 	var objects := []
 	for server: int in 2:
 		var read := OnlineObjects.new(world.host.storage)
-		read.begin()
+		read.begin(world.at)
 		answers.append(AttackRules.begin(world.catalog, read.read("base", ann, ann), read.read("guard", ann, ann), read.read("base", bob, bob),
 			read.read("guard", bob, bob), "at-once-%d" % server, 1, world.at, "", read.read("battle_log", defense, ann)))
 		assert_eq(answers[server]["error"], "")
@@ -219,7 +219,7 @@ func test_the_row_alone_keeps_a_revenge_to_one() -> void:
 	var objects := []
 	for server: int in 2:
 		var read := OnlineObjects.new(world.host.storage)
-		read.begin()
+		read.begin(world.at)
 		writes.append({"collection": "battle_log", "key": defense, "user_id": ann,
 			"value": RevengeRules.taken(read.read("battle_log", defense, ann), "r%d" % server)})
 		objects.append(read)

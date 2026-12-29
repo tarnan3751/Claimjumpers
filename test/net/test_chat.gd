@@ -438,7 +438,7 @@ func test_one_account_keeps_one_room() -> void:
 		if world.stored("member", member["user_id"], member["user_id"]).get("alliance_id", "") != "":
 			_do(ann, "leave")
 			continue
-		world.rpcs._objects.begin()
+		world.rpcs._objects.begin(world.at)
 		world.rpcs.alliances.store(AllianceRules.enter(world.catalog, world.rpcs.alliances.alliance_of(led), member,
 			world.rpcs.alliances.card_of(member["user_id"]), [], world.at), world.at, member["user_id"])
 		assert_eq([_do(ann, "set_role", {"user_id": member["user_id"], "role": 1}), _do(ann, "set_role", {"user_id": member["user_id"], "role": 0}),

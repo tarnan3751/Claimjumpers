@@ -55,6 +55,10 @@ var _rpcs: Dictionary[String, Callable] = {}
 ## The hooks in front of a call and behind it, by the call's name (add_before, add_after).
 var _before: Dictionary[String, Callable] = {}
 var _after: Dictionary[String, Callable] = {}
+## What the server settles of its own around every call and every work of its own, whatever it is and whoever makes it:
+## around(user_id: String, at: int, is_over: bool), once before anything of the call is read, and once when it is done.
+## What falls due by the clock has nobody to do it as it does; done here, it finds everything as it was then.
+var around: Callable
 var _pushes: Array[Dictionary] = []
 ## Whose socket each connection is, by the transport's name for it (open_socket). Not saved: a host starts with
 ## none open.
@@ -156,7 +160,9 @@ func handle(user_id: String, request: Dictionary, at: int, session: String = "")
 	if _secret == "":
 		return failure(BackendResult.INTERNAL, "the host has no secret")
 	var writes := storage.writes + channels.writes
+	_settle(user_id, at, false)
 	var result := _run(user_id, request, at, session)
+	_settle(user_id, at, true)
 	changed = changed or storage.writes + channels.writes != writes
 	return result
 
@@ -165,7 +171,9 @@ func handle(user_id: String, request: Dictionary, at: int, session: String = "")
 ## success() or a failure(), given back as text.
 func run_own(work: Callable, at: int) -> String:
 	var writes := storage.writes + channels.writes
+	_settle("", at, false)
 	var result := JSON.stringify(work.call(at))
+	_settle("", at, true)
 	changed = changed or storage.writes + channels.writes != writes
 	if changed:
 		_prove()
@@ -316,6 +324,11 @@ static func from_dict(data: Dictionary) -> OnlineHost:
 
 
 # --- Internals -----------------------------------------------------------------
+
+func _settle(user_id: String, at: int, is_over: bool) -> void:
+	if around.is_valid():
+		around.call(user_id, at, is_over)
+
 
 func _run(user_id: String, request: Dictionary, at: int, session: String) -> Dictionary:
 	var given: Variant = request.get("args")

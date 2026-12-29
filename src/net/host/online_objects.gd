@@ -12,6 +12,9 @@ extends RefCounted
 ##
 ## A write of what was not read only creates (HostStorage.CREATE_ONLY, Nakama's version "*"), so an id that
 ## something already has, however it was come by, never writes over what is there.
+##
+## Every write of a player's base goes through commit, whichever function's it is, so what has to happen before one is
+## asked for here (before_base) and cannot be forgotten elsewhere.
 
 const INBOX := "inbox"
 const OFFERS := "offers"
@@ -34,7 +37,12 @@ const READ := {
 	ALLIANCE_BOTS: HostStorage.READ_NONE, LEAGUE_BOTS: HostStorage.READ_NONE,
 }
 
+## Told of a base that is about to be written: before_base(user_id: String, at: int), with the time of the request.
+var before_base: Callable
+
 var _storage: HostStorage
+## The time of this request, which a write of something that fell earlier is not stored under.
+var _at: int = 0
 ## The version each object was first read at in this request, or that this request gave it, by "collection/key/user":
 ## what a write expects still to find.
 var _versions: Dictionary[String, String] = {}
@@ -44,8 +52,9 @@ func _init(storage: HostStorage) -> void:
 	_storage = storage
 
 
-## Another request: nothing has been read yet.
-func begin() -> void:
+## Another request, at `at`: nothing has been read yet.
+func begin(at: int) -> void:
+	_at = at
 	_versions.clear()
 
 
@@ -76,6 +85,10 @@ func inbox(user_id: String) -> Dictionary:
 ## the refusal. Each object read in this request must be as it was read.
 func commit(writes: Array, events: Array, at: int) -> String:
 	var all := writes.filter(func(write: Dictionary) -> bool: return not write.is_empty())
+	if before_base.is_valid():
+		for write: Dictionary in all:
+			if write["collection"] == AttackRules.BASE:
+				before_base.call(write["user_id"], _at)
 	var inboxes := {}
 	for entry: Dictionary in events:
 		var user: String = entry["user_id"]

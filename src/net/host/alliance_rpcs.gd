@@ -17,6 +17,10 @@ var is_raided: Callable
 ## Told of every alliance there was that has been stored anew: changed(before: Dictionary, after: Dictionary ({} for
 ## one that is gone), by: String (who changed it), at: int).
 var changed: Callable
+## What the end of an alliance does to its war: ends(alliance_id: String, at: int) -> {"writes", "war"}, the writes for the
+## batch that ends it; and told once that is stored: ended(war: Dictionary, at: int).
+var ends: Callable
+var ended: Callable
 
 var _host: OnlineHost
 var _catalog: Catalog
@@ -34,7 +38,7 @@ func _init(host: OnlineHost, catalog: Catalog, objects: OnlineObjects) -> void:
 # --- The calls -----------------------------------------------------------------
 
 func _call(user_id: String, body: Dictionary, at: int, id: String) -> Dictionary:
-	_objects.begin()
+	_objects.begin(at)
 	var problem := _check(body, id)
 	if problem != "":
 		return OnlineHost.failure(BackendResult.INVALID, problem)
@@ -177,12 +181,20 @@ func _answer(user_id: String, answer: Dictionary, at: int) -> Dictionary:
 ## not stored.
 func store(answer: Dictionary, at: int, by: String = "") -> String:
 	var changes := []
+	var writes: Array = answer["writes"]
+	var war := {}
 	for write: Dictionary in answer["writes"]:
 		if write["collection"] == AllianceRules.ALLIANCE:
 			changes.append([_host.storage.find(AllianceRules.ALLIANCE, write["key"], "").get("value", {}), write["value"]])
-	var refused := _objects.commit(answer["writes"], answer["events"], at)
+			if write.get("delete", false):
+				var end: Dictionary = ends.call(write["key"], at)
+				writes = writes + end["writes"]
+				war = end["war"]
+	var refused := _objects.commit(writes, answer["events"], at)
 	if refused != "":
 		return refused
+	if not war.is_empty():
+		ended.call(war, at)
 	for change: Array in changes:
 		if (change[0] as Dictionary).is_empty():
 			continue
@@ -217,11 +229,17 @@ func standing(user_id: String) -> Dictionary:
 		"alliance_requests": member["requests"]}
 
 
-## An alliance with its members by their cards, and, for an officer or the leader, those who have asked.
+## An alliance with its members by their cards, for an officer or the leader those who have asked, and, once it has fought a
+## war, how those ended.
 func _view(alliance: Dictionary, user_id: String) -> Dictionary:
 	var roster := (alliance["members"] as Array).map(func(entry: Dictionary) -> Dictionary: return _person(entry))
 	var asking := AllianceRules.requests_seen(alliance, user_id).map(func(entry: Dictionary) -> Dictionary: return _person(entry))
-	return AllianceRules.summary(_catalog, alliance).merged({"roster": roster, "asking": asking})
+	var view := AllianceRules.summary(_catalog, alliance).merged({"roster": roster, "asking": asking})
+	var record := _objects.read(WarRules.RECORD, alliance["alliance_id"], "")
+	var wars := {"won": record.get("won", 0), "lost": record.get("lost", 0), "drawn": record.get("drawn", 0)}
+	if wars.values().any(func(count: int) -> bool: return count > 0):
+		view["wars"] = wars
+	return view
 
 
 func _person(entry: Dictionary) -> Dictionary:

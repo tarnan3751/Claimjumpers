@@ -12,7 +12,7 @@ func before_each() -> void:
 	one = OnlineObjects.new(storage)
 	other = OnlineObjects.new(storage)
 	assert_eq(_write(one, "ann", {"n": 1}), "")
-	one.begin()
+	one.begin(1)
 
 
 func _write(objects: OnlineObjects, user: String, value: Dictionary) -> String:
@@ -25,7 +25,7 @@ func test_a_write_is_held_to_the_first_read() -> void:
 	assert_eq(_write(other, "ann", {"n": 2}), "")
 	assert_eq(one.read("guard", "ann", "ann"), {"n": 2}, "read again it is as it is")
 	assert_eq(_write(one, "ann", {"n": 3}), BackendResult.CONFLICT, "but what came of the first look is not stored")
-	one.begin()
+	one.begin(1)
 	one.read("guard", "ann", "ann")
 	assert_eq(_write(one, "ann", {"n": 3}), "", "begun again it is")
 

@@ -119,7 +119,7 @@ func test_refusals_are_told() -> void:
 	heard.clear()
 	client.wars.cancel()
 	_idle()
-	assert_eq(heard, ["cancel: not_allowed"])
+	assert_eq(heard, ["cancel: not_searching"])
 	assert_eq(reads[0], 2, "and the state is read again")
 	client.wars.skip()
 	_idle()

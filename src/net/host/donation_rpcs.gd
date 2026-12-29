@@ -33,7 +33,7 @@ func _init(host: OnlineHost, catalog: Catalog, objects: OnlineObjects, alliances
 
 
 func _call(user_id: String, body: Dictionary, at: int, id: String) -> Dictionary:
-	_objects.begin()
+	_objects.begin(at)
 	var problem := _check(body, id)
 	if problem != "":
 		return OnlineHost.failure(BackendResult.INVALID, problem)

@@ -32,7 +32,7 @@ func _init(host: OnlineHost, catalog: Catalog, objects: OnlineObjects, alliances
 ## asked. The attacks and the raids that would still move the player's points go first: the raids are the host's
 ## to fight between requests, so until they are the board is refused, as whatever else waits for them is.
 func _board(user_id: String, _body: Dictionary, at: int) -> Dictionary:
-	_objects.begin()
+	_objects.begin(at)
 	if _catalog.online.is_empty():
 		return OnlineHost.failure(BackendResult.REJECTED, AttackRules.ERR_NO_RULES)
 	if _objects.read(AttackRules.PLAYER, user_id, user_id).is_empty():
