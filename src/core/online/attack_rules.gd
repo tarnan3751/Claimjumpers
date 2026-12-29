@@ -87,41 +87,16 @@ static func begin(catalog: Catalog, attacker_base: Dictionary, attacker_guard: D
 	var mine: Dictionary = Catalog.ints(attacker_guard)
 	var theirs: Dictionary = Catalog.ints(defender_guard)
 	var expires_at := now + catalog.battle_seconds + int(catalog.online["attack"]["grace_seconds"])
-	var save := attacker.to_dict()
 	var lent := _free(attacker, attacker_guard, now)
 	var garrison := BaseSnapshot.garrison_of(defender, committed(theirs["attacking"], now))
-	var army: Dictionary = save["army"]
-	for unit: String in lent:
-		army[unit] = int(army.get(unit, 0)) + lent[unit]
-	var attack := {
-		"attack_id": attack_id,
-		"attacker": mine["user_id"],
-		"defender": theirs["user_id"],
-		"setup": {
-			# A number JSON's floats hold exactly, and all SeededRng reads of a seed.
-			"seed": seed_value & SeededRng.MASK_32,
-			"attacker": {"army": army, "unit_levels": save["unit_levels"],
-				"abilities": save["abilities"]["stock"], "ability_levels": save["abilities"]["levels"]},
-			"defender": BaseSnapshot.defender_of(defender),
-			"commands": [],
-		},
-		"commands": [],
-		"result": {},
-		"battle_rules": battle_rules,
-		"begun_at": now,
-		"expires_at": expires_at,
-		"state": OPEN,
-		"answer": {},
-	}
-	mine["shield_until"] = ShieldRules.after_attacking(catalog, int(mine["shield_until"]), now)
-	mine["attacking"] = {"attack_id": attack_id, "until": expires_at}
+	var met := BaseSnapshot.defender_of(defender)
 	theirs["lock"] = {"attacker": mine["user_id"], "attack_id": attack_id, "until": expires_at}
-	if not lent.is_empty():
-		attack["setup"]["attacker"]["reinforcements"] = lent
-		mine["attacking"]["reinforcements"] = lent
 	if not garrison.is_empty():
-		attack["setup"]["defender"]["garrison"] = garrison
+		met["garrison"] = garrison
 		theirs["lock"]["reinforcements"] = garrison["units"]
+	var attack := _opened(attack_id, attacker, lent, theirs["user_id"], met, seed_value, now, expires_at, battle_rules)
+	mine["shield_until"] = ShieldRules.after_attacking(catalog, int(mine["shield_until"]), now)
+	mine["attacking"] = _attacking(attack, lent)
 	var writes := [_write(ATTACKS, attack_id, "", attack), _own(GUARD, mine), _own(GUARD, theirs)]
 	if not revenge.is_empty():
 		attack["revenge_of"] = revenge["attack_id"]
@@ -171,11 +146,7 @@ static func settle(catalog: Catalog, attack: Dictionary, verified: Dictionary, a
 	for res: String in catalog.resources:
 		banked[res] = int(loot.get(res, 0)) + bonus[res]
 		taken[res] = mini(int(loot.get(res, 0)), defender.resources[res])
-	var settled := {"op": "attack_settled", "seq": attacker.online_seq + 1, "attack_id": id,
-		"deployed": result["deployed"], "abilities_used": result["abilities_used"], "loot": banked}
-	var lent := _lent_of(attack["setup"], result["deployed"])
-	if not lent.is_empty():
-		settled["reinforcements"] = lent
+	var settled := _spending(attacker, attack, result, banked)
 	var loss := {"op": "defense_loss", "seq": defender.online_seq + 1, "attack_id": id, "loot": loot}
 	var fallen := _fallen_of(attack["setup"], result.get("garrison_lost", {}), defender)
 	if not fallen.is_empty():
@@ -183,11 +154,7 @@ static func settle(catalog: Catalog, attack: Dictionary, verified: Dictionary, a
 	for error: String in [attacker.apply(settled, now), defender.apply(loss, now)]:
 		if error != "":
 			return _not_closed(error)
-	var closed: Dictionary = Catalog.ints(attack)
-	closed["commands"] = result["commands"]
-	result.erase("commands")
-	closed["result"] = result
-	closed["state"] = SETTLED
+	var closed := _fought(attack, result)
 	var outcome := {"attack_id": id, "state": SETTLED, "refused": "", "stars": stars,
 		"destruction": result["destruction"], "loot": loot, "bonus": bonus}
 	var events := [{"user_id": closed["attacker"], "event": settled}, {"user_id": closed["defender"], "event": loss}]
@@ -247,15 +214,87 @@ static func _check_begin(catalog: Catalog, attacker: BaseState, attacker_guard: 
 		return ERR_WRONG_PLAYER
 	if attacker_guard["user_id"] == defender_guard["user_id"]:
 		return ERR_SELF
-	var attacking: Dictionary = attacker_guard["attacking"]
-	if not attacking.is_empty() and int(attacking["until"]) > now:
+	if _is_attacking(attacker_guard, now):
 		return ERR_ATTACKING
 	var error := Matchmaking.check_levels(catalog, attacker.cc_level(), defender.cc_level())
 	if error == "":
 		error = Matchmaking.check_guard(catalog, defender_guard, now)
-	if error == "" and attacker.housing_used() == 0 and _free(attacker, attacker_guard, now).is_empty():
+	if error == "" and not _has_army(attacker, attacker_guard, now):
 		error = ERR_NO_ARMY
 	return error
+
+
+static func _is_attacking(guard: Dictionary, now: int) -> bool:
+	var attacking: Dictionary = guard["attacking"]
+	return not attacking.is_empty() and int(attacking["until"]) > now
+
+
+static func _has_army(attacker: BaseState, guard: Dictionary, now: int) -> bool:
+	return attacker.housing_used() > 0 or not _free(attacker, guard, now).is_empty()
+
+
+## The `attacks` object of a battle that begins at `now`: the attacker's army with `lent`, their reinforcements, in it
+## against `met`, the setup's defender.
+static func _opened(attack_id: String, attacker: BaseState, lent: Dictionary, defender_id: String, met: Dictionary,
+		seed_value: int, now: int, expires_at: int, battle_rules: String) -> Dictionary:
+	var save := attacker.to_dict()
+	var army: Dictionary = save["army"]
+	for unit: String in lent:
+		army[unit] = int(army.get(unit, 0)) + int(lent[unit])
+	var side := {"army": army, "unit_levels": save["unit_levels"], "abilities": save["abilities"]["stock"],
+		"ability_levels": save["abilities"]["levels"]}
+	if not lent.is_empty():
+		side["reinforcements"] = lent
+	return {
+		"attack_id": attack_id,
+		"attacker": attacker.online_account,
+		"defender": defender_id,
+		# The seed a number JSON's floats hold exactly, and all SeededRng reads of one.
+		"setup": {"seed": seed_value & SeededRng.MASK_32, "attacker": side, "defender": met, "commands": []},
+		"commands": [],
+		"result": {},
+		"battle_rules": battle_rules,
+		"begun_at": now,
+		"expires_at": expires_at,
+		"state": OPEN,
+		"answer": {},
+	}
+
+
+## The attacker's `attacking` while `attack` is open, `lent` of their reinforcements in it.
+static func _attacking(attack: Dictionary, lent: Dictionary) -> Dictionary:
+	var attacking := {"attack_id": attack["attack_id"], "until": attack["expires_at"]}
+	if not lent.is_empty():
+		attacking["reinforcements"] = lent
+	return attacking
+
+
+## The event that spends what a battle's `result` took of the attacker's base and banks `loot`.
+static func _spending(attacker: BaseState, attack: Dictionary, result: Dictionary, loot: Dictionary) -> Dictionary:
+	var event := {"op": "attack_settled", "seq": attacker.online_seq + 1, "attack_id": str(attack["attack_id"]),
+		"deployed": result["deployed"], "abilities_used": result["abilities_used"], "loot": loot}
+	var lent := _lent_of(attack["setup"], result["deployed"])
+	if not lent.is_empty():
+		event["reinforcements"] = lent
+	return event
+
+
+## A copy of `attack` closed with the battle that gave `result`, which goes into it without its commands.
+static func _fought(attack: Dictionary, result: Dictionary) -> Dictionary:
+	var closed: Dictionary = Catalog.ints(attack)
+	closed["commands"] = result["commands"]
+	result.erase("commands")
+	closed["result"] = result
+	closed["state"] = SETTLED
+	return closed
+
+
+## A copy of the attacker's guard without the attack `id`, if it is still the one open.
+static func _released(guard: Dictionary, id: String) -> Dictionary:
+	var mine: Dictionary = Catalog.ints(guard)
+	if mine["attacking"].get("attack_id", "") == id:
+		mine["attacking"] = {}
+	return mine
 
 
 ## The reinforcements a player can attack with, {unit: count}: those held less those defending their base in an attack that
@@ -369,10 +408,8 @@ static func _close(catalog: Catalog, attack: Dictionary, outcome: Dictionary, ta
 	defender["points"] -= points
 	for player: Dictionary in [attacker, defender]:
 		player["tier"] = LeagueRules.tier_of(catalog, player["points"])
-	var mine: Dictionary = Catalog.ints(attacker_guard)
+	var mine := _released(attacker_guard, id)
 	var theirs: Dictionary = Catalog.ints(defender_guard)
-	if mine["attacking"].get("attack_id", "") == id:
-		mine["attacking"] = {}
 	if theirs["lock"].get("attack_id", "") == id:
 		theirs["lock"] = {}
 	if stars > 0:

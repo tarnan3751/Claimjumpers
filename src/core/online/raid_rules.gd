@@ -121,6 +121,17 @@ static func raid_now(catalog: Catalog, raider: Dictionary, target: Dictionary, a
 	return _fight(catalog, raider, target, met, attack_id, ground_seed, seed_value, now, false, battle_rules)
 
 
+## A simulated player's battle from its frozen `setup`, its strategy and its deploys drawn from `seed_value`: what
+## BattleVerify makes of it. Fought once as the attacker's game would, for the commands it accepts, and once as the
+## server's check.
+static func fought_out(catalog: Catalog, setup: Dictionary, seed_value: int) -> Dictionary:
+	var rng := SeededRng.new(Sector.mix(ATTACK_SALT, seed_value))
+	var strategy := ScriptedAttack.STRATEGIES[rng.range_int(0, ScriptedAttack.STRATEGIES.size() - 1)]
+	var planned := ScriptedAttack.commands(catalog, setup, strategy, seed_value)
+	var fought := BattleSim.run(catalog, setup.merged({"commands": planned}, true))
+	return BattleVerify.run(catalog, setup.merged({"commands": fought["commands"]}, true), fought)
+
+
 # --- Internals -----------------------------------------------------------------
 
 ## The raid on `target` with their guard as `met`; `lasts`: whether it ends its battle's length after `at`.
@@ -137,13 +148,7 @@ static func _fight(catalog: Catalog, raider: Dictionary, target: Dictionary, met
 		if write["collection"] == AttackRules.GUARD:
 			guards[write["user_id"]] = write["value"]
 	var attack: Dictionary = begun["attack"]
-	var setup: Dictionary = attack["setup"]
-	var rng := SeededRng.new(Sector.mix(ATTACK_SALT, seed_value))
-	var strategy := ScriptedAttack.STRATEGIES[rng.range_int(0, ScriptedAttack.STRATEGIES.size() - 1)]
-	# Fought once as the attacker's game would, for the commands it accepts, and once as the server's check.
-	var planned := ScriptedAttack.commands(catalog, setup, strategy, seed_value)
-	var fought := BattleSim.run(catalog, setup.merged({"commands": planned}, true))
-	var verified := BattleVerify.run(catalog, setup.merged({"commands": fought["commands"]}, true), fought)
+	var verified := fought_out(catalog, attack["setup"], seed_value)
 	var ended_at := at
 	if lasts and verified["refused"] == "":
 		ended_at += (int(verified["result"]["ticks"]) + BattleSim.TICKS_PER_SECOND - 1) / BattleSim.TICKS_PER_SECOND
