@@ -3,8 +3,9 @@ extends ColorRect
 ## The alliance (docs/reference/hud.md, **Alliance**): a card in the middle of the screen over the dimmed base, as the
 ## league's is. At its left the alliance it is about, its emblem, name, numbers and description, with what the player can
 ## do about it, or, for one in none, what an alliance needs. At its right, by tabs: for a player in none, the alliances
-## to be found, those asked to join, and the form to found one; in one, its members, those who ask to join, for its
-## leader and officers, and its settings, for its leader. A row of an alliance opens it in the tabs' place, with Back.
+## to be found, those asked to join, and the form to found one; in one, its members, its chat, and those who ask to join, for
+## its leader and officers. Its settings, for its leader, are opened by a button over Leave, beside what they change, as the
+## tabs' row has no room for them. A row of an alliance opens it in the tabs' place, with Back.
 ##
 ## Built in code and styled by the HUD's theme. It shows plain values and asks for nothing itself: `asked` says what the
 ## player wants done, `wanted_view`, `wanted_search` and `wanted_more` what it needs to show, and AllianceLink, which
@@ -51,6 +52,7 @@ const POINTS_WIDTH := 92.0
 const COUNT_WIDTH := 84.0
 const STATE_WIDTH := 120.0
 const LEFT_BUTTON := Vector2(250, 72)
+const SETTINGS_BUTTON := Vector2(250, 56)
 const ROW_BUTTON := Vector2(120, 56)
 ## Wide enough for "Accepting...", which its style alone would let touch the border.
 const ACCEPT_BUTTON := Vector2(150, 56)
@@ -125,8 +127,10 @@ var _count: Label
 var _who: Label
 var _about: Label
 var _join: Button
+var _settings_gap: Control
 var _leave: Button
 var _note: Label
+## The button of each page: a tab, but for the settings' in the left column.
 var _tabs: Dictionary[Page, Button] = {}
 var _back_button: Button
 var _close: Button
@@ -528,6 +532,7 @@ func _render_tabs() -> void:
 		tab.theme_type_variation = &"TabSelected" if page == _page else &"TabButton"
 		var count := asking if page == Page.REQUESTS else _requests.size() if page == Page.ASKED else _unread if page == Page.CHAT else 0
 		tab.text = TABS[page] + (" " + Format.badge(count) if count > 0 else "")
+	_settings_gap.visible = _tabs[Page.SETTINGS].visible
 	_back_button.visible = _page == Page.VIEW and not _is_stopped
 
 
@@ -993,6 +998,11 @@ func _build_left(parent: Control) -> void:
 	_join = _acting(button(_left, "Join", LEFT_BUTTON, &"ConfirmButton"))
 	_join.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_join.pressed.connect(_on_join)
+	var settings := button(_left, TABS[Page.SETTINGS], SETTINGS_BUTTON, &"TabButton")
+	settings.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	settings.pressed.connect(_go.bind(Page.SETTINGS))
+	_tabs[Page.SETTINGS] = settings
+	_settings_gap = Hud.spacer(_left, Vector2(0, 6))
 	_leave = _acting(button(_left, "Leave", LEFT_BUTTON, &"BarButton"))
 	_leave.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_leave.pressed.connect(_on_leave)
@@ -1003,6 +1013,8 @@ func _build_right(parent: Control) -> void:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var head := box(column, HBoxContainer.new(), 12)
 	for page: Page in TABS:
+		if page == Page.SETTINGS:
+			continue
 		_tabs[page] = button(head, TABS[page], Vector2(110, 56), &"TabButton")
 		_tabs[page].pressed.connect(_go.bind(page))
 	_back_button = button(head, "Back", Vector2(110, 56), &"TabButton")

@@ -1073,7 +1073,7 @@ battle that opens hides it. The rows are built when a board comes or a tab is ch
 
 `AlliancePanel` (`alliance_panel.gd`): a floating panel of the league's size and place over the dimmed screen, which stops
 every touch. At its left, 300 wide, the alliance it is about: its emblem, name, points, members of how many, "Open to everyone" or
-"Request only", and description (which scrolls when it is long), with what the player can do about it at the foot; for a player in none,
+"Request only", and description (which scrolls when it is long), with what the player can do about it at the foot, for its leader Settings over Leave; for a player in none,
 two lines that say so, and that a Beacon is needed while there is none. At its right the tabs and one page (`Page`):
 
 | Page | For | What |
@@ -1084,7 +1084,7 @@ two lines that say so, and that a Beacon is needed while there is none. At its r
 | Members | a member | The roster: role, name, Command Center, points; the player's own row in yellow. A row with something to be done to it has a chevron and opens it under itself: Promote, Demote, Make leader, Kick. |
 | Chat | a member | The alliance's room (**Chat**, below), its unread lines' number on the tab. The panel opens here when there are any, or a request the player can donate to. |
 | Requests | an officer, the leader | Those who ask, their number on the tab, each with Decline and Accept. |
-| Settings | the leader | The description and the join type, and Save. |
+| Settings | the leader | The description and the join type, and Save. Opened by a button at the left, over Leave (250×56), and not by a tab: the row has 708 px, which the tabs with their longest counts fill. |
 | (a row's alliance) | in none | Its members, with Back in the tabs' place; at the left Join, Request to join, or Cancel request, or why it cannot be. |
 
 - **What may be done to whom** is asked of the rules themselves on the alliance as shown (`AllianceRules.set_role`, `kick`:

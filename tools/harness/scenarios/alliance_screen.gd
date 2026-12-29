@@ -214,7 +214,7 @@ func _leads(is_first: bool) -> void:
 	await _tap(_member_row())
 	await _press(_member_button.bind(0), func() -> bool: return _their_role(id, bot) == AllianceRules.OFFICER, "made an officer")
 	await _press(_member_button.bind(1), func() -> bool: return _role() == AllianceRules.OFFICER, "the lead passed, once confirmed", "Make ")
-	check(not _panel.tab_button(Page.SETTINGS).visible and _panel.tab_button(Page.REQUESTS).visible, "the tabs are an officer's now")
+	check(not _panel.tab_button(Page.SETTINGS).visible and _panel.tab_button(Page.REQUESTS).visible, "what opens is an officer's now")
 	await _leaves("request to join again", "Leave")
 
 
@@ -524,7 +524,9 @@ func _fullest(where: String) -> void:
 		member["name"] = "W".repeat(40)
 		member["points"] = RaidTargets.MOST_POINTS
 	_panel.set_standing("me", alliance.merged({"role": 0}), [])
+	_panel.show_chat([] as Array[Dictionary], 0, true)
 	_panel.open()
+	_panel.show_chat([] as Array[Dictionary], 120, true)
 	var started := Time.get_ticks_usec()
 	_panel.show_view(view)
 	say("fifty members' rows are built in %.1f ms" % ((Time.get_ticks_usec() - started) / 1000.0))
@@ -538,6 +540,11 @@ func _fullest(where: String) -> void:
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME) - draws])
 	check(_panel.list(Page.MEMBERS).rows().size() == 50, "fifty members")
 	await _shot(where, "fullest")
+	check(_panel.card().size.is_equal_approx(AlliancePanel.SIZE), "the longest tabs and a full left column leave the card its size: %s" % _panel.card().size)
+	var settings := _panel.tab_button(Page.SETTINGS).get_global_rect()
+	check(settings.size.y >= 56.0 and settings.end.y < _panel.leave_button().get_global_rect().position.y and settings.end.x <= _panel.tab_button(Page.MEMBERS).get_global_rect().position.x,
+		"Settings stands over Leave, beside the page: %s" % settings)
+	_panel.show_chat([] as Array[Dictionary], 0, true)
 	await _drag(_panel.list(Page.MEMBERS).get_global_rect().get_center() + Vector2(0, 100), Vector2(0, -20), 10)
 	# It swings on after the finger is up, for as long as the frames take.
 	var last := [-1, 0]
