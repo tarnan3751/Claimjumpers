@@ -512,6 +512,11 @@ both again with an eighth of the requests and an eighth of the answers lost (`--
 one of each, and every state on a panel of its own, wide and at 1280×720: cards of every kind, the button's, the sheet's, and twenty cards, whose cost goes to the log and through which a
 finger swipes while all of them change. Some forty screenshots.
 
+`scenarios/donation_badge.gd` has members ask while the alliance's panel is closed (`docs/reference/hud.md`, **Alliance**, **Units**), on the fake: the button's
+second burst counts them, beside the first and alone, and on a screen with no notch. Then what it counts, with the requests set by hand: not the player's own, one given to,
+full or over, none that no unit here fits, and none with the server gone or the sync stopped. The panel opens on the chat, whose pill leads to the oldest one's card, which is donated to, and to the next.
+Last the pill on a panel of its own, wide and at 1280×720: over two lines, over sixty, at the foot, as it comes and goes, under a finger, and for a request whose line is gone, and the sheet when no unit fits. Fourteen screenshots.
+
 `scenarios/expedition_flow.gd` drives the expedition flow in the game (`docs/reference/hud.md`,
 **System map**; `docs/reference/battle-view.md`, **Expeditions**) on the debug build's Template
 base, pressed through its button, its sector seed set to 20261024 so the run repeats, the system

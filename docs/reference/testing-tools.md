@@ -141,7 +141,7 @@ reads the league's board, by taps and with no screen, under faults too; `scenari
 of its states, and `scenarios/alliance_screen.gd` the alliance's, after doing all of it by taps. `scenarios/chat.gd` talks in
 a simulated alliance's room, under faults and through an outage, and logs what a line costs;
 `scenarios/alliance_chat_screen.gd` talks there by typed text, and shows every state of the chat's tab; `scenarios/donations_screen.gd` asks for units and gives
-them there.
+them there, and `scenarios/donation_badge.gd` follows the count of the requests to donate to, on the button and over the chat.
 
 `test/net/test_revenge.gd` avenges attacks at the host's door: the right to it, what uses it up and what does not, two at
 once, late attacks and raids first, simulated raiders; `test/net/test_league.gd` asks for the league's board and has
