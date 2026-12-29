@@ -158,7 +158,7 @@ func _defend(d: int, now: int, events: BattleEvents) -> void:
 	var cy := _layout.cy[d]
 	var reach := _layout.reach[d]
 	if _layout.revealed[d] == 0:
-		if _nearest(cx, cy, reach, mask) < 0:
+		if nearest_unit(cx, cy, reach, mask) < 0:
 			return
 		_layout.reveal(d)
 		revealed[revealed_count] = d
@@ -170,7 +170,7 @@ func _defend(d: int, now: int, events: BattleEvents) -> void:
 			return
 	var u := aim[d]
 	if u < 0 or not _fits(u, cx, cy, reach, mask):
-		u = _nearest(cx, cy, reach, mask)
+		u = nearest_unit(cx, cy, reach, mask)
 		aim[d] = u
 	if u < 0:
 		cooldown[d] = 0
@@ -225,7 +225,7 @@ func _trap(t: int, now: int, events: BattleEvents) -> void:
 	var cy := _layout.cy[t]
 	var reach := _layout.reach[t]
 	var mask := _layout.targets[t]
-	if _nearest(cx, cy, reach, mask) < 0:
+	if nearest_unit(cx, cy, reach, mask) < 0:
 		return
 	events.add(BattleEvents.DETONATE, _layout.ids[t], 0, cx, cy, cx, cy, now)
 	_collect(cx, cy, reach, mask)
@@ -275,7 +275,7 @@ func _fits(u: int, cx: int, cy: int, reach: int, mask: int) -> bool:
 
 ## The living unit of a class in `mask` nearest (cx, cy) within `reach`, then the lowest id; -1
 ## for none. It reads only the buckets the reach touches.
-func _nearest(cx: int, cy: int, reach: int, mask: int) -> int:
+func nearest_unit(cx: int, cy: int, reach: int, mask: int) -> int:
 	var head := _army.bucket_head
 	var next := _army.bucket_next
 	var ux := _army.x

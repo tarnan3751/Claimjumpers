@@ -23,7 +23,8 @@ extends RefCounted
 ## A tick: the commands due; the ability phase (BattleAbilities: strikes landing, swarms healing)
 ## and its falls passed on; the unit phase (BattleArmy): the units with a target act, their
 ## falls are passed on, then the units wanting a target get one and act, and their falls are
-## passed on; the unit buckets; the defense phase (BattleCombat); the falls and reveals of that;
+## passed on; the unit buckets; the defense phase (BattleCombat); the defender's own units, if it has any
+## (BattleGarrison); the falls and reveals of those;
 ## then the clock, and the end:
 ## the timer, 100% destruction, no unit standing and none left to deploy, no ability left and no
 ## strike on its way, or a surrender.
@@ -181,6 +182,8 @@ func step() -> void:
 	_pass_on()
 	army.rebuild_buckets()
 	combat.tick(tick, events)
+	if garrison != null:
+		garrison.tick(tick, combat, events)
 	_pass_on()
 	_events_done = true
 	tick += 1
@@ -273,35 +276,44 @@ func left_to_deploy(unit: String) -> int:
 	return army.left[t] if t >= 0 else 0
 
 
-# --- Units (ids 1..unit_count(), in deploy order) -------------------------------
+# --- Units (ids 1..unit_count(), in deploy order; a garrison's from GARRISON_IDS + 1) ---
 
+## The attacker's units deployed so far.
 func unit_count() -> int:
 	return army.count
 
 
 func unit_type(id: int) -> String:
+	if id > GARRISON_IDS:
+		return garrison.type_names[garrison.unit_type[id - GARRISON_IDS - 1]]
 	return army.type_names[army.unit_type[id - 1]]
 
 
 func unit_position(id: int) -> Vector2i:
+	if id > GARRISON_IDS:
+		return Vector2i(garrison.x[id - GARRISON_IDS - 1], garrison.y[id - GARRISON_IDS - 1])
 	return Vector2i(army.x[id - 1], army.y[id - 1])
 
 
 func unit_heading(id: int) -> Vector2i:
+	if id > GARRISON_IDS:
+		return Vector2i(garrison.heading_x[id - GARRISON_IDS - 1], garrison.heading_y[id - GARRISON_IDS - 1])
 	return Vector2i(army.heading_x[id - 1], army.heading_y[id - 1])
 
 
 func unit_hp(id: int) -> int:
-	return army.hp[id - 1]
+	return garrison.hp[id - GARRISON_IDS - 1] if id > GARRISON_IDS else army.hp[id - 1]
 
 
 func unit_max_hp(id: int) -> int:
-	return army.max_hp(id - 1)
+	return garrison.max_hp(id - GARRISON_IDS - 1) if id > GARRISON_IDS else army.max_hp(id - 1)
 
 
 ## One of BattleArmy's IDLE, WALKING, ATTACKING, DEAD, STUNNED or HELD (stunned and held over
 ## the others while they last; held only shows on a unit that would move).
 func unit_state(id: int) -> int:
+	if id > GARRISON_IDS:
+		return garrison.state[id - GARRISON_IDS - 1]
 	var u := id - 1
 	var unit_state_now := army.state[u]
 	if unit_state_now == BattleArmy.DEAD:
@@ -313,15 +325,21 @@ func unit_state(id: int) -> int:
 	return unit_state_now
 
 
-## The building id it is after; 0 for none.
+## The building id it is after; 0 for none, and for a garrison's.
 func unit_target(id: int) -> int:
+	if id > GARRISON_IDS:
+		return 0
 	var b := army.target[id - 1]
 	return layout.ids[b] if b >= 0 else 0
 
 
-## The id of the unit of the other side it is fighting or going for; 0 for none.
-func unit_foe(_id: int) -> int:
-	return 0
+## The id of the unit of the other side it is fighting or going for; 0 for none, for one that has fallen, and for an id
+## that is no unit's that has come out.
+func unit_foe(id: int) -> int:
+	if id <= GARRISON_IDS or id > GARRISON_IDS + garrison_count():
+		return 0
+	var u := garrison.target[id - GARRISON_IDS - 1]
+	return u + 1 if u >= 0 and army.state[u] != BattleArmy.DEAD else 0
 
 
 # --- The garrison (ids GARRISON_IDS + 1..GARRISON_IDS + garrison_count(), in the order they came out) ---
@@ -454,7 +472,8 @@ func result() -> Dictionary:
 ## where the scripted ones have gotten to, so a battle fed live hashes as its replay does), every
 ## unit's state, path and timers (BattleArmy.hash_into), every building's hull and flags, the
 ## defenses, shields, shells and disabled timers (BattleCombat.hash_into), the abilities left,
-## swarms and strikes (BattleAbilities.hash_into), the falls and reveals passed on, and the loot.
+## swarms and strikes (BattleAbilities.hash_into), the falls and reveals passed on, the loot, and the garrison when
+## there is one (BattleGarrison.hash_into).
 ## Equal battles hash equal at every tick. Built on request, so it may allocate.
 func state_hash() -> int:
 	var h := 2166136261
@@ -471,6 +490,8 @@ func state_hash() -> int:
 	h = abilities.hash_into(h)
 	for r: int in _loot.size():
 		h = BattleMath.mix(h, _loot[r])
+	if garrison != null:
+		h = garrison.hash_into(h)
 	return h
 
 
@@ -536,7 +557,7 @@ func _setup(setup: Dictionary) -> String:
 	if error != "":
 		return error
 	if defender_dict.has("garrison"):
-		garrison = BattleGarrison.new()
+		garrison = BattleGarrison.new(layout, field, army)
 		error = garrison.setup(catalog, defender_dict["garrison"])
 		if error != "":
 			return error

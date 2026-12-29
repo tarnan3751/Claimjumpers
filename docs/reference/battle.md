@@ -78,7 +78,8 @@ setup, so a tick allocates nothing in the steady state but the paths it searches
   (`online-rules.md`, **An attack**). The sim does not read it: the army has them in it already.
 - **A garrison** is optional (**The garrison**). It is refused when it, its `units` or its `unit_levels` is not an object, for
   an unknown unit or a bad count, for more than `BattleSim.MAX_GARRISON` (200) units, and by a catalog without
-  `rules.battle.garrison`. Its levels are not read yet.
+  `rules.battle.garrison`. Its levels are clamped like the attacker's; one that is no whole number is 1, and one of a unit it does not bring is
+  ignored.
 - **Commands** in `setup.commands` are applied at the start of their tick, in list order; the
   view sends them live through `command(cmd)` at the current tick. A command naming a tick must
   name the current one. `command` returns `""` or a code, and accepted commands are logged
@@ -123,7 +124,9 @@ center.
    reveals itself if hidden and a unit is in range, then fires if its cooldown allows; each trap
    goes off if a unit of its class is in range; the shields recharge. A disabled defense skips
    all of it (**Abilities**).
-8. Its falls and reveals are passed on, the clock moves, and the end is checked.
+8. **The garrison's phase** (`BattleGarrison.tick`), when the setup has one: a unit comes out if one is due; those outside, in id
+   order, move or fire; then those that want a target or a way get theirs.
+9. The falls and reveals of both are passed on, the clock moves, and the end is checked.
 
 The battle ends after a tick at the timer, at 100% destruction (when anything counts), or when
 no unit stands, none is left to deploy, no ability is left to use and no strike is on its way;
@@ -231,14 +234,45 @@ Traps never block, are never targets and never count for destruction.
 ## The garrison
 
 `setup.defender.garrison` is the units that defend the base (`BattleGarrison`): those others gave the defender, which are in the
-building `rules.battle.garrison` names (`data-format.md`), at the defender's own levels. It is read and checked. None of them
-comes out yet, so a battle runs as it would without them.
+building `rules.battle.garrison` names (`data-format.md`), the Beacon, at the defender's own levels. They come out as attackers
+come near, and fight the attacking units.
 
 A battle has one only when its setup does. A setup without one runs, hashes and gives its result as if there were no such
 thing.
 
 A defender's id is `BattleSim.GARRISON_IDS` (10,000) plus its place among those that have come out, from 1, which is above any
 attacker's id, so an id alone says whose unit it is.
+
+**Coming out.** The first tick an attacking unit, on the ground or in the air, is within `trigger_cells` of the center of the
+Beacon calls them, for the rest of the battle. From that tick on one comes out every `interval_ms`, the types in sorted order,
+while the Beacon stands. It appears at the center of the cell next to the Beacon, corners included, that no building stands on and
+that is nearest the attacker that called them, then the lowest cell; with buildings all round it waits for the next interval. Units
+still inside when the Beacon falls, or when the battle ends, never come out and are not lost. Neither are those that `self_destruct`:
+their blast is for walls, so they stay in. A layout without a Beacon keeps them all.
+
+**Whom it goes for.** The nearest living attacker its `targets` allows (`data-format.md`), then the lowest id, and it keeps to that
+one until it falls. While it is not firing it looks again every `think_ms`. It goes as near as it reaches, but **no farther off than
+its target could answer from**, when its target could hit it: else a long reach would cost a defender nothing against an army with a
+short one. Once in place it fires for as long as its target is within its own reach. It also fires from where its way ends, if it
+reaches from there.
+
+**Moving.** An air unit flies straight. A ground unit takes the cheapest way over the cells to the first from whose center it can
+stop (A*, an orthogonal step 1000 and a diagonal one 1414, ties by cost, then cell): buildings are closed, with no cutting of
+their corners, and **walls are open**, being its own side's. A base may be walled all round with no gate, so nothing would leave it
+otherwise. A search settles at most `search_cells` cells and then gives the way to the one of them nearest the target, from whose
+end the unit searches on. When that is the cell it is in, it goes to the cell's center first, since it may reach from there and not
+from where it stands; but not away from a target it reaches already.
+
+**What a tick costs** is bounded, however many are out: at most eight of them pick a target in a tick, each a look at every
+attacker, and at most one searches for a way, whose turn it is going round (`_cursor`). A unit that has to wait stands, or goes on
+the way it had.
+
+**Hits between units.** Its `damage` every `fire_ms`, in full to its target, whatever `damage_pct` says of buildings; and with
+`splash_units`, `splash_pct` of that to every other attacker it can hit within that distance of the target. The defenses and the
+traps know nothing of the garrison, and the Repair Swarm and the EMP Burst do nothing to it.
+
+**The end** of a battle, its stars, its destruction and its loot do not depend on it: a battle with no attacker standing and nothing
+left to bring ends whoever is still outside, and 100% needs none of them fallen.
 
 ## Abilities
 
@@ -407,11 +441,11 @@ commands to keep are the result's `commands`, the accepted ones.
 | `tick`, `ticks_total()`, `seconds_left()`, `is_over()` | The clock. |
 | `step()`, `run_to_end()`, `command(cmd)`, `check_deploy(unit, cell)`, `is_deploy_cell(cell)`, `left_to_deploy(unit)` | Running it and the deploy tray's unit cards. |
 | `check_ability(ability, cell)`, `left_to_use(ability)` | The deploy tray's ability cards. |
-| `unit_count()`; per unit id: `unit_type`, `unit_position` (field units), `unit_heading` (the last move, not normalized), `unit_hp`, `unit_max_hp`, `unit_state`, `unit_target` (a building id, 0 for none) | Units. `unit_state` is one of `BattleArmy.IDLE`, `WALKING`, `ATTACKING`, `DEAD`, `STUNNED`, `HELD`. |
+| `unit_count()`, the attacker's; per unit id, a defender's too: `unit_type`, `unit_position` (field units), `unit_heading` (the last move, not normalized), `unit_hp`, `unit_max_hp`, `unit_state`, `unit_target` (a building id, 0 for none, and for a defender) | Units. `unit_state` is one of `BattleArmy.IDLE`, `WALKING`, `ATTACKING`, `DEAD`, `STUNNED`, `HELD`. |
 | `building_ids()`; per building id: `building_hp`, `building_max_hp`, `is_destroyed`, `is_revealed`, `shield_hp`, `building_disabled` (an EMP burst has it off now), `building_target` (the unit id a defense is aiming at, `BattleCombat.aim`: the one it last chose to fire on, kept until its next shot though it may have died since; 0 for none, a building that does not fire, or a fallen one) | Buildings. `building_target` is for the view's turning heads; reading it changes nothing. |
-| `has_garrison()`, `garrison_count()`, `garrison_alive()`; `unit_foe(id)` | Whether the setup has a garrison, how many of it have come out and how many of those stand; the id of the unit of the other side a unit is on, 0 for none. |
+| `has_garrison()`, `garrison_count()`, `garrison_alive()`; `unit_foe(id)` | Whether the setup has a garrison, how many of it have come out and how many of those stand; the id of the living unit of the other side a unit is on, 0 for none, and for an id that is no unit's that has come out. |
 | `destruction_pct()`, `stars()`, `loot()` | Progress. |
-| `events` (`BattleEvents`) | The last tick's events, the first `count` of its arrays: `UNIT_HIT`, `SHOT`, `SHELL` (with its `land_tick`), `SHELL_LAND`, `HOLD`, `DETONATE`, `THROW`, `REVEAL`, `FALL`, `DEATH`, `UNIT_FIGHT` (a unit hits a unit of the other side, both by id) and `SORTIE` (a defender comes out: source the Beacon), these two not sent yet, each with a source and target id and from and to points; and `ABILITY` (an ability used at `to`: a swarm's cloud until its `land_tick`, a burst's flash with the defenses waking at it, a strike's incoming marker landing at it) and `STRIKE_LAND` (the blast at `to`), their source the ability's place in `catalog.ability_types()` plus one. A live ability command keeps its event for the tick it runs on: only an accepted ability command clears the last tick's events before adding its own (as the next tick does); a deploy or a refused command leaves the last tick's events in place. |
+| `events` (`BattleEvents`) | The last tick's events, the first `count` of its arrays: `UNIT_HIT`, `SHOT`, `SHELL` (with its `land_tick`), `SHELL_LAND`, `HOLD`, `DETONATE`, `THROW`, `REVEAL`, `FALL`, `DEATH`, `UNIT_FIGHT` (a unit hits a unit of the other side, both by id), `SORTIE` (a defender comes out: source the Beacon), each with a source and target id and from and to points; and `ABILITY` (an ability used at `to`: a swarm's cloud until its `land_tick`, a burst's flash with the defenses waking at it, a strike's incoming marker landing at it) and `STRIKE_LAND` (the blast at `to`), their source the ability's place in `catalog.ability_types()` plus one. A live ability command keeps its event for the tick it runs on: only an accepted ability command clears the last tick's events before adding its own (as the next tick does); a deploy or a refused command leaves the last tick's events in place. |
 | `state_hash()`, `result()` | Determinism and the end. |
 
 ## Determinism and performance
@@ -425,7 +459,8 @@ is left and used, every swarm (point, end, heal, radius, carry), every strike on
 landing tick, damage, radius) and every building's disabled timer. A battle stepped tick by tick,
 fed its commands live, or replayed from its logged commands gives the same result
 (`test_battle_sim.gd`, and with abilities `test_battle_abilities.gd`). The hash covers the ground
-search in flight too: whether there is one, its start, its map and the cells it has settled. The
+search in flight too: whether there is one, its start, its map and the cells it has settled. With a garrison it covers all of that too,
+and without one nothing of it. The
 search budget in cells (**Pathing**, **Budget**) replaced a budget of four searches a tick on
 2026-10-27, which moved when units start walking, so a replay recorded before then does not
 reproduce either; none exists outside a base's local raid log, which is never replayed. Until

@@ -37,6 +37,9 @@ var _t_damage: PackedInt32Array = PackedInt32Array()
 var _t_fire_ms: PackedInt32Array = PackedInt32Array()
 var _t_reach: PackedInt32Array = PackedInt32Array()
 var _t_splash: PackedInt32Array = PackedInt32Array()
+## What it can hit of a garrison, of BattleLayout.GROUND and AIR; 0 for one that destroys itself, which has eyes for
+## buildings only.
+var _t_mask: PackedInt32Array = PackedInt32Array()
 var _t_self_destruct: PackedByteArray = PackedByteArray()
 var _t_set: PackedInt32Array = PackedInt32Array()
 ## Damage percent against each building class, BattleLayout.CLASS_COUNT per type.
@@ -207,6 +210,25 @@ func deploy(t: int, cell: Vector2i) -> int:
 
 func max_hp(u: int) -> int:
 	return _t_hp[unit_type[u]]
+
+
+## How far a unit reaches.
+func reach_of(u: int) -> int:
+	return _t_reach[unit_type[u]]
+
+
+## Whether a unit can hit one of the other side's units of class `unit_class`.
+func can_hit(u: int, unit_class: int) -> bool:
+	return (_t_mask[unit_type[u]] & unit_class) != 0
+
+
+## BattleLayout.GROUND or AIR for a type of unit, and the two together it can hit.
+static func class_mask(catalog: Catalog, unit: String) -> int:
+	return BattleLayout.AIR if catalog.unit_class(unit) == "air" else BattleLayout.GROUND
+
+
+static func target_mask(catalog: Catalog, unit: String) -> int:
+	return BattleLayout.GROUND if catalog.unit_targets(unit) == "ground" else BattleLayout.GROUND | BattleLayout.AIR
 
 
 ## The unit phase's first half: every unit that has a target, in id order and unless stunned,
@@ -387,13 +409,14 @@ func _add_type(catalog: Catalog, name: String, level: int, number: int) -> void:
 	var stats := catalog.unit_level_stats(name, level)
 	var t := type_names.size()
 	type_names.append(name)
-	_t_class.append(BattleLayout.AIR if catalog.unit_class(name) == "air" else BattleLayout.GROUND)
+	_t_class.append(class_mask(catalog, name))
 	_t_speed.append(catalog.unit_speed(name))
 	_t_hp.append(maxi(1, int(stats.get("hp", 0))))
 	_t_damage.append(int(stats.get("damage", 0)))
 	_t_fire_ms.append(maxi(TICK_MS, int(stats.get("fire_ms", 0))))
 	_t_reach.append(maxi(MIN_REACH, int(stats.get("range_units", 0))))
 	_t_splash.append(catalog.unit_splash(name))
+	_t_mask.append(0 if catalog.unit_self_destructs(name) else target_mask(catalog, name))
 	_t_self_destruct.append(1 if catalog.unit_self_destructs(name) else 0)
 	var set_id := BattlePathing.SET_ANY
 	match catalog.unit_prefers(name):
