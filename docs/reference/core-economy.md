@@ -113,6 +113,7 @@ emits `changed`. A failed command changes nothing and charges nothing. The ops, 
 | `{"op": "alliance_founded", "seq": int, "alliance_id": String, "cost": {res: int}}` | `check_alliance_founded(command)` | Event: takes what founding an alliance costs, no more of a resource than is stored. |
 | `{"op": "units_given", "seq": int, "to": String, "units": {unit: int}}` | `check_units_given(command)` | Event: the units leave the army, no more than there are. |
 | `{"op": "reinforced", "seq": int, "from": String, "units": {unit: int}}` | `check_reinforced(command)` | Event: the units are held as reinforcements, whatever the room. |
+| `{"op": "war_reward", "seq": int, "war_id": String, "reward": {res: int}}` | `check_war_reward(command)` | Event: banks what a war between alliances pays, up to storage. |
 
 `"cell"` may also be a `Vector2i`; anything else becomes `(-1, -1)` and fails as `blocked`.
 
@@ -172,8 +173,8 @@ Checks, in the order they are made:
   unless `seq` is whole, from 0 to `MAX_WHOLE` (2^53 − 1).
 - `check_rebase_clock(to)`: `bad_clock` unless `to` is after 0 and before `now`.
 - `check_attack_settled(command)`, `check_defense_loss(command)`, `check_alliance_founded(command)`,
-  `check_units_given(command)`, `check_reinforced(command)`:
-  `bad_event` unless `attack_id` (`alliance_id`, `to` and `from` for the last three) is a string that is not empty and each amount
+  `check_units_given(command)`, `check_reinforced(command)`, `check_war_reward(command)`:
+  `bad_event` unless `attack_id` (`alliance_id`, `to`, `from` and `war_id` for the last four) is a string that is not empty and each amount
   object is there with whole amounts from 0 to `MAX_WHOLE`; `bad_seq` unless `seq` is `online_seq + 1`.
   Nothing else refuses an event.
 - Level requirements (`_check_level_requirements(stats)`): `needs_command_center_level` when

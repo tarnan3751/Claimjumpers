@@ -376,3 +376,35 @@ func test_a_malformed_gift_is_refused() -> void:
 
 func _gift(op: String, seq: int, units: Dictionary) -> Dictionary:
 	return {"op": op, "seq": seq, "to" if op == "units_given" else "from": "bob", "units": units}
+
+
+func _reward(seq: int, amounts: Dictionary) -> Dictionary:
+	return {"op": "war_reward", "seq": seq, "war_id": "a war", "reward": amounts}
+
+
+func test_a_war_reward_is_banked_up_to_storage() -> void:
+	var state := _army()
+	state.resources["metal"] = 0
+	var room := state.capacity("crystal")
+	state.resources["crystal"] = room - 3
+	var seq := state.online_seq
+	var before := state.to_dict()
+	assert_eq(state.apply(_reward(seq + 1, {"metal": 40.0, "crystal": 10, "gold": 5}), state.now), "")
+	assert_eq([state.resources["metal"], state.resources["crystal"]], [mini(40, state.capacity("metal")), room])
+	assert_eq(state.online_seq, seq + 1)
+	assert_eq(before.keys(), state.to_dict().keys(), "the save has nothing about wars")
+
+
+func test_a_war_reward_is_applied_once() -> void:
+	var state := _army()
+	var reward := _reward(state.online_seq + 1, {"metal": 1})
+	assert_eq(state.apply(reward, state.now), "")
+	_refused(state, reward, state.check_war_reward(reward), BaseState.ERR_BAD_SEQ)
+
+
+func test_a_malformed_war_reward_is_refused() -> void:
+	var state := _army()
+	for bad: Dictionary in [{"war_id": ""}, {"war_id": 7}, {"war_id": null}, {"reward": []}, {"reward": null}, {"reward": {"metal": -1}},
+			{"reward": {"metal": 0.5}}, {"reward": {"metal": 1e300}}]:
+		var command := _reward(state.online_seq + 1, {"metal": 10}).merged(bad, true)
+		_refused(state, command, state.check_war_reward(command), BaseState.ERR_BAD_EVENT)

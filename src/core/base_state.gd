@@ -37,7 +37,7 @@ extends RefCounted
 ## Events from a server (docs/reference/online-rules.md): `attack_settled` and `defense_loss` are what
 ## an attack does to the attacker's and to the defender's base, `alliance_founded` what an alliance costs
 ## its founder's, `units_given` and `reinforced` what units given to another member do to the giver's and the
-## receiver's. Each carries the account's next
+## receiver's, `war_reward` what a war between alliances pays one who fought in it. Each carries the account's next
 ## sequence number (`online_seq` + 1), so every copy of the base applies it once and in order. An
 ## event clamps to what the base has and is never refused for a shortage or for an id the catalog
 ## does not know: one that could not be applied would block every event after it.
@@ -217,6 +217,7 @@ static func create_new(base_catalog: Catalog, start_time: int) -> BaseState:
 ##   {"op": "alliance_founded", "seq": int, "alliance_id": String, "cost": {resource: int}}
 ##   {"op": "units_given", "seq": int, "to": String, "units": {unit: int}}
 ##   {"op": "reinforced", "seq": int, "from": String, "units": {unit: int}}
+##   {"op": "war_reward", "seq": int, "war_id": String, "reward": {resource: int}}
 func apply(command: Dictionary, at_time: int) -> String:
 	advance_to(at_time)
 	var result := ""
@@ -260,6 +261,8 @@ func apply(command: Dictionary, at_time: int) -> String:
 			result = _units_given(command)
 		"reinforced":
 			result = _reinforced(command)
+		"war_reward":
+			result = _war_reward(command)
 		_:
 			result = ERR_UNKNOWN_OP
 	if result == "":
@@ -539,6 +542,10 @@ func check_units_given(command: Dictionary) -> String:
 
 func check_reinforced(command: Dictionary) -> String:
 	return _check_event(command, ["units"], "from")
+
+
+func check_war_reward(command: Dictionary) -> String:
+	return _check_event(command, ["reward"], "war_id")
 
 
 # --- Time ----------------------------------------------------------------------
@@ -1470,6 +1477,16 @@ func _reinforced(command: Dictionary) -> String:
 	var units := _known_units(command["units"])
 	for unit: String in units:
 		reinforcements[unit] = mini(MAX_WHOLE, reinforcements[unit] + units[unit])
+	online_seq += 1
+	return ""
+
+
+## What a war pays comes home up to storage, as loot does.
+func _war_reward(command: Dictionary) -> String:
+	var error := check_war_reward(command)
+	if error != "":
+		return error
+	_refund(_known_amounts(command["reward"]))
 	online_seq += 1
 	return ""
 
