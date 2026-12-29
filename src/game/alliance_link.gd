@@ -135,12 +135,18 @@ func _on_chat() -> void:
 	_count()
 
 
+## Whether the member `me` may give for `request`, one of OnlineDonations.requests, at `now`: another's, open, with room left, and
+## with no gift of theirs yet. A request's card and the count of those to give for both ask this.
+static func may_give(request: Dictionary, me: String, now: int) -> bool:
+	return request["user_id"] != me and int(request["until"]) > now and int(request["given"]) < int(request["room"]) \
+		and (request["mine"] as Dictionary).is_empty()
+
+
 func _on_requests() -> void:
 	_panel.show_requests(_client.donations.requests())
 
 
-## Whether units can be asked for, by what DonationRules.ask asks of the base and the last request; and what of the army is
-## here to give: not what is out on an attack or on its way to somebody (committed), nor what is in a battle here.
+## Whether units can be asked for, by what DonationRules.ask asks of the base and the last request; and what there is to give.
 func _show_units() -> void:
 	if _state == null:
 		return
@@ -154,6 +160,12 @@ func _show_units() -> void:
 	elif _state.reinforcements_used() >= most:
 		why = OnlineText.donation_reason(DonationRules.ERR_FULL)
 	_panel.chat().show_asking(why, _is_asking)
+	_panel.set_army(_army_here(), _state.unit_levels, not _client.donations.on_their_way().is_empty())
+
+
+## What of the army is here to give, {unit: count}, no 0: not what is out on an attack or on its way to somebody (committed),
+## nor what is in a battle here.
+func _army_here() -> Dictionary:
 	var out: Dictionary = _client.committed()["units"]
 	var fighting: Dictionary = _client.donations.in_battle.call() if _client.donations.in_battle.is_valid() else {}
 	var army := {}
@@ -161,7 +173,7 @@ func _show_units() -> void:
 		var here := _state.army[unit] - int(out.get(unit, 0)) - int(fighting.get(unit, 0))
 		if here > 0:
 			army[unit] = here
-	_panel.set_army(army, _state.unit_levels, not _client.donations.on_their_way().is_empty())
+	return army
 
 
 func _on_units_done(action: String) -> void:

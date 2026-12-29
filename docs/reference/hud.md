@@ -1147,8 +1147,8 @@ A full room of the longest lines opens in 5 to 6 ms; the frames after, until all
   the field. While the gift is on its way ("DONATING...") the sheet stands still, as its units count as gone already. After one with no answer what is chosen stands,
   until the base is next in step and shows whether the gift was taken; only then, or with a refusal the server gave, does it go down to what there is. A refusal is said on it, or in a toast when it is closed
   by then or open for another request; a gift that was taken with its answer lost closes it once the request, or the room, shows it: "Units donated".
-- **What may be done** is put together in `AllianceLink._show_units` from the parts of the rule (`DonationRules.capacity`, `ask_at` as the client has it) and, for a gift, from
-  `housing_of` and `giver_housing`: the rules have no check of either for a screen yet.
+- **What may be done** is put together in `AllianceLink`: whether to ask in `_show_units` from the parts of the rule (`DonationRules.capacity`, `ask_at` as the client has it),
+  whether to give for a request in `may_give`, and the sheet's limits from `housing_of` and `giver_housing`: the rules have no check of any for a screen yet.
 
 Twenty cards are 280 nodes and 67 draw calls, their first 15 built in 4 to 6 ms on the development Mac; a second's countdown on all of them takes 0.2 ms.
 

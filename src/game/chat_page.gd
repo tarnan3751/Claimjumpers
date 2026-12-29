@@ -503,7 +503,7 @@ func _show_request(row: Row) -> void:
 	if not request.is_empty() and int(request["until"]) > now and int(request["given"]) < int(request["room"]):
 		var gave: bool = not (request["mine"] as Dictionary).is_empty()
 		row.card.show_as({"given": int(request["given"]), "room": int(request["room"]), "time": Format.duration(int(request["until"]) - now) + " left",
-			"word": "Donated" if gave else "", "is_open": true, "can_give": not gave and request["user_id"] != _me})
+			"word": "Donated" if gave else "", "is_open": true, "can_give": AllianceLink.may_give(request, _me, now)})
 		return
 	var given := 0
 	var is_last := true
