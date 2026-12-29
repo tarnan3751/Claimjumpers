@@ -31,6 +31,11 @@ const UNIT_CLASSES := ["ground", "air"]
 const UNIT_CREWS := ["human", "piloted", "autonomous"]
 ## The building classes a unit prefers as targets and scales its damage against (battle sim).
 const TARGET_CLASSES := ["any", "defense", "resource", "wall", "hq"]
+## What a unit hits of the other side's units (battle sim), of the words a building's `targets` has.
+const UNIT_TARGETS := ["ground", "both"]
+## The numbers of rules.battle.garrison, and the least and the most each may be. The two times are at least a tick.
+const GARRISON_FIELDS := {"trigger_cells": [1, 1000], "interval_ms": [50, 600000], "splash_pct": [0, 100],
+	"think_ms": [50, 600000], "search_cells": [1, 100000]}
 ## A building's class in battle (battle_class): what a unit's `prefers` picks among. A trap is
 ## never a target and never counts for destruction.
 const CLASS_HQ := "hq"
@@ -102,6 +107,9 @@ var wall_type: String = ""
 var trap_category: String = ""
 var wall_cost_units: int = 0
 var search_cells: int = 0
+## rules.battle.garrison (docs/reference/battle.md, **The garrison**), {} when the rules have none: `building`, the type
+## the defender's units come out of, and the numbers of GARRISON_FIELDS as ints. Shared: read it, never change it.
+var garrison: Dictionary = {}
 ## rules.expedition (docs/reference/expeditions.md), {} when the rules have none: scan_seconds,
 ## margin, jitter, spacing, wall_gap_cells, slack_pct and the bands (each with its designs' weights,
 ## wall_pct and forward_pct), every number an int. The cooldown between two scans, 0 without the
@@ -333,6 +341,11 @@ func unit_speed(type: String) -> int:
 ## Battle: the building class it picks first; "any" when it has none.
 func unit_prefers(type: String) -> String:
 	return str(_unit(type).get("prefers", "any"))
+
+
+## Battle: what it hits of the other side's units, "ground" or "both"; every unit hits buildings.
+func unit_targets(type: String) -> String:
+	return str(_unit(type).get("targets", "both"))
 
 
 ## Battle: splash radius in field units, 0 for one target.
@@ -570,6 +583,7 @@ func _read_battle(battle: Variant) -> PackedStringArray:
 	trap_category = str(rules.get("trap_category", ""))
 	if rules.has("trap_category") and not categories.has(trap_category):
 		problems.append("rules.battle.trap_category must be one of rules.categories")
+	problems.append_array(_read_garrison(rules.get("garrison", {})))
 	var loot: Variant = rules.get("loot_pct", {})
 	if typeof(loot) != TYPE_DICTIONARY:
 		problems.append("rules.battle.loot_pct must be an object")
@@ -582,6 +596,27 @@ func _read_battle(battle: Variant) -> PackedStringArray:
 			problems.append("rules.battle.loot_pct.%s must be a whole percent, 0-100" % res)
 		else:
 			_loot_pct[str(res)] = int(loot_dict[res])
+	return problems
+
+
+## rules.battle.garrison, optional: a catalog without it has no garrisons. Kept only when it validates.
+func _read_garrison(rules: Variant) -> PackedStringArray:
+	var problems := PackedStringArray()
+	if typeof(rules) != TYPE_DICTIONARY:
+		problems.append("rules.battle.garrison must be an object")
+		return problems
+	var garrison_rules: Dictionary = rules
+	if garrison_rules.is_empty():
+		return problems
+	if not _buildings.has(str(garrison_rules.get("building", ""))):
+		problems.append("rules.battle.garrison.building names unknown type '%s'" % str(garrison_rules.get("building", "")))
+	for field: String in GARRISON_FIELDS:
+		var bounds: Array = GARRISON_FIELDS[field]
+		var number: Variant = garrison_rules.get(field)
+		if not _is_whole(number) or int(number) < int(bounds[0]) or int(number) > int(bounds[1]):
+			problems.append("rules.battle.garrison.%s must be a whole number, %d-%d" % [field, bounds[0], bounds[1]])
+	if problems.is_empty():
+		garrison = garrison_rules
 	return problems
 
 
@@ -846,6 +881,8 @@ func _validate_unit(type: String, def: Dictionary) -> PackedStringArray:
 			problems.append("%s.%s must be whole and non-negative" % [where, field])
 	if def.has("prefers") and not TARGET_CLASSES.has(def["prefers"]):
 		problems.append("%s.prefers must be one of %s" % [where, ", ".join(TARGET_CLASSES)])
+	if def.has("targets") and not UNIT_TARGETS.has(def["targets"]):
+		problems.append("%s.targets must be ground or both" % where)
 	if def.has("self_destruct") and typeof(def["self_destruct"]) != TYPE_BOOL:
 		problems.append("%s.self_destruct must be true or false" % where)
 	if def.has("damage_pct"):

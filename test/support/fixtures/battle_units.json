@@ -8,6 +8,7 @@
     "train_seconds": 10,
     "speed": 1000,
     "prefers": "any",
+    "targets": "ground",
     "levels": [
       { "train_cost": {}, "hp": 100, "damage": 10, "fire_ms": 1000, "range_units": 500 },
       { "train_cost": {}, "research_cost": {}, "research_seconds": 10, "requires_lab": 1, "hp": 150,

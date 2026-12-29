@@ -208,7 +208,7 @@ makes server-side validation and replayable PvP possible later, so treat these a
   build menu, army, battle, expedition) and `buildings.json` (per type: size, category, hidden, targets,
   max_count per CC level; per level: cost, build_seconds, requires_cc, produces, storage,
   builders, capacity, hp, damage, range_cells, fire_ms, and the battle specials) and
-  `units.json` (per unit type: producer and producer_level, class, crew, housing,
+  `units.json` (per unit type: producer and producer_level, class, crew, targets, housing,
   train_seconds, battle fields; per level: train_cost, research_cost, research_seconds,
   requires_lab, hp, damage, fire_ms, range_units) and `abilities.json` (per ability: effect,
   make_seconds, requires_foundry, radius_units; per level: make_cost, the effect's numbers, and

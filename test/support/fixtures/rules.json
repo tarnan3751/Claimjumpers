@@ -18,7 +18,9 @@
     "wall": "wall",
     "trap_category": "traps",
     "wall_cost_units": 8000,
-    "search_cells": 1000
+    "search_cells": 1000,
+    "garrison": { "building": "hangar", "trigger_cells": 5, "interval_ms": 200, "splash_pct": 50, "think_ms": 1000,
+      "search_cells": 100 }
   },
   "menu_order": ["extractor", "harvester", "silo", "drone_bay", "siphon", "hangar", "academy", "foundry", "lab", "mine", "wall",
                  "turret", "tower", "mortar", "shield", "well", "emp", "sentry", "air_mine", "throw_trap"],

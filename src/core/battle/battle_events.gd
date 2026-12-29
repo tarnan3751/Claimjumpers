@@ -35,6 +35,11 @@ const DEATH := 9
 const ABILITY := 10
 ## An orbital strike lands at to: source as for ABILITY.
 const STRIKE_LAND := 11
+## A unit hits a unit of the other side, an attacker a defender or the other way round: source and target are both units
+## (a defender's id is above BattleSim.GARRISON_IDS).
+const UNIT_FIGHT := 12
+## A unit of the garrison comes out at to: source the building it was in, target the unit.
+const SORTIE := 13
 
 const START_CAPACITY := 256
 

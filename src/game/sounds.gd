@@ -753,6 +753,10 @@ const EVENTS := {
 	BattleEvents.ABILITY: [&"swarm_cast", &"swarm_hum", &"emp_burst", &"emp_hold", &"emp_wake", &"strike_marker",
 		&"strike_bolt"],
 	BattleEvents.STRIKE_LAND: [&"strike_land"],
+	# A unit's shot or blow at a unit of the other side (its FIRE and LAND), and the unit it hits.
+	BattleEvents.UNIT_FIGHT: [&"unit_hit_figure", &"unit_hit_machine"],
+	# A defender coming out is a unit deployed, by its class.
+	BattleEvents.SORTIE: [&"deploy_ground", &"deploy_air"],
 }
 
 

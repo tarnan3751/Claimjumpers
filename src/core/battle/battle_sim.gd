@@ -11,7 +11,8 @@ extends RefCounted
 ##    "attacker": {"army": {unit: count}, "unit_levels": {unit: level},
 ##                 "abilities": {ability: count}, "ability_levels": {ability: level}},
 ##    "defender": {"buildings": [{"id", "type", "level", "cell": [x, y]}, ...],
-##                 "resources": {resource: int}},
+##                 "resources": {resource: int},
+##                 "garrison": {"units": {unit: count}, "unit_levels": {unit: level}}},   (the last optional)
 ##    "commands": [command, ...]}
 ## Commands, in tick order, are applied at the start of their tick; the view sends them live
 ## through command() instead:
@@ -37,6 +38,11 @@ const TICK_MS := 50
 ## battle's arrays at will.
 const MAX_UNITS := 2000
 const MAX_ABILITIES := 200
+## The most units a setup's garrison may have, above any Beacon's room of the smallest unit.
+const MAX_GARRISON := 200
+## A defending unit's id is this plus its place among those that have come out, from 1: above any attacker's (MAX_UNITS),
+## so an id says whose unit it is.
+const GARRISON_IDS := 10000
 
 ## The per-level building numbers a battle reads (BattleLayout), for rules_stamp.
 const _BUILDING_FIELDS := ["hp", "damage", "range_cells", "fire_ms", "splash_units", "shell_ms",
@@ -61,6 +67,8 @@ var pathing: BattlePathing
 var army: BattleArmy
 var combat: BattleCombat
 var abilities: BattleAbilities
+## The defender's units, null when the setup has none.
+var garrison: BattleGarrison
 var events: BattleEvents = BattleEvents.new()
 ## Seeded from the setup and unused by today's rules.
 var rng: SeededRng
@@ -107,7 +115,8 @@ static func run(battle_catalog: Catalog, setup: Dictionary) -> Dictionary:
 ## resources and abilities in the catalog's, which the state hash depends on.
 static func rules_stamp(battle_catalog: Catalog) -> String:
 	var read := [battle_catalog.grid_size.x, battle_catalog.grid_size.y, battle_catalog.battle_seconds,
-		battle_catalog.wall_cost_units, battle_catalog.search_cells]
+		battle_catalog.wall_cost_units, battle_catalog.search_cells, str(battle_catalog.garrison.get("building", "")),
+		whole_values(battle_catalog.garrison, Catalog.GARRISON_FIELDS.keys())]
 	for res: String in battle_catalog.resources:
 		read.append_array([res, battle_catalog.loot_pct(res)])
 	var types := battle_catalog.types()
@@ -125,7 +134,7 @@ static func rules_stamp(battle_catalog: Catalog) -> String:
 	for unit: String in units:
 		read.append_array([unit, battle_catalog.unit_class(unit), battle_catalog.unit_speed(unit),
 			battle_catalog.unit_prefers(unit), battle_catalog.unit_splash(unit),
-			battle_catalog.unit_self_destructs(unit)])
+			battle_catalog.unit_self_destructs(unit), battle_catalog.unit_targets(unit)])
 		for building_class: String in BattleLayout.CLASS_NAMES:
 			read.append(battle_catalog.unit_damage_pct(unit, building_class))
 		for level: int in range(1, battle_catalog.unit_max_level(unit) + 1):
@@ -310,6 +319,27 @@ func unit_target(id: int) -> int:
 	return layout.ids[b] if b >= 0 else 0
 
 
+## The id of the unit of the other side it is fighting or going for; 0 for none.
+func unit_foe(_id: int) -> int:
+	return 0
+
+
+# --- The garrison (ids GARRISON_IDS + 1..GARRISON_IDS + garrison_count(), in the order they came out) ---
+
+func has_garrison() -> bool:
+	return garrison != null
+
+
+## How many of it have come out, those that have fallen included.
+func garrison_count() -> int:
+	return garrison.count if garrison != null else 0
+
+
+## How many of those that have come out stand.
+func garrison_alive() -> int:
+	return garrison.alive if garrison != null else 0
+
+
 # --- Buildings -----------------------------------------------------------------
 
 func building_ids() -> PackedInt32Array:
@@ -384,6 +414,7 @@ func loot() -> Dictionary[String, int]:
 ## The result, every key and sub-key in sorted order, so equal battles give equal text:
 ##   {"abilities_used": {ability: n}, "commands": [accepted commands], "deployed": {unit: n},
 ##    "destruction": int, "hash": int, "loot": {resource: n}, "stars": int, "ticks": int}
+## and, of a setup with a garrison, "garrison_lost": {unit: n}, those of it that fell.
 func result() -> Dictionary:
 	var names := army.type_names.duplicate()
 	names.sort()
@@ -404,16 +435,19 @@ func result() -> Dictionary:
 	var taken := {}
 	for res: String in resources:
 		taken[res] = _loot[catalog.resources.find(res)]
-	return {
+	var all := {
 		"abilities_used": used,
 		"commands": _log.duplicate(true),
 		"deployed": deployed,
 		"destruction": destruction_pct(),
-		"hash": state_hash(),
-		"loot": taken,
-		"stars": stars(),
-		"ticks": tick,
 	}
+	if garrison != null:
+		all["garrison_lost"] = garrison.lost()
+	all["hash"] = state_hash()
+	all["loot"] = taken
+	all["stars"] = stars()
+	all["ticks"] = tick
+	return all
 
 
 ## FNV-1a over everything that changes in a battle: the clock and the commands accepted (not
@@ -501,6 +535,11 @@ func _setup(setup: Dictionary) -> String:
 	error = abilities.setup(catalog, ability_data, ability_level_data)
 	if error != "":
 		return error
+	if defender_dict.has("garrison"):
+		garrison = BattleGarrison.new()
+		error = garrison.setup(catalog, defender_dict["garrison"])
+		if error != "":
+			return error
 	error = _setup_loot(stored)
 	if error != "":
 		return error

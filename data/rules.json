@@ -18,7 +18,15 @@
     "wall": "barrier_wall",
     "trap_category": "traps",
     "wall_cost_units": 8000,
-    "search_cells": 300
+    "search_cells": 300,
+    "garrison": {
+      "building": "alliance_beacon",
+      "trigger_cells": 12,
+      "interval_ms": 300,
+      "splash_pct": 25,
+      "think_ms": 2000,
+      "search_cells": 200
+    }
   },
   "expedition": {
     "scan_seconds": 10800,

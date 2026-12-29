@@ -339,6 +339,8 @@ func test_validation_reports_bad_units() -> void:
 			units["grunt"]["speed"] = 1.5,
 		"unit grunt.prefers must be one of any, defense, resource, wall, hq": func(_rules: Dictionary, units: Dictionary) -> void:
 			units["grunt"]["prefers"] = "gold",
+		"unit grunt.targets must be ground or both": func(_rules: Dictionary, units: Dictionary) -> void:
+			units["grunt"]["targets"] = "air",
 		"unit walker.self_destruct must be true or false": func(_rules: Dictionary, units: Dictionary) -> void:
 			units["walker"]["self_destruct"] = 1,
 		"unit walker.damage_pct must be an object": func(_rules: Dictionary, units: Dictionary) -> void:
@@ -611,6 +613,9 @@ func test_battle_rules_and_classes() -> void:
 	assert_eq(catalog.wall_type, "wall")
 	assert_eq(catalog.wall_cost_units, 8000)
 	assert_eq(catalog.search_cells, 1000)
+	assert_eq(catalog.garrison, {"building": "hangar", "trigger_cells": 5, "interval_ms": 200, "splash_pct": 50,
+		"think_ms": 1000, "search_cells": 100})
+	assert_eq([catalog.unit_targets("melee"), catalog.unit_targets("gunner")], ["ground", "both"], "both when left out")
 	assert_eq(catalog.loot_pct("metal"), 50)
 	assert_eq(catalog.loot_pct("gold"), 0)
 	var classes := {
@@ -656,10 +661,28 @@ func test_validation_reports_bad_battle_rules() -> void:
 			rules["battle"]["loot_pct"]["gold"] = 10,
 		"rules.battle.loot_pct.metal must be a whole percent, 0-100": func(rules: Dictionary, _buildings: Dictionary) -> void:
 			rules["battle"]["loot_pct"]["metal"] = 101,
+		"rules.battle.garrison must be an object": func(rules: Dictionary, _buildings: Dictionary) -> void:
+			rules["battle"]["garrison"] = "hangar",
+		"rules.battle.garrison.building names unknown type 'tent'": func(rules: Dictionary, _buildings: Dictionary) -> void:
+			rules["battle"]["garrison"]["building"] = "tent",
+		"rules.battle.garrison.building names unknown type '[\"hangar\", \"lab\"]'": func(rules: Dictionary, _buildings: Dictionary) -> void:
+			rules["battle"]["garrison"]["building"] = ["hangar", "lab"],
+		"rules.battle.garrison.building names unknown type '[]'": func(rules: Dictionary, _buildings: Dictionary) -> void:
+			rules["battle"]["garrison"]["building"] = [],
 	}
 	for message: String in cases:
 		var error := _error_after(cases[message])
 		assert_true(error.contains(message), "%s: %s" % [message, error])
+	for field: String in Catalog.GARRISON_FIELDS:
+		var bounds: Array = Catalog.GARRISON_FIELDS[field]
+		for number: Variant in [bounds[0] - 1, bounds[1] + 1, bounds[0] + 0.5, "1", null]:
+			var error := _error_after(func(rules: Dictionary, _buildings: Dictionary) -> void:
+				rules["battle"]["garrison"][field] = number)
+			assert_true(error.contains("rules.battle.garrison.%s must be a whole number, %d-%d" % [field, bounds[0], bounds[1]]),
+				"%s: %s" % [number, error])
+		for number: int in bounds:
+			assert_eq(_error_after(func(rules: Dictionary, _buildings: Dictionary) -> void:
+				rules["battle"]["garrison"][field] = number), "", "%s %d" % [field, number])
 
 
 func test_validation_reports_a_shell_without_a_fire_rate() -> void:
@@ -985,6 +1008,7 @@ func test_shipped_online_rules() -> void:
 	assert_eq(catalog.online["league"]["max_shift"], catalog.online["league"]["loss_points"])
 	# A base that can have the Beacon can hold what founding costs.
 	var rules: Dictionary = catalog.online["alliance"]
+	assert_eq(catalog.garrison["building"], rules["building"], "the units others give defend from where they are held")
 	var cc := int(catalog.level_stats(rules["building"], rules["building_level"]).get("requires_cc", 1))
 	for res: String in rules["cost"]:
 		var room := int((catalog.level_stats(Catalog.HQ_TYPE, cc)["storage"] as Dictionary).get(res, 0))

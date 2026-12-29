@@ -37,6 +37,7 @@ broken by id.
 | `battle_pathing.gd` | `BattlePathing` | The ground search and the reach maps (**Pathing**); the air units' pick (**Targeting**). |
 | `battle_army.gd` | `BattleArmy` | The units in deploy order (a unit's id is its index + 1): stats at the attacker's levels, positions, targets, paths; the unit phase; the unit buckets the defenses search. |
 | `battle_combat.gd` | `BattleCombat` | The defenses' cooldowns and targets, shells in flight, shields, statuses, traps and the EMP's disabled timers; `damage_building`; the defense phase. |
+| `battle_garrison.gd` | `BattleGarrison` | The defender's units, when the setup has any (**The garrison**). |
 | `battle_abilities.gd` | `BattleAbilities` | The abilities brought, left and used, the swarms at work and the strikes on their way; the ability phase (**Abilities**). |
 | `battle_events.gd` | `BattleEvents` | The last tick's events, for the view (**What the view reads**). |
 | `battle_math.gd` | `BattleMath` | Cell centers, `isqrt`, the squared distance to a rectangle, whole-number and cell parsing. |
@@ -54,7 +55,8 @@ setup, so a tick allocates nothing in the steady state but the paths it searches
  "attacker": {"army": {unit: count}, "unit_levels": {unit: level},
               "abilities": {ability: count}, "ability_levels": {ability: level}},
  "defender": {"buildings": [{"id", "type", "level", "cell": [x, y]}, ...],
-              "resources": {resource: int}},
+              "resources": {resource: int},
+              "garrison": {"units": {unit: count}, "unit_levels": {unit: level}}},
  "commands": [command, ...]}
 ```
 
@@ -74,6 +76,9 @@ setup, so a tick allocates nothing in the steady state but the paths it searches
   id order like the army.
 - An attack on a player may have `attacker.reinforcements` beside its `army`, how many of it others gave
   (`online-rules.md`, **An attack**). The sim does not read it: the army has them in it already.
+- **A garrison** is optional (**The garrison**). It is refused when it, its `units` or its `unit_levels` is not an object, for
+  an unknown unit or a bad count, for more than `BattleSim.MAX_GARRISON` (200) units, and by a catalog without
+  `rules.battle.garrison`. Its levels are not read yet.
 - **Commands** in `setup.commands` are applied at the start of their tick, in list order; the
   view sends them live through `command(cmd)` at the current tick. A command naming a tick must
   name the current one. `command` returns `""` or a code, and accepted commands are logged
@@ -223,6 +228,18 @@ The nearest-unit search reads the unit buckets (4×4 cells) its range touches.
 
 Traps never block, are never targets and never count for destruction.
 
+## The garrison
+
+`setup.defender.garrison` is the units that defend the base (`BattleGarrison`): those others gave the defender, which are in the
+building `rules.battle.garrison` names (`data-format.md`), at the defender's own levels. It is read and checked. None of them
+comes out yet, so a battle runs as it would without them.
+
+A battle has one only when its setup does. A setup without one runs, hashes and gives its result as if there were no such
+thing.
+
+A defender's id is `BattleSim.GARRISON_IDS` (10,000) plus its place among those that have come out, from 1, which is above any
+attacker's id, so an id alone says whose unit it is.
+
 ## Abilities
 
 An ability is used at the center of its command's cell, at the start of its tick, and acts by its
@@ -261,6 +278,7 @@ every unit once a tick.
  "destruction": int, "hash": int, "loot": {resource: n}, "stars": int, "ticks": int}
 ```
 
+A setup with a garrison gives `"garrison_lost": {unit: n}` too, those of it that fell (`{}` when none did).
 Every key and sub-key is in sorted order, so equal battles give equal text. `deployed` counts
 the units deployed (all are spent, alive or not), `abilities_used` the abilities used (only those
 above 0; `{}` when none), `ticks` the ticks run, `hash` the final
@@ -277,7 +295,8 @@ included, as a server does with an attack a player sends:
 
 - `result` is the run's own (**The result**). It is what is applied, whatever was claimed.
 - `matches` is whether `claimed` agrees with it on `hash`, `loot`, `stars`, `destruction`,
-  `ticks` and `deployed`. A claim that differs is reported here, not refused.
+  `ticks` and `deployed`. A claim's `garrison_lost` is not looked at, so `matches` says nothing of it: a caller
+  takes who of the garrison fell from `result`, never from the claim. A claim that differs is reported here, not refused.
 - `refused` is `""`, or a code when the setup cannot be honored; then `result` is `{}` and
   `matches` false:
 
@@ -337,11 +356,13 @@ older rules.
   the others that compare a hash with a number), because a stored replay then no longer reproduces.
 - **The hash** covers the data the sim reads and nothing else: the grid, `rules.battle`, the
   resources with their loot percents, each building's class, size, targets, `hidden` and battle
-  numbers by level with its `storage` and `produces` (the loot's weights), each unit's battle
+  numbers by level with its `storage` and `produces` (the loot's weights), the garrison's rules, each unit's battle
   fields, and each ability's effect, radius and numbers. Any of these changing changes the stamp.
   Prices, times, counts, names and unlocks are left out, so repricing keeps every replay, and a
   catalog with the dev cheats applied has the stamp of one without. A change of a building's
   storage or production does change it, through the loot.
+- **The garrison's rules and the units' `targets` joined it on 2026-12-29**, so a replay stored before then is refused as one of
+  older rules, those of the local expedition raids included.
 - **New content changes it too.** Every type and every level in the catalog is hashed, so adding a
   building, a unit, an ability or a level refuses every stored replay, those that never used it
   included: the sim reads the number of levels to clamp the attacker's, and one stamp for the whole
@@ -388,8 +409,9 @@ commands to keep are the result's `commands`, the accepted ones.
 | `check_ability(ability, cell)`, `left_to_use(ability)` | The deploy tray's ability cards. |
 | `unit_count()`; per unit id: `unit_type`, `unit_position` (field units), `unit_heading` (the last move, not normalized), `unit_hp`, `unit_max_hp`, `unit_state`, `unit_target` (a building id, 0 for none) | Units. `unit_state` is one of `BattleArmy.IDLE`, `WALKING`, `ATTACKING`, `DEAD`, `STUNNED`, `HELD`. |
 | `building_ids()`; per building id: `building_hp`, `building_max_hp`, `is_destroyed`, `is_revealed`, `shield_hp`, `building_disabled` (an EMP burst has it off now), `building_target` (the unit id a defense is aiming at, `BattleCombat.aim`: the one it last chose to fire on, kept until its next shot though it may have died since; 0 for none, a building that does not fire, or a fallen one) | Buildings. `building_target` is for the view's turning heads; reading it changes nothing. |
+| `has_garrison()`, `garrison_count()`, `garrison_alive()`; `unit_foe(id)` | Whether the setup has a garrison, how many of it have come out and how many of those stand; the id of the unit of the other side a unit is on, 0 for none. |
 | `destruction_pct()`, `stars()`, `loot()` | Progress. |
-| `events` (`BattleEvents`) | The last tick's events, the first `count` of its arrays: `UNIT_HIT`, `SHOT`, `SHELL` (with its `land_tick`), `SHELL_LAND`, `HOLD`, `DETONATE`, `THROW`, `REVEAL`, `FALL`, `DEATH`, each with a source and target id and from and to points; and `ABILITY` (an ability used at `to`: a swarm's cloud until its `land_tick`, a burst's flash with the defenses waking at it, a strike's incoming marker landing at it) and `STRIKE_LAND` (the blast at `to`), their source the ability's place in `catalog.ability_types()` plus one. A live ability command keeps its event for the tick it runs on: only an accepted ability command clears the last tick's events before adding its own (as the next tick does); a deploy or a refused command leaves the last tick's events in place. |
+| `events` (`BattleEvents`) | The last tick's events, the first `count` of its arrays: `UNIT_HIT`, `SHOT`, `SHELL` (with its `land_tick`), `SHELL_LAND`, `HOLD`, `DETONATE`, `THROW`, `REVEAL`, `FALL`, `DEATH`, `UNIT_FIGHT` (a unit hits a unit of the other side, both by id) and `SORTIE` (a defender comes out: source the Beacon), these two not sent yet, each with a source and target id and from and to points; and `ABILITY` (an ability used at `to`: a swarm's cloud until its `land_tick`, a burst's flash with the defenses waking at it, a strike's incoming marker landing at it) and `STRIKE_LAND` (the blast at `to`), their source the ability's place in `catalog.ability_types()` plus one. A live ability command keeps its event for the tick it runs on: only an accepted ability command clears the last tick's events before adding its own (as the next tick does); a deploy or a refused command leaves the last tick's events in place. |
 | `state_hash()`, `result()` | Determinism and the end. |
 
 ## Determinism and performance

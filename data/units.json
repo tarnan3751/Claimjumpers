@@ -9,6 +9,7 @@
     "train_seconds": 30,
     "speed": 1500,
     "prefers": "any",
+    "targets": "both",
     "splash_units": 0,
     "levels": [
       { "train_cost": { "crystal": 12 }, "hp": 51, "damage": 10, "fire_ms": 1000, "range_units": 3500 },
@@ -38,6 +39,7 @@
     "train_seconds": 60,
     "speed": 2200,
     "prefers": "wall",
+    "targets": "ground",
     "splash_units": 1500,
     "damage_pct": { "wall": 1000 },
     "self_destruct": true,
@@ -69,6 +71,7 @@
     "train_seconds": 90,
     "speed": 2000,
     "prefers": "any",
+    "targets": "both",
     "splash_units": 0,
     "levels": [
       { "train_cost": { "crystal": 84 }, "hp": 94, "damage": 24, "fire_ms": 1000, "range_units": 2500 },
@@ -96,6 +99,7 @@
     "train_seconds": 48,
     "speed": 1200,
     "prefers": "any",
+    "targets": "ground",
     "splash_units": 0,
     "levels": [
       { "train_cost": { "crystal": 30 }, "hp": 136, "damage": 12, "fire_ms": 1200, "range_units": 800 },
@@ -125,6 +129,7 @@
     "train_seconds": 48,
     "speed": 2800,
     "prefers": "resource",
+    "targets": "ground",
     "splash_units": 0,
     "damage_pct": { "resource": 200 },
     "levels": [
@@ -153,6 +158,7 @@
     "train_seconds": 72,
     "speed": 2600,
     "prefers": "defense",
+    "targets": "both",
     "splash_units": 0,
     "levels": [
       { "train_cost": { "crystal": 160 }, "hp": 160, "damage": 44, "fire_ms": 1000, "range_units": 2000 },
@@ -176,6 +182,7 @@
     "train_seconds": 180,
     "speed": 1000,
     "prefers": "defense",
+    "targets": "ground",
     "splash_units": 0,
     "levels": [
       { "train_cost": { "crystal": 280 }, "hp": 1215, "damage": 54, "fire_ms": 2000, "range_units": 1000 },
@@ -203,6 +210,7 @@
     "train_seconds": 270,
     "speed": 1300,
     "prefers": "any",
+    "targets": "ground",
     "splash_units": 1000,
     "levels": [
       { "train_cost": { "crystal": 490 }, "hp": 1120, "damage": 112, "fire_ms": 1800, "range_units": 4500 },
@@ -228,6 +236,7 @@
     "train_seconds": 720,
     "speed": 800,
     "prefers": "defense",
+    "targets": "ground",
     "splash_units": 1500,
     "levels": [
       { "train_cost": { "crystal": 3600 }, "hp": 7800, "damage": 286, "fire_ms": 2500, "range_units": 1500 },
@@ -249,6 +258,7 @@
     "train_seconds": 360,
     "speed": 1800,
     "prefers": "any",
+    "targets": "both",
     "splash_units": 800,
     "levels": [
       { "train_cost": { "crystal": 1000 }, "hp": 1920, "damage": 96, "fire_ms": 1200, "range_units": 3000 },
@@ -274,6 +284,7 @@
     "train_seconds": 270,
     "speed": 1200,
     "prefers": "defense",
+    "targets": "ground",
     "splash_units": 1500,
     "levels": [
       { "train_cost": { "crystal": 960 }, "hp": 1015, "damage": 362, "fire_ms": 3000, "range_units": 500 },

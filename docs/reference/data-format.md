@@ -30,7 +30,9 @@ A non-whole number stays a float and fails validation wherever an int is require
     "wall": "barrier_wall",
     "trap_category": "traps",
     "wall_cost_units": 8000,
-    "search_cells": 300
+    "search_cells": 300,
+    "garrison": { "building": "alliance_beacon", "trigger_cells": 12, "interval_ms": 300, "splash_pct": 25,
+                  "think_ms": 2000, "search_cells": 200 }
   },
   "expedition": {
     "scan_seconds": 10800, "margin": 4, "jitter": 2, "spacing": 1, "wall_gap_cells": 2, "slack_pct": 115,
@@ -64,12 +66,24 @@ A non-whole number stays a float and fails validation wherever an int is require
 | `categories` | The build-menu categories in tab order, each `{ "id", "name" }` (the name defaults to the id). Every type but the Command Center belongs to one. `core`, the Command Center's category, is never listed. |
 | `grid` | `width` and `height` in cells, both positive. |
 | `army` | `housing`: the building type whose `capacity` houses the army; `research`: the building type that researches unit and ability levels; `foundry`: the building type that makes the abilities, whose `capacity` caps their stock. Each names a type in `buildings.json`; `housing` and `research` are required once `units.json` lists a unit, `foundry` once `abilities.json` lists an ability. |
-| `battle` | Optional; the battle sim's rules (`battle.md`). `seconds`: the battle's length, at least 1. `loot_pct`: `{resource: percent}`, 0–100, of the defender's stored amount a raid can take (a resource left out gives none). `wall`: the wall type, the `wall` class. `trap_category`: the category whose types are traps, the `trap` class. `wall_cost_units`: the extra path cost, in field units, of walking into a wall cell, which decides when a ground unit breaks through a wall rather than walk round it; at most 100,000 (`Catalog.MAX_WALL_COST_UNITS`, the outposts' trap search keeping a bucket per hundred). `search_cells`: the cells the ground units' path searches may settle in a tick between them, at least 1; a search it cuts short goes on next tick (`battle.md`, **Pathing**). Without the section the catalog has no battle rules and a battle refuses to set up. |
+| `battle` | Optional; the battle sim's rules (`battle.md`). `seconds`: the battle's length, at least 1. `loot_pct`: `{resource: percent}`, 0–100, of the defender's stored amount a raid can take (a resource left out gives none). `wall`: the wall type, the `wall` class. `trap_category`: the category whose types are traps, the `trap` class. `wall_cost_units`: the extra path cost, in field units, of walking into a wall cell, which decides when a ground unit breaks through a wall rather than walk round it; at most 100,000 (`Catalog.MAX_WALL_COST_UNITS`, the outposts' trap search keeping a bucket per hundred). `search_cells`: the cells the ground units' path searches may settle in a tick between them, at least 1; a search it cuts short goes on next tick (`battle.md`, **Pathing**). `garrison`: the units that defend a base (below). Without the section the catalog has no battle rules and a battle refuses to set up. |
 | `expedition` | Optional; the sector and the outpost generator (`expeditions.md`). `scan_seconds` (whole): the cooldown from one scan to the next. `margin` (at least 1, and less than half the grid): the free cells between every outpost footprint and the field's edge. `jitter`: how far the outpost's center may move on each axis. `spacing`: the free cells kept between footprints outside the compound. `wall_gap_cells` (at least 1): one gap's width in a wall ring. `slack_pct` (at least 100): the compound's and the middle band's area as a percent of what their buildings take. `fields_min` (whole, at least 1) to `fields_max` (whole, at least `fields_min`): an epoch's field count, drawn per epoch from the sector's seed and dealt among the bands (`expeditions.md`). `bands`, in field order, each `{ "id", "fields_min", "fields_max", "cc_offset", "level_offset", "density_pct", "loot_pct", "wall_gaps", "deposits", "hazards", "wall_pct", "forward_pct", "designs" }`: from `fields_min` (whole, 0 or more) to `fields_max` (whole, at least 1 and at least `fields_min`) of an epoch's fields are in the band; the bands' minima must add up to no more than the epoch's `fields_min` and their maxima to at least its `fields_max` (a lone `fields` is refused); the outpost's Command Center is the player's plus `cc_offset` (any whole number, clamped to the levels); its levels are the highest its Command Center allows plus `level_offset` (0 or less); `density_pct` of each type's `max_count`, rounded half up; `loot_pct` of the player's storage capacity as the loot target; `wall_gaps` openings in the outpost's hull (its outer wall; the rooms inside are closed); `deposits` storages outside the walls, with `hazards` defenses each; `wall_pct` (a whole percent, 0-100) of the wall's `max_count`, rounded half up, the outpost's walls (`density_pct` sets every other type); `forward_pct` (a whole percent, 0-100) of the defenses meant for inside the walls set forward of them instead, the shortest-ranged first; `designs`, an object weighing the outpost designs (`fort`, `keep`, `horseshoe`, `twin`, `citadel`, `pinwheel`, `bastions`, `courtyard`; `Catalog.OUTPOST_DESIGNS`) with whole numbers up to 100 (`Catalog.MAX_DESIGN_WEIGHT`), a design left out weighing 0 and one at least above 0, from which each field's design is drawn. The shipped bands are easy (Command Center −1, levels −1, 60%, 15% loot, two gaps, two deposits, no hazards), even (+0, 55%, 25%, one gap, one deposit, one hazard) and hard (+1, 70%, 40%, closed, one deposit, two hazards), one to three fields each, of five to seven a scan; their `wall_pct` is 100, 80 and 100, their `forward_pct` 50, 34 and 15, easy and even weigh the eight designs alike, hard the citadel at half the others. Without the section the catalog has no fields. A block with any error is reported and not kept. |
 | `premium` | Reserved, and read by no code: the premium currency's id and how many minutes of a timer one unit of it would skip. The retune's timers were chosen with that price in mind (the longest, the Command Center's 66 hours to level 10, is 396 at 10 minutes a unit); nothing is sold until PvP exists (`docs/vision.md` §5). |
 | `menu_order` | The build menu's types in order: every type except `command_center`, exactly once. Within a category, this is the order the HUD lists them. |
 | `start.resources` | Starting amounts; each is capped at the starting base's capacity. A resource left out starts at 0. |
 | `start.buildings` | Placed finished at `level` (default 1, and one of the type's levels) when a new base is created. `cell` is the footprint's top-left. An entry of an unknown type is a load error; one that does not fit the grid is skipped. |
+
+**`battle.garrison`**, optional (`Catalog.garrison`, `{}` for none): the units others gave a defender (`core-economy.md`,
+**Reinforcements**) as defenders in a battle (`battle.md`, **The garrison**).
+
+| Field | What |
+| --- | --- |
+| `building` | The type they are in and come out of. A test holds it to `online.json`'s `alliance.building`, which the sim does not read. |
+| `trigger_cells` | How near its center an attacking unit brings them out, 1 to 1,000. |
+| `interval_ms` | The time between two of them coming out, 50 to 600,000. |
+| `splash_pct` | The percent of its damage a splash does to the units beside its target when units fight units, 0 to 100. The units' damage is set against buildings, and units stand close together, so in full a few Hover Tanks would clear a whole army. |
+| `think_ms` | How long a defender keeps its way before it looks for a target again, 50 to 600,000. |
+| `search_cells` | The cells their path search may settle in a tick, 1 to 100,000. |
 
 ## `data/buildings.json`
 
@@ -158,6 +172,7 @@ An object keyed by unit type; its order is the training menu's order. Each type:
   "train_seconds": 60,
   "speed": 2200,
   "prefers": "wall",
+  "targets": "ground",
   "splash_units": 1500,
   "damage_pct": { "wall": 1000 },
   "self_destruct": true,
@@ -180,6 +195,7 @@ An object keyed by unit type; its order is the training menu's order. Each type:
 | `train_seconds` | core | Required, at least 1. Seconds one takes to train, at every level. |
 | `speed` | battle | Field units per second (1000 = one cell). |
 | `prefers` | battle | The building class it picks first: `any`, `defense`, `resource`, `wall` or `hq`. |
+| `targets` | battle | What it hits when units fight units: `ground` or `both`. Default `both`. Every unit hits buildings. |
 | `splash_units` | battle | Splash radius in field units; 0 or absent hits one target. |
 | `damage_pct` | battle | Optional `{class: percent}` against one of the target classes; 100 when absent. |
 | `self_destruct` | battle | Optional, default `false`: the unit is spent by its first attack. |
@@ -343,11 +359,12 @@ reported and not kept.
   resource or holding a non-whole number.
 - `rules.battle` not an object; its `seconds` or `search_cells` below 1 or not whole;
   `wall_cost_units` negative, not whole or above 100,000; `wall` naming an unknown type; `trap_category` not one of `rules.categories`;
+  `garrison` not an object, its `building` an unknown type, or one of its numbers missing, not whole or outside its bounds;
   `loot_pct` not an object, naming an unknown resource, or holding a percent outside 0–100.
 - `units.json` missing or not an object; `rules.army` not an object, naming an unknown type, or
   without `housing` and `research` while there are units.
 - Per unit: not an object; `producer` not a building type; `producer_level` outside 1 to the
-  producer's level count; `class`, `crew` or `prefers` not one of its values; `housing` or
+  producer's level count; `class`, `crew`, `prefers` or `targets` not one of its values; `housing` or
   `train_seconds` below 1 or not whole; `speed` or `splash_units` negative or not whole;
   `self_destruct` not a bool; `damage_pct` not an object of target classes and whole
   percentages; `levels` not a list or empty.
