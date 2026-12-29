@@ -9,7 +9,7 @@ The attack HUD, `BattleHud`, is in `hud.md`, **Battle HUD**.
 | File | What |
 | --- | --- |
 | `src/game/battle_view.gd` | `BattleView`: the sim, its clock, the field and the buildings, the events read into effects, the input |
-| `src/game/battle_units.gd` | `BattleUnits`: every unit of a type from one MultiMesh pair, interpolated, with the gait, the aim, the flash and the death, and its shots from its muzzle |
+| `src/game/battle_units.gd` | `BattleUnits`: one side's units, every one of a type from one MultiMesh pair, interpolated, with the gait, the aim, the flash and the death, and its shots from its muzzle |
 | `src/game/weapons.gd` | `Weapons`: how each defense, trap and unit attacks and dies, one record a type id (**Weapons**) |
 | `src/game/battle_effects.gd` | `BattleEffects`: each weapon's projectile, flash and impact (`fire`, `land`), and the primitives under them (bolts, missiles, bombs, pulses, beams, lightning, ring flashes, sparks, debris, smoke puffs, glow decals, stun crackles, blasts), impacts, scorch marks, fallen walls' strips, health bars and shield domes, each kind batched |
 | `src/game/models/rubble.gd` | the heap a fallen building leaves (per footprint size, accent and variant) and a fallen wall's strip |
@@ -252,8 +252,11 @@ The view stays on the field after the end, its last effects finishing, until `le
 
 ## Units
 
-`BattleUnits` draws every unit of a type from one MultiMesh of its body and one of its outline
-(`UnitModels.meshes(type, tier)`, in the tier of the attacker's level), with colors and custom
+`BattleUnits` draws one side's units, the attacker's or (`setup`'s `defending`) those of the defender's
+garrison (`battle.md`, **The garrison**), each known by its id in the sim, whose first is `_first`; `foes`
+is the other side's, where a unit that is on one of them (`unit_foe`) turns, stands and shoots. It draws
+every unit of a type from one MultiMesh of its body and one of its outline
+(`UnitModels.meshes(type, tier)`, in the tier of the side's level), with colors and custom
 data, sized to the type's count in the army; units not yet deployed or gone are left out with
 `visible_instance_count`. Each frame it writes one buffer a type and hands it to both, while the
 type draws a unit or drew one the frame before (that last hand-over empties it): a type with none
@@ -265,7 +268,7 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
 - **Transform**: the interpolated position, the heading turned smoothly (`TURN_RATE` per type: the
   infantry 12, the dune runner 9, the skimmer and the jet trooper 8, the gunship 6, the hover tank
   and the siege walker 5, the bomber 4, the titan 3.5, as an exponential rate) toward the
-  last move (`unit_heading`) or, while attacking, toward the target's center; a walker turning on
+  last move (`unit_heading`) or, while attacking, toward the target's center (the unit's it is on, when it is on one); a walker turning on
   the spot faster than `TURN_STEPPING` steps through the turn (its phase moves by the arc its hips
   turn through) and aims only once it faces its target. Every unit is
   deployed facing `DEPLOY_YAW` and turns onto its course from there. While a unit aims, a type whose
@@ -363,8 +366,8 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   screen's width (the battle camera's fixed yaw), on the side behind it, so it lies across the
   screen, and bounces as it lands; a troop falls by its persona's death, as its rig poses it
   (mod 3), every one along the screen's width so it lies across the screen, away from the defense
-  whose shot or shell last came at it within `KNOCK_FRESH` (1.5 s) of its death (`_knock`, read
-  from the step's `SHOT` and `SHELL` events), or with none in that window (one killed later by a
+  or the unit whose shot or shell last came at it within `KNOCK_FRESH` (1.5 s) of its death (`_knock`, read
+  from the step's `SHOT`, `SHELL` and `UNIT_FIGHT` events), or with none in that window (one killed later by a
   trap or a splash, or a death staged through `die`) on the side behind it: turned as it falls so
   its back goes down that way (knocked back), its front (pitched forward, 72 degrees) or its side
   (spun `SPUN`, 1.3 radians, and dropped), kept off the ground by that death's own posed extreme
@@ -430,7 +433,8 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   (only a new target's dive may cut its rise short), and if it is then shot down it
   dies a figure's death, with its dust; a blow that comes as it gets up poses it diving again (above),
   so a charge always goes off at its dive's end.
-- **Shots**: a unit's hit (`UNIT_HIT`) that is a shot (**Weapons**: not a blow or a charge) goes
+- **Shots**: a unit's hit (`UNIT_HIT`, or `UNIT_FIGHT` on a unit, aimed at where that one is as the
+  shot leaves) that is a shot (**Weapons**: not a blow or a charge) goes
   through `BattleUnits.shoot`, which fires it on the next draw (the same frame; a troop's is released
   before the troop is drawn, so the frame it leaves on is its kick's first, its flash open, and it
   leaves its muzzle as drawn on it, its flash the star on its muzzle, not the record's) through
@@ -442,9 +446,9 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   unit's is held until its aim's share reaches `AIM_READY` (0.9), so a shot never leaves a rifle
   still rising; the sim's hit is instant and the shot is the view's. A shot still held when its
   unit dies (its hit and its death on one tick, or its aim still rising) is not drawn: only its hit
-  is reported (`arrived`: the building's flash and sound), so no beam or bolt leaves a dying unit.
+  is reported (`arrived`: the building's or the unit's flash and sound), so no beam or bolt leaves a dying unit.
   A melee blow brings no shot,
-  so `after_step` also marks each unit's `UNIT_HIT` from the sim's events: a blow no shot follows
+  so `after_step` also marks each unit's `UNIT_HIT` and `UNIT_FIGHT` from the sim's events: a blow no shot follows
   starts the fire phase and counts as a shot all the same (the brawler's punches, the walker's
   recoil). `socket_point(id, name)` gives any of a unit's sockets (`muzzle`, `muzzle_2`, `bay`,
   `exhaust`, `exhaust_2`, `eye`) in the world as last drawn, and `has_socket(id, name)` whether its

@@ -1030,7 +1030,7 @@ func _unit_hit(unit: int, building: int, x: int, y: int) -> void:
 			effects.debris(at, 4, 0.5, 0.1, _clock, MaterialKit.WALL, MaterialKit.HULL_DARK)
 			_on_arrived(building, 0, true)
 		_:
-			units.shoot(unit, hit_at, building, maxf(0.3, splash), _clock)
+			units.shoot(unit, hit_at, building, 0, maxf(0.3, splash), _clock)
 
 
 ## The punches due by now: each at the fist that throws it (the brawler's `muzzle`, or `muzzle_2`

@@ -1,8 +1,10 @@
 class_name BattleUnits
 extends Node3D
-## The attacker's units in battle (docs/reference/battle-view.md): every unit of a type drawn from
-## one MultiMesh of its body and one of its outline (UnitModels.meshes, in the tier of the
-## attacker's level), so an army costs a few draws a type however many there are.
+## One side's units in battle (docs/reference/battle-view.md), the attacker's or, `defending`, the
+## defender's garrison: every unit of a type drawn from
+## one MultiMesh of its body and one of its outline (UnitModels.meshes, in the tier of their
+## side's level), so an army costs a few draws a type however many there are. Units are known by the
+## sim's ids, which begin at _first: 1 for the attacker's, BattleSim.GARRISON_IDS + 1 for the garrison's.
 ##
 ## Each instance's transform carries where the unit is and which way it faces, its custom data
 ## (INSTANCE_CUSTOM, effects.gdshaderinc) what the shaders animate: x the gait's phase in steps
@@ -25,7 +27,8 @@ extends Node3D
 ## read, never changed. A walking ground unit hops (the gait) at a step per STRIDE of its height
 ## walked (a walker at a step its legs reach, its x Rig.HEAVY_BASE more, which the shaders walk
 ## without a hop); a wheeled one only jolts (GAIT_SHARE); a hovering or flying one bobs by its own surface
-## flags. A unit turns smoothly toward where it last moved, or toward the building it attacks.
+## flags. A unit turns smoothly toward where it last moved, or toward the building it attacks, or the
+## unit of the other side (`foes`) it fights.
 ## A unit's shots (shoot()) are drawn by its type's weapon record (Weapons, BattleEffects.fire),
 ## leaving the record's sockets in turn, one a shot (the shot's index, from 0, picks it: a twin
 ## weapon's `muzzle` on even shots, `muzzle_2` on odd ones; the bomber's `bay`), where the model
@@ -308,7 +311,12 @@ const ATTACK_PITCH := {"gunship": 0.8, "jet_trooper": 0.35}
 
 ## Plays a deploy's sound; BattleView gives it before setup().
 var audio: Audio
+## The other side's units, null for none; BattleView gives it when there are any.
+var foes: BattleUnits
 var _sim: BattleSim
+## Whether these are the garrison's units, and the sim's id of the first of them.
+var _defends: bool = false
+var _first: int = 1
 var _grid: Vector2i
 ## Each building's center on the ground (world x and z), for a unit facing its target, and its
 ## footprint's size in cells, for how far a unit stands from its face.
@@ -422,7 +430,7 @@ var _near_from := PackedFloat32Array()
 var _speed := PackedFloat32Array()
 var _pivot := PackedVector3Array()
 
-## Per unit (id - 1), as many as the sim has deployed: its type, its place at the last two ticks
+## Per unit (_index), as many as the sim has deployed: its type, its place at the last two ticks
 ## and as last drawn (world x and z), its heading, gait phase and share, when its hit flash began,
 ## when it died (-1 alive), when a throw began (-1 none) and from where, its health bar's fill.
 var _count := 0
@@ -441,7 +449,7 @@ var _bar := PackedFloat32Array()
 ## Per unit: its aim's share (its attack's, for any type; an aiming type's rig reads it), its bank,
 ## how many shots it has fired, when its last shot left (-1
 ## none), its instance state and transform as last drawn (Rig), and the shot it holds until it is
-## ready (shoot()): when it was fired (-1 none), where to, at which building, with what impact.
+## ready (shoot()): when it was fired (-1 none), where to, at which building or unit, with what impact.
 var _aim := PackedFloat32Array()
 var _bank := PackedFloat32Array()
 var _shots := PackedInt32Array()
@@ -491,15 +499,19 @@ var _slam_gap := PackedFloat32Array()
 var _blow := PackedByteArray()
 var _held_to := PackedVector3Array()
 var _held_building := PackedInt32Array()
+var _held_unit := PackedInt32Array()
 var _held_impact := PackedFloat32Array()
 
 
 ## Call once, before adding to the tree: a MultiMesh pair for each type of `army` (unit: count),
 ## in the tier of its level in `levels`, for the battle `sim` on a field of `grid`; `centers` are
-## the buildings' centers and `sizes` their footprints' sizes. `area` bounds every instance.
+## the buildings' centers and `sizes` their footprints' sizes. `area` bounds every instance. `defending`
+## for the garrison's units, `army` then being the garrison.
 func setup(sim: BattleSim, catalog: Catalog, army: Dictionary, levels: Dictionary, grid: Vector2i,
-		centers: Dictionary[int, Vector2], sizes: Dictionary[int, int], area: AABB) -> void:
+		centers: Dictionary[int, Vector2], sizes: Dictionary[int, int], area: AABB, defending: bool = false) -> void:
 	_sim = sim
+	_defends = defending
+	_first = BattleSim.GARRISON_IDS + 1 if defending else 1
 	_grid = grid
 	_centers = centers
 	_sizes = sizes
@@ -617,10 +629,21 @@ func setup(sim: BattleSim, catalog: Catalog, army: Dictionary, levels: Dictionar
 		_pivot.append(box.get_center() if hovers or not ground else Vector3.ZERO)
 
 
+## Unit `id`'s place in the arrays, -1 for one not of this side or not deployed yet.
+func _index(id: int) -> int:
+	var u := id - _first
+	return u if u >= 0 and u < _count else -1
+
+
+## The unit of the other side unit `u` is on (BattleSim.unit_foe), 0 for none or with that side not drawn.
+func _foe_of(u: int) -> int:
+	return _sim.unit_foe(_first + u) if foes != null else 0
+
+
 ## The world point a unit's enemies' shots are aimed at: its middle.
 func aim_point(id: int) -> Vector3:
-	var u := id - 1
-	if u < 0 or u >= _count:
+	var u := _index(id)
+	if u < 0:
 		return Vector3.ZERO
 	var at := _cur[u] + _offset[u]
 	return Vector3(at.x, _middle[_type[u]], at.y)
@@ -629,8 +652,8 @@ func aim_point(id: int) -> Vector3:
 ## Unit `id`'s middle as its model is built, without an air unit's flight lift (FLIGHT_MIDDLE): the
 ## height a death's effects are set at and sized by, since its fall brings it down from the flight.
 func rest_point(id: int) -> Vector3:
-	var u := id - 1
-	if u < 0 or u >= _count:
+	var u := _index(id)
+	if u < 0:
 		return Vector3.ZERO
 	var at := _cur[u] + _offset[u]
 	return Vector3(at.x, _middle[_type[u]] - _altitude[_type[u]], at.y)
@@ -638,35 +661,39 @@ func rest_point(id: int) -> Vector3:
 
 ## Unit `id`'s instance state as last drawn (INSTANCE_CUSTOM: Rig), zeros for an unknown id.
 func drawn_state(id: int) -> Color:
-	if id < 1 or id > _count:
+	var u := _index(id)
+	if u < 0:
 		return Color(0, 0, 0, 0)
-	return _state[id - 1]
+	return _state[u]
 
 
 ## Harness hooks, read by no game code: unit `id`'s instance transform as last drawn (identity for
 ## an unknown id), and its step's length (world units walked a step; 0 for an unknown id).
 func drawn_transform(id: int) -> Transform3D:
-	if id < 1 or id > _count:
+	var u := _index(id)
+	if u < 0:
 		return Transform3D.IDENTITY
-	return _drawn_as[id - 1]
+	return _drawn_as[u]
 
 
 func stride(id: int) -> float:
-	if id < 1 or id > _count:
+	var u := _index(id)
+	if u < 0:
 		return 0.0
-	return _stride[_type[id - 1]]
+	return _stride[_type[u]]
 
 
 ## Harness hook, read by no game code: whether unit `id` is getting back up from a dive it gave up.
 func rising(id: int) -> bool:
-	return id >= 1 and id <= _count and _rise_at[id - 1] >= 0.0
+	var u := _index(id)
+	return u >= 0 and _rise_at[u] >= 0.0
 
 
 ## Unit `id`'s socket `name` in the world as last drawn (Rig.posed, as the shaders pose the part it
 ## is on), or its middle where its model has no such socket.
 func socket_point(id: int, name: String) -> Vector3:
-	var u := id - 1
-	if u < 0 or u >= _count:
+	var u := _index(id)
+	if u < 0:
 		return Vector3.ZERO
 	var socket: LowPolyMesh.Socket = _sockets[_type[u]].get(name)
 	var drawn := _drawn_as[u]
@@ -677,38 +704,42 @@ func socket_point(id: int, name: String) -> Vector3:
 
 ## Whether unit `id`'s model has the socket `name`.
 func has_socket(id: int, name: String) -> bool:
-	var u := id - 1
-	return u >= 0 and u < _count and _sockets[_type[u]].has(name)
+	var u := _index(id)
+	return u >= 0 and _sockets[_type[u]].has(name)
 
 
-## Unit `id` fired at `to` (a hit on `building`) at `now`: its type's weapon from its next socket,
+## Unit `id` fired at `to` (a hit on `building`, or on `unit` of the other side; 0 for the one it is not,
+## and a unit is aimed at where it is as the shot leaves) at `now`: its type's weapon from its next socket,
 ## making an impact of `impact` radius at least on arrival, with a muzzle flash where the model has
 ## the socket; a rigged unit holds it until its aim's share reaches AIM_READY. Fired on the next
 ## draw, unless the unit is dying by then: no shot is drawn, only its hit reported (`arrived`).
-func shoot(id: int, to: Vector3, building: int, impact: float, now: float) -> void:
-	var u := id - 1
-	if u < 0 or u >= _count:
+func shoot(id: int, to: Vector3, building: int, unit: int, impact: float, now: float) -> void:
+	var u := _index(id)
+	if u < 0:
 		return
 	_held_at[u] = now
 	_held_to[u] = to
 	_held_building[u] = building
+	_held_unit[u] = unit
 	_held_impact[u] = impact
 
 
 ## Reads the units after a sim step, at `now` on the view's clock: those deployed in it start where
 ## they stand, each with its class's deploy sound, the rest move their last tick's place to the one
-## before; each unit that struck a blow in it is marked, and each troop a defense shot at in it keeps
-## the side the shot came from (_knock_from); a charging unit whose blow is due within
+## before; each unit that struck a blow in it is marked, and each troop a defense or a unit shot at in it
+## keeps the side the shot came from (_knock_from); a charging unit whose blow is due within
 ## CHARGE_DIVE (and before the next step's) begins its dive, dated to end on the step it is due.
 func after_step(now: float) -> void:
 	var events := _sim.events
 	for i: int in events.count:
-		if events.kind[i] == BattleEvents.UNIT_HIT and events.source[i] >= 1 and events.source[i] <= _count:
-			_blow[events.source[i] - 1] = 1
-	var total := _sim.unit_count()
+		if events.kind[i] == BattleEvents.UNIT_HIT or events.kind[i] == BattleEvents.UNIT_FIGHT:
+			var struck := _index(events.source[i])
+			if struck >= 0:
+				_blow[struck] = 1
+	var total := _sim.garrison_count() if _defends else _sim.unit_count()
 	for u: int in _count:
 		_prev[u] = _cur[u]
-		_cur[u] = _world(_sim.unit_position(u + 1))
+		_cur[u] = _world(_sim.unit_position(_first + u))
 		if _near_from[_type[u]] > 0.0 and _death_at[u] < 0.0:
 			_step_near(u, _type[u])
 			if _charges[_type[u]] == 1:
@@ -716,8 +747,8 @@ func after_step(now: float) -> void:
 	while _count < total:
 		var u := _count
 		_count += 1
-		var at := _world(_sim.unit_position(u + 1))
-		_type[u] = _type_of_name.get(_sim.unit_type(u + 1), 0)
+		var at := _world(_sim.unit_position(_first + u))
+		_type[u] = _type_of_name.get(_sim.unit_type(_first + u), 0)
 		_prev[u] = at
 		_cur[u] = at
 		_shown[u] = at
@@ -738,7 +769,7 @@ func after_step(now: float) -> void:
 		_blow[u] = 0
 		_go[u] = 0.0
 		_dive_at[u] = -1.0
-		_persona[u] = Rig.persona_of(u + 1)
+		_persona[u] = Rig.persona_of(_first + u)
 		_run[u] = 0.0
 		_turning[u] = 0.0
 		_offset[u] = Vector2.ZERO
@@ -760,25 +791,34 @@ func after_step(now: float) -> void:
 		audio.play(&"deploy_air" if air else &"deploy_ground", DEPLOY_JITTER)
 	# After the units deployed in the step, which may be shot in it.
 	for i: int in events.count:
-		if (events.kind[i] == BattleEvents.SHOT or events.kind[i] == BattleEvents.SHELL) and events.target[i] >= 1 \
-				and events.target[i] <= _count:
-			_knock_from(events.target[i] - 1, events.source[i], now)
+		var kind := events.kind[i]
+		if kind != BattleEvents.SHOT and kind != BattleEvents.SHELL and kind != BattleEvents.UNIT_FIGHT:
+			continue
+		var shot := _index(events.target[i])
+		if shot < 0:
+			continue
+		if kind == BattleEvents.UNIT_FIGHT:
+			_knock_from(shot, _world(Vector2i(events.from_x[i], events.from_y[i])), now)
+		elif _centers.has(events.source[i]):
+			_knock_from(shot, _centers[events.source[i]], now)
 
 
 ## Unit `id` was hit: it flashes from `now`.
 func hit(id: int, now: float) -> void:
-	if id >= 1 and id <= _count:
-		_flash_at[id - 1] = now
+	var u := _index(id)
+	if u >= 0:
+		_flash_at[u] = now
 
 
 ## How long unit `id`'s death lasts, in seconds, until its body is gone (its class's: FIGURE_DEATH
 ## or MACHINE_DEATH; a charging unit's its dive, CHARGE_DIVE).
 func death_seconds(id: int) -> float:
-	if id < 1 or id > _count:
+	var u := _index(id)
+	if u < 0:
 		return MACHINE_DEATH
-	if _charged[id - 1] == 1:
+	if _charged[u] == 1:
 		return CHARGE_DIVE
-	return _death_seconds[_type[id - 1]]
+	return _death_seconds[_type[u]]
 
 
 ## Unit `id` (a charging type) set off its charge at `now`: it is posed between CHARGE_LATE and
@@ -790,8 +830,8 @@ func death_seconds(id: int) -> float:
 ## in always shows it diving, at any frame rate, and never further back than it was; at `building`,
 ## the one its blow struck (the wall it dives at, whatever dive ran before).
 func charge(id: int, now: float, building: int) -> void:
-	if id >= 1 and id <= _count:
-		var u := id - 1
+	var u := _index(id)
+	if u >= 0:
 		_dive_for[u] = building
 		var late := now - CHARGE_DIVE * CHARGE_LATE
 		_charged[u] = 1
@@ -807,10 +847,10 @@ func charge(id: int, now: float, building: int) -> void:
 ## runs out, and if the blow comes after all charge() poses it): only a new target does, which may
 ## cut a rise short.
 func _time_dive(u: int, t: int, now: float) -> void:
-	if _dive_at[u] >= 0.0 or _charged[u] == 1 or _sim.unit_state(u + 1) != BattleArmy.WALKING \
+	if _dive_at[u] >= 0.0 or _charged[u] == 1 or _sim.unit_state(_first + u) != BattleArmy.WALKING \
 			or _gap_left[u] == INF or _speed[t] <= 0.0:
 		return
-	var target := _sim.unit_target(u + 1)
+	var target := _sim.unit_target(_first + u)
 	if _spent[u] == 1 and target == _dive_for[u]:
 		return
 	var steps := ceilf(maxf(_gap_left[u], 0.0) / (_speed[t] * BattleView.TICK_SECONDS))
@@ -824,23 +864,26 @@ func _time_dive(u: int, t: int, now: float) -> void:
 
 ## Whether unit `id`'s charge went off (charge()): its death is its dive's end, under its blast.
 func charging(id: int) -> bool:
-	return id >= 1 and id <= _count and _charged[id - 1] == 1
+	var u := _index(id)
+	return u >= 0 and _charged[u] == 1
 
 
 ## Unit `id`'s body's middle as last drawn (its model's middle through its drawn transform, its fall
 ## and its flight in it): where an effect that covers the body goes.
 func body_point(id: int) -> Vector3:
-	if id < 1 or id > _count:
+	var u := _index(id)
+	if u < 0:
 		return Vector3.ZERO
-	return _drawn_as[id - 1] * _box[_type[id - 1]].get_center()
+	return _drawn_as[u] * _box[_type[u]].get_center()
 
 
 ## Unit `id` died: it falls and fades from `now`.
 func die(id: int, now: float) -> void:
-	if id >= 1 and id <= _count and _death_at[id - 1] < 0.0:
+	var u := _index(id)
+	if u >= 0 and _death_at[u] < 0.0:
 		# A diving unit's death runs from its dive, which its blow ends.
-		_death_at[id - 1] = _dive_at[id - 1] if _charged[id - 1] == 1 else now
-		if _air[_type[id - 1]] == 1:
+		_death_at[u] = _dive_at[u] if _charged[u] == 1 else now
+		if _air[_type[u]] == 1:
 			_air_count -= 1
 
 
@@ -851,9 +894,10 @@ func air_alive() -> int:
 
 ## Unit `id` was thrown from the field point `from`: it flies from there to its new place from `now`.
 func throw_unit(id: int, from: Vector2i, now: float) -> void:
-	if id >= 1 and id <= _count:
-		_throw_at[id - 1] = now
-		_throw_from[id - 1] = _world(from)
+	var u := _index(id)
+	if u >= 0:
+		_throw_at[u] = now
+		_throw_from[u] = _world(from)
 
 
 ## Draws every unit at `alpha` of the way from the last tick but one to the last, at `now`, the
@@ -883,7 +927,7 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			if fade >= 1.0:
 				continue
 			fade = maxf(fade, 0.0)
-		var id := u + 1
+		var id := _first + u
 		var at := _prev[u].lerp(_cur[u], alpha)
 		var lift := 0.0
 		if _throw_at[u] >= 0.0:
@@ -904,6 +948,7 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 				at += _drift[u] * (_carried(since, lands) - _carried(maxf(since - delta, 0.0), lands))
 		var state := _sim.unit_state(id)
 		var target := _sim.unit_target(id)
+		var foe := _foe_of(u)
 		if _melee[t] == 1:
 			# Held as it dies, so a body falling at the wall stays there.
 			if not dying:
@@ -923,6 +968,9 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			# A diving breacher faces the wall it dives at and closes the gap to it (_dive).
 			_slam_gap[u] = _wall_gap(diving_at, at)
 			facing = _centers[diving_at] - at
+		elif state == BattleArmy.ATTACKING and foe != 0:
+			var stands := foes.aim_point(foe)
+			facing = Vector2(stands.x, stands.z) - at
 		elif state == BattleArmy.ATTACKING and _centers.has(target):
 			facing = _centers[target] - at
 		else:
@@ -1053,7 +1101,8 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			fire_now = _release(u, t, now, dying, aiming, effects)
 		if fire_now:
 			var from := _muzzle_at(u, basis, origin)
-			effects.fire(_weapons[t], from, _held_to[u], _held_building[u], 0, _held_impact[u], now,
+			var to := _held_to[u] if _held_unit[u] == 0 else foes.aim_point(_held_unit[u])
+			effects.fire(_weapons[t], from, to, _held_building[u], _held_unit[u], _held_impact[u], now,
 				_socket_of(u) != null and style < 0, 0.0, id)
 		_drawn[t] += 1
 		if not dying:
@@ -1087,10 +1136,10 @@ func _release(u: int, t: int, now: float, dying: bool, aiming: bool, effects: Ba
 			_shots[u] += 1
 	if _held_at[u] >= 0.0 and dying:
 		# Held as it died (its blow and its death on one tick, or its aim still rising): no shot
-		# leaves a dying unit, but the sim's hit stands, so the building is flashed and heard.
+		# leaves a dying unit, but the sim's hit stands, so what it hit is flashed and heard.
 		_held_at[u] = -1.0
-		if effects.arrived.is_valid() and _held_building[u] != 0:
-			effects.arrived.call(_held_building[u], 0, false)
+		if effects.arrived.is_valid() and (_held_building[u] != 0 or _held_unit[u] != 0):
+			effects.arrived.call(_held_building[u], _held_unit[u], false)
 	elif _held_at[u] >= 0.0 and (_aims[t] == 0 or _aim[u] >= AIM_READY or not aiming):
 		_held_at[u] = -1.0
 		_fired_at[u] = now
@@ -1151,8 +1200,14 @@ func _body(u: int, t: int, now: float, moving: float) -> Transform3D:
 	if _hovers[t] == 1:
 		pitch += _lean[t] * _go[u] + _rock[t] * (moving - _go[u])
 	if _attack_pitch[t] > 0.0 and _aim[u] > 0.0:
-		var target := _sim.unit_target(u + 1)
-		if _centers.has(target):
+		var target := _sim.unit_target(_first + u)
+		var foe := _foe_of(u)
+		if foe != 0:
+			# Down at a unit under it, up at an aircraft over it.
+			var to := foes.aim_point(foe)
+			var down := atan2(_middle[t] - to.y, maxf(_shown[u].distance_to(Vector2(to.x, to.z)), 0.01))
+			pitch += clampf(down, -_attack_pitch[t], _attack_pitch[t]) * _aim[u]
+		elif _centers.has(target):
 			var down := atan2(_middle[t] - BattleView.HIT_HEIGHT, maxf(_face_gap(_shown[u], target), 0.01))
 			pitch += minf(down, _attack_pitch[t]) * _aim[u]
 	if _leg[t] > 0.0 and _gait[u] > 0.0:
@@ -1422,7 +1477,8 @@ func _landing(t: int, fallen: Transform3D, landed: float) -> Transform3D:
 
 ## The way figure `u` of type `t` falls, in its model's space: along the screen's width (the
 ## battle camera's fixed yaw, IsoCamera.YAW_DEG), so it lies across the screen and reads as fallen;
-## a troop away from the defense whose shot or shell last came at it within KNOCK_FRESH of its death
+## a troop away from the defense or the unit whose shot or shell last came at it within KNOCK_FRESH of its
+## death
 ## (_knock), any other figure, or a troop with none, on the side behind it rather than before it.
 func _fall_way(u: int, t: int) -> Vector3:
 	var across := Basis(Vector3.UP, deg_to_rad(IsoCamera.YAW_DEG)) * Vector3.RIGHT
@@ -1433,14 +1489,14 @@ func _fall_way(u: int, t: int) -> Vector3:
 	return -away if away.z > 0.0 else away
 
 
-## Troop `u` was shot at by defense `building` (a shot or a shell aimed at it) at `now`: which way
+## Troop `u` was shot at from `place` (a shot or a shell aimed at it) at `now`: which way
 ## along the screen's width it lies from it, and when, the way it falls if it dies within
 ## KNOCK_FRESH (_fall_way). A unit already dying keeps its own.
-func _knock_from(u: int, building: int, now: float) -> void:
-	if _style[_type[u]] < 0 or _death_at[u] >= 0.0 or not _centers.has(building):
+func _knock_from(u: int, place: Vector2, now: float) -> void:
+	if _style[_type[u]] < 0 or _death_at[u] >= 0.0:
 		return
 	var across := Basis(Vector3.UP, deg_to_rad(IsoCamera.YAW_DEG)) * Vector3.RIGHT
-	var from := _cur[u] - _centers[building]
+	var from := _cur[u] - place
 	_knock[u] = signf(from.x * across.x + from.y * across.z)
 	_knock_at[u] = now
 
@@ -1481,8 +1537,8 @@ func _wall_gap(id: int, at: Vector2) -> float:
 ## Where unit `id`'s charge slams onto building `building` (BattleView draws its blast there): the
 ## building's drawn wall toward the unit, SLAM_HEIGHT up.
 func slam_point(id: int, building: int) -> Vector3:
-	var u := id - 1
-	if u < 0 or u >= _count or not _centers.has(building):
+	var u := _index(id)
+	if u < 0 or not _centers.has(building):
 		return Vector3.ZERO
 	var center := _centers[building]
 	var d := (_shown[u] - center)
@@ -1672,12 +1728,38 @@ func _stand_off(t: int, target: int, at: Vector2) -> Vector2:
 	return (face - at) / gap * want
 
 
+## Where a melee unit of type `t`, at the ground point `at`, is drawn standing off the unit `foe` it fights
+## (its offset): as _stand_off stands it off a building, its fist reaching the other's side.
+func _stand_off_unit(t: int, foe: int, at: Vector2) -> Vector2:
+	var line := _world(_sim.unit_position(foe)) - at
+	var apart := line.length()
+	if apart < 0.0001:
+		return Vector2.ZERO
+	var want := clampf(apart - foes.half_width(foe) - _reach[t], 0.0, STAND_OFF) \
+		* clampf(1.0 - (apart - _range[t]) / STAND_RAMP, 0.0, 1.0)
+	return line / apart * want
+
+
+## Half how wide unit `id`'s model is, 0 for an unknown id.
+func half_width(id: int) -> float:
+	var u := _index(id)
+	if u < 0:
+		return 0.0
+	var size := _box[_type[u]].size
+	return minf(size.x, size.z) * 0.5
+
+
 ## A melee or charging unit `u` of type `t`, once a sim step, from its place in the sim and its target:
 ## a melee one's stand-off to ease toward (_stand_off, none far from its target); a charging one's
-## way still to go to its reach and its run-in lean's share (none far from it).
+## way still to go to its reach and its run-in lean's share (none far from it). Only a melee one ever
+## fights a unit: a charging one goes for its building past them all.
 func _step_near(u: int, t: int) -> void:
-	var target := _sim.unit_target(u + 1)
+	var target := _sim.unit_target(_first + u)
+	var foe := _foe_of(u)
 	var at := _cur[u]
+	if foe != 0:
+		_stand_to[u] = _stand_off_unit(t, foe, at)
+		return
 	var near := _centers.has(target) and at.distance_squared_to(_centers[target]) < _near_from[t] * _near_from[t]
 	if _melee[t] == 1:
 		_stand_to[u] = _stand_off(t, target, at) if near else Vector2.ZERO
@@ -1749,6 +1831,7 @@ func _resize(capacity: int) -> void:
 	_blow.resize(capacity)
 	_held_to.resize(capacity)
 	_held_building.resize(capacity)
+	_held_unit.resize(capacity)
 	_held_impact.resize(capacity)
 
 
