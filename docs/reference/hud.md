@@ -269,7 +269,7 @@ drift's and the glint's periods both divide the clock's hour. The shader adds no
 (`art-style.md`, **Cost**).
 
 **Icons.** `HudIcon` draws its icon in `_draw`, and only when it is built or resized. The three
-resources and the drones are **emblems**: pictures of models, not drawings (below). Every other icon
+resources, the drones, the abilities' effects and the league's badges are **emblems**: pictures of models, not drawings (below). Every other icon
 is vector, from no asset file: set A, "Sticker" (decided 2026-12-07, from three rendered sets; the
 board and the specification, `gen_icons.py`'s table and `svg/A-<name>.svg`, are kept outside git
 under `tools/harness/out/ui-icons/`). Each icon is a chunky object in full color, laid out on a
@@ -300,7 +300,8 @@ card's ability emblem, a spent deploy card's, the icon sheet's grayed column. No
 stands on a coin or a disc.
 
 **Emblems.** The kinds **metal**, **crystal**, **antimatter** and **drones**, and the abilities' effects
-**swarm**, **emp** and **strike** (`HudIcon.EMBLEMS`), are photographs of comic models on the material
+**swarm**, **emp** and **strike**, and the league's tiers' badges **league_1** to **league_6** (`HudIcon.EMBLEMS`;
+`HudIcon.league_badge(tier)` names a tier's, one past the sixth the sixth's), are photographs of comic models on the material
 kit (`src/game/models/emblems.gd`; `art-style.md`, **Emblems**), so a resource or an ability has one
 face wherever the HUD shows it, the same world's as the buildings
 and the troops: **metal** three steel-blue ingots stacked two and one, a bright bevel round each top
@@ -316,26 +317,30 @@ canister wound with copper coils under a glowing cyan cap, one big white-hot lig
 cyan leaping up off the cap and a small one out of each side, none crossing, the whole standing on its shock wave, a blue disc ringed in yellow lying on the ground; **strike** (the
 orbital strike) a long cream warhead, its red nose down and forward, four swept red fins and a big flame
 licking back behind them in three bands, diving at the red-and-white strike marker lying on the ground a
-clear drop below. The abilities' pictures are edged with more care than the rest: their silhouettes
+clear drop below; **league_1** to **league_6** rank chevrons in thick beveled metal that gain rank with each tier
+(`art-style.md`, **Emblems**). The abilities' pictures are edged with more care than the rest: their silhouettes
 are closed first, so the white edge runs round each picture as one smooth line over narrow gaps between
 parts, and their ink line is drawn round the silhouette in the edge pass rather than left to the models'
-ink shells, which a small part shows only on some sides. The pictures are baked, never
+ink shells, which a small part shows only on some sides. A badge has no ink from its model at all: its line is
+drawn in the edge pass, one width round the silhouette and the same round each part where it passes in front of another. The pictures are baked, never
 rendered while the game runs: the `bake_emblems` scenario (`tools/harness/run.sh bake_emblems
 --rendered`) renders each model four times over its picture's side with MSAA, shrinks it, fills the
 gaps it encloses with ink (between the atom's rings and its core), edges it round its outer silhouette
-and writes them into one sheet, `assets/textures/emblems.png` (1280x696; 4.5 MB in video memory with its mipmaps), committed with its `.import`
+and writes them into one sheet, `assets/textures/emblems.png` (1280x992; 6.5 MB in video memory with its mipmaps), committed with its `.import`
 (lossless, mipmaps on) and preloaded by `HudIcon` (`EMBLEM_TEXTURE`), so the meters have them on the
 first frame drawn (the `hud_emblems` scenario). The bake depends on the GPU and its driver: rebaked on
 another machine the sheet comes out a little different, so it is rebaked only when an emblem changes.
 Beside the sheet the bake writes the models' fingerprint (`emblems_fingerprint.txt`), which the
 `bake_emblems` scenario checks headless, so a model or a look changed without a rebake is caught; the
 `icon_sheet` scenario checks the texture is the layout's size (`EMBLEM_SHEET_SIZE`; the pens map
-texels by the texture's own size) and every tier's cells lie inside it.
+texels by the texture's own size) and every tier's cells lie inside it, and that every tier of the shipped league
+has a badge.
 
 Each emblem is baked in **seven tiers** (`EMBLEM_TIERS`): its small build at 36, 48 and 72 px, its large
 build at 56, 72, 104 and 160; the abilities in an eighth too, 224 px, for their cards' pictures on a
-phone (a make card's picture is 138 canvas units across, 224 physical px at 1.625; a tier names the
-first emblem it holds). The **build** follows the icon's size in canvas units: at 32 and under
+phone (a make card's picture is 138 canvas units across, 224 physical px at 1.625). A tier names the
+first emblem it holds and the one after its last: the badges have rows of their own in the same seven sizes,
+under and beside the others', since one row of thirteen would be wider than the sheet. The **build** follows the icon's size in canvas units: at 32 and under
 (`SMALL_SIZE`) the small build (fewer parts, fatter, flat surfaces, lighter tones) under a heavier line
 with no keyline and no shadow, as the set's small drawings; above it the large build with the cards'
 sticker (a paper keyline, ink past it, the ink again as the hard shadow; at 104 px the keyline 4 px, the

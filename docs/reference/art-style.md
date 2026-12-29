@@ -30,7 +30,8 @@ camera and the views' wiring are in `input-camera.md`.
 | `src/game/planet_models.gd`, `src/game/models/planets.gd` | `PlanetModels`: the system screen's planets and their builders (**Planets**) |
 | `src/game/space_backdrop.gd`, `src/game/backdrop.gdshader` | `SpaceBackdrop`: the space behind the system's planets (**Planets**) |
 | `src/game/models/figures.gd` | `Figures`: the colonist and the automaton, posed (**Figures**) |
-| `src/game/models/emblems.gd`, `assets/textures/emblems.png` | the HUD's resource and drone emblems as models, and the sheet of their pictures (**Emblems**) |
+| `src/game/models/emblems.gd`, `assets/textures/emblems.png` | the HUD's resource, drone and ability emblems as models, and the sheet of their pictures (**Emblems**) |
+| `src/game/models/league_badges.gd` | the league's six badges, emblems too, and the casting they share (**Emblems**) |
 | `src/game/models/sky_features.gd`, `tools/gen_comets.gd`, `assets/textures/sky_features.png` | the system screen's sky's ringed worlds and galaxies as models, its comets' pictures worked out pixel by pixel, and the sheet of them all (**Planets**: the far features) |
 | `src/game/unit_models.gd`, `src/game/models/infantry.gd`, `vehicles.gd`, `aircraft.gd` | `UnitModels`: the army's unit models, their dispatcher, tier palette and shared helpers, and their builders (**Units**) |
 | `assets/textures/kit/` | the twenty layers, committed PNGs |
@@ -2971,7 +2972,7 @@ right, slanted like italics, a bright fill's lighter cel band, ink halftone dots
 corner and on a card's header block, starbursts for counts (`InkBox`); paper or yellow text over a
 bright fill or the world outlined in ink, ink text on the bright fills and on paper. Its
 icons are vector shapes drawn in code, flat fills with a lighter facet and an ink outline, with no
-asset file, but for the emblems of the resources and the drones (**Emblems**), which are photographs
+asset file, but for the emblems of the resources, the drones, the abilities and the league (**Emblems**), which are photographs
 of models. The meters' stripes drift, a soft glint
 crosses each fill in turn every 8 s and a change flashes it, all from `anim_time`
 (`meter.gdshader`, `hud.md`, **Top bar**). The build cards carry their category's accent from
@@ -2979,8 +2980,8 @@ crosses each fill in turn every 8 s and a change flashes it, all from `anim_time
 
 ### Emblems
 
-The three resources, the builder drone and the three abilities the Nanite Foundry makes are shown in
-the HUD as pictures of models, not as drawn icons (`hud.md`, **Icons**): the models are in `src/game/models/emblems.gd`, built like any other on
+The three resources, the builder drone, the three abilities the Nanite Foundry makes and the league's six tiers are shown in
+the HUD as pictures of models, not as drawn icons (`hud.md`, **Icons**): the models are in `src/game/models/emblems.gd`, the league's in `league_badges.gd` beside it, built like any other on
 the kit and photographed once by the `bake_emblems` scenario into `assets/textures/emblems.png`, so
 none is ever drawn in the world or costs a frame. The photograph depends on the GPU and its driver, so
 a rebake on another machine gives a slightly different sheet; the bake writes the models' fingerprint
@@ -3007,6 +3008,25 @@ continuous line round each picture.
 | swarm | the repair swarm: a chunky six-sided nanite (the plate layer, `4FD63A`) turned three quarters to the camera, its face lighter (`NANITE_GREEN`) and a white cross (unlit) standing proud of it, and four smaller nanites tumbling round it at their own leans | the nanite larger, two nanites round it | 200, 128 |
 | emp | the EMP burst, a solid charge seen three-quarter on, standing on its shock wave: a chunky electric blue canister (`2F80FF`, glossy) between light blue steel caps (`A9BFE8`, glossy), wound with two thin copper coil bands (`E2793A`), a big glowing cyan cap (`78E4FF`, unlit) with a white-hot heart, three thick lightning bolts (the old icon's zigzag as slabs, faces white-hot `F2FDFF`, sides electric cyan `2AA8FF`, unlit and turned so their thickness shows): one big one up off the cap and a small one out of each side, none crossing another, all on a blue shock disc (`3A76FF`) ringed twice in yellow lying on the ground, as the strike stands over its marker; the charge on its shock wave chosen over two other rendered candidates (the charge alone, a coil pylon), the bolts' white and cyan over yellow because they stand clear on the tray's yellow card | one coil band, one ring, the big bolt alone | 588, 420 |
 | strike | the orbital strike: a long cream warhead (hull layer) with a red band and a red ogive nose and white-hot tip, clearly down and forward, diving at the ground, four swept fins (solid triangles in the nose's defense red, matt, their edges a darker red) at its tail and a big flame licking back behind them, wider than the body, in three unlit bands (`FF5A1A`, `FF8A1F`, a yellow core with a white heart, each inner band standing toward the camera so it shows) with three tongues, over the strike marker (a red disc ringed in white round a white bull's-eye, unlit) lying flat a clear drop under the nose; no speed streaks and no loose sparks | no band, the flame without its tongues | 552, 450 |
+| league_1 | Drifter's badge: one fat copper chevron, a rivet in each arm | no rivets | 92, 28 |
+| league_2 | Prospector's: two chevrons in steel silver-blue, the lower over the upper | the same, without sheen | 71, 56 |
+| league_3 | Raider's: three gold chevrons, steeper, their ends cut to long barbs, each a little wider than the one above | the same, without sheen | 100, 84 |
+| league_4 | Marshal's: two chevrons of cyan enamel in gold rims under a big cut star, cyan in a gold setting | one chevron, a larger star | 133, 86 |
+| league_5 | Warlord's: two crimson chevrons and a gold star between two swept blades a side, crimson over gold | one chevron, one blade a side | 255, 142 |
+| league_6 | Sovereign's: a big white-hot star in a gold setting before everything, its top over the foot of a gold crown with three jewels, violet wings of three feathers either side, two chevrons under it, a rimless deep violet plate closing the gaps between them | each wing one notched piece, one deep violet chevron in a darker gold rim, the star smaller and clear of it on the dark plate, no jewels | 422, 193 |
+
+**The league's badges** are chevrons pointing up, cast as slabs with a beveled face (`_cast`) in one plane turned a little off
+the camera, so their tops and right sides show. The metal, the number of chevrons and what stands with them give the
+rank, and each tier's silhouette is its own at 28 px. The three lowest are plain metal, the three highest enamel in gold rims. Their
+surfaces are unlit, each bevel's tone picked by the way it turns: a badge hangs at one angle only, and the key light's warm
+bands gray the blues and muddy the golds. A part laid over another stands in front of it by more than its thickness, so none cuts another, but for the crown's jewels, set in its points.
+
+Their ink is not the models' outline. That is a shell round each part, and seen from the badge's angle its width follows the way
+each edge turns, from about 1.5 to 3.5 px round one badge at 160 px, and where two parts touch, one's shell is buried in the other, so the line
+between them thins out and breaks. So the badges' surfaces are left out of it, and the bake draws their ink from distances in the picture at the ink line's
+width for the size: round the silhouette in the edge pass, as the abilities' is, and round each part where it passes in front of another, on the one
+behind, so the two lines run on as one; it tells the parts apart in a second render with each part in a flat color of its own (`Casting.part_of`, `bake_emblems`' `_part_ids` and `_ink_joins`). A part is a slab with what is laid on it, so bevels,
+sheen, an enamel face in its rim and a star in its setting have no ink between them.
 
 The abilities' emblems are what each ability does, in the colors the battle shows it in
 (`battle-view.md`, `ABILITY`), each standing out of the header block its card gives its effect (nanite

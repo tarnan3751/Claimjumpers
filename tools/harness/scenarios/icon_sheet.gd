@@ -6,17 +6,19 @@ extends HarnessScenario
 ## page, on a page per background, the panel's and the paper's (a build card's). Then a block of every
 ## kind at BLOCK_SIZE, the large drawing to set beside its tools/harness/out/ui-icons/svg/A-<name>.svg.
 ##
-## Then the emblems' page: each emblem (HudIcon.EMBLEMS, the pictures of models) at EMBLEM_SHOWCASE on the
-## panel, on a meter as the top bar shows it (Hud.meter_trough, Hud.meter_icon), and at the sizes the
-## HUD draws it at on a paper card, the trough's dark and the panel (EMBLEM_SIZES), the smallest last;
-## then the three resources side by side at TOGETHER_SIZES on paper and on the trough's dark.
+## Then the emblems' page: each emblem (HudIcon.EMBLEMS, the pictures of models) but the league's badges
+## at EMBLEM_SHOWCASE on the panel, on a meter as the top bar shows it (Hud.meter_trough,
+## Hud.meter_icon), and at the sizes the HUD draws it at on a paper card, the trough's dark and the
+## panel (EMBLEM_SIZES), the smallest last; then the three resources side by side at TOGETHER_SIZES on
+## paper and on the trough's dark; then the league's badges side by side at BADGE_SIZES, the panel's,
+## the button's and the rows', on the panel and on paper.
 ##
-## In both modes it paints every kind into a Pen of its own and checks that it adds triangles, that
-## no kind but the fallback draws the fallback's gem, and that the large drawing adds its keyline and
+## In both modes it paints every kind into a Pen of its own and checks that it adds triangles, that no
+## kind but the fallback draws the fallback's gem, and that the large drawing adds its keyline and
 ## shadow to the small one (an emblem is a picture, two triangles at any size, from the tier its size
-## picks). Rendered, it shoots the pages, the block and the emblems' pages and checks
-## that a row of every icon costs at most a draw call each (the Pen's one triangle array, **One draw
-## call each**).
+## picks), and that every tier of the shipped league has a badge of its own. Rendered, it shoots the
+## pages, the block and the emblems' pages and checks that a row of every icon costs at most a draw call
+## each (the Pen's one triangle array, **One draw call each**).
 
 ## The kinds: each with its one color for its role (transparent: its own colors) and its name on the
 ## sheet, in the sheet's order.
@@ -28,7 +30,8 @@ const KINDS := [
 	["rate", "", "rate"], ["targets", "", "targets"], ["hidden", "", "hidden"], ["swarm", "", "swarm"],
 	["emp", "", "emp"], ["strike", "", "strike"], ["human", "", "human"], ["piloted", "", "piloted"],
 	["autonomous", "", "autonomous"], ["speaker", "", "speaker"], ["muted", "", "muted"], ["scan", "", "scan"],
-	["shield", "", "shield"],
+	["shield", "", "shield"], ["league_1", "", "league 1"], ["league_2", "", "league 2"], ["league_3", "", "league 3"],
+	["league_4", "", "league 4"], ["league_5", "", "league 5"], ["league_6", "", "league 6"],
 	["star", "1a124f", "star off"], ["star", "3b3480", "star unwon"], ["cross", "fffdf3", "cross paper"],
 	["gear", "0d0a1a", "gear ink"], ["speaker", "0d0a1a", "speaker ink"], ["muted", "fffdf3", "muted paper"],
 	["lock", "fffdf3", "lock paper"], ["starburst", "", "starburst"],
@@ -58,11 +61,19 @@ const TIER_SIDES: Array[int] = [20, 24, 28, 34, 52, 128]
 const TIER_SHRINK := 1.6
 ## The sizes the resources are shown side by side at (the result's loot, a cost row's, its compact one's).
 const TOGETHER_SIZES := [34, 24, 20]
+## The sizes the badges are shown side by side at: a showcase, the league panel's header
+## (LeaguePanel.MARK), a little over the button's and a row's, and theirs (Hud.LEAGUE_MARK,
+## LeaguePanel.ROW_MARK), the last two the small build.
+const BADGE_SIZES := [84, 60, 32, 28]
 
 
 func run(main: MainScript) -> void:
 	await frames(2)
 	_check_emblem_sheet()
+	var tiers := (main.catalog.online["league"]["tiers"] as Array).size()
+	check(tiers <= HudIcon.LEAGUE_BADGES, "the shipped league's %d tiers have a badge each, of %d" % [tiers, HudIcon.LEAGUE_BADGES])
+	for tier: int in range(1, tiers + 1):
+		check(HudIcon.EMBLEMS.has(HudIcon.league_badge(tier)), "tier %d draws %s" % [tier, HudIcon.league_badge(tier)])
 	# The fallback gem, drawn once, which no named kind should match.
 	var gem := _triangles("", "", 48)
 	for entry: Array in KINDS:
@@ -113,6 +124,11 @@ func run(main: MainScript) -> void:
 	await frames(4)
 	await screenshot("resources-together")
 	together.queue_free()
+	var badges := _page(main, layer, Hud.PANEL)
+	_badges_together(badges)
+	await frames(4)
+	await screenshot("badges")
+	badges.queue_free()
 
 	if DisplayServer.get_name() == "headless":
 		return
@@ -136,9 +152,9 @@ func run(main: MainScript) -> void:
 
 ## The emblems' sheet as HudIcon lays it out: the texture the size the layout was baked at, every tier's
 ## cells inside it and clear of each other and of the white block; and the tier each size the HUD draws
-## an emblem at picks on a 1280-wide screen, a phone (canvas scale 1.625) and a tablet (2.13): a picture
-## at least as large as the pixels it covers unless it is its build's largest, and shrunk by at most
-## TIER_SHRINK.
+## an emblem at, a league's badge as a resource's, picks on a 1280-wide screen, a phone (canvas scale
+## 1.625) and a tablet (2.13): a picture at least as large as the pixels it covers unless it is its
+## build's largest, and shrunk by at most TIER_SHRINK.
 func _check_emblem_sheet() -> void:
 	var size := HudIcon.EMBLEM_TEXTURE.get_size()
 	check(Vector2i(size) == HudIcon.EMBLEM_SHEET_SIZE, "the emblems' sheet is %s, the layout's %s" % [size, HudIcon.EMBLEM_SHEET_SIZE])
@@ -146,7 +162,7 @@ func _check_emblem_sheet() -> void:
 	var cells: Array[Rect2i] = [HudIcon.EMBLEM_WHITE]
 	for tier: int in HudIcon.EMBLEM_TIERS.size():
 		var entry: Array = HudIcon.EMBLEM_TIERS[tier]
-		for k: int in range(int(entry[5]), HudIcon.EMBLEMS.size()):
+		for k: int in range(int(entry[5]), int(entry[6])):
 			var picture := HudIcon.emblem_rect(k, tier)
 			var gutter := (int(entry[1]) - int(entry[0])) / 2
 			cells.append(picture.grow(gutter))
@@ -162,12 +178,14 @@ func _check_emblem_sheet() -> void:
 		var fits := true
 		for side: int in TIER_SIDES:
 			var tier := HudIcon.emblem_tier(side, scale, 0)
+			var badge: Array = HudIcon.EMBLEM_TIERS[HudIcon.emblem_tier(side, scale, HudIcon.EMBLEMS.find("league_1"))]
 			var entry: Array = HudIcon.EMBLEM_TIERS[tier]
 			var pixels := _quad(side) * scale
 			var picture: int = entry[0]
 			var largest := HudIcon.emblem_tier_for(bool(entry[4]), INF, 0) == tier
 			fits = fits and bool(entry[4]) == (side <= HudIcon.SMALL_SIZE) and (picture >= pixels or largest) \
-				and picture / pixels <= TIER_SHRINK
+				and picture / pixels <= TIER_SHRINK \
+				and badge[0] == entry[0] and badge[4] == entry[4]
 			picked.append("%d->%d (%.0f px)" % [side, picture, pixels])
 		check(fits, "at canvas scale %.3f each size picks its build and a picture within 1x to %.2fx: %s"
 			% [scale, TIER_SHRINK, ", ".join(picked)])
@@ -223,10 +241,10 @@ func _sheet(page: Control, bright: bool, first: int, locked: ShaderMaterial) -> 
 			x += GAP * 2
 
 
-## Each emblem in a row: its name, the showcase, a meter with it, then EMBLEM_SIZES on a paper card's
-## face, on the trough's dark and on the panel.
+## Each emblem but the league's badges in a row: its name, the showcase, a meter with it, then
+## EMBLEM_SIZES on a paper card's face, on the trough's dark and on the panel.
 func _emblems(page: Control) -> void:
-	for k: int in HudIcon.EMBLEMS.size():
+	for k: int in HudIcon.EMBLEMS.find("league_1"):
 		var kind := HudIcon.EMBLEMS[k]
 		var y := 12.0 + k * (EMBLEM_ROW + 14.0)
 		var label := Label.new()
@@ -278,6 +296,23 @@ func _resources_together(page: Control, resources: Array) -> void:
 					label.add_theme_color_override("font_color", Hud.INK)
 				page.add_child(label)
 				x += 180.0
+
+
+## The league's badges side by side at each of BADGE_SIZES, on the panel and on paper: told apart by
+## silhouette at the smallest.
+func _badges_together(page: Control) -> void:
+	for column: int in 2:
+		var card := ColorRect.new()
+		card.color = Hud.PANEL if column == 0 else Hud.PAPER
+		card.position = Vector2(column * 640, 0)
+		card.size = Vector2(640, 720)
+		page.add_child(card)
+		var y := 90.0
+		for side: int in BADGE_SIZES:
+			for tier: int in range(1, HudIcon.LEAGUE_BADGES + 1):
+				_icon(page, HudIcon.league_badge(tier), "", side).position = \
+					card.position + Vector2(64 + (tier - 1) * 102 - side * 0.5, y - side * 0.5)
+			y += 150.0
 
 
 func _icon(parent: Control, kind: String, tint: String, side: int) -> HudIcon:

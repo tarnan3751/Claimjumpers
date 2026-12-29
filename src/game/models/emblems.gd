@@ -1,10 +1,11 @@
 extends RefCounted
 ## The HUD's emblems as models (docs/reference/art-style.md, **Emblems**): the three resources, the
-## builder drone and the three abilities the Nanite Foundry makes, each a chunky object on the material kit, photographed once into the emblem sheet
-## that HudIcon draws on the meters, the cards' cost rows, the info panel, the loot and the result
-## (docs/reference/hud.md, **Icons**). Never drawn in the world: the bake_emblems scenario renders
-## them, so nothing here costs a frame. Each has two builds: the large one, and `small`, for 32 px and
-## under, its fine parts left out so the silhouette carries it.
+## builder drone, the three abilities the Nanite Foundry makes and the league's six badges, each a
+## chunky object on the material kit, photographed once into the emblem sheet that HudIcon draws on the
+## meters, the cards' cost rows, the info panel, the loot and the result (docs/reference/hud.md,
+## **Icons**). Never drawn in the world: the bake_emblems scenario renders them, so nothing here costs a
+## frame. Each has two builds: the large one, and `small`, for 32 px and under, its fine parts left out
+## so the silhouette carries it.
 ##
 ## metal: three steel-blue ingots stacked two and one, each with a bright bevel round its top face;
 ## crystal: a cluster of faceted shards, the harvester's substance, on a low violet rock; antimatter:
@@ -13,12 +14,15 @@ extends RefCounted
 ## swarm (the repair swarm): a green nanite with a white cross among smaller ones; emp (the EMP burst): a
 ## blue charge wound with copper coils, thick white-hot bolts sheathed in cyan leaping off its glowing
 ## cap, standing on its shock wave; strike (the orbital strike): a long red-nosed warhead diving on a big flame at the strike
-## marker on the ground.
+## marker on the ground; league_1 to league_6, the league's tiers' badges, rank chevrons in thick beveled
+## metal, are built in league_badges.gd.
 
 const DroneModels := preload("res://src/game/models/drone.gd")
+const LeagueBadges := preload("res://src/game/models/league_badges.gd")
 
 ## The emblems, in the sheet's order (HudIcon.EMBLEMS).
-const NAMES: Array[String] = ["metal", "crystal", "antimatter", "drones", "swarm", "emp", "strike"]
+const NAMES: Array[String] = ["metal", "crystal", "antimatter", "drones", "swarm", "emp", "strike",
+	"league_1", "league_2", "league_3", "league_4", "league_5", "league_6"]
 ## Each emblem's turn in its portrait (degrees, the model turned before the camera frames it): the
 ## camera looks from the world's angle (IsoCamera), so the turn picks the face it sees.
 const POSES := {
@@ -29,6 +33,12 @@ const POSES := {
 	"swarm": Vector3(0, 0, 0),
 	"emp": Vector3(0, 0, 0),
 	"strike": Vector3(0, 0, 0),
+	"league_1": Vector3(0, 0, 0),
+	"league_2": Vector3(0, 0, 0),
+	"league_3": Vector3(0, 0, 0),
+	"league_4": Vector3(0, 0, 0),
+	"league_5": Vector3(0, 0, 0),
+	"league_6": Vector3(0, 0, 0),
 }
 
 ## The metal: the rules' steel blue (7fb2ee) on the chrome layer (brushed), its ends darker, its top lighter
@@ -118,6 +128,8 @@ static func build(p: Parts, name: String, small: bool) -> void:
 			_emp(p.body, small)
 		"strike":
 			_strike(p.body, small)
+		"league_1", "league_2", "league_3", "league_4", "league_5", "league_6":
+			LeagueBadges.build(p, LeagueBadges.NAMES[int(name.trim_prefix("league_")) - 1], small)
 
 
 ## Three ingots along X, two side by side and one on top of them; small, one chunky ingot, its light top,

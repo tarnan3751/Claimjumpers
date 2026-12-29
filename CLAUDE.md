@@ -256,8 +256,9 @@ src/game/models/ parts (the model being built, shared helpers and surfaces), the
                  drone, the construction drone and its laser; and the units': infantry, vehicles,
                  aircraft; rubble, what a building leaves when it falls in battle; planets, the system
                  screen's home planet and target planets; emblems, the HUD's resource, drone and ability emblems;
-                 scenery, the props on a target planet's land by its kind; cloud_sea, a gas giant's cloud
-                 sea; sky_features, the system screen's sky's ringed worlds and galaxies
+                 league_badges, the league's tiers' badges, emblems too; scenery, the props on a target
+                 planet's land by its kind; cloud_sea, a gas giant's cloud sea; sky_features, the system
+                 screen's sky's ringed worlds and galaxies
 test/core/       test_*.gd (one file per core area)
 test/net/        test_*.gd for src/net; test/test_atomic_file.gd beside it
 test/support/    TestCase base class, fixtures and fixture JSON, net.gd (drives a backend from a test),

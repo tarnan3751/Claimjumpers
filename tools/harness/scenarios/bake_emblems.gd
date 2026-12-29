@@ -8,14 +8,17 @@ extends HarnessScenario
 ##
 ## Each picture: the model built (Emblems.build), turned to its pose (Emblems.POSES), framed from the
 ## world's angle (IsoCamera) under the key light, with no ambient, in a viewport SUPERSAMPLE times the
-## picture's side (MSAA on, the ink line widened to the same final pixels), read back and halved;
-## the gaps the model encloses filled with ink (_ink_holes); round the silhouette at that size the
-## sticker's edge, as the cards' pictures have it
-## (picture_edge.gdshader, computed here in exact distances, wider than that shader reaches): a paper
-## keyline, ink past it and the ink again as the hard shadow; then halved again to the picture's side
-## (Lanczos) and laid in the sheet. The transparent texels carry the ink's color, so filtering and
-## mipmaps never fringe an edge in another color. The sheet's white block is the texel HudIcon.Pen
-## draws everything else through.
+## picture's side (MSAA on, the ink line widened to the same final pixels), read back and halved; the
+## gaps the model encloses filled with ink (_ink_holes); round the silhouette at that size the sticker's
+## edge, as the cards' pictures have it (picture_edge.gdshader, computed here in exact distances, wider
+## than that shader reaches): a paper keyline, ink past it and the ink again as the hard shadow; then
+## halved again to the picture's side (Lanczos) and laid in the sheet. A league's badge has none of its
+## ink from its model, whose shell shows wider or narrower with the way an edge turns and with what lies
+## behind it: a second render gives each of its parts a flat color of its own (_part_ids), and its ink
+## is drawn from distances in the picture, the ink line's width all round the silhouette inside the
+## sticker's edge, and the same round each part where it passes in front of another (_ink_joins). The
+## transparent texels carry the ink's color, so filtering and mipmaps never fringe an edge in another
+## color. The sheet's white block is the texel HudIcon.Pen draws everything else through.
 ##
 ## The bake depends on the GPU and its driver: rebaked on another machine the sheet comes out a little
 ## different, so it is rebaked only when an emblem changes, and the change committed with it. A rendered
@@ -26,6 +29,7 @@ extends HarnessScenario
 ## to emblems.gd or to a look without a rebake fails here.
 
 const Emblems := preload("res://src/game/models/emblems.gd")
+const LeagueBadges := preload("res://src/game/models/league_badges.gd")
 
 ## The models' fingerprint, written beside the sheet by a rendered bake (not a resource: the harness reads
 ## it, the game never does).
@@ -34,10 +38,11 @@ const FINGERPRINT := "res://assets/textures/emblems_fingerprint.txt"
 const BUDGET := 600
 ## The render's side as a multiple of the picture's; the edge is drawn at half of it.
 const SUPERSAMPLE := 4
-## Each tier's look, in the order of HudIcon.EMBLEM_TIERS, in the picture's final pixels: the models'
-## ink line, the paper keyline, the ink past it and the hard shadow's offset (the small tiers, as
-## HudIcon's small drawing, no keyline and no shadow, a heavier line for their size), and how much the
-## picture is sharpened at its side (an unsharp mask). The abilities' pictures (LIGHT_EDGE) take the troop
+## Each tier's look, in the order of HudIcon.EMBLEM_TIERS (the badges' rows, after the eighth, take the
+## look of the row of their size before it, _look), in the picture's final pixels: the models' ink line,
+## the paper keyline, the ink past it and the hard shadow's offset (the small tiers, as HudIcon's small
+## drawing, no keyline and no shadow, a heavier line for their size), and how much the picture is
+## sharpened at its side (an unsharp mask). The abilities' pictures (LIGHT_EDGE) take the troop
 ## pictures' lighter edge instead at TROOP_EDGE_FROM px and over, the sizes their cards draw them at as
 ## large as a troop's, so it does not weigh on the card's block (_look); every other emblem keeps the
 ## sticker's edge on every tier, the same on every screen.
@@ -83,7 +88,7 @@ func run(main: MainScript) -> void:
 	sheet.fill(Color(Hud.INK, 0.0))
 	sheet.fill_rect(HudIcon.EMBLEM_WHITE, Color.WHITE)
 	for tier: int in HudIcon.EMBLEM_TIERS.size():
-		for k: int in range(int(HudIcon.EMBLEM_TIERS[tier][5]), Emblems.NAMES.size()):
+		for k: int in range(int(HudIcon.EMBLEM_TIERS[tier][5]), int(HudIcon.EMBLEM_TIERS[tier][6])):
 			var name: String = Emblems.NAMES[k]
 			var picture := await _picture(main, name, tier)
 			var cell := HudIcon.emblem_rect(k, tier)
@@ -151,7 +156,7 @@ func _md5(bytes: PackedByteArray) -> String:
 ## the troop pictures' edge (ModelPreview's KEYLINE, EDGE_INK and EDGE_SHADOW at its 160 px), scaled to
 ## the picture's side.
 func _look(name: String, tier: int) -> Dictionary:
-	var look: Dictionary = (LOOKS[tier] as Dictionary).duplicate()
+	var look: Dictionary = (LOOKS[tier if tier < LOOKS.size() else tier - LOOKS.size()] as Dictionary).duplicate()
 	var side: int = HudIcon.EMBLEM_TIERS[tier][0]
 	if LIGHT_EDGE.has(name) and side >= TROOP_EDGE_FROM:
 		var scale := side / float(ModelPreview.SIZE)
@@ -165,9 +170,11 @@ func _look(name: String, tier: int) -> Dictionary:
 
 ## Emblem `name`'s picture in `tier`, edged, at its final side.
 func _picture(main: MainScript, name: String, tier: int) -> Image:
-	var look := _look(name, tier)
-	var small: bool = HudIcon.EMBLEM_TIERS[tier][4]
-	var side: int = HudIcon.EMBLEM_TIERS[tier][0]
+	return await _photograph(main, name, HudIcon.EMBLEM_TIERS[tier][4], HudIcon.EMBLEM_TIERS[tier][0], _look(name, tier))
+
+
+## Emblem `name`, its `small` build or its large one, photographed `side` px across in `look` and edged.
+func _photograph(main: MainScript, name: String, small: bool, side: int, look: Dictionary) -> Image:
 	var render := side * SUPERSAMPLE
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(render, render)
@@ -221,14 +228,25 @@ func _picture(main: MainScript, name: String, tier: int) -> Image:
 	camera.position = view.x * center.x + view.y * center.y + view.z * DISTANCE
 	await frames(4)
 	var image := viewport.get_texture().get_image()
+	var badge := p.body as LeagueBadges.Casting
+	var parts: Image = null
+	if badge != null:
+		model.visible = false
+		viewport.add_child(_part_ids(badge))
+		viewport.msaa_3d = Viewport.MSAA_DISABLED
+		await frames(4)
+		parts = viewport.get_texture().get_image()
 	viewport.queue_free()
 	image.convert(Image.FORMAT_RGBA8)
 	image.resize(side * 2, side * 2, Image.INTERPOLATE_LANCZOS)
 	_ink_holes(image)
 	if look.has("close"):
 		_drop_stray_ink(image, ceili(float(look["ink_line"]) * 2.0) + 2)
+	var lined := badge != null or (look.has("close") and float(look["keyline"]) > 0.0)
 	var edged := _edged(image, float(look["keyline"]) * 2.0, float(look["ink"]) * 2.0, Vector2i((shadow * 2.0).round()),
-		float(look.get("close", 0.0)) * 2.0, float(look["ink_line"]) * 2.0 if look.has("close") and float(look["keyline"]) > 0.0 else 0.0)
+		float(look.get("close", 0.0)) * 2.0, float(look["ink_line"]) * 2.0 if lined else 0.0)
+	if badge != null:
+		_ink_joins(edged, parts, badge, float(look["ink_line"]) * 2.0)
 	edged.resize(side, side, Image.INTERPOLATE_LANCZOS)
 	edged = _sharpened(edged, float(look["sharpen"]))
 	# Lanczos rings a little past the edge: no texel beyond the silhouette keeps a stray alpha, and
@@ -239,6 +257,60 @@ func _picture(main: MainScript, name: String, tier: int) -> Image:
 			if color.a < 0.02:
 				edged.set_pixel(x, y, Color(Hud.INK, 0.0))
 	return edged
+
+
+## What a part's number is multiplied by for its color's red (_part_ids), so the render's rounding cannot take
+## one for the next.
+const PART_STEP := 12
+
+
+## `badge` with every part in a flat color of its own, its number in the red.
+func _part_ids(badge: LeagueBadges.Casting) -> MeshInstance3D:
+	var arrays := badge.to_arrays()
+	var colors := PackedColorArray()
+	for vertex: int in (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+		colors.append(Color8(badge.part_of(vertex) * PART_STEP, 0, 0))
+	var flat: Array = []
+	flat.resize(Mesh.ARRAY_MAX)
+	flat[Mesh.ARRAY_VERTEX] = arrays[Mesh.ARRAY_VERTEX]
+	flat[Mesh.ARRAY_COLOR] = colors
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, flat)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.vertex_color_use_as_albedo = true
+	material.vertex_color_is_srgb = true
+	mesh.surface_set_material(0, material)
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	return instance
+
+
+## Draws an ink line `line` px wide on `edged` round every part of `badge` that passes in front of
+## another, on the part behind: outside the one in front as the silhouette's line is, so the two run on
+## into each other as one line. `parts` is the parts' render (_part_ids), at a multiple of the picture's
+## size.
+func _ink_joins(edged: Image, parts: Image, badge: LeagueBadges.Casting, line: float) -> void:
+	var size := edged.get_size()
+	var step := parts.get_width() / size.x
+	var ids := PackedByteArray()
+	ids.resize(size.x * size.y)
+	for y: int in size.y:
+		for x: int in size.x:
+			var texel := parts.get_pixel(x * step, y * step)
+			ids[y * size.x + x] = roundi(texel.r8 / float(PART_STEP)) if texel.a > 0.5 else 0
+	for front: int in range(1, badge.starts.size() + 1):
+		var mask := PackedByteArray()
+		mask.resize(ids.size())
+		for i: int in ids.size():
+			mask[i] = 1 if ids[i] == front else 0
+		var away := _distance(mask, size, ceili(line) + 1)
+		for i: int in ids.size():
+			var cover := clampf(line + 0.5 - away[i], 0.0, 1.0)
+			if cover > 0.0 and ids[i] > 0 and badge.depths[ids[i] - 1] < badge.depths[front - 1]:
+				var at := Vector2i(i % size.x, i / size.x)
+				var under := edged.get_pixelv(at)
+				edged.set_pixelv(at, Color(under.lerp(MaterialKit.INK, cover), under.a))
 
 
 ## Fills the clear texels of `image` that the clear space round it does not reach (the gaps a model
