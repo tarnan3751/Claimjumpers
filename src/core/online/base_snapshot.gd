@@ -7,7 +7,8 @@ extends RefCounted
 
 ## The base as BattleSim's defender: {"buildings": [{"id", "type", "level", "cell": [x, y]}, ...] in
 ## id order, "resources": {resource: int}}. A building under first construction is listed at level
-## 0, which the battle's layout leaves out; one being upgraded is at the level it has.
+## 0, which the battle's layout leaves out; one being upgraded is at the level it has. The reinforcements that defend it
+## are not told here, since scouts are shown this (garrison_of).
 static func defender_of(state: BaseState) -> Dictionary:
 	var ids := state.buildings.keys()
 	ids.sort()
@@ -20,6 +21,27 @@ static func defender_of(state: BaseState) -> Dictionary:
 	for res: String in state.catalog.resources:
 		stored[res] = state.resources[res]
 	return {"buildings": buildings, "resources": stored}
+
+
+## The reinforcements that defend the base, as BattleSim's `defender.garrison`: {"units": {unit: count}, "unit_levels":
+## {unit: level}}, all that are held but those `committed` to another battle ({unit: count}), at the base's own levels.
+## {} for none, or when the catalog has no garrisons. Types in sorted order and BattleSim.MAX_GARRISON units at the most,
+## so what a base holds never makes a battle that is refused.
+static func garrison_of(state: BaseState, committed: Dictionary) -> Dictionary:
+	if state.catalog.garrison.is_empty():
+		return {}
+	var names := state.reinforcements.keys()
+	names.sort()
+	var units := {}
+	var levels := {}
+	var room := BattleSim.MAX_GARRISON
+	for unit: String in names:
+		var count := mini(state.reinforcements[unit] - int(committed.get(unit, 0)), room)
+		if count > 0:
+			units[unit] = count
+			levels[unit] = state.unit_level(unit)
+			room -= count
+	return {"units": units, "unit_levels": levels} if not units.is_empty() else {}
 
 
 ## `defender` without the buildings an attacker finds only in the battle (Catalog.is_hidden): what

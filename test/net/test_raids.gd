@@ -108,6 +108,36 @@ func test_a_day_away_brings_raids() -> void:
 	_check_world()
 
 
+## Units given to a player who goes away fight the raids of it, one after the other with those that are left, and the
+## device hears of the same losses.
+func test_reinforcements_defend_while_a_player_is_away() -> void:
+	var fell := 0
+	for turn: int in 4:
+		_new_world()
+		world.at += turn
+		assert_eq(_come_back(), 0)
+		var objects := OnlineObjects.new(world.host.storage)
+		var base := objects.read("base", ann, ann)
+		var state := BaseState.from_dict(world.catalog, base)
+		var gift := {"op": "reinforced", "seq": state.online_seq + 1, "from": "somebody", "units": {"melee": 8}}
+		assert_eq(state.apply(gift, state.now), "")
+		assert_eq(objects.commit([{"collection": "base", "key": ann, "user_id": ann, "value": BaseSnapshot.stored_state(state, base["rev"] + 1,
+			base["device"])}], [{"user_id": ann, "event": gift}], world.at), "")
+		world.at += DAY
+		assert_eq(_come_back(), 4, "the gift and three raids")
+		var held := 8
+		for attack: Dictionary in _attacks():
+			var garrison: Dictionary = attack["setup"]["defender"].get("garrison", {}).get("units", {})
+			assert_eq(garrison, {"melee": held} if held > 0 else {}, "those that were left")
+			var lost: Dictionary = attack["result"].get("garrison_lost", {})
+			assert_eq(world.stored("battle_log", attack["attack_id"], ann).get("reinforcements", {}), lost)
+			held -= lost.get("melee", 0)
+		assert_eq(world.bases[ann].reinforcements["melee"], held)
+		_check_world()
+		fell += 8 - held
+	assert_true(fell > 0, "somebody fell")
+
+
 func test_who_is_not_raided() -> void:
 	for i: int in 100:
 		world.at += 299

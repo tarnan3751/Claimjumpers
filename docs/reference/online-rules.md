@@ -32,12 +32,12 @@ JSON, every number a float; what comes out holds ints.
 | --- | --- | --- |
 | `base` | the user, the user | The save (`BaseState.to_dict`) without `raids`, with `rev` (one up at each write), `seq` (the number of the last event in it, always its `online.seq`) and `device` (the one that wrote it). `BaseSnapshot.stored` and `stored_state` build it and `BaseState.from_dict` loads it as it is. |
 | `player` | the user, the user | The public card: `user_id`, `name`, `cc`, `points`, `tier`. `BaseSnapshot.card_of` builds it. |
-| `guard` | the user, the user | `user_id`; `shield_until`; `last_seen`; `device`, the active one; `lock`, the attack open on this player, `{"attacker", "attack_id", "until"}` or `{}`; `attacking`, the attack this player has open, `{"attack_id", "until"}` or `{}`. `AttackRules.new_guard` builds a new player's. Once they have given units, `gifts`, how often. |
+| `guard` | the user, the user | `user_id`; `shield_until`; `last_seen`; `device`, the active one; `lock`, the attack open on this player, `{"attacker", "attack_id", "until"}` or `{}`; `attacking`, the attack this player has open, `{"attack_id", "until"}` or `{}`. Each of the two has `reinforcements`, `{unit: count}`, while that battle has some of this player's in it (**One battle at a time**). `AttackRules.new_guard` builds a new player's. Once they have given units, `gifts`, how often. |
 | `attacks` | the attack id, no user (`""`) | `attack_id`; `attacker` and `defender`, user ids; `setup`, the frozen battle (`battle.md`, **The setup and the commands**), its `commands` empty; `commands` and `result`, the battle fought (`[]` and `{}` until then); `battle_rules`, the stamp of the rules that play it; `begun_at`, `expires_at`; `state`, `open`, `settled` or `expired`; `answer`, what closing it gave. A revenge has `revenge_of` more, the id of the attack it avenges. |
 | `offers` | the user, the user | The players this one may scout and attack: `user_id`; `targets`, the ids of the set they hold; `offered_at`, when it was offered; `attacked_at`, when an attack was begun from it, 0 for none yet; `fought`, whether that one was fought. The host keeps it; `check_offered`, `is_offer_over` and `refresh_seconds_left` read it. |
 | `inbox` | the user, the user | The host's own, no rule reads it: `user_id` and `events`, the events above that the player's client has not shown to have applied, oldest first; and `tied`, `{"at", "account", "seq"}`, while a `link` made by the host has not been shown either: its number, and what the base said of itself before it (`online.md`, **The base in step**). |
 | `away` | the user, the user | The time a player was away, while raids of it are still to be fought: `user_id`; `from`, when they were last seen; `to`, when they were seen again; `fought`, the raids fought so far; `ended_at`, when the last of them ended, 0 for none. `RaidRules.absence` makes it; it goes once the last raid is fought. |
-| `battle_log` | the attack id, the user | One row a side: `attack_id`, `side` (`attack` or `defense`), `opponent`, `opponent_name`, `stars`, `destruction`, `loot` (what the attacker took; what the defender lost), `bonus` (the attacker's), `points` (this side's change), `battle_rules` (the attack's stamp, so a player sees which battles today's rules can still replay), `at`. A defense that has been avenged has `revenged`, the id of the attack that did it; both rows of a revenge have `revenge`, true. |
+| `battle_log` | the attack id, the user | One row a side: `attack_id`, `side` (`attack` or `defense`), `opponent`, `opponent_name`, `stars`, `destruction`, `loot` (what the attacker took; what the defender lost), `bonus` (the attacker's), `points` (this side's change), `battle_rules` (the attack's stamp, so a player sees which battles today's rules can still replay), `at`. A defense in which reinforcements fell has `reinforcements`, `{unit: count}`, those lost; the attacker's row says nothing of them. A defense that has been avenged has `revenged`, the id of the attack that did it; both rows of a revenge have `revenge`, true. |
 
 | `alliance` | the alliance's id, no user | `alliance_id`, `name`, `description`, `open`, `emblem` (`shape`, `color`), `creator_id`, `created_at`; `points`, the members' added up; `members`, in the order they came, each `user_id`, `role`, `joined_at`, `points`; `requests`, oldest first, each `user_id`, `at`. |
 | `alliance_name` | the name in lower case, no user | `alliance_id`. There is one for a name, which is what makes the name one alliance's. |
@@ -96,6 +96,7 @@ now)` is a new player's.
 | Function | What |
 | --- | --- |
 | `defender_of(state)` | The base as the sim's defender: `buildings` as `{id, type, level, cell}` in id order, and `resources`. A building under first construction is listed at level 0, which the battle's layout leaves out; one being upgraded fights at the level it has. |
+| `garrison_of(state, committed)` | The reinforcements that defend the base, as the sim's `defender.garrison`: `units` and their `unit_levels`, all that are held but those `committed` to another battle, or `{}`. At most `BattleSim.MAX_GARRISON` units, in sorted order of type, and none when the catalog has no garrisons, so what a base holds never makes a battle that is refused. `begin` alone asks. |
 | `scouted(catalog, defender)` | A copy without the types the catalog calls `hidden`, for showing a target before the attack begins. The frozen setup of an attack holds them: the attacker's sim needs them to run. |
 | `card_of(state, user_id, name, points)` | The `player` object. |
 | `stored_state(state, rev, device)` | The `base` object of a base. |
@@ -124,8 +125,9 @@ stored.
 **Reinforcements are held to what was given** (`check_lent`). Events alone change them, so at the same event number a
 base and its stored copy hold the same, and a claim of anything else was made up. It is asked only there: a base at an
 earlier number is behind, by a gift as by a raid, and gets its events first. `check_save` holds them to their shape alone,
-not to the Beacon's room, so making a Beacon smaller in the data refuses nobody's base. Defenders and scouts are given
-nothing of them.
+not to the Beacon's room, so making a Beacon smaller in the data refuses nobody's base. `defender_of` and `scouted` say
+nothing of them, so a scout never learns that a base has any: the attacker does as the attack begins, with the hidden
+buildings.
 
 **What that asks of later changes:**
 
@@ -202,7 +204,7 @@ unit is price enough is the maintainer's to settle.
 
 **`begin(catalog, attacker_base, attacker_guard, defender_base, defender_guard, attack_id, seed, now,
 battle_rules = "", revenge = {})`** advances both stored bases to `now` and freezes the battle: the attacker's
-army with their reinforcements in it, abilities and their levels, the defender's buildings and stores, and the seed (its low 32 bits,
+army with their reinforcements in it, abilities and their levels, the defender's buildings, stores and reinforcements, and the seed (its low 32 bits,
 all `SeededRng` reads and exact in JSON). It writes the `attacks` object, open until the battle's
 length plus `grace_seconds` from `now`, locks the defender and marks the attacker as attacking until
 then, and takes the attack's cost off the attacker's shield. Nothing is spent. `battle_rules` is the
@@ -211,7 +213,29 @@ knows them. The answer adds `attack`, the object. An empty `attack_id` is refuse
 
 **Reinforcements** (`core-economy.md`) are units of the army to the sim, at the attacker's levels and deployed one by one
 like the rest, so the sim, the verifier and the rules' stamp know nothing of them. How many of the army they are stands
-beside it as `setup.attacker.reinforcements`, a key there is only when there are any.
+beside it as `setup.attacker.reinforcements`, a key there is only when there are any. The defender's are their garrison,
+`setup.defender.garrison` (`battle.md`, **The garrison**), again only when there are any. They defend for as long as they
+are held, with nothing to turn on or off, against players and simulated raiders alike.
+
+**One battle at a time.** A player can be attacked while an attack of their own is open, so the same units could be frozen
+into both battles and lost twice. The battle that froze a unit first has it. Each side's guard keeps what its battle froze
+(`lock.reinforcements`, `attacking.reinforcements`), and `begin` freezes for each side what it holds less what its other
+battle has (`AttackRules.committed`):
+
+| Order | What happens |
+| --- | --- |
+| An attack of the player's begins, then one on them | Only units given since then defend. |
+| One on them begins, then their own | Only units outside the garrison go; with those alone and no army it is `no_army`. |
+| Either is settled first | The two have no unit in common, so each takes its own. |
+| Units are given during either | They are held and in neither battle, so they are safe from both. |
+| One expires, is abandoned or refused | It takes none and lets its units go. From `until` on they are free whether or not it has been closed, since a battle settled then closes as never fought. |
+| Both begin at once | Both write the player's guard, so the second is a conflict and begins anew. |
+| Another base takes over during a defense | It holds none, so none is lost; of units given to it in those minutes no more go than are held, as with its loot. |
+
+An attack that was open when this came in has no `reinforcements` in its guard, so for the length of that one battle a unit
+could be in two; what is held never falls below none. On two servers there is one order more in which a unit could be: a raid that
+ends without a star can leave the guard as it was, so an attack of the player's begun around it on another server meets no
+conflict; there too what is held never falls below none.
 
 `check_begin`, with the same arguments less the id, the seed and the stamp, gives the code alone.
 In order:
@@ -224,7 +248,7 @@ In order:
 | `attack_open` | The attacker has an attack open. |
 | `needs_command_center_level`, `target_out_of_range` | `check_levels`. |
 | `target_shielded`, `target_under_attack`, `target_online` | `check_guard`. |
-| `no_army` | The attacker has no unit housed and no reinforcements. |
+| `no_army` | The attacker has no unit housed, and no reinforcements but those defending their base. |
 
 **`settle(catalog, attack, verified, attacker_player, defender_player, attacker_base, defender_base,
 attacker_guard, defender_guard, now)`** closes the attack with the server's own run of the battle:
@@ -241,7 +265,8 @@ can receive no event.
 - The attacker's event is `attack_settled`: the units deployed and the abilities used, and the loot
   with the win bonus of the tier they attacked from. Of the units deployed, `reinforcements` says how many of each type
   were given by others: as many as the frozen setup had, so the player's own are spent last and units given during the
-  battle not at all. An attack closed without a battle spends none. The defender's is `defense_loss`, the loot
+  battle not at all. An attack closed without a battle spends none. The defender's is `defense_loss`, the loot and, when
+  some fell, the `reinforcements` lost: the result's `garrison_lost`, no more of a type than the setup froze or the base holds
   (`core-economy.md`, **Events from a server**).
 - Each event is applied to the stored base there and then, by the op the client will apply, so the
   next raider meets the reduced stores. The numbers are the stored bases' next.
@@ -486,7 +511,7 @@ Direct messages need no hook of their own: they are a type of `ChannelJoin`, whi
 ## Donations (`donation_rules.gd`)
 
 A member asks their alliance for units, others give some out of their army, and the receiver holds them apart
-(`core-economy.md`, **Reinforcements**) until an attack on a player, over `donations` in `data/online.json`. The answers
+(`core-economy.md`, **Reinforcements**) until a battle takes them, one of theirs on a player or one on their base (**An attack**), over `donations` in `data/online.json`. The answers
 have one key more, `request`, the request as it is afterward.
 
 **Room.** `capacity(state)` is the `capacity` of the finished Beacon (`alliance.building`) at its level. The Hangars have no
@@ -532,8 +557,9 @@ the gift.
   because a version is made of the value: `last_seen` alone, set again in the same second, would be the same.
 - **The receiver's base is written at the time it stands at**, and not moved on to now. A raid of a time away
   falls no earlier than the stored base's time (**Raids by simulated players**), so moving it would put raids off: in 200
-  absences of 8 hours, with a gift half an hour before the end, every first raid shifted and 105 never fell. A gift and a
-  raid's loss touch nothing in common and leave the same base in either order.
+  absences of 8 hours, with a gift half an hour before the end, every first raid shifted and 105 never fell. The raids of
+  a time away are worked out as the player comes back, so units given during it defend in all of them, those that fall
+  before the gift included: a base does not say when it was given what it holds.
 - **Any other two at once** meet on a base or on the request, or are the same as one after the other.
 
 **Simulated players** have no base in this: `give` takes `{}` for theirs, their units are made up as they are given and gone as

@@ -236,6 +236,16 @@ func _held(user: String) -> Dictionary:
 	return world.stored("base", user, user)["reinforcements"]
 
 
+## The reinforcements a player holds and those that fell defending their base, by their log.
+func _held_or_fallen(user: String) -> Dictionary:
+	var units := _held(user).duplicate()
+	for row: Dictionary in world.rpcs.rows_of(user):
+		var fallen: Dictionary = row["value"].get("reinforcements", {})
+		for unit: String in fallen:
+			units[unit] = int(units.get(unit, 0)) + int(fallen[unit])
+	return units
+
+
 func _army(user: String) -> int:
 	return int((world.stored("base", user, user)["army"] as Dictionary).get("melee", 0))
 
@@ -296,6 +306,123 @@ func test_what_was_given_is_fought_with() -> void:
 	assert_eq([world.bases[ann].army["melee"], world.bases[ann].reinforcements["melee"]], [0, 0])
 	var replay := world.ask(ann, "replay_get", {"attack_id": ticket.payload["attack_id"]}).payload
 	assert_true(BattleVerify.run(world.catalog, replay["setup"], replay["result"])["matches"], "and it plays again to the same end")
+
+
+# --- Defending with them --------------------------------------------------------------------------
+
+## What was given stands in the battle of whoever attacks its holder, who is not told of it before.
+func test_what_was_given_defends() -> void:
+	_together()
+	var at := _ask(ann)
+	assert_eq(_give(bob, ann, at, {"melee": 5}), "")
+	_in_step(ann)
+	var cid := world.player("cid")
+	world.at += 1000
+	_in_step(cid)
+	world.set_guard(ann, {"shield_until": 0})
+	world.offer(cid, ann)
+	var seen := world.ask(cid, "target_scout", {"user_id": ann})
+	assert_true(seen.ok, seen.message)
+	assert_eq((seen.payload["defender"] as Dictionary).keys(), ["buildings", "resources"], "a scout is told nothing")
+	var ticket := world.begin(cid, ann)
+	assert_true(ticket.ok, ticket.message)
+	assert_eq(ticket.payload["setup"]["defender"]["garrison"], {"units": {"melee": 5}, "unit_levels": {"melee": 1}})
+	assert_true(OnlineShapes.is_answer("attack_begin", ticket.payload))
+	# Hers to attack with once it is over, and not before.
+	world.set_guard(bob, {"shield_until": 0, "last_seen": 0})
+	var hers := world.begin(ann, bob)
+	assert_true(hers.ok, hers.message)
+	assert_eq([hers.payload["setup"]["attacker"]["army"], hers.payload["setup"]["attacker"].has("reinforcements")], [{"melee": 10}, false])
+	var fought := world.fight(ticket.payload)
+	var settled := world.submit(cid, ticket.payload, fought)
+	assert_eq([settled.ok, settled.payload["corrected"]], [true, false])
+	var lost: Dictionary = fought["garrison_lost"]
+	assert_true(lost.get("melee", 0) > 0, "some fell")
+	_in_step(ann)
+	assert_eq(world.bases[ann].reinforcements["melee"], 5 - int(lost["melee"]))
+	assert_eq(world.stored("battle_log", ticket.payload["attack_id"], ann)["reinforcements"], lost)
+	assert_true(world.submit(ann, hers.payload, world.fight(hers.payload)).ok)
+	_in_step(ann)
+	assert_eq(world.bases[ann].reinforcements["melee"], 5 - int(lost["melee"]), "her own attack had none of them")
+	var replay := world.ask(ann, "replay_get", {"attack_id": ticket.payload["attack_id"]}).payload
+	assert_true(OnlineShapes.is_answer("replay_get", replay))
+	assert_true(BattleVerify.run(world.catalog, replay["setup"], replay["result"])["matches"], "and it plays again to the same end")
+
+
+## Two servers, an attack of bob's own and one on him that take the same units: whichever comes behind whichever read of
+## the other, each unit is in one battle.
+func test_an_attack_and_a_defense_on_two_servers() -> void:
+	_lend(bob, {"melee": 4})
+	_in_step(bob)
+	var cid := world.player("cid")
+	world.at += 1000
+	for user: String in [ann, bob]:
+		_in_step(user)
+	for user: String in [bob, cid]:
+		world.set_guard(user, {"shield_until": 0, "last_seen": 0})
+	world.offer(bob, cid)
+	world.offer(ann, bob)
+	var stamp := BattleSim.rules_stamp(world.catalog)
+	var out := func(rpcs: OnlineRpcs) -> Dictionary: return _on(rpcs, bob, "attack_begin", {"battle_rules": stamp, "user_id": cid})
+	var into := func(rpcs: OnlineRpcs) -> Dictionary: return _on(rpcs, ann, "attack_begin", {"battle_rules": stamp, "user_id": bob})
+	var lent := func(began: Dictionary) -> int:
+		return began["payload"]["setup"]["attacker"].get("reinforcements", {}).get("melee", 0)
+	var garrison := func(began: Dictionary) -> int:
+		return began["payload"]["setup"]["defender"].get("garrison", {}).get("units", {}).get("melee", 0)
+	Between.at_every_read(self, world, out, into, func(began: Dictionary, met: Dictionary, what: String) -> void:
+		assert_eq([began["ok"], met["ok"]], [true, true], what)
+		assert_eq([lent.call(began) + garrison.call(met), _held(bob)], [4, {"melee": 4}], what))
+	Between.at_every_read(self, world, into, out, func(met: Dictionary, began: Dictionary, what: String) -> void:
+		assert_eq([began["ok"], met["ok"]], [true, true], what)
+		assert_eq([lent.call(began) + garrison.call(met), _held(bob)], [4, {"melee": 4}], what))
+	# And one on him begun as his own is settled, which spends them all.
+	var ticket := world.begin(bob, cid)
+	assert_true(ticket.ok, ticket.message)
+	var result := world.fight(ticket.payload)
+	assert_eq(result["deployed"], {"melee": 14})
+	Between.at_every_read(self, world, func(rpcs: OnlineRpcs) -> Dictionary:
+			return _on(rpcs, bob, "attack_submit", {"attack_id": ticket.payload["attack_id"], "commands": result["commands"], "claimed": {}}), into,
+		func(settled: Dictionary, met: Dictionary, what: String) -> void:
+			assert_eq([settled["ok"], met["ok"]], [true, true], what)
+			assert_eq([garrison.call(met), _held(bob)], [0, {}], what))
+	Between.at_every_read(self, world, into, func(rpcs: OnlineRpcs) -> Dictionary:
+			return _on(rpcs, bob, "attack_submit", {"attack_id": ticket.payload["attack_id"], "commands": result["commands"], "claimed": {}}),
+		func(met: Dictionary, settled: Dictionary, what: String) -> void:
+			assert_eq([settled["ok"], met["ok"]], [true, true], what)
+			assert_eq([garrison.call(met), _held(bob)], [0, {}], what))
+
+
+## And the attack on him settled as his own begins, either within the other: he goes with those that are left, or with none
+## while they are still defending.
+func test_a_defense_settled_and_an_attack_begun_on_two_servers() -> void:
+	_lend(bob, {"melee": 6})
+	_in_step(bob)
+	var cid := world.player("cid")
+	world.at += 1000
+	for user: String in [ann, bob]:
+		_in_step(user)
+	for user: String in [bob, cid]:
+		world.set_guard(user, {"shield_until": 0, "last_seen": 0})
+	world.offer(bob, cid)
+	var ticket := world.begin(ann, bob)
+	assert_true(ticket.ok, ticket.message)
+	var result := world.fight(ticket.payload)
+	var fell: int = result["garrison_lost"].get("melee", 0)
+	assert_true(fell > 0, "some fall")
+	var out := func(rpcs: OnlineRpcs) -> Dictionary:
+		return _on(rpcs, bob, "attack_begin", {"battle_rules": BattleSim.rules_stamp(world.catalog), "user_id": cid})
+	var settle := func(rpcs: OnlineRpcs) -> Dictionary:
+		return _on(rpcs, ann, "attack_submit", {"attack_id": ticket.payload["attack_id"], "commands": result["commands"], "claimed": {}})
+	var seen := {}
+	var check := func(began: Dictionary, settled: Dictionary, what: String) -> void:
+		assert_eq([began["ok"], settled["ok"]], [true, true], what)
+		assert_eq(int(_held(bob).get("melee", 0)), 6 - fell, what)
+		var lent: int = began["payload"]["setup"]["attacker"].get("reinforcements", {}).get("melee", 0)
+		assert_true(lent == 0 or lent == 6 - fell, "%s: %d go" % [what, lent])
+		seen[lent] = true
+	Between.at_every_read(self, world, out, settle, check)
+	Between.at_every_read(self, world, settle, out, func(settled: Dictionary, began: Dictionary, what: String) -> void: check.call(began, settled, what))
+	assert_eq(seen.size(), 1 if fell == 6 else 2, "both came about")
 
 
 # --- Exactly once -------------------------------------------------------------------------------
@@ -468,7 +595,7 @@ func test_a_gift_and_a_raid_on_two_servers() -> void:
 				break
 			var next := world.rpcs.work_raid(world.at)
 			assert_true(next["ok"], "behind read %d: %s" % [k, next.get("message")])
-		assert_eq(_held(ann), {"melee": 3}, "behind read %d" % k)
+		assert_eq(_held_or_fallen(ann), {"melee": 3}, "behind read %d" % k)
 		var seqs := (world.stored("inbox", ann, ann)["events"] as Array).map(func(event: Dictionary) -> int: return event["seq"])
 		assert_eq(int(world.stored("base", ann, ann)["seq"]), seqs[-1], "every event of the base is there to be heard")
 		assert_eq(seqs, range(seqs[0], seqs[0] + seqs.size()), "in order, each once")
@@ -563,14 +690,16 @@ func test_raids_due() -> void:
 			world.work(1)
 			world.sync(ann)
 		_in_step(ann)
-		assert_eq(_held(ann), {"melee": 3} if gives else {})
+		assert_eq(_held_or_fallen(ann), {"melee": 3} if gives else {})
 		var attacks := world.host.storage.all("attacks").map(func(object: Dictionary) -> Dictionary: return object["value"]).filter(
 			func(attack: Dictionary) -> bool: return attack["defender"] == ann)
 		assert_eq(attacks.size(), 3)
 		fought.append(attacks.map(func(attack: Dictionary) -> Array:
 			return [attack["attack_id"].get_slice("-", 0), attack["begun_at"] - left, attack["setup"]["defender"]["resources"]]))
-	assert_eq(JSON.stringify(fought[0].map(func(raid: Array) -> Array: return raid.slice(1))),
-		JSON.stringify(fought[1].map(func(raid: Array) -> Array: return raid.slice(1))), "the same raids at the same times on the same stores")
+	assert_eq(fought[0].map(func(raid: Array) -> int: return raid[1]), fought[1].map(func(raid: Array) -> int: return raid[1]),
+		"the same raids at the same times")
+	# What a raid leaves for the next one depends on who defended.
+	assert_eq(JSON.stringify(fought[0][0][2]), JSON.stringify(fought[1][0][2]), "the first on the same stores")
 
 
 ## The gap on the giving side while uploads are trusted (docs/reference/online.md, **The base in step**): an older
@@ -744,8 +873,8 @@ func test_the_largest_answer() -> void:
 
 ## Four players over random asking, giving, attacking, training, leaving and coming back, with answers lost, devices
 ## put back to their last save as a killed game's are, and the server started again. No sync of theirs is ever
-## refused, and no unit is made or lost: what the givers gave is what the receivers got, and what those hold and
-## have spent.
+## refused, and no unit is made or lost: what the givers gave is what the receivers got, and what those hold, have
+## spent and have lost defending.
 func test_random_play_keeps_every_unit_and_refuses_nobody() -> void:
 	_play_at_random(41, 700)
 
@@ -788,7 +917,7 @@ func _play_at_random(seed_value: int, steps: int) -> Dictionary:
 	var rng := SeededRng.new(seed_value)
 	var done := {}
 	# Counted from the events the server made, each player's own.
-	var sums := {"units_given": 0, "reinforced": 0, "attack_settled": 0, "to simulated": 0, "from simulated": 0}
+	var sums := {"units_given": 0, "reinforced": 0, "attack_settled": 0, "defense_loss": 0, "to simulated": 0, "from simulated": 0}
 	var seen_seq := {}
 	for user: String in users:
 		seen_seq[user] = int(world.stored("base", user, user)["seq"])
@@ -871,12 +1000,13 @@ func _play_at_random(seed_value: int, steps: int) -> Dictionary:
 		for user: String in users:
 			held += DonationRules.housing_of(world.catalog, _held(user))
 			assert_eq(int(world.stored("base", user, user)["seq"]), seen_seq[user], "every event is counted")
-		if sums["units_given"] - sums["to simulated"] != sums["reinforced"] - sums["from simulated"] or sums["reinforced"] != held + sums["attack_settled"]:
+		if sums["units_given"] - sums["to simulated"] != sums["reinforced"] - sums["from simulated"] or sums["reinforced"] != held + sums["attack_settled"] + sums["defense_loss"]:
 			assert_true(false, "step %d: %s, %d held" % [step, sums, held])
 			return sums
 	for what: String in ["ask", "give", "attack", "train", "leave", "restart", "killed"]:
 		assert_true(int(done.get(what, 0)) > 3, "%s: %s" % [what, done])
 	assert_true(sums["attack_settled"] > 5, "%s" % sums)
+	assert_true(sums["defense_loss"] > 0, "defenders really fall: %s" % sums)
 	return sums
 
 

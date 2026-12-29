@@ -323,12 +323,40 @@ func test_only_the_reinforcements_given_pass() -> void:
 	assert_eq(BaseSnapshot.check_lent(catalog, save, stored), "")
 
 
-## None of it is a defender's or for a scout to see.
-func test_reinforcements_are_no_part_of_a_defense() -> void:
+## They defend the base, and whoever looks at it before the attack is told nothing of them.
+func test_reinforcements_are_not_scouted() -> void:
 	var state := _base()
 	var before := JSON.stringify(BaseSnapshot.defender_of(state))
+	var seen := JSON.stringify(BaseSnapshot.scouted(state.catalog, BaseSnapshot.defender_of(state)))
 	state.reinforcements["walker"] = 3
 	assert_eq(JSON.stringify(BaseSnapshot.defender_of(state)), before)
+	assert_eq(JSON.stringify(BaseSnapshot.scouted(state.catalog, BaseSnapshot.defender_of(state))), seen)
+
+
+func test_a_garrison_is_what_is_held_and_free() -> void:
+	var state := _base()
+	assert_eq(BaseSnapshot.garrison_of(state, {}), {}, "nobody, and no key for it")
+	state.reinforcements["walker"] = 3
+	state.reinforcements["melee"] = 5
+	state.unit_levels["melee"] = 2
+	assert_eq(JSON.stringify(BaseSnapshot.garrison_of(state, {})),
+		JSON.stringify({"units": {"melee": 5, "walker": 3}, "unit_levels": {"melee": 2, "walker": 1}}), "in order, at the base's levels")
+	assert_eq(BaseSnapshot.garrison_of(state, {"melee": 2.0, "gunner": 4, "walker": 9}),
+		{"units": {"melee": 3}, "unit_levels": {"melee": 2}}, "without those in another battle")
+	assert_eq(BaseSnapshot.garrison_of(state, {"melee": 5, "walker": 3}), {})
+	state.catalog.garrison = {}
+	assert_eq(BaseSnapshot.garrison_of(state, {}), {}, "a catalog without garrisons refuses one")
+
+
+func test_no_base_holds_too_large_a_garrison() -> void:
+	var state := _base()
+	state.reinforcements["walker"] = 1000
+	state.reinforcements["gunner"] = BaseState.MAX_WHOLE
+	state.reinforcements["breaker"] = BattleSim.MAX_GARRISON - 1
+	var garrison := BaseSnapshot.garrison_of(state, {})
+	assert_eq(garrison["units"], {"breaker": BattleSim.MAX_GARRISON - 1, "gunner": 1})
+	var defender := BaseSnapshot.defender_of(state).merged({"garrison": garrison})
+	assert_eq(BattleSim.create(state.catalog, {"attacker": {"army": {"melee": 1}}, "defender": defender}).setup_error, "")
 
 
 func test_check_save_never_reads_the_raids() -> void:

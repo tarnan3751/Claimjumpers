@@ -496,8 +496,8 @@ alliance's room told of it (`asks`, `gave`).
   the truth and a line only news of it**: a room keeps a hundred lines, and on the real server a line is sent after
   the batch and can be lost. Whoever hears of one reads the requests.
 - **The giver's raids come first** (`base_under_attack`), and an attack of theirs past its time is closed. **The
-  receiver's do not**: a gift is written into their stored base at the time that stands at, so the raids of their time away fall
-  when they would have, and on the same stores.
+  receiver's do not**: a gift is written into their stored base at the time that stands at, so it puts off no raid of their time
+  away, and the units given defend in every one.
 - **Both hear of it by their events**: the giver with the answer, the receiver with their next sync, which the line in the
   room brings forward.
 

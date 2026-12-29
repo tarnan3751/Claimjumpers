@@ -583,6 +583,235 @@ func test_a_battle_with_reinforcements_verifies_as_any() -> void:
 	assert_eq(ends[0], ends[1])
 
 
+# --- The garrison ----------------------------------------------------------------
+
+func test_a_garrison_is_frozen_and_its_fallen_are_lost() -> void:
+	var world := _world()
+	world["bob"]["base"]["reinforcements"] = {"melee": 4, "gunner": 2}
+	var begun := _begin(world)
+	var garrison := {"units": {"gunner": 2, "melee": 4}, "unit_levels": {"gunner": 1, "melee": 2}}
+	assert_eq(begun["attack"]["setup"]["defender"]["garrison"], garrison, "at their own levels")
+	assert_eq(_value(begun, "guard", "bob")["lock"], {"attacker": "ann", "attack_id": "x1", "until": NOW + 70,
+		"reinforcements": {"gunner": 2, "melee": 4}})
+	assert_eq(BattleSim.create(catalog, begun["attack"]["setup"]).setup_error, "")
+	_commit(world, begun)
+	var answer := _settle(world, _fell(world, {"melee": 3}))
+	assert_eq(answer["error"], "")
+	var event: Dictionary = answer["events"][1]["event"]
+	assert_eq([event["op"], event["seq"], event["reinforcements"]], ["defense_loss", 5, {"melee": 3}])
+	assert_false((answer["events"][0]["event"] as Dictionary).has("reinforcements"), "the attacker spent none of theirs")
+	var theirs := _value(answer, "base", "bob")
+	assert_eq([theirs["reinforcements"], theirs["army"]], [{"gunner": 2, "melee": 1}, {"melee": 12}])
+	assert_eq(_value(answer, "battle_log", "bob")["reinforcements"], {"melee": 3})
+	assert_false(_value(answer, "battle_log", "ann").has("reinforcements"))
+	assert_eq(_value(answer, "attacks")["result"]["garrison_lost"], {"melee": 3}, "kept with the battle")
+	assert_eq(_value(answer, "guard", "bob")["lock"], {})
+	# The device's own copy ends the same.
+	var client := BaseState.from_dict(catalog, world["bob"]["base"])
+	assert_eq(client.apply(event, NOW + 20), "")
+	assert_eq(JSON.stringify(client.to_dict()), JSON.stringify(BaseState.from_dict(catalog, theirs).to_dict()))
+	# Asked again, as after an answer that was lost.
+	_commit(world, answer)
+	var again := _settle(world, _fell(world, {"melee": 4}))
+	assert_eq([again["writes"], JSON.stringify(again["events"])], [[], JSON.stringify(answer["events"])])
+
+
+func test_a_garrison_that_lost_nobody_or_is_gone() -> void:
+	var world := _world()
+	world["bob"]["base"]["reinforcements"] = {"melee": 4}
+	_commit(world, _begin(world))
+	var answer := _settle(world, _fell(world, {}))
+	assert_eq(answer["error"], "")
+	assert_false((answer["events"][1]["event"] as Dictionary).has("reinforcements"))
+	assert_false(_value(answer, "battle_log", "bob").has("reinforcements"))
+	assert_eq(_value(answer, "base", "bob")["reinforcements"], {"melee": 4})
+	for closed: Dictionary in [_expire(world, NOW + 70), _settle(world, _fell(world, {"melee": 4}), NOW + 70),
+			_settle(world, {"result": {}, "matches": false, "refused": "bad_commands"})]:
+		assert_eq([closed["error"], closed["events"], _value(closed, "base", "bob"), _value(closed, "guard", "bob")["lock"]], ["", [], {}, {}])
+		assert_false(_value(closed, "battle_log", "bob").has("reinforcements"))
+	# Another base has taken the place of the one that was attacked, and been given one since.
+	world["bob"]["base"]["reinforcements"] = {"melee": 1}
+	answer = _settle(world, _fell(world, {"melee": 4, "gunner": 1}))
+	assert_eq([answer["events"][1]["event"]["reinforcements"], _value(answer, "battle_log", "bob")["reinforcements"],
+		_value(answer, "base", "bob")["reinforcements"]], [{"melee": 1}, {"melee": 1}, {}], "no more than are held")
+
+
+## Units given to the defender while the battle is on are none of it, whatever the battle is said to have cost.
+func test_no_more_fall_than_were_frozen() -> void:
+	var world := _world()
+	world["bob"]["base"]["reinforcements"] = {"melee": 2}
+	_commit(world, _begin(world))
+	var state := BaseState.from_dict(catalog, world["bob"]["base"])
+	assert_eq(state.apply({"op": "reinforced", "seq": 5, "from": "cat", "units": {"melee": 4, "gunner": 2}}, state.now), "")
+	world["bob"]["base"] = BaseSnapshot.stored_state(state, 4, "bob's")
+	var answer := _settle(world, _fell(world, {"melee": 6, "gunner": 2}))
+	assert_eq([answer["error"], answer["events"][1]["event"]["reinforcements"]], ["", {"melee": 2}])
+	assert_eq(_value(answer, "battle_log", "bob")["reinforcements"], {"melee": 2})
+	assert_eq(_value(answer, "base", "bob")["reinforcements"], {"gunner": 2, "melee": 4})
+
+
+func test_a_malformed_garrison_lost_is_refused() -> void:
+	var world := _world()
+	world["bob"]["base"]["reinforcements"] = {"melee": 4}
+	_commit(world, _begin(world))
+	for junk: Variant in [null, 3, "x", [], {"melee": -1}, {"melee": 1.5}, {"melee": "1"}, {"melee": 1e300}]:
+		var answer := _settle(world, _fell(world, junk))
+		assert_eq([answer["error"], answer["writes"], answer["events"]], [AttackRules.ERR_BAD_BATTLE, [], []], "%s" % [junk])
+
+
+## An attack and its guards stored before reinforcements defended a base.
+func test_an_attack_from_before_garrisons_settles_as_it_did() -> void:
+	var world := _world()
+	world["ann"]["base"]["reinforcements"] = {"melee": 4}
+	world["bob"]["base"]["reinforcements"] = {"melee": 4}
+	_commit(world, _begin(world))
+	world["attacks"]["setup"]["defender"].erase("garrison")
+	world["ann"]["guard"]["attacking"].erase("reinforcements")
+	world["bob"]["guard"]["lock"].erase("reinforcements")
+	world = _json(world)
+	var answer := _settle(world)
+	assert_eq([answer["error"], answer["outcome"]["state"]], ["", AttackRules.SETTLED])
+	assert_eq(answer["events"][0]["event"]["reinforcements"], {"melee": 4})
+	assert_false((answer["events"][1]["event"] as Dictionary).has("reinforcements"))
+	assert_eq(_value(answer, "base", "bob")["reinforcements"], {"melee": 4})
+
+
+func test_units_on_an_attack_do_not_defend() -> void:
+	var world := _world()
+	world["cat"] = _player("cat", 500)
+	world["bob"]["base"]["reinforcements"] = {"melee": 4}
+	var out := _begin(world, "bob", "cat", "x1")
+	assert_eq(_value(out, "guard", "bob")["attacking"], {"attack_id": "x1", "until": NOW + 70, "reinforcements": {"melee": 4}})
+	_commit(world, out)
+	var defended := func(at: int) -> Dictionary:
+		return _begin(_json(world), "ann", "bob", "x2", at)["attack"]["setup"]["defender"].get("garrison", {})
+	assert_eq(defended.call(NOW + 5), {}, "all of them are away")
+	world["bob"]["base"]["reinforcements"] = {"melee": 6, "gunner": 1}
+	assert_eq(defended.call(NOW + 5)["units"], {"gunner": 1, "melee": 2}, "those given since")
+	assert_eq(defended.call(NOW + 69)["units"], {"gunner": 1, "melee": 2})
+	assert_eq(defended.call(NOW + 70)["units"], {"gunner": 1, "melee": 6}, "once its time is up nothing can spend them")
+
+
+func test_units_defending_do_not_attack() -> void:
+	var world := _world()
+	world["cat"] = _player("cat", 500)
+	world["bob"]["base"]["reinforcements"] = {"melee": 4}
+	_commit(world, _begin(world))
+	var attacks := func(at: int) -> Dictionary: return _begin(_json(world), "bob", "cat", "x2", at)
+	var setup: Dictionary = attacks.call(NOW + 5)["attack"]["setup"]["attacker"]
+	assert_eq([setup["army"], setup.has("reinforcements")], [{"melee": 12}, false])
+	assert_false(_value(attacks.call(NOW + 5), "guard", "bob")["attacking"].has("reinforcements"))
+	world["bob"]["base"]["reinforcements"] = {"melee": 5}
+	assert_eq(attacks.call(NOW + 5)["attack"]["setup"]["attacker"]["reinforcements"], {"melee": 1}, "one given since")
+	world["bob"]["base"]["reinforcements"] = {"melee": 4}
+	world["bob"]["base"]["army"] = {}
+	assert_eq(attacks.call(NOW + 69)["error"], AttackRules.ERR_NO_ARMY)
+	assert_eq(AttackRules.check_begin(catalog, world["bob"]["base"], world["bob"]["guard"], world["cat"]["base"],
+		world["cat"]["guard"], NOW + 69), AttackRules.ERR_NO_ARMY)
+	assert_eq(attacks.call(NOW + 70)["attack"]["setup"]["attacker"]["army"], {"melee": 4}, "once the lock is over")
+
+
+## Bob's own attack on cat and ann's on bob, begun and ended in every order and every way, a gift and the end of the
+## attacks' time falling anywhere among them: no unit is ever in both battles, none is lost twice, and what is held at the
+## end is what was given less what each battle took.
+func test_every_order_of_two_settles_loses_a_unit_once() -> void:
+	var stored := _world()
+	stored["cat"] = _player("cat", 500)
+	stored["bob"]["base"]["reinforcements"] = {"melee": 3, "gunner": 2}
+	var orders: Array[Array] = []
+	_orders(["begin out", "end out", "begin in", "end in", "gift", "wait"], [], orders)
+	assert_eq(orders.size(), 180)
+	var both := 0
+	for order: Array in orders:
+		for ends: Array in [["settled", "settled"], ["abandoned", "settled"], ["refused", "settled"], ["settled", "refused"]]:
+			var what := "%s, %s" % [order, ends]
+			var world := stored.duplicate(true)
+			var at := NOW
+			var held := {"melee": 3, "gunner": 2}
+			var open := {}
+			var spent := 0
+			for step: String in order:
+				at += 1
+				match step:
+					"wait":
+						at += 70
+					"gift":
+						var state := BaseState.from_dict(catalog, world["bob"]["base"])
+						assert_eq(state.apply({"op": "reinforced", "seq": state.online_seq + 1, "from": "dan", "units": {"melee": 2}}, at), "")
+						world["bob"]["base"] = BaseSnapshot.stored_state(state, 9, "bob's")
+						held["melee"] += 2
+					"begin out", "begin in":
+						var out := step == "begin out"
+						var begun := _begin(world, "bob" if out else "ann", "cat" if out else "bob", step, at)
+						assert_eq(begun["error"], "", what)
+						_commit(world, begun)
+						open[step] = begun["attack"]
+						var other: Dictionary = open.get("begin in" if out else "begin out", {})
+						for unit: String in held:
+							var frozen := _frozen(open[step], out, unit)
+							var elsewhere := 0
+							if not other.is_empty() and at < int(other["expires_at"]):
+								elsewhere = _frozen(other, not out, unit)
+							assert_true(frozen + elsewhere <= held[unit], "%s: %d and %d of %d %s" % [what, frozen, elsewhere, held[unit], unit])
+					"end out", "end in":
+						var out := step == "end out"
+						var attack: Dictionary = open["begin out" if out else "begin in"]
+						var answer := _end(world, attack, ends[0 if out else 1], at)
+						assert_eq(answer["error"], "", what)
+						var named := {}
+						for entry: Dictionary in answer["events"]:
+							if entry["user_id"] == "bob":
+								named = entry["event"].get("reinforcements", {})
+						if answer["outcome"]["state"] == AttackRules.SETTLED:
+							for unit: String in held:
+								assert_eq(int(named.get(unit, 0)), _frozen(attack, out, unit), "%s: every %s in it, once" % [what, unit])
+								held[unit] -= int(named.get(unit, 0))
+							spent += 1
+						else:
+							assert_eq(named, {}, what)
+						_commit(world, answer)
+						open.erase("begin out" if out else "begin in")
+				var left := {}
+				for unit: String in held:
+					if held[unit] > 0:
+						left[unit] = held[unit]
+				assert_eq(world["bob"]["base"]["reinforcements"], left, "%s, after %s" % [what, step])
+			assert_eq([world["bob"]["guard"]["lock"], world["bob"]["guard"]["attacking"]], [{}, {}], what)
+			both += 1 if spent == 2 else 0
+	assert_true(both > 60, "%d in which both were fought" % both)
+
+
+## Every order of `steps` in which nothing ends before it has begun.
+func _orders(steps: Array, taken: Array, into: Array[Array]) -> void:
+	if steps.is_empty():
+		into.append(taken)
+	for step: String in steps:
+		if step.begins_with("end") and steps.has(step.replace("end", "begin")):
+			continue
+		_orders(steps.filter(func(other: String) -> bool: return other != step), taken + [step], into)
+
+
+## How many of `unit` an attack has frozen of bob's reinforcements, who makes it (`out`) or is met with it.
+func _frozen(attack: Dictionary, out: bool, unit: String) -> int:
+	var setup: Dictionary = attack["setup"]
+	return int((setup["attacker"].get("reinforcements", {}) if out else setup["defender"].get("garrison", {}).get("units", {})).get(unit, 0))
+
+
+## Ends an attack: `settled`, with everybody deployed and every defender fallen, `refused` or `abandoned`.
+func _end(world: Dictionary, attack: Dictionary, how: String, at: int) -> Dictionary:
+	var mine: Dictionary = world[attack["attacker"]]
+	var theirs: Dictionary = world[attack["defender"]]
+	if how == "abandoned":
+		return AttackRules.abandon(catalog, attack, mine["player"], theirs["player"], mine["guard"], theirs["guard"], at)
+	var verified := {"result": {}, "matches": false, "refused": "bad_commands"}
+	if how == "settled":
+		verified = {"result": {"stars": 0, "destruction": 0, "ticks": 1, "hash": 1, "commands": [], "abilities_used": {}, "loot": {},
+			"deployed": attack["setup"]["attacker"]["army"], "garrison_lost": attack["setup"]["defender"].get("garrison", {}).get("units", {})},
+			"matches": true, "refused": ""}
+	return AttackRules.settle(catalog, attack, verified, mine["player"], theirs["player"], mine["base"], theirs["base"],
+		mine["guard"], theirs["guard"], at)
+
+
 # --- Helpers -------------------------------------------------------------------
 
 ## The stored objects of two players, ann who attacks and bob who is attacked, both at 500 points:
@@ -646,6 +875,13 @@ func _verified(world: Dictionary, commands: Array = []) -> Dictionary:
 	var result := BattleSim.run(catalog, setup)
 	assert_false(result.is_empty(), "the frozen setup runs")
 	return {"result": result, "matches": true, "refused": ""}
+
+
+## The same with `lost` for the defenders that fell in it, whatever it is.
+func _fell(world: Dictionary, lost: Variant) -> Dictionary:
+	var verified := _verified(world)
+	verified["result"]["garrison_lost"] = lost
+	return verified
 
 
 func _loot(world: Dictionary) -> Dictionary:

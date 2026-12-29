@@ -134,6 +134,47 @@ func test_a_raid_is_an_attack_from_beginning_to_settled() -> void:
 		assert_eq(writes["battle_log/ann"]["side"], "defense")
 
 
+## The target's reinforcements fight the raid, and those the battle says fell are gone from the base, the same however
+## the objects came.
+func test_a_raid_meets_the_garrison_and_takes_the_fallen() -> void:
+	var fell := 0
+	for seed_value: int in 12:
+		var players := _players()
+		players[1]["base"]["reinforcements"] = {"melee": 6, "gunner": 3}
+		var at := FROM + 200
+		var answer := RaidRules.raid(catalog, players[0], players[1], _away(), "x1", 77, seed_value, at, "rules-1")
+		assert_eq(answer["error"], "")
+		assert_eq(JSON.stringify(RaidRules.raid(catalog, _json(players[0]), _json(players[1]), _json(_away()), "x1", 77, seed_value, at,
+			"rules-1")), JSON.stringify(answer), "the same after JSON")
+		var writes := {}
+		for write: Dictionary in answer["writes"]:
+			writes["%s/%s" % [write["collection"], write["user_id"]]] = write["value"]
+		var attack: Dictionary = writes["attacks/"]
+		assert_eq(attack["setup"]["defender"]["garrison"], {"units": {"gunner": 3, "melee": 6}, "unit_levels": {"gunner": 1, "melee": 1}})
+		assert_false((attack["setup"]["attacker"] as Dictionary).has("reinforcements"))
+		var setup: Dictionary = attack["setup"].merged({"commands": attack["commands"]}, true)
+		assert_true(BattleVerify.run(catalog, setup, attack["result"])["matches"], "and its replay is real")
+		var lost: Dictionary = attack["result"]["garrison_lost"]
+		var left := {}
+		for unit: String in ["melee", "gunner"]:
+			var count: int = players[1]["base"]["reinforcements"][unit] - lost.get(unit, 0)
+			if count > 0:
+				left[unit] = count
+			fell += lost.get(unit, 0)
+		assert_eq(writes["base/ann"]["reinforcements"], left)
+		assert_eq(answer["events"][1]["event"].get("reinforcements", {}), lost)
+		assert_eq(writes["battle_log/ann"].get("reinforcements", {}), lost)
+		assert_eq([writes["base/sim"]["reinforcements"], writes["battle_log/sim"].has("reinforcements")], [{}, false])
+		assert_eq(writes["guard/ann"]["lock"], {})
+	assert_true(fell > 0, "somebody fell")
+	# Those out on an attack of the target's own are not at home.
+	var away := _players()
+	away[1]["base"]["reinforcements"] = {"melee": 6}
+	away[1]["guard"]["attacking"] = {"attack_id": "x0", "until": FROM + 300, "reinforcements": {"melee": 4}}
+	var met := RaidRules.raid(catalog, away[0], away[1], _away(), "x1", 77, 1, FROM + 200, "")
+	assert_eq(met["writes"][0]["value"]["setup"]["defender"]["garrison"]["units"], {"melee": 2})
+
+
 func test_a_raid_the_rules_refuse_changes_nothing() -> void:
 	var players := _players()
 	players[1]["guard"]["shield_until"] = FROM + 300

@@ -1,7 +1,8 @@
 extends RefCounted
 ## Players on an OnlineHost serving the online game, for tests: each call goes through the host's door
 ## as a client's does, text in and text out. The catalog is the expedition fixture's with the online
-## fixture's rules (Fixtures.online_catalog says their numbers), so simulated players can be laid out.
+## fixture's rules (Fixtures.online_catalog says their numbers) and the battle fixture's garrison, so simulated players
+## can be laid out and reinforcements defend a base.
 ## Use with: const World := preload("res://test/support/online_world.gd")
 
 const Fixtures := preload("res://test/support/fixtures.gd")
@@ -58,7 +59,10 @@ static func online_catalog(change: Callable = Callable()) -> Catalog:
 		change.call(online)
 	var units: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Fixtures.UNITS))
 	units.merge(JSON.parse_string(FileAccess.get_file_as_string(Fixtures.BATTLE_UNITS)))
-	return Catalog.from_json(FileAccess.get_file_as_string(Fixtures.EXPEDITION_RULES),
+	var rules: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Fixtures.EXPEDITION_RULES))
+	var battle: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Fixtures.RULES))["battle"]
+	rules["battle"]["garrison"] = battle["garrison"]
+	return Catalog.from_json(JSON.stringify(rules, "", false),
 		FileAccess.get_file_as_string(Fixtures.EXPEDITION_BUILDINGS), JSON.stringify(units), "{}", JSON.stringify(online))
 
 

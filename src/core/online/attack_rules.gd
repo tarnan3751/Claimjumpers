@@ -39,7 +39,9 @@ const ERR_BAD_BATTLE := "bad_battle"
 ##   {"user_id", "shield_until", "last_seen", "device",
 ##    "lock": {} or {"attacker", "attack_id", "until"}: the attack open on this player,
 ##    "attacking": {} or {"attack_id", "until"}: the attack this player has open}
-## A lock and an open attack end at `until` whether or not anything released them.
+## A lock and an open attack end at `until` whether or not anything released them. Each has "reinforcements" more, {unit:
+## count}, while the battle has some of this player's in it: those the lock's battle is defended with, those they attack
+## with (committed).
 static func new_guard(catalog: Catalog, user_id: String, device: String, now: int) -> Dictionary:
 	return {"user_id": user_id, "shield_until": ShieldRules.new_player_until(catalog, now), "last_seen": now,
 		"device": device, "lock": {}, "attacking": {}}
@@ -55,15 +57,19 @@ static func check_begin(catalog: Catalog, attacker_base: Dictionary, attacker_gu
 
 
 ## Begins an attack: freezes the battle's setup (the attacker's army with their reinforcements in it, abilities
-## and levels, the defender's buildings and stores, both advanced to `now`, and the seed), locks the defender until
-## the attack expires and takes the attack's cost off the attacker's shield. Nothing is spent yet.
+## and levels, the defender's buildings, stores and reinforcements, both advanced to `now`, and the seed), locks the
+## defender until the attack expires and takes the attack's cost off the attacker's shield. Nothing is spent yet.
 ## `battle_rules` is the stamp of the rules that will play it (BattleSim.rules_stamp), kept as it
 ## comes. `revenge` is the row of the attacker's own log that the attack avenges (RevengeRules), {} for an attack
 ## that is none: it is written as taken with the rest, and the attack keeps its id as "revenge_of".
 ## The answer adds "attack", the object written, {} with an error.
 ##
 ## The sim knows one army. How many of it are reinforcements, when there are any, stands beside it in the setup as
-## `attacker.reinforcements`, which the sim does not read and settle does.
+## `attacker.reinforcements`, which the sim does not read and settle does. The defender's are their garrison,
+## `defender.garrison`, there only when there is one.
+##
+## A unit is in one battle at a time, and the battle that froze it first has it: each side brings what it holds less what
+## its other battle has of it (committed), and its guard keeps what this one has.
 static func begin(catalog: Catalog, attacker_base: Dictionary, attacker_guard: Dictionary,
 		defender_base: Dictionary, defender_guard: Dictionary, attack_id: String, seed_value: int, now: int,
 		battle_rules: String = "", revenge: Dictionary = {}) -> Dictionary:
@@ -82,10 +88,11 @@ static func begin(catalog: Catalog, attacker_base: Dictionary, attacker_guard: D
 	var theirs: Dictionary = Catalog.ints(defender_guard)
 	var expires_at := now + catalog.battle_seconds + int(catalog.online["attack"]["grace_seconds"])
 	var save := attacker.to_dict()
-	var lent: Dictionary = save["reinforcements"]
+	var lent := _free(attacker, attacker_guard, now)
+	var garrison := BaseSnapshot.garrison_of(defender, committed(theirs["attacking"], now))
 	var army: Dictionary = save["army"]
 	for unit: String in lent:
-		army[unit] = int(army.get(unit, 0)) + int(lent[unit])
+		army[unit] = int(army.get(unit, 0)) + lent[unit]
 	var attack := {
 		"attack_id": attack_id,
 		"attacker": mine["user_id"],
@@ -106,11 +113,15 @@ static func begin(catalog: Catalog, attacker_base: Dictionary, attacker_guard: D
 		"state": OPEN,
 		"answer": {},
 	}
-	if not lent.is_empty():
-		attack["setup"]["attacker"]["reinforcements"] = lent
 	mine["shield_until"] = ShieldRules.after_attacking(catalog, int(mine["shield_until"]), now)
 	mine["attacking"] = {"attack_id": attack_id, "until": expires_at}
 	theirs["lock"] = {"attacker": mine["user_id"], "attack_id": attack_id, "until": expires_at}
+	if not lent.is_empty():
+		attack["setup"]["attacker"]["reinforcements"] = lent
+		mine["attacking"]["reinforcements"] = lent
+	if not garrison.is_empty():
+		attack["setup"]["defender"]["garrison"] = garrison
+		theirs["lock"]["reinforcements"] = garrison["units"]
 	var writes := [_write(ATTACKS, attack_id, "", attack), _own(GUARD, mine), _own(GUARD, theirs)]
 	if not revenge.is_empty():
 		attack["revenge_of"] = revenge["attack_id"]
@@ -121,7 +132,9 @@ static func begin(catalog: Catalog, attacker_base: Dictionary, attacker_guard: D
 ## Settles an attack with `verified`, what the server's own run of the battle gave (BattleVerify.run):
 ## {"result": BattleSim's result, "matches": whether the attacker's claim agreed, "refused": why the
 ## battle could not be run, or ""}. The attacker's base gets `attack_settled` (the units and abilities spent, of
-## each type deployed the reinforcements that were frozen in the setup first, the loot and the win bonus banked), the defender's `defense_loss`; the points move, the defender
+## each type deployed the reinforcements that were frozen in the setup first, the loot and the win bonus banked), the
+## defender's `defense_loss` (the loot, and the reinforcements that fell, no more than the setup has or are held); the points
+## move, the defender
 ## earns a shield, the lock is released and each side gets a row in its log. A refused battle,
 ## or one that comes at or after the attack's expiry, closes as `expire` does.
 ##
@@ -164,6 +177,9 @@ static func settle(catalog: Catalog, attack: Dictionary, verified: Dictionary, a
 	if not lent.is_empty():
 		settled["reinforcements"] = lent
 	var loss := {"op": "defense_loss", "seq": defender.online_seq + 1, "attack_id": id, "loot": loot}
+	var fallen := _fallen_of(attack["setup"], result.get("garrison_lost", {}), defender)
+	if not fallen.is_empty():
+		loss["reinforcements"] = fallen
 	for error: String in [attacker.apply(settled, now), defender.apply(loss, now)]:
 		if error != "":
 			return _not_closed(error)
@@ -175,7 +191,7 @@ static func settle(catalog: Catalog, attack: Dictionary, verified: Dictionary, a
 	var outcome := {"attack_id": id, "state": SETTLED, "refused": "", "stars": stars,
 		"destruction": result["destruction"], "loot": loot, "bonus": bonus}
 	var events := [{"user_id": closed["attacker"], "event": settled}, {"user_id": closed["defender"], "event": loss}]
-	var answer := _close(catalog, closed, outcome, taken, events, not verified["matches"], attacker_player,
+	var answer := _close(catalog, closed, outcome, taken, fallen, events, not verified["matches"], attacker_player,
 		defender_player, attacker_guard, defender_guard, now)
 	answer["writes"].append(_next_base(closed["attacker"], attacker, attacker_base))
 	answer["writes"].append(_next_base(closed["defender"], defender, defender_base))
@@ -216,6 +232,12 @@ static func was_fought(attack: Dictionary) -> bool:
 	return deployed.values().any(func(count: Variant) -> bool: return int(count) > 0)
 
 
+## What a guard's `lock` or `attacking` has of the player's reinforcements in its battle, {unit: count}: none once its
+## `until` has come, since a battle settled from then on closes as never fought and spends nothing.
+static func committed(entry: Dictionary, now: int) -> Dictionary:
+	return entry.get("reinforcements", {}) if not entry.is_empty() and int(entry["until"]) > now else {}
+
+
 # --- Internals -----------------------------------------------------------------
 
 static func _check_begin(catalog: Catalog, attacker: BaseState, attacker_guard: Dictionary, defender: BaseState,
@@ -231,9 +253,33 @@ static func _check_begin(catalog: Catalog, attacker: BaseState, attacker_guard: 
 	var error := Matchmaking.check_levels(catalog, attacker.cc_level(), defender.cc_level())
 	if error == "":
 		error = Matchmaking.check_guard(catalog, defender_guard, now)
-	if error == "" and attacker.housing_used() == 0 and attacker.reinforcements_used() == 0:
+	if error == "" and attacker.housing_used() == 0 and _free(attacker, attacker_guard, now).is_empty():
 		error = ERR_NO_ARMY
 	return error
+
+
+## The reinforcements a player can attack with, {unit: count}: those held less those defending their base in an attack that
+## is open on it.
+static func _free(attacker: BaseState, guard: Dictionary, now: int) -> Dictionary[String, int]:
+	var defending := committed(guard["lock"], now)
+	var free: Dictionary[String, int] = {}
+	for unit: String in attacker.reinforcements:
+		var count := attacker.reinforcements[unit] - int(defending.get(unit, 0))
+		if count > 0:
+			free[unit] = count
+	return free
+
+
+## How many of the units `fallen` in a setup's battle the defender loses: no more of a type than the setup's garrison had,
+## so units given during the battle are not lost in it, nor than the base holds, since another may have taken its place.
+static func _fallen_of(setup: Dictionary, fallen: Dictionary, defender: BaseState) -> Dictionary:
+	var frozen: Dictionary = setup["defender"].get("garrison", {}).get("units", {})
+	var lost := {}
+	for unit: String in fallen:
+		var count := mini(mini(int(fallen[unit]), int(frozen.get(unit, 0))), defender.reinforcements.get(unit, 0))
+		if count > 0:
+			lost[unit] = count
+	return lost
 
 
 ## How many of the units `deployed` in a setup's battle were reinforcements: of each type those first. By the
@@ -285,11 +331,13 @@ static func _is_verified(verified: Dictionary) -> bool:
 	for command: Variant in result["commands"]:
 		if typeof(command) != TYPE_DICTIONARY:
 			return false
-	for field: String in ["deployed", "abilities_used", "loot"]:
-		if typeof(result.get(field)) != TYPE_DICTIONARY:
+	# A battle without a garrison lost none, and says nothing of it.
+	var lost: Variant = result.get("garrison_lost", {})
+	for amounts: Variant in [result.get("deployed"), result.get("abilities_used"), result.get("loot"), lost]:
+		if typeof(amounts) != TYPE_DICTIONARY:
 			return false
-		for key: Variant in result[field]:
-			if BaseState.bounded_whole(result[field][key]) < 0:
+		for key: Variant in amounts:
+			if BaseState.bounded_whole(amounts[key]) < 0:
 				return false
 	return true
 
@@ -301,15 +349,15 @@ static func _close_unfought(catalog: Catalog, attack: Dictionary, refused: Strin
 	closed["state"] = EXPIRED
 	var outcome := {"attack_id": closed["attack_id"], "state": EXPIRED, "refused": refused, "stars": 0,
 		"destruction": 0, "loot": {}, "bonus": {}}
-	return _close(catalog, closed, outcome, {}, [], corrected, attacker_player, defender_player, attacker_guard,
+	return _close(catalog, closed, outcome, {}, {}, [], corrected, attacker_player, defender_player, attacker_guard,
 		defender_guard, now)
 
 
 ## What every closed attack shares: the points, the shield, the lock and the open attack released (each
 ## only if it is still this attack's), the logs, and the answer kept in `attack`, which is
-## the caller's own copy. `taken` is what the defender really lost.
-static func _close(catalog: Catalog, attack: Dictionary, outcome: Dictionary, taken: Dictionary, events: Array,
-		corrected: bool, attacker_player: Dictionary, defender_player: Dictionary, attacker_guard: Dictionary,
+## the caller's own copy. `taken` is what the defender really lost, and `fallen` which of their reinforcements.
+static func _close(catalog: Catalog, attack: Dictionary, outcome: Dictionary, taken: Dictionary, fallen: Dictionary,
+		events: Array, corrected: bool, attacker_player: Dictionary, defender_player: Dictionary, attacker_guard: Dictionary,
 		defender_guard: Dictionary, now: int) -> Dictionary:
 	var id: String = attack["attack_id"]
 	var stars: int = outcome["stars"]
@@ -331,12 +379,15 @@ static func _close(catalog: Catalog, attack: Dictionary, outcome: Dictionary, ta
 		theirs["shield_until"] = maxi(theirs["shield_until"], now + ShieldRules.shield_after(catalog, stars))
 	attack["answer"] = {"events": events, "corrected": corrected, "outcome": outcome}
 	var answer := _first_answer(attack)
+	var defense := _row(RevengeRules.DEFENSE, defender, attacker, outcome, taken, {}, -points, attack["battle_rules"], now)
+	if not fallen.is_empty():
+		defense["value"]["reinforcements"] = fallen
 	answer["writes"] = [
 		_write(ATTACKS, id, "", attack),
 		_own(PLAYER, attacker), _own(PLAYER, defender),
 		_own(GUARD, mine), _own(GUARD, theirs),
 		_row("attack", attacker, defender, outcome, outcome["loot"], outcome["bonus"], points, attack["battle_rules"], now),
-		_row(RevengeRules.DEFENSE, defender, attacker, outcome, taken, {}, -points, attack["battle_rules"], now),
+		defense,
 	]
 	if attack.has("revenge_of"):
 		for write: Dictionary in answer["writes"]:
