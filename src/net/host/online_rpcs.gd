@@ -102,9 +102,6 @@ func _call(user_id: String, body: Dictionary, at: int, id: String) -> Dictionary
 		chat.catch_up(user_id, at)
 	if id in ["targets_find", "target_scout", "attack_begin"] and _has_raids_due(user_id, at):
 		return _rejected(OnlineApi.ERR_RAIDED)
-	if id in ["target_scout", "attack_begin"] and body.has("war"):
-		# No war is fought yet, and a base of one is not to be taken for a player offered.
-		return _rejected(WarRules.ERR_NO_WAR)
 	match id:
 		"base_sync":
 			return _base_sync(user_id, body, at)
@@ -353,8 +350,14 @@ func _targets_find(user_id: String, body: Dictionary, at: int) -> Dictionary:
 ## attack_begin would refuse them for now but an army that is missing: a shield, an attack on them, their being
 ## online, the Command Center range, an attack of the player's own. So a player learns it before choosing an army, and
 ## the revenge is left.
+## A base of a `war` is asked for by the war alone (WarRpcs.scout), and shown as it is fought on.
 func _target_scout(user_id: String, body: Dictionary, at: int) -> Dictionary:
 	var target: String = body["user_id"]
+	if body.has("war"):
+		var seen := wars.scout(user_id, body["war"], target, at)
+		if seen["error"] != "":
+			return _rejected(seen["error"])
+		return OnlineHost.success({"card": _card(target), "defender": seen["defender"]})
 	var right := _right_to(user_id, target, body.get("revenge", ""), at)
 	if right["error"] != "":
 		return _rejected(right["error"])
@@ -394,8 +397,11 @@ func _right_to(user_id: String, target: String, revenge: String, at: int) -> Dic
 	return right
 
 
-## Begins an attack on a player offered, which uses the set of them up, or a `revenge`, which leaves it as it is.
+## Begins an attack on a player offered, which uses the set of them up, or a `revenge` or one in a `war`, which leave it as
+## it is.
 func _attack_begin(user_id: String, body: Dictionary, at: int) -> Dictionary:
+	if body.has("war"):
+		return wars.again(_war_begin.bind(user_id, body, at), at)
 	var target: String = body["user_id"]
 	var mine := _read(AttackRules.BASE, user_id, user_id)
 	if mine.is_empty():
@@ -406,15 +412,12 @@ func _attack_begin(user_id: String, body: Dictionary, at: int) -> Dictionary:
 	var theirs := _met(target, at)
 	if theirs.is_empty():
 		return OnlineHost.failure(BackendResult.NOT_FOUND, "no such player")
-	var attack_id := "%010d-%s" % [ID_FROM - at, ("%s:%s" % [user_id, body["request_id"]]).md5_text().left(16)]
 	var my_guard := _read(AttackRules.GUARD, user_id, user_id)
 	var their_guard := _read(AttackRules.GUARD, target, target)
-	for held: Dictionary in [my_guard["attacking"], their_guard["lock"]]:
-		if not held.is_empty() and int(held["until"]) <= at and not _read(AttackRules.ATTACKS, held["attack_id"], "").is_empty():
-			# Its closing was refused (_close_late), and this attack's place in the guards is all that leads to it. One
-			# that is gone has nothing left to close, and the new one takes its place.
-			return OnlineHost.failure(BackendResult.CONFLICT, "an attack past its time is still open")
-	var answer := AttackRules.begin(_catalog, mine, my_guard, theirs, their_guard, attack_id, planet_seed(target), at, _stamp, right["row"])
+	if _is_left_open(my_guard["attacking"], at) or _is_left_open(their_guard["lock"], at):
+		return _still_open()
+	var answer := AttackRules.begin(_catalog, mine, my_guard, theirs, their_guard, _attack_id(user_id, body, at), planet_seed(target),
+		at, _stamp, right["row"])
 	if answer["error"] != "":
 		return _rejected(answer["error"])
 	if (right["row"] as Dictionary).is_empty():
@@ -423,8 +426,42 @@ func _attack_begin(user_id: String, body: Dictionary, at: int) -> Dictionary:
 	var refused := _commit(answer["writes"], answer["events"], at)
 	if refused != "":
 		return OnlineHost.failure(refused, "another attack came first")
-	var attack: Dictionary = answer["attack"]
-	return OnlineHost.success({"attack_id": attack_id, "user_id": target, "setup": attack["setup"],
+	return _begun(answer["attack"])
+
+
+## Begins an attack in a war, on its target's base as it was frozen.
+func _war_begin(user_id: String, body: Dictionary, at: int) -> Dictionary:
+	# The guard first: it is written, so what is read after it is held to the same moment.
+	var guard := _read(AttackRules.GUARD, user_id, user_id)
+	var base := _read(AttackRules.BASE, user_id, user_id)
+	if base.is_empty():
+		return _rejected(OnlineApi.ERR_NO_BASE)
+	if _is_left_open(guard["attacking"], at):
+		return _still_open()
+	var target: String = body["user_id"]
+	var answer := wars.begin(user_id, body["war"], target, base, guard, _attack_id(user_id, body, at), planet_seed(target), _stamp, at)
+	if answer["error"] != "":
+		return _rejected(answer["error"])
+	return _begun(answer["attack"]) if answer["refused"] == "" \
+		else OnlineHost.failure(answer["refused"], "the war changed meanwhile")
+
+
+func _attack_id(user_id: String, body: Dictionary, at: int) -> String:
+	return "%010d-%s" % [ID_FROM - at, ("%s:%s" % [user_id, body["request_id"]]).md5_text().left(16)]
+
+
+## Whether an attack a guard holds is past its time and not closed: its closing was refused (_close_late), and its place in
+## the guards is all that leads to it. One that is gone has nothing left to close, and a new one takes its place.
+func _is_left_open(held: Dictionary, at: int) -> bool:
+	return not held.is_empty() and int(held["until"]) <= at and not _read(AttackRules.ATTACKS, held["attack_id"], "").is_empty()
+
+
+static func _still_open() -> Dictionary:
+	return OnlineHost.failure(BackendResult.CONFLICT, "an attack past its time is still open")
+
+
+func _begun(attack: Dictionary) -> Dictionary:
+	return OnlineHost.success({"attack_id": attack["attack_id"], "user_id": attack["defender"], "setup": attack["setup"],
 		"expires_at": attack["expires_at"], "battle_rules": _stamp})
 
 
@@ -436,8 +473,9 @@ func _attack_submit(user_id: String, body: Dictionary, at: int) -> Dictionary:
 	if attack.is_empty() or attack["attacker"] != user_id:
 		return OnlineHost.failure(BackendResult.NOT_FOUND, "no such attack of this player's")
 	# The one submitted is the caller's, closed already if it was late; any other of the defender's goes
-	# before it, as their time was up before now.
-	_close_late([attack["defender"]], at)
+	# before it, as their time was up before now. An attack in a war does nothing to its defender.
+	if not attack.has("war"):
+		_close_late([attack["defender"]], at)
 	attack = _read(AttackRules.ATTACKS, id, "")
 	# One that is closed only gives its first answer again.
 	if attack["state"] == AttackRules.OPEN and _has_raids_due(user_id, at):
@@ -447,6 +485,9 @@ func _attack_submit(user_id: String, body: Dictionary, at: int) -> Dictionary:
 		var setup: Dictionary = (attack["setup"] as Dictionary).duplicate()
 		setup["commands"] = body["commands"]
 		verified = BattleVerify.run(_catalog, setup, body["claimed"])
+	if attack.has("war"):
+		# The battle is the frozen setup's whatever else has changed, so one run does for every try.
+		return wars.again(_war_submit.bind(user_id, id, verified, at), at)
 	var target: String = attack["defender"]
 	var answer := AttackRules.settle(_catalog, attack, verified, _read(AttackRules.PLAYER, user_id, user_id),
 		_read(AttackRules.PLAYER, target, target), _read(AttackRules.BASE, user_id, user_id),
@@ -463,6 +504,20 @@ func _attack_submit(user_id: String, body: Dictionary, at: int) -> Dictionary:
 	var refused := _close(attack, answer, at)
 	if refused != "":
 		return OnlineHost.failure(refused, "the attack changed meanwhile")
+	return _settled(user_id, answer)
+
+
+## Settles an attack in a war with `verified`, from what is stored now.
+func _war_submit(user_id: String, id: String, verified: Dictionary, at: int) -> Dictionary:
+	var attack := _read(AttackRules.ATTACKS, id, "")
+	var guard := _read(AttackRules.GUARD, user_id, user_id)
+	var answer := WarRules.settle(_catalog, wars.war_of(attack["war"]), attack, verified,
+		_read(AttackRules.BASE, user_id, user_id), guard, at)
+	var refused := _close(attack, answer, at)
+	return _settled(user_id, answer) if refused == "" else OnlineHost.failure(refused, "the war changed meanwhile")
+
+
+func _settled(user_id: String, answer: Dictionary) -> Dictionary:
 	if answer["error"] != "":
 		return _rejected(answer["error"])
 	# The events the player has not shown yet, not this attack's alone: they apply in order.
@@ -641,12 +696,13 @@ func _close_late(players: Array, at: int) -> void:
 			var attack := _read(AttackRules.ATTACKS, held["attack_id"], "")
 			if not attack.is_empty():
 				late[held["attack_id"]] = attack
-				waiting.append_array([attack["attacker"], attack["defender"]])
+				# One in a war moves nobody's points and is nothing of its defender's.
+				waiting.append_array([attack["attacker"], attack["defender"]] if not attack.has("war") else [])
 	var ids := late.keys()
 	ids.sort_custom(func(a: String, b: String) -> bool:
 		return late[a]["expires_at"] < late[b]["expires_at"] or late[a]["expires_at"] == late[b]["expires_at"] and a < b)
 	for id: String in ids:
-		_close_with(AttackRules.expire, late[id], at)
+		_close_unfought(late[id], at, true)
 
 
 ## Ends the attack a player has open, if any, their base being about to be replaced; "" or why it is open still.
@@ -655,26 +711,34 @@ func _abandon_attack(user_id: String, at: int) -> String:
 	if not held.is_empty():
 		var attack := _read(AttackRules.ATTACKS, held["attack_id"], "")
 		if not attack.is_empty():
-			return _close_with(AttackRules.abandon, attack, at)
+			return _close_unfought(attack, at, false)
 	return ""
 
 
-## Closes an attack nobody fought by `rule`, AttackRules.expire or abandon; "" or why it was not stored.
-func _close_with(rule: Callable, attack: Dictionary, at: int) -> String:
+## Closes an attack nobody fought, `is_late` or before its time (expire, abandon); "" or why it was not stored.
+func _close_unfought(attack: Dictionary, at: int, is_late: bool) -> String:
 	var mine: String = attack["attacker"]
 	var theirs: String = attack["defender"]
+	if attack.has("war"):
+		var war := wars.war_of(attack["war"])
+		var guard := _read(AttackRules.GUARD, mine, mine)
+		return _close(attack, WarRules.expire(war, attack, guard, at) if is_late else WarRules.abandon(war, attack, guard), at)
+	var rule := AttackRules.expire if is_late else AttackRules.abandon
 	return _close(attack, rule.call(_catalog, attack, _read(AttackRules.PLAYER, mine, mine), _read(AttackRules.PLAYER, theirs, theirs),
 		_read(AttackRules.GUARD, mine, mine), _read(AttackRules.GUARD, theirs, theirs), at), at)
 
 
 ## Stores what closing an attack gave, tells the defender, and lets go of battles too old to keep; ""
-## or why it was not stored.
+## or why it was not stored. Of one in a war the players of both sides are told instead, and it is in no log.
 func _close(attack: Dictionary, answer: Dictionary, at: int) -> String:
 	if (answer["writes"] as Array).is_empty():
 		return ""
 	var refused := _commit(answer["writes"] + alliances.points_writes(answer["writes"]), answer["events"], at)
 	if refused != "":
 		return refused
+	if attack.has("war"):
+		wars.settled(answer["war"], attack["attacker"], at)
+		return ""
 	_host.push(attack["defender"], {"id": attack["attack_id"], "subject": "attacked", "code": OnlineApi.NOTICE_ATTACKED,
 		"content": {"attack_id": attack["attack_id"]}, "sender_id": attack["attacker"], "create_time": at})
 	for player: String in [attack["attacker"], attack["defender"]]:

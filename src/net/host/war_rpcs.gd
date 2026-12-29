@@ -235,6 +235,55 @@ func _frozen(war: Dictionary, user_id: String, at: int) -> Dictionary:
 	return _objects.read(WarRules.BASE, key, "")
 
 
+# --- An attack ----------------------------------------------------------------------
+
+## What a player may see of a base of the other side: {"error", "defender"}. As it stands now until the battle begins, then
+## as it is fought on; its stores are empty in either, since nothing is to be had there.
+func scout(user_id: String, war_id: String, target: String, at: int) -> Dictionary:
+	var war := _war_with(user_id, war_id)
+	var error := WarRules.check_scout(war, _alliance_with(user_id), user_id, target, at)
+	if error != "":
+		return {"error": error, "defender": {}}
+	if WarRules.phase(war, at) != WarRules.PREP:
+		return {"error": "", "defender": BaseSnapshot.scouted(_catalog, _frozen(war, target, at)["defender"])}
+	var state := BaseState.from_dict(_catalog, base_at.call(target, at))
+	state.advance_to(at)
+	return {"error": "", "defender": BaseSnapshot.scouted(_catalog, WarRules.unstocked(_catalog, BaseSnapshot.defender_of(state)))}
+
+
+## Begins a player's attack on a base of the war: WarRules.begin's answer, with "refused", why it was not stored, "" when it
+## was.
+func begin(user_id: String, war_id: String, target: String, base: Dictionary, guard: Dictionary, attack_id: String, ground_seed: int,
+		stamp: String, at: int) -> Dictionary:
+	var war := _war_with(user_id, war_id)
+	var alliance := _alliance_with(user_id)
+	# Asked before a base is made and frozen for it.
+	var error := WarRules.check_attack(_catalog, war, alliance, user_id, target, at)
+	if error != "":
+		return {"error": error, "refused": ""}
+	var answer := WarRules.begin(_catalog, war, alliance, base, guard, _frozen(war, target, at), attack_id, ground_seed, at, stamp)
+	answer["refused"] = _store(answer, at, _alliances_in(war), user_id) if answer["error"] == "" else ""
+	return answer
+
+
+## An attack of `by` in `war` is closed and stored.
+func settled(war: Dictionary, by: String, at: int) -> void:
+	_nudge(_alliances_in(war), by, at)
+	_let_go(war["war_id"])
+
+
+## What `call` gives, a success() or a failure(), begun again from what is stored when that is a conflict. The client could not:
+## it lets go of an attack whose submission is one.
+func again(call: Callable, at: int) -> Dictionary:
+	var result: Dictionary = call.call()
+	for i: int in AGAIN:
+		if result["ok"] or result["code"] != BackendResult.CONFLICT:
+			break
+		_objects.begin(at)
+		result = call.call()
+	return result
+
+
 # --- The end ------------------------------------------------------------------------
 
 ## Pays a player what the wars that are over owe them, an event of their base each; whether their base has one more. Asked as
@@ -299,7 +348,7 @@ func record_of(alliance_id: String) -> Dictionary:
 	return record if not record.is_empty() else WarRules.new_record(alliance_id)
 
 
-## The war a record names, {} for none.
+## The war that a record names, or the `war` of an attack in one; {} for none.
 func war_of(record: Dictionary) -> Dictionary:
 	return _objects.read(WarRules.WAR, record["war_id"], "") if record["war_id"] != "" else {}
 
@@ -318,6 +367,12 @@ func is_player(_user_id: String) -> bool:
 
 func _alliance_with(user_id: String) -> Dictionary:
 	return _alliances.alliance_of(_alliances.member_of(user_id)["alliance_id"])
+
+
+## The war `war_id` while the player's alliance is in it or was in it last, {} for any other.
+func _war_with(user_id: String, war_id: String) -> Dictionary:
+	var record := record_of(_alliances.member_of(user_id)["alliance_id"])
+	return war_of(record) if record["war_id"] == war_id else {}
 
 
 func _member(user_id: String) -> Dictionary:

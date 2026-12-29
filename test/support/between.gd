@@ -25,7 +25,8 @@ func find(collection: String, key: String, user_id: String) -> Dictionary:
 ## Runs `outer`, a function of the world's host, with `inner`, one of another server's on the same store, behind each of
 ## its reads in turn, the world as it was each time; each is given its server's functions. An `outer` told of a conflict
 ## is begun again, as the real server's functions are. `after` looks at what came of each, given how the two were
-## answered and where. `is_told`: whether some are told of one, and not all begun again by the host itself or passed over.
+## answered and where. Some are told of one, or with `is_told` false none, the
+## host having begun them again itself or passed over what could not be stored.
 static func at_every_read(test: TestCase, world: World, outer: Callable, inner: Callable, after: Callable, is_told: bool = true) -> void:
 	var file := world.host.to_text()
 	var tokens := world.host._tokens
@@ -49,7 +50,7 @@ static func at_every_read(test: TestCase, world: World, outer: Callable, inner: 
 		world.rpcs._objects._storage = world.host.storage
 		if store.left > 0:
 			test.assert_true(k > 5, "%d reads" % (k - 1))
-			test.assert_true(conflicts > 0 or not is_told, "some of them were in the way of each other")
+			test.assert_eq(conflicts > 0, is_told, "some of them were in the way of each other")
 			# As it was before the first of them, for what comes next.
 			_put_back(world, file, tokens)
 			return

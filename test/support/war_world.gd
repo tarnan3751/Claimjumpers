@@ -70,3 +70,17 @@ func ask_units(user: String) -> int:
 
 func give(user: String, to: String, asked_at: int, units: Dictionary) -> String:
 	return act(user, "units_give", {"user_id": to, "asked_at": asked_at, "units": units, "rev": stored("base", user, user)["rev"]})
+
+
+## A user's attack on a base of a war.
+func war_begin(user: String, war_id: String, target: String, request: String = "") -> BackendResult:
+	return tried(user, "attack_begin", {"battle_rules": BattleSim.rules_stamp(catalog), "user_id": target, "war": war_id}, request)
+
+
+## The same fought and submitted: the outcome.
+func war_attack(user: String, war_id: String, target: String) -> Dictionary:
+	var ticket := war_begin(user, war_id, target)
+	assert(ticket.ok, ticket.message)
+	var settled := submit(user, ticket.payload, fight(ticket.payload))
+	assert(settled.ok, settled.message)
+	return settled.payload["outcome"]

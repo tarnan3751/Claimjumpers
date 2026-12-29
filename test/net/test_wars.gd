@@ -218,6 +218,8 @@ func test_a_base_is_frozen_as_it_stood() -> void:
 			var ticket := world.begin(bob, dee)
 			assert_true(ticket.ok, ticket.message)
 			assert_true(world.submit(bob, ticket.payload, world.fight(ticket.payload)).ok)],
+		"an attack in the war settled": [[bob], func() -> void:
+			world.war_attack(bob, world.record(foxes)["war_id"], cid)],
 		"an alliance founded": [[bob], func() -> void:
 			assert_eq(world.act(bob, "alliance_leave"), "")
 			world.alliance("Another", [bob])],
@@ -335,7 +337,201 @@ func test_a_base_is_frozen_for_two_wars() -> void:
 	assert_eq(world.stored("war_member", bob, bob)["wars"], [], "and paid for both")
 
 
+# --- An attack --------------------------------------------------------------------------
+
+func _errors(user: String, id: String, target: String) -> Array:
+	return [world.ask(user, "target_scout", {"user_id": target, "war": id}).message, world.war_begin(user, id, target).message]
+
+
+func test_who_may_look_and_attack() -> void:
+	var id := _meet(1)
+	assert_eq(_errors(ann, id, cid), ["", "war_not_begun"])
+	assert_eq(_errors(bob, id, cid), ["", "not_in_war"], "a member may look")
+	assert_eq(_errors(ann, id, dee), ["no_such_base", "war_not_begun"])
+	assert_eq(_errors(ann, "another", cid), ["no_war", "no_war"])
+	var eve := world.player("eve")
+	assert_eq(_errors(eve, id, cid), ["no_war", "no_war"])
+	world.at += 1000
+	assert_eq(_errors(ann, id, dee), ["no_such_base", "no_such_base"])
+	assert_eq(_errors(ann, id, ann), ["no_such_base", "no_such_base"])
+	world.bases[cid].army["melee"] = 0
+	world.sync(cid)
+	assert_eq(_errors(cid, id, ann), ["", "no_army"])
+	world.war_attack(ann, id, cid)
+	assert_eq(_errors(ann, id, cid), ["", "already_attacked"])
+	world.at += 5000
+	assert_eq(_errors(ann, id, cid), ["war_over", "war_over"])
+
+
+## Before the battle a base is shown as it stands, and from then on as it is fought on: never what is in its stores, nor what
+## only the battle shows.
+func test_what_a_scout_sees() -> void:
+	var id := _meet()
+	_lend(cid, 2)
+	var see := func() -> Dictionary: return world.ask(ann, "target_scout", {"user_id": cid, "war": id}).payload["defender"]
+	var before: Dictionary = see.call()
+	assert_eq([before["buildings"].size(), before["resources"].values().max()], [world.bases[cid].buildings.size(), 0])
+	assert_eq(world.bases[cid].apply({"op": "place", "type": "extractor", "cell": [8, 8]}, world.at), "")
+	world.sync(cid)
+	assert_eq(see.call()["buildings"].size(), before["buildings"].size() + 1, "as it stands now")
+	world.at += 1000
+	var fought: Dictionary = see.call()
+	assert_eq(world.bases[cid].apply({"op": "place", "type": "silo", "cell": [12, 8]}, world.at), "")
+	world.sync(cid)
+	assert_eq(see.call(), fought, "as it stood when the battle began")
+	assert_false(fought.has("garrison"))
+	assert_true(OnlineShapes.fits(fought, OnlineShapes.DEFENDER))
+
+
+## Whoever is shielded and playing is attacked all the same, and all it costs anybody is the attacker's units.
+func test_shields_and_being_online_keep_nobody_out() -> void:
+	var id := _meet()
+	world.at += 1000
+	for user: String in [ann, cid]:
+		_in_step(user)
+		world.set_guard(user, {"shield_until": world.at + 9000})
+	var before := [world.stored("base", cid, cid), world.stored("guard", cid, cid), world.stored("player", cid, cid)]
+	var outcome := world.war_attack(ann, id, cid)
+	assert_eq([outcome["loot"], outcome["bonus"], outcome["points"], outcome["war"]["war_id"], outcome["war"]["gained"]], [{}, {}, 0, id, outcome["stars"]])
+	assert_true(outcome["stars"] > 0)
+	assert_eq([world.stored("base", cid, cid), world.stored("guard", cid, cid), world.stored("player", cid, cid)], before)
+	assert_eq(world.stored("guard", ann, ann)["shield_until"], world.at + 9000, "nor is the attacker's shield any shorter")
+	assert_eq(world.host.storage.all("battle_log").size(), 0)
+	assert_eq(world.stored("offers", ann, ann), {})
+	_in_step(ann)
+	assert_eq(world.bases[ann].army["melee"], 0, "but the units are spent")
+	assert_eq(world.state(cid)["war"]["defenses"][0]["stars"], outcome["stars"])
+	for user: String in [ann, cid]:
+		var replay := world.ask(user, "replay_get", {"attack_id": outcome["attack_id"]}).payload
+		assert_true(BattleVerify.run(world.catalog, replay["setup"], replay["result"])["matches"])
+	assert_eq(world.ask(bob, "replay_get", {"attack_id": outcome["attack_id"]}).code, BackendResult.NOT_FOUND)
+
+
+## Two on one base, one after the other and at once: each meets it whole, and the better result counts.
+func test_a_frozen_base_defends_afresh() -> void:
+	_lend(cid, 2)
+	var id := _meet()
+	world.at += 1000
+	var first := world.war_begin(ann, id, cid).payload
+	var second := world.war_begin(bob, id, cid).payload
+	assert_eq(first["setup"]["defender"], second["setup"]["defender"])
+	assert_eq(first["setup"]["defender"]["garrison"]["units"], {"melee": 2})
+	assert_eq([world.state(cid)["war"]["defenses"], world.state(ann)["war"]["attacks_left"]], [[], 1], "none is in yet, and each is used")
+	_told()
+	var one: Dictionary = world.submit(ann, first, world.fight(first)).payload["outcome"]
+	assert_eq(_told(), _sorted([bob, cid, dee]))
+	var other: Dictionary = world.submit(bob, second, world.fight(second)).payload["outcome"]
+	assert_eq([one["stars"], other["stars"]], [other["stars"], one["stars"]], "one battle, twice")
+	assert_eq([one["war"]["gained"], other["war"]["gained"]], [one["stars"], 0])
+	assert_eq(world.state(ann)["war"]["mine"]["stars"], one["stars"])
+	assert_eq(world.bases[cid].reinforcements["melee"], 2, "and nobody fell of the base itself")
+
+
+## An attack counts from its beginning, however it goes on: left unfought, begun in the last second, by one who then leaves
+## or whose base goes.
+func test_an_attack_that_is_open_as_things_change() -> void:
+	var id := _meet()
+	world.at += 1000
+	var left := world.war_begin(ann, id, cid)
+	assert_true(left.ok, left.message)
+	world.at += 100
+	assert_eq([world.war_begin(ann, id, cid).message, world.stored("guard", ann, ann)["attacking"]], ["already_attacked", {}], "never fought, and closed")
+	assert_eq(world.stored("attacks", left.payload["attack_id"], "")["state"], AttackRules.EXPIRED)
+	var gone := world.war_begin(bob, id, cid).payload
+	assert_eq(world.act(bob, "alliance_leave"), "")
+	var outcome: Dictionary = world.submit(bob, gone, world.fight(gone)).payload["outcome"]
+	assert_eq(world.state(ann)["war"]["mine"]["stars"], outcome["stars"], "who leaves in mid-battle has fought it")
+	assert_eq(world.war_begin(bob, id, dee).message, "no_war")
+	var replaced := world.war_begin(ann, id, dee).payload
+	world.bases[ann] = WarWorld.base(world.catalog, world.at - 100_001)
+	world.sync(ann, {"take_over": true})
+	assert_eq(world.stored("attacks", replaced["attack_id"], "")["state"], AttackRules.EXPIRED, "another base ends it")
+	assert_eq(world.war_begin(ann, id, dee).message, "already_attacked")
+	world.at = world.war(foxes)["ends_at"] - 1
+	world.sync(cid)
+	var last := world.war_begin(cid, id, ann)
+	assert_true(last.ok, last.message)
+	world.at += 20
+	assert_eq([world.phase(dee), world.war_begin(dee, id, ann).message], ["counting", "war_over"])
+	assert_eq(world.submit(cid, last.payload, world.fight(last.payload)).payload["outcome"]["war"]["gained"], outcome["stars"])
+	assert_eq([world.phase(dee), world.state(dee)["war"]["result"]], ["ended", "drawn"])
+
+
+## An attack in a war that its enemies' end cut short is settled all the same, and only then is the war let go.
+func test_an_attack_outlives_its_war() -> void:
+	var id := _meet(1)
+	world.at += 1000
+	var ticket := world.war_begin(ann, id, cid).payload
+	for user: String in [dee, cid]:
+		assert_eq(world.act(user, "alliance_leave"), "")
+	for user: String in [bob, ann]:
+		assert_eq(world.act(user, "alliance_leave"), "")
+	world.sync(ann)
+	world.sync(cid)
+	assert_eq([world.host.storage.all("alliance_war").size(), world.stored("war", id, "")["winner"]], [0, WarRules.side_of(world.stored("war", id, ""), foxes)])
+	var outcome: Dictionary = world.submit(ann, ticket, world.fight(ticket)).payload["outcome"]
+	assert_eq([outcome["state"], outcome["war"]["gained"]], [AttackRules.SETTLED, 0], "it adds to no score anymore")
+	assert_eq([world.stored("war", id, ""), world.stored("attacks", ticket["attack_id"], ""), world.host.storage.all("war_base").size()], [{}, {}, 0])
+	_in_step(ann)
+
+
+## Both alliances end while a war of theirs is counting, an attack begun in its last second still open. Nothing names the war then
+## but those on its rosters, and it is closed by its score all the same, once that attack is in or its time is up, and paid.
+func test_a_war_both_alliances_of_are_gone_is_closed_and_paid() -> void:
+	for is_submitted: bool in [true, false]:
+		_new_world()
+		var id := _meet(1)
+		world.at = world.war(foxes)["ends_at"] - 1
+		world.sync(ann)
+		var ticket := world.war_begin(ann, id, cid)
+		assert_true(ticket.ok, ticket.message)
+		world.at += 2
+		for user: String in [bob, ann, dee, cid]:
+			assert_eq(world.act(user, "alliance_leave"), "")
+		assert_eq([world.host.storage.all("alliance_war").size(), world.host.storage.all("alliance").size()], [0, 0])
+		var war := world.stored("war", id, "")
+		assert_eq([war["closed_at"], war["sides"].map(func(side: Dictionary) -> int: return side["gone_at"])], [0, [0, 0]], "neither has lost it")
+		assert_false(world.frozen(id, cid).is_empty())
+		world.restart()
+		_in_step(cid)
+		assert_eq(world.stored("war_member", cid, cid)["wars"], [id], "nobody is done with it yet")
+		var stars := 0
+		if is_submitted:
+			world.at += 10
+			stars = world.submit(ann, ticket.payload, world.fight(ticket.payload)).payload["outcome"]["war"]["gained"]
+			assert_true(stars > 0, "it counts")
+		else:
+			world.at += 100
+			world.sync(dee)
+		war = world.stored("war", id, "")
+		assert_eq([war["closed_at"], war["winner"]], [war["ends_at"], WarRules.side_of(war, foxes) if is_submitted else WarRules.BOTH])
+		var seq := world.bases[ann].online_seq
+		_in_step(ann)
+		assert_eq(world.bases[ann].online_seq - seq, 2 if is_submitted else 0, "the units spent, and the bonus")
+		_in_step(cid)
+		for collection: String in ["war", "war_base", "attacks"]:
+			assert_eq(world.host.storage.all(collection).size(), 0, "%s: owed to nobody anymore" % collection)
+
+
 # --- Exactly once -----------------------------------------------------------------------
+
+func test_a_repeated_begin_and_submission() -> void:
+	var id := _meet()
+	world.at += 1000
+	var first := world.war_begin(ann, id, cid, "once")
+	world.restart()
+	assert_eq(JSON.stringify(world.war_begin(ann, id, cid, "once").payload), JSON.stringify(first.payload))
+	assert_eq(world.war(foxes)["attacks"].size(), 1)
+	assert_eq(world.war_begin(ann, id, dee).message, "attack_open")
+	var result := world.fight(first.payload)
+	var settled := world.submit(ann, first.payload, result, "twice")
+	world.at += 100
+	assert_eq(world.submit(ann, first.payload, result, "twice").payload["outcome"], settled.payload["outcome"])
+	world.restart()
+	assert_eq(world.submit(ann, first.payload, result).payload["outcome"], settled.payload["outcome"], "and from a game killed meanwhile")
+	_in_step(ann)
+	assert_eq([world.bases[ann].online_seq, world.war(foxes)["attacks"].size()], [2, 1])
+
 
 ## Nothing is paid to a base that another takes the place of: the bonus waits for the one that stays.
 func test_nobody_is_paid_into_a_base_that_takes_over() -> void:
@@ -496,10 +692,57 @@ func test_a_freezing_on_two_servers() -> void:
 	var by_hand := WarRules.freeze(world.catalog, world.war(foxes), ann, world.stored("base", ann, ann), world.at)
 	Between.at_every_read(self, world, func(rpcs: OnlineRpcs) -> Dictionary: return _on(rpcs, ann, "base_sync", world.sync_body(ann)),
 		func(rpcs: OnlineRpcs) -> Dictionary:
-			world.bases[ann].apply({"op": "place", "type": "hangar", "cell": [8, 8]}, world.at)
+			assert_eq(world.bases[ann].apply({"op": "place", "type": "extractor", "cell": [8, 8]}, world.at), "")
 			return _on(rpcs, ann, "base_sync", world.sync_body(ann)),
 		func(_first: Dictionary, _second: Dictionary, what: String) -> void:
 			assert_eq(world.frozen(id, ann), by_hand["writes"][0]["value"], what))
+
+
+## Two attacks on one base, and the calls of one attack each behind the other's: the war is one object that all write, and the
+## host begins again by itself, so neither is told of it and both count.
+func test_two_attack_one_base_at_once() -> void:
+	var id := _meet()
+	world.at += 1000
+	var stamp := BattleSim.rules_stamp(world.catalog)
+	var begin := func(user: String) -> Callable:
+		return func(rpcs: OnlineRpcs) -> Dictionary: return _on(rpcs, user, "attack_begin", {"battle_rules": stamp, "user_id": cid, "war": id})
+	Between.at_every_read(self, world, begin.call(ann), begin.call(bob), func(one: Dictionary, other: Dictionary, what: String) -> void:
+		assert_eq([one["ok"], other["ok"]], [true, true], "%s: %s, %s" % [what, one.get("message"), other.get("message")])
+		assert_eq(world.war(foxes)["attacks"].size(), 2, what)
+		assert_eq(one["payload"]["setup"]["defender"], other["payload"]["setup"]["defender"], what), false)
+	var tickets := {}
+	for user: String in [ann, bob]:
+		tickets[user] = world.war_begin(user, id, cid).payload
+	var result := world.fight(tickets[ann])
+	var submit := func(user: String) -> Callable:
+		return func(rpcs: OnlineRpcs) -> Dictionary: return _on(rpcs, user, "attack_submit", {"attack_id": tickets[user]["attack_id"],
+			"commands": result["commands"], "claimed": {}})
+	Between.at_every_read(self, world, submit.call(ann), submit.call(bob), func(one: Dictionary, other: Dictionary, what: String) -> void:
+		assert_eq([one["ok"], other["ok"]], [true, true], "%s: %s, %s" % [what, one.get("message"), other.get("message")])
+		assert_eq(world.war(foxes)["attacks"].map(func(entry: Dictionary) -> Array: return [entry["state"], entry["stars"]]),
+			[["done", result["stars"]], ["done", result["stars"]]], what)
+		var gained: Array = [one, other].map(func(answer: Dictionary) -> int: return answer["payload"]["outcome"]["war"]["gained"])
+		gained.sort()
+		assert_eq(gained, [0, result["stars"]], what)
+		for user: String in [ann, bob]:
+			_in_step(user, what)
+			assert_eq(world.bases[user].army["melee"], 0, what), false)
+
+
+## The end of the war behind every read of a submission that came after it: in or not, the units are spent and it closes once.
+func test_a_submission_and_the_end_on_two_servers() -> void:
+	var id := _meet()
+	world.at = world.war(foxes)["ends_at"] - 1
+	world.sync(ann)
+	var ticket := world.war_begin(ann, id, cid).payload
+	world.at += 60
+	var result := world.fight(ticket)
+	Between.at_every_read(self, world, func(rpcs: OnlineRpcs) -> Dictionary: return _on(rpcs, ann, "attack_submit", {"attack_id": ticket["attack_id"],
+			"commands": result["commands"], "claimed": {}}),
+		func(rpcs: OnlineRpcs) -> Dictionary: return _on(rpcs, cid, "war_get"),
+		func(one: Dictionary, _other: Dictionary, what: String) -> void:
+			assert_true(one["ok"], what)
+			assert_eq([world.phase(cid), world.record(foxes)["won"], world.stored("guard", ann, ann)["attacking"]], ["ended", 1, {}], what), false)
 
 
 ## A whole state, a war on, fits its shape; and one with a part missing does not.
