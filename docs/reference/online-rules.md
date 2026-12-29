@@ -2,7 +2,7 @@
 
 The server's rules for an attack on another player's base: who can be met, beginning an attack,
 settling it for both sides, shields and league points, the raids of simulated players on one who is
-away, revenge, and alliances, their chat and the units their members give each other. They are core code (`src/core/online/`), so
+away, revenge, and alliances, their chat, the units their members give each other and their wars. They are core code (`src/core/online/`), so
 every host runs the same ones: the in-process stand-in for a server, a local server, the real one.
 A host stores objects, tells the time, draws the seeds and moves messages; it decides nothing.
 Every number is in `data/online.json` (`data-format.md`), untuned.
@@ -43,6 +43,10 @@ JSON, every number a float; what comes out holds ints.
 | `alliance_name` | the name in lower case, no user | `alliance_id`. There is one for a name, which is what makes the name one alliance's. |
 | `member` | the user, the user | `user_id`; `alliance_id`, `""` for none; `requests`, the ids of the alliances they have asked to join. |
 | `unit_request` | the user, the user | The player's last request for units (`DonationRules`): `user_id`; `alliance_id`, where it was made; `asked_at`; `room`, the housing it is for; `gifts`, in the order they came, each `user_id`, `at`, `units`. |
+| `alliance_war` | the alliance's id, no user | How it stands with wars: `alliance_id`; `war_id`, the war it is in or was last in, `""` for none; `search`, `{}` or `size`, `strength`, `at`, `by`; `won`, `lost`, `drawn`; `idle_at`, when it last came to be in neither. |
+| `war` | the war's id, no user | `war_id`, `size`; `matched_at`, `battle_at`, `ends_at`; `closed_at`, 0 until its result stands; `winner`, -1 until then, 0 or 1 for a side, 2 for a draw; `sides`, two, each `alliance_id`, `name`, `emblem`, `strength`, `gone_at` (0, or when it was disbanded) and `roster`, the strongest first, each `user_id`, `name`, `cc`, `points`; `attacks`, each `attack_id`, `side`, `user_id`, `target`, `at`, `until`, `state` (`open`, `due`, `done`), `stars`, `destruction`, `gained` (what it added to the score) and `battle_rules` (`""` with no battle to play again). |
+| `war_base` | `<war id>:<user id>`, no user | `war_id`, `user_id`; `defender`, a battle's, the base as it stood when the war's battle began. |
+| `war_member` | the user, the user | `user_id`; `wars`, the ids of the wars they are on a roster of and have not been paid for. A simulated player has none. |
 
 A card has `alliance` (`id`, `name`, `emblem`) while the player is in one, and no such key else.
 
@@ -96,7 +100,7 @@ now)` is a new player's.
 | Function | What |
 | --- | --- |
 | `defender_of(state)` | The base as the sim's defender: `buildings` as `{id, type, level, cell}` in id order, and `resources`. A building under first construction is listed at level 0, which the battle's layout leaves out; one being upgraded fights at the level it has. |
-| `garrison_of(state, committed)` | The reinforcements that defend the base, as the sim's `defender.garrison`: `units` and their `unit_levels`, all that are held but those `committed` to another battle, or `{}`. At most `BattleSim.MAX_GARRISON` units, in sorted order of type, and none when the catalog has no garrisons, so what a base holds never makes a battle that is refused. `begin` alone asks. |
+| `garrison_of(state, committed)` | The reinforcements that defend the base, as the sim's `defender.garrison`: `units` and their `unit_levels`, all that are held but those `committed` to another battle, or `{}`. At most `BattleSim.MAX_GARRISON` units, in sorted order of type, and none when the catalog has no garrisons, so what a base holds never makes a battle that is refused. `begin` asks, and `WarRules.freeze` (**Wars**); a scout is shown none of it. |
 | `scouted(catalog, defender)` | A copy without the types the catalog calls `hidden`, for showing a target before the attack begins. The frozen setup of an attack holds them: the attacker's sim needs them to run. |
 | `card_of(state, user_id, name, points)` | The `player` object. |
 | `stored_state(state, rev, device)` | The `base` object of a base. |
@@ -586,6 +590,54 @@ the gift.
 
 **Simulated players** have no base in this: `give` takes `{}` for theirs, their units are made up as they are given and gone as
 they are taken, and `asked` makes their request.
+
+## Wars (`war_rules.gd`)
+
+Two alliances of one size fight a war, over `war` in `data/online.json`: a search, a match, a time to prepare, a battle on
+frozen copies of the members' bases, and a bonus. More stars win, then more destruction. The answers have two keys more,
+`record` and `war`, the alliance's `alliance_war` and the war as they are afterward.
+
+**Phases** (`phase`). `prep` until `battle_at`, `battle` until `ends_at`, then `counting` while an attack begun in time is still
+fought, and `ended` once the result stands. All of it is reckoned from the war's times, so nothing has to run as one begins.
+
+| Rule | What |
+| --- | --- |
+| `check_start`, `start`, `cancel` | The leader or an officer has the alliance look for a war of a size it has the members for (`sizes_for`), with none on; or stop. |
+| `lapse` | Ends a search the alliance no longer has the members for. |
+| `opponent_of` | Of the alliances looking for the same size, the nearest in strength, then the one that has looked the longest, then the lower id. No gap is too great. |
+| `matched` | The war, from both alliances. **A roster** is the members with the most league points, ties by the lower id, listed the strongest first. **Strength** is a Command Center level times `cc_points`, and the points, added up over the roster. Refused while either is in a war that is not over (`war_open`) or looks for another size (`bad_war_size`), and for one alliance as both. |
+| `freeze` | A player's base as it stood at `battle_at`, with nothing in its stores (`unstocked`) and all the reinforcements it held to defend it. |
+| `check_scout`, `check_attack` | Who may look at a base of the other side, and attack it. |
+| `new_entry`, `enter`, `finish` | An attack in the war's list, and its result. An attack counts from its beginning. |
+| `scores`, `best_against` | The best result against each base, by stars and then destruction, added up. |
+| `can_close`, `close` | The result, once every attack begun in time is in or its time is up. `closed_at` is the war's own end and not the time of the look. |
+| `disbanded` | An alliance that is gone loses a war in `prep` or `battle`, there and then. One that is `counting` is left as it is and closed by its score like any other, so that it ends the same whether or not the last battles had been run. Its record goes. |
+| `reward_of`, `pay` | For each star of the player's own attacks the amount of the Command Center they were matched with, times the percent of how it ended. The event `war_reward`, the base and `war_member` go in one batch, so it is paid once. |
+| `state_of`, `mark_of` | The war as a member sees it, and a text that is another whenever there is something new in that. |
+| `skip` | The next phase at once, for whoever is building the game. |
+
+**A frozen base is a copy.** A war takes nothing from the base it was made of and asks neither its shield nor whether
+its player is online. Its stores are empty, so the battle finds nothing to loot and no rule has to take it away.
+
+**Frozen late, and the same.** A stored base changes only as somebody writes it, so until then it can be moved on to `battle_at`
+as if it had been done then. **Whoever writes a player's `base` once a war of theirs has begun its battle has to have it
+frozen first**; that is the one thing these rules cannot see to. A change the player's device had not sent by then is not in
+it.
+
+**Members come and go without a write.** Who may attack is asked of the alliance as it is (`is_fighting`): on the
+roster, and a member since before the match. One who leaves stays as a base and attacks no more, and coming back does not change
+that; whoever has moved to another alliance may be on two rosters at once. All are paid for the stars they earned.
+
+| Code | When |
+| --- | --- |
+| `war_open`, `already_searching`, `not_searching` | A search begun with a war on or another search, and one ended that there is not. |
+| `bad_war_size`, `not_enough_members` | The size is none of `sizes`, or too many for the alliance. |
+| `no_war` | The player's alliance is not in that war. |
+| `not_in_war` | They are not on its roster, or have not been members since the match. |
+| `war_not_begun`, `war_over` | The phase. |
+| `no_such_base`, `already_attacked`, `no_attacks_left` | The target is not on the other roster; they have attacked it, however that went; they have used the `attacks` of the rules. |
+
+On the development Mac, with 30 a side and all 120 attacks made: what a member sees 3.3 ms, a result entered 0.9 ms, the close 1.7 ms.
 
 ## Determinism
 
