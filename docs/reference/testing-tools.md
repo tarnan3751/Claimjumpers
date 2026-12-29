@@ -158,7 +158,8 @@ pair_alliance_b`, alliances among simulated players and between two games; `chat
 an alliance's chat the same two ways, and `alliance_chat_screen --bots` and `pair_chat_screen_a pair_chat_screen_b` on the screen;
 `donations --bots` and `pair_donations_a pair_donations_b`, units given, the same, and `donations_screen --bots` and
 `pair_donations_screen_a pair_donations_screen_b` on the screen; `garrison_raid --bots` and `pair_garrison_a pair_garrison_b`, units given
-that defend; `pair_outage_a pair_outage_b`,
+that defend; `pair_war_a pair_war_b --bots`, a war between two alliances the games lead, as `war` and `war_screen` play one on the
+fake; `pair_outage_a pair_outage_b`,
 the same with the server killed at work on a request. It fails when a game does or the server logs an error.
 `test/net/test_loopback.gd` tests the server and its client in one process, on a port the system finds free,
 so the gate depends on no port in particular.

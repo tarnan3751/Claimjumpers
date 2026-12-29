@@ -6,6 +6,9 @@ extends HarnessScenario
 
 ## The longest anything is waited for, in frames.
 const FRAMES := 3000
+## How often something is asked for until it is so (_ask_until), and how long a simulated player waits at the most to ask to join.
+const ASKED_MOST := 40
+const ASKING_WAITS := 900
 const ARMY := {"ranger": 100, "brawler": 40, "jet_trooper": 20, "hover_tank": 5, "gunship": 2}
 
 var _ticket: Dictionary
@@ -103,6 +106,62 @@ func _fight_out(main: MainScript) -> void:
 	main.online.submit_attack(result)
 	await _until(main, func() -> bool: return not _outcome.is_empty(), "the attack settles")
 	say("%d stars, loot %s, %+d points" % [_outcome.get("stars", 0), _outcome.get("loot", {}), _outcome.get("points", 0)])
+
+
+## Asks for something until it is so: under faults an answer may be lost for good.
+func _ask_until(main: MainScript, ask: Callable, done: Callable, what: String) -> void:
+	for i: int in ASKED_MOST:
+		if done.call():
+			break
+		if main.online.is_online():
+			ask.call()
+		else:
+			main.online.wake()
+		await frames(1)
+		for frame: int in FRAMES:
+			if not main.online._busy:
+				break
+			await frames(1)
+	check(done.call(), what)
+
+
+## Syncs, one begun after now at the least, and all they lead to, until `done`.
+func _sync_until(main: MainScript, done: Callable, what: String) -> void:
+	main.online.mark_changed()
+	await _ask_until(main, func() -> void:
+		main.online.wake(), func() -> bool: return main.online.is_online() and not main.online._dirty and not main.online.wars.is_behind(), "in touch")
+	await _ask_until(main, func() -> void:
+		main.online.mark_changed()
+		main.online.wake(), done, what)
+
+
+## Founds the closed alliance `name` and takes in simulated players who ask, until it has `count` members. An alliance's id
+## follows from the request that founds it, and everything simulated players do in its wars from that id, so the requests are named
+## anew here: the client's own names are random, and every run would be another.
+func _fill_alliance(main: MainScript, name: String, count: int, emblem: Dictionary) -> void:
+	for res: String in main.catalog.resources:
+		main.state.resources[res] = main.state.capacity(res) / 2
+	await _until(main, func() -> bool: return not main.online._busy, "the client is done")
+	main.online._run_id = "founds-" + name
+	main.online._requests = 0
+	await _ask_until(main, func() -> void: main.online.found_alliance(name, "Active every day. War every weekend!", false, emblem),
+		func() -> bool: return main.online.alliance.get("role", -1) == AllianceRules.LEADER, "%s is founded" % name)
+	var id: String = main.online.alliance.get("alliance_id", "")
+	var members := func() -> int: return (main.online.alliance_seen(id).get("roster", []) as Array).size()
+	for i: int in 30:
+		if members.call() >= count:
+			break
+		advance(ASKING_WAITS)
+		await _sync_until(main, func() -> bool: return true, "a while later")
+		main.online.show_alliance(id)
+		await _until(main, func() -> bool: return not main.online._busy, "the alliance is looked at")
+		var asking: Array = main.online.alliance_seen(id).get("asking", [])
+		if not asking.is_empty():
+			main.online.accept_member(asking[0]["user_id"])
+			await _until(main, func() -> bool: return not main.online._busy, "one is answered")
+			main.online.show_alliance(id)
+			await _until(main, func() -> bool: return not main.online._busy, "and looked at")
+	check(members.call() == count, "with %d members" % members.call())
 
 
 ## Reads the league's board, on which this player and `other` are alone, each with the points the server has for them.

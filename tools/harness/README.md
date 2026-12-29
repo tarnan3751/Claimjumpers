@@ -156,6 +156,7 @@ tools/harness/run_pair.sh garrison_raid --bots                # those units defe
 tools/harness/run_pair.sh pair_garrison_a pair_garrison_b     # one gives, then attacks what it gave
 tools/harness/run_pair.sh pair_attack_a pair_attack_b         # two games, which meet there
 tools/harness/run_pair.sh pair_revenge_a pair_revenge_b       # one attacks, the other avenges it
+tools/harness/run_pair.sh pair_war_a pair_war_b --bots        # two alliances at war; it takes five members a side
 tools/harness/run_pair.sh pvp_core --bots --backend-faults seed=7,latency=5-40,fail=20,lose=10
 ```
 
@@ -197,6 +198,10 @@ both have the one battle.
 
 `pair_donations_screen_a` and `pair_donations_screen_b`: the same on two screens: one presses Request, the other gives through the sheet, the first one's card
 fills by itself, and an attack has the units on its deploy cards.
+
+`pair_war_a` and `pair_war_b` (`--bots`): each game leads an alliance that it fills to five with simulated players, both search for a war of five and
+meet at once. Each attacks the other's frozen base, with a new player's shield standing, and the other hears of it unasked, loses nothing
+and plays the battle again; the war ends with one result seen from two sides, and each is paid once.
 
 `pair_chat_a` and `pair_chat_b`: two in one alliance talk, each hearing the other as it is said; the server is killed and
 started again, and what the first one back says is there for the second; then the second's connection alone is gone
@@ -439,10 +444,17 @@ share). Then every state on a panel of its own that nobody answers, wide and at 
 question, a keyboard's room, and fifty members, whose nodes, draw calls and time go to the log; and a toast for every notice. About
 seventy screenshots, a minute and a half rendered.
 
-`scenarios/war_screen.gd` shows the war's page (`docs/reference/hud.md`, **War**) in every state on a panel of its own that nobody answers, wide and at 1280×720:
+`scenarios/war.gd` (headless, on the fake; again with `--backend-faults seed=4,fail=120,lose=120`) fights a war with the client alone (`docs/reference/online.md`,
+**Wars**): an alliance of five is filled and searches, an enemy is scouted in both phases, two attacks are fought by a script and settled and every
+refusal between them is met; the day passes by the hour, the score moving at the beats; the attacks on the player's own base are fetched and end on their
+hashes; and the bonus comes once, a client made anew included.
+
+`scenarios/war_screen.gd` first plays such a war by taps on a phone's screen (`docs/reference/hud.md`, **War**): the search, canceled and begun again, answered by the
+debug row's Skip war; Scout, the map and back; two attacks through it, a frozen garrison coming out of one, each result with its stars; a replay of a defense; and the end, its toast and the
+bonus in the stores. Then it shows the war's page in every state on a panel of its own that nobody answers, wide and at 1280×720:
 loading and failed, the sizes and the question before a war, a search, each phase and each end, for whoever may start one and whoever may not; every
 button's press and what it reads meanwhile; the countdown; what leaving, kicking and disbanding say with a war on; and thirty a side with the longest
-names and the tabs' longest counts, with no word cut but a name and the card its size. About fifty screenshots.
+names and the tabs' longest counts, with no word cut but a name and the card its size. About seventy screenshots, two minutes rendered.
 
 `scenarios/revenge.gd` avenges the raids of a day away, first by taps on a phone's screen with a notch
 (`docs/reference/hud.md`, **Battle log**): from the report to the log, whose cards have Revenge beside Replay; refused with

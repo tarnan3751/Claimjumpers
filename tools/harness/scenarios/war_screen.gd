@@ -1,6 +1,10 @@
 extends "res://tools/harness/scenarios/alliance_screen.gd"
-## Wars between alliances on the screen (docs/reference/hud.md, **War**): every state of the war's page on a panel of the
-## scenario's own that nobody answers, at a phone's size with a notch and on the narrowest screen, for whoever may start one
+## Wars between alliances on the screen (docs/reference/hud.md, **War**). First a war by taps, on the fake: the player, who
+## leads an alliance of five, starts a search and has the debug row's Skip war answer it; scouts an enemy while both prepare
+## and comes back to the war; and in the battle attacks two of them through the system map, each result with the stars it added.
+## The day passes, a defense is watched again, and the war ends with its bonus told once and in the stores.
+##
+## Then every state of the war's page on a panel of the scenario's own that nobody answers, at a phone's size with a notch and on the narrowest screen, for whoever may start one
 ## and whoever may not, up to thirty a side with the longest names and numbers, with what that costs.
 
 const Show := WarPage.Show
@@ -18,6 +22,8 @@ func run(main: MainScript) -> void:
 	await _in_step(main, "on the template base")
 	_words()
 	await wait_seconds(main, 2.6)
+	await _to(SIZES[0])
+	await _wages()
 	for size: Vector2i in SIZES:
 		await _to(size)
 		await _states("wide" if size == SIZES[0] else "narrow")
@@ -40,6 +46,291 @@ func _words() -> void:
 	var failed := {"state": AttackRules.EXPIRED, "stars": 0, "destruction": 0, "war": {"name": "Zedd", "gained": 0}}
 	check(OnlineText.war_outcome(failed).ends_with("\nNo stars") and OnlineText.war_outcome(failed.merged({"state": AttackRules.SETTLED}, true)).ends_with("\nNo new stars"),
 		"an attack that failed, and one that added none")
+
+
+# --- A war by taps ------------------------------------------------------------------------
+
+func _wars() -> Dictionary:
+	return _main.online.wars.state()
+
+
+func _page() -> WarPage:
+	return _panel.war()
+
+
+## Waits for a toast whose first line is that of `words`.
+func _told(words: String, what: String) -> void:
+	await _until(_main, func() -> bool: return _hud.toast_text().begins_with(words), "%s: %s" % [what, words])
+	say("toast: %s" % _hud.toast_text().replace("\n", " / "))
+
+
+## The war's page, opened as a player does.
+func _open_war() -> void:
+	await _open()
+	await _tap(_panel.tab_button(Page.WAR))
+	check(_panel.is_on_war(), "the war's page")
+
+
+func _skip(what: String, phase: String) -> void:
+	await _tap(_panel.close_button())
+	await _past_report()
+	await _tap(_hud.skip_war_button())
+	await _until(_main, func() -> bool: return _wars().get("phase") == phase, what)
+
+
+## When the search begins, however long the alliance took to fill: whom it meets and what they do follows from it.
+const SEARCHED := FROM + 220_000
+
+
+## How many of the bases attacked had a garrison that was seen to fight.
+var _garrisons: int = 0
+
+
+## With no panel over the base, the report of raids in the time that passed comes up; it is closed.
+func _past_report() -> void:
+	await wait_seconds(_main, 1.2)
+	if _hud.report().visible:
+		await _tap(_hud.report().close_button())
+
+
+func _wages() -> void:
+	say("-- a war by taps")
+	check(_hud.skip_war_button().is_visible_in_tree(), "the debug row has Skip war on the fake")
+	# One who has left is still paid by the war's result, which nobody tells them.
+	_main.alliances.tell_reward("a war of before", {"metal": 100}, {"metal": 100})
+	advance(AllianceLink.REWARD_WAITS)
+	await _told(OnlineText.WAR_PAID, "in no alliance, what a war paid is told by itself")
+	await _fill_alliance(_main, "The Night Foxes", 5, {"shape": 0, "color": 0})
+	advance(SEARCHED - now())
+	await _sync_until(_main, func() -> bool: return not _main.online.is_raided(), "the time until then has passed")
+	await _past_report()
+	await _tap(_hud.skip_war_button())
+	await _told(WarPage.NO_WAR, "nothing to skip")
+	await _open_war()
+	await _until(_main, func() -> bool: return _page().start_button().is_visible_in_tree(), "there is none, and one can be started")
+	check(not _page().size_button(5).disabled and _page().size_button(10).disabled, "with five")
+	await screenshot("play-none")
+	await _tap(_page().start_button())
+	await _tap(_panel.confirm_button())
+	await _until(_main, func() -> bool: return _page().cancel_button().is_visible_in_tree(), "searching")
+	await _tap(_page().cancel_button())
+	await _until(_main, func() -> bool: return _page().start_button().is_visible_in_tree() and not _panel.is_working(), "and not anymore")
+	await _tap(_page().start_button())
+	await _tap(_panel.confirm_button())
+	await _until(_main, func() -> bool: return _page().cancel_button().is_visible_in_tree(), "searching again")
+	await screenshot("play-searching")
+	await _skip("skipped to a match", WarRules.PREP)
+	await _told("War found!", "told")
+	await screenshot("play-found")
+
+	await _open_war()
+	await screenshot("play-prep")
+	var foe := await _look_at(4, "sheet-prep")
+	check(_main.system_map.sheet().shield_cost().begins_with(OnlineText.BATTLE_STARTS % "") and _main.system_map.sheet().attack_button().disabled, "not to be attacked yet: %s" % _main.system_map.sheet().shield_cost())
+	await _leave_map()
+	await _skip("skipped to the battle", WarRules.BATTLE)
+	await _told(OnlineText.WAR_BEGUN, "told")
+
+	await _open_war()
+	await screenshot("play-battle")
+	# The weakest, and one that has a garrison.
+	for place: int in [4, 1]:
+		for unit: String in _main.state.army:
+			_main.state.army[unit] = ARMY.get(unit, 0)
+			_main.state.unit_levels[unit] = _main.catalog.unit_max_level(unit)
+		await _in_step(_main, "the army is there")
+		await _attacks(place, place == 4)
+	check(_garrisons > 0, "%d of them had a garrison, which came out" % _garrisons)
+	check(_page().lines().has(OnlineText.attacks_left(0)), "both used: %s" % str(_page().lines()))
+	await screenshot("play-both-used")
+	foe = await _look_at(0, "sheet-none-left")
+	check(foe != "" and _main.system_map.sheet().shield_cost() == OnlineText.attacks_left(0) and _main.system_map.sheet().attack_button().disabled, "a look alone at the rest")
+	await _leave_map()
+
+	advance(int(_wars()["war"]["ends_at"]) - now() - 60)
+	for i: int in 40:
+		if not (_wars()["war"]["defenses"] as Array).is_empty() and _wars()["war"]["mine"]["roster"].size() == 5:
+			break
+		_main.online.mark_changed()
+		_main.online.wake()
+		await frames(30)
+	check(not (_wars()["war"]["defenses"] as Array).is_empty(), "the player's base was attacked")
+	await _crossed()
+	await _tap(_page().list_button(Show.DEFENSES))
+	await screenshot("play-defenses")
+	var defense: Dictionary = _wars()["war"]["defenses"][0]
+	await _tap(_page().row_button(defense["attack_id"]))
+	await _until(_main, func() -> bool: return _main.battle != null, "which is shown again")
+	if _main.battle != null:
+		await wait_seconds(_main, 1.0)
+		await screenshot("play-replay")
+		_main.battle.speed = 2
+		_main.battle.frame_step = 0.1
+		while not _main.battle_hud.is_result_open():
+			await frames(1)
+		check(_main.battle.ended_as_fought(), "to the same end")
+		await _tap(_main.battle_hud.return_button())
+	await _until(_main, func() -> bool: return _main.battle == null and _panel.is_visible_in_tree(), "back on the war")
+
+	for res: String in _main.catalog.resources:
+		_main.state.resources[res] = 0
+	await _in_step(_main, "the stores are empty")
+	var rewards := [0]
+	_main.online.base_events.connect(func(events: Array) -> void:
+		rewards[0] += events.filter(func(event: Dictionary) -> bool: return event["op"] == "war_reward").size())
+	await _tap(_panel.close_button())
+	await _past_report()
+	await _tap(_hud.skip_war_button())
+	await _until(_main, func() -> bool: return _wars().get("phase") == WarRules.ENDED, "skipped to the end")
+	var war: Dictionary = _wars()["war"]
+	await _told(OnlineText.WAR_OVER[war["result"]], "told once the bonus is in")
+	check(rewards[0] == 1, "paid once")
+	for res: String in war["reward"]:
+		check(_main.state.resources[res] >= int(war["reward"][res]), "%d %s are in the stores" % [war["reward"][res], res])
+	await screenshot("play-over")
+	await _open_war()
+	await screenshot("play-ended")
+	await _tap(_panel.close_button())
+	await wait_seconds(_main, 2.6)
+
+
+## The battle to its result; with a frozen garrison, that it is nowhere to be seen until it comes out, and a look at it fighting.
+func _to_the_end(view: BattleView, place: int) -> void:
+	var is_early := false
+	var has_shot := false
+	while not _main.battle_hud.is_result_open():
+		await frames(1)
+		if view.garrison == null:
+			continue
+		is_early = is_early or view.garrison.drawn() > view.sim.garrison_count()
+		var fighting := _fighting(view)
+		if not has_shot and fighting != 0:
+			has_shot = true
+			_garrisons += 1
+			var size := _main.camera.size
+			var focus := _main.camera.focus
+			view.speed = 0
+			zoom_to(_main, 16.0, view.garrison.aim_point(fighting))
+			await frames(4)
+			await screenshot("garrison-%d" % place)
+			_main.camera.size = size
+			_main.camera.nudge(focus - _main.camera.focus)
+			view.speed = 2
+	if view.garrison != null:
+		check(not is_early, "the base's garrison shows only once it is out; %d came" % view.sim.garrison_count())
+
+
+## One of the garrison that is firing, 0 for none.
+func _fighting(view: BattleView) -> int:
+	for id: int in range(BattleSim.GARRISON_IDS + 1, BattleSim.GARRISON_IDS + view.sim.garrison_count() + 1):
+		if view.sim.unit_state(id) == BattleArmy.ATTACKING:
+			return id
+	return 0
+
+
+## Two things asked for at once: the map opens over a replay still to come, which is then not shown. Another player's attack
+## refused on that map is not the war's. And a battle of the log's that comes while the war's page shows is none of a war's.
+func _crossed() -> void:
+	say("-- a base looked at, and a replay asked for meanwhile")
+	await _until(_main, func() -> bool: return not _main.online._busy, "the client is done")
+	var map := _main.system_map
+	var foe: String = _wars()["war"]["theirs"]["roster"][0]["user_id"]
+	set_faults(_main, FaultPlan.parse(SLOW))
+	await _tap(_page().row_button(foe))
+	await _tap(_page().list_button(Show.DEFENSES))
+	var defense: String = _wars()["war"]["defenses"][0]["attack_id"]
+	await _tap(_page().row_button(defense))
+	check(_main._fetching == defense and not map.is_open(), "both are on their way")
+	await _until(_main, func() -> bool: return map.is_open(), "the map opens")
+	await _until(_main, func() -> bool: return _main._fetching == "", "and the replay has come")
+	await frames(5)
+	check(_main.battle == null and map.is_open(), "which does not open over it")
+	set_faults(_main, FaultPlan.new())
+	await _until(_main, func() -> bool: return map.is_sheet_open() and not map.view().is_changing(), "the base's sheet")
+
+	map.deselect()
+	_main._set_setting_off("p:somebody")
+	_main._on_attack_failed(Matchmaking.ERR_SHIELDED)
+	check(map.is_open() and _main._aimed.get("user_id") == foe and _main._setting_off == "", "another player's refused attack leaves the map open, and the war's base on it")
+	await _leave_map()
+
+	var fought := func() -> Array: return _main.online.battle_log.filter(func(entry: Dictionary) -> bool: return entry.get("battle_rules") == _main.battle_rules)
+	if fought.call().is_empty():
+		_main.online.raid_me()
+		await _until(_main, func() -> bool: return not fought.call().is_empty(), "a raid, as the day had none")
+	var battles: Array = fought.call()
+	check(not battles.is_empty(), "the log has a battle of the day's")
+	if battles.is_empty():
+		return
+	await _tap(_panel.close_button())
+	await _past_report()
+	await _tap(_hud.log_button())
+	await wait_seconds(_main, Hud.MENU_OPEN_SECONDS)
+	var at := _hud.battle_log().rows().find_custom(func(row: BattleLogRow) -> bool: return row.attack_id == battles[0]["attack_id"])
+	set_faults(_main, FaultPlan.parse(SLOW))
+	await _tap(_hud.battle_log().replay_button(at))
+	_hud.alliance_button().pressed.emit()
+	await _tap(_panel.tab_button(Page.WAR))
+	check(_main._fetching != "" and _panel.is_on_war(), "a replay of the log's is on its way on the war's page")
+	await _until(_main, func() -> bool: return _main._fetching == "", "and has come")
+	set_faults(_main, FaultPlan.new())
+	await frames(5)
+	check(_main.battle == null or not _main.battle.war, "it is no war's")
+	if _main.battle != null:
+		await _tap(_main.battle_hud.end_button())
+		await _until(_main, func() -> bool: return _main.battle == null, "left")
+	if _hud.is_log_open():
+		_hud.battle_log().closed.emit()
+		await wait_seconds(_main, Hud.MENU_CLOSE_SECONDS)
+	check(_panel.is_on_war() and _panel.is_visible_in_tree(), "back on the war")
+
+
+## A row's button pressed: the map opens on that base's sheet. Their id.
+func _look_at(place: int, shot: String) -> String:
+	var foe: Dictionary = _wars()["war"]["theirs"]["roster"][place]
+	_page().list().scroller().ensure_control_visible(_page().row_button(foe["user_id"]))
+	await frames(3)
+	await _tap(_page().row_button(foe["user_id"]))
+	var map := _main.system_map
+	await _until(_main, func() -> bool: return map.is_open() and map.is_sheet_open() and not map.sheet().is_waiting() and not map.view().is_changing(),
+		"the map opens on %s" % foe["name"])
+	check(map.sheet().target().id == RaidTargets.player_id(foe["user_id"]) and map.sheet().loot_line().text == "No loot", "their base, with nothing to take")
+	await wait_seconds(_main, 1.0)
+	await screenshot(shot)
+	return foe["user_id"]
+
+
+func _leave_map() -> void:
+	_main.system_map.leave()
+	await _until(_main, func() -> bool: return not _main.system_map.is_open(), "the map closes")
+	await frames(3)
+	check(_panel.is_on_war() and _panel.is_visible_in_tree(), "back on the war")
+
+
+func _attacks(place: int, is_first: bool) -> void:
+	await _look_at(place, "sheet-%d" % place)
+	var sheet := _main.system_map.sheet()
+	check(sheet.shield_cost() == OnlineText.attacks_left(2 if is_first else 1) and not sheet.attack_button().disabled, "it can be attacked: %s" % sheet.shield_cost())
+	await _tap(sheet.attack_button())
+	await _until(_main, func() -> bool: return _main.battle != null, "the battle opens")
+	if _main.battle == null:
+		return
+	var view: BattleView = _main.battle
+	view.script_commands(Array(ScriptedAttack.commands(_main.catalog, view.battle_setup, "waves", 3), TYPE_DICTIONARY, &"", null))
+	await wait_seconds(_main, 1.5)
+	await screenshot("battle-%d" % place)
+	view.speed = 2
+	view.frame_step = 0.1
+	await _to_the_end(view, place)
+	await _until(_main, func() -> bool: return _main.battle_hud.result_note_text().begins_with("War attack: "), "its result: %s" % _main.battle_hud.result_note_text())
+	await wait_seconds(_main, 0.5)
+	await screenshot("result-%d" % place)
+	await _tap(_main.battle_hud.return_button())
+	await _until(_main, func() -> bool: return _main.battle == null, "left")
+	await frames(3)
+	check(_panel.is_on_war() and _panel.is_visible_in_tree() and not _main.system_map.is_open(), "back on the war")
+	var foe: Dictionary = _wars()["war"]["theirs"]["roster"][place]
+	await _until(_main, func() -> bool: return _page().row_button(foe["user_id"]) != null and _page().row_button(foe["user_id"]).text == WarPage.ATTACKED, "whose page has it")
 
 
 # --- Every state, on a panel that nobody answers -------------------------------------------
@@ -174,6 +465,10 @@ func _states(where: String) -> void:
 
 	await _questions(battle)
 	await _fullest_war(where)
+	_panel._go(Page.WAR)
+	_panel.set_standing("me", {}, [])
+	check(_panel.page() == Page.FIND and not _panel.tab_button(Page.WAR).visible and not page.is_visible_in_tree(), "out of the alliance, its war goes with it")
+	_panel.show_war({})
 	_panel.queue_free()
 	_panel = own
 

@@ -104,8 +104,12 @@ func _by_taps() -> void:
 	await frames(2)
 	check(_log.revenge_button(0).text == BattleLog.LOADING and _log.revenge_button(0).disabled, "the raider is being looked at")
 	await screenshot("log-looking")
+	await _tap(_log.replay_button(0))
+	check(_main._fetching == row.attack_id, "and a replay is asked for meanwhile")
 	var map: SystemMap = _main.system_map
 	await _until(_main, func() -> bool: return map.is_open(), "the map opens")
+	await _until(_main, func() -> bool: return _main._fetching == "", "and the replay has come")
+	check(_main.battle == null, "which does not open over it")
 	set_faults(_main, FaultPlan.new())
 	await _until(_main, func() -> bool: return map.is_sheet_open() and not map.sheet().is_waiting() and not map.view().is_changing(), "on the raider's sheet")
 	check(map.sheet().target().id == RaidTargets.player_id(row.opponent), "the raider's: %s" % map.sheet().target().name)
