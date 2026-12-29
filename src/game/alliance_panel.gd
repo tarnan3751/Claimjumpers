@@ -3,7 +3,7 @@ extends ColorRect
 ## The alliance (docs/reference/hud.md, **Alliance**): a card in the middle of the screen over the dimmed base, as the
 ## league's is. At its left the alliance it is about, its emblem, name, numbers and description, with what the player can
 ## do about it, or, for one in none, what an alliance needs. At its right, by tabs: for a player in none, the alliances
-## to be found, those asked to join, and the form to found one; in one, its members, its chat, and those who ask to join, for
+## to be found, those asked to join, and the form to found one; in one, its members, its war, its chat, and those who ask to join, for
 ## its leader and officers. Its settings, for its leader, are opened by a button over Leave, beside what they change, as the
 ## tabs' row has no room for them. A row of an alliance opens it in the tabs' place, with Back.
 ##
@@ -29,13 +29,18 @@ signal chat_read
 ## Units to be asked for; and to be given for the request `user_id` made at `asked_at`.
 signal units_asked
 signal units_given(user_id: String, asked_at: int, units: Dictionary)
+## On the war's page: the state read again, a base of the other side's to be looked at (OnlineShapes.WAR_BASE), and a defense
+## (WAR_DEFENSE) to be shown again.
+signal wanted_war
+signal base_pressed(base: Dictionary)
+signal replay_pressed(defense: Dictionary)
 ## Retry with no session.
 signal wanted_session
 signal closed
 ## Any of its buttons, for its sound; `is_tab`, one that only turns to something else.
 signal pressed(is_tab: bool)
 
-enum Page { FIND, ASKED, FOUND, VIEW, MEMBERS, REQUESTS, SETTINGS, CHAT }
+enum Page { FIND, ASKED, FOUND, VIEW, MEMBERS, REQUESTS, SETTINGS, CHAT, WAR }
 
 ## Reaches past the safe area it is laid out in, to the screen's edges.
 const OVERSCAN := 400.0
@@ -62,7 +67,7 @@ const CONFIRM_WIDTH := 620.0
 const CONFIRM_BUTTON := Vector2(240, 72)
 ## The room kept between a field and a phone's keyboard under it.
 const KEYBOARD_GAP := 24.0
-const TABS := {Page.FIND: "Find", Page.ASKED: "Requests", Page.FOUND: "Create", Page.MEMBERS: "Members", Page.CHAT: "Chat", Page.REQUESTS: "Requests",
+const TABS := {Page.FIND: "Find", Page.ASKED: "Requests", Page.FOUND: "Create", Page.MEMBERS: "Members", Page.WAR: "War", Page.CHAT: "Chat", Page.REQUESTS: "Requests",
 	Page.SETTINGS: "Settings"}
 const ROLES: Array[String] = ["Leader", "Officer", "Member"]
 const LOADING := "Loading..."
@@ -73,11 +78,16 @@ const NOBODY_ASKS := "No join requests"
 const FAILED := "Couldn't load alliances"
 const FAILED_ONE := "Couldn't load the alliance"
 const GIVEN := "Units donated"
+const WAR_RECORD := "Wars: %d won, %d lost, %d drawn"
+## What more a question says while a war is on, for leaving, putting somebody out and ending the alliance.
+const LEAVE_IN_WAR := "You won't be able to attack in this war."
+const KICK_IN_WAR := "They won't be able to attack in this war."
+const DISBAND_IN_WAR := "Your alliance will lose the war."
 const ALONE := "You're not in an alliance.\n\nJoin one or create your own."
 ## What a button reads while its thing is done.
 const WORKING := {"join": "Joining...", "ask": "Requesting...", "cancel": "Canceling...", "leave": "Leaving...", "found": "Creating...",
 	"settings": "Saving...", "accept": "Accepting...", "decline": "Declining...", "kick": "Kicking...", "promote": "Promoting...",
-	"demote": "Demoting...", "lead": "Promoting..."}
+	"demote": "Demoting...", "lead": "Promoting...", "start": "Starting..."}
 
 var _catalog: Catalog
 var _me: String = ""
@@ -125,6 +135,7 @@ var _name: Label
 var _points: Label
 var _count: Label
 var _who: Label
+var _wars: Label
 var _about: Label
 var _join: Button
 var _settings_gap: Control
@@ -140,6 +151,11 @@ var _search_button: Button
 var _lists: Dictionary[Page, AllianceList] = {}
 var _forms: Dictionary[Page, AllianceForm] = {}
 var _chat: ChatPage
+var _war: WarPage
+## How the alliance stands with wars, as the client has it (OnlineWars.state), and why that could not be read, "" while it is
+## waited for.
+var _war_state: Dictionary = {}
+var _war_failure: String = ""
 var _gift: GiftSheet
 var _pictures: ModelPreview
 ## The room as the client has it (OnlineChat): its lines, how many are unread and whether it is open.
@@ -158,8 +174,9 @@ var _confirm_no: Button
 var _confirming: Dictionary = {}
 
 
-## Call once, inside the HUD's theme; `pictures` the HUD's, of the units.
-func setup(catalog: Catalog, pictures: ModelPreview) -> void:
+## Call once, inside the HUD's theme; `pictures` the HUD's, of the units; `battle_rules` the stamp of today's rules, by which
+## a battle can be shown again.
+func setup(catalog: Catalog, pictures: ModelPreview, battle_rules: String = "") -> void:
 	_catalog = catalog
 	_pictures = pictures
 	color = BattleHud.BACKDROP
@@ -180,6 +197,7 @@ func setup(catalog: Catalog, pictures: ModelPreview) -> void:
 	var columns := box(_card, HBoxContainer.new(), COLUMN_GAP)
 	_build_left(columns)
 	_build_right(columns)
+	_war.set_battle_rules(battle_rules)
 	_build_confirm()
 	_gift = GiftSheet.new()
 	add_child(_gift)
@@ -190,7 +208,7 @@ func setup(catalog: Catalog, pictures: ModelPreview) -> void:
 		var request := _gift.request()
 		units_given.emit(request["user_id"], request["asked_at"], units))
 	for each: Node in find_children("*", "Button", true, false):
-		_heard(each as Button, _tabs.values().has(each) or each == _back_button)
+		_heard(each as Button, _tabs.values().has(each) or each == _back_button or _war.list_buttons().has(each))
 	visible = false
 	set_process(false)
 
@@ -331,6 +349,34 @@ func gift_failed(user_id: String, asked_at: int, why: String) -> bool:
 	return true
 
 
+## How the player's alliance stands with wars (OnlineWars.state), {} while that is not known.
+func show_war(state: Dictionary) -> void:
+	_war_state = state
+	_war_failure = ""
+	_render()
+
+
+## The state was not read, for `why` in words; one there is stays.
+func show_war_failed(why: String) -> void:
+	_war_failure = why
+	_render()
+
+
+func _render_war() -> void:
+	_war.visible = _page == Page.WAR and not _is_stopped
+	if not _war.visible:
+		return
+	_war.show_state(_war_state, _no_session if _no_session != "" else _war_failure, _me, _role() <= AllianceRules.OFFICER,
+		int(_views.get(_own["alliance_id"], _own)["members"]))
+	_war.tick(_now)
+
+
+## The war there is until its last attack may begin, {} for none; or, with `to_the_end`, until its result is in.
+func _war_on(to_the_end: bool = false) -> Dictionary:
+	var phase: String = _war_state.get("phase", "")
+	return _war_state["war"] if phase == WarRules.PREP or phase == WarRules.BATTLE or to_the_end and phase == WarRules.COUNTING else {}
+
+
 ## The line typed is on its way: the field is empty for the next.
 func line_taken() -> void:
 	_chat.clear_field()
@@ -341,6 +387,8 @@ func tick(now: int) -> void:
 	_now = now
 	if _chat.is_visible_in_tree():
 		_chat.tick(now)
+	if _war.is_visible_in_tree():
+		_war.tick(now)
 	# The requests are told of as they change, and not as their time runs out.
 	var chosen := _gift.request()
 	if not chosen.is_empty() and not _gift.is_giving() and int(chosen["until"]) <= now:
@@ -411,6 +459,8 @@ func _go(page: Page) -> void:
 	_let_go_of_field()
 	if page == Page.SETTINGS:
 		_forms[page].fill(_own)
+	elif page == Page.WAR:
+		_war.open()
 	_ask_for_page()
 	_render()
 
@@ -430,6 +480,10 @@ func _ask_for_page() -> void:
 			wanted_view.emit(_viewed["alliance_id"])
 		Page.MEMBERS, Page.REQUESTS:
 			wanted_view.emit(_own["alliance_id"])
+		Page.WAR:
+			_war_failure = ""
+			_render_war()
+			wanted_war.emit()
 
 
 func _ask_search(name: String) -> void:
@@ -464,6 +518,7 @@ func _render() -> void:
 	for page: Page in _forms:
 		_forms[page].visible = page == _page and not _is_stopped
 	_render_chat()
+	_render_war()
 	if _is_stopped or _page != Page.CHAT:
 		_gift.close()
 	_search_row.visible = _page == Page.FIND and not _is_stopped
@@ -495,6 +550,10 @@ func _render_left() -> void:
 	_points.text = "%s points" % Format.amount(int(numbers["points"]))
 	_count.text = "%d of %d members" % [int(numbers["members"]), int(numbers["max_members"])]
 	_who.text = "Open to everyone" if (_is_own_open if is_own else bool(alliance["open"])) else "Request only"
+	var record: Dictionary = view.get("wars", {})
+	_wars.visible = not record.is_empty()
+	if _wars.visible:
+		_wars.text = WAR_RECORD % [int(record["won"]), int(record["lost"]), int(record["drawn"])]
 	_about.text = RaidTargets.one_line(alliance["description"])
 	var has_asked := _requests.has(alliance["alliance_id"])
 	_join.visible = not is_own
@@ -522,7 +581,7 @@ func _render_tabs() -> void:
 		match page:
 			Page.FIND, Page.FOUND, Page.ASKED:
 				tab.visible = not is_in
-			Page.MEMBERS, Page.CHAT:
+			Page.MEMBERS, Page.WAR, Page.CHAT:
 				tab.visible = is_in
 			Page.REQUESTS:
 				tab.visible = is_in and _role() <= AllianceRules.OFFICER
@@ -633,6 +692,8 @@ func _ask_first(title: String, words: String, yes: String, still: Callable, butt
 	_confirm_words.text = words
 	_confirm_yes.visible = yes != ""
 	_confirm_yes.text = yes
+	# A war is begun and not something ended, as all else that is asked about.
+	_confirm_yes.theme_type_variation = &"CommitButton" if action == "war_start" else &"EndButton"
 	_confirm_no.text = "Cancel" if yes != "" else "Close"
 	_confirm.visible = true
 
@@ -660,17 +721,23 @@ func _on_leave() -> void:
 	var is_open := _is_own_open
 	# Each question is about one way of leaving: another role, or company, makes it another, and so does, for one who can come
 	# back, another way of joining.
+	var war := _war_on(is_alone)
+	var more := "" if war.is_empty() else DISBAND_IN_WAR if is_alone else LEAVE_IN_WAR if war["in_war"] else ""
 	var still := func() -> bool: return _own.get("alliance_id") == id and _role() == role and _is_alone() == is_alone \
-		and (role == AllianceRules.LEADER or _is_own_open == is_open)
+		and (role == AllianceRules.LEADER or _is_own_open == is_open) and _war_on(is_alone).is_empty() == war.is_empty()
 	if role != AllianceRules.LEADER:
-		_ask_first("Leave %s?" % name_text, "You can rejoin later." if is_open else "You'll need to request to join again.",
+		_ask_first("Leave %s?" % name_text, _with("You can rejoin later." if is_open else "You'll need to request to join again.", more),
 			"Leave", still, _leave, "leave", "leave", [])
 	elif not is_alone:
 		_ask_first("Can't leave %s yet" % name_text, "Make an officer the leader first. No officers yet? Promote a member.", "",
 			still, _leave, "leave", "leave", [])
 	else:
-		_ask_first("Disband %s?" % name_text, "You're the only member, so leaving disbands it. The creation cost isn't refunded.", "Disband",
+		_ask_first("Disband %s?" % name_text, _with("You're the only member, so leaving disbands it. The creation cost isn't refunded.", more), "Disband",
 			still, _leave, "leave", "leave", [])
+
+
+static func _with(words: String, more: String) -> String:
+	return "%s %s" % [words, more] if more != "" else words
 
 
 ## Whether the player is the only member of their alliance, by its members as last seen.
@@ -717,8 +784,16 @@ func _on_member_action(what: String, member: Dictionary, button: Button) -> void
 				"Make leader", still, button, what, "set_role", [user, AllianceRules.LEADER])
 		"kick":
 			var is_open := _is_own_open
-			_ask_first("Kick %s?" % name_text, "They can rejoin later." if is_open else "They'll need to request to join again.", "Kick",
-				func() -> bool: return still.call() and _is_own_open == is_open, button, what, "kick", [user])
+			var fights := _fights(user)
+			_ask_first("Kick %s?" % name_text, _with("They can rejoin later." if is_open else "They'll need to request to join again.",
+				KICK_IN_WAR if fights else ""), "Kick",
+				func() -> bool: return still.call() and _is_own_open == is_open and _fights(user) == fights, button, what, "kick", [user])
+
+
+## Whether `user_id` is on the alliance's side of a war that is on.
+func _fights(user_id: String) -> bool:
+	var war := _war_on()
+	return not war.is_empty() and (war["mine"]["roster"] as Array).any(func(base: Dictionary) -> bool: return base["user_id"] == user_id)
 
 
 # --- Rows ---------------------------------------------------------------------------
@@ -832,16 +907,20 @@ func _chevron(cells: Control) -> void:
 	cells.add_child(icon)
 
 
-## A label cut with an ellipsis at its cell's width, or, with none, taking the room that is left.
 func _cell(parent: Control, text: String, variation: StringName, width: float) -> Label:
-	var cell := label(parent, text, variation)
-	cell.custom_minimum_size.x = width
-	cell.clip_text = true
-	cell.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	cell.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return cell(parent, text, variation, width)
+
+
+## A label cut with an ellipsis at its cell's width, or, with none, taking the room that is left.
+static func cell(parent: Control, text: String, variation: StringName, width: float) -> Label:
+	var words := label(parent, text, variation)
+	words.custom_minimum_size.x = width
+	words.clip_text = true
+	words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if width == 0.0:
-		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	return cell
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return words
 
 
 # --- Typing -------------------------------------------------------------------------
@@ -909,6 +988,10 @@ func form(of: Page) -> AllianceForm:
 
 func chat() -> ChatPage:
 	return _chat
+
+
+func war() -> WarPage:
+	return _war
 
 
 func gift() -> GiftSheet:
@@ -984,6 +1067,8 @@ func _build_left(parent: Control) -> void:
 	_points = label(_left, "", &"BattleFigure")
 	_count = label(_left, "", &"InfoDetail")
 	_who = label(_left, "", &"InfoDetail")
+	_wars = label(_left, "", &"InfoDetail")
+	_wars.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	Hud.spacer(_left, Vector2(0, 6))
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1075,9 +1160,30 @@ func _build_right(parent: Control) -> void:
 		pressed.emit(false)
 		_let_go_of_field()
 		_gift.open(request))
+	_build_war(column)
 	for field: Control in [_chat.field(), _search_field, _forms[Page.FOUND].name_field(), _forms[Page.FOUND].text_field(), _forms[Page.SETTINGS].text_field()]:
 		field.focus_entered.connect(_on_field_focus.bind(true))
 		field.focus_exited.connect(_on_field_focus.bind(false))
+
+
+func _build_war(column: Control) -> void:
+	_war = WarPage.new(_catalog)
+	_war.visible = false
+	column.add_child(_war)
+	for button_there: Button in [_war.start_button(), _war.cancel_button()]:
+		_acting(button_there)
+	_war.retry_pressed.connect(_on_retry)
+	_war.started.connect(func(size: int) -> void:
+		_ask_first(WarPage.ASK_TITLE % [size, size], WarPage.ASK_WORDS % size, WarPage.START,
+			func() -> bool: return _page == Page.WAR and _role() <= AllianceRules.OFFICER and [WarRules.NONE, WarRules.ENDED].has(_war_state.get("phase")),
+			_war.start_button(), "start", "war_start", [size]))
+	_war.canceled.connect(func() -> void: _do(_war.cancel_button(), "cancel", "war_cancel", []))
+	_war.base_pressed.connect(func(base: Dictionary) -> void:
+		pressed.emit(false)
+		base_pressed.emit(base))
+	_war.replay_pressed.connect(func(defense: Dictionary) -> void:
+		pressed.emit(false)
+		replay_pressed.emit(defense))
 
 
 ## Retry: a session first, when there is none, and then what the page shows.

@@ -76,6 +76,18 @@ const REASONS := {
 	"not_enough_units": "Not enough units",
 	"units_in_battle": "Those units are in battle",
 	"gift_on_its_way": "Still sending your last donation",
+	"no_war": "War not found",
+	"war_open": "Your alliance is already in a war",
+	"already_searching": "Already searching for a war",
+	"not_searching": "Search already ended",
+	"bad_war_size": "Choose another war size",
+	"not_enough_members": "Not enough members",
+	"not_in_war": "You're not in this war",
+	"war_not_begun": "Battle Day hasn't started yet",
+	"war_over": "War ended",
+	"no_such_base": "That base isn't in this war",
+	"already_attacked": "You already attacked this base",
+	"no_attacks_left": "No attacks left",
 }
 
 ## What others have done to the player's alliance or to them in it, by the notice (AllianceRules.TOLD_*), with the
@@ -92,6 +104,9 @@ const NEWS := {
 
 ## How many kinds of a gift's units are named.
 const GIFT_KINDS := 3
+
+## How long until a war's battle begins, on its page, on the sheet of one of its bases and in the news of a match.
+const BATTLE_STARTS := "Battle starts in %s"
 
 ## Why the sync has stopped, for the system map's chip: what happened, in STOPPED's words or STOPPED_ELSE, and
 ## that the game goes on (STOPPED_STILL).
@@ -124,6 +139,11 @@ static func news(kind: String, name: String) -> String:
 static func asking(names: PackedStringArray) -> String:
 	var first := RaidTargets.one_line(names[0])
 	return "%s wants to join your alliance" % first if names.size() == 1 else "%s and %d more want to join" % [first, names.size() - 1]
+
+
+## How many attacks the player has left in a war.
+static func attacks_left(count: int) -> String:
+	return "%d attacks left" % count if count > 1 else "1 attack left" if count == 1 else REASONS[WarRules.ERR_NONE_LEFT]
 
 
 ## Why units were not asked for or given: the request there is none of is the one for units.

@@ -4253,7 +4253,7 @@ func _build_alliance() -> void:
 	_alliance = AlliancePanel.new()
 	_base.add_child(_alliance)
 	if not _catalog.online.is_empty():
-		_alliance.setup(_catalog, _preview)
+		_alliance.setup(_catalog, _preview, battle_rules)
 		_alliance.gift().wanted_pictures.connect(_want_pictures)
 	_alliance.visible = false
 	_alliance.closed.connect(func() -> void:

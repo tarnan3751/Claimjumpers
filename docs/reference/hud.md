@@ -1073,7 +1073,7 @@ battle that opens hides it. The rows are built when a board comes or a tab is ch
 
 `AlliancePanel` (`alliance_panel.gd`): a floating panel of the league's size and place over the dimmed screen, which stops
 every touch. At its left, 300 wide, the alliance it is about: its emblem, name, points, members of how many, "Open to everyone" or
-"Request only", and description (which scrolls when it is long), with what the player can do about it at the foot, for its leader Settings over Leave; for a player in none,
+"Request only", its wars once it has fought one ("Wars: 12 won, 8 lost, 2 drawn"), and description (which scrolls when it is long), with what the player can do about it at the foot, for its leader Settings over Leave; for a player in none,
 two lines that say so, and that a Beacon is needed while there is none. At its right the tabs and one page (`Page`):
 
 | Page | For | What |
@@ -1082,6 +1082,7 @@ two lines that say so, and that a Beacon is needed while there is none. At its r
 | Requests | in none | Those the player has asked to join, their number on the tab. |
 | Create | in none | The form: name, description, emblem (a button each for its symbol and its color), the join type ("Open" or "Request only"), the cost, and Create. |
 | Members | a member | The roster: role, name, Command Center, points; the player's own row in yellow. A row with something to be done to it has a chevron and opens it under itself: Promote, Demote, Make leader, Kick. |
+| War | a member | The alliance's war (**War**, below). |
 | Chat | a member | The alliance's room (**Chat**, below), its unread lines' number on the tab. The panel opens here when there are any, or a request the player can donate to. |
 | Requests | an officer, the leader | Those who ask, their number on the tab, each with Decline and Accept. |
 | Settings | the leader | The description and the join type, and Save. Opened by a button at the left, over Leave (250×56), and not by a tab: the row has 708 px, which the tabs with their longest counts fill. |
@@ -1135,6 +1136,23 @@ With a hundred lines waiting unsaid no more is taken, and a toast says "Too many
 
 A full room of the longest lines opens in 5 to 6 ms; the frames after, until all hundred rows are there, take 16 at most, on the development Mac. They are 600 nodes and 8 draw calls.
 
+**War** (`WarPage`, `war_page.gd`): how the alliance stands with wars, in the shape of `OnlineShapes.WAR_STATE`, which is all it knows. By its phase:
+
+| Phase | What shows |
+| --- | --- |
+| none | To the leader and officers the sizes there are, those with too few members disabled and the largest of the rest chosen, and Start war, which asks first; under the smallest size how many members it takes. To a member that there is none and who can start one. |
+| searching | The size, and Cancel for the leader and officers. |
+| prep, battle, counting | Over the lists both sides, name, emblem and, from the battle on, stars and destruction (of the whole side, to a decimal, as it breaks a tie), and between them the phase, the time left and the attacks the player has left, or that they are not in this war. |
+| ended | The same with the result on a strip in the look of a battle's (yellow, red, paper) and the player's reward on chips. New war, for the leader and officers, opens the sizes, or how many members it takes, with Back to the war there is. |
+
+- **The lists**, by three buttons: Enemies, the best result against each base and Scout, Attack or a disabled "Attacked"; Our team, the attacks each has used and the
+  stars they earned, the player's own in yellow; Defenses, once there are any, with their number: who, the result, how long ago, and Replay, or the Battle log's "Older game / version" on its red strip when other rules fought it, or nothing in its place when nobody was deployed.
+  They are `AllianceList` rows on the league's rows' boxes, built only when what they show changes, and turned to from their top. A second moves the countdown and the "ago" words alone.
+- A base being looked at (`set_looking`) and a defense being fetched (`set_fetching`) read "LOADING..." on their buttons.
+- Leave, Kick and Disband say one sentence more in their questions while a war is on. A war's own question confirms in the yellow of a commitment, not in red.
+
+A side of thirty is built in 7 ms on the development Mac; shown the same again, 0.2 ms.
+
 **Units** asked for and given, in the chat (`OnlineClient.donations`; `online-rules.md`, **Donations**).
 
 - **Request**, a paper button with the units' mark between the field and Send, asks at once and reads "SENDING..." meanwhile. Dim, a press says why
@@ -1172,7 +1190,7 @@ signals come, calls the client for what the panel asks, sets the badges, hands o
 open panel, at each change of how they stand, which is how the badge knows who asks; one who takes a request back tells nobody, so the count can be behind until the next look.
 
 Fifty members with the longest names add about 500 nodes and 73 draw calls, built in 17 to 34 ms on the development Mac; shown the same again, 0.1 ms.
-Queries: `Hud.alliance_button()`, `alliance_badge()`, `alliance_donate_badge()` and `alliance()`, whose own are `card()`, `page()`, `tab_button(page)`, `list(page)`, `form(page)`, `chat()`, `gift()`,
+Queries: `Hud.alliance_button()`, `alliance_badge()`, `alliance_donate_badge()` and `alliance()`, whose own are `card()`, `page()`, `tab_button(page)`, `list(page)`, `form(page)`, `chat()`, `war()` (the `WarPage`: `list()`, `list_button(show)`, `size_button(size)`, `start_button()`, `back_button()`, `cancel_button()`, `new_button()`, `row_button(key)`, `lines()`), `gift()`,
 `search_field()`, `search_button()`, `back_button()`, `close_button()`, `join_button()`, `leave_button()`, `note()`,
 `confirm_words()`, `confirm_button()`, `decline_button()`, `waiting()` and `is_working()`; the chat's `pill()` among its own.
 

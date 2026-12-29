@@ -439,6 +439,11 @@ share). Then every state on a panel of its own that nobody answers, wide and at 
 question, a keyboard's room, and fifty members, whose nodes, draw calls and time go to the log; and a toast for every notice. About
 seventy screenshots, a minute and a half rendered.
 
+`scenarios/war_screen.gd` shows the war's page (`docs/reference/hud.md`, **War**) in every state on a panel of its own that nobody answers, wide and at 1280×720:
+loading and failed, the sizes and the question before a war, a search, each phase and each end, for whoever may start one and whoever may not; every
+button's press and what it reads meanwhile; the countdown; what leaving, kicking and disbanding say with a war on; and thirty a side with the longest
+names and the tabs' longest counts, with no word cut but a name and the card its size. About fifty screenshots.
+
 `scenarios/revenge.gd` avenges the raids of a day away, first by taps on a phone's screen with a notch
 (`docs/reference/hud.md`, **Battle log**): from the report to the log, whose cards have Revenge beside Replay; refused with
 the server gone and by a raider's shield, the card as it was; then "LOADING", the raider's planet and sheet, Attack, the battle
