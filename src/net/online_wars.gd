@@ -53,7 +53,8 @@ func refresh() -> void:
 	_client._run(_nothing)
 
 
-## Has the in-process fake answer the search or move the war to its next phase at once: for whoever is building the game.
+## Has the in-process fake answer the search or move the war to its next phase at once, the base sent first so that it is the
+## one a battle freezes: for whoever is building the game.
 func skip() -> void:
 	_client._run(_skip)
 
@@ -118,6 +119,9 @@ func _act(action: String, body: Dictionary) -> void:
 
 func _skip() -> void:
 	var reason := _client._unready()
+	if reason == "":
+		_client._dirty = true
+		reason = await _client._sync()
 	if reason == "":
 		var result := await _client._backend.skip_war()
 		_behind = true
