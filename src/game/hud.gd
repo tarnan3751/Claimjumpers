@@ -30,6 +30,8 @@ signal template_pressed
 signal practice_pressed
 ## Debug builds on the in-process fake: a raid by a simulated player on this base, now.
 signal raid_pressed
+## Debug builds, on the in-process fake: the war to its next phase.
+signal skip_war_pressed
 ## A training card: queue one `unit` at producer `id`.
 signal train_pressed(id: int, unit: String)
 ## A queue entry: cancel the newest queued `unit` at producer `id`.
@@ -641,6 +643,7 @@ var _reset_button: Button
 var _template_button: Button
 var _practice_button: Button
 var _raid_button: Button
+var _skip_war_button: Button
 ## When the player's shield ends (set_shield, unix), 0 for none, and its chip.
 var _shield_until: int = 0
 var _shield_chip: Control
@@ -1741,6 +1744,11 @@ func practice_button() -> Button:
 ## The debug Raid me button, which shows on the in-process fake alone; null in a release build.
 func raid_button() -> Button:
 	return _raid_button
+
+
+## Its Skip war, which is there as Raid me is.
+func skip_war_button() -> Button:
+	return _skip_war_button
 
 
 ## The shield's chip and its words; the report of what happened while the player was away.
@@ -5136,7 +5144,8 @@ func _build_toast() -> void:
 
 ## Debug builds only: start over without digging through user:// for the save file, swap the
 ## base for the template, every type at its top level (TemplateBase), raid the template with
-## the army in the Hangars (Practice raid, main.gd), or, on the in-process fake, be raided (Raid me). Under the top bar's strip at the left, small
+## the army in the Hangars (Practice raid, main.gd), or, on the in-process fake, be raided (Raid me) and have the
+## alliance's war go on to its next phase (Skip war). Under the top bar's strip at the left, small
 ## and gray under a "DEV" label in the body face, so a tester never takes them for the game's.
 func _build_debug_buttons() -> void:
 	var column := VBoxContainer.new()
@@ -5168,6 +5177,11 @@ func _build_debug_buttons() -> void:
 	raid.visible = false
 	row.add_child(raid)
 	_raid_button = raid
+	var skip := _button("Skip war", DEBUG_SIZE, &"DebugButton", &"ui_tap_soft")
+	skip.pressed.connect(func() -> void: skip_war_pressed.emit())
+	skip.visible = false
+	row.add_child(skip)
+	_skip_war_button = skip
 
 
 func _card_label(parent: Control, text: String, variation: StringName) -> Label:

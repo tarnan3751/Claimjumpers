@@ -231,6 +231,7 @@ func _ready() -> void:
 	hud.template_pressed.connect(_template_base)
 	hud.practice_pressed.connect(_practice_raid)
 	hud.raid_pressed.connect(func() -> void: online.raid_me())
+	hud.skip_war_pressed.connect(func() -> void: online.wars.skip())
 	hud.train_pressed.connect(_on_train_pressed)
 	hud.cancel_training_pressed.connect(_on_cancel_training_pressed)
 	hud.research_pressed.connect(_on_research_pressed)
@@ -1058,6 +1059,7 @@ func start_online(backend: Backend) -> void:
 			hud.show_message(OnlineText.reason(reason, "Raid failed"), Hud.ToastKind.REFUSAL))
 	if hud.raid_button() != null:
 		hud.raid_button().visible = backend is LocalBackend
+		hud.skip_war_button().visible = backend is LocalBackend
 	online.board_changed.connect(func() -> void: hud.league().show_board(online.board))
 	online.board_failed.connect(func(reason: String) -> void: hud.league().show_failed(OnlineText.reason(reason, "")))
 	online.replay_ready.connect(_on_replay_ready)

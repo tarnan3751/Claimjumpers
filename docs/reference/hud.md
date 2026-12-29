@@ -206,7 +206,7 @@ area**), every other part. The root comes after the panel, so its parts draw ove
 | Army panel | bottom, the screen's full width | Slides up in the build panel's place: a producer's training, the Foundry's making or the lab's research, its cards beside a queue column (**Army panel**); opened by Train, the Train panel, a tab per training building type (**Train panel**). |
 | Toast | top center, 96 down (`TOAST_TOP`), clear of the top bar; while the system map is open, in its header (**Messages**) | A yellow caption box with its kind's mark and a line (**Messages**), that fades out after 1.8 s over 0.6 s, then hides. |
 | Settings gear | top right, `MARGIN` from the safe area's corner, 56×56 | The gear (`HudIcon`'s `gear` mark, 36 px, in ink) on paper (`GearButton`, slanted, a 5 px shadow); toggles the settings panel under it (**Settings**). |
-| Debug row | debug builds only (`OS.is_debug_build()`): under the top bar's row, at the left | A "DEV" label (Lilita One 14, dim, outlined over the world) over three gray chips, 132×40 (`DEBUG_SIZE`; `CARD_DISABLED`, a 2 px ink border, dim Lilita One 16), 10 apart: Practice raid, which emits `practice_pressed`, Template base, which emits `template_pressed`, Reset base, which emits `reset_pressed`, and, on the in-process fake alone (`main.gd` shows it), Raid me, which emits `raid_pressed`. Demoted so a tester never takes them for the game's; the only text under 17 px. |
+| Debug row | debug builds only (`OS.is_debug_build()`): under the top bar's row, at the left | A "DEV" label (Lilita One 14, dim, outlined over the world) over its gray chips, 132×40 (`DEBUG_SIZE`; `CARD_DISABLED`, a 2 px ink border, dim Lilita One 16), 10 apart: Practice raid, which emits `practice_pressed`, Template base, which emits `template_pressed`, Reset base, which emits `reset_pressed`, and, on the in-process fake alone (`main.gd` shows it), Raid me, which emits `raid_pressed`, and Skip war, which emits `skip_war_pressed`: the search answered, or the war in its next phase, at once. Demoted so a tester never takes them for the game's; the only text under 17 px. |
 
 The army panel is built after the build panel and before the root, outside it like the build
 panel, and so is the Battle log. `add_screen(control)` adds a full screen (the sector
@@ -1915,6 +1915,7 @@ shows at that edge), `toast_text()`.
 | `alliance().wanted_war` | the war's page as it opens, and its Retry | `online.wars.refresh`, by `AllianceLink` |
 | `alliance().base_pressed(base)`, `replay_pressed(defense)` | the war's page | `main._on_war_base_pressed`, `main._on_war_replay_pressed` (**War**) |
 | `defenses_shown(rows)` | the defense report, as it shows | `online.told_defenses` (**Defense report**) |
+| `skip_war_pressed` | Skip war | `online.wars.skip` |
 | `raid_pressed` | Raid me | `online.raid_me` (`online.md`, **Raids while a player is away**) |
 
 ## Queries for the harness
@@ -1969,7 +1970,7 @@ and `train_tab_locked(type)`, `train_notice()` a locked tab's words ("" while no
 chooser's buildings in its order, `train_choice(index)` a chip's button and `train_choice_text(index)`
 its words, "Lv 10, 2 queued". The system map's own queries are under **System map**.
 `MENU_OPEN_SECONDS` and `MENU_CLOSE_SECONDS` say how long to wait for a slide.
-`shield_chip()` and `shield_text()` the shield's chip and its words; `raid_button()` the debug row's Raid me.
+`shield_chip()` and `shield_text()` the shield's chip and its words; `raid_button()` the debug row's Raid me and `skip_war_button()` its Skip war.
 `is_panel_open()` whether the build, army or settings panel, the Battle log, the defense report, the league or the alliance is open or opening. The
 Battle log: `log_button()`, `is_log_open()` (open or opening) and `battle_log()`, the panel, whose own are
 `rows()`, `card(index)`, `replay_button(index)`, `revenge_button(index)` (null for none), `loot_row(index)`, `loot_fits(index)` (inside the card's sides), `card_lines(index)` (every text on a card, in order),
