@@ -12,7 +12,8 @@ extends PanelContainer
 ##   replayed, a grayed Replay beside the reason on an alert red strip.
 ##   An attack on another player has its header in the players' green, as their planets' labels are, and
 ##   its Replay reads LOADING while the battle is fetched (set_fetching). A defense against another player's
-##   attack has its header in the shield's blue, their name on the strip, the stars they won and what was lost.
+##   attack has its header in the shield's blue, their name on the strip, the stars they won and what was lost, the
+##   reinforcements after the resources.
 ##   While it can be avenged, Revenge stands beside Replay, in the raids' orange; it reads LOADING while its raider is
 ##   looked at (set_looking), and once it has been taken a strip says so.
 ## - With no battle, a line that says so.
@@ -306,11 +307,12 @@ func _add_card(row: BattleLogRow, alternate: int) -> void:
 	who.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_agos.append(_label(line, "", &"InkCardTime"))
 
-	var figures: Dictionary[String, String] = {}
-	for res: String in row.loot:
-		if row.loot[res] != 0:
-			figures[res] = Format.compact(-row.loot[res] if row.kind == BattleLogRow.Kind.DEFENSE else row.loot[res])
+	var figures := _figures(row)
 	var fit := _loot_fit(figures)
+	if row.units > 0 and _loot_width(figures, fit) > CARD_SIZE.x - 2.0 * SIDE:
+		# A fourth figure beside three wide ones: whole thousands make the room.
+		figures = _figures(row, 1000)
+		fit = _loot_fit(figures)
 	var loot := _row(face, Rect2(SIDE, LOOT_TOP, CARD_SIZE.x - 2.0 * SIDE, LOOT_HEIGHT), fit[2])
 	_loots.append(loot)
 	for res: String in figures:
@@ -348,17 +350,34 @@ func _add_card(row: BattleLogRow, alternate: int) -> void:
 		art.add_slab(why, Hud.GOLD if avenged and row.replayable else Hud.ALERT, Hud.STRIP_BORDER, Vector2.ZERO, Vector2(8, 2))
 
 
-## The first of LOOT_FITS that `figures` fit the card with, by resource; the last when none does.
+## What `row` took or lost, by icon, each amount from `step` on rounded up to a multiple of it.
+func _figures(row: BattleLogRow, step: int = 1) -> Dictionary[String, String]:
+	var figures: Dictionary[String, String] = {}
+	for res: String in row.loot:
+		if row.loot[res] != 0:
+			var amount := row.loot[res] if row.loot[res] < step else (row.loot[res] + step - 1) / step * step
+			figures[res] = Format.compact(-amount if row.kind == BattleLogRow.Kind.DEFENSE else amount)
+	if row.units > 0:
+		figures["army"] = "-%d" % row.units
+	return figures
+
+
+## The first of LOOT_FITS that `figures` fit the card with, by their icon; the last when none does.
 func _loot_fit(figures: Dictionary[String, String]) -> Array:
 	for fit: Array in LOOT_FITS:
-		var parts := maxi(0, figures.size() * 3 - 1)
-		var width := float(fit[2]) * maxi(0, parts - 1) + float(fit[3]) * maxi(0, figures.size() - 1) + float(fit[1]) * figures.size()
-		for res: String in figures:
-			width += ceilf(theme.get_font("font", fit[0]).get_string_size(figures[res], HORIZONTAL_ALIGNMENT_LEFT, -1,
-				theme.get_font_size("font_size", fit[0])).x)
-		if width <= CARD_SIZE.x - 2.0 * SIDE:
+		if _loot_width(figures, fit) <= CARD_SIZE.x - 2.0 * SIDE:
 			return fit
 	return LOOT_FITS[-1]
+
+
+## How wide the loot's row of `figures` is by `fit`, one of LOOT_FITS.
+func _loot_width(figures: Dictionary[String, String], fit: Array) -> float:
+	var parts := maxi(0, figures.size() * 3 - 1)
+	var width := float(fit[2]) * maxi(0, parts - 1) + float(fit[3]) * maxi(0, figures.size() - 1) + float(fit[1]) * figures.size()
+	for res: String in figures:
+		width += ceilf(theme.get_font("font", fit[0]).get_string_size(figures[res], HORIZONTAL_ALIGNMENT_LEFT, -1,
+			theme.get_font_size("font_size", fit[0])).x)
+	return width
 
 
 ## A button on a card, `rect` of its face: PASSes a drag to the strip, its touches heard (`heard`).

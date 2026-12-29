@@ -9,7 +9,8 @@ extends HarnessScenario
 ## them is played again to the hash it was fought to. The shield's chip counts down, the target sheet says
 ## what attacking takes off it, and it goes as the shield ends. A start later tells of nothing again. "Raid
 ## me" brings one raid. A report waits behind a panel, the map and a battle, and tells of no raid that came
-## as it waited; one after the stores were spent offline says that nothing was lost. Then the game is killed at
+## as it waited; one after the stores were spent offline says that nothing was lost. Rows made by hand show the reinforcements a
+## defense lost, in the report and on the log's card. Then the game is killed at
 ## moments of the raids being fought, its files copied as they lie: every restart ends with the same raids,
 ## each once, and in step. Last a phone's screen with a notch, and the costs.
 ##
@@ -28,6 +29,8 @@ const WIDE := Vector2i(1560, 720)
 const NOTCH := Vector4i(48, 0, 48, 34)
 ## The moments the game is killed at, ms after the player is back, or as many raids in.
 const KILLS := 8
+## More of each resource than any raid takes of a base at the top level with full stores.
+const MOST_LOST := {"metal": 888_800, "crystal": 888_800, "antimatter": 8_800}
 const ABSENCES := 5
 
 var _main: MainScript
@@ -59,6 +62,7 @@ func run(main: MainScript) -> void:
 	await _waits()
 	await _told_apart()
 	await _bent()
+	await _units()
 	await _spent()
 	await _replaced()
 	await _killed()
@@ -342,7 +346,8 @@ func _bent() -> void:
 	say("-- rows that cannot be read")
 	var hud: Hud = _main.hud
 	var good: Dictionary = _defenses()[0].merged({"lost": {"metal": 12}}, true)
-	var bent := [good.merged({"lost": 5}, true), good.merged({"points": "many"}, true), good.merged({"lost": {"metal": "all"}}, true), 7]
+	var bent := [good.merged({"lost": 5}, true), good.merged({"points": "many"}, true), good.merged({"lost": {"metal": "all"}}, true), 7,
+		good.merged({"reinforcements": 3}, true), good.merged({"reinforcements": {"ranger": "all"}}, true)]
 	var shown: Array = []
 	var keep := func(rows: Array) -> void: shown.append_array(rows)
 	hud.defenses_shown.connect(keep)
@@ -355,6 +360,52 @@ func _bent() -> void:
 		% " | ".join(hud.report().lines()))
 	hud.defenses_shown.disconnect(keep)
 	await _close_report()
+
+
+## Reinforcements lost in a defense: in the report, summed over its defenses, with resources lost or none, and on the
+## log's card after them, whatever the amounts.
+func _units() -> void:
+	say("-- reinforcements lost")
+	var hud: Hud = _main.hud
+	var row: Dictionary = _defenses()[0]
+	var bare := row.merged({"lost": {}, "loot": {}, "bonus": {}}, true)
+	var units := bare.merged({"reinforcements": {"brawler": 3, "ranger": 37}}, true)
+	hud.set_defenses([bare])
+	await _until(func() -> bool: return hud.report().visible, "a defense that lost nothing")
+	check(hud.report().lines().has(DefenseReport.NOTHING_LOST) and not " | ".join(hud.report().lines()).contains("Reinforcements"),
+		"says so and no more: %s" % " | ".join(hud.report().lines()))
+	await _close_report()
+	hud.set_defenses([units, units])
+	await _until(func() -> bool: return hud.report().visible, "two that lost units alone")
+	check(hud.report().lines().has("Reinforcements lost: 80") and not hud.report().lines().has(DefenseReport.NOTHING_LOST),
+		"say how many: %s" % " | ".join(hud.report().lines()))
+	await screenshot("report-units")
+	await _close_report()
+	hud.set_defenses([units.merged({"lost": MOST_LOST}, true)])
+	await _until(func() -> bool: return hud.report().visible, "one that lost the most there is")
+	check(_main.get_viewport().get_visible_rect().encloses(hud.report().card().get_global_rect()) and hud.report().card().size.x <= DefenseReport.WIDTH,
+		"fits its panel, %.0f wide" % hud.report().card().size.x)
+	await screenshot("report-units-most")
+	await _close_report()
+	hud.log_button().pressed.emit()
+	await wait_seconds(_main, Hud.MENU_OPEN_SECONDS)
+	var log := hud.battle_log()
+	var battles := [units, units.merged({"loot": {"metal": 28_000}}, true), units.merged({"loot": MOST_LOST}, true),
+		units.merged({"reinforcements": {"ranger": "all"}}, true)]
+	log.show_rows(BattleLogRow.of_battles(_main.catalog, battles, hud.battle_rules, now()), now())
+	await frames(3)
+	for i: int in battles.size():
+		say("card %d: %s" % [i, " | ".join(log.card_lines(i))])
+	check(log.card_lines(0).has("-40") and not log.card_lines(0).has("Nothing lost") and log.card_lines(1).has("-28K") and log.card_lines(1).has("-40"),
+		"a card has them after the resources")
+	check(range(3).all(func(i: int) -> bool: return log.loot_fits(i)), "inside its sides, the most there is too")
+	check(log.rows()[3].units == 0 and log.card_lines(3).has("Nothing lost"), "and none that cannot be read")
+	await screenshot("log-units")
+	# The battles there are again, whatever was shown by hand.
+	hud._log_count = -1
+	hud._refresh_log(_main.state)
+	await _tap(log.close_button())
+	await wait_seconds(_main, Hud.MENU_CLOSE_SECONDS)
 
 
 ## Another base in the place of the one raided, after a day away: the raids are told of in the same session, and

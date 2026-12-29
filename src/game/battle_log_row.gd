@@ -33,6 +33,8 @@ var stars: int
 var destruction: int
 ## What the raid took, by resource; what was lost, for a defense.
 var loot: Dictionary[String, int] = {}
+## How many reinforcements a defense lost.
+var units: int
 ## When it was fought, in unix seconds.
 var at: int
 ## Whether it can be replayed, and why not when it cannot: two short lines.
@@ -72,12 +74,31 @@ static func of_battles(catalog: Catalog, battles: Array, battle_rules: String, n
 		row.stars = battle["stars"]
 		row.destruction = battle["destruction"]
 		row.loot = OnlineText.banked(catalog, battle)
+		row.units = units_lost(battle)
 		row.at = battle["at"]
 		row.replayable = battle.get("battle_rules") == battle_rules
 		if not row.replayable:
 			row.reason = OLDER_RULES
 		rows.append(row)
 	return rows
+
+
+## How many reinforcements were lost in `battle`, a row of the server's log: 0 where it has none, or none that can
+## be read.
+static func units_lost(battle: Dictionary) -> int:
+	var lost: Variant = battle.get("reinforcements")
+	if not are_units(lost):
+		return 0
+	var total := 0
+	for count: int in (lost as Dictionary).values():
+		total += count
+	return total
+
+
+## Whether `lost` is units by type, each a count.
+static func are_units(lost: Variant) -> bool:
+	return typeof(lost) == TYPE_DICTIONARY and (lost as Dictionary).values().all(func(count: Variant) -> bool:
+		return typeof(count) == TYPE_INT and int(count) >= 0)
 
 
 ## `a` and `b`, each newest first, as one list, newest first.

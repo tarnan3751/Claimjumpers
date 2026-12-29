@@ -476,12 +476,13 @@ to the log's defenses and gives way to the log, where one is played again to its
 counts down and goes with the shield, and the target sheet says what attacking takes off it. An attack
 and an outpost's raid stand beside the defenses in the log. A later start tells of nothing again; "Raid me" brings
 one raid; a report waits behind the log, the map and a battle; one that waits as another
-day's raids come tells of its own alone; and one after the stores were spent offline says that nothing was lost. The game is then killed at eight moments of
+day's raids come tells of its own alone; and one after the stores were spent offline says that nothing was lost. Rows made by
+hand have reinforcements lost, alone and beside the most a raid can take, in the report and on the log's cards. The game is then killed at eight moments of
 the raids being fought, its three files copied as they lie, and each start on them ends with the same
 raids, each once, in step. Last the phone's screen, and the costs, in the log. With `--backend-faults` it
 is five days away under those faults instead. On the loopback server it ends before Raid me, which only the fake has. Its times are fixed, so but for the costs two runs are the same.
 Screenshots: the report, a defense's replay, the chip, the sheet's warning, the log with a card of each
-kind, and the report, the chip, the warning and the log on the phone.
+kind, the report and the log with reinforcements lost, and the report, the chip, the warning and the log on the phone.
 
 `scenarios/alliances.gd` (headless; `run_pair.sh alliances --bots` on the loopback server) founds an alliance on the
 template base, paid for once, searches and looks at others, joins an open one and is in it after a new start,

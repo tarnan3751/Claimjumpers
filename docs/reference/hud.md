@@ -750,6 +750,7 @@ chevron, `_stat_drawn`; a mark's kind redraws through `set_icon`): not on a busy
 | Drones | `drones` | no | `builders` above 0 |
 | Capacity | `army` (the Foundry's `swarm`) | yes | `capacity` (the Hangar's, the Foundry's, the Beacon's) |
 | Reinforcements | `army` | no | the Beacon's while it holds units others gave: their housing of its room, "36 / 40" (`DonationRules.capacity`), and under the rows each type's picture, 44 px, and how many |
+| These units also defend your base | `shield` | no | the Beacon's, with Reinforcements (`Hud.ALSO_DEFEND`): the words alone |
 | Housed | `army` | no | the Hangar (`catalog.housing_type`): `housing_used()` / `housing_capacity()` |
 | Housing | `army` | no | a training facility (`catalog.units_of_producer`): the same; with no Hangar the row is `NO_HANGAR`'s words alone, as the training header says |
 | Stock | `swarm` | no | the Nanite Foundry: `stock_total()` / `foundry_capacity()` |
@@ -959,9 +960,11 @@ border and a 7 px shadow, turned one way or the other with its content as the bu
 - who that is, "Rival colony · CC 9", at the left and how long ago at the right (`InkCardTime`):
   `Format.ago`, "Just now", "5m ago", "3h ago", "2d ago";
 - the loot, each resource taken after its emblem at 24 px, compact (`Format.compact`,
-  `InkCardCostSmall`), or "No loot"; a defense's as what was lost, "-28K", or "Nothing lost". Where the row would pass
+  `InkCardCostSmall`), or "No loot"; a defense's as what was lost, "-28K", and the reinforcements that fell after the `army` mark, "-12" (`BattleLogRow.units_lost`), or, with
+  neither lost, "Nothing lost". Where the row would pass
   the card's sides the emblems go to 20 px, then the figures to 17 (`LOOT_FITS`, `LogLootSmall`), which holds three of
-  "-999.9K", and last the emblems to 16, for three of the widest there are, "-999.9M";
+  "-999.9K", and last the emblems to 16, for three of the widest there are, "-999.9M"; with the reinforcements a fourth beside
+  three wide ones, the amounts lose their tenths, "-889K";
 - **Replay**, cyan, 56 tall and the card's width. A battle that cannot be replayed keeps the button,
   disabled and 124 wide, with the reason beside it in two lines on an alert red strip; a tap on it
   buzzes, as on a refused build card.
@@ -976,7 +979,7 @@ The marks and strips of a card are one triangle array (`TargetSheet.Art`). With 
 gives way to "NO BATTLES YET" and "Your attacks and defenses will show up here".
 
 **Rows.** The panel shows `BattleLogRow`s (`battle_log_row.gd`) and does not know what made them:
-plain values, `title`, `subtitle`, `stars`, `destruction`, `loot` by resource, `at` (unix seconds),
+plain values, `title`, `subtitle`, `stars`, `destruction`, `loot` by resource, `units` (how many reinforcements a defense lost), `at` (unix seconds),
 `replayable` and the `reason` when it is not, `kind` (`RAID`, `ATTACK` or `DEFENSE`), and `index`, the raid's place in `BaseState.raids`, or
 `attack_id`, a battle's with another player, with `opponent`, their user id; and `revenge` (`NONE`, `OPEN` or `TAKEN`) with
 `revenge_until`, when an open one is over.
@@ -1023,7 +1026,9 @@ once the player has closed the log or gone elsewhere opens nothing.
 `STOP`, so nothing under it is touched). From the top: "WHILE YOU WERE AWAY" in the panels' name style
 (`InfoName`); "Your base was attacked twice" (`BattleHeading`); what this base lost in all (`lost`,
 `online.md`, **Raids while a player is away**; a log card gives what the raider took, by the server's reckoning), a chip a resource as a
-battle's result has them (`BattleLootChip`, its emblem at 34 px and "-44,473"), or "Nothing lost"; the
+battle's result has them (`BattleLootChip`, its emblem at 34 px and "-44,473"), and under them, when some fell, "Reinforcements lost: 12"
+(`UNITS_LOST`), the rows' `reinforcements` added up, on a chip of the same kind after the `army` mark; or, with neither
+lost, "Nothing lost"; the
 league points moved on a yellow strip (`ReplayNote`); while a shield stands, "Shield: 9h 27m" after
 its mark on a paper strip (`ShieldNote`), counted down each second; then Close (paper) and Battle log
 (cyan), 72 tall, which opens the log in its place.

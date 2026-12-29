@@ -1,8 +1,8 @@
 class_name DefenseReport
 extends ColorRect
 ## What happened to the base while the player was away (docs/reference/hud.md, **Defense report**): a card in
-## the middle of the screen over the dimmed base, with how many attacks there were, what the base lost, the
-## league points they moved, the shield standing now, and two buttons, the Battle log and Close. Built in code
+## the middle of the screen over the dimmed base, with how many attacks there were, what the base lost, its
+## resources and its reinforcements, the league points they moved, the shield standing now, and two buttons, the Battle log and Close. Built in code
 ## and styled by the HUD's theme; it shows plain values (show_report) and changes nothing. The HUD says when.
 ##
 ## Itself it is the dimmer, a STOP over the whole screen, so nothing under the card is touched; its layout
@@ -16,6 +16,7 @@ const OVERSCAN := 400.0
 const WIDTH := 640.0
 const TITLE := "While you were away"
 const NOTHING_LOST := "Nothing lost"
+const UNITS_LOST := "Reinforcements lost: %d"
 const LOG_SIZE := Vector2(250, 72)
 const CLOSE_SIZE := Vector2(190, 72)
 const LOOT_ICON := Vector2(34, 34)
@@ -25,6 +26,8 @@ var _card: PanelContainer
 var _count: Label
 var _lost: Dictionary[String, Label] = {}
 var _nothing: Label
+var _units: Control
+var _units_text: Label
 var _points: Label
 var _shield: Control
 var _shield_text: Label
@@ -59,6 +62,10 @@ func setup(catalog: Catalog) -> void:
 	for res: String in catalog.resources:
 		_lost[res] = _amount_chip(chips, res)
 	_nothing = _line(chips, NOTHING_LOST, &"BattleResultDim")
+	_units = _strip(column, &"BattleLootChip")
+	var units_row := _row(_units, 8)
+	_icon(units_row, "army", LOOT_ICON)
+	_units_text = _line(units_row, "", &"BattleLoot")
 	var points := _strip(column, &"ReplayNote")
 	_points = _line(points, "", &"BattleLoot")
 	_shield = _strip(column, &"ShieldNote")
@@ -79,7 +86,8 @@ static func readable(rows: Array) -> Array:
 	return rows.filter(func(row: Variant) -> bool:
 		return typeof(row) == TYPE_DICTIONARY and typeof(row.get("points")) == TYPE_INT \
 			and typeof(row.get("lost")) == TYPE_DICTIONARY \
-			and (row["lost"] as Dictionary).values().all(func(amount: Variant) -> bool: return typeof(amount) == TYPE_INT))
+			and (row["lost"] as Dictionary).values().all(func(amount: Variant) -> bool: return typeof(amount) == TYPE_INT) \
+			and (not row.has("reinforcements") or BattleLogRow.are_units(row["reinforcements"])))
 
 
 ## Shows the defenses of `rows`, all of them readable (OnlineClient.untold_defenses) all together, what the base lost to them, and
@@ -97,7 +105,13 @@ func show_report(rows: Array, shield_until: int, now: int) -> void:
 		_lost[res].text = Format.amount(-lost)
 		(_lost[res].get_parent().get_parent() as Control).visible = lost > 0
 		any = any or lost > 0
-	_nothing.visible = not any
+	var units := 0
+	for row: Dictionary in rows:
+		units += BattleLogRow.units_lost(row)
+	_units.visible = units > 0
+	_units_text.text = UNITS_LOST % units
+	_nothing.visible = not any and units == 0
+	(_nothing.get_parent() as Control).visible = any or _nothing.visible
 	_points.text = "%+d league points" % points
 	tick(shield_until, now)
 	visible = true

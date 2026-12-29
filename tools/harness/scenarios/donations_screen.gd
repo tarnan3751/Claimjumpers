@@ -417,7 +417,8 @@ func _beacon(where: String) -> void:
 		_main.placement.select(id)
 		_main._refresh_hud()
 		await frames(4)
-		check(_hud.info_detail().contains("Reinforcements") == not held.is_empty() and _hud.held_units().size() == held.size(),
+		check(_hud.info_detail().contains("Reinforcements") == not held.is_empty() and _hud.info_detail().contains(Hud.ALSO_DEFEND) == not held.is_empty()
+			and _hud.held_units().size() == held.size(),
 			"holding %d kinds: %s" % [held.size(), _hud.info_detail().replace("\n", ", ")])
 		var panel := _hud.info_panel().get_global_rect()
 		check(_area.encloses(panel), "inside the safe area, at %s" % panel)

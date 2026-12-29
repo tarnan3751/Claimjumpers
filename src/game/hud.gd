@@ -463,6 +463,8 @@ const HOUSING_ICON := 40.0
 const HOUSING_KEY := "housing"
 ## The training header's and a producer's info panel's line while the base has no Hangar.
 const NO_HANGAR := "No Hangar: build one to house units"
+## The row under the Beacon's Reinforcements, while it holds any.
+const ALSO_DEFEND := "These units also defend your base"
 ## How far a finger may move between down and up on a disabled card for its lift to buzz (px).
 const DENY_SLOP := 16.0
 ## The settings panel: its width, the gear on its button, the volume sliders' row label width,
@@ -3017,6 +3019,7 @@ func _refresh_stats(state: BaseState, building: BuildingState) -> void:
 	if _held.visible:
 		var lent := "%d / %d" % [state.reinforcements_used(), DonationRules.capacity(state)]
 		count = _plain_stat(count, "army", "Reinforcements", lent, "", "", "Reinforcements " + lent)
+		count = _plain_stat(count, "shield", ALSO_DEFEND, "", "", "", ALSO_DEFEND)
 		_show_held(state)
 	var housing := "%s / %s" % [Format.amount(state.housing_used()), Format.amount(state.housing_capacity())]
 	if type == _catalog.housing_type:
