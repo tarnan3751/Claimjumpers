@@ -16,7 +16,8 @@ extends HarnessScenario
 ## ink from its model, whose shell shows wider or narrower with the way an edge turns and with what lies
 ## behind it: a second render gives each of its parts a flat color of its own (_part_ids), and its ink
 ## is drawn from distances in the picture, the ink line's width all round the silhouette inside the
-## sticker's edge, and the same round each part where it passes in front of another (_ink_joins). The
+## sticker's edge, the same round each part where it passes in front of another, and the same along the seams
+## of a stack of chevrons, which meet in one plane (_ink_joins). The
 ## transparent texels carry the ink's color, so filtering and mipmaps never fringe an edge in another
 ## color. The sheet's white block is the texel HudIcon.Pen draws everything else through.
 ##
@@ -288,7 +289,8 @@ func _part_ids(badge: LeagueBadges.Casting) -> MeshInstance3D:
 
 ## Draws an ink line `line` px wide on `edged` round every part of `badge` that passes in front of
 ## another, on the part behind: outside the one in front as the silhouette's line is, so the two run on
-## into each other as one line. `parts` is the parts' render (_part_ids), at a multiple of the picture's
+## into each other as one line; and one as wide along the seam where two bars of a stack meet, half on each,
+## since neither is in front. `parts` is the parts' render (_part_ids), at a multiple of the picture's
 ## size.
 func _ink_joins(edged: Image, parts: Image, badge: LeagueBadges.Casting, line: float) -> void:
 	var size := edged.get_size()
@@ -306,8 +308,16 @@ func _ink_joins(edged: Image, parts: Image, badge: LeagueBadges.Casting, line: f
 			mask[i] = 1 if ids[i] == front else 0
 		var away := _distance(mask, size, ceili(line) + 1)
 		for i: int in ids.size():
-			var cover := clampf(line + 0.5 - away[i], 0.0, 1.0)
-			if cover > 0.0 and ids[i] > 0 and badge.depths[ids[i] - 1] < badge.depths[front - 1]:
+			if ids[i] == 0 or ids[i] == front:
+				continue
+			var reach := 0.0
+			if badge.depths[ids[i] - 1] < badge.depths[front - 1]:
+				reach = line + 0.5
+			elif badge.stacked.has(front) and badge.stacked.has(ids[i]):
+				# Half the line's own cover on each side of the seam, so the two halves come to its width.
+				reach = line * 0.5 + 0.75
+			var cover := clampf(reach - away[i], 0.0, 1.0)
+			if cover > 0.0:
 				var at := Vector2i(i % size.x, i / size.x)
 				var under := edged.get_pixelv(at)
 				edged.set_pixelv(at, Color(under.lerp(MaterialKit.INK, cover), under.a))

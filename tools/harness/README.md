@@ -1150,7 +1150,7 @@ and with the troop pictures' lighter edge from 104 px; four times over, MSAA, sh
 edge added, sharpened, any gap the model encloses filled with ink so the paper keyline runs round the
 outer silhouette only; for the abilities the silhouette also closed first, stray ink shells past the
 ink line's width dropped and the silhouette's ink line drawn in the edge pass; a league's badge has all its ink drawn there,
-round its silhouette and, from a second render that numbers its parts, round each where it passes in front of another) and writes the sheet over
+round its silhouette and, from a second render that numbers its parts, round each where it passes in front of another and along the seams of a stack of chevrons) and writes the sheet over
 `assets/textures/emblems.png`, with a copy and a doubled view on the panel's color
 (`emblems-on-panel-2x.png`) in its output directory, and the models' fingerprint beside the sheet,
 `assets/textures/emblems_fingerprint.txt` (per emblem and build its triangles and an MD5 of its meshes'

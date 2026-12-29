@@ -3009,23 +3009,26 @@ continuous line round each picture.
 | emp | the EMP burst, a solid charge seen three-quarter on, standing on its shock wave: a chunky electric blue canister (`2F80FF`, glossy) between light blue steel caps (`A9BFE8`, glossy), wound with two thin copper coil bands (`E2793A`), a big glowing cyan cap (`78E4FF`, unlit) with a white-hot heart, three thick lightning bolts (the old icon's zigzag as slabs, faces white-hot `F2FDFF`, sides electric cyan `2AA8FF`, unlit and turned so their thickness shows): one big one up off the cap and a small one out of each side, none crossing another, all on a blue shock disc (`3A76FF`) ringed twice in yellow lying on the ground, as the strike stands over its marker; the charge on its shock wave chosen over two other rendered candidates (the charge alone, a coil pylon), the bolts' white and cyan over yellow because they stand clear on the tray's yellow card | one coil band, one ring, the big bolt alone | 588, 420 |
 | strike | the orbital strike: a long cream warhead (hull layer) with a red band and a red ogive nose and white-hot tip, clearly down and forward, diving at the ground, four swept fins (solid triangles in the nose's defense red, matt, their edges a darker red) at its tail and a big flame licking back behind them, wider than the body, in three unlit bands (`FF5A1A`, `FF8A1F`, a yellow core with a white heart, each inner band standing toward the camera so it shows) with three tongues, over the strike marker (a red disc ringed in white round a white bull's-eye, unlit) lying flat a clear drop under the nose; no speed streaks and no loose sparks | no band, the flame without its tongues | 552, 450 |
 | league_1 | Drifter's badge: one fat copper chevron, a rivet in each arm | no rivets | 92, 28 |
-| league_2 | Prospector's: two chevrons in steel silver-blue, the lower over the upper | the same, without sheen | 71, 56 |
-| league_3 | Raider's: three gold chevrons, steeper, their ends cut to long barbs, each a little wider than the one above | the same, without sheen | 100, 84 |
-| league_4 | Marshal's: two chevrons of cyan enamel in gold rims under a big cut star, cyan in a gold setting | one chevron, a larger star | 133, 86 |
-| league_5 | Warlord's: two crimson chevrons and a gold star between two swept blades a side, crimson over gold | one chevron, one blade a side | 255, 142 |
+| league_2 | Prospector's: two chevrons in steel silver-blue | the same, without sheen | 70, 56 |
+| league_3 | Raider's: three gold chevrons, steeper, their ends cut to long barbs | the same, without sheen | 102, 84 |
+| league_4 | Marshal's: two chevrons of cyan enamel in gold rims under a big cut star, cyan in a gold setting | one chevron, a larger star | 132, 86 |
+| league_5 | Warlord's: two crimson chevrons and a gold star between two swept blades a side, crimson over gold | one chevron, one blade a side | 256, 142 |
 | league_6 | Sovereign's: a big white-hot star in a gold setting before everything, its top over the foot of a gold crown with three jewels, violet wings of three feathers either side, two chevrons under it, a rimless deep violet plate closing the gaps between them | each wing one notched piece, one deep violet chevron in a darker gold rim, the star smaller and clear of it on the dark plate, no jewels | 422, 193 |
 
 **The league's badges** are chevrons pointing up, cast as slabs with a beveled face (`_cast`) in one plane turned a little off
 the camera, so their tops and right sides show. The metal, the number of chevrons and what stands with them give the
 rank, and each tier's silhouette is its own at 28 px. The three lowest are plain metal, the three highest enamel in gold rims. Their
 surfaces are unlit, each bevel's tone picked by the way it turns: a badge hangs at one angle only, and the key light's warm
-bands gray the blues and muddy the golds. A part laid over another stands in front of it by more than its thickness, so none cuts another, but for the crown's jewels, set in its points.
+bands gray the blues and muddy the golds. The chevrons of a stack are
+one bar repeated in one plane, as rank insignia are (`_stack`): each a bar's height under the one above, so they meet edge to edge, none covers
+another and no side shows between two. A part laid over another stands in front of it by more than its thickness, so none cuts another, but for the crown's jewels, set in its points.
 
 Their ink is not the models' outline. That is a shell round each part, and seen from the badge's angle its width follows the way
 each edge turns, from about 1.5 to 3.5 px round one badge at 160 px, and where two parts touch, one's shell is buried in the other, so the line
 between them thins out and breaks. So the badges' surfaces are left out of it, and the bake draws their ink from distances in the picture at the ink line's
 width for the size: round the silhouette in the edge pass, as the abilities' is, and round each part where it passes in front of another, on the one
-behind, so the two lines run on as one; it tells the parts apart in a second render with each part in a flat color of its own (`Casting.part_of`, `bake_emblems`' `_part_ids` and `_ink_joins`). A part is a slab with what is laid on it, so bevels,
+behind, so the two lines run on as one. Along the seam between two chevrons of a stack, neither of them in front, it draws one line of the same width, half on
+each. It tells the parts apart in a second render with each part in a flat color of its own (`Casting.part_of`, `bake_emblems`' `_part_ids` and `_ink_joins`). A part is a slab with what is laid on it, so bevels,
 sheen, an enamel face in its rim and a star in its setting have no ink between them.
 
 The abilities' emblems are what each ability does, in the colors the battle shows it in

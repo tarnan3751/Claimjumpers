@@ -7,13 +7,14 @@ extends RefCounted
 ## in lighter tones and no fine parts, so the silhouette carries the tier.
 ##
 ## drifter: one fat copper chevron; prospector: two stacked chevrons in steel silver-blue; raider: three
-## barbed gold chevrons, each wider than the one above, an arrowhead; marshal: cyan energy chevrons set
+## barbed gold chevrons; marshal: cyan energy chevrons set
 ## in gold under a chunky star; warlord: crimson chevrons and star between two swept blades; sovereign: the
 ## violet insignia under a crown, with wings and a white-hot star at its heart.
 ##
 ## Every part is a slab with a beveled face (_cast), laid out in the badge's own plane: x to the right,
 ## y up, z out of its face, turned a little off the camera (_frame), so the slabs' tops and right-hand
-## sides show and the metal reads as thick.
+## sides show and the metal reads as thick. The chevrons of a stack are one bar repeated edge to edge in one
+## plane (_stack), as rank insignia are, none in front of another.
 
 ## The badges, lowest tier first (data/online.json, league.tiers).
 ## Badge n is the emblem "league_<n>" (HudIcon.league_badge).
@@ -30,11 +31,13 @@ const DRIFT := Vector2(0.308, 0.23)
 
 ## A badge while it is cast, knowing where each of its parts starts: a slab (_cast) with whatever is laid on
 ## it before the next. The bake draws the badge's ink from it: one even line where one part passes in front of
-## another, and none inside a part (bake_emblems.gd).
+## another and along the seams of a stack of chevrons, and none inside a part (bake_emblems.gd).
 class Casting extends LowPolyMesh:
 	## Each part's first vertex, and how far it stands out of the badge: of two parts, the greater is in front.
 	var starts := PackedInt32Array()
 	var depths := PackedFloat32Array()
+	## The numbers, from 1, of the parts that are bars of the badge's stack (_stack), which meet in one plane.
+	var stacked := PackedInt32Array()
 
 	## Which part vertex `vertex` belongs to, from 1.
 	func part_of(vertex: int) -> int:
@@ -135,18 +138,14 @@ static func _drifter(m: Casting, small: bool) -> void:
 		_rivet(m, Vector2(0.4 * side, -0.06), 0.34, 0.085)
 
 
-## Two chevrons, the lower in front of the upper like scales.
+## Two chevrons.
 static func _prospector(m: Casting, small: bool) -> void:
-	var shape := _chevron(0.56, 0.36, 0.38, 0.05)
-	_cast(m, shape, Vector2(0, 0.41), 0.0, 0.28, 0.065, STEEL, small)
-	_cast(m, shape, Vector2(0, 0.05), 0.3, 0.28, 0.065, STEEL, small)
+	_stack(m, 2, Vector2(0, 0.41), 0.0, 0.56, 0.36, 0.38, 0.05, 0.28, 0.065, STEEL, small)
 
 
-## Three chevrons with long barbs, steeper than the tiers below, each a little wider than the one above.
+## Three chevrons with long barbs, steeper than the tiers below.
 static func _raider(m: Casting, small: bool) -> void:
-	for k: int in 3:
-		_cast(m, _chevron(0.56 + 0.05 * k, 0.46 + 0.041 * k, 0.34, 0.2), Vector2(0, 0.66 - 0.35 * k), 0.28 * k, 0.26, 0.055,
-			GOLD, small)
+	_stack(m, 3, Vector2(0, 0.66), 0.0, 0.61, 0.5, 0.34, 0.2, 0.26, 0.055, GOLD, small)
 
 
 ## Chevrons of cyan energy set in gold under a chunky cut star; small, one chevron.
@@ -155,8 +154,7 @@ static func _marshal(m: Casting, small: bool) -> void:
 		_cast(m, _chevron(0.6, 0.36, 0.42, 0.06), Vector2(0, -0.12), 0.0, 0.28, 0.07, CYAN, true)
 		_star(m, Vector2(0, 0.52), 0.32, 0.54, 0.26, CYAN_FACETS, true)
 		return
-	_cast(m, _chevron(0.56, 0.34, 0.33, 0.06), Vector2(0, 0.1), 0.0, 0.26, 0.055, CYAN, false)
-	_cast(m, _chevron(0.56, 0.34, 0.33, 0.06), Vector2(0, -0.22), 0.28, 0.26, 0.055, CYAN, false)
+	_stack(m, 2, Vector2(0, 0.1), 0.0, 0.56, 0.34, 0.33, 0.06, 0.26, 0.055, CYAN, false)
 	_star(m, Vector2(0, 0.64), 0.56, 0.52, 0.26, CYAN_FACETS, false)
 
 
@@ -179,8 +177,7 @@ static func _warlord(m: Casting, small: bool) -> void:
 		_cast(m, _chevron(0.62, 0.38, 0.46, 0.06), Vector2(0, -0.24), 0.12, 0.28, 0.075, CRIMSON, true)
 		_star(m, Vector2(0, 0.44), 0.44, 0.52, 0.26, GOLD_FACETS, true)
 		return
-	_cast(m, _chevron(0.62, 0.38, 0.4, 0.06), Vector2(0, -0.03), 0.16, 0.26, 0.06, CRIMSON, false)
-	_cast(m, _chevron(0.62, 0.38, 0.36, 0.06), Vector2(0, -0.45), 0.44, 0.26, 0.06, CRIMSON, false)
+	_stack(m, 2, Vector2(0, -0.03), 0.16, 0.62, 0.38, 0.4, 0.06, 0.26, 0.06, CRIMSON, false)
 	_star(m, Vector2(0, 0.62), 0.46, 0.54, 0.26, GOLD_FACETS, false)
 
 
@@ -209,8 +206,7 @@ static func _sovereign(m: Casting, small: bool) -> void:
 	_cast(m, PackedVector2Array([Vector2(0, -0.7), Vector2(0.48, -0.4), Vector2(0.44, 0.62), Vector2(-0.44, 0.62),
 		Vector2(-0.48, -0.4)]), Vector2.ZERO, -0.1, 0.24, 0.05, PLATE, true)
 	_crown(m, Vector2(0, 0.64), 0.24, false)
-	_cast(m, _chevron(0.62, 0.36, 0.38, 0.06), Vector2(0, -0.4), 0.24, 0.22, 0.055, VIOLET, false)
-	_cast(m, _chevron(0.62, 0.36, 0.32, 0.06), Vector2(0, -0.8), 0.5, 0.22, 0.055, VIOLET, false)
+	_stack(m, 2, Vector2(0, -0.4), 0.24, 0.62, 0.36, 0.38, 0.06, 0.22, 0.055, VIOLET, false)
 	_star(m, Vector2(0, 0.24), 0.76, 0.56, 0.2, HOT_FACETS, false)
 
 
@@ -279,6 +275,16 @@ static func _chevron(half: float, rise: float, thick: float, cut: float) -> Pack
 	var low := top - thick - slope * (half - cut)
 	return PackedVector2Array([Vector2(0, top), Vector2(-half, top - rise), Vector2(-half + cut, low),
 		Vector2(0, top - thick), Vector2(half - cut, low), Vector2(half, top - rise)])
+
+
+## `count` chevrons (_chevron's `half`, `rise`, `thick` and `cut`) in one plane, the top one at `at`: the same
+## bar, each a bar's height under the one above, so they meet edge to edge, no side shows between two and none
+## covers another. The bake draws the ink line along each seam.
+static func _stack(m: Casting, count: int, at: Vector2, z: float, half: float, rise: float, thick: float, cut: float,
+		depth: float, bevel: float, metal: Metal, plain: bool) -> void:
+	for k: int in count:
+		_cast(m, _chevron(half, rise, thick, cut), at + Vector2(0, -thick * k), z, depth, bevel, metal, plain)
+		m.stacked.append(m.starts.size())
 
 
 ## A feather from `root`, `length` long toward `degrees` above the horizontal, `wide` at its shoulder.

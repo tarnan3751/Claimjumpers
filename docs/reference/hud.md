@@ -322,7 +322,7 @@ clear drop below; **league_1** to **league_6** rank chevrons in thick beveled me
 are closed first, so the white edge runs round each picture as one smooth line over narrow gaps between
 parts, and their ink line is drawn round the silhouette in the edge pass rather than left to the models'
 ink shells, which a small part shows only on some sides. A badge has no ink from its model at all: its line is
-drawn in the edge pass, one width round the silhouette and the same round each part where it passes in front of another. The pictures are baked, never
+drawn in the edge pass, one width round the silhouette and the same round each part where it passes in front of another, and the same along the seams of a stack of chevrons. The pictures are baked, never
 rendered while the game runs: the `bake_emblems` scenario (`tools/harness/run.sh bake_emblems
 --rendered`) renders each model four times over its picture's side with MSAA, shrinks it, fills the
 gaps it encloses with ink (between the atom's rings and its core), edges it round its outer silhouette
