@@ -491,6 +491,11 @@ func _questions(war: Dictionary) -> void:
 	await _tap(_panel.leave_button())
 	check(_panel.confirm_words().ends_with(AlliancePanel.DISBAND_IN_WAR), _panel.confirm_words())
 	await _tap(_panel.decline_button())
+	# Past the battle the war is decided by its score, so disbanding is not said to lose it.
+	_panel.show_war(_state(WarRules.COUNTING, {}, war))
+	await _tap(_panel.leave_button())
+	check(not _panel.confirm_words().ends_with(AlliancePanel.DISBAND_IN_WAR), "no word of losing a war that is being counted: " + _panel.confirm_words())
+	await _tap(_panel.decline_button())
 
 
 ## Thirty a side with the longest names and the largest numbers, and what they cost; the tabs with their longest counts; and an

@@ -1155,7 +1155,8 @@ A full room of the longest lines opens in 5 to 6 ms; the frames after, until all
 - **News** (`AllianceLink`): "War found! / Battle starts in 4h 00m" for a match after a search the game knew of, "Battle Day has started", and as the base takes what a war paid,
   "War won! / +24,000 metal, +1,200 crystal" with what the stores had room for, or "Storages are full" with room for none. It waits up to 10 s for the war's end to be read (`REWARD_WAITS`) and else says "War reward". A phase whose time is up
   is read again at once and, without an answer, in each of the next few seconds (`PHASE_READS`), and an end brings a sync, which pays, without waiting for the next beat.
-- Leave, Kick and Disband say one sentence more in their questions while a war is on. A war's own question confirms in the yellow of a commitment, not in red.
+- Leave, Kick and Disband say one sentence more in their questions while a war is in preparation or in its battle; past
+  that the war is decided by its score whoever has gone, so nothing more is said. A war's own question confirms in the yellow of a commitment, not in red.
 
 A side of thirty is built in 7 ms on the development Mac; shown the same again, 0.2 ms.
 

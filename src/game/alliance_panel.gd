@@ -384,10 +384,11 @@ func _render_war() -> void:
 	_war.tick(_now)
 
 
-## The war there is until its last attack may begin, {} for none; or, with `to_the_end`, until its result is in.
-func _war_on(to_the_end: bool = false) -> Dictionary:
+## The war there is until its last attack may begin, {} for none. Leaving, kicking and disbanding change a war only until
+## then: past it the war is decided by its score, whoever has gone since.
+func _war_on() -> Dictionary:
 	var phase: String = _war_state.get("phase", "")
-	return _war_state["war"] if phase == WarRules.PREP or phase == WarRules.BATTLE or to_the_end and phase == WarRules.COUNTING else {}
+	return _war_state["war"] if phase == WarRules.PREP or phase == WarRules.BATTLE else {}
 
 
 ## The line typed is on its way: the field is empty for the next.
@@ -734,10 +735,10 @@ func _on_leave() -> void:
 	var is_open := _is_own_open
 	# Each question is about one way of leaving: another role, or company, makes it another, and so does, for one who can come
 	# back, another way of joining.
-	var war := _war_on(is_alone)
+	var war := _war_on()
 	var more := "" if war.is_empty() else DISBAND_IN_WAR if is_alone else LEAVE_IN_WAR if war["in_war"] else ""
 	var still := func() -> bool: return _own.get("alliance_id") == id and _role() == role and _is_alone() == is_alone \
-		and (role == AllianceRules.LEADER or _is_own_open == is_open) and _war_on(is_alone).is_empty() == war.is_empty()
+		and (role == AllianceRules.LEADER or _is_own_open == is_open) and _war_on().is_empty() == war.is_empty()
 	if role != AllianceRules.LEADER:
 		_ask_first("Leave %s?" % name_text, _with("You can rejoin later." if is_open else "You'll need to request to join again.", more),
 			"Leave", still, _leave, "leave", "leave", [])
