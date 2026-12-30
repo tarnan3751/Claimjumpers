@@ -265,7 +265,7 @@ test/net/        test_*.gd for src/net; test/test_atomic_file.gd beside it
 test/support/    TestCase base class, fixtures and fixture JSON, net.gd (drives a backend from a test),
                  online_world.gd (players on a host), loopback.gd (a loopback server and its clients)
 tools/           run_tests.sh, test_runner.gd, gates.sh, land_series.sh, dump_api.sh,
-                 gen_textures.gd, gen_comets.gd, gen_sounds.gd, gen_outposts.gd, sim_battles.gd, sim_matrix.sh,
+                 gen_textures.gd, gen_comets.gd, gen_sounds.gd, gen_outposts.gd, sim_battles.gd, sim_raids.gd, sim_matrix.sh,
                  online_server.gd (the loopback server's process, never a server for players)
 tools/harness/   driver.gd, scenario.gd, online_scenario.gd, server_link.gd, scenarios/, run.sh, run_pair.sh, README.md
                  (output in out/, gitignored)
